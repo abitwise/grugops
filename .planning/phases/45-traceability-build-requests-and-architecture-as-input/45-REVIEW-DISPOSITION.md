@@ -3,6 +3,26 @@ phase: 45
 review: 45-REVIEW.md
 titles: json
 findings:
+  - id: WR-10
+    severity: warning
+    disposition: open
+    title: "Nothing resolves the `UNKNOWN - verify` stack item after the human lifts the bootstrap stop"
+  - id: WR-04
+    severity: warning
+    disposition: open
+    title: "Workflow 00 step 1 writes into `greenfield-plan.md` before step 2 drafts that file (carried forward, still applies to the changed text)"
+  - id: WR-08
+    severity: warning
+    disposition: open
+    title: "Lifting a deviation's human-stop bullet leaves no record, unlike a floor conflict's (carried forward, now load-bearing for step 13)"
+  - id: IN-13
+    severity: info
+    disposition: open
+    title: "The floor path's first sentence still tells the Greenfield Mapper to record the observation"
+  - id: IN-14
+    severity: info
+    disposition: open
+    title: "The new Lifecycle rule is prose-tier, but the contract does not say so"
   - id: WR-01
     severity: warning
     disposition: open
@@ -11,10 +31,6 @@ findings:
     severity: warning
     disposition: open
     title: "Build-request numbering has no guard against two parallel BA/PM subtasks taking the same number (carried forward)"
-  - id: WR-04
-    severity: warning
-    disposition: open
-    title: "Workflow 00 step 1 writes into `greenfield-plan.md` before step 2 drafts that file (carried forward)"
   - id: WR-05
     severity: warning
     disposition: open
@@ -27,10 +43,6 @@ findings:
     severity: warning
     disposition: fixed
     title: "The deviation or floor-conflict mark that step 13 relies on is missing when a request is merged, and BA/PM can edit it away"
-  - id: WR-08
-    severity: warning
-    disposition: open
-    title: "Lifting a deviation's human-stop bullet leaves no record, unlike a floor conflict's"
   - id: WR-09
     severity: warning
     disposition: open
@@ -87,34 +99,37 @@ findings:
     severity: info
     disposition: fixed
     title: "`stateConfigAbs` silently falls back to the working directory"
-open: 17
-total: 21
-recorded: 2026-11-26T17:49:59.621Z
+open: 20
+total: 24
+recorded: 2026-11-26T22:03:46.178Z
 ---
 
 # Phase 45: Code Review Disposition
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
-| WR-01 | warning | open | - |
-| WR-02 | warning | open | - |
+| WR-10 | warning | open | - |
 | WR-04 | warning | open | - |
-| WR-05 | warning | open | - |
-| WR-06 | warning | fixed | commit 4406d8b2 (Workflow 00 step 1 and stop bullet, Workflow 20 bootstrap bullet: a floor conflict at bootstrap files on a real ticket at step 6 and stops before step 7) |
-| WR-07 | warning | fixed | commit cd31ae5d (Workflow 20 step 13 keyed on the human-stop bullet, step 3 marks a merged request, the contract keeps both marks; the step 3 and contract edits are commit a3c57814) |
 | WR-08 | warning | open | - |
-| WR-09 | warning | open | - |
-| IN-01 | info | open | - |
-| IN-02 | info | open | - |
-| IN-03 | info | open | - |
-| IN-05 | info | open | - |
-| IN-06 | info | open | - |
-| IN-07 | info | open | - |
-| IN-08 | info | open | - |
-| IN-09 | info | open | - |
-| IN-10 | info | open | - |
-| IN-11 | info | open | - |
-| IN-12 | info | open | - |
+| IN-13 | info | open | - |
+| IN-14 | info | open | - |
+| WR-01 | warning | open | - (not in the current review) |
+| WR-02 | warning | open | - (not in the current review) |
+| WR-05 | warning | open | - (not in the current review) |
+| WR-06 | warning | fixed | commit 4406d8b2 (Workflow 00 step 1 and stop bullet, Workflow 20 bootstrap bullet: a floor conflict at bootstrap files on a real ticket at step 6 and stops before step 7) (not in the current review) |
+| WR-07 | warning | fixed | commit cd31ae5d (Workflow 20 step 13 keyed on the human-stop bullet, step 3 marks a merged request, the contract keeps both marks; the step 3 and contract edits are commit a3c57814) (not in the current review) |
+| WR-09 | warning | open | - (not in the current review) |
+| IN-01 | info | open | - (not in the current review) |
+| IN-02 | info | open | - (not in the current review) |
+| IN-03 | info | open | - (not in the current review) |
+| IN-05 | info | open | - (not in the current review) |
+| IN-06 | info | open | - (not in the current review) |
+| IN-07 | info | open | - (not in the current review) |
+| IN-08 | info | open | - (not in the current review) |
+| IN-09 | info | open | - (not in the current review) |
+| IN-10 | info | open | - (not in the current review) |
+| IN-11 | info | open | - (not in the current review) |
+| IN-12 | info | open | - (not in the current review) |
 | WR-03 | warning | fixed | commit 9ba0b91e (Workflow 20 step 12 and Board moves: a ticket leaves Blocked only when no other bullet remains) (not in the current review) |
 | IN-04 | info | fixed | commit 5424515f (validator no longer reads GOVERNANCE_CONFIG_CANDIDATE_KINDS; a null position is an ERROR) (not in the current review) |
 
