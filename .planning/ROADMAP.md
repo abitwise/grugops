@@ -135,7 +135,7 @@ Full phase details + milestone summary: `milestones/v3.0-ROADMAP.md` · requirem
 **Milestone goal:** A grugops repository builds from an approved design package that another system produced, sends questions and requirement changes back to that system as build requests, and gets second opinions from one parameterized consultant role, without grugops ever deciding what the product is. Installing grugops becomes one command a user copies from the README.
 
 - [x] **Phase 44: Upstream source declaration and pin check** - a user declares a read-only upstream design source pinned by commit and entry-file blob; roles read it only at the pin through one reader, the Orchestrator reports pin state at session start, and upstream refs render in the trace's Requirement column (completed 2026-11-25)
-- [ ] **Phase 45: Traceability, build requests and architecture as input** - tickets cite upstream IDs that are checked at the pin; a question or change that belongs upstream becomes a build request that blocks its tickets until a human sets a new pin; an upstream architecture is given input and grugops floors never move
+- [x] **Phase 45: Traceability, build requests and architecture as input** - tickets cite upstream IDs that are checked at the pin; a question or change that belongs upstream becomes a build request that blocks its tickets until a human sets a new pin; an upstream architecture is given input and grugops floors never move (completed 2026-11-27)
 - [ ] **Phase 46: One-command install and install --migrate docs** - a user installs, updates, checks, migrates and uninstalls with one pinned `npx grugops@<version>` command from the README, releases publish from CI with human-approved staging, and the public docs name `install --migrate`
 - [ ] **Phase 47: Universal consultant** - one parameterized consultant role, dispatched only by the Orchestrator, answers from declared sources first as `claim` or `observation`, sends upstream-scope questions to build requests, and in panel mode ends with where its lenses disagree
 - [ ] **Phase 48: Feature docs and the 3.1.0 release** - the public docs explain upstream sources, build requests and the consultant with claim anchors, and grugops ships as `3.1.0` through the new release path
@@ -227,7 +227,7 @@ Plans:
   4. The human sees a carry list of open build requests to take upstream, and grugops writes nothing into the upstream repository; a request is answered only when a human sets a new pin, and the answer enters the shared context as a `claim` citing the upstream ID and pin (BR-04, BR-05)
   5. When upstream provides a stack or architecture decision, the Greenfield Mapper and the Architect take it as given input (ADR status `Accepted (upstream)`) and a deviation becomes a build request; a conflict with a grugops floor (the safety floors `open_pr`, `test_integrity`, `production_requires_human_confirmation` and `protected_branch_merge`, plus the §14 gate and the security and NFR gates) becomes a build request plus a human stop, and the floor does not move (ARCH-01, ARCH-02)
 
-**Plans**: 16/16 plans executed (5 gap-closure plans for UAT gaps G-45-1, G-45-9 and G-45-9b)
+**Plans**: 16/16 plans complete (5 gap-closure plans for UAT gaps G-45-1, G-45-9 and G-45-9b)
 
 Plans:
 **Wave 1**
@@ -324,7 +324,7 @@ Plans:
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
 | 44. Upstream source declaration and pin check | v3.1 | 14/14 | Complete    | 2026-11-25 |
-| 45. Traceability, build requests and architecture as input | v3.1 | 16/16 | In Progress | - |
+| 45. Traceability, build requests and architecture as input | v3.1 | 16/16 | Complete    | 2026-11-27 |
 | 46. One-command install and install --migrate docs | v3.1 | 0/TBD | Not started | - |
 | 47. Universal consultant | v3.1 | 0/TBD | Not started | - |
 | 48. Feature docs and the 3.1.0 release | v3.1 | 0/TBD | Not started | - |

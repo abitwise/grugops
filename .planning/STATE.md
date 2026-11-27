@@ -2,37 +2,37 @@
 gsd_state_version: "1.0"
 milestone: v3.1
 milestone_name: Upstream design, consultation and one-command install
-current_phase: 45
-current_phase_name: Traceability, build requests and architecture as input
-status: verifying
-stopped_at: Completed 45-16-PLAN.md
-last_updated: "2026-11-26T20:58:09.722Z"
-last_activity: 2026-11-26
-last_activity_desc: Phase 45 execution started
-state_head: 1f4be0f94f2ac82b6ce8c4bc1a949a79ad2399a4
+current_phase: 46
+current_phase_name: One-command install and install --migrate docs
+status: planning
+stopped_at: Phase 45 complete, ready to plan Phase 46
+last_updated: "2026-11-27T20:01:29.064Z"
+last_activity: 2026-11-27
+last_activity_desc: Phase 45 complete, transitioned to Phase 46
+state_head: d44b57dac2017d2cedafa4f9a4b2992e3c269628
 progress:
   total_phases: 5
-  completed_phases: 1
+  completed_phases: 2
   total_plans: 30
   completed_plans: 30
-  percent: 20
+  percent: 40
 ---
 
 # Project State
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-11-25 after Phase 44)
+See: .planning/PROJECT.md (updated 2026-11-27 after Phase 45)
 
 **Core value:** A user installs grugops on top of the coding-agent CLI they already run, types `/grugops`, and gets a disciplined delivery team — a visible board, a shared context where nothing is written until it is *verified*, and an auditable requirement→code→test→release trail — entirely as readable markdown, with humans always holding merge and deploy. The v2.0 differentiator: **"verified" means passed the §14 behavior gate**, recorded as a `verified_by` stamp the writing agent cannot forge or self-set.
-**Current focus:** Phase 45 — Traceability, build requests and architecture as input
+**Current focus:** Phase 46 — One-command install and install --migrate docs
 
 ## Current Position
 
-Phase: 45 (Traceability, build requests and architecture as input) — EXECUTING
-Plan: 16 of 16
-Status: Phase complete — ready for verification
-Last activity: 2026-11-26 — Phase 45 execution started
+Phase: 46 — One-command install and install --migrate docs
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-11-27 — Phase 45 complete, transitioned to Phase 46
 
 ## Gap-closure round 7 — PLANNED 2026-08-06, ready to execute
 
@@ -101,7 +101,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 
 **Velocity:**
 
-- Total plans completed: 591
+- Total plans completed: 607
 - Average duration: -
 - Total execution time: 0 hours
 
@@ -152,6 +152,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | 43 | 15 | - | - |
 | 43.1 | 17 | - | - |
 | 44 | 14 | - | - |
+| 45 | 16 | - | - |
 
 **Recent Trend:**
 
@@ -2629,12 +2630,14 @@ Recent decisions affecting current work:
 - [Phase 45]: 45-15: the Greenfield Mapper reports a bootstrap floor conflict and keeps working; no role edit, the Architect records the observation on the Orchestrator's routing
 - [Phase 45]: 45-15: the bootstrap floor stop sits after BA/PM files at Workflow 00 step 6, before step 7; WORKFLOW_STOP_BULLET_COUNT 58 -> 59 (untagged); WR-06 fixed, WR-04/WR-08/WR-09 stay open
 - [Phase 45]: Plan 45-16: Workflow 20 step 13 reserves a request to a named human when a ticket in its ## Blocks holds a human-stop bullet, whatever ## Question says; step 3 marks a merged request; the contract forbids an edit removing either mark. No program check (T-45-54 accepted). WR-07 fixed by cd31ae5d.
+- [Phase 45]: UAT 2026-11-27: WR-10 and WR-04 accepted as residuals (fix text kept as a pending todo); AR-05 accepted by Olger with a typed name; D-17, ARCH-02 and ROADMAP criterion 5 amended to the canonical floors; test 5 (Windows graft check) deferred with Windows support
 
 ### Pending Todos
 
 [From .planning/todos/pending/ — ideas captured during sessions]
 
-None yet.
+- `wr10-bootstrap-unknown-stack-item.md` — give the bootstrap `UNKNOWN - verify` stack item an owner after the floor stop lifts (WR-10, WR-04; Phase 45)
+- `windows-graft-check-45-06.md` — run the 45-06 graft protection on Windows git when Windows support is added (45-UAT test 5)
 
 ### Blockers/Concerns
 
@@ -2646,6 +2649,7 @@ None yet.
 **Open — v3.1:**
 
 - **[Phase 44] Reader unrun on other hosts and Windows** — `upstream.js` has no live run on Codex CLI, Antigravity CLI, OpenCode, Copilot CLI, Pi or Windows (44-UAT.md test 5, deferred). It fails closed with `UNKNOWN - verify`.
+- **[Phase 45] Graft protection unrun on Windows** — `upstreamGitDescends` sets `GIT_GRAFT_FILE` to the null device; the case ran on Linux only (45-UAT test 5, deferred with Windows support).
 - **[Phase 44] `InstructionsLoaded` hook silent on Claude Code 2.1.329** — the UP-05 nested-load item was accepted on transcript evidence; later red-team rounds need another instrument.
 - **[v3.1] npm name `grugops` unclaimed** — `npm view grugops` returned E404 on 2026-11-24, so anyone can publish it, and npm's moniker rule would then also block close spellings. A named human publishes `3.1.0-rc.0` by hand under dist-tag `next` early in the milestone (INST-07, S-04); trusted publishing can be configured only after the package exists. Today's `package.json` is the private `grugops-tooling`, so Phase 46's first plan readies a publishable manifest.
 
@@ -3036,11 +3040,11 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-11-26T20:58:09.234Z
-Stopped at: Completed 45-16-PLAN.md
+Last session: 2026-11-27
+Stopped at: Phase 45 complete, ready to plan Phase 46
 Resume file: None
 
 ## Operator Next Steps
 
-- Discuss Phase 45 with /gsd-discuss-phase 45 (traceability, build requests and architecture as input); it inherits the `escalation_days` key and TRC-03 raw-ID detection from Phase 44
-- Phase 46 may start in parallel: its first plan readies a publishable manifest so a named human can publish `grugops@3.1.0-rc.0` under `next` and claim the name (human only)
+- Discuss or plan Phase 46 with /gsd-discuss-phase 46 or /gsd-plan-phase 46 (one-command install and install --migrate docs); its first plan readies a publishable manifest so a named human can publish `grugops@3.1.0-rc.0` under `next` and claim the npm name (human only)
+- Phase 47 (universal consultant) depends on Phase 45 and can be planned next

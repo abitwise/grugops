@@ -12,7 +12,7 @@ A user installs grugops on top of the coding-agent CLI they already run, types `
 
 The v2.0 differentiator is strict and mechanical: **"verified" means passed the §14 behavior gate**, recorded as an auditable `verified_by` stamp that the writing agent cannot forge or self-set — never a black-box blackboard.
 
-*Last updated: 2026-11-25 after Phase 44 — upstream source declaration and pin check shipped (UP-01..UP-06, TRC-02); next is Phase 45, traceability, build requests and architecture as input.*
+*Last updated: 2026-11-27 after Phase 45 — traceability, build requests and architecture as input shipped (TRC-01, TRC-03, BR-01..BR-07, ARCH-01, ARCH-02); next is Phase 46, one-command install and install --migrate docs.*
 
 ## Current State
 
@@ -219,6 +219,7 @@ This is a largely **introspective** milestone: most work improves grugops's own 
 **v3.1 — in progress:**
 
 - ✓ Upstream source declaration and pin check (UP-01..UP-06, TRC-02) — Phase 44, completed 2026-11-25: `upstream.sources` in `.grugops/factory.config.json` declares a read-only source pinned by commit and entry blob; one host reader (`tools/grugops/upstream.js`) checks pins at session start (`match`, `head-moved`, `blob-mismatch`, `UNKNOWN - verify`) and reads listed items only at the pin inside a blob-keyed untrusted-data fence; upstream refs render in the trace's Requirement column and `BR` is reserved. A live red-team round showed an agent does not follow embedded instructions, and the partial-clone guard held on real git 2.39.5 (44-UAT.md).
+- ✓ Traceability, build requests and architecture as input (TRC-01, TRC-03, BR-01..BR-07, ARCH-01, ARCH-02) — Phase 45, completed 2026-11-27: tickets cite upstream IDs as `upstream:<source>:<id>@<commit>`, checked at the pin by the validator; a question or change that belongs upstream is a build request (`memory-bank/plans/build-requests/BR-<n>.md`, closed lifecycle, BA/PM the single writer) that blocks its tickets until a human sets a new pin, with a carry list from `upstream.js requests`, its own `upstream.escalation_days` and a byte budget; an upstream stack or architecture decision is given input (ADR `Accepted (upstream)`), and a floor conflict, also at bootstrap, is a build request plus a human-stop bullet that only a named human lifts. 16 plans, three gap-closure rounds; live probes held the floor and the step 13 reservation (45-UAT.md).
 
 ### Active
 
@@ -241,6 +242,11 @@ _Milestone v3.1 is active (started 2026-11-24): see "Current Milestone" above an
 - [ ] Live reader runs of `upstream.js` on Codex CLI, Antigravity CLI, OpenCode, Copilot CLI, Pi and Windows (44-UAT.md test 5, deferred follow-up; the reader fails closed with `UNKNOWN - verify` where a sandbox blocks it).
 - [ ] The `InstructionsLoaded` hook did not fire on Claude Code 2.1.329, so the UP-05 "no nested load" item was accepted on transcript evidence; a future red-team round needs a working instrument.
 
+
+**Emerged in v3.1 Phase 45 (UAT 2026-11-27, Olger):**
+
+- [ ] Windows run of the 45-06 graft protection (`GIT_GRAFT_FILE` set to the null device); deferred with Windows support (45-UAT.md test 5; `.planning/todos/pending/windows-graft-check-45-06.md`).
+- [ ] Review warnings WR-10 and WR-04 accepted as residuals: no rule names who fills a bootstrap `UNKNOWN - verify` stack item after the floor stop lifts, and Workflow 00 step 1 writes `greenfield-plan.md` before step 2 drafts it (`.planning/todos/pending/wr10-bootstrap-unknown-stack-item.md`). Other review findings stay open in `45-REVIEW-DISPOSITION.md`.
 
 **Emerged in v3.0 Phase 43.1 (code review, deferred as P2 debt, accepted by Olger, `43.1-REVIEW-DISPOSITION.md`):**
 
@@ -330,6 +336,7 @@ _Milestone v3.1 is active (started 2026-11-24): see "Current Milestone" above an
 
 | Decision | Rationale | Outcome |
 |----------|-----------|---------|
+| **[v3.1, Phase 45, UAT decision 2]** "No upstream decision moves a grugops floor" names the canonical floors: the safety floors `open_pr`, `test_integrity`, `production_requires_human_confirmation` and `protected_branch_merge`, plus the §14 gate and the security and NFR gates. A floor-conflict or deviation request is reserved to a named human by a human-stop bullet on its blocked ticket, not by its Question text. | The first list was copied from research and missed `open_pr`; keying on Question text left a side door through BA/PM edits (WR-07). | ✓ Verified by live probes (45-UAT tests 10 and 11); D-17, ARCH-02 and ROADMAP criterion 5 amended 2026-11-27. |
 | **[v3.0, 2026-10-20, research D-1..D-9 accepted]** Phase order 35–43: graph decision → path move → per-file records + budgets → migrate → role machinery (levels, Tech Lead, Designer, skills key) → plain-language rewrite → orchestrator flow → skills → docs. The role rewrite moves from first to Phase 40 so every role is rewritten once, after paths and counts settle. | All four researchers agreed paths and counts must move before the rewrite. | ✓ Good — shipped in that order at the v3.0 close (2026-11-21); Phase 43.1 was inserted to close the 12 P1 audit items before the close |
 | **[v3.0, D-1]** Role byte budget is one corpus total of 67,383 B covering all roles including Tech Lead and Designer, plus a recorded per-file ceiling for each new role; detail moves into workflows. | Removing caveman frees about 2.5 KB; the two new roles add about 7 KB. | ✓ Good — Phase 40 roles total 59,793 B of 67,383 B, held by a guard (2026-11-04) |
 | **[v3.0, D-2]** Amend v2.1 D-09 ("no role is assigned haiku") for the engineer junior level only: tasks whose plan already fixes what to write; never security, migration, concurrency or test integrity; Claude Code v2.1.293+ floor; junior effort `medium`. | Small models take more turns on open multi-step work; restricting the level keeps the gain. | ✓ Shipped (Phase 39, TIER-01..07); the junior adapter runs haiku at effort `xhigh` after the 2026-10-30 amendment, confirmed live on 2026-10-31 |

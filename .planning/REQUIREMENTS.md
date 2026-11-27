@@ -31,19 +31,19 @@
 
 ### Traceability
 
-- [ ] **TRC-01**: A BA/PM ticket cites the upstream IDs it implements as `upstream:<source>:<id>@<commit>`, or states `none (build-internal)`.
+- [x] **TRC-01**: A BA/PM ticket cites the upstream IDs it implements as `upstream:<source>:<id>@<commit>`, or states `none (build-internal)`.
 - [x] **TRC-02**: The rendered trace shows upstream refs in the Requirement column and never as phantom ticket rows; the `BR` prefix is reserved.
-- [ ] **TRC-03**: The validator confirms that every upstream ID a ticket cites exists at the pinned commit, using the ID grammar the source declares.
+- [x] **TRC-03**: The validator confirms that every upstream ID a ticket cites exists at the pinned commit, using the ID grammar the source declares.
 
 ### Build requests
 
-- [ ] **BR-01**: A role that needs something upstream owns (an answer, or a change to what the product is) writes a build-request file with a stable ID, the upstream IDs it touches, the raising pin, options with a recommended default, and the tickets it blocks.
+- [x] **BR-01**: A role that needs something upstream owns (an answer, or a change to what the product is) writes a build-request file with a stable ID, the upstream IDs it touches, the raising pin, options with a recommended default, and the tickets it blocks.
 - [x] **BR-02**: A ticket waiting on a build request stays in `Blocked` with a bullet naming the request, and a board from before v3.1 validates unchanged (cross-version test).
 - [x] **BR-03**: Build requests follow a closed lifecycle, are deduplicated, and BA/PM is their single writer.
-- [ ] **BR-04**: The human sees a carry list of open build requests to take upstream; grugops never writes into the upstream repository.
-- [ ] **BR-05**: A build request is answered only by a new pin a human sets; the answer enters the shared context as a `claim` citing the upstream ID and pin.
-- [ ] **BR-06**: Upstream waits use their own escalation threshold, separate from `blocked_escalation_days`.
-- [ ] **BR-07**: The build-request folder has a byte budget, checked by the validator and `state-check`.
+- [x] **BR-04**: The human sees a carry list of open build requests to take upstream; grugops never writes into the upstream repository.
+- [x] **BR-05**: A build request is answered only by a new pin a human sets; the answer enters the shared context as a `claim` citing the upstream ID and pin.
+- [x] **BR-06**: Upstream waits use their own escalation threshold, separate from `blocked_escalation_days`.
+- [x] **BR-07**: The build-request folder has a byte budget, checked by the validator and `state-check`.
 
 ### Architecture as input
 
@@ -118,16 +118,16 @@ Which phases cover which requirements. Updated during roadmap creation.
 | UP-04 | Phase 44 | Complete |
 | UP-05 | Phase 44 | Complete |
 | UP-06 | Phase 44 | Complete |
-| TRC-01 | Phase 45 | Pending |
+| TRC-01 | Phase 45 | Complete |
 | TRC-02 | Phase 44 | Complete |
-| TRC-03 | Phase 45 | Pending |
-| BR-01 | Phase 45 | Pending |
+| TRC-03 | Phase 45 | Complete |
+| BR-01 | Phase 45 | Complete |
 | BR-02 | Phase 45 | Complete |
 | BR-03 | Phase 45 | Complete |
-| BR-04 | Phase 45 | Pending |
-| BR-05 | Phase 45 | Pending |
-| BR-06 | Phase 45 | Pending |
-| BR-07 | Phase 45 | Pending |
+| BR-04 | Phase 45 | Complete |
+| BR-05 | Phase 45 | Complete |
+| BR-06 | Phase 45 | Complete |
+| BR-07 | Phase 45 | Complete |
 | ARCH-01 | Phase 45 | Complete |
 | ARCH-02 | Phase 45 | Complete |
 | CON-01 | Phase 47 | Pending |
