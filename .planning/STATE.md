@@ -5,11 +5,11 @@ milestone_name: Upstream design, consultation and one-command install
 current_phase: 46
 current_phase_name: One-command install and install --migrate docs
 status: planning
-stopped_at: Phase 45 complete, ready to plan Phase 46
-last_updated: "2026-11-27T20:01:29.064Z"
+stopped_at: Phase 46 context gathered
+last_updated: "2026-11-27T22:56:58.852Z"
 last_activity: 2026-11-27
 last_activity_desc: Phase 45 complete, transitioned to Phase 46
-state_head: d44b57dac2017d2cedafa4f9a4b2992e3c269628
+state_head: 170a54b6d4567669aec7a3d238bce48f2c0db6b0
 progress:
   total_phases: 5
   completed_phases: 2
@@ -3040,9 +3040,9 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-11-27
-Stopped at: Phase 45 complete, ready to plan Phase 46
-Resume file: None
+Last session: 2026-11-27T22:56:58.485Z
+Stopped at: Phase 46 context gathered
+Resume file: .planning/phases/46-one-command-install-and-install-migrate-docs/46-CONTEXT.md
 
 ## Operator Next Steps
 
