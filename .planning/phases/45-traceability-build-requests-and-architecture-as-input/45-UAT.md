@@ -3,7 +3,7 @@ status: complete
 phase: 45-traceability-build-requests-and-architecture-as-input
 source: [45-VERIFICATION.md]
 started: 2026-11-26T15:10:00Z
-updated: 2026-11-27T20:00:10.959Z
+updated: 2026-11-27T20:00:36.658Z
 ---
 
 ## Current Test
@@ -44,7 +44,8 @@ note: 'accepted by Olger: "3 accept, 4 accept, 6 accept, 7 accept, 5 blocked, 9 
 
 expected: On a Windows host with git, a local graft file (or replace ref) cannot make `upstream.js requests` treat a non-descendant pin as a descendant (`GIT_GRAFT_FILE` set to the null device). Cannot be exercised on the Linux dev host.
 result: skipped
-reason: "5 skip: currently skipping windows support, i will add it later." (Olger, 2026-11-27; a deferral, not a named risk acceptance)
+reason: "Deferred follow-up: 5 skip: currently skipping windows support, i will add it later."
+note: "Olger, 2026-11-27. A deferral, not a named risk acceptance."
 earlier: "5 blocked" (no Windows host with git available; Olger, 2026-11-26)
 retest_when: "Windows support is added: on Windows with git and Node 22+, run npx vitest run scripts/upstream-git.test.ts -t \"grafts file\" (the case is not skipped on win32); tracked in .planning/todos/pending/windows-graft-check-45-06.md"
 
@@ -123,6 +124,12 @@ issues: 1
 pending: 0
 skipped: 1
 blocked: 0
+
+## Deferred Follow-Ups
+
+- test: 5
+  idea: "5 skip: currently skipping windows support, i will add it later."
+  deferred_at: 2026-11-27
 
 ## Gaps
 
