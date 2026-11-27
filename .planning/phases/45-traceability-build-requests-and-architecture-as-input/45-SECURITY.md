@@ -74,7 +74,7 @@ Built from the `<threat_model>` blocks of 45-01..45-16 (authored at plan time). 
 | T-45-09 | Tampering | `answered` entry | medium | mitigate | the answer pin must be a full object id of the raising pin's length and differ from it (BR-05), so an unchanged pin cannot close a request | closed |
 | T-45-10 | Tampering | parseBuildRequestDocument | medium | mitigate | closed grammar: the legal form is declared and the complement refused by code; reasons quote no file text, so a refusal cannot carry injected text into a report | closed |
 | T-45-11 | Denial of service | the build-request folder | medium | mitigate | per-file budget of 8 KiB in both programs; an over-budget file is a finding naming it | closed |
-| T-45-12 | Denial of service | state-check and validator reads | medium | mitigate | measured by lstat; read through the non-blocking reader under a ceiling; a FIFO, link or folder link is refused by name and never opened (tested) | open — below high threshold (non-blocking); folder-link part proposed for acceptance as AR-05, awaiting a typed-name confirmation |
+| T-45-12 | Denial of service | state-check and validator reads | medium | mitigate | measured by lstat; read through the non-blocking reader under a ceiling; a FIFO, link or folder link is refused by name and never opened (tested) | closed — FIFO and record-link parts mitigated; folder-link part accepted as AR-05 (accepted by Olger, typed name, 2026-11-27) |
 | T-45-13 | Information disclosure / Elevation | refusal output | medium | mitigate | findings carry the file name and the refusal code; parser reasons quote no file text; a planted marker line never appears in output (tested) | closed |
 | T-45-14 | Tampering | seedState over an existing build-request folder | high | mitigate | per-file skip-if-exists; a re-install case proves an existing `BR-1.md` stays byte for byte | closed |
 | T-45-15 | Repudiation | an old `state-check.js` silent about the new folder | medium | mitigate | the skew finding names the mismatch; the deliberate skew run (case d) pins it from both programs | closed |
@@ -134,7 +134,7 @@ Built from the `<threat_model>` blocks of 45-01..45-16 (authored at plan time). 
 | AR-02 | T-45-38 | The older program refuses the new line as `bad-transition` with exit 2, which is surfaced and never read as a pass; RUNNABLE_SET_STAMP moves, so skew is reported; v3.1 is unreleased. | plan 45-12 disposition | 2026-11-26 |
 | AR-03 | T-45-47 | An unblock takes three departures from Workflow 20 by two roles (BA/PM omits the bullet, the Orchestrator fails to confirm it, BA/PM withdraws against step 13 and the stop bullet). No program checks it, because human decision 3 rules out a new check. The Done condition names the bullet, and the UAT deviation probe exercises the path. | plan 45-13 disposition (human decision 3) | 2026-11-26 |
 | AR-04 | T-45-54 | A prose-tier rule. The ticket stays `Blocked` under its human-stop bullet, because step 12 moves a ticket only when no other bullet remains, and only a named human removes that bullet. A check on `## Question` text would be a heuristic detector, and one on ticket bullets misses probe case d2. Human decision 3 chose text-only fixes for this family; the live re-probe exercises the agent path. | plan 45-16 disposition (human decision 3) | 2026-11-26 |
-| AR-05 | T-45-12 (folder-link part) | The validator follows a symbolic link at the build-requests folder itself (state-check refuses it), as it does for the ticket, NFR and trace folders (45-04-SUMMARY key decision). Each record under the folder is still checked with lstat, so a FIFO or link record is never opened; output carries only the file name, the refusal code and the grammar's own sentence. The FIFO and record-link parts of T-45-12 are mitigated. | PENDING: the human chose "Accept the risk" from a menu on 2026-11-26; a typed-name confirmation is still required before this row counts as accepted | 2026-11-26 |
+| AR-05 | T-45-12 (folder-link part) | The validator follows a symbolic link at the build-requests folder itself (state-check refuses it), as it does for the ticket, NFR and trace folders (45-04-SUMMARY key decision). Each record under the folder is still checked with lstat, so a FIFO or link record is never opened; output carries only the file name, the refusal code and the grammar's own sentence. The FIFO and record-link parts of T-45-12 are mitigated. | accepted by Olger (typed: "12 pass, 13 accept, 14 accept, Olger", 45-UAT test 14a; menu choice 2026-11-26 confirmed) | 2026-11-27 |
 | AR-06 | T-45-SC (all 16 plans) | This phase installs no package (45-RESEARCH.md Package Legitimacy Audit: none); `package.json` and `package-lock.json` are unchanged since the first 45-01 commit. | plan dispositions | 2026-11-26 |
 
 *Accepted risks do not resurface in future audit runs.*
@@ -150,13 +150,14 @@ These are open in `45-REVIEW-DISPOSITION.md`; each touches a closed threat but f
 | Audit Date | Threats Total | Closed | Open | Run By |
 |------------|---------------|--------|------|--------|
 | 2026-11-26 | 71 | 70 | 1 (non-blocking, medium) | gsd-security-auditor (70 closed by evidence or plan acceptance); T-45-12 folder-link part awaiting typed-name acceptance (AR-05) |
+| 2026-11-27 | 71 | 71 | 0 | UAT 45 test 14a: T-45-12 folder-link part accepted by Olger with a typed name (AR-05) |
 
 ---
 
 ## Sign-Off
 
 - [x] All threats have a disposition (mitigate / accept / transfer)
-- [ ] Accepted risks documented in Accepted Risks Log (AR-05 awaits a typed-name confirmation)
+- [x] Accepted risks documented in Accepted Risks Log (AR-05 accepted by Olger, typed name, 2026-11-27)
 - [x] `threats_open: 0` confirmed
 - [x] `status: verified` set in frontmatter
 

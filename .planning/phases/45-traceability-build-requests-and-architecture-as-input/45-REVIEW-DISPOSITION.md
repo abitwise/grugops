@@ -5,11 +5,11 @@ titles: json
 findings:
   - id: WR-10
     severity: warning
-    disposition: open
+    disposition: accepted
     title: "Nothing resolves the `UNKNOWN - verify` stack item after the human lifts the bootstrap stop"
   - id: WR-04
     severity: warning
-    disposition: open
+    disposition: accepted
     title: "Workflow 00 step 1 writes into `greenfield-plan.md` before step 2 drafts that file (carried forward, still applies to the changed text)"
   - id: WR-08
     severity: warning
@@ -99,7 +99,7 @@ findings:
     severity: info
     disposition: fixed
     title: "`stateConfigAbs` silently falls back to the working directory"
-open: 20
+open: 18
 total: 24
 recorded: 2026-11-26T22:03:46.178Z
 ---
@@ -108,8 +108,8 @@ recorded: 2026-11-26T22:03:46.178Z
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
-| WR-10 | warning | open | - |
-| WR-04 | warning | open | - |
+| WR-10 | warning | accepted | 45-UAT test 13, "12 pass, 13 accept, 14 accept, Olger" (residual; fix text kept in .planning/todos/pending/wr10-bootstrap-unknown-stack-item.md) |
+| WR-04 | warning | accepted | 45-UAT test 13, "12 pass, 13 accept, 14 accept, Olger" (residual; fix text kept in .planning/todos/pending/wr10-bootstrap-unknown-stack-item.md) |
 | WR-08 | warning | open | - |
 | IN-13 | info | open | - |
 | IN-14 | info | open | - |

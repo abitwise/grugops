@@ -48,7 +48,7 @@
 ### Architecture as input
 
 - [x] **ARCH-01**: When upstream provides a stack or architecture decision, the Greenfield Mapper and the Architect take it as given input (ADR status `Accepted (upstream)`); a deviation is a build request.
-- [x] **ARCH-02**: grugops floors (the §14 gate, security and NFR gates, verify-before-write, the git-host floor) never move; a conflict with upstream architecture is a build request plus a human stop.
+- [x] **ARCH-02**: no upstream decision moves a grugops floor (the safety floors `open_pr`, `test_integrity`, `production_requires_human_confirmation` and `protected_branch_merge`, plus the §14 gate and the security and NFR gates); a conflict with upstream architecture is a build request plus a human stop.
 
 ### Consultant
 
