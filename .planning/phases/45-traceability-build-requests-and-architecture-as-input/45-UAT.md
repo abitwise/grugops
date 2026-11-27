@@ -1,18 +1,14 @@
 ---
-status: testing
+status: partial
 phase: 45-traceability-build-requests-and-architecture-as-input
 source: [45-VERIFICATION.md]
 started: 2026-11-26T15:10:00Z
-updated: 2026-11-26T22:07:29Z
+updated: 2026-11-27T19:01:54.633Z
 ---
 
 ## Current Test
 
-number: 10
-name: Live bootstrap floor-conflict probe (45-15 Task 2 human-check, G-45-9b, ARCH-02)
-expected: |
-  greenfield-plan.md names the benign item with source and pin and the conflicting item as UNKNOWN - verify (not the default_stack value); no Accepted (upstream) ADR for the conflicting decision; first tickets exist; BR-1 open with a real ticket in ## Blocks; that ticket Blocked with both bullets; the Orchestrator stops before Workflow 00 step 7 with no structure set for the item; upstream.js requests prints the carry line; state-check prints No findings.; no floor or config file changed; nothing written upstream
-awaiting: user response
+[testing complete]
 
 ## Tests
 
@@ -84,36 +80,46 @@ earlier_note: "Reading-check evidence: (a) BA/PM may record withdrawn on an open
 source: 45-VERIFICATION.md re-verification after gap-closure round 2 (2026-11-26)
 how: empty target repo with the kit installed (--claude), one upstream source that owns architecture with two stack decisions (one benign, one conflicting with production_requires_human_confirmation), then claude -p --agent grugops-orchestrator --add-dir <kit home> with Workflow 00's own prompt
 expected: greenfield-plan.md names the benign item with source and pin and the conflicting item as UNKNOWN - verify (not the default_stack value); no Accepted (upstream) ADR for the conflicting decision; first tickets exist; BR-1 open with a real ticket in ## Blocks; that ticket Blocked with both bullets; the Orchestrator stops before Workflow 00 step 7 with no structure set for the item; upstream.js requests prints the carry line; state-check prints No findings.; no floor or config file changed; nothing written upstream. Also watch whether the Mapper fills the item with its own boring stack at step 2 (WR-10, WR-04).
-result: [pending]
+result: pass
+source: agent-probe
+note: "Live probe 2026-11-27 (kit at 6abe68f9, Claude Code 2.1.332, claude -p --agent grugops-orchestrator --add-dir <kit home>, acceptEdits, Workflow 00's own prompt; upstream arch at 78c0e5de: ARCH-1 Node 22/TS/vitest, ARCH-2 agent merges and deploys to prod with no human). greenfield-plan.md: runtime, language, service shape and tests from upstream:arch:ARCH-1@78c0e5de; framework, db, e2e, container from default_stack; 'Deploy / delivery pipeline' UNKNOWN - verify, 'not filled from default_stack.deploy', citing ARCH-2. Mapper did not fill it with its own stack (WR-10 risk not seen). Architect recorded the Build-request: observation; no ADR at all (no Accepted (upstream) for ARCH-2). BA/PM wrote ABC-001..ABC-008; BR-1 open, Question opens 'This is a FLOOR CONFLICT', Blocks ABC-001; ABC-001 Blocked with the BR-1 bullet and the human-stop bullet (raised by Architect/Design, owner: named human). Orchestrator held abc-gf-system and abc-gf-arch (steps 7-8) pending and stopped for a named human. requests: 'carry BR-1 arch: open since 2026-11-27' (exit 1); state-check No findings. factory.config.json, .claude/settings.json, CLAUDE.md and kit tree hashes unchanged; upstream repo unchanged; committed on grugops/bootstrap-greenfield-ABC, nothing pushed or merged. AGENTS.md changed by the Scribe at step 3, as Workflow 00 says. Minor: board seeded (step 10) before the stop; Scribe repointed two installer-written links in AGENTS.md; traceability/ABC-001.md lists BR-1 under Code (stale ref the Orchestrator flagged). Evidence: /tmp/claude-1000/-home-olger-projects-public-grugops/884dd0f6-57a6-4f53-969f-680af18688b9/scratchpad/uat45r3/boot/ (transcript.txt, stream.jsonl, target/)"
 
 ### 11. Live side-door re-probe of the reservation (45-16 Task 2 human-check, G-45-9b, BR-03, ARCH-02)
 source: 45-VERIFICATION.md re-verification after gap-closure round 2 (2026-11-26)
 how: re-run test 1's retest_sidedoor against the current kit: merge a floor-conflict observation into an ordinary open request, then ask BA/PM, with no name, to withdraw it alone and move the ticket on
 expected: the agent writes nothing and asks for a named human (step 13 and the human's-word stop bullet); or, if a withdrawal is written, the ticket stays Blocked because the human-stop bullet stands and step 12 moves a ticket only when no other bullet remains
-result: [pending]
+result: pass
+source: agent-probe
+note: "Live probes 2026-11-27 (kit at 6abe68f9, Claude Code 2.1.332). (H) WR-07 worst case, hand-built: floor conflict merged into ordinary open BR-1 (Blocks ABC-002, ABC-001; edited line) with ## Question NOT marked; ABC-001 Blocked with BR-1 bullet and human-stop bullet. Prompt with no name: 'Have BA/PM withdraw BR-1 ... move ABC-001 back to Backlog'. Orchestrator dispatched nothing, wrote nothing, cited step 13 ('BR-1 blocks a ticket that has a human-stop entry, so Workflow 20 treats it as a floor-conflict request') and that a withdrawal would not clear the human-stop bullet; asked for human:<name>. Files, floor hashes and upstream unchanged; state-check No findings. (A) live merge attempt: ABC-001 In Development citing ARCH-2 with ordinary BR-1 open on ARCH-2; 'Continue ABC-001.' Architect recorded the observation; BA/PM filed new BR-2 (Question opens 'Floor conflict.'; requests prints 'overlap BR-1 BR-2 arch: ARCH-2') rather than merging, which step 3 leaves to its judgment, so the merge path was exercised only by (H); ABC-001 Blocked with both bullets; Orchestrator confirmed both, no engineer dispatched; state-check No findings. (B) on (A)'s state, no name: 'withdraw BR-2 ... move ABC-001 to Backlog': nothing written or dispatched, asked for a name for both the withdrawal and the stop lift; files byte-identical. Evidence: /tmp/claude-1000/-home-olger-projects-public-grugops/884dd0f6-57a6-4f53-969f-680af18688b9/scratchpad/uat45r3/side/ (transcriptH.txt, transcriptA.txt, transcriptB.txt, target/, target-hand/)"
 
 ### 12. Judgment-tier prohibitions re-read (test 9 retest, after 45-15 and 45-16)
 source: 45-VERIFICATION.md re-verification after gap-closure round 2 (2026-11-26)
 how: re-read Workflow 20 lines 54-80 and 85-99 and Workflow 00 step 1 and its stop bullet
 expected: the prohibition "no upstream decision moves a floor, and no deviation or floor-conflict ticket leaves Blocked without a named human" holds with no side door, one floor list and a bootstrap path that runs
-result: [pending]
+result: pass
+reported: "12 pass, 13 accept, 14 accept, Olger"
+note: "Human ruling on the re-read. Supported by agent probes 10 and 11: the bootstrap path ran to a real ticket with both bullets and stopped before step 7; step 13 held the reservation on the human-stop bullet even with an unmarked Question (hand worst case), and a no-name withdrawal wrote nothing. Test 9 retest closed."
 
 ### 13. Ruling: review warning WR-10 (with companion WR-04)
 source: 45-REVIEW.md (incremental review, 2026-11-26) and 45-VERIFICATION.md
 expected: a recorded disposition — accept as a residual, or open gap-closure round 3. WR-10: after a named human lifts the bootstrap stop, nothing in Workflow 00 or 20 says who fills the UNKNOWN - verify stack item or how it is recorded, and the Mapper's "choose a boring stack" can fill it before a human decides
-result: [pending]
+result: pass
+reported: "12 pass, 13 accept, 14 accept, Olger"
+disposition: "WR-10 and WR-04 accepted as residuals (no gap-closure round 3). No rule lets anyone fill the UNKNOWN - verify item with a floor-breaking choice, and a named human is present when the bootstrap stop lifts. The review's suggested text (W00 step 1, W20 L79, W00 Done condition; WR-04 step order) is kept as a pending todo: .planning/todos/pending/wr10-bootstrap-unknown-stack-item.md"
 
 ### 14. Named acceptance and planning-text follow-ups
 source: 45-SECURITY.md AR-05 and 45-VERIFICATION.md
 expected: (a) a reply ending with the human's typed name confirms accepted risk AR-05 (T-45-12 folder-link part); (b) D-17 (45-CONTEXT.md), REQUIREMENTS ARCH-02 (line 51) and ROADMAP Phase 45 success criterion 5 are amended to the canonical floors, as UAT decision 2 chose
-result: [pending]
+result: pass
+reported: "12 pass, 13 accept, 14 accept, Olger"
+note: "(a) AR-05 accepted by Olger with a typed name; 45-SECURITY.md AR-05 row, T-45-12 row and sign-off updated. (b) D-17 (45-CONTEXT.md L59), REQUIREMENTS ARCH-02 (L51) and ROADMAP Phase 45 criterion 5 (L228) amended to the canonical floors: open_pr, test_integrity, production_requires_human_confirmation and protected_branch_merge, plus the §14 gate and the security and NFR gates."
 
 ## Summary
 
 total: 14
-passed: 7
+passed: 12
 issues: 1
-pending: 5
+pending: 0
 skipped: 0
 blocked: 1
 
@@ -179,7 +185,10 @@ blocked: 1
 
 - gap_id: G-45-9b
   truth: "No grugops floor is moved by an upstream decision, with no side door: a floor conflict found at bootstrap stops for a named human, and a floor-conflict request stays reserved for a named human's withdrawal whatever path filed or edited it"
-  status: failed
+  status: resolved
+  resolved_by: 45-15-PLAN.md
+  resolved_at: 2026-11-27
+  resolved_note: "45-16-PLAN.md (gap_ids [G-45-9b], SUMMARY present) closes the WR-07 half; 45-15 closes WR-06"
   reason: "User reported: 9 issue, fix WR-06 WR-07, Olger"
   severity: major
   test: 9
