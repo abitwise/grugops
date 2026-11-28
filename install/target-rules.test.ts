@@ -1,0 +1,250 @@
+// target-rules.test.ts — where the installer installs, and the folders it refuses (phase 46, plan 46-02, INST-04,
+// D-13, D-14, D-15).
+//
+// npx keeps the caller's folder, so a user who runs the README command from a subfolder of a repository, or from the
+// home folder, would install in the wrong place. The rules held here:
+//   - D-13: with no --target and no TARGET, the default target is the git top level of the current folder, found by
+//     user-file.ts findRepoTop (a walk-up, chosen at the plan 46-02 decision checkpoint, option-a);
+//   - D-14: install and --migrate refuse a target outside every git work tree, before any write, with or without
+//     DRY_RUN; --check, --update and --prune-old-kit are not refused for it (D-15);
+//   - the git-equivalence table: findRepoTop gives the folder `git rev-parse --show-toplevel` gives, compared by real
+//     path, for a plain repository, a subfolder, a linked worktree, a submodule and a nested repository, and null
+//     where git has no work tree (inside `.git`, a bare repository, a plain folder).
+//
+// The installer runs are the COMMITTED install/install.js (run `npm run build` first), hermetic: a scratch HOME and
+// USERPROFILE, PATH set to an empty folder (so no git is reachable from the child: the detector needs none), and every
+// scratch folder under one realpath'd mkdtemp root, removed by afterAll. The equivalence table runs real git in the
+// test process with a scratch global config and every GIT_* variable removed.
+//
+// Vitest `globals: false` (the repo default) → the test functions are imported explicitly.
+
+import { describe, it, expect, afterAll } from "vitest";
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { spawnSync } from "node:child_process";
+import { findRepoTop } from "./user-file.js";
+import { INSTALL_JS, MARKER_REL, hermeticEnv, lineNamesPath, makeRepoMarker, pathText, snapshotTree, spawnBin } from "./installer-paths.test-support.js";
+
+const ROOT = realpathSync(mkdtempSync(join(tmpdir(), "grugops-target-rules-")));
+afterAll(() => rmSync(ROOT, { recursive: true, force: true }));
+
+let seq = 0;
+/** A fresh empty folder under ROOT. */
+function scratch(name: string): string {
+  const d = join(ROOT, `${String(seq++).padStart(2, "0")}-${name}`);
+  mkdirSync(d, { recursive: true });
+  return d;
+}
+
+/** A scratch HOME, an empty PATH folder and a kit home path that does not exist yet. */
+interface Row {
+  readonly home: string;
+  readonly bin: string;
+  readonly kitHome: string;
+}
+function row(): Row {
+  const base = scratch("row");
+  const home = join(base, "home");
+  const bin = join(base, "bin");
+  mkdirSync(home);
+  mkdirSync(bin);
+  return { home, bin, kitHome: join(base, "kit-home") };
+}
+
+const REFUSAL = "is not inside a git repository";
+
+describe("the OS temp folder is outside every work tree (so every case below is meaningful)", () => {
+  it("findRepoTop of the real temp folder is null", () => {
+    const top = findRepoTop(realpathSync(tmpdir()));
+    expect(top, "the OS temp folder is inside a git work tree; set TMPDIR to a folder outside one").toBeNull();
+  });
+});
+
+describe("D-13: the default target is the git top level of the current folder (plan 46-02)", () => {
+  it("tracer: from a subfolder, an install with no --target and no TARGET lands at the top level", () => {
+    const r = row();
+    const repo = makeRepoMarker(scratch("repo"));
+    const sub = join(repo, "sub");
+    mkdirSync(sub);
+    const run = spawnBin(INSTALL_JS, ["--claude", "--yes"], repo, r.kitHome, {
+      home: r.home,
+      cwd: sub,
+      env: { ...hermeticEnv(r.home, r.bin), TARGET: undefined },
+    });
+    expect(run.status, run.stdout + run.stderr).toBe(0);
+    expect(existsSync(join(repo, MARKER_REL)), run.stdout).toBe(true);
+    expect(existsSync(join(sub, ".grugops")), run.stdout).toBe(false);
+    const targetLines = run.stdout.split("\n").filter((l) => l.startsWith("target:"));
+    expect(targetLines.length, run.stdout).toBeGreaterThan(0);
+    for (const l of targetLines) expect(lineNamesPath(l, repo), l).toBe(true);
+  });
+
+  it("a named target in a subfolder of a work tree is accepted (decision checkpoint option-a)", () => {
+    const r = row();
+    const repo = makeRepoMarker(scratch("monorepo"));
+    const pkg = join(repo, "packages", "app");
+    mkdirSync(pkg, { recursive: true });
+    const run = spawnBin(INSTALL_JS, ["--claude", "--yes"], pkg, r.kitHome, { home: r.home, env: hermeticEnv(r.home, r.bin), dryRun: true });
+    expect(run.status, run.stdout + run.stderr).toBe(0);
+    expect(run.stderr).not.toContain(REFUSAL);
+  });
+});
+
+describe("D-14: install and --migrate refuse a folder outside every work tree, before any write (plan 46-02)", () => {
+  for (const [label, dryRun] of [
+    ["install", false],
+    ["install under DRY_RUN", true],
+  ] as const) {
+    it(`${label}: exit 1, one stderr sentence naming the folder and git init, nothing on stdout, nothing written`, () => {
+      const r = row();
+      const plain = scratch("plain");
+      writeFileSync(join(plain, "notes.txt"), "user notes\n");
+      const before = snapshotTree(plain);
+      const run = spawnBin(INSTALL_JS, ["--claude", "--yes"], plain, r.kitHome, { home: r.home, env: hermeticEnv(r.home, r.bin), dryRun });
+      expect(run.status, run.stdout + run.stderr).toBe(1);
+      expect(run.stdout).toBe("");
+      expect(run.stderr).toContain(REFUSAL);
+      expect(run.stderr).toContain("git init");
+      expect(lineNamesPath(run.stderr.trim(), plain), run.stderr).toBe(true);
+      expect(snapshotTree(plain)).toBe(before);
+      expect(existsSync(r.kitHome)).toBe(false);
+    });
+  }
+
+  for (const dryRun of [false, true]) {
+    it(`--migrate${dryRun ? " under DRY_RUN" : ""} is refused the same way`, () => {
+      const r = row();
+      const plain = scratch("plain-migrate");
+      const before = snapshotTree(plain);
+      const run = spawnBin(INSTALL_JS, ["--migrate", "--claude", "--yes"], plain, r.kitHome, { home: r.home, env: hermeticEnv(r.home, r.bin), dryRun });
+      expect(run.status, run.stdout + run.stderr).toBe(1);
+      expect(run.stdout).toBe("");
+      expect(run.stderr).toContain(REFUSAL);
+      expect(snapshotTree(plain)).toBe(before);
+      expect(existsSync(r.kitHome)).toBe(false);
+    });
+  }
+
+  it("an inherited GIT_DIR naming another real repository does not make the plain folder pass", () => {
+    const r = row();
+    const other = makeRepoMarker(scratch("other-repo"));
+    const plain = scratch("plain-gitdir");
+    const run = spawnBin(INSTALL_JS, ["--claude", "--yes"], plain, r.kitHome, {
+      home: r.home,
+      env: { ...hermeticEnv(r.home, r.bin), GIT_DIR: join(other, ".git"), GIT_WORK_TREE: plain },
+    });
+    expect(run.status, run.stdout + run.stderr).toBe(1);
+    expect(run.stderr).toContain(REFUSAL);
+    expect(existsSync(r.kitHome)).toBe(false);
+  });
+
+  it.skipIf(process.platform === "win32")("a FIFO named .git does not hang the detector (skipped on win32: no mkfifo there)", () => {
+    const r = row();
+    const dir = scratch("fifo");
+    const made = spawnSync("mkfifo", [join(dir, ".git")], { encoding: "utf8" });
+    expect(made.status, `mkfifo failed: ${made.stderr ?? ""}${made.error?.message ?? ""}`).toBe(0);
+    const run = spawnBin(INSTALL_JS, ["--claude", "--yes"], dir, r.kitHome, { home: r.home, env: hermeticEnv(r.home, r.bin), timeoutMs: 60_000 });
+    expect(run.signal, "the installer was killed: the detector blocked on the FIFO").toBeNull();
+    expect(run.status, run.stdout + run.stderr).toBe(1);
+    expect(run.stderr).toContain(REFUSAL);
+    // The child returned, so the in-process call cannot block either.
+    expect(findRepoTop(dir)).toBeNull();
+  });
+
+  it("--check is not refused for a folder outside every work tree (D-15)", () => {
+    const r = row();
+    const plain = scratch("plain-check");
+    const run = spawnBin(INSTALL_JS, ["--check"], plain, r.kitHome, { home: r.home, env: hermeticEnv(r.home, r.bin) });
+    expect(run.stderr).not.toContain(REFUSAL);
+    expect(run.stdout).not.toBe("");
+  });
+});
+
+// ── the git-equivalence table (D-13) ───────────────────────────────────────────────────────────────────────────────
+
+const GIT_HOME = scratch("git-home");
+const GIT_GLOBAL = join(GIT_HOME, "gitconfig");
+writeFileSync(GIT_GLOBAL, "");
+/** The test process's environment with every GIT_* variable removed and a scratch, empty global config. */
+function gitEnv(): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = {};
+  for (const [k, v] of Object.entries(process.env)) if (!k.startsWith("GIT_")) env[k] = v;
+  env.GIT_CONFIG_GLOBAL = GIT_GLOBAL;
+  env.GIT_CONFIG_NOSYSTEM = "1";
+  return env;
+}
+const GIT_CFG = ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "init.defaultBranch=main", "-c", "protocol.file.allow=always"];
+function git(cwd: string, ...args: string[]): { status: number | null; stdout: string; stderr: string } {
+  const r = spawnSync("git", [...GIT_CFG, ...args], { cwd, encoding: "utf8", env: gitEnv() });
+  if (r.error) throw new Error(`git could not be run (the equivalence table needs real git on PATH): ${r.error.message}`);
+  return { status: r.status, stdout: r.stdout ?? "", stderr: r.stderr ?? "" };
+}
+function mustGit(cwd: string, ...args: string[]): void {
+  const r = git(cwd, ...args);
+  if (r.status !== 0) throw new Error(`git ${args.join(" ")} failed in ${cwd}: ${r.stderr}`);
+}
+/** git's answer: the real path of `git rev-parse --show-toplevel`, or null on a non-zero exit. */
+function gitTop(dir: string): string | null {
+  const r = git(dir, "rev-parse", "--show-toplevel");
+  return r.status === 0 ? realpathSync(r.stdout.trim()) : null;
+}
+/** findRepoTop's answer by real path. */
+function ourTop(dir: string): string | null {
+  const top = findRepoTop(dir);
+  return top === null ? null : realpathSync(top);
+}
+
+describe("findRepoTop agrees with git rev-parse --show-toplevel (D-13, plan 46-02 decision option-a)", () => {
+  it("eight rows: plain, subfolder, linked worktree, submodule, nested, inside .git, bare, plain folder", () => {
+    const base = scratch("git-table");
+    const repo = join(base, "repo");
+    mkdirSync(repo);
+    mustGit(repo, "init", "-q");
+    mustGit(repo, "commit", "-q", "--allow-empty", "-m", "first");
+    const sub = join(repo, "sub", "deeper");
+    mkdirSync(sub, { recursive: true });
+
+    const wt = join(base, "wt");
+    mustGit(repo, "worktree", "add", "-q", wt);
+
+    const modSrc = join(base, "mod-src");
+    mkdirSync(modSrc);
+    mustGit(modSrc, "init", "-q");
+    mustGit(modSrc, "commit", "-q", "--allow-empty", "-m", "mod");
+    mustGit(repo, "submodule", "add", "-q", modSrc, "mod");
+    const mod = join(repo, "mod");
+
+    const nested = join(repo, "nested");
+    mkdirSync(nested);
+    mustGit(nested, "init", "-q");
+    const nestedSub = join(nested, "inner");
+    mkdirSync(nestedSub);
+
+    const bare = join(base, "bare.git");
+    mustGit(base, "init", "-q", "--bare", bare);
+
+    const plain = join(base, "plain");
+    mkdirSync(plain);
+
+    const rows: readonly [string, string, boolean][] = [
+      ["plain repository", repo, true],
+      ["subfolder", sub, true],
+      ["linked worktree", wt, true],
+      ["submodule", mod, true],
+      ["nested repository", nestedSub, true],
+      ["the repository's .git folder", join(repo, ".git"), false],
+      ["bare repository", bare, false],
+      ["plain folder", plain, false],
+    ];
+    const seen: string[] = [];
+    for (const [label, dir, hasTop] of rows) {
+      const g = gitTop(dir);
+      const o = ourTop(dir);
+      expect(`${label}: git ${g === null ? "none" : "top"}`).toBe(`${label}: git ${hasTop ? "top" : "none"}`);
+      expect(`${label}: ${o === null ? "null" : pathText(o)}`).toBe(`${label}: ${g === null ? "null" : pathText(g)}`);
+      seen.push(label);
+    }
+    expect(seen.length).toBe(8);
+  });
+});

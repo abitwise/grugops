@@ -143,6 +143,25 @@ export function makeFixture(d: string): string {
   return d;
 }
 
+/**
+ * THE REPOSITORY MARKER (phase 46, plan 46-02, D-14): make `d` an empty git repository's top level, with no git binary.
+ * It creates `d/.git/objects/`, `d/.git/refs/` and the file `d/.git/HEAD` holding `ref: refs/heads/main` and one LF:
+ * the three entries git requires of a repository directory, so git (`git rev-parse --show-toplevel` answers `d`) and
+ * user-file.ts findRepoTop both recognize it. Install and --migrate refuse a target outside every work tree, so a test
+ * that installs into a scratch folder marks it first. Returns `d`.
+ */
+export function makeRepoMarker(d: string): string {
+  mkdirSync(join(d, ".git", "objects"), { recursive: true });
+  mkdirSync(join(d, ".git", "refs"), { recursive: true });
+  writeFileSync(join(d, ".git", "HEAD"), "ref: refs/heads/main\n");
+  return d;
+}
+
+/** A fresh scratch folder under the OS temp folder (mkdtempSync with `prefix`), marked as a repository by makeRepoMarker. */
+export function makeRepoDir(prefix: string): string {
+  return makeRepoMarker(mkdtempSync(join(tmpdir(), prefix)));
+}
+
 /** The pre-v3 ticket makePreV3StateFixture plants, relative to the target (joined from LEGACY_STATE_ROOT_REL). */
 export const PRE_V3_TICKET_REL = join(LEGACY_STATE_ROOT_REL, "tickets", "T-001-user-ticket.md");
 /** The pre-v3 board's bytes makePreV3StateFixture plants: recognizably the user's. */

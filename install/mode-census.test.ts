@@ -138,8 +138,11 @@ const SCRIPTS_DIR = join(INSTALL_DIR, "..", "scripts");
  * chmod reached through an alias (see LIMITS above).
  * 2026-11-28, plan 46-01 (re-derived by listing install/, not incremented): INSTALL_TEST_FILE_COUNT 48 -> 49 for
  * package-manifest.test.ts, which has no chmod call and no expected mode (it reads package.json, parses installer
- * source and compares the `npm pack --dry-run --json` file list with the derived read set). */
-const INSTALL_TEST_FILE_COUNT = 49;
+ * source and compares the `npm pack --dry-run --json` file list with the derived read set).
+ * 2026-11-28, plan 46-02 (re-derived by listing install/, not incremented): INSTALL_TEST_FILE_COUNT 49 -> 50 for
+ * target-rules.test.ts, which has no chmod call and no expected mode (it runs the installer from scratch folders and
+ * compares findRepoTop with `git rev-parse --show-toplevel`). */
+const INSTALL_TEST_FILE_COUNT = 50;
 // SCRIPTS_TEST_FILE_COUNT 80 -> 81 (2026-10-29, plan 39-05, re-derived by listing scripts/, not incremented) for
 // tier-kit-text.test.ts, which has no chmod call and no expected mode (it reads kit markdown and asserts phrases).
 // SCRIPTS_TEST_FILE_COUNT 81 -> 82 (2026-11-01, plan 40-01, re-derived by listing scripts/, not incremented) for

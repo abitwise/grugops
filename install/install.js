@@ -114,7 +114,7 @@ import { HIDE_CURSOR, decodeKeys, initialPicker, pickerRows, render, restoreTerm
 // it walks the path with lstat and answers `create`, `ok` (a regular file, never a link) or
 // `blocked` (a link, a special file, or a non-directory on the way). directoryComponent is the same
 // rule for the directories mkdirp creates, and unreadState is the one wording of an unread state.
-import { readUserFile, readForWrite, wayTo, kindAt, isRecordedAbsolute, directoryComponent, unreadState, isOwnLink, gone, pathLimitProblem, writeAccessProblem, TREE_MAX_ENTRIES, USER_FILE_MAX_BYTES, realTargetPath, realPathThroughExisting, pathNodes, kitHomeOverlap, sameRecordedPath, treeRecord, canonicalPathSpelling, absoluteSpelling, } from "./user-file.js";
+import { readUserFile, readForWrite, wayTo, kindAt, isRecordedAbsolute, directoryComponent, unreadState, isOwnLink, gone, pathLimitProblem, writeAccessProblem, TREE_MAX_ENTRIES, USER_FILE_MAX_BYTES, realTargetPath, realPathThroughExisting, pathNodes, kitHomeOverlap, sameRecordedPath, treeRecord, canonicalPathSpelling, absoluteSpelling, findRepoTop, } from "./user-file.js";
 // --- argument parsing (INSTALL-03), layered over the TARGET/INSTALL_MODE env overrides ---
 //   --check    run the non-mutating doctor (INSTALL-05): verify every referenced path resolves,
 //              name the FIRST failure with its referencing file, mutate nothing
@@ -371,12 +371,14 @@ function pickAgents(rows, checked) {
     }
     return answer;
 }
-// --- resolve TARGET (INSTALL-03): --target flag > TARGET env > prompt(default CWD). Non-TTY or
-// --yes takes the default without prompting (CI-safe). Resolved to absolute before any write. ---
+// --- resolve TARGET (INSTALL-03; phase 46, plan 46-02, D-13): --target flag > TARGET env > the git top level of the
+// current folder (user-file.ts findRepoTop) > the current folder. The last three are the prompt's default; non-TTY or
+// --yes takes the default without prompting (CI-safe). npx keeps the caller's folder, so without the top-level default
+// a run from `repo/sub` installed into `repo/sub` (research E1). Resolved to absolute before any write. ---
 function resolveTarget() {
     if (ARG_TARGET)
         return canonicalPathSpelling(resolve(ARG_TARGET));
-    const def = process.env.TARGET ? resolve(process.env.TARGET) : process.cwd();
+    const def = process.env.TARGET ? resolve(process.env.TARGET) : (findRepoTop(process.cwd()) ?? process.cwd());
     if (YES || !process.stdin.isTTY)
         return canonicalPathSpelling(def);
     // No-target modes never install INTO a repo (WR-02): --update is kit-home-only and
@@ -3369,6 +3371,17 @@ if (PRUNE_OLD_KIT) {
         console.log(`\n== prune complete${DRY_RUN ? " (DRY_RUN — nothing changed)" : ""} ==`);
     }
     process.exit(VERIFY_FINDINGS > 0 ? 3 : 0);
+}
+// --- D-14 not-a-repository refusal (ALWAYS-ON; phase 46, plan 46-02): install and --migrate write only into a git
+// work tree. It sits here, after the --check, --update and --prune-old-kit early branches (D-15: those modes are not
+// refused outside a work tree; --check must still diagnose a folder) and before the self-checkout guard, the kit-home
+// overlap guard, the --migrate branch, the run banner and every write, so a refused run prints nothing on stdout and
+// writes nothing in the target or the kit home. Neither DRY_RUN nor --allow-self exempts it. findRepoTop is the one
+// detector (user-file.ts); TARGET may be the user's --target or TARGET, and any folder inside a work tree passes, its
+// top level or a subfolder (decision checkpoint option-a, 2026-11-28). ---
+if (findRepoTop(TARGET) === null) {
+    process.stderr.write(`refusing: ${TARGET} is not inside a git repository. Run \`git init\` there first, then run the install again.\n`);
+    process.exit(1);
 }
 // --- D-07 self-checkout guard (ALWAYS-ON): runs unconditionally after TARGET resolution, before
 // any write, independent of TTY / --yes (Pitfall 3). Refuse when EITHER resolved TARGET ==

@@ -356,6 +356,73 @@ export function realPathThroughExisting(p) {
         return null;
     }
 }
+// ── THE ONE REPOSITORY DETECTOR (phase 46, plan 46-02, D-13, D-14, D-15) ─────────────────────────────────
+//
+// isGitEntry: whether `dotGit` (a folder's `.git`) makes that folder a work tree's top level. Followed
+// through a link, as git does (statSync). Two shapes count:
+//   - a directory holding a regular file `HEAD`, a directory `objects` and a directory `refs`, the three
+//     entries git requires of a repository directory (a plain repository, a nested repository);
+//   - a regular file whose first line starts with `gitdir: ` (a linked worktree, a submodule). It is read
+//     only through readUserFile with a 4096-byte bound, which opens nothing that is not a regular file, so
+//     a FIFO or a device named `.git` cannot block the walk.
+// Anything else (absent, unreadable, a FIFO, a device, a directory missing one of the three) does not.
+function isGitEntry(dotGit) {
+    let st;
+    try {
+        st = statSync(dotGit);
+    }
+    catch {
+        return false;
+    }
+    if (st.isDirectory()) {
+        try {
+            return statSync(join(dotGit, "HEAD")).isFile() && statSync(join(dotGit, "objects")).isDirectory() && statSync(join(dotGit, "refs")).isDirectory();
+        }
+        catch {
+            return false;
+        }
+    }
+    if (!st.isFile())
+        return false;
+    const r = readUserFile(dotGit, 4096);
+    return r.state === "ok" && r.text.startsWith("gitdir: ");
+}
+/**
+ * The top level of the git work tree that holds `start`, or null when `start` is in no work tree (D-13).
+ * install.ts's default target and its not-a-repository refusal (D-14), and uninstall.ts's default target
+ * (D-15), all ask this one function.
+ *
+ * It walks up from `start`, resolved with path.resolve and kept in the user's spelling (no real path, so a
+ * printed target keeps the spelling the user typed), one folder at a time to the filesystem root, and the
+ * first folder whose `.git` passes isGitEntry is the top level. When the way from that folder down to
+ * `start` begins with a `.git` segment, `start` is inside a git directory, which has no work tree, and the
+ * answer is null, as git's is. A bare repository has no `.git` entry, so it is no work tree either.
+ *
+ * WHY A WALK-UP AND NOT A SPAWN OF `git rev-parse --show-toplevel` (D-13 names that command; the human chose
+ * this walk-up at the plan 46-02 decision checkpoint, option-a, 2026-11-28; research Pattern 4). It gives
+ * git's answer for a plain repository, a subfolder, a linked worktree, a submodule and a nested repository
+ * (install/target-rules.test.ts compares the two with real git), without the four ways a spawn answered
+ * wrongly here: git absent from PATH (the hermetic installer tests, machines with only a GUI client); git's
+ * refusal of a repository another user owns ("dubious ownership": Windows drives, WSL mounts, Docker
+ * volumes); git's resolved symbolic links, which lose the user's spelling; and an inherited GIT_DIR, which
+ * makes any folder pass. It reads no environment variable and spawns nothing. Known difference: a `.git`
+ * that git rejects for a deeper reason (a corrupt HEAD, a `gitdir:` naming nothing) still counts here.
+ */
+export function findRepoTop(start) {
+    const from = resolve(start);
+    let dir = from;
+    // The name of the folder the walk last came up from: the first segment below `dir` on the way to `from`.
+    let below = null;
+    for (;;) {
+        if (isGitEntry(join(dir, ".git")))
+            return below === ".git" ? null : dir;
+        const up = dirname(dir);
+        if (up === dir)
+            return null;
+        below = basename(dir);
+        dir = up;
+    }
+}
 const statIdentity = (p) => statSync(p, { bigint: true });
 /** The identity of `p`, root to leaf over its real spelling, or null when it cannot be read (see above). */
 export function pathNodes(p, stat = statIdentity) {

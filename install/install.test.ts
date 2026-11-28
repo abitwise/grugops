@@ -6264,13 +6264,16 @@ describe("install.js / uninstall.js — single-installer contract (folds install
     // (refuseOverMarker, exit 3 after its report, before the --migrate branch and the run banner). TWELVE since plan 36-12
     // (2026-10-21, D-05): a pre-v3 state layout is refused with exit 1 before any write (and an unreadable layout through
     // the same call site), after the kit-home overlap guard and before the --migrate branch and the agent list.
-    expect(`mid-script exit sites: ${callSites}`).toBe("mid-script exit sites: 12");
+    // THIRTEEN since plan 46-02 (2026-11-28, D-14): install and --migrate refuse a target outside every git work tree
+    // with exit 1, after the --check, --update and --prune-old-kit branches and before the self-checkout guard.
+    expect(`mid-script exit sites: ${callSites}`).toBe("mid-script exit sites: 13");
     // ...and the raw count is one more, which is the fact that makes the filter necessary rather than
     // cosmetic. Pinned so a future author who deletes the filter sees why it was there.
     const raw = src.split("\n").filter((l) => l.includes("process.exit(")).length;
     // Re-pinned 2026-10-14 by plan 34.1-59 (D-45, DI-25): 11 -> 12, refuseOverMarker's exit (the prose line is unchanged).
     // Re-pinned 2026-10-21 by plan 36-12 (D-05): 12 -> 13, the pre-v3 state-layout refusal's exit (the prose line is unchanged).
-    expect(`raw occurrences including prose: ${raw}`).toBe("raw occurrences including prose: 13");
+    // Re-pinned 2026-11-28 by plan 46-02 (D-14): 13 -> 14, the not-a-repository refusal's exit (the prose line is unchanged).
+    expect(`raw occurrences including prose: ${raw}`).toBe("raw occurrences including prose: 14");
     // THE ROTTED LIST IS GONE, NOT SOFTENED — and not quoted back as evidence either. A note that
     // reprints the stale numbers to explain why it deleted them still puts numbers in front of a
     // reader who may trust them. The measurement lives in 27-35-SUMMARY.md; this asserts that no
