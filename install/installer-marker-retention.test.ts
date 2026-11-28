@@ -28,10 +28,11 @@ import { describe, it, expect, afterAll } from "vitest";
 import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { MARKER_REL, type Run, runInstall, runUninstall, snapshotTree } from "./installer-paths.test-support.js";
+import { makeRepoMarker, MARKER_REL, type Run, runInstall, runUninstall, snapshotTree } from "./installer-paths.test-support.js";
 import { ledgerOf, plantLegacyGemini, readMarkerObject, type RawEntry } from "./ledger.test-support.js";
 
-const SCRATCH = realpathSync(mkdtempSync(join(tmpdir(), "grugops-marker-retention-")));
+// 2026-11-28, plan 46-03 (D-14): the scratch root is a repository (makeRepoMarker), so install and --migrate do not refuse the targets below it.
+const SCRATCH = makeRepoMarker(realpathSync(mkdtempSync(join(tmpdir(), "grugops-marker-retention-"))));
 const CHMOD_DIRS: string[] = [];
 afterAll(() => {
   // A directory left read-only by a failed case would make the cleanup fail.

@@ -61,6 +61,7 @@ import {
   userRepo,
   withAgentFlags,
   type Run,
+  makeRepoMarker,
 } from "./installer-paths.test-support.js";
 import { KIT_ENTRY_PATH, KIT_HOME_RECORD_REL } from "./install-marker.js";
 import { kitHomeOverlap, overlapBySpelling, pathNodes, realPathThroughExisting, realTargetPath, type IdentityStat, type PathNode, type PlacedPath } from "./user-file.js";
@@ -69,7 +70,8 @@ import { STATE_ROOTS } from "./state-layout.js";
 import { CHECKOUT_ONLY_DOCS, SHIPPED_DOCS_ROOTS, shippedDocs } from "./kit-source.js";
 import { stageShapeOrSkip, skipLine } from "../scripts/check-platform-shapes.js";
 
-const SCRATCH = realpathSync(mkdtempSync(join(tmpdir(), "grugops-kit-home-")));
+// 2026-11-28, plan 46-03 (D-14): the scratch root is a repository (makeRepoMarker), so install and --migrate do not refuse the targets below it.
+const SCRATCH = makeRepoMarker(realpathSync(mkdtempSync(join(tmpdir(), "grugops-kit-home-"))));
 
 /**
  * The product's own spelling of the kit home's real path (user-file.ts realTargetPath; plan 34-12, D-19,

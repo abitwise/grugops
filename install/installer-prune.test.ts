@@ -48,6 +48,7 @@ import {
   statedWords,
   storedMode,
   userModeEdit,
+  makeRepoMarker,
 } from "./installer-paths.test-support.js";
 import { agentCommand } from "./host-tools.js";
 import { BOARD_REL, LEGACY_HANDOFFS_REL, STATE_ROOTS, STATE_ROOT_REL } from "./state-layout.js";
@@ -57,7 +58,8 @@ import { modeText, treeRecord } from "./user-file.js";
 import { SHIPPED_DOCS_ROOTS } from "./kit-source.js";
 import { hostCapabilityOrSkip, skipLine } from "../scripts/check-platform-shapes.js";
 
-const SCRATCH = realpathSync(mkdtempSync(join(tmpdir(), "grugops-prune-")));
+// 2026-11-28, plan 46-03 (D-14): the scratch root is a repository (makeRepoMarker), so install and --migrate do not refuse the targets below it.
+const SCRATCH = makeRepoMarker(realpathSync(mkdtempSync(join(tmpdir(), "grugops-prune-"))));
 const REPO_ROOT = resolve(import.meta.dirname, "..");
 afterAll(() => rmSync(SCRATCH, { recursive: true, force: true }));
 let seq = 0;

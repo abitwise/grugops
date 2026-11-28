@@ -37,12 +37,13 @@ import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { ALL_AGENT_FLAGS, INSTALL_JS, MARKER_REL, REPO_ROOT, type Run, lineNamesPath, makeFixture, nativeRealPath, pathText, runInstall, runUninstall, snapshotTree } from "./installer-paths.test-support.js";
+import { makeRepoMarker, ALL_AGENT_FLAGS, INSTALL_JS, MARKER_REL, REPO_ROOT, type Run, lineNamesPath, makeFixture, nativeRealPath, pathText, runInstall, runUninstall, snapshotTree } from "./installer-paths.test-support.js";
 import { dirList, fileRecords } from "./ledger.test-support.js";
 import { realTargetPath } from "./user-file.js";
 import { INSTALL_RECORD_FIELDS } from "./install-marker.js";
 
-const SCRATCH = realpathSync(mkdtempSync(join(tmpdir(), "grugops-binding-")));
+// 2026-11-28, plan 46-03 (D-14): the scratch root is a repository (makeRepoMarker), so install and --migrate do not refuse the targets below it.
+const SCRATCH = makeRepoMarker(realpathSync(mkdtempSync(join(tmpdir(), "grugops-binding-"))));
 afterAll(() => rmSync(SCRATCH, { recursive: true, force: true }));
 let seq = 0;
 function fresh(tag: string): string {

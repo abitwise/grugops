@@ -33,10 +33,11 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { MARKER_REL, type Run, runInstall, runUninstall, snapshotTree } from "./installer-paths.test-support.js";
+import { makeRepoMarker, MARKER_REL, type Run, runInstall, runUninstall, snapshotTree } from "./installer-paths.test-support.js";
 import { blockRecords, withLedger } from "./ledger.test-support.js";
 
-const SCRATCH = realpathSync(mkdtempSync(join(tmpdir(), "grugops-blocks-")));
+// 2026-11-28, plan 46-03 (D-14): the scratch root is a repository (makeRepoMarker), so install and --migrate do not refuse the targets below it.
+const SCRATCH = makeRepoMarker(realpathSync(mkdtempSync(join(tmpdir(), "grugops-blocks-"))));
 afterAll(() => rmSync(SCRATCH, { recursive: true, force: true }));
 let seq = 0;
 function fresh(tag: string): string {

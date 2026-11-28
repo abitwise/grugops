@@ -155,6 +155,7 @@ import {
   statedModeWords,
   statedSpelling,
   statedWords,
+  makeRepoMarker,
 } from "./installer-paths.test-support.js";
 import { readMarkerObject, withLedger } from "./ledger.test-support.js";
 import { USER_FILE_MAX_BYTES } from "./user-file.js";
@@ -174,7 +175,8 @@ import { memberNamed, readJsonText } from "./json-text.js";
 import { skipLine, stageShapeOrSkip, type SkipEntry } from "../scripts/check-platform-shapes.js";
 
 const REPO_ROOT = resolve(import.meta.dirname, "..");
-const SCRATCH = realpathSync(mkdtempSync(join(tmpdir(), "grugops-agents-record-")));
+// 2026-11-28, plan 46-03 (D-14): the scratch root is a repository (makeRepoMarker), so install and --migrate do not refuse the targets below it.
+const SCRATCH = makeRepoMarker(realpathSync(mkdtempSync(join(tmpdir(), "grugops-agents-record-"))));
 afterAll(() => rmSync(SCRATCH, { recursive: true, force: true }));
 let seq = 0;
 
@@ -6044,7 +6046,7 @@ const ENV_OS_PURE: readonly string[] = ["EOL", "platform", "arch", "constants"];
  * Every environment read of the product modules, `module :: NAME :: function`, with its count and class (measured
  * 2026-10-13, plan 34.1-49, D-38). The counts are reads, not variables: each binary reads GRUGOPS_SRC twice (its
  * ternary's test and its value), install.ts reads GRUGOPS_HOME three times (its set-and-not-blank test twice, its value
- * once), TARGET twice in resolveTarget (test and value), process.env twice (the generator's spawn and the probe's) and
+ * once), TARGET twice in defaultTarget (test and value; resolveTarget until plan 46-02), process.env twice (the generator's spawn and the probe's) and
  * TMPDIR twice (the render mirror and the message naming it when the mirror cannot be made).
  */
 const ENV_READ_TABLE: Readonly<Record<string, { readonly count: number; readonly cls: EnvReadClass }>> = {
@@ -6052,8 +6054,11 @@ const ENV_READ_TABLE: Readonly<Record<string, { readonly count: number; readonly
   "install.ts :: DRY_RUN :: <module>": { count: 1, cls: "preview" },
   "install.ts :: INSTALL_MODE :: <module>": { count: 1, cls: "stated" },
   "install.ts :: GRUGOPS_HOME :: <module>": { count: 3, cls: "stated" },
-  "install.ts :: HOME :: <module>": { count: 1, cls: "home" },
-  "install.ts :: TARGET :: resolveTarget": { count: 2, cls: "overridden" },
+  // 2026-11-28, plan 46-03: plan 46-02's D-15 home refusal reads homedir() once more at module level, 1 to 2.
+  "install.ts :: HOME :: <module>": { count: 2, cls: "home" },
+  // 2026-11-28, plan 46-03: plan 46-02 (D-13) moved the TARGET read from resolveTarget into defaultTarget, which
+  // resolveTarget calls; the count and the class are unchanged.
+  "install.ts :: TARGET :: defaultTarget": { count: 2, cls: "overridden" },
   "install.ts :: * :: renderAdaptersInMirror": { count: 2, cls: "whole environment" },
   "install.ts :: TMPDIR :: renderAdaptersInMirror": { count: 2, cls: "temp" },
   "install.ts :: HOME :: kitRulePattern": { count: 1, cls: "home" },
@@ -6080,7 +6085,8 @@ const ENV_READ_TABLE: Readonly<Record<string, { readonly count: number; readonly
   "uninstall.ts :: DRY_RUN :: <module>": { count: 1, cls: "preview" },
   "uninstall.ts :: TARGET :: <module>": { count: 1, cls: "overridden" },
   "uninstall.ts :: GRUGOPS_HOME :: <module>": { count: 1, cls: "stated" },
-  "uninstall.ts :: HOME :: <module>": { count: 1, cls: "home" },
+  // 2026-11-28, plan 46-03: plan 46-02's D-15 home refusal reads homedir() once more at module level, 1 to 2.
+  "uninstall.ts :: HOME :: <module>": { count: 2, cls: "home" },
 };
 /** The binary each product module that reads the environment is part of. */
 const ENV_BINARY: Readonly<Record<string, "install.js" | "uninstall.js">> = { "install.ts": "install.js", "uninstall.ts": "uninstall.js" };

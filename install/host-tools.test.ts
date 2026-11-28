@@ -59,9 +59,10 @@ import {
 } from "./host-tools.js";
 import { BLOCK_RELS } from "./install-marker.js";
 import { ENTRY_SHAPES } from "../scripts/generate-host-entries.js";
-import { runInstall } from "./installer-paths.test-support.js";
+import { makeRepoMarker, runInstall } from "./installer-paths.test-support.js";
 
-const SCRATCH = realpathSync(mkdtempSync(join(tmpdir(), "grugops-host-tools-")));
+// 2026-11-28, plan 46-03 (D-14): the scratch root is a repository (makeRepoMarker), so install and --migrate do not refuse the targets below it.
+const SCRATCH = makeRepoMarker(realpathSync(mkdtempSync(join(tmpdir(), "grugops-host-tools-"))));
 afterAll(() => rmSync(SCRATCH, { recursive: true, force: true }));
 
 let caseNo = 0;

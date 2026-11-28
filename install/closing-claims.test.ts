@@ -39,6 +39,7 @@ import {
   NOTIFY_CONFIG,
   MARKER_REL,
   type Run,
+  makeRepoMarker,
 } from "./installer-paths.test-support.js";
 import { allAskRules } from "./checkpoint-ask-rules.js";
 import { HOST_TOOLS, HOST_TOOL_COUNT, agentCommand, agentFlag, scriptCommand } from "./host-tools.js";
@@ -46,7 +47,8 @@ import { HOST_TOOLS, HOST_TOOL_COUNT, agentCommand, agentFlag, scriptCommand } f
 // state path authority.
 import { LEGACY_HANDOFFS_REL, LEGACY_STATE_ROOT_REL } from "./state-layout.js";
 
-const ROOT = mkdtempSync(join(tmpdir(), "gclose-"));
+// 2026-11-28, plan 46-03 (D-14): the scratch root is a repository (makeRepoMarker), so install and --migrate do not refuse the targets below it.
+const ROOT = makeRepoMarker(mkdtempSync(join(tmpdir(), "gclose-")));
 const REPO_ROOT = resolve(import.meta.dirname, "..");
 afterAll(() => rmSync(ROOT, { recursive: true, force: true }));
 

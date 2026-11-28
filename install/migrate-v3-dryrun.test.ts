@@ -24,9 +24,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { LEGACY_BOARD_REL, LEGACY_STATE_ROOT_REL, MIGRATE_STAGING_REL } from "./state-layout.js";
 import { movedRel } from "./state-migrate.js";
-import { PRE_V3_CHESS_DIR, makeOldLayoutFixture, makePreV3ChessFixture, runInstall, snapshotTree, type Run } from "./installer-paths.test-support.js";
+import { makeRepoMarker, PRE_V3_CHESS_DIR, makeOldLayoutFixture, makePreV3ChessFixture, runInstall, snapshotTree, type Run } from "./installer-paths.test-support.js";
 
-const SCRATCH = realpathSync(mkdtempSync(join(tmpdir(), "grugops-migrate-dryrun-")));
+// 2026-11-28, plan 46-03 (D-14): the scratch root is a repository (makeRepoMarker), so install and --migrate do not refuse the targets below it.
+const SCRATCH = makeRepoMarker(realpathSync(mkdtempSync(join(tmpdir(), "grugops-migrate-dryrun-"))));
 afterAll(() => rmSync(SCRATCH, { recursive: true, force: true }));
 
 let seq = 0;

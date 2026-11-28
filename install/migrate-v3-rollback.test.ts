@@ -58,7 +58,7 @@ import {
   STATE_ROOT_REL,
   TRACE_DIR_REL,
 } from "./state-layout.js";
-import { INSTALL_JS, REPO_ROOT, lineNamesPath, makePreV3ChessFixture, withAgentFlags } from "./installer-paths.test-support.js";
+import { makeRepoMarker, INSTALL_JS, REPO_ROOT, lineNamesPath, makePreV3ChessFixture, withAgentFlags } from "./installer-paths.test-support.js";
 import {
   callingSites,
   deriveFsCallSites,
@@ -70,7 +70,8 @@ import {
   type FsFaultFn,
 } from "../scripts/fault-inject.test-support.js";
 
-const SCRATCH = realpathSync(mkdtempSync(join(tmpdir(), "grugops-migrate-v3-rollback-")));
+// 2026-11-28, plan 46-03 (D-14): the scratch root is a repository (makeRepoMarker), so install and --migrate do not refuse the targets below it.
+const SCRATCH = makeRepoMarker(realpathSync(mkdtempSync(join(tmpdir(), "grugops-migrate-v3-rollback-"))));
 afterAll(() => rmSync(SCRATCH, { recursive: true, force: true }));
 
 const INSTALL_URL = scriptUrl(INSTALL_JS);

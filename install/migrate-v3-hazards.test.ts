@@ -46,9 +46,10 @@ import {
   TICKETS_REL,
 } from "./state-layout.js";
 import { PATH_MAX_BYTES, TREE_MAX_ENTRIES, USER_FILE_MAX_BYTES } from "./user-file.js";
-import { lineNamesPath, makePreV3ChessFixture, runInstall, runUninstall, snapshotTree, type Run } from "./installer-paths.test-support.js";
+import { makeRepoMarker, lineNamesPath, makePreV3ChessFixture, runInstall, runUninstall, snapshotTree, type Run } from "./installer-paths.test-support.js";
 
-const SCRATCH = realpathSync(mkdtempSync(join(tmpdir(), "grugops-migrate-hazards-")));
+// 2026-11-28, plan 46-03 (D-14): the scratch root is a repository (makeRepoMarker), so install and --migrate do not refuse the targets below it.
+const SCRATCH = makeRepoMarker(realpathSync(mkdtempSync(join(tmpdir(), "grugops-migrate-hazards-"))));
 afterAll(() => rmSync(SCRATCH, { recursive: true, force: true }));
 
 let seq = 0;

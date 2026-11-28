@@ -69,6 +69,7 @@ import {
   pathText,
   type PrintedRun,
   type Run,
+  makeRepoMarker,
 } from "./installer-paths.test-support.js";
 import { readMarkerObject, withLedger } from "./ledger.test-support.js";
 
@@ -81,7 +82,8 @@ const outsideCheckout = (dir: string): boolean => {
   const rel = relative(REPO_ROOT, dir);
   return rel.startsWith("..") || isAbsolute(rel);
 };
-const SCRATCH = realpathSync(mkdtempSync(join(tmpdir(), "grugops-msgref-")));
+// 2026-11-28, plan 46-03 (D-14): the scratch root is a repository (makeRepoMarker), so install and --migrate do not refuse the targets below it.
+const SCRATCH = makeRepoMarker(realpathSync(mkdtempSync(join(tmpdir(), "grugops-msgref-"))));
 afterAll(() => rmSync(SCRATCH, { recursive: true, force: true }));
 
 // ── the fragments ────────────────────────────────────────────────────────────────────────────────────────────────

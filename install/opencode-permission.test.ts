@@ -20,9 +20,10 @@ import { join } from "node:path";
 import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { OPENCODE_CONFIG_REL, OPENCODE_RULE_SCOPE, agentCommand, agentFlag, HOST_TOOLS } from "./host-tools.js";
-import { INSTALL_JS, UNINSTALL_JS, MARKER_REL, REPO_ROOT, commandContextFor, snapshotTree, spawnBin, userModeEdit, withAgentFlags, type Run } from "./installer-paths.test-support.js";
+import { makeRepoMarker, INSTALL_JS, UNINSTALL_JS, MARKER_REL, REPO_ROOT, commandContextFor, snapshotTree, spawnBin, userModeEdit, withAgentFlags, type Run } from "./installer-paths.test-support.js";
 
-const ROOT = realpathSync(mkdtempSync(join(tmpdir(), "grugops-ocperm-")));
+// 2026-11-28, plan 46-03 (D-14): the scratch root is a repository (makeRepoMarker), so install and --migrate do not refuse the targets below it.
+const ROOT = makeRepoMarker(realpathSync(mkdtempSync(join(tmpdir(), "grugops-ocperm-"))));
 afterAll(() => rmSync(ROOT, { recursive: true, force: true }));
 
 let n = 0;

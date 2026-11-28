@@ -37,7 +37,7 @@ import { join, resolve } from "node:path";
 import { buildRequestText, validBuildRequestParts } from "../scripts/build-request-fixture.test-support.js";
 import { BUILD_REQUESTS_REL, MEMORY_BANK_REL, TICKETS_REL } from "./state-layout.js";
 import { SYNTHETIC_ENTRY, fixtureEnv, makeProduct, makeUpstream, syntheticFiles, treeDigest } from "../scripts/runnable-ref/upstream-fixture.test-support.js";
-import { UNINSTALL_SOURCE_VARIANTS, runInstall, runUninstallWithSource, snapshotTree, type UninstallSourceVariantSpec } from "./installer-paths.test-support.js";
+import { UNINSTALL_SOURCE_VARIANTS, makeRepoMarker, runInstall, runUninstallWithSource, snapshotTree, type UninstallSourceVariantSpec } from "./installer-paths.test-support.js";
 import { markerLedger, type RawEntry } from "./ledger.test-support.js";
 
 // RECORDED_FILE_COUNT: the file entries a default install (copy or --symlink) into an empty git target
@@ -89,7 +89,8 @@ const RECORDED_FILE_COUNT_WHY =
 
 let SCRATCH = "";
 beforeAll(() => {
-  SCRATCH = mkdtempSync(join(tmpdir(), "grugops-cross-version-"));
+  // 2026-11-28, plan 46-03 (D-14): the scratch root is a repository (makeRepoMarker), so install does not refuse the targets below it.
+  SCRATCH = makeRepoMarker(mkdtempSync(join(tmpdir(), "grugops-cross-version-")));
 });
 afterAll(() => {
   if (SCRATCH !== "") rmSync(SCRATCH, { recursive: true, force: true });

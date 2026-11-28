@@ -52,11 +52,16 @@ import {
   snapshotTree,
   spawnBin,
   withAgentFlags,
+  makeRepoMarker,
 } from "./installer-paths.test-support.js";
 
+// 2026-11-28, plan 46-03 (D-14): every scratch folder mkTmp makes is a subfolder of REPO_SCRATCH, a repository
+// (makeRepoMarker), so install and --migrate do not refuse it, and no target's own tree holds the marker.
+const REPO_SCRATCH = makeRepoMarker(mkdtempSync(join(tmpdir(), "grugops-dry-repo-")));
+afterAll(() => rmSync(REPO_SCRATCH, { recursive: true, force: true }));
 const tmpDirs: string[] = [];
 function mkTmp(): string {
-  const d = mkdtempSync(join(tmpdir(), "grugops-dry-"));
+  const d = mkdtempSync(join(REPO_SCRATCH, "grugops-dry-"));
   tmpDirs.push(d);
   return d;
 }

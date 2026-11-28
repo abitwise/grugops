@@ -56,7 +56,7 @@ import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { pathToFileURL } from "node:url";
 import { stageShapeOrSkip, stageSymlinkOrSkip, skipLine } from "../scripts/check-platform-shapes.js";
-import { ISO_PLACEHOLDER, MARKER_REL, deriveAgentWriteSets, deriveWritePaths, lineNamesPath, pathText, runInstall, runUninstall } from "./installer-paths.test-support.js";
+import { makeRepoMarker, ISO_PLACEHOLDER, MARKER_REL, deriveAgentWriteSets, deriveWritePaths, lineNamesPath, pathText, runInstall, runUninstall } from "./installer-paths.test-support.js";
 import { AGENT_SKILL_REL, HOST_TOOLS, HOST_TOOL_COUNT, OPENCODE_CONFIG_REL, entryOwners, hostPointers } from "./host-tools.js";
 import { dirList, fileRecords, plantLegacyGemini } from "./ledger.test-support.js";
 import { BOARD_REL } from "./state-layout.js";
@@ -65,7 +65,8 @@ const USER_FILE_JS = join(import.meta.dirname, "user-file.js");
 
 // One scratch root for the whole file, removed at the end. realpath'd so a macOS /var → /private/var
 // spelling never makes an "outside" check compare two names for one directory.
-const SCRATCH = realpathSync(mkdtempSync(join(tmpdir(), "grugops-wset-")));
+// 2026-11-28, plan 46-03 (D-14): the scratch root is a repository (makeRepoMarker), so install and --migrate do not refuse the targets below it.
+const SCRATCH = makeRepoMarker(realpathSync(mkdtempSync(join(tmpdir(), "grugops-wset-"))));
 afterAll(() => rmSync(SCRATCH, { recursive: true, force: true }));
 let seq = 0;
 function fresh(tag: string): string {
