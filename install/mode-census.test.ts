@@ -135,8 +135,11 @@ const SCRIPTS_DIR = join(INSTALL_DIR, "..", "scripts");
  * fakeClaude had `chmodSync(file, 0o755)` so the fake `claude` script can be spawned (in cases skipped on win32); by a
  * human decision it now creates the file with `writeFileSync(file, …, { mode: 0o755 })` instead, and no tag kind was
  * added. A mode passed at create time (writeFileSync, mkdirSync, openSync) is outside what this census scans, like a
- * chmod reached through an alias (see LIMITS above). */
-const INSTALL_TEST_FILE_COUNT = 48;
+ * chmod reached through an alias (see LIMITS above).
+ * 2026-11-28, plan 46-01 (re-derived by listing install/, not incremented): INSTALL_TEST_FILE_COUNT 48 -> 49 for
+ * package-manifest.test.ts, which has no chmod call and no expected mode (it reads package.json, parses installer
+ * source and compares the `npm pack --dry-run --json` file list with the derived read set). */
+const INSTALL_TEST_FILE_COUNT = 49;
 // SCRIPTS_TEST_FILE_COUNT 80 -> 81 (2026-10-29, plan 39-05, re-derived by listing scripts/, not incremented) for
 // tier-kit-text.test.ts, which has no chmod call and no expected mode (it reads kit markdown and asserts phrases).
 // SCRIPTS_TEST_FILE_COUNT 81 -> 82 (2026-11-01, plan 40-01, re-derived by listing scripts/, not incremented) for

@@ -22,8 +22,9 @@
 
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { join, resolve, win32 } from "node:path";
 import { spawnSync } from "node:child_process";
+import { pathText } from "./installer-paths.test-support.js";
 import { SOURCE_MARKERS, SHIPPED_DOCS_ROOTS, CHECKOUT_ONLY_DOCS, shippedDocs } from "./kit-source.js";
 import { wholeFileEntryRels } from "./install-marker.js";
 import { HOST_TOOLS } from "./host-tools.js";
@@ -64,21 +65,88 @@ const DEPENDENCY_FIELDS: readonly string[] = [
 
 /** Every reason `pkg` must not be published: a lifecycle script, a dependency, a non-string bin target. */
 function manifestProblems(pkg: Record<string, unknown>): string[] {
-  void pkg;
-  return [];
+  const problems: string[] = [];
+  const scripts = pkg.scripts;
+  if (scripts !== null && typeof scripts === "object") {
+    for (const name of LIFECYCLE_SCRIPTS) {
+      if (Object.hasOwn(scripts, name)) problems.push(`script "${name}" is an npm lifecycle event; npm would run it`);
+    }
+  }
+  for (const field of DEPENDENCY_FIELDS) {
+    const value = pkg[field];
+    // Absent, {}, [] and false all declare nothing; anything else may pull a package onto the host.
+    const empty =
+      value === undefined ||
+      value === false ||
+      (Array.isArray(value) && value.length === 0) ||
+      (value !== null && typeof value === "object" && !Array.isArray(value) && Object.keys(value).length === 0);
+    if (!empty) problems.push(`${field} is not empty; the package must declare no runtime dependency`);
+  }
+  if ("bin" in pkg) {
+    const bin = pkg.bin;
+    if (typeof bin === "string") {
+      // One target, written as a string: fine.
+    } else if (bin !== null && typeof bin === "object" && !Array.isArray(bin)) {
+      for (const [name, target] of Object.entries(bin)) {
+        if (typeof target !== "string") problems.push(`bin "${name}" target is not a string`);
+      }
+    } else {
+      problems.push("bin is neither a string nor an object of string targets");
+    }
+  }
+  return problems;
+}
+
+/** True when `rel` equals a CHECKOUT_ONLY_DOCS file entry or sits under one of its directory entries. */
+function isCheckoutOnly(rel: string): boolean {
+  return CHECKOUT_ONLY_DOCS.some(({ path }) => (path.endsWith("/") ? rel.startsWith(path) : rel === path));
 }
 
 /** Every derived path missing from `packed`, and every packed path that must not ship. Set semantics. */
 function packedSetProblems(packed: readonly string[], derived: readonly string[]): string[] {
-  void packed;
-  void derived;
-  return [];
+  const problems: string[] = [];
+  const derivedSet = new Set(derived);
+  if (derivedSet.size === 0) problems.push("the derived read set is empty; nothing was compared");
+  const packedSet = new Set(packed);
+  for (const rel of [...derivedSet].sort()) {
+    if (!packedSet.has(rel)) problems.push(`missing from the pack: ${rel} (the installer reads it)`);
+  }
+  for (const rel of [...packedSet].sort()) {
+    const why: string[] = [];
+    if (rel.includes(".test.")) why.push("a test");
+    if (rel.endsWith(".ts")) why.push("a TypeScript source");
+    if (rel.startsWith(".planning/")) why.push("a planning record");
+    if (rel.includes(".testkit.")) why.push("a test kit");
+    if (isCheckoutOnly(rel)) why.push("a checkout-only doc");
+    if (why.length > 0) problems.push(`packed but must not ship: ${rel} (${why.join(", ")})`);
+  }
+  return problems;
 }
 
 /** The packed file paths (POSIX) from `npm pack --dry-run --json` stdout, or a problem string. */
 function parsePackReport(stdout: string): string[] | string {
-  void stdout;
-  return [];
+  if (stdout.trim() === "") return "npm pack printed no report";
+  let report: unknown;
+  try {
+    report = JSON.parse(stdout);
+  } catch (e) {
+    return `npm pack printed a report that is not JSON: ${(e as Error).message}`;
+  }
+  if (!Array.isArray(report) || report.length === 0) return "npm pack reported no package";
+  const first = report[0] as { files?: unknown };
+  if (first === null || typeof first !== "object" || !Array.isArray(first.files)) {
+    return "npm pack reported a package with no files list";
+  }
+  if (first.files.length === 0) return "npm pack reported a package with zero files";
+  const paths: string[] = [];
+  for (const f of first.files as { path?: unknown }[]) {
+    if (f === null || typeof f !== "object" || typeof f.path !== "string") {
+      return "npm pack reported a file entry with no path";
+    }
+    // The win32 flavor folds a backslash on every host, so a report written on Windows compares the same.
+    paths.push(pathText(f.path, win32));
+  }
+  return paths;
 }
 
 // ---------------------------------------------------------------------------------------------------
