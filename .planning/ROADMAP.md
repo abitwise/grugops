@@ -287,12 +287,12 @@ Plans:
   4. `npm view grugops` shows `3.1.0-rc.0` under dist-tag `next`, published by hand by a named human early in the milestone; after that, releases publish only from CI through trusted publishing, staged until a named human approves, with no long-lived npm token (INST-07)
   5. PROJECT.md records the decision that amends the Out of Scope line (no global binary is documented or required; `npm i -g` is unsupported); the README documents the Claude Code plugin one-liner as a second, Claude-Code-only path with one plugin name everywhere; and README.md, docs/usage.md and docs/how-it-works.md name `install --migrate` and link the pre-v3 page in a form that resolves from the kit home (INST-08, INST-09, DOC-01)
 
-**Plans:** 1/10 plans executed
+**Plans:** 2/10 plans executed
 
 Plans:
 **Wave 1**
 - [x] 46-01-PLAN.md — Name claim: the publishable `grugops@3.1.0-rc.0` manifest with a `files` allowlist covering the installer's read set (host-entry carriers included), the package-manifest guard, and a named human's hand publish under `next`
-- [ ] 46-02-PLAN.md — Target rules, opened by a decision checkpoint on the repository detector: git top level by default, refuse a non-repository (install, `--migrate`) and the home folder (every mode that acts on a target), uninstall defaults to the top level; opens a red window closed by 46-03
+- [x] 46-02-PLAN.md — Target rules, opened by a decision checkpoint on the repository detector: git top level by default, refuse a non-repository (install, `--migrate`) and the home folder (every mode that acts on a target), uninstall defaults to the top level; opens a red window closed by 46-03
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 46-03-PLAN.md — Fixture sweep: every installer test that installs runs inside a repository, no opt-out, full suite matched to the base commit by test name
@@ -366,7 +366,7 @@ Plans:
 |-------|-----------|----------------|--------|-----------|
 | 44. Upstream source declaration and pin check | v3.1 | 14/14 | Complete    | 2026-11-25 |
 | 45. Traceability, build requests and architecture as input | v3.1 | 16/16 | Complete    | 2026-11-27 |
-| 46. One-command install and install --migrate docs | v3.1 | 1/10 | In Progress | - |
+| 46. One-command install and install --migrate docs | v3.1 | 2/10 | In Progress | - |
 | 47. Universal consultant | v3.1 | 0/TBD | Not started | - |
 | 47.1. Configurable fast flow to local main | v3.1 | 0/TBD | Not started | - |
 | 48. Feature docs and the 3.1.0 release | v3.1 | 0/TBD | Not started | - |
@@ -514,4 +514,3 @@ Plans:
 
 Plans:
 - [ ] TBD (promote with /gsd-review-backlog when ready)
-
