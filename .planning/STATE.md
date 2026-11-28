@@ -5,16 +5,16 @@ milestone_name: Upstream design, consultation and one-command install
 current_phase: 46
 current_phase_name: One-command install and install --migrate docs
 status: executing
-stopped_at: Completed 46-02-PLAN.md
-last_updated: "2026-11-28T21:53:27.255Z"
+stopped_at: Completed 46-03-PLAN.md
+last_updated: "2026-11-28T23:32:56.490Z"
 last_activity: 2026-11-28
-last_activity_desc: 46-02 complete; target rules landed (option-a by Olger); red window open until 46-03
-state_head: d1fb22933e4728c70b76aba30ae7ab0b4ae67176
+last_activity_desc: 46-03 complete; fixture sweep closed the D-14 red window; full suite at base state by test name
+state_head: 55e775e298995891242e1af33d449cb015a67256
 progress:
   total_phases: 6
   completed_phases: 2
   total_plans: 40
-  completed_plans: 32
+  completed_plans: 33
   percent: 33
 ---
 
@@ -30,9 +30,9 @@ See: .planning/PROJECT.md (updated 2026-11-27 after Phase 45)
 ## Current Position
 
 Phase: 46 (One-command install and install --migrate docs) — EXECUTING
-Plan: 3 of 10
+Plan: 4 of 10
 Status: Ready to execute
-Last activity: 2026-11-28 — 46-02 complete; target rules landed (option-a by Olger); 29 installer test files red with the not-a-repository refusal until 46-03
+Last activity: 2026-11-28 — 46-03 complete; D-14 red window closed: installer test fixtures run inside a repository, full suite matches the base commit by test name
 
 ## Gap-closure round 7 — PLANNED 2026-08-06, ready to execute
 
@@ -936,6 +936,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 45 P16 | 4 min | 2 tasks | 5 files |
 | Phase 46 P01 | 263min | 3 tasks | 8 files |
 | Phase 46 P02 | 12min | 3 tasks | 11 files |
+| Phase 46 P03 | 97min | 3 tasks | 35 files |
 
 ## Accumulated Context
 
@@ -2638,6 +2639,8 @@ Recent decisions affecting current work:
 - [Phase 46]: 46-01: a permanent public 0.0.0-stage version exists although plain npm publish was used (cause UNKNOWN - verify); deprecating it is a human decision for a later plan
 - [Phase 46]: 46-02 Task 1: option-a (Olger, 2026-11-28) — repository detection is a walk-up giving git's answer; any folder inside a work tree is a valid named target; --update is not refused from the home folder
 - [Phase 46]: 46-02: install and --migrate refuse a target outside every git work tree (exit 1, before any write); every mode but --update refuses the home directory; uninstall defaults to the git top level, else the current folder
+- [Phase 46]: 46-03: installer test fixtures run inside a repository by marking each file's scratch root with makeRepoMarker (or one REPO_SCRATCH root for mkTmp-style files); no opt-out from the D-14 refusal
+- [Phase 46]: 46-03: scripts/coordinator-resolution-precheck writes the three-entry repository marker into its scratch target with node:fs (not git init: hard rule 1 allows two child processes)
 
 ### Pending Todos
 
@@ -3047,8 +3050,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-11-28T21:53:26.995Z
-Stopped at: Completed 46-02-PLAN.md
+Last session: 2026-11-28T23:32:56.205Z
+Stopped at: Completed 46-03-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
