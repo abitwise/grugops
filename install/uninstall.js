@@ -106,6 +106,7 @@
 //   node install/uninstall.js --allow-self          # override the self-checkout guard (CR-04)
 //   node install/uninstall.js --codex               # remove one agent: only what the ledger records for it (D-05)
 //   DRY_RUN=1 node install/uninstall.js             # preview only
+//   node install/uninstall.js --dry-run             # preview only: DRY_RUN=1 spelled as an argument (plan 46-04)
 //   GRUGOPS_SRC=/path TARGET=/path node install/uninstall.js
 // D-16: the Node floor runs before any other module body, because ESM evaluates imports in order.
 import "./node-floor.js";
@@ -149,6 +150,9 @@ import { LEGACY_HANDOFFS_REL, STATE_ROOTS } from "./state-layout.js";
 // grugops wiring from the WRONG repo while leaving the intended target fully installed.
 //   --target <repo> / --target=<repo>   the repo to reverse (precedence: flag > TARGET env > CWD)
 //   --allow-self / --force              override the self-checkout guard below (CR-04)
+//   --dry-run                           DRY_RUN=1 spelled as an argument, the same spelling as install.ts (plan
+//                                       38-09); `npx grugops@<v> uninstall --dry-run` works where an environment
+//                                       prefix does not, as in PowerShell (plan 46-04, INST-02)
 // Scope is unchanged (D-06): still removes only adapters + wiring + the .grugops/install.json
 // marker; never the shared $GRUGOPS_HOME kit nor seeded per-repo state.
 //
@@ -159,6 +163,7 @@ import { LEGACY_HANDOFFS_REL, STATE_ROOTS } from "./state-layout.js";
 // ---------------------------------------------------------------------------
 let ARG_TARGET = "";
 let ALLOW_SELF = false;
+let ARG_DRY_RUN = false;
 // A VALUE-TAKING FLAG WITH NO VALUE IS BAD USAGE (red-team L4 of plan 33.1-34): the same rule as
 // install.ts's loop. `--target` with no value used to fall back to TARGET or the current directory.
 let USAGE_ERROR = null;
@@ -181,6 +186,9 @@ for (let i = 0; i < argv.length; i++) {
     }
     else if (a === "--allow-self" || a === "--force") {
         ALLOW_SELF = true;
+    }
+    else if (a === "--dry-run") {
+        ARG_DRY_RUN = true;
     }
     else if ((flagHost = hostForFlag(a)) !== null) {
         // D-05: the same per-agent flags as install.js (host-tools.ts agentFlag, hostForFlag). Each names an agent whose
@@ -231,7 +239,7 @@ const NO_FLAG_INSTALL_CLAUSE = REMOVE.size === 0
     : "";
 const SCRIPT_DIR = import.meta.dirname;
 const GRUGOPS_SRC = process.env.GRUGOPS_SRC ? resolve(process.env.GRUGOPS_SRC) : resolve(SCRIPT_DIR, "..");
-const DRY_RUN = process.env.DRY_RUN === "1";
+const DRY_RUN = process.env.DRY_RUN === "1" || ARG_DRY_RUN;
 // abspath: resolve a (possibly not-yet-existing) path to an absolute one without requiring the
 // leaf to exist (mirrors uninstall.sh's abspath — Security V5: validate to absolute before use).
 // uninstall.sh's abspath does NOT collapse `.`/`..`; it only prefixes a relative path with cwd.

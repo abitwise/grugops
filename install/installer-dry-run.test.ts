@@ -513,6 +513,24 @@ describe("--dry-run is DRY_RUN=1 spelled as an argument (plan 38-09)", () => {
     expect(sameRun(byArgument.stdout)).toBe(sameRun(byEnvironment.stdout));
     expect(existsSync(kitHome)).toBe(false);
   });
+
+  // Plan 46-04 (INST-02, RESEARCH Pitfall 9): uninstall.js takes the same spelling, so
+  // `npx grugops@<v> uninstall --<agent> --dry-run` previews where an environment prefix does not, as in PowerShell.
+  it("an uninstall with --dry-run after a real install writes nothing and prints the stdout DRY_RUN=1 prints", () => {
+    const target = makeFixture();
+    const home = mkTmp();
+    expect(runInstall(target, home, false).status).toBe(0);
+    const byArgument = expectDryRunUnchanged(
+      target,
+      home,
+      () => spawnBin(UNINSTALL_JS, ["--dry-run", "--target", target], target, home),
+      0,
+      UNINSTALL_BANNER,
+    );
+    expect(byArgument.stdout).toContain("mode:   DRY_RUN (no filesystem changes)");
+    const byEnvironment = expectDryRunUnchanged(target, home, () => runUninstall(target, home, true), 0, UNINSTALL_BANNER);
+    expect(byArgument.stdout).toBe(byEnvironment.stdout);
+  });
 });
 
 // ── PLAN 43-15 (D-11, D-27): THE PREVIEW NAMES THE SHIPPED DOCS AND EXAMPLES AS IT NAMES THE KIT ──────────
