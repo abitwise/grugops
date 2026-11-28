@@ -24,7 +24,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
 import { findRepoTop } from "./user-file.js";
-import { INSTALL_JS, MARKER_REL, hermeticEnv, lineNamesPath, makeRepoMarker, pathText, snapshotTree, spawnBin } from "./installer-paths.test-support.js";
+import { INSTALL_JS, MARKER_REL, UNINSTALL_JS, hermeticEnv, lineNamesPath, makeRepoMarker, pathText, snapshotTree, spawnBin } from "./installer-paths.test-support.js";
 
 const ROOT = realpathSync(mkdtempSync(join(tmpdir(), "grugops-target-rules-")));
 afterAll(() => rmSync(ROOT, { recursive: true, force: true }));
@@ -158,6 +158,95 @@ describe("D-14: install and --migrate refuse a folder outside every work tree, b
     const run = spawnBin(INSTALL_JS, ["--check"], plain, r.kitHome, { home: r.home, env: hermeticEnv(r.home, r.bin) });
     expect(run.stderr).not.toContain(REFUSAL);
     expect(run.stdout).not.toBe("");
+  });
+});
+
+// ── D-15: the home directory is refused in every mode that acts on a target ────────────────────────────────────────
+
+const HOME_REFUSAL = "is your home directory";
+
+describe("D-15: install, --migrate, --check, --prune-old-kit and uninstall refuse the home directory (plan 46-02)", () => {
+  // The scratch home is made a repository, so the D-14 refusal cannot answer for the home refusal: only the home rule
+  // stops these runs.
+  for (const [label, bin, args] of [
+    ["install", INSTALL_JS, ["--claude", "--yes"]],
+    ["--migrate", INSTALL_JS, ["--migrate", "--claude", "--yes"]],
+    ["--check", INSTALL_JS, ["--check"]],
+    ["--prune-old-kit", INSTALL_JS, ["--prune-old-kit"]],
+    ["uninstall", UNINSTALL_JS, []],
+  ] as const) {
+    it(`${label} --target <home>: exit 1, stderr names the home directory, nothing on stdout, nothing written in it`, () => {
+      const r = row();
+      makeRepoMarker(r.home);
+      const before = snapshotTree(r.home);
+      const run =
+        bin === INSTALL_JS
+          ? spawnBin(INSTALL_JS, [...args, "--target", r.home], r.home, r.kitHome, { home: r.home, env: hermeticEnv(r.home, r.bin) })
+          : spawnBin(UNINSTALL_JS, ["--target", r.home], r.home, r.kitHome, { home: r.home, env: hermeticEnv(r.home, r.bin) });
+      expect(run.status, run.stdout + run.stderr).toBe(1);
+      expect(run.stdout).toBe("");
+      expect(run.stderr).toContain(HOME_REFUSAL);
+      expect(lineNamesPath(run.stderr.trim(), r.home), run.stderr).toBe(true);
+      expect(snapshotTree(r.home)).toBe(before);
+    });
+  }
+
+  it("a dotfiles home: from <home>/Downloads with no target, install is refused and says the top level found is the home directory", () => {
+    const r = row();
+    makeRepoMarker(r.home);
+    const downloads = join(r.home, "Downloads");
+    mkdirSync(downloads);
+    const before = snapshotTree(r.home);
+    const run = spawnBin(INSTALL_JS, ["--claude", "--yes"], r.home, r.kitHome, {
+      home: r.home,
+      cwd: downloads,
+      env: { ...hermeticEnv(r.home, r.bin), TARGET: undefined },
+    });
+    expect(run.status, run.stdout + run.stderr).toBe(1);
+    expect(run.stdout).toBe("");
+    expect(run.stderr).toContain("the git top level found from");
+    expect(run.stderr).toContain(HOME_REFUSAL);
+    expect(lineNamesPath(run.stderr.trim(), downloads), run.stderr).toBe(true);
+    expect(snapshotTree(r.home)).toBe(before);
+    expect(existsSync(r.kitHome)).toBe(false);
+  });
+
+  it("--update started from the home folder with no target is not refused: exit 0, the kit home refreshed (option-a)", () => {
+    const r = row();
+    const run = spawnBin(INSTALL_JS, ["--update"], r.home, r.kitHome, {
+      home: r.home,
+      cwd: r.home,
+      env: { ...hermeticEnv(r.home, r.bin), TARGET: undefined },
+    });
+    expect(run.status, run.stdout + run.stderr).toBe(0);
+    expect(run.stderr).not.toContain(HOME_REFUSAL);
+    expect(existsSync(join(r.kitHome, "agent-factory")), run.stdout).toBe(true);
+  });
+});
+
+describe("D-15: uninstall with no target acts on the git top level, or on the current folder outside a work tree (plan 46-02)", () => {
+  it("from <repo>/sub, uninstall removes the install recorded at <repo>", () => {
+    const r = row();
+    const repo = makeRepoMarker(scratch("un-repo"));
+    const sub = join(repo, "sub");
+    mkdirSync(sub);
+    const inst = spawnBin(INSTALL_JS, ["--claude", "--yes"], repo, r.kitHome, { home: r.home, env: hermeticEnv(r.home, r.bin) });
+    expect(inst.status, inst.stdout + inst.stderr).toBe(0);
+    expect(existsSync(join(repo, MARKER_REL))).toBe(true);
+    const run = spawnBin(UNINSTALL_JS, [], repo, r.kitHome, { home: r.home, cwd: sub, env: { ...hermeticEnv(r.home, r.bin), TARGET: undefined } });
+    expect(run.status, run.stdout + run.stderr).toBe(0);
+    expect(existsSync(join(repo, MARKER_REL)), run.stdout).toBe(false);
+  });
+
+  it("in a former repository whose .git was removed, uninstall acts on the current folder", () => {
+    const r = row();
+    const repo = makeRepoMarker(scratch("un-former"));
+    const inst = spawnBin(INSTALL_JS, ["--claude", "--yes"], repo, r.kitHome, { home: r.home, env: hermeticEnv(r.home, r.bin) });
+    expect(inst.status, inst.stdout + inst.stderr).toBe(0);
+    rmSync(join(repo, ".git"), { recursive: true, force: true });
+    const run = spawnBin(UNINSTALL_JS, [], repo, r.kitHome, { home: r.home, cwd: repo, env: { ...hermeticEnv(r.home, r.bin), TARGET: undefined } });
+    expect(run.status, run.stdout + run.stderr).toBe(0);
+    expect(existsSync(join(repo, MARKER_REL)), run.stdout).toBe(false);
   });
 });
 
