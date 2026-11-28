@@ -1,12 +1,47 @@
 {
-  "name": "grugops-tooling",
-  "version": "3.0.0",
+  "name": "grugops",
+  "version": "3.1.0-rc.0",
   "license": "MIT",
-  "private": true,
   "type": "module",
   "engines": {
     "node": ">=22"
   },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/abitwise/grugops.git"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "AGENTS.md",
+    "agent-factory/",
+    ".claude/agents/",
+    ".claude/skills/",
+    ".agents/skills/grugops/SKILL.md",
+    ".agents/agents/grugops-orchestrator.md",
+    ".opencode/commands/grugops.md",
+    ".opencode/agents/grugops-orchestrator.md",
+    ".github/agents/grugops-orchestrator.agent.md",
+    ".pi/prompts/grugops.md",
+    ".pi/grugops-orchestrator.md",
+    "install/*.js",
+    "install/runnable-package.json",
+    "install/README.md",
+    "scripts/*.js",
+    "!scripts/*.testkit.js",
+    "scripts/runnable-ref/*.js",
+    "docs/",
+    "!docs/audit/",
+    "!docs/design/",
+    "!docs/initial/",
+    "!docs/dogfood-human-runbook.md",
+    "!docs/pre-v3-state-layout.md",
+    "examples/",
+    "LICENSE",
+    "NOTICE",
+    "CHANGELOG.md"
+  ],
   "scripts": {
     "build": "tsc",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.tests.json && tsc -p tsconfig.fixtures.json",

@@ -6,8 +6,10 @@ reversible installers on top. everything below is additive — grugops never ove
 deletes a file you own.
 
 **Version: `3.0.0`.** This is the canonical value in `agent-factory/VERSION`; the Claude Code
-plugin mirrors it in `.claude-plugin/plugin.json` and the tooling `package.json` carries the same
-string. The three bump together, once per release. From 3.0.0 the release tag carries all three
+plugin mirrors it in `.claude-plugin/plugin.json`. The npm package `grugops` (`package.json`) reads
+`3.1.0-rc.0`, a name claim published once by hand that does not install; from `3.1.0-rc.1` on,
+`agent-factory/VERSION`, `.claude-plugin/plugin.json` and `package.json` read the same version and
+bump together, once per release. From 3.0.0 the release tag carries all three
 parts, `v<MAJOR>.<MINOR>.<PATCH>` (`v3.0.0` for this version); the releases before it were tagged
 with two parts (`v2.1`, `v2.2`). grugops follows SemVer: a breaking change bumps MAJOR. 3.0.0 is a
 MAJOR release: the per-repo state layout changed, and a plain install refuses the old layout.

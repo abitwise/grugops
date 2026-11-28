@@ -174,7 +174,7 @@ Each agent is grug-brained on purpose: one job, short words, hard limits. Lean b
 - kind: architecture
 - depends_on: —
 - status: true
-- mechanism: `agent-factory/VERSION` reads `3.0.0`, and `.claude-plugin/plugin.json` `version`, `package.json` `version` and the two `package-lock.json` root version fields read the same string — the three version artifacts agree at `3.0.0`, measured 2026-11-23. The note on versions at the top of `CHANGELOG.md` reconciles the artifact version with `git tag`: `v2.1` and `v2.2` are release tags, 3.0.0 is released under the three-part tag `v3.0.0`, and `v1.0`, `v1.1`, `v1.2`, `v2.0` and `v3.0` mark milestones, not releases. RECORDED RESIDUAL, adjacent but not this claim's defect: `CLAUDE.md`'s stack table names a root `VERSION` file that does not exist on disk.
+- mechanism: `agent-factory/VERSION` and `.claude-plugin/plugin.json` `version` read `3.0.0`, the kit version this README line states; `package.json` `version` and the two `package-lock.json` root version fields read `3.1.0-rc.0`, the npm name claim (plan 46-01, D-01), which is not a kit release; all of them move together to `3.1.0-rc.1` in plan 46-09 under the version-agreement guard (D-18), measured 2026-11-28. The note on versions at the top of `CHANGELOG.md` reconciles the artifact version with `git tag`: `v2.1` and `v2.2` are release tags, 3.0.0 is released under the three-part tag `v3.0.0`, and `v1.0`, `v1.1`, `v1.2`, `v2.0` and `v3.0` mark milestones, not releases. RECORDED RESIDUAL, adjacent but not this claim's defect: `CLAUDE.md`'s stack table names a root `VERSION` file that does not exist on disk.
 
 ```
 grugops version `3.0.0`.
