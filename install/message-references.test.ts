@@ -92,8 +92,11 @@ afterAll(() => rmSync(SCRATCH, { recursive: true, force: true }));
  *  install-marker, install, json-text, kit-source, uninstall, user-file. 10 since 2026-10-21, plan 36-01 added
  *  state-layout (constants only; it prints nothing). Re-derived from `git ls-files -- install`, not incremented.
  *  11 since 2026-10-28, plan 38-02 added state-migrate (the pure migrate planner; its fragments pass every rule below).
- *  Re-derived from `git ls-files -- install`, not incremented. */
-const PRODUCT_MODULE_COUNT = 11;
+ *  Re-derived from `git ls-files -- install`, not incremented.
+ *  14 since 2026-11-28, plan 46-04 added node-floor (the Node floor sentence), npx-marker (one constant) and grugops
+ *  (the npm bin launcher: two binary file names it joins into a path, and one start-failure message). Re-derived from
+ *  `git ls-files -- install`, not incremented. */
+const PRODUCT_MODULE_COUNT = 14;
 
 /** Every tracked install/*.ts that is not a test, test-support or declaration file, from git. */
 function productModules(): string[] {
@@ -383,6 +386,8 @@ const COMMAND_TABLE: readonly Row[] = [
   ["install.ts", "uninstall.js", "builder argument", "the closing notes' Recorded-as-chosen line, the command that takes a recorded agent with nothing installed out of the record (plan 34.1-29, D-31, IN-23)"],
   ["install.ts", "install.js", "builder argument", "the install INCOMPLETE banner's same-run command (D-26)"],
   ["kit-source.ts", "install/install.js", "path", "a path (SOURCE_MARKERS, the files that mark a kit checkout), not a command"],
+  ["grugops.ts", "install/uninstall.js", "path", "the npm bin's child script, joined to its package root into the path it spawns (plan 46-04, D-08), not a command"],
+  ["grugops.ts", "install/install.js", "path", "the npm bin's child script, joined to its package root into the path it spawns (plan 46-04, D-08), not a command"],
   ["uninstall.ts", "--target needs a directory (usage: node install/uninstall.js --target <repo>, or --target=<path> for a", "usage synopsis", "the usage of --target, printed on bad usage (exit 2): the form, with a <repo> placeholder, not a command to run"],
   ["uninstall.ts", "uninstall.js:", "message prefix", "the uninstall.js: prefix of a usage message"],
   ["uninstall.ts", "uninstall.js", "builder argument", "rerunCommand (plan 34.1-14)"],
@@ -460,6 +465,7 @@ const RERUN_TABLE: readonly RerunRow[] = [
   ["install.ts", "; the installer never", "builder in the same expression", "the head of the ask-rules left line, whose expression prints agentCommand(\"uninstall.js\", ...) (reclassified by plan 34.1-28: the class is held by the parser)", null],
   ["install.ts", "re-run the installer", "agent-independent: shared footprint", "askRulesStep's never-remove remedy after markerFixText (plan 34.1-33, D-35; re-pinned by plan 34.1-44, 2026-10-13, D-37, 34.1 review CR-05: the one reading for every unreadable marker, its may-remove reading deleted); the marker, which every install writes (D-06); markerFixText's next-step argument since plan 34.1-54 (2026-10-14, D-40, DI-18), dropped by the owner for a foreign read", null],
   ["install.ts", "re-run the installer", "agent-independent: shared footprint", "refuseOverMarker's remedy after markerFixText (plan 34.1-59, 2026-10-14, D-45, DI-25): install's pre-write refusal over a marker it cannot record into; the marker, which every install writes (D-06); markerFixText's next-step argument, dropped by the owner for a foreign read, and the install INCOMPLETE banner after it prints agentCommand(\"install.js\", TARGET, SELECTION, COMMAND_CONTEXT) for every other read (printInstallIncomplete)", null],
+  ["grugops.ts", "grugops: could not start the installer (", "not a remedy", "the npm bin's start failure (plan 46-04): says the installer did not start; asks for nothing", null],
   ["user-file.ts", "is a symbolic link, and the installer never writes through a link it did not create", "not a remedy", "says what the installer never does", null],
   ["user-file.ts", ", and the installer writes only inside the target", "not a remedy", "says what the installer does", null],
 ];
@@ -530,7 +536,9 @@ describe("MSG-1 census over the product modules' string fragments (D-26)", () =>
     // the install.js: prefix: install.ts 41 + 2 = 43.
     // Plan 38-08 (2026-10-28, MIGRATE-04): the plain install's leftover-staging-directory refusal and its cannot-be-asked
     // refusal, each headed by the install.js: prefix: install.ts 43 + 2 = 45.
-    expect(countBy(found, (f) => f.module)).toEqual({ "host-tools.ts": 6, "install.ts": 45, "kit-source.ts": 1, "uninstall.ts": 8 });
+    // Plan 46-04 (2026-11-28, D-08): the npm bin joins `install/uninstall.js` or `install/install.js` to its package root
+    // into the path it spawns: grugops.ts 2, "path" 1 -> 3.
+    expect(countBy(found, (f) => f.module)).toEqual({ "grugops.ts": 2, "host-tools.ts": 6, "install.ts": 45, "kit-source.ts": 1, "uninstall.ts": 8 });
     // THE CLASSES (plan 34.1-28, D-33, brief §4): a fragment that names a binary is a builder argument (or the builder's
     // own signature), sits in an expression that prints a built command, or is one of the non-command classes, each
     // held by its own rule below. Plan 34.1-28 split the former "names no agent flag" (12, of which the --update hint
@@ -549,7 +557,7 @@ describe("MSG-1 census over the product modules' string fragments (D-26)", () =>
       "file text": 1,
       "message prefix": 8,
       "note naming a mode": 1,
-      path: 1,
+      path: 3,
       "section heading": 1,
       "usage synopsis": 2,
     });
@@ -618,7 +626,8 @@ describe("MSG-1 census over the product modules' string fragments (D-26)", () =>
     }
     // 12 -> 13 on 2026-10-21 (plan 36-12, D-05): the unreadable state-layout refusal's install.js: prefix ("message prefix").
     // 13 -> 14 on 2026-10-28 (plan 38-08, MIGRATE-04): the staging-directory cannot-be-asked refusal's install.js: prefix.
-    expect(rowCount, "premise: the non-command rows").toBe(14);
+    // 14 -> 16 on 2026-11-28 (plan 46-04, D-08): the npm bin's two child script paths, class path.
+    expect(rowCount, "premise: the non-command rows").toBe(16);
     expect(read.size, "premise: one fragment was read for each non-command row").toBe(rowCount);
     expect(off, "a row classed as a non-command class that is not what its class says").toEqual([]);
   });
@@ -684,7 +693,8 @@ describe("MSG-1 census over the product modules' string fragments (D-26)", () =>
     // Quick task 261018-hs8 fix pass (2026-10-18, D-06): the launch-file WARN's by-hand remedy, 64 + 1 = 65.
     // Plan 38-03 (2026-10-28, D-11): the --migrate pre-check report's v3 state arm reading, 65 + 1 = 66.
     // Plan 38-07 (2026-10-28, MIGRATE-04): the report's state-layout-refusal reading, 66 + 1 = 67.
-    expect(countBy(found, (f) => f.module)).toEqual({ "install.ts": 67, "user-file.ts": 2 });
+    // Plan 46-04 (2026-11-28): the npm bin's start failure names the installer and asks for nothing, grugops.ts 1.
+    expect(countBy(found, (f) => f.module)).toEqual({ "grugops.ts": 1, "install.ts": 67, "user-file.ts": 2 });
     // Plan 34.1-27 (DI-08): the stale-adapter WARN's re-run fragment moves from "agent-independent: doctor, recorded
     // agents" (12 -> 11) to "builder in the same expression" (1): the WARN prints doctorInstallCommand().
     // Plan 34.1-27 task 2 (D-33): every other doctor remedy (D1-D14, D16, D17) prints its command in the same expression,
@@ -716,7 +726,8 @@ describe("MSG-1 census over the product modules' string fragments (D-26)", () =>
       "same-run command (install or update banner)": 1,
       "file text": 4,
       "no command: a re-run does not finish it (DI-13)": 1,
-      "not a remedy": 4,
+      // Plan 46-04 (2026-11-28): 4 + 1 = 5, the npm bin's start failure.
+      "not a remedy": 5,
       "same-run command": 22,
       // Plan 38-03 (2026-10-28, D-11): 3 + 1 = 4, the pre-check report's v3 state arm reading.
       // Plan 38-07 (2026-10-28, MIGRATE-04): 4 + 1 = 5, the report's state-layout-refusal reading.

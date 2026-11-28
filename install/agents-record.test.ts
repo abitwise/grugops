@@ -1901,8 +1901,12 @@ function productModules(): string[] {
  * 10 -> 11 on 2026-10-28, plan 38-02: install/state-migrate.ts, the pure migrate planner. Its generated region carries
  * two state-roll refusal sentences that tell the user to delete a duplicated row by hand (classed in REMOVAL_EXEMPT);
  * it names no marker and reads no environment variable. Re-derived from `git ls-files -- install`, not incremented.
+ * 11 -> 14 on 2026-11-28, plan 46-04: install/node-floor.ts (the Node floor sentence), install/npx-marker.ts (one
+ * constant) and install/grugops.ts (the npm bin launcher). None names the marker or its ledger, and none prints a
+ * remedy; the launcher copies the whole environment for its child (ENV_READ_TABLE `launcher pass-through`). Re-derived
+ * from `git ls-files -- install`, not incremented.
  */
-const PRODUCT_MODULE_COUNT = 11;
+const PRODUCT_MODULE_COUNT = 14;
 /** The census: every variant of every maximal string expression that touches the marker, its ledger or `agents`. */
 function remedyCensus(): CensusSite[] {
   const out: CensusSite[] = [];
@@ -6033,11 +6037,15 @@ describe("D-36: one CommandContext constructor (WR-21, WR-22)", () => {
 //     module graph (scripts/generate-role-adapters.ts and the probe's scripts/model-tiers.ts, through their relative
 //     imports): zero environment reads. Since the phase 42 review fix CR-01, install.ts doctorClaudeVersion also passes
 //     it, with NoDefaultCurrentDirectoryInExePath=1 added on Windows, to the `claude --version` child, which inherited it
-//     before as the default; that child is the user's own program, and only its parsed version digits are printed.
+//     before as the default; that child is the user's own program, and only its parsed version digits are printed;
+//   - launcher pass-through: install/grugops.ts, the npm bin (plan 46-04, D-08, D-09), copies the whole environment for
+//     the install.js or uninstall.js child it starts and overrides GRUGOPS_SRC and GRUGOPS_NPX_VERSION in the copy. It
+//     reads no variable to decide anything itself and prints no command, so the child's own reads are the ones this
+//     census classes (held below: the copy sets both overrides).
 // A later plan that adds a read re-pins ENV_READ_TABLE here with its class and the reason.
 
 /** The classes an environment read may have (D-38). */
-type EnvReadClass = "stated" | "overridden" | "preview" | "home" | "host location" | "program lookup" | "temp" | "whole environment";
+type EnvReadClass = "stated" | "overridden" | "preview" | "home" | "host location" | "program lookup" | "temp" | "whole environment" | "launcher pass-through";
 /** node:os functions that read the environment, and the variable each reads. */
 const ENV_OS_READS: Readonly<Record<string, string>> = { homedir: "HOME", tmpdir: "TMPDIR" };
 /** node:os names that read no environment variable; a product module may import them unclassed. */
@@ -6087,7 +6095,12 @@ const ENV_READ_TABLE: Readonly<Record<string, { readonly count: number; readonly
   "uninstall.ts :: GRUGOPS_HOME :: <module>": { count: 1, cls: "stated" },
   // 2026-11-28, plan 46-03: plan 46-02's D-15 home refusal reads homedir() once more at module level, 1 to 2.
   "uninstall.ts :: HOME :: <module>": { count: 2, cls: "home" },
+  // 2026-11-28, plan 46-04: the npm bin copies the whole environment for its child, overriding GRUGOPS_SRC and
+  // GRUGOPS_NPX_VERSION in the copy (D-09).
+  "grugops.ts :: * :: <module>": { count: 1, cls: "launcher pass-through" },
 };
+/** The npm bin launcher (plan 46-04): it reads the environment only to pass it on, so it is not an ENV_BINARY. */
+const ENV_LAUNCHER = "grugops.ts";
 /** The binary each product module that reads the environment is part of. */
 const ENV_BINARY: Readonly<Record<string, "install.js" | "uninstall.js">> = { "install.ts": "install.js", "uninstall.ts": "uninstall.js" };
 
@@ -6188,7 +6201,7 @@ describe("D-38: every environment variable a binary reads is stated in its print
 
   it("only the binaries read the environment, and every stated row is a variable a printed command can carry", () => {
     const modules = new Set([...census.keys()].map((k) => k.split(" :: ")[0]));
-    expect([...modules].sort()).toEqual(Object.keys(ENV_BINARY).sort());
+    expect([...modules].sort()).toEqual([...Object.keys(ENV_BINARY), ENV_LAUNCHER].sort());
     for (const [k, r] of Object.entries(ENV_READ_TABLE)) {
       if (r.cls === "stated") expect(["GRUGOPS_HOME", "INSTALL_MODE", "GRUGOPS_SRC"], k).toContain(k.split(" :: ")[1]);
       if (r.cls === "overridden") expect(k.split(" :: ")[1], k).toBe("TARGET");
@@ -6198,8 +6211,18 @@ describe("D-38: every environment variable a binary reads is stated in its print
       if (r.cls === "host location") expect(k, k).toMatch(/^install\.ts :: [A-Z_]+ :: hostSkillEnv$/);
       if (r.cls === "program lookup") expect(k, k).toMatch(/^install\.ts :: (PATH|PATHEXT) :: doctorClaudeVersion$/);
       if (r.cls === "whole environment") expect(["install.ts :: * :: renderAdaptersInMirror", "install.ts :: * :: doctorClaudeVersion"], k).toContain(k);
+      if (r.cls === "launcher pass-through") expect(k, k).toBe(`${ENV_LAUNCHER} :: * :: <module>`);
     }
     expect(Object.keys(ENV_READ_TABLE).filter((k) => k.startsWith("uninstall.ts :: INSTALL_MODE ")), "uninstall.ts reads no INSTALL_MODE").toEqual([]);
+  });
+
+  it("the launcher's environment copy overrides GRUGOPS_SRC and the npx marker before its one spawn (plan 46-04, D-09)", () => {
+    const text = parse(`install/${ENV_LAUNCHER}`).getFullText();
+    expect(text).toMatch(/const env: NodeJS\.ProcessEnv = \{ \.\.\.process\.env \};/);
+    expect(text).toMatch(/env\.GRUGOPS_SRC = canonicalPathSpelling\(PACKAGE_ROOT\);/);
+    expect(text).toMatch(/env\[NPX_VERSION_ENV\] = found\.version;/);
+    expect(text.match(/spawnSync\(/g), "one spawn").toHaveLength(1);
+    expect(text).toMatch(/spawnSync\(process\.execPath, \[script, \.\.\.childArgs\], \{ stdio: "inherit", env \}\)/);
   });
 
   it("the host location reads are exactly CLAUDE_CODE_PLUGIN_CACHE_DIR and the HOST_SKILL_DIRS userOverrides names (plan 42-08)", () => {

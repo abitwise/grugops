@@ -141,8 +141,11 @@ const SCRIPTS_DIR = join(INSTALL_DIR, "..", "scripts");
  * source and compares the `npm pack --dry-run --json` file list with the derived read set).
  * 2026-11-28, plan 46-02 (re-derived by listing install/, not incremented): INSTALL_TEST_FILE_COUNT 49 -> 50 for
  * target-rules.test.ts, which has no chmod call and no expected mode (it runs the installer from scratch folders and
- * compares findRepoTop with `git rev-parse --show-toplevel`). */
-const INSTALL_TEST_FILE_COUNT = 50;
+ * compares findRepoTop with `git rev-parse --show-toplevel`).
+ * 2026-11-28, plan 46-04 (re-derived by listing install/, not incremented): INSTALL_TEST_FILE_COUNT 50 -> 51 for
+ * packed-install.test.ts, which has no chmod call and no expected mode (it packs the tree with `npm pack` and runs
+ * scripts/packed-install-check.js against the tarball). */
+const INSTALL_TEST_FILE_COUNT = 51;
 // SCRIPTS_TEST_FILE_COUNT 80 -> 81 (2026-10-29, plan 39-05, re-derived by listing scripts/, not incremented) for
 // tier-kit-text.test.ts, which has no chmod call and no expected mode (it reads kit markdown and asserts phrases).
 // SCRIPTS_TEST_FILE_COUNT 81 -> 82 (2026-11-01, plan 40-01, re-derived by listing scripts/, not incremented) for
@@ -167,7 +170,10 @@ const INSTALL_TEST_FILE_COUNT = 50;
 // upstream-git.test.ts, which has no chmod call and reads no `.mode` from a stat (its `mode` values are git tree modes
 // that ls-tree prints; it builds synthetic upstream repositories with git and calls the git reads directly).
 const SCRIPTS_TEST_FILE_COUNT = 89;
-const SOURCE_FILE_COUNT = 11;
+// SOURCE_FILE_COUNT 11 -> 14 (2026-11-28, plan 46-04, re-derived by listing install/, not incremented) for
+// node-floor.ts, npx-marker.ts and grugops.ts, none of which renders a mode or compares a recorded mode (the floor
+// prints one sentence, the marker is one constant, and the launcher spawns its child with the caller's stdio).
+const SOURCE_FILE_COUNT = 14;
 
 /** Rule (a): the tagged raw chmod calls per kind, and the one untagged call (inside userModeEdit). access-denial
  * 10 -> 9 and restore 18 -> 16 on 2026-10-11 (plan 34.1-03, D-12): settings-json-provenance.test.ts lost B2 (a mode-000

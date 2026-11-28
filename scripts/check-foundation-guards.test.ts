@@ -2505,8 +2505,23 @@ const SECTION_EXTENT_OWNER_COUNT = 1;
  *     `isTicketRef` from ./trace-model.js and `UPSTREAM_ID_RE` from ./upstream-model.js.
  *   Re-derived rather than incremented: `git ls-files '*.ts'` minus the `.test.ts` and `.d.ts` members reports 122
  *   with the module tracked (2026-11-26, plan 45-03).
+ *
+ * 122 -> 126 (plan 46-04, INST-01, INST-02, INST-03, D-08, D-09, D-16), FOUR MODULES:
+ *   - `install/node-floor.ts` — the one Node floor: NODE_FLOOR_MAJOR, nodeFloorProblem and the import-time refusal,
+ *     imported first by the three install entries. It imports nothing.
+ *   - `install/npx-marker.ts` — NPX_VERSION_ENV, the npx-mode marker's environment variable name. It imports nothing.
+ *   - `install/grugops.ts` — the npm bin launcher: the floor import, then `spawnSync` from `node:child_process`, `join`
+ *     and `resolve` from `node:path`, readUserFile and canonicalPathSpelling from ./user-file.js and NPX_VERSION_ENV
+ *     from ./npx-marker.js, all loaded with `await import(...)` after the floor.
+ *   - `scripts/packed-install-check.ts` — the packed-tarball round trip run by install/packed-install.test.ts and the
+ *     CI packed-install job. It imports node: builtins only and is excluded from the package.
+ *   BOTH OWNER ANSWERS ARE UNCHANGED: none of the four declares a function named for the frontmatter parser or builds
+ *     a section bound, and none reads a grant or renders a spawn verdict. Their committed `.js` twins landed in the
+ *     same commit as the modules.
+ *   Re-derived rather than incremented: `git ls-files '*.ts'` minus the `.test.ts` and `.d.ts` members reports 126
+ *   with the four modules tracked (2026-11-28, plan 46-04).
  */
-const NON_TEST_MODULE_COUNT = 122;
+const NON_TEST_MODULE_COUNT = 126;
 
 // ─────────────────────────────────────────────────────────────────────────────────────────────
 // (Plan 29-40, gap G-29-1 of 29-UAT.md, closing V-29-35-01) THE FRONTMATTER-PARSER NAME OWNER SET.
@@ -3178,7 +3193,10 @@ describe("LANG-07: exactly ONE module owns the section-extent predicate (plan 29
     // 77 → 78 (plan 45-03, BR-01): `scripts/build-request-fixture.test-support.ts`, the test-only builder of
     // build-request file text. It imports nothing, so both readers agree on its empty import set. Re-derived: `ls
     // scripts/*.ts` minus the tests and the `.d.ts` files reports 78 with the module tracked (2026-11-26).
-    expect(flat.length, "the `scripts/`-scoped reader's own corpus").toBe(78);
+    // 78 → 79 (plan 46-04, INST-01, INST-02): `scripts/packed-install-check.ts`, the packed-tarball round trip. It
+    // imports node: builtins only, so both readers agree on its import set. Re-derived: `ls scripts/*.ts` minus the
+    // tests and the `.d.ts` files reports 79 with the module tracked (2026-11-28).
+    expect(flat.length, "the `scripts/`-scoped reader's own corpus").toBe(79);
     let compared = 0;
     for (const n of flat) {
       for (const spec of ["frontmatter", "canonical-frontmatter", "audit-model"]) {
@@ -3220,7 +3238,8 @@ describe("LANG-07: exactly ONE module owns the section-extent predicate (plan 29
     // 74 → 75 (plan 44-01): `upstream-model.ts`, three specs per module as ever (2026-11-25).
     // 75 → 77 (plan 45-01): `build-request-model.ts` and `upstream-git.ts`, three specs per module as ever (2026-11-26).
     // 77 → 78 (plan 45-03): `build-request-fixture.test-support.ts`, three specs per module as ever (2026-11-26).
-    expect(compared, "the comparison must really have run over the whole corpus").toBe(78 * 3);
+    // 78 → 79 (plan 46-04): `packed-install-check.ts`, three specs per module as ever (2026-11-28).
+    expect(compared, "the comparison must really have run over the whole corpus").toBe(79 * 3);
     // NON-VACUITY: the comparison would be clean over two readers that both return nothing, so at
     // least one module must have produced a non-empty answer through the NEW reader.
     expect(
@@ -3469,7 +3488,10 @@ describe("LANG-07: exactly ONE module owns the section-extent predicate (plan 29
       // 77 → 78 (plan 45-03, BR-01): `build-request-fixture.test-support.ts`, the same module the flat reader gained;
       // both pins move in one commit for the same reason. Re-derived: `ls scripts/*.ts` minus the tests reports 78
       // (2026-11-26).
-    ).toBe(78);
+      // 78 → 79 (plan 46-04, INST-01, INST-02): `packed-install-check.ts`, the same module the flat reader gained; both
+      // pins move in one commit for the same reason. Re-derived: `ls scripts/*.ts` minus the tests reports 79
+      // (2026-11-28).
+    ).toBe(79);
 
     // THE ELEMENT COUNT, DERIVED INDEPENDENTLY OF THE WALK THAT PRODUCES IT. A vacuity floor catches
     // an EMPTY denominator and has never caught a SILENTLY SHORT one, so the set is compared against

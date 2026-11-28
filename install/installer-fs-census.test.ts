@@ -17,7 +17,10 @@
 //     every binding that can reach the filesystem has a name this file can see;
 //   - `require`, `createRequire` and `getBuiltinModule` named anywhere, dynamic `import()`,
 //     `import x = require()`, an fs module name as a string outside an import declaration, and
-//     re-exports from the fs modules are refused outright, so there is no second door;
+//     re-exports from the fs modules are refused outright, so there is no second door. The one
+//     exception is a DYNAMIC_IMPORT_SITES row: a dynamic `import()` of a string-literal specifier
+//     that is not an fs module, pinned per module both ways (plan 46-04, the npm bin's floor-first
+//     loads), which is as visible to this census as a static import;
 //   - a local binding of a mutating name is only ever the callee of a call: storing it, passing it,
 //     re-exporting it or re-binding it is refused, so the call sites ARE the direct calls.
 // Anything outside these constraints is a failure, not a skip.
@@ -554,7 +557,21 @@ interface FileCensus {
   readonly opens: { readonly site: string; readonly line: number; readonly flagsProblem: string | null }[];
   /** Every direct call of a CONTENT_READER binding: its site, its argument 0's text, and its line. */
   readonly reads: { readonly site: string; readonly source: string; readonly line: number }[];
+  /** Every dynamic `import()` a DYNAMIC_IMPORT_SITES row allows: its string-literal specifier, with repeats. */
+  readonly dynamicImports: string[];
 }
+
+// THE DYNAMIC IMPORTS THE CENSUS ALLOWS (plan 46-04, D-16). install/grugops.ts, the npm bin, has
+// one static import, ./node-floor.js, so the Node floor runs before any other module is linked or
+// evaluated, and it loads everything else with `await import(...)` after the floor. Each row names
+// a module stem (its .ts and its committed .js) and the exact sorted specifiers it may load that
+// way. A specifier must be a string literal and never an fs module (the string rule above refuses
+// that anyway), so each load is as visible here as a static import: ./user-file.js and
+// ./npx-marker.js are scanned modules themselves, and the two builtins are not fs. Any other
+// dynamic import() is still refused, and a row whose loads are gone fails the two-sided check.
+const DYNAMIC_IMPORT_SITES: ReadonlyMap<string, readonly string[]> = new Map([
+  ["grugops", ["./npx-marker.js", "./user-file.js", "node:child_process", "node:path"]],
+]);
 
 // THE read-only-open FLAGS CHECK (plan 33.1-26, DC-3). Exported to the cases below through the
 // census, and also driven directly over synthetic calls, so a mutation of the rule shows red here.
@@ -643,6 +660,7 @@ function censusOf(file: string): FileCensus {
   const sites: string[] = [];
   const opens: { site: string; line: number; flagsProblem: string | null }[] = [];
   const reads: { site: string; source: string; line: number }[] = [];
+  const dynamicImports: string[] = [];
 
   // Pass 1: the import surface.
   for (const st of sf.statements) {
@@ -678,7 +696,14 @@ function censusOf(file: string): FileCensus {
     if (ts.isCallExpression(node)) {
       const callee = node.expression;
       if (callee.kind === ts.SyntaxKind.ImportKeyword) {
-        refusals.push(`${file}:${lineOf(sf, node)} dynamic import() (static named imports only)`);
+        const arg = node.arguments[0];
+        const spec = node.arguments.length === 1 && arg !== undefined && ts.isStringLiteral(arg) ? arg.text : null;
+        const allowed = DYNAMIC_IMPORT_SITES.get(file.replace(/\.(ts|js)$/, ""));
+        if (spec !== null && !FS_MODULES.has(spec) && allowed !== undefined && allowed.includes(spec)) {
+          dynamicImports.push(spec);
+        } else {
+          refusals.push(`${file}:${lineOf(sf, node)} dynamic import() (static named imports only)`);
+        }
       }
     }
     // A module loader named ANYWHERE — called, stored, passed, or reached as a property — is a
@@ -736,7 +761,7 @@ function censusOf(file: string): FileCensus {
   };
   walk(sf);
 
-  return { file, refusals, imports, sites, opens, reads };
+  return { file, refusals, imports, sites, opens, reads, dynamicImports };
 }
 
 function countBy(xs: readonly string[]): Map<string, number> {
@@ -776,6 +801,17 @@ describe("installer fs census (CR-02 sibling arms, statically)", () => {
   it("node:fs is reached only through named imports, and never through require/createRequire/getBuiltinModule/import()", () => {
     const refused = CENSUS.flatMap((c) => c.refusals.filter((r) => !r.includes("used other than as a direct callee")));
     expect(refused, refused.join("\n")).toEqual([]);
+  });
+
+  it("every DYNAMIC_IMPORT_SITES row equals its module's dynamic imports, in the source and the committed .js (two-sided)", () => {
+    for (const [label, census] of [["source", CENSUS], ["committed .js", CENSUS_JS]] as const) {
+      const found = new Map<string, string[]>();
+      for (const c of census) {
+        if (c.dynamicImports.length > 0) found.set(c.file.replace(/\.(ts|js)$/, ""), [...c.dynamicImports].sort());
+      }
+      const pinned = new Map([...DYNAMIC_IMPORT_SITES].map(([k, v]) => [k, [...v]]));
+      expect(Object.fromEntries(found), `${label}: dynamic imports found vs DYNAMIC_IMPORT_SITES`).toEqual(Object.fromEntries(pinned));
+    }
   });
 
   it("every imported fs name is classified in exactly one of FS_READ_ONLY / FS_MUTATING", () => {
