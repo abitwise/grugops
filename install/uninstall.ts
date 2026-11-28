@@ -177,7 +177,7 @@ import { readJsonText, keyCount, memberNamed, valueOf, documentValue, removeItem
 // and kindAt names what is at a path. isOwnLink is
 // the one "this link is the link install makes" predicate, shared with install.ts, and gone is the
 // one "nothing is there any more" check a removal is reported by (red-team of plan 33.1-27).
-import { readUserFile, readForWrite, wayTo, kindAt, isOwnLink, gone, canonicalPathSpelling } from "./user-file.js";
+import { readUserFile, readForWrite, wayTo, kindAt, isOwnLink, gone, canonicalPathSpelling, findRepoTop, realPathThroughExisting } from "./user-file.js";
 // Phase 34.1, D-05: the one registry of agents (pure data). agentFlag and hostForFlag are the one spelling of a
 // per-agent flag, shared with install.ts; entryOwners is the one answer to "which agents own this ledger entry";
 // hostFootprint (each row's kind footprint, then its launch agent) gives the report pass its directory candidates
@@ -282,9 +282,12 @@ const DRY_RUN = process.env.DRY_RUN === "1";
 // uninstall.sh's abspath does NOT collapse `.`/`..`; it only prefixes a relative path with cwd.
 const abspath = (p: string): string => (isAbsolute(p) ? p : `${process.cwd()}/${p}`);
 
-// Precedence: --target flag > TARGET env > current working directory. Resolved to an ABSOLUTE
-// path before any removal so the reversal operates on the named target, not the CWD.
-const TARGET = abspath(ARG_TARGET || process.env.TARGET || process.cwd());
+// Precedence: --target flag > TARGET env > the git top level of the current folder (user-file.ts findRepoTop, the
+// detector install.ts uses) > the current folder (phase 46, plan 46-02, D-15). The last step keeps uninstall working
+// after `.git` is gone: a former repository is still a valid place to uninstall from, so uninstall gets no
+// not-a-repository refusal. Resolved to an ABSOLUTE path before any removal so the reversal operates on the named
+// target, not the CWD.
+const TARGET = abspath(ARG_TARGET || process.env.TARGET || (findRepoTop(process.cwd()) ?? process.cwd()));
 
 const CLAUDE_OPEN = "<!-- GSD:grugops-start-here -->";
 const CLAUDE_CLOSE = "<!-- GSD:grugops-start-here-end -->";
@@ -2499,6 +2502,20 @@ if (!ALLOW_SELF) {
         `delete the kit's own committed adapters and skills under .claude/. You probably meant ` +
         `--target <your-repo>. Pass --allow-self to override.\n`,
     );
+    process.exit(1);
+  }
+}
+
+// --- D-15 home-directory refusal (ALWAYS-ON; phase 46, plan 46-02): uninstall never acts on the home directory, the same
+// explicit rule install.ts applies. After the self-checkout guard and before the run banner, the marker read and every
+// removal, so a refused run prints nothing on stdout and changes nothing. TARGET and homedir() are compared by real path
+// (realPathThroughExisting), falling back to their spelling when a real path cannot be read. DRY_RUN does not exempt
+// it. ---
+{
+  const home = homedir();
+  const realOrSpelling = (p: string): string => realPathThroughExisting(p) ?? canonicalPathSpelling(resolve(p));
+  if (realOrSpelling(TARGET) === realOrSpelling(home)) {
+    process.stderr.write(`refusing: the target is your home directory (${home}); uninstall acts on a repository, not the home folder. Pass --target <repo>.\n`);
     process.exit(1);
   }
 }

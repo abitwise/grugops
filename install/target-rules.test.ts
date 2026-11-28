@@ -24,7 +24,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
 import { findRepoTop } from "./user-file.js";
-import { INSTALL_JS, MARKER_REL, UNINSTALL_JS, hermeticEnv, lineNamesPath, makeRepoMarker, pathText, snapshotTree, spawnBin } from "./installer-paths.test-support.js";
+import { INSTALL_JS, MARKER_REL, UNINSTALL_JS, hermeticEnv, lineNamesPath, makeRepoMarker, pathText, snapshotTree, spawnBin, withAgentFlags } from "./installer-paths.test-support.js";
 
 const ROOT = realpathSync(mkdtempSync(join(tmpdir(), "grugops-target-rules-")));
 afterAll(() => rmSync(ROOT, { recursive: true, force: true }));
@@ -181,7 +181,7 @@ describe("D-15: install, --migrate, --check, --prune-old-kit and uninstall refus
       const before = snapshotTree(r.home);
       const run =
         bin === INSTALL_JS
-          ? spawnBin(INSTALL_JS, [...args, "--target", r.home], r.home, r.kitHome, { home: r.home, env: hermeticEnv(r.home, r.bin) })
+          ? spawnBin(INSTALL_JS, withAgentFlags([...args, "--target", r.home]), r.home, r.kitHome, { home: r.home, env: hermeticEnv(r.home, r.bin) })
           : spawnBin(UNINSTALL_JS, ["--target", r.home], r.home, r.kitHome, { home: r.home, env: hermeticEnv(r.home, r.bin) });
       expect(run.status, run.stdout + run.stderr).toBe(1);
       expect(run.stdout).toBe("");

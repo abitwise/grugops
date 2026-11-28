@@ -375,10 +375,23 @@ function pickAgents(rows, checked) {
 // current folder (user-file.ts findRepoTop) > the current folder. The last three are the prompt's default; non-TTY or
 // --yes takes the default without prompting (CI-safe). npx keeps the caller's folder, so without the top-level default
 // a run from `repo/sub` installed into `repo/sub` (research E1). Resolved to absolute before any write. ---
+// TARGET_FROM_WALK_UP: whether TARGET is the top level findRepoTop found from the current folder (no --target, no TARGET,
+// and no typed answer at the prompt), so the D-15 home refusal below can say the top level found is the home directory
+// rather than that the user named it.
+let TARGET_FROM_WALK_UP = false;
+function defaultTarget() {
+    if (process.env.TARGET)
+        return resolve(process.env.TARGET);
+    const top = findRepoTop(process.cwd());
+    if (top === null)
+        return process.cwd();
+    TARGET_FROM_WALK_UP = true;
+    return top;
+}
 function resolveTarget() {
     if (ARG_TARGET)
         return canonicalPathSpelling(resolve(ARG_TARGET));
-    const def = process.env.TARGET ? resolve(process.env.TARGET) : (findRepoTop(process.cwd()) ?? process.cwd());
+    const def = defaultTarget();
     if (YES || !process.stdin.isTTY)
         return canonicalPathSpelling(def);
     // No-target modes never install INTO a repo (WR-02): --update is kit-home-only and
@@ -390,14 +403,36 @@ function resolveTarget() {
     if (PRUNE_OLD_KIT) {
         process.stdout.write(`Prune grugops backups in which repo? [${canonicalPathSpelling(def)}] `);
         const pruneAns = readlineSync().trim();
+        if (pruneAns)
+            TARGET_FROM_WALK_UP = false;
         return canonicalPathSpelling(pruneAns ? resolve(pruneAns) : def);
     }
     // Interactive confirm-the-default prompt (synchronous one-line read of stdin).
     process.stdout.write(`Install grugops into which repo? [${canonicalPathSpelling(def)}] `);
     const ans = readlineSync().trim();
+    if (ans)
+        TARGET_FROM_WALK_UP = false;
     return canonicalPathSpelling(ans ? resolve(ans) : def);
 }
 const TARGET = resolveTarget();
+// --- D-15 home-directory refusal (ALWAYS-ON; phase 46, plan 46-02): install, --migrate, --check and --prune-old-kit
+// never act on the home directory. This is an explicit rule, not a side effect of the kit-home overlap guard below
+// (which only sees the home when the kit home is under the target, and runs after --check and --prune-old-kit have
+// already exited). It sits right after TARGET is resolved and before DOCTOR_MARKER_READ, so a refused run reads no
+// marker in the home folder, prints nothing on stdout and writes nothing. TARGET and homedir() are compared by real path
+// (realPathThroughExisting), falling back to their spelling when a real path cannot be read. Skipped only for --update,
+// which never reads its target, so running it from ~ keeps working (decision checkpoint option-a, 2026-11-28). Neither
+// DRY_RUN nor --allow-self exempts it. ---
+if (!UPDATE) {
+    const home = homedir();
+    const realOrSpelling = (p) => realPathThroughExisting(p) ?? canonicalPathSpelling(resolve(p));
+    if (realOrSpelling(TARGET) === realOrSpelling(home)) {
+        process.stderr.write(TARGET_FROM_WALK_UP
+            ? `refusing: the git top level found from ${process.cwd()} is your home directory (${home}). grugops installs into a repository, not the home folder; pass --target <repo>.\n`
+            : `refusing: the target is your home directory (${home}). grugops installs into a repository, not the home folder; pass --target <repo>.\n`);
+        process.exit(1);
+    }
+}
 // DOCTOR_MARKER_READ (phase 34.1 gap round 3, D-36, review WR-21): under `--check`, the one read of this target's install
 // marker. The doctor checks it, and COMMAND_CONTEXT below takes the doctor's printed kit home and install mode from it,
 // so the two read one marker. Null in every other mode: a run that chooses the kit home itself passes no record.
