@@ -44,7 +44,8 @@ key-decisions:
 patterns-established:
   - "A guard that reads a list out of the installer's source fails when the list's block is not found or yields no entry, so a renamed constant turns red instead of passing vacuously"
 
-requirements-completed: [INST-06, INST-07]
+requirements-completed: []
+requirements-advanced: [INST-06, INST-07]  # partial: the packed-tarball install gate (46-06/46-07) and CI trusted publishing (46-07, 46-10) are still to come, so neither is marked complete in REQUIREMENTS.md
 
 duration: 263min
 completed: 2026-11-28
@@ -181,6 +182,12 @@ Orchestrator observations, measured 2026-11-28:
 - **Fix:** an extra real-tree case checks that `files` lists each SHIPPED_DOCS_ROOTS root and negates each CHECKOUT_ONLY_DOCS entry
 - **Files modified:** install/package-manifest.test.ts
 - **Commit:** 69a33169
+
+**5. [Rule 1 - Bug] Requirements not marked complete**
+- **Found during:** state updates
+- **Issue:** the workflow's `requirements.mark-complete INST-06 INST-07` marked both requirements complete in REQUIREMENTS.md. INST-06 also requires a packed-tarball install test that gates each release (plans 46-06, 46-07). INST-07 also requires CI trusted publishing with staging (plans 46-07, 46-10). Plans 46-06, 46-07, 46-09 and 46-10 list them too.
+- **Fix:** REQUIREMENTS.md change reverted. Both stay Pending. This SUMMARY lists them under `requirements-advanced`, not `requirements-completed`.
+- **Files modified:** none (REQUIREMENTS.md left unchanged)
 
 ## TDD evidence (Task 2)
 

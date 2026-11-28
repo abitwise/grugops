@@ -5,16 +5,16 @@ milestone_name: Upstream design, consultation and one-command install
 current_phase: 46
 current_phase_name: One-command install and install --migrate docs
 status: executing
-stopped_at: Phase 46 context gathered
-last_updated: "2026-11-28T17:15:05.184Z"
+stopped_at: Completed 46-01-PLAN.md
+last_updated: "2026-11-28T21:39:16.084Z"
 last_activity: 2026-11-28
-last_activity_desc: Phase 46 execution started
-state_head: 6166d9e1421f6b536fe6065b6c22744b388d6d56
+last_activity_desc: 46-01 complete; grugops@3.1.0-rc.0 published by hand by Olger
+state_head: 2622b3ce84d36d84084f34a0e22ac47193418bc2
 progress:
   total_phases: 5
   completed_phases: 2
   total_plans: 40
-  completed_plans: 30
+  completed_plans: 31
   percent: 40
 ---
 
@@ -30,9 +30,9 @@ See: .planning/PROJECT.md (updated 2026-11-27 after Phase 45)
 ## Current Position
 
 Phase: 46 (One-command install and install --migrate docs) — EXECUTING
-Plan: 1 of 10
-Status: Executing Phase 46
-Last activity: 2026-11-28 — Phase 46 execution started
+Plan: 2 of 10
+Status: Ready to execute
+Last activity: 2026-11-28 — 46-01 complete; grugops@3.1.0-rc.0 published by hand by Olger
 
 ## Gap-closure round 7 — PLANNED 2026-08-06, ready to execute
 
@@ -934,6 +934,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 45 P13 | 8 min | 2 tasks | 5 files |
 | Phase 45 P15 | 6 min | 2 tasks | 9 files |
 | Phase 45 P16 | 4 min | 2 tasks | 5 files |
+| Phase 46 P01 | 263min | 3 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -2631,6 +2632,9 @@ Recent decisions affecting current work:
 - [Phase 45]: 45-15: the bootstrap floor stop sits after BA/PM files at Workflow 00 step 6, before step 7; WORKFLOW_STOP_BULLET_COUNT 58 -> 59 (untagged); WR-06 fixed, WR-04/WR-08/WR-09 stay open
 - [Phase 45]: Plan 45-16: Workflow 20 step 13 reserves a request to a named human when a ticket in its ## Blocks holds a human-stop bullet, whatever ## Question says; step 3 marks a merged request; the contract forbids an edit removing either mark. No program check (T-45-54 accepted). WR-07 fixed by cd31ae5d.
 - [Phase 45]: UAT 2026-11-27: WR-10 and WR-04 accepted as residuals (fix text kept as a pending todo); AR-05 accepted by Olger with a typed name; D-17, ARCH-02 and ROADMAP criterion 5 amended to the canonical floors; test 5 (Windows graft check) deferred with Windows support
+- [Phase 46]: 46-01: Only package.json and the lockfile root move to 3.1.0-rc.0; kit version texts stay 3.0.0 until 46-09 moves all to 3.1.0-rc.1
+- [Phase 46]: 46-01: grugops@3.1.0-rc.0 published by hand by Olger; npm set latest as well as next to 3.1.0-rc.0 (Pitfall 17 observed), so an unpinned npx grugops fetches a non-installable rc until a human moves latest
+- [Phase 46]: 46-01: a permanent public 0.0.0-stage version exists although plain npm publish was used (cause UNKNOWN - verify); deprecating it is a human decision for a later plan
 
 ### Pending Todos
 
@@ -3040,9 +3044,9 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-11-27T22:56:58.485Z
-Stopped at: Phase 46 context gathered
-Resume file: .planning/phases/46-one-command-install-and-install-migrate-docs/46-CONTEXT.md
+Last session: 2026-11-28T21:39:15.836Z
+Stopped at: Completed 46-01-PLAN.md
+Resume file: None
 
 ## Operator Next Steps
 
