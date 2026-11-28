@@ -500,3 +500,13 @@ Plans:
 
 Plans:
 - [ ] TBD (promote with /gsd-review-backlog when ready)
+
+### Phase 999.15: Configurable fast flow — agents may merge to local main without a protected main (BACKLOG)
+
+**Goal:** [Captured for future planning] Add a factory config setting (a `factory.config.json` dial) that lets agents merge straight to the local `main` branch, with no requirement that `main` is protected on the git host. The human agrees the setting when a project starts (bootstrap/map asks it), and can change it later. Found by the human while testing grugops 3.0, which refused this fast flow on local `main`. This conflicts with the hard Safety constraint (agents never merge a protected branch; the git host is the hard floor; the installer writes Claude Code `permissions.ask` rules for merges), so it needs a human decision record that narrows or supersedes that rule, for example: the rule binds only the branches the human declared protected. Production deploy confirmation is unchanged.
+**Deferred at:** 2026-11-28 (human, during Phase 46 execution)
+**Requirements:** TBD
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (promote with /gsd-review-backlog when ready)
