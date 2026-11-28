@@ -27,7 +27,7 @@
 //
 // Vitest globals:false (the repo default) → import test fns explicitly.
 
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, afterAll } from "vitest";
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import {
   mkdtempSync,
@@ -145,7 +145,7 @@ import { realTargetPath } from "./user-file.js";
 // Plan 34.1-06 (D-23): the adapter kinds every install before this phase wrote, the one statement of the legacy rule.
 import { LEGACY_ADAPTER_KINDS, readInstallMarker } from "./install-marker.js";
 // Comparing a path the product PRINTED in that one spelling (plan 34-12, D-19, WIN-1).
-import { ALL_AGENT_FLAGS, MARKER_REL, commandContextFor, lineNamesPath, makePreV3ChessFixture, makePreV3StateFixture, pathText, printedCommand, printedInvocation, runPrintedCommand, spawnBin, statedModeWords, statedSpelling, statedWords, withAgentFlags } from "./installer-paths.test-support.js";
+import { ALL_AGENT_FLAGS, MARKER_REL, commandContextFor, lineNamesPath, makePreV3ChessFixture, makeRepoMarker, makePreV3StateFixture, pathText, printedCommand, printedInvocation, runPrintedCommand, spawnBin, statedModeWords, statedSpelling, statedWords, withAgentFlags } from "./installer-paths.test-support.js";
 /** Whether any line of `text` names `absPath` (lineNamesPath, one line at a time). */
 const namesPath = (text: string, absPath: string): boolean => text.split("\n").some((l) => lineNamesPath(l, absPath));
 
@@ -201,9 +201,15 @@ const INSTALL_JS = join(import.meta.dirname, "install.js");
 const UNINSTALL_JS = join(import.meta.dirname, "uninstall.js");
 
 // Track every mkdtemp dir so afterEach can clean them all up (nothing leaks outside tmpdir).
+// 2026-11-28, plan 46-03 (D-14): install and --migrate refuse a target outside every work tree, so every scratch
+// folder this file makes is a subfolder of REPO_SCRATCH, an empty repository under tmpdir() (makeRepoMarker). A
+// target is therefore inside a repository (accepted under 46-02's option-a), and no target's own tree holds a `.git`
+// that a listing or snapshot would see. afterAll removes REPO_SCRATCH.
+const REPO_SCRATCH = makeRepoMarker(mkdtempSync(join(tmpdir(), "grugops-repo-")));
+afterAll(() => rmSync(REPO_SCRATCH, { recursive: true, force: true }));
 const tmpDirs: string[] = [];
 function mkTmp(): string {
-  const d = mkdtempSync(join(tmpdir(), "grugops-"));
+  const d = mkdtempSync(join(REPO_SCRATCH, "grugops-"));
   tmpDirs.push(d);
   return d;
 }

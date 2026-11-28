@@ -1004,6 +1004,9 @@ function writeOneVariant(
   const home = join(base, "home");
   mkdirSync(target, { recursive: true });
   mkdirSync(home, { recursive: true });
+  // 2026-11-28, plan 46-03 (D-14): `base` is a repository, so the target is a subfolder of one and install does not
+  // refuse it. The marker sits above the target, so the snapshot below never sees it.
+  makeRepoMarker(base);
   prepare(target);
   const before = treeEntries(snapshotTree(target));
   const run = runInstall(target, join(home, ".grugops"), args, { home, timeoutMs: 180_000 });
@@ -1280,6 +1283,9 @@ export function runRefusalVariant(scratchRoot: string, spec: RefusalVariantSpec,
   const root = join(scratchRoot, `refusal-${spec.name}-${opts.dryRun ? "dry" : "real"}`);
   const home = join(root, "user-home");
   mkdirSync(home, { recursive: true });
+  // 2026-11-28, plan 46-03 (D-14): `root` is a repository, so the run reaches the overlap refusal this variant tests,
+  // not the not-a-repository refusal. The marker sits above the target and the kit home, outside both snapshots.
+  makeRepoMarker(root);
   const { target, grugopsHome } = spec.prepare(root);
   const targetBefore = snapshotTree(target);
   const kitHomeBefore = snapshotTree(grugopsHome);
@@ -1356,6 +1362,8 @@ export function runKitHomeVariant(scratchRoot: string, spec: KitHomeVariantSpec)
   const grugopsHome = join(home, ".grugops");
   mkdirSync(home, { recursive: true });
   mkdirSync(target, { recursive: true });
+  // 2026-11-28, plan 46-03 (D-14): `root` is a repository, so install does not refuse the target below it.
+  makeRepoMarker(root);
   spec.plant(grugopsHome, root);
   const run = runInstall(target, grugopsHome, [], { home, timeoutMs: 180_000 });
   const backups = existsSync(grugopsHome) ? readdirSync(grugopsHome).filter((n) => n.startsWith("agent-factory.bak.")).sort() : [];
