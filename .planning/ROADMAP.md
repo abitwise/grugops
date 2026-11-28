@@ -286,7 +286,34 @@ Plans:
   4. `npm view grugops` shows `3.1.0-rc.0` under dist-tag `next`, published by hand by a named human early in the milestone; after that, releases publish only from CI through trusted publishing, staged until a named human approves, with no long-lived npm token (INST-07)
   5. PROJECT.md records the decision that amends the Out of Scope line (no global binary is documented or required; `npm i -g` is unsupported); the README documents the Claude Code plugin one-liner as a second, Claude-Code-only path with one plugin name everywhere; and README.md, docs/usage.md and docs/how-it-works.md name `install --migrate` and link the pre-v3 page in a form that resolves from the kit home (INST-08, INST-09, DOC-01)
 
-**Plans**: TBD
+**Plans:** 10 plans
+
+Plans:
+**Wave 1**
+- [ ] 46-01-PLAN.md — Name claim: the publishable `grugops@3.1.0-rc.0` manifest with a `files` allowlist covering the installer's read set (host-entry carriers included), the package-manifest guard, and a named human's hand publish under `next`
+- [ ] 46-02-PLAN.md — Target rules, opened by a decision checkpoint on the repository detector: git top level by default, refuse a non-repository (install, `--migrate`) and the home folder (every mode that acts on a target), uninstall defaults to the top level; opens a red window closed by 46-03
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 46-03-PLAN.md — Fixture sweep: every installer test that installs runs inside a repository, no opt-out, full suite matched to the base commit by test name
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 46-04-PLAN.md — Tracer: `npm pack`, then npx installs, checks and uninstalls through the thin `bin` launcher; the Node floor first in all three entries (proven on Node 16, 18, 20); `uninstall --dry-run`
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 46-05-PLAN.md — npx mode: the launcher's marker cross-checked, `npx grugops@<v>` follow-ups from the one command owner, `source: npm:grugops@<v>` in the marker, symlink refused under npx, and the packed round trip proving previews, idempotence, update, migrate and equality with a checkout
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [ ] 46-06-PLAN.md — CI: the reusable packed-install workflow on ubuntu and windows-latest, the PowerShell 5.1 `npx.cmd` job, the Node 20 floor job, called from ci.yml; a named human pushes main and every job is green
+- [ ] 46-08-PLAN.md — Install docs: `install --migrate` with full-URL links in usage and how-it-works, install/README.md led by the pinned npx command, the plugin as a Claude-Code-only path, CLAUDE.md's plugin name, and the PROJECT.md Out of Scope amendment
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [ ] 46-07-PLAN.md — Release path: tag-triggered `release.yml` with the three D-04 gates and an OIDC `npm stage publish` of the tested tarball, the shared version-agreement script, and the human release steps in CONTRIBUTING.md
+
+**Wave 7** *(blocked on Wave 6 completion)*
+- [ ] 46-09-PLAN.md — Release prep: every version text to `3.1.0-rc.1` under the version-agreement guard, the README Quickstart rewritten around the pinned npx command with claim rows, and the S-03 docs guard
+
+**Wave 8** *(blocked on Wave 7 completion)*
+- [ ] 46-10-PLAN.md — Release: a named human configures the stage-only trusted publisher, tags `v3.1.0-rc.1` and approves the staged version; the README line installs from the registry and the release is recorded
 **Notes**: Claim the npm name first (S-04, research D8 and D9): the first plan prepares a publishable manifest (today's `package.json` is the private `grugops-tooling`) so a named human can publish `3.1.0-rc.0`. `install.js` stays the single installer (D-07/D-08) behind a thin dispatcher that checks Node. S-03 amends the v1.1 Out of Scope line; the docs never show `-g` or `@latest`. The migrate docs ride here because both changes rewrite the README install claims. The plugin-name drift includes `CLAUDE.md` (`grug@grugops`) against `install/README.md` (`grugops@grugops`). Research flag: the first publish and staging, provenance through staging, the installer run from an ephemeral package source end to end, and the Windows proof; whether trusted publishing can publish a brand-new package's first version is `UNKNOWN - verify`. The existing windows-latest test leg stays out of scope; only the packed-tarball install job must be green. No agent approves a staged publish.
 
 ### Phase 47: Universal consultant
@@ -325,7 +352,7 @@ Plans:
 |-------|-----------|----------------|--------|-----------|
 | 44. Upstream source declaration and pin check | v3.1 | 14/14 | Complete    | 2026-11-25 |
 | 45. Traceability, build requests and architecture as input | v3.1 | 16/16 | Complete    | 2026-11-27 |
-| 46. One-command install and install --migrate docs | v3.1 | 0/TBD | Not started | - |
+| 46. One-command install and install --migrate docs | v3.1 | 0/10 | Planned | - |
 | 47. Universal consultant | v3.1 | 0/TBD | Not started | - |
 | 48. Feature docs and the 3.1.0 release | v3.1 | 0/TBD | Not started | - |
 
