@@ -71,6 +71,7 @@ import { deriveGrant } from "./capture-live.js";
 import { listAgentAdapterNames, listAgentAdapterSpecs, ROLE_COUNT } from "./kit-model.js";
 // Phase 34.1 D-01: the scratch install below names every registry agent, spelled by the registry (agent-flag census).
 import { HOST_TOOLS, agentFlag } from "../install/host-tools.js";
+import { makeRepoDir } from "../install/installer-paths.test-support.js";
 
 const ROOT = join(import.meta.dirname, "..");
 const GEN_JS = join(ROOT, "scripts", "generate-role-adapters.js");
@@ -2081,7 +2082,9 @@ describe("33-28 K4/K5/K6 — the `admit` capability token flows from the role th
 
     // The runner's own derivation over a SCRATCH INSTALL — the precheck's idiom: an isolated target
     // and an isolated kit home, the committed installer, nothing outside them written.
-    const target = mkdtempSync(join(tmpdir(), "grugops-33-28-target-"));
+    // 2026-11-28, plan 46-03 (D-14): the target is a repository (makeRepoDir), since install refuses one outside every
+    // work tree; deriveGrant reads the installed adapters, never the target's whole tree.
+    const target = makeRepoDir("grugops-33-28-target-");
     const home = mkdtempSync(join(tmpdir(), "grugops-33-28-home-"));
     tmpDirs.push(target, home);
     const r = spawnSync("node", [join(ROOT, "install", "install.js"), "--target", target, "--yes", ...HOST_TOOLS.map(agentFlag)], {

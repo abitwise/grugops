@@ -53,6 +53,7 @@ import { EMBED_SPECS, regionSpans, rewriteRunnable } from "./generate-runnable-e
 // Phase 34.1 D-01: the installer spawn below names every registry agent, spelled by the registry (agent-flag census).
 import { HOST_TOOLS, agentFlag } from "../install/host-tools.js";
 import { LEGACY_STATE_ROOT_REL, STATE_ROOT_REL } from "../install/state-layout.js";
+import { makeRepoMarker } from "../install/installer-paths.test-support.js";
 import {
   capabilitySkipEntry,
   isForcedAbsent,
@@ -17693,7 +17694,9 @@ describe("31-41 — the shared-install shape is MEASURED against the widened ref
     const home = freshTmp("p31-41-sharedinstall-");
     const kitHome = join(home, ".grugops");
     const target = join(home, "hostrepo");
-    mkdirSync(join(target, ".git"), { recursive: true });
+    // 2026-11-28, plan 46-03 (D-14): a whole repository marker (makeRepoMarker), not an empty `.git` directory,
+    // because install refuses a target outside every work tree and an empty `.git` is not a repository.
+    makeRepoMarker(target);
 
     const installed = spawnSync(
       "node",

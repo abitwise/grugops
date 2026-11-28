@@ -12854,8 +12854,13 @@ describe("guard_model_assignment (Phase 29.1, MODEL-03/MODEL-05)", () => {
       `scripts/ci-workflow.testkit.ts is a TESTKIT: it is consumed by tests only, which is what answers the objection that sharing this reader would add a shipped surface for a test's benefit. These non-test files import or name it: ${JSON.stringify(shippedConsumers)}. ${sourceFiles.length} file(s) were scanned across ${JSON.stringify(consumerRoots)}. If a production script genuinely needs this reader, it stops being a testkit and both the module header and the reversed disposition in .planning/WINDOWS.md must be re-argued.`,
     ).toEqual([]);
     // …and the scan really can see a consumer, proven by the members it did find.
+    // 2026-11-28, plan 46-03: install/package-manifest.test.ts (plan 46-01) names the testkit's committed .js as a
+    // path the published package must leave out. It is a test that names the file, not a reader of the ubuntu block,
+    // and it is still checked by the shipped-consumer scan above; the member comparison takes the consumers that
+    // import the authority.
+    const importingConsumers = consumers.filter((rel) => readFileSync(join(ROOT, rel), "utf8").includes(AUTHORITY_SPECIFIER));
     expect(
-      consumers.sort(),
+      importingConsumers.sort(),
       "the production-consumer scan must find the KNOWN test consumers, or its empty non-test answer is an artifact of a scan that reads nothing",
     ).toEqual(members.map((f) => `scripts/${f}`).sort());
   });
