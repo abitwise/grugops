@@ -5,8 +5,8 @@
 // order, so this body runs before any sibling module body. On Node older than 22 it prints one
 // plain sentence and exits 1, instead of a TypeError from code that needs Node 22.
 //
-// SYNTAX LIMIT: this module uses only syntax Node 14 parses (no `??=`, `||=`, `&&=`, no class
-// static blocks, no regex `v` flag) and imports nothing. A parse error anywhere in the static graph
+// SYNTAX LIMIT: this module uses only syntax Node 14 parses (no logical assignment operators, no
+// class static blocks, no regex `v` flag) and imports nothing. A parse error anywhere in the static graph
 // comes before any module body runs (46-RESEARCH E5), so new syntax here would hide the sentence.
 //
 // The check is also a pure exported function, so a test on Node 22+ can pin the wording and the

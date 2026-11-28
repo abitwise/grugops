@@ -144,8 +144,9 @@ const SCRIPTS_DIR = join(INSTALL_DIR, "..", "scripts");
  * compares findRepoTop with `git rev-parse --show-toplevel`).
  * 2026-11-28, plan 46-04 (re-derived by listing install/, not incremented): INSTALL_TEST_FILE_COUNT 50 -> 51 for
  * packed-install.test.ts, which has no chmod call and no expected mode (it packs the tree with `npm pack` and runs
- * scripts/packed-install-check.js against the tarball). */
-const INSTALL_TEST_FILE_COUNT = 51;
+ * scripts/packed-install-check.js against the tarball). The same plan: 51 -> 52 for node-floor.test.ts, which has no
+ * chmod call and no expected mode (it pins the floor sentence and reads the entries' import lines). */
+const INSTALL_TEST_FILE_COUNT = 52;
 // SCRIPTS_TEST_FILE_COUNT 80 -> 81 (2026-10-29, plan 39-05, re-derived by listing scripts/, not incremented) for
 // tier-kit-text.test.ts, which has no chmod call and no expected mode (it reads kit markdown and asserts phrases).
 // SCRIPTS_TEST_FILE_COUNT 81 -> 82 (2026-11-01, plan 40-01, re-derived by listing scripts/, not incremented) for

@@ -107,6 +107,8 @@
 //   node install/uninstall.js --codex               # remove one agent: only what the ledger records for it (D-05)
 //   DRY_RUN=1 node install/uninstall.js             # preview only
 //   GRUGOPS_SRC=/path TARGET=/path node install/uninstall.js
+// D-16: the Node floor runs before any other module body, because ESM evaluates imports in order.
+import "./node-floor.js";
 import { existsSync, writeFileSync, unlinkSync, rmdirSync, readdirSync, lstatSync } from "node:fs";
 import { dirname, join, relative, resolve, isAbsolute } from "node:path";
 import { homedir } from "node:os";

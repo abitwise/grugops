@@ -62,6 +62,8 @@
 // user path or kit path, goes through ./user-file.ts readUserFile, and every copy is written from
 // its bytes: install/installer-fs-census.test.ts refuses readFileSync, copyFileSync,
 // createReadStream and openSync in this module and in the committed install.js.
+// D-16: the Node floor runs before any other module body, because ESM evaluates imports in order.
+import "./node-floor.js";
 import { accessSync, constants, existsSync, mkdirSync, writeFileSync, appendFileSync, symlinkSync, cpSync, rmSync, rmdirSync, unlinkSync, renameSync, linkSync, chmodSync, readSync, readdirSync, lstatSync, statSync, mkdtempSync, realpathSync, } from "node:fs";
 import { basename, delimiter, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { homedir, tmpdir } from "node:os";
