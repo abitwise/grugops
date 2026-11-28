@@ -56,7 +56,7 @@
 // Clear professional voice throughout (CLAUDE.md hard rule — this is a build-safety surface).
 
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { listAgentAdapters } from "./kit-model.js";
@@ -280,6 +280,13 @@ function runScratchInstall(): Installed {
   }
   const target = makeScratch("target");
   const home = makeScratch("home");
+  // THE SCRATCH TARGET IS A REPOSITORY (phase 46, plan 46-03, D-14). The installer refuses to install into a folder
+  // outside every git work tree, so the target gets the three entries git requires of a repository directory:
+  // `.git/objects/`, `.git/refs/` and `.git/HEAD` naming a branch. Written here with node:fs rather than by running
+  // `git init`, because hard rule 1 above allows exactly two child processes. Both writes land in the scratch target.
+  mkdirSync(join(target, ".git", "objects"), { recursive: true });
+  mkdirSync(join(target, ".git", "refs"), { recursive: true });
+  writeFileSync(join(target, ".git", "HEAD"), "ref: refs/heads/main\n");
   // `--claude` (phase 34.1, D-01): this precheck exercises the Claude Code adapters, so it installs for Claude Code
   // only. The flag is agentFlag of the registry's claude-kit row (install/host-tools.ts); install/agent-flag-census.test.ts
   // asserts the two agree, so this script keeps its imports and spells the one flag it needs.

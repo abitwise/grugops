@@ -24,6 +24,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
 import { findRepoTop } from "./user-file.js";
+import { skipLine, stageShapeOrSkip } from "../scripts/check-platform-shapes.js";
 import { INSTALL_JS, MARKER_REL, UNINSTALL_JS, hermeticEnv, lineNamesPath, makeRepoMarker, pathText, snapshotTree, spawnBin, withAgentFlags } from "./installer-paths.test-support.js";
 
 const ROOT = realpathSync(mkdtempSync(join(tmpdir(), "grugops-target-rules-")));
@@ -139,11 +140,16 @@ describe("D-14: install and --migrate refuse a folder outside every work tree, b
     expect(existsSync(r.kitHome)).toBe(false);
   });
 
-  it.skipIf(process.platform === "win32")("a FIFO named .git does not hang the detector (skipped on win32: no mkfifo there)", () => {
+  it("a FIFO named .git does not hang the detector", () => {
     const r = row();
     const dir = scratch("fifo");
-    const made = spawnSync("mkfifo", [join(dir, ".git")], { encoding: "utf8" });
-    expect(made.status, `mkfifo failed: ${made.stderr ?? ""}${made.error?.message ?? ""}`).toBe(0);
+    // 2026-11-28, plan 46-03: the FIFO is staged through stageShapeOrSkip, as scripts/uat-gate-exit-contract.test.ts
+    // requires of every test-side FIFO, so a host that cannot make one (win32) prints a counted skip.
+    const skipped = stageShapeOrSkip("FIFO", join(dir, ".git"), "D-14 FIFO .git case");
+    if (skipped !== null) {
+      console.log(skipLine(skipped, "the GIT_DIR case above"));
+      return;
+    }
     const run = spawnBin(INSTALL_JS, ["--claude", "--yes"], dir, r.kitHome, { home: r.home, env: hermeticEnv(r.home, r.bin), timeoutMs: 60_000 });
     expect(run.signal, "the installer was killed: the detector blocked on the FIFO").toBeNull();
     expect(run.status, run.stdout + run.stderr).toBe(1);
