@@ -138,6 +138,7 @@ Full phase details + milestone summary: `milestones/v3.0-ROADMAP.md` · requirem
 - [x] **Phase 45: Traceability, build requests and architecture as input** - tickets cite upstream IDs that are checked at the pin; a question or change that belongs upstream becomes a build request that blocks its tickets until a human sets a new pin; an upstream architecture is given input and grugops floors never move (completed 2026-11-27)
 - [ ] **Phase 46: One-command install and install --migrate docs** - a user installs, updates, checks, migrates and uninstalls with one pinned `npx grugops@<version>` command from the README, releases publish from CI with human-approved staging, and the public docs name `install --migrate`
 - [ ] **Phase 47: Universal consultant** - one parameterized consultant role, dispatched only by the Orchestrator, answers from declared sources first as `claim` or `observation`, sends upstream-scope questions to build requests, and in panel mode ends with where its lenses disagree
+- [ ] **Phase 47.1: Configurable fast flow to local main** (INSERTED) - a human chooses at project start, and can change later, a config setting that lets agents merge straight to local `main` without a protected `main` on the git host; production deploy confirmation is unchanged
 - [ ] **Phase 48: Feature docs and the 3.1.0 release** - the public docs explain upstream sources, build requests and the consultant with claim anchors, and grugops ships as `3.1.0` through the new release path
 
 **Dependencies:** 44 → 45 → 47 → 48. Phase 46 depends on nothing in v3.1 and may run in parallel with 44 and 45. Phase 48 needs every other phase.
@@ -332,10 +333,22 @@ Plans:
 **Plans**: TBD
 **Notes**: The last kit change: its byte budget depends on what Phases 44 and 45 spent (the role corpus is near 61 KB against a 64,000 B warning). Registering a 20th role and a new workflow moves many pins (role and workflow counts, ceilings, model tiers, generated adapters, hook manifest, catalog, install census tests); plan one task that regenerates everything. S-08: no always-on skeptic lens. Out of scope: multi-round debate, a judge that picks a winner, one role per domain. Research flag: CON-08 reverses the research default of one consultant adapter, so how lenses reach different model tiers (role schema tier values in `scripts/canonical-frontmatter.ts` are `UNKNOWN - verify`), and panel isolation (one context folder per lens, then one synthesis task). Budget one adversarial red-team round on the new advisory output. Domain packs stay in backlog 999.13. Names settled in Phase 44 (S-06, 44-CONTEXT.md), to build here: the dial is `consult.mode` with values `single` and `panel`, lean `single` and enterprise `panel`, an object so `consult.lenses` can join; with no config a consult runs only on request (D-03); a role asks with an `observation` whose body opens with `Consult:` (D-05).
 
+### Phase 47.1: Configurable fast flow to local main (INSERTED)
+
+**Goal:** A human can choose, when a project starts and at any time after, a fast flow in which agents merge straight to the local `main` branch with no requirement that `main` is protected on the git host; the choice is a `factory.config.json` setting, bootstrap/map asks it, and production deploy confirmation is unchanged
+**Requirements**: TBD
+**Depends on:** Phase 46 (the installer and its Claude Code `permissions.ask` merge rules)
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (run /gsd-plan-phase 47.1 to break down)
+
+**Notes**: Promoted from backlog 999.15 (2026-11-28, human). Found by the human while testing grugops 3.0, which refused the fast flow on local `main`. It conflicts with the hard Safety constraint (agents never merge a protected branch; the git host is the hard floor; the installer writes Claude Code `permissions.ask` rules for merges), so discuss-phase must record a human decision that narrows or supersedes that rule, for example: the rule binds only the branches the human declared protected.
+
 ### Phase 48: Feature docs and the 3.1.0 release
 
 **Goal**: A reader can learn the new features from the public docs, and a user can install the released `3.1.0` with the documented command
-**Depends on**: Phases 44, 45, 46 and 47
+**Depends on**: Phases 44, 45, 46, 47 and 47.1
 **Requirements**: DOC-02, DOC-03
 **Success Criteria** (what must be TRUE):
   1. The public docs explain how to declare an upstream source, how a build request goes from raised to answered by a new pin, and how to ask the consultant, single or panel, and each new public claim carries a claim anchor held by the claim registry (DOC-02)
@@ -355,6 +368,7 @@ Plans:
 | 45. Traceability, build requests and architecture as input | v3.1 | 16/16 | Complete    | 2026-11-27 |
 | 46. One-command install and install --migrate docs | v3.1 | 1/10 | In Progress | - |
 | 47. Universal consultant | v3.1 | 0/TBD | Not started | - |
+| 47.1. Configurable fast flow to local main | v3.1 | 0/TBD | Not started | - |
 | 48. Feature docs and the 3.1.0 release | v3.1 | 0/TBD | Not started | - |
 
 ## Backlog
@@ -501,12 +515,3 @@ Plans:
 Plans:
 - [ ] TBD (promote with /gsd-review-backlog when ready)
 
-### Phase 999.15: Configurable fast flow — agents may merge to local main without a protected main (BACKLOG)
-
-**Goal:** [Captured for future planning] Add a factory config setting (a `factory.config.json` dial) that lets agents merge straight to the local `main` branch, with no requirement that `main` is protected on the git host. The human agrees the setting when a project starts (bootstrap/map asks it), and can change it later. Found by the human while testing grugops 3.0, which refused this fast flow on local `main`. This conflicts with the hard Safety constraint (agents never merge a protected branch; the git host is the hard floor; the installer writes Claude Code `permissions.ask` rules for merges), so it needs a human decision record that narrows or supersedes that rule, for example: the rule binds only the branches the human declared protected. Production deploy confirmation is unchanged.
-**Deferred at:** 2026-11-28 (human, during Phase 46 execution)
-**Requirements:** TBD
-**Plans:** 0 plans
-
-Plans:
-- [ ] TBD (promote with /gsd-review-backlog when ready)
