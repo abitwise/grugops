@@ -5,16 +5,16 @@ milestone_name: Upstream design, consultation and one-command install
 current_phase: 46
 current_phase_name: One-command install and install --migrate docs
 status: executing
-stopped_at: Completed 46-08-PLAN.md
-last_updated: "2026-11-29T11:27:09.412Z"
+stopped_at: Completed 46-07-PLAN.md
+last_updated: "2026-11-29T12:20:51.483Z"
 last_activity: 2026-11-29
-last_activity_desc: "46-08 complete; usage and how-it-works name install --migrate with the full-URL pre-v3 link, install/README.md leads with the pinned npx command and npx.cmd, plugin named grugops@grugops in CLAUDE.md, PROJECT.md Out of Scope amended (INST-08)"
-state_head: 3ce4d9e51aebd1e986511e00c793a12d7f4d1674
+last_activity_desc: "46-07 complete; tag-triggered release.yml (gates: version agreement + on-main + freshness, then reusable packed-install, then an OIDC-only publish job that stages the tested tarball with npm stage publish), scripts/version-agreement.js, CONTRIBUTING.md Releasing (maintainers) section (INST-06 complete)"
+state_head: b1d2b689ed9afd80c17c1c3fd4cf8a5dc2ca1585
 progress:
   total_phases: 6
   completed_phases: 2
   total_plans: 40
-  completed_plans: 37
+  completed_plans: 38
   percent: 33
 ---
 
@@ -30,9 +30,9 @@ See: .planning/PROJECT.md (updated 2026-11-27 after Phase 45)
 ## Current Position
 
 Phase: 46 (One-command install and install --migrate docs) — EXECUTING
-Plan: 8 of 10
-Status: Ready to execute 46-07 (46-08 ran ahead of it; 7 of 10 phase-46 plans have a SUMMARY)
-Last activity: 2026-11-29 — 46-08 complete; docs/usage.md and docs/how-it-works.md name `install --migrate` with `npx grugops@<version> --migrate` and the full-URL pre-v3 link; install/README.md §2 opens with `### One command with npx (no clone)` (npx.cmd for PowerShell 5.1), the checkout install moves under `### From a checkout (contributors, offline use)`, the npx refusals and printed forms are documented, §3 shows `/plugin install grugops@grugops`; CLAUDE.md names `grugops@grugops`; PROJECT.md records the INST-08 amendment
+Plan: 9 of 10
+Status: Ready to execute 46-09 (8 of 10 phase-46 plans have a SUMMARY; 46-07 and 46-08 done)
+Last activity: 2026-11-29 — 46-07 complete; `.github/workflows/release.yml` runs only on `vX.Y.Z` / `vX.Y.Z-rc.N` tags: `gates` (`node scripts/version-agreement.js "$TAG"`, the tagged commit an ancestor of main, `npm run freshness`), then `packed-install` (the reusable workflow), then `publish` (the only `id-token: write` job, Node 24, npm >= 11.15.0) which stages the downloaded tested `grugops-tarball` with `npm stage publish --tag next|latest`; no npm token anywhere; CONTRIBUTING.md `## Releasing (maintainers)` holds the human steps; INST-06 marked complete, INST-07 pending for 46-09/46-10
 
 ## Gap-closure round 7 — PLANNED 2026-08-06, ready to execute
 
@@ -941,6 +941,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 46 P05 | 31min | 3 tasks | 21 files |
 | Phase 46 P06 | 21min | 3 tasks | 5 files |
 | Phase 46 P08 | 40min | 3 tasks | 5 files |
+| Phase 46 P07 | 49min | 3 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -2661,6 +2662,10 @@ Recent decisions affecting current work:
 - [Phase 46]: 46-08: install/README.md section 2 leads with the pinned npx grugops@<version> command (npx.cmd for PowerShell 5.1) and moves the clone install below it; the page carries no literal npm i -g or @latest so 46-09's install-docs guard passes on it
 - [Phase 46]: 46-08: plain npx blocked on a Windows client stays UNKNOWN - verify (RESEARCH A4); /plugin install grugops@grugops loses its mark on Phase 33 live evidence, the #v<version> tag pin keeps it
 - [Phase 46]: 46-08: INST-08 marked complete; DOC-01, INST-09, INST-10 and INST-02 stay Pending because 46-09 lists or owes them
+- [Phase 46]: 46-07: release.yml runs gates (version agreement with the tag from env, the tagged commit on main, npm run freshness), then the reusable packed-install workflow, then publish (the only id-token: write job, Node 24, npm >= 11.15.0) which stages the downloaded tested tarball with npm stage publish --tag next|latest; no npm token anywhere
+- [Phase 46]: 46-07: Open Question 10 settled from npm 11.20.0 source (stage publish shares publish's spec handling, which accepts ./foo.tgz); the offline dry-run probe was refused by the auto-mode classifier; runtime confirmation is 46-10's release run
+- [Phase 46]: 46-07: scripts/version-agreement.js is the one version agreement check shared by release.yml and the D-18 guard; exact string equality, VERSION loses one trailing LF, CRLF and leading zeros never equal
+- [Phase 46]: 46-07: INST-06 marked complete (release gate was its last owed piece, no later plan lists it); INST-07 stays Pending for 46-09 and 46-10
 
 ### Pending Todos
 
@@ -3070,8 +3075,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-11-29T11:27:08.013Z
-Stopped at: Completed 46-08-PLAN.md
+Last session: 2026-11-29T12:20:51.232Z
+Stopped at: Completed 46-07-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
