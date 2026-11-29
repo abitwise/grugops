@@ -4,17 +4,17 @@ milestone: v3.1
 milestone_name: Upstream design, consultation and one-command install
 current_phase: 46
 current_phase_name: One-command install and install --migrate docs
-status: executing
-stopped_at: Completed 46-09-PLAN.md
-last_updated: "2026-11-29T13:16:28.000Z"
+status: verifying
+stopped_at: Completed 46-10-PLAN.md
+last_updated: "2026-11-29T15:32:47.714Z"
 last_activity: 2026-11-29
-last_activity_desc: "46-09 complete; every version text reads 3.1.0-rc.1 (version agreement PASS in 12 places), README Quickstart leads with npx grugops@3.1.0-rc.1 --claude plus npx.cmd, uninstall/--dry-run, Upgrading (install --migrate) and the plugin path; claim rows C-28-004/005/006 re-measured, C-28-091/092 added (92 rows); scripts/install-docs.test.ts guard (INST-02, INST-09, DOC-01 complete)"
-state_head: 839e30379e9f810d42a20f10fa7349410edd5264
+last_activity_desc: "46-10 complete; grugops 3.1.0-rc.1 published under next (CI staging through trusted publishing, approved by Olger with 2FA); the README npx line installed it from the registry (install, --check, uninstall exit 0 from a subfolder); CONTRIBUTING release record; INST-01, INST-07, INST-10 complete; all 10 phase-46 plans have a SUMMARY, ready for verification"
+state_head: caacbbe6b851b775beaf906eaf38419552da5a9d
 progress:
   total_phases: 6
   completed_phases: 2
   total_plans: 40
-  completed_plans: 39
+  completed_plans: 40
   percent: 33
 ---
 
@@ -29,10 +29,10 @@ See: .planning/PROJECT.md (updated 2026-11-27 after Phase 45)
 
 ## Current Position
 
-Phase: 46 (One-command install and install --migrate docs) — EXECUTING
+Phase: 46 (One-command install and install --migrate docs) — EXECUTED, READY FOR VERIFICATION
 Plan: 10 of 10
-Status: Ready to execute 46-10 (9 of 10 phase-46 plans have a SUMMARY; 46-10 needs the human release steps: push main, npm trust, tag v3.1.0-rc.1, staged approval)
-Last activity: 2026-11-29 — 46-09 complete; package.json, both lockfile root fields, agent-factory/VERSION, plugin.json, install/README.md and the README npx/npx.cmd/#v lines read `3.1.0-rc.1` (`node scripts/version-agreement.js v3.1.0-rc.1` PASS in 12 places); README step 1 is `npx grugops@3.1.0-rc.1 --claude` with the Windows `npx.cmd` line, the uninstall form and `--dry-run` note, an Upgrading paragraph naming `install --migrate`, and the Claude Code plugin as a second path; registry rows C-28-004/005/006 re-measured, C-28-091/092 added (92 rows, install cardinality 14 -> 16); version-agreement real-tree case; scripts/install-docs.test.ts guard; `claude plugin validate .` passed with warnings; INST-02, INST-09 and DOC-01 marked complete, INST-01/07/10 pending for 46-10
+Status: All 10 phase-46 plans have a SUMMARY; ready for phase verification
+Last activity: 2026-11-29 — 46-10 complete; Olger pushed main (CI run 46271687399: ubuntu test and the five packed-install jobs success) and approved the staged 3.1.0-rc.1 with 2FA (release run 46276277925: gates, packed-install, publish success); `npm view grugops dist-tags --json` gives next 3.1.0-rc.1, latest still 3.1.0-rc.0 (a human decision); the registry metadata lists a SLSA provenance attestation; `npx grugops@3.1.0-rc.1 --claude --yes`, `--check` and `uninstall --claude` from a scratch repo subfolder all exit 0 with the install at the top level; CONTRIBUTING.md Release record, claim rows C-28-004/005/006 registry-measured, PROJECT.md S-03 Confirmed; INST-01, INST-07, INST-10 complete; open: npmjs.com lockdown and page provenance UNKNOWN - verify, the #v3.1.0-rc.1 plugin pin not run live
 
 ## Gap-closure round 7 — PLANNED 2026-08-06, ready to execute
 
@@ -943,6 +943,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 46 P08 | 40min | 3 tasks | 5 files |
 | Phase 46 P07 | 49min | 3 tasks | 8 files |
 | Phase 46 P09 | 54min | 3 tasks | 14 files |
+| Phase 46 P10 | 25min | 3 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -2671,6 +2672,8 @@ Recent decisions affecting current work:
 - [Phase 46]: 46-09: README Quickstart leads with npx grugops@3.1.0-rc.1 --claude (npx.cmd for PowerShell 5.1), uninstall and --dry-run forms, an Upgrading step naming install --migrate, and the plugin as a Claude-Code-only second path; the #v3.1.0-rc.1 marketplace pin stays UNKNOWN - verify
 - [Phase 46]: 46-09: scripts/install-docs.test.ts fails on a global npm install, grugops@latest, unpinned npx or the drifted plugin name over the entry pages and every shippedDocs page; CLAIM_KIND_CARDINALITY install 14 -> 16 landed one commit after the rows
 - [Phase 46]: 46-09: INST-02, INST-09 and DOC-01 marked complete (46-10 does not list them); INST-01, INST-07 and INST-10 stay Pending for 46-10
+- [Phase 46]: 46-10: grugops 3.1.0-rc.1 published under next through CI staging (trusted publishing) and Olger's 2FA approval; the README npx line installed it from the registry; latest stays at 3.1.0-rc.0 pending a human dist-tag decision
+- [Phase 46]: 46-10: the registry metadata lists a SLSA provenance attestation for 3.1.0-rc.1; the npmjs.com page observation and the 2FA/no-token lockdown are UNKNOWN - verify (not stated by the human)
 
 ### Pending Todos
 
@@ -3080,8 +3083,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-11-29T13:16:28.000Z
-Stopped at: Completed 46-09-PLAN.md
+Last session: 2026-11-29T15:32:47.459Z
+Stopped at: Completed 46-10-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
