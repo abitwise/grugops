@@ -75,6 +75,12 @@ above plus `C-28-075`..`C-28-086`, every absolute paragraph of `docs/skills.md`,
 `C-28-087`..`C-28-090`, four bounded regions of `install/README.md`. None of the sixteen is
 `kind: safety`. The number was DERIVED from `readRegistry().claims.length` at this plan's commit.
 
+**Annotation, plan 46-09 — the derived current count after the npx Quickstart, ADDED rather than
+substituted.** The sentences above stand as written. As committed by plan 46-09 (phase 46 decisions
+D-17, D-19 and D-20) the registry carries **92 rows**: the 90 above plus `C-28-091` (the Claude Code
+plugin as a second path) and `C-28-092` (the Upgrading step that names `install --migrate`). Neither
+is `kind: safety`. The number was DERIVED from `readRegistry().claims.length` at this plan's commit.
+
 **This is a MAPPING, not a list (D-13).** The question a row answers is not *what is a claim* but
 *which public sentences become false if floor F is lowered* — the join Phase 30's AUTO-01 closed
 checkpoint set consumes. Phase 30's claim-dropping filters to `kind: safety`; the `architecture` and
@@ -196,14 +202,14 @@ grugops version `3.1.0-rc.1`.
 ### C-28-006
 
 - file: README.md
-- line: 39
+- line: 31
 - kind: install
 - depends_on: —
 - status: true
-- mechanism: Two absolutes measured against `install/install.test.ts`, which carries the re-run-is-safe and does-not-overwrite cases, and against `install/uninstall.ts`, which removes only paths the installer recorded as added. `DRY_RUN=1` is honoured at 37 sites in `install/install.ts`.
+- mechanism: RE-MEASURED 2026-11-29 by plan 46-09 (D-17, INST-02), when the uninstall and preview forms moved to the pinned npx command. (1) `never overwrites or deletes your content` and `re-running it is safe`: `install/install.test.ts` carries the idempotence case (`idempotent: a second install produces ZERO diff in both $TARGET and $GRUGOPS_HOME`) and the non-overwrite cases (`never-overwrite: a pre-existing .grugops/factory.config.json survives the install (D-04)`, `layout marker: a second install over a fresh-installed target changes no seed byte (never-overwrite)`). (2) `removes only what was added`: `install/uninstall.ts` is a walk over the one install ledger (`.grugops/install.json`) and removes only what that ledger records; with `--claude` it removes only the entries recorded for Claude Code (phase 34.1 D-05); `install/uninstall-removal.test.ts` holds the protected-path and backup cases. The bin `install/grugops.ts` runs `install/uninstall.js` when the first argument is `uninstall`. (3) `Add --dry-run to any of these commands`: `--dry-run` is DRY_RUN=1 spelled as an argument, on install since plan 38-09 and on uninstall since plan 46-04; `--migrate` is an install run and reads the same flag. (4) The plan 46-05 packed-tarball check, run on this tree on 2026-11-29 (`node scripts/packed-install-check.js --tarball <dir>` over `npm pack` of the 3.1.0-rc.1 tree), printed `PASS dry-run` (the install preview made no kit home and changed no repository file), `PASS uninstall-dry-run` (`uninstall --dry-run` changed nothing) and `PASS uninstall` (a fresh-cache `npx` uninstall left the same tree as a checkout uninstall of the twin, and the user's own `CLAUDE.md` unchanged). WHAT THIS ROW STILL DOES NOT CLAIM: that the registry copy of `3.1.0-rc.1` behaves this way; it is checked in plan 46-10, `UNKNOWN - verify` until then.
 
 ```
-   The installer never overwrites or deletes your content; re-running it is safe, and `node ~/grugops/install/uninstall.js --target /path/to/your-project` removes only what was added. Set `DRY_RUN=1` to preview the changes first.
+   The installer never overwrites or deletes your content; re-running it is safe, and `npx grugops@3.1.0-rc.1 uninstall --claude` removes only what was added. Add `--dry-run` to any of these commands to preview the changes first.
 ```
 
 ### C-28-007
@@ -1491,6 +1497,32 @@ an environment the subject reads `repo:<owner>@<owner-id>/<repo>@<repo-id>:envir
 form composed from those two statements that the page does not print as one example. Immutable
 subject claims are not available on GitHub Enterprise Server. A repository or organization that
 customizes the subject claim must name the environment in the subject format it uses.
+```
+
+### C-28-091
+
+- file: README.md
+- line: 37
+- kind: install
+- depends_on: —
+- status: true
+- mechanism: Registered by plan 46-09 (D-19, INST-09), measured 2026-11-29. (1) `/plugin install grugops@grugops`: the Phase 33 live capture ran `claude plugin install grugops@grugops` and printed `Successfully installed plugin: grugops@grugops (scope: local)` (`.planning/milestones/v2.1-phases/33-live-capture-windows-portability/33-10-SUMMARY.md`); `.claude-plugin/marketplace.json` names the marketplace `grugops` and `.claude-plugin/plugin.json` the plugin `grugops`. `claude plugin validate .` on Claude Code 2.1.332 over this tree, with `version` `3.1.0-rc.1`, printed `Validation passed with warnings` and exited 0 (the warnings: no plugin icon, and `CLAUDE.md` at the plugin root is not loaded as context). (2) `the /grugops:<cmd> skills`: the plugin ships `skills/<name>/SKILL.md`, and a plugin namespaces each as `/grugops:<name>`. (3) `not the per-repository state or the tools/grugops/ programs the queue needs`: install/README.md §3 says the same; the plugin form is copied into Claude Code's plugin cache and writes nothing into the repository, while the scripted installer seeds `.grugops/` and writes `tools/grugops/` (the RUNNABLES rows of `install/install.ts`), which Workflow 17 runs (`tools/grugops/claim.js`, `tools/grugops/note.js`). WHAT THIS ROW STILL DOES NOT CLAIM: the `#v3.1.0-rc.1` marketplace pin follows code.claude.com/docs/en/discover-plugins and was not run live, `UNKNOWN - verify`; the tag itself is pushed by a human in plan 46-10.
+
+```
+   **Claude Code only: install as a plugin.** In Claude Code, run `/plugin marketplace add abitwise/grugops#v3.1.0-rc.1`, then `/plugin install grugops@grugops`. The plugin gives the `/grugops:<cmd>` skills, but not the per-repository state or the `tools/grugops/` programs the queue needs, so run the npx install in the repository as well.
+```
+
+### C-28-092
+
+- file: README.md
+- line: 34
+- kind: install
+- depends_on: —
+- status: true
+- mechanism: Registered by plan 46-09 (D-20, DOC-01), measured 2026-11-29. (1) `run install --migrate first`: a plain install on the pre-v3 layout refuses before any write and names `--migrate`, `install/pre-v3-layout.test.ts` (`a plain install on the pre-v3 state layout refuses before any write (plan 36-12, D-05, LAYOUT-04)`, cases (a) to (c)). (2) `moves the planning state to the current layout`: `install/migrate-v3.test.ts` (`install --migrate v3 (phase 38)`, case `(M1) --migrate moves the fixture to the v3 layout: every original at its D-21 home, the split board, Board notes, the marker, no staging`, and `(M2)`, a second `--migrate` writes nothing), and `install/pre-v3-layout.test.ts` case `(e) --migrate on a v1.0 vendored-kit repository holding the pre-v3 board runs the two-root steps, then moves the state to the v3 layout`. (3) `npx grugops@3.1.0-rc.1 --migrate`: the plan 46-05 packed-tarball check, run on this tree on 2026-11-29, printed `PASS migrate` for `--migrate --target <repo>` through the bin (exit 0 on an already-current repository). (4) The link `docs/pre-v3-state-layout.md` resolves in this checkout; README.md is not a shipped page, so a relative link is allowed (STORY-05). WHAT THIS ROW STILL DOES NOT CLAIM: that the packed check migrated a pre-v3 repository through `npx`; its migrate step runs on a current repository, and the pre-v3 move is measured through the checkout installer by the tests above.
+
+```
+   **Upgrading from a repository installed before 3.0:** run `install --migrate` first, `npx grugops@3.1.0-rc.1 --migrate`, which moves the planning state to the current layout; see [docs/pre-v3-state-layout.md](docs/pre-v3-state-layout.md).
 ```
 
 ## The unanchorable claim — `.claude-plugin/plugin.json`

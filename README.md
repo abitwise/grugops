@@ -29,7 +29,13 @@ grugops version `3.1.0-rc.1`.
    In Windows PowerShell 5.1, type `npx.cmd grugops@3.1.0-rc.1 --claude`. The shared kit lands in `~/.grugops`; your repository gets only per-repo state. To install from a checkout instead (contributors, offline use), see [install/README.md](install/README.md).
 
 <!-- claim: C-28-006 -->
-   The installer never overwrites or deletes your content; re-running it is safe, and `node ~/grugops/install/uninstall.js --target /path/to/your-project` removes only what was added. Set `DRY_RUN=1` to preview the changes first.
+   The installer never overwrites or deletes your content; re-running it is safe, and `npx grugops@3.1.0-rc.1 uninstall --claude` removes only what was added. Add `--dry-run` to any of these commands to preview the changes first.
+
+<!-- claim: C-28-092 -->
+   **Upgrading from a repository installed before 3.0:** run `install --migrate` first, `npx grugops@3.1.0-rc.1 --migrate`, which moves the planning state to the current layout; see [docs/pre-v3-state-layout.md](docs/pre-v3-state-layout.md).
+
+<!-- claim: C-28-091 -->
+   **Claude Code only: install as a plugin.** In Claude Code, run `/plugin marketplace add abitwise/grugops#v3.1.0-rc.1`, then `/plugin install grugops@grugops`. The plugin gives the `/grugops:<cmd>` skills, but not the per-repository state or the `tools/grugops/` programs the queue needs, so run the npx install in the repository as well.
 
 2. **Drive it** — start a session in your coding agent; what to type on each host is the start table in [docs/usage.md](docs/usage.md#start-a-session), and every flag is in [install/README.md](install/README.md).
 
