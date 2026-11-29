@@ -2520,8 +2520,17 @@ const SECTION_EXTENT_OWNER_COUNT = 1;
  *     same commit as the modules.
  *   Re-derived rather than incremented: `git ls-files '*.ts'` minus the `.test.ts` and `.d.ts` members reports 126
  *   with the four modules tracked (2026-11-28, plan 46-04).
+ *
+ * 126 -> 127 (plan 46-07, INST-07, D-04 gate 1, D-18), ONE MODULE:
+ *   - `scripts/version-agreement.ts` — the one version agreement check: RELEASE_TAG_RE, VersionSources,
+ *     readVersionSources, versionAgreementProblems and its CLI, run by the release workflow's gates job. It imports
+ *     readFileSync from node:fs, join from node:path and isEntrypoint from ./is-entry.js.
+ *   BOTH OWNER ANSWERS ARE UNCHANGED: it declares no function named for the frontmatter parser, builds no section
+ *     bound, and reads no grant or spawn verdict. Its committed `.js` twin landed in the same commit as the module.
+ *   Re-derived rather than incremented: `git ls-files '*.ts'` minus the `.test.ts` and `.d.ts` members reports 127
+ *   with the module tracked (2026-11-29, plan 46-07).
  */
-const NON_TEST_MODULE_COUNT = 126;
+const NON_TEST_MODULE_COUNT = 127;
 
 // ─────────────────────────────────────────────────────────────────────────────────────────────
 // (Plan 29-40, gap G-29-1 of 29-UAT.md, closing V-29-35-01) THE FRONTMATTER-PARSER NAME OWNER SET.
@@ -3196,7 +3205,10 @@ describe("LANG-07: exactly ONE module owns the section-extent predicate (plan 29
     // 78 → 79 (plan 46-04, INST-01, INST-02): `scripts/packed-install-check.ts`, the packed-tarball round trip. It
     // imports node: builtins only, so both readers agree on its import set. Re-derived: `ls scripts/*.ts` minus the
     // tests and the `.d.ts` files reports 79 with the module tracked (2026-11-28).
-    expect(flat.length, "the `scripts/`-scoped reader's own corpus").toBe(79);
+    // 79 → 80 (plan 46-07, INST-07): `scripts/version-agreement.ts`, the version agreement check. Its imports are
+    // node: builtins and ./is-entry.js, so both readers agree on its import set. Re-derived: `ls scripts/*.ts` minus
+    // the tests and the `.d.ts` files reports 80 with the module tracked (2026-11-29).
+    expect(flat.length, "the `scripts/`-scoped reader's own corpus").toBe(80);
     let compared = 0;
     for (const n of flat) {
       for (const spec of ["frontmatter", "canonical-frontmatter", "audit-model"]) {
@@ -3239,7 +3251,8 @@ describe("LANG-07: exactly ONE module owns the section-extent predicate (plan 29
     // 75 → 77 (plan 45-01): `build-request-model.ts` and `upstream-git.ts`, three specs per module as ever (2026-11-26).
     // 77 → 78 (plan 45-03): `build-request-fixture.test-support.ts`, three specs per module as ever (2026-11-26).
     // 78 → 79 (plan 46-04): `packed-install-check.ts`, three specs per module as ever (2026-11-28).
-    expect(compared, "the comparison must really have run over the whole corpus").toBe(79 * 3);
+    // 79 → 80 (plan 46-07): `version-agreement.ts`, three specs per module as ever (2026-11-29).
+    expect(compared, "the comparison must really have run over the whole corpus").toBe(80 * 3);
     // NON-VACUITY: the comparison would be clean over two readers that both return nothing, so at
     // least one module must have produced a non-empty answer through the NEW reader.
     expect(
@@ -3491,7 +3504,9 @@ describe("LANG-07: exactly ONE module owns the section-extent predicate (plan 29
       // 78 → 79 (plan 46-04, INST-01, INST-02): `packed-install-check.ts`, the same module the flat reader gained; both
       // pins move in one commit for the same reason. Re-derived: `ls scripts/*.ts` minus the tests reports 79
       // (2026-11-28).
-    ).toBe(79);
+      // 79 → 80 (plan 46-07, INST-07): `version-agreement.ts`, the same module the flat reader gained; both pins move
+      // in one commit for the same reason. Re-derived: `ls scripts/*.ts` minus the tests reports 80 (2026-11-29).
+    ).toBe(80);
 
     // THE ELEMENT COUNT, DERIVED INDEPENDENTLY OF THE WALK THAT PRODUCES IT. A vacuity floor catches
     // an EMPTY denominator and has never caught a SILENTLY SHORT one, so the set is compared against
@@ -10306,7 +10321,12 @@ const censusRelationshipFindings = (c: TripwireCensus): string[] => {
 // artifact, the run scripts free of workflow expressions, no dependency cache, no npm token name). The pin moved because
 // a module landed, not to make a red go away. Re-derived rather than incremented: `ls scripts/*.test.ts | wc -l`
 // reports 90 on this tree (2026-11-29, plan 46-06).
-const TRIPWIRE_MODULES = 90;
+//
+// 90 -> 91 (plan 46-07, 2026-11-29): ONE test module, `scripts/version-agreement.test.ts` — the fixture cases of the one
+// version agreement check (each source changed alone, the CRLF, leading-zero and empty-tag cases, the tag grammar) and
+// its CLI over scratch folders. The pin moved because a module landed, not to make a red go away. Re-derived rather
+// than incremented: `ls scripts/*.test.ts | wc -l` reports 91 on this tree (2026-11-29, plan 46-07).
+const TRIPWIRE_MODULES = 91;
 /**
  * Corpus-derived floors, expressed as RATES so the floor grows with the corpus it floors.
  * Each is set well below its measured live value: the point is to catch a measurement that

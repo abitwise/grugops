@@ -1,5 +1,6 @@
 // release-workflow.test.ts — the shape guard for the packed-install workflow (phase 46, plan 46-06;
-// INST-06, INST-10, D-04 gate 3). Plan 46-07 adds the release workflow's cases here.
+// INST-06, INST-10, D-04 gate 3) and the release workflow (plan 46-07; INST-07, INST-06, D-03, D-04,
+// D-05). The release cases are at the end of this file.
 //
 // It reads .github/workflows/packed-install.yml and .github/workflows/ci.yml as text and checks the
 // security and coverage shape the plan's threat model names: one ubuntu pack job uploads the tarball
@@ -27,6 +28,7 @@ const ROOT = join(import.meta.dirname, "..");
 const workflow = (file: string): string => readFileSync(join(ROOT, ".github", "workflows", file), "utf8");
 const PACKED = workflow("packed-install.yml");
 const CI = workflow("ci.yml");
+const RELEASE = workflow("release.yml");
 
 const indentOf = (line: string): number => line.length - line.trimStart().length;
 
@@ -247,5 +249,50 @@ describe("no npm token is named and ci.yml calls the reusable workflow", () => {
   it("ci.yml has a packed-install job that uses ./.github/workflows/packed-install.yml", () => {
     expect(jobBlock(CI, "packed-install")).toContain("    uses: ./.github/workflows/packed-install.yml");
     expect(CI.split("\n").filter((line) => line.trim() === "uses: ./.github/workflows/packed-install.yml")).toHaveLength(1);
+  });
+});
+
+describe(".github/workflows/release.yml: the trigger and the gates job (plan 46-07)", () => {
+  it("is triggered only by tags named vX.Y.Z or vX.Y.Z-rc.N, so milestone tags start nothing", () => {
+    expect(topLevelBlock(RELEASE, "on")).toEqual([
+      "  push:",
+      "    tags:",
+      "      - 'v[0-9]+.[0-9]+.[0-9]+'",
+      "      - 'v[0-9]+.[0-9]+.[0-9]+-rc.[0-9]+'",
+    ]);
+  });
+
+  it("has top-level permissions of contents: read and one release at a time", () => {
+    expect(topLevelBlock(RELEASE, "permissions")).toEqual(["  contents: read"]);
+    expect(topLevelBlock(RELEASE, "concurrency")).toEqual(["  group: release", "  cancel-in-progress: false"]);
+  });
+
+  it("the gates job checks version agreement and the on-main ancestry first, then build freshness", () => {
+    const gates = jobBlock(RELEASE, "gates");
+    expect(gates).toContain("    runs-on: ubuntu-latest");
+    expect(gates).toContain("          fetch-depth: 0");
+    expect(gates).toContain("          node-version: 22");
+    expect(gates).toContain("        run: npm ci");
+    const trimmed = gates.map((line) => line.trim());
+    const agreement = trimmed.indexOf('node scripts/version-agreement.js "$TAG"');
+    const fetch = trimmed.indexOf("git fetch origin main");
+    const ancestry = trimmed.indexOf('git merge-base --is-ancestor "$GITHUB_SHA" origin/main');
+    const freshness = trimmed.indexOf("run: npm run freshness");
+    expect(agreement, "the version agreement check runs").toBeGreaterThan(0);
+    expect(trimmed[agreement - 1], "the agreement check opens its step's run script").toBe("run: |");
+    expect(trimmed.slice(agreement - 4, agreement - 1), "the tag reaches the step through env").toContain("TAG: ${{ github.ref_name }}");
+    expect(fetch, "main is fetched after the agreement check").toBe(agreement + 1);
+    expect(ancestry, "the tagged commit must be an ancestor of main").toBe(agreement + 2);
+    expect(freshness, "freshness runs after the agreement and on-main step").toBeGreaterThan(ancestry);
+    expect(trimmed.findIndex((line) => line.startsWith("run: npm ci")), "npm ci runs before the checks").toBeLessThan(agreement);
+  });
+
+  it("names github.ref_name only on TAG env lines, and no run script interpolates a workflow expression", () => {
+    const refLines = RELEASE.split("\n").filter((line) => line.includes("github.ref_name"));
+    expect(refLines.length, "the tag reaches the workflow somewhere").toBeGreaterThan(0);
+    expect(refLines.filter((line) => line.trim() !== "TAG: ${{ github.ref_name }}")).toEqual([]);
+    const scripts = runScriptLines(RELEASE);
+    expect(scripts.length, "the workflow has run scripts to check").toBeGreaterThan(1);
+    expect(scripts.filter((line) => line.includes("${{"))).toEqual([]);
   });
 });

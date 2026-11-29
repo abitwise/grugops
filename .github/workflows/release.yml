@@ -1,0 +1,81 @@
+# grugops release — a pushed release tag is checked, tested as a packed tarball, then staged on npm
+# for a named human to approve.
+#
+# Created in Phase 46 plan 46-07 (INST-07, INST-06; D-03, D-04, D-05, D-07).
+#
+# WHO DECIDES (D-03). This workflow never publishes a version by itself. Its last step stages the
+# tested tarball with `npm stage publish`, and the version becomes public only when a named human
+# runs `npm stage approve` with two-factor authentication. No agent approves a staged version.
+# The human steps are written down in CONTRIBUTING.md, section "Releasing (maintainers)".
+#
+# WHAT STARTS IT (46-RESEARCH Pitfall 12). Only a tag named `vX.Y.Z` or `vX.Y.Z-rc.N`. GitHub
+# matches a tag filter against the whole tag name, so the GSD milestone tags (`v3.0`, `v3.1`)
+# start nothing. The first check re-validates the tag with an anchored regex anyway.
+#
+# THE GATES, IN ORDER (D-04). Before anything is staged:
+#   1. the tag and every version text agree (scripts/version-agreement.js, the same check the D-18
+#      guard test runs in ordinary CI), and the tagged commit is on main;
+#   2. the committed .js is a fresh build of its .ts (`npm run freshness`);
+#   3. the packed tarball installs on ubuntu-latest and windows-latest (the reusable
+#      packed-install workflow, the same definition ci.yml calls on every push).
+# The full vitest suite is not re-run here: ordinary CI on main covers it.
+#
+# CREDENTIALS (D-05). Publishing uses npm trusted publishing: a short-lived OIDC identity that
+# GitHub issues to the publish job alone. This file names no npm token anywhere, and the
+# repository holds none. Top-level permissions are read-only repository contents.
+#
+# NEVER RE-RUN UNDER THE SAME VERSION (D-07). npm versions are permanent. When a staged version is
+# rejected, or a run fails after the tag is pushed, the fix ships as the next version number and
+# this tag stays as history. Nothing is re-tagged.
+#
+# SECURITY SHAPE (checked by scripts/release-workflow.test.ts). The tag name reaches a script only
+# through an `env:` entry, never through a workflow expression inside a `run:` script
+# (46-RESEARCH Pitfall 13). No setup-node step sets a dependency cache. Only first-party
+# `actions/*` steps run.
+
+name: release
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+      - 'v[0-9]+.[0-9]+.[0-9]+-rc.[0-9]+'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  gates:
+    name: gates
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          # Full history, so the on-main check below can see whether the tagged commit is an
+          # ancestor of main.
+          fetch-depth: 0
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dev dependencies from the committed lockfile
+        run: npm ci
+
+      - name: Tag and version agreement, and the tagged commit is on main (D-04 gate 1)
+        env:
+          TAG: ${{ github.ref_name }}
+        shell: bash
+        run: |
+          node scripts/version-agreement.js "$TAG"
+          git fetch origin main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+
+      - name: Build freshness (D-04 gate 2)
+        run: npm run freshness

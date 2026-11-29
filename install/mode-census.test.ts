@@ -178,7 +178,10 @@ const INSTALL_TEST_FILE_COUNT = 54;
 // SCRIPTS_TEST_FILE_COUNT 89 -> 90 (2026-11-29, plan 46-06, re-derived by listing scripts/, not incremented) for
 // release-workflow.test.ts, which has no chmod call and reads no `.mode` (it reads two workflow files as text and
 // checks their shape).
-const SCRIPTS_TEST_FILE_COUNT = 90;
+// SCRIPTS_TEST_FILE_COUNT 90 -> 91 (2026-11-29, plan 46-07, re-derived by listing scripts/, not incremented) for
+// version-agreement.test.ts, which has no chmod call and reads no `.mode` (it calls the pure version agreement check
+// on text built in memory and spawns its committed CLI over scratch folders it writes).
+const SCRIPTS_TEST_FILE_COUNT = 91;
 // SOURCE_FILE_COUNT 11 -> 14 (2026-11-28, plan 46-04, re-derived by listing install/, not incremented) for
 // node-floor.ts, npx-marker.ts and grugops.ts, none of which renders a mode or compares a recorded mode (the floor
 // prints one sentence, the marker is one constant, and the launcher spawns its child with the caller's stdio).
