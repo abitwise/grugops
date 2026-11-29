@@ -1,246 +1,120 @@
 ---
 phase: 46-one-command-install-and-install-migrate-docs
-reviewed: 2026-11-29T16:06:29Z
+reviewed: 2026-11-29T22:25:02Z
 depth: standard
-files_reviewed: 70
+files_reviewed: 20
 files_reviewed_list:
-  - install/grugops.ts
-  - install/node-floor.ts
-  - install/npx-marker.ts
-  - install/host-tools.ts
-  - install/install-marker.ts
-  - install/install.ts
-  - install/uninstall.ts
-  - install/user-file.ts
-  - install/installer-paths.test-support.ts
-  - scripts/packed-install-check.ts
-  - scripts/version-agreement.ts
-  - scripts/check-audit-register.ts
-  - scripts/coordinator-resolution-precheck.ts
-  - .github/workflows/ci.yml
-  - .github/workflows/packed-install.yml
-  - .github/workflows/release.yml
-  - package.json
-  - .claude-plugin/plugin.json
-  - README.md
-  - install/README.md
   - CONTRIBUTING.md
-  - docs/usage.md
-  - docs/how-it-works.md
-  - CLAUDE.md
-  - docs/audit/28-claim-registry.md
+  - .github/workflows/release.yml
   - install/agents-record.test.ts
-  - install/closing-claims.test.ts
-  - install/host-tools.test.ts
-  - install/installer-cross-version.test.ts
-  - install/installer-dry-run.test.ts
-  - install/installer-fs-census.test.ts
-  - install/installer-kit-home.test.ts
-  - install/installer-marker-retention.test.ts
-  - install/installer-never-installed.test.ts
-  - install/installer-prune.test.ts
-  - install/installer-special-files.test.ts
-  - install/installer-user-edit.test.ts
-  - install/installer-write-set.test.ts
+  - install/install.js
   - install/install.test.ts
-  - install/launcher.test.ts
-  - install/ledger-provenance.test.ts
-  - install/ledger.test.ts
-  - install/marker-binding.test.ts
+  - install/install.ts
   - install/message-references.test.ts
-  - install/migrate-v3-context.test.ts
-  - install/migrate-v3-dryrun.test.ts
-  - install/migrate-v3-hazards.test.ts
-  - install/migrate-v3-rollback.test.ts
-  - install/migrate-v3-states.test.ts
-  - install/migrate-v3.test.ts
   - install/mode-census.test.ts
-  - install/node-floor.test.ts
-  - install/npx-mode.test.ts
-  - install/opencode-permission.test.ts
-  - install/package-manifest.test.ts
-  - install/packed-install.test.ts
-  - install/path-spelling-census.test.ts
-  - install/pre-v3-layout.test.ts
-  - install/record-truth.test.ts
-  - install/sentinel-block-record.test.ts
-  - install/settings-json-provenance.test.ts
+  - install/README.md
   - install/target-rules.test.ts
-  - install/uninstall-removal.test.ts
-  - scripts/check-audit-register.test.ts
+  - install/uninstall.js
+  - install/uninstall.ts
+  - install/user-file.js
+  - install/user-file.ts
+  - package.json
   - scripts/check-foundation-guards.test.ts
-  - scripts/context-io.test.ts
-  - scripts/generate-role-adapters.test.ts
-  - scripts/install-docs.test.ts
+  - scripts/release-ci-gate.js
+  - scripts/release-ci-gate.test.ts
+  - scripts/release-ci-gate.ts
   - scripts/release-workflow.test.ts
-  - scripts/version-agreement.test.ts
 findings:
   critical: 0
-  warning: 4
-  info: 12
-  total: 16
+  warning: 2
+  info: 3
+  total: 5
 status: issues_found
 ---
 
-# Phase 46: Code Review Report
+# Phase 46: Code Review Report (incremental re-review after gap closure 46-11..46-14)
 
-**Reviewed:** 2026-11-29T16:06:29Z
+**Reviewed:** 2026-11-29T22:25:02Z
 **Depth:** standard
-**Files Reviewed:** 70
+**Files Reviewed:** 20
 **Status:** issues_found
 
 ## Narrative Findings (AI reviewer)
 
 ## Summary
 
-Most of the review time went on the product code and the workflows: the npx launcher (`install/grugops.ts`, `node-floor.ts`, `npx-marker.ts`), npx mode in `install.ts` and `uninstall.ts`, the `findRepoTop` walk-up, the target and home refusals, `scripts/packed-install-check.ts`, `scripts/version-agreement.ts`, and `release.yml` and `packed-install.yml`. For the test files that changed only to add the repository marker or re-pin counts, only the diff against `3f84ed8f` was read.
+This is an incremental re-review of the changes since `967ed8f2` (plans 46-11, 46-12, 46-13 and the docs-only 46-14). The review read the `.ts` sources in full around each change and checked the `.js` only for drift. `npm run freshness` reported all 103 committed `.js` files fresh. `scripts/release-ci-gate.test.ts`, `scripts/release-workflow.test.ts` and `install/target-rules.test.ts` pass (134 tests). The WR-02 behaviour was reproduced in a scratch repository: install into `r/sub`, then `uninstall --dry-run` from `r/sub` gave a `verify` line and exit 3, and `install --dry-run` printed the stderr warning.
 
-The launcher is small and correct. It runs the Node floor first, dispatches only on a first argument of `uninstall`, overrides `GRUGOPS_SRC` and `GRUGOPS_NPX_VERSION`, passes the exit code back and re-raises a signal. The npx-marker check fails closed. In the workflows, the tag name reaches scripts only through `env:`, and only the publish job holds `id-token: write`. No dependency cache is used, and the staged tarball is the tested artifact. No step could be shown to allow expression injection.
+The census re-pins in `agents-record.test.ts`, `message-references.test.ts`, `mode-census.test.ts`, `install.test.ts` and `check-foundation-guards.test.ts` each move up by exactly the module, call site or exit that was added, with a written reason. None of them was loosened to hide a failure. `package.json` excludes `scripts/release-ci-gate.js` from the package; `npm pack --dry-run` confirms this.
 
-There are no blockers. Two warnings are installer behaviour, both reproduced with dry runs in a scratch folder:
-- A stray `TARGET` environment variable silently overrides the git-top-level default, and `findRepoTop` accepts a target that does not exist. Together they create and install into a subfolder.
-- The new default target hides an install that an earlier version wrote into a subfolder. Uninstall then reports success after removing nothing.
+There are no blockers. The two new warnings are in the release CI gate:
+- WR-05: the gate's pass is order-dependent, so a red run on the tagged commit can be ignored.
+- WR-06: a slow CI run or an API rate limit fails the gate, and the documented remedy then costs a version number.
 
-The other two warnings are release-pipeline gaps: nothing checks that CI passed on the tagged commit, and the OIDC publish job is not bound to a protected environment.
+### Status of the prior warnings
+
+- **WR-01 — verified correct.** `findRepoTop` now returns null for a start that is not an existing folder (`user-file.ts:483-487`), so the walk no longer climbs through missing folders. `install.ts:3924-3938` refuses a target that is not an existing folder before the D-14 check. It covers install and `--migrate`; `--check`, `--update` and `--prune-old-kit` have already exited and create nothing. The refusal is not exempted by DRY_RUN or `--allow-self`, and it comes before any stdout banner or write: the first `console.log` is at `install.ts:9190`, and agent selection is at `:7675`. `uninstall.ts:2569-2583` adds the same refusal. Under npx, both binaries print a stderr note when the target came from `TARGET`. `TARGET_FROM_ENV` is cleared when the user types an answer at the prompt. The remaining gap in checkout mode, a stray `TARGET` that names an existing folder, is IN-13.
+- **WR-02 — verified correct.** `markerFoldersBelowTop` (`user-file.ts:516-532`) probes each folder from `cwd` up to, but not including, the top level with `lstat` and never reads the marker. It is called only when the target came from the walk-up. Uninstall counts a `verify` (INCOMPLETE banner, exit 3) when the top level's marker is `absent`, and otherwise writes a stderr warning (`uninstall.ts:2694-2709`). Install warns and keeps its exit code (`install.ts:741-750`). Both compare paths derived from `process.cwd()`, so their spellings agree. IN-14 notes a small issue in the printed uninstall command.
+- **WR-03 — fixed, with a caveat.** The `ci-passed` job gates `publish`. It has `actions: read` (only that job does), passes the token through `env:`, and checks out with `persist-credentials: false`. The token goes only into the Authorization header; a test asserts it is in no URL and no logged line. Fetch error messages do not carry the token. Every unexpected response shape fails closed. The pass rule is order-dependent, though (WR-05).
+- **WR-04 — the code change is verified; the protection is not yet in effect.** `publish` declares `environment: npm-release`, and the shape test pins it to that job alone. The protection depends on human steps that the CONTRIBUTING.md release record lists as still open:
+  - the environment's only rule has type `branch`, not tag;
+  - there is no `v*` tag ruleset (`rulesets` returned `[]`);
+  - the trusted publisher does not yet require the environment.
+
+  Until the branch rule becomes a tag rule, GitHub may refuse the next tag-started `publish` job after every gate has passed. The record already calls this `UNKNOWN - verify`, and CONTRIBUTING says a failed run after tagging costs a version. The release.yml comments also leave out the ruleset requirement (IN-15).
 
 ## Warnings
 
-### WR-01: A stray `TARGET` environment variable redirects the install, and a nonexistent target inside a repository passes the not-a-repository refusal
+### WR-05: The CI gate passes as soon as one run succeeds, so a red result on the same commit is ignored whenever it finishes later
 
-**File:** `install/install.ts:607-613`, `install/install.ts:3875`, `install/user-file.ts:478-489`, `README.md:22`
-**Issue:** `defaultTarget()` puts `process.env.TARGET` ahead of the `findRepoTop(process.cwd())` walk-up, and the launcher passes the whole environment through to the child. `TARGET` is a very generic name: it is often exported by Makefiles, cross-compilation setups and CI images. `findRepoTop` walks up through folders that do not exist, because `isGitEntry` on a missing path returns false and the walk continues. So a relative `TARGET` that names a missing folder resolves inside the current repository, the D-14 check passes, and `mkdirp` creates the folder (`install.ts:1493`). Reproduced in a scratch repository:
+**File:** `scripts/release-ci-gate.ts:115-131`, `scripts/release-ci-gate.test.ts` (case "passes when one run succeeded and another is still in progress"), `CONTRIBUTING.md:131-136`, `scripts/release-ci-gate.ts:46-50`
+**Issue:** `ciGateVerdict` returns `fail` only for a counted job that has already completed non-success. Otherwise it returns `pass` as soon as any counted job has completed `success`, even while another counted job is `queued` or `in_progress`. A unit test pins that behaviour. The header says "Any counted job that completed with a conclusion other than `success` fails the gate, even next to a success: a second run that went red on the same commit is a signal a human reads before staging". CONTRIBUTING says the gate "fails when such a job on that commit concluded anything else". Neither holds when the red run finishes second.
 
-```
-cd r && TARGET=x86_64-unknown-linux-gnu node install/install.js --claude --yes --dry-run
-target: .../r/x86_64-unknown-linux-gnu
-```
+In the documented normal flow (push `main`, then push the tag), the `main` push run is usually green by the time `ci-passed` starts. The gate then passes on its first poll. The tag-push `ci` run, which runs the same commit with a tag ref, is never looked at, and a failure in it (a flaky test, or a step that behaves differently on a tag ref) is not part of the decision. The release can stage while a CI run on the tagged commit is red. That is the gap WR-03 was meant to close, even if a narrower one.
+**Fix:** Pick one rule and make the code and both documents say it:
+- Strict: pass only when every counted job has completed and none failed.
+  ```ts
+  const pending = counted.filter((o) => o.status !== "completed");
+  if (good.length > 0 && pending.length === 0) return { verdict: "pass", ... };
+  if (good.length > 0) return { verdict: "wait", reason: `${REQUIRED_CI_JOB} succeeded in run ${...}; waiting for run ${...} on the same commit` };
+  ```
+  Because the tag push always starts a ci run, this waits for that run (about 36 minutes, measured). The 50-minute budget must allow for it (see WR-06).
+- Lenient: keep the code and change the header and CONTRIBUTING.md:131-136 to say "passes on the first `success`; a run on the same commit that finishes red later is not read".
 
-The README promises that the command "installs at the repository's git top level"; here the install goes into a new subfolder instead, with no warning. A mistyped `--target ./repo/sbu` behaves the same way. The install is additive and reversible, so this is not data loss, but the target is wrong and the user is not told.
-**Fix:** Refuse a `--target` or `TARGET` that does not exist as a directory (or require it to exist before the D-14 check). Under npx, also say on stderr when `TARGET` came from the environment, or ignore `TARGET` there:
-```ts
-if (!existsSync(TARGET) || !statSync(TARGET).isDirectory()) {
-  process.stderr.write(`refusing: ${TARGET} is not an existing folder${process.env.TARGET && !ARG_TARGET ? " (from the TARGET environment variable)" : ""}.\n`);
-  process.exit(1);
-}
-```
+### WR-06: A slow but green CI run, or a GitHub API rate limit, fails the gate, and the documented remedy costs a version number
 
-### WR-02: The new top-level default hides an install that an earlier version wrote into a subfolder; uninstall reports "complete" after removing nothing
-
-**File:** `install/uninstall.ts:318`, `install/install.ts:607-613`
-**Issue:** Before phase 46, a checkout run with no `--target` installed into the current folder. Someone who installed from `repo/sub` therefore has `repo/sub/.grugops/install.json`. Now, from `repo/sub`:
-- `uninstall` targets `repo`, which has no marker. It prints `.grugops/install.json (the install marker): not present, so there was nothing to remove` and `== uninstall complete ==`, and exits 0 (reproduced). The real install in `repo/sub` is untouched, but the user is told the uninstall is done.
-- `install` targets `repo` and lays down a second install at the top level (reproduced with `--dry-run`: `target: .../r`).
-
-Nothing is deleted. But the uninstall exits 0 when it did nothing, which is not true to what happened, and a re-install makes a duplicate.
-**Fix:** In both binaries, prefer the nearest folder between `cwd` and the top level that holds `.grugops/install.json`. At minimum, warn when `cwd` (or a folder between `cwd` and the top level) holds an install marker but the chosen target is a different folder:
-```ts
-const top = findRepoTop(process.cwd());
-const markerHere = nearestMarkerDir(process.cwd(), top); // walk cwd -> top, first dir with .grugops/install.json
-const def = markerHere ?? top ?? process.cwd();
-```
-
-### WR-03: The release gates do not require CI to have passed on the tagged commit
-
-**File:** `.github/workflows/release.yml:23,81-91`, `CONTRIBUTING.md:61-62`
-**Issue:** The gates check version agreement, that the commit is an ancestor of `main`, build freshness and the packed install. The full vitest suite is not run (line 23 says "ordinary CI on main covers it"), and nothing checks that the `ci` run on `$GITHUB_SHA` succeeded. That precondition rests only on CONTRIBUTING step 2 ("wait for the `ci` workflow to be green"). The 3.1.0-rc.1 release record (`CONTRIBUTING.md`, Release record) shows it was not met: `test (windows-latest)` "was still running its Vitest step when the release was approved." A tag on a `main` commit with red tests stages without complaint.
-**Fix:** Add a gate step that asks the checks API for the tagged commit and fails unless the required `ci` jobs concluded `success`. It needs `checks: read` on that job only, and the SHA is passed through `env:`:
-```yaml
-- name: CI passed on the tagged commit
-  env: { GH_TOKEN: ${{ github.token }}, SHA: ${{ github.sha }} }
-  run: |
-    gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/check-runs?per_page=100" \
-      --jq '[.check_runs[] | select(.name=="test (ubuntu-latest)") | .conclusion] | any(.=="success")' | grep -qx true
-```
-Alternatively, run `npm test` in the gates job.
-
-### WR-04: The OIDC publish job is not bound to a protected environment, so the gates can be bypassed by an edited `release.yml`
-
-**File:** `.github/workflows/release.yml:105-111`
-**Issue:** npm trusted publishing matches the repository and the workflow filename, plus an environment only when one is configured. The publish job declares no `environment:`, so npm cannot be requiring one; if it did, the rc.1 publish would have failed. Anyone with write access can therefore push a branch whose `release.yml` adds a branch or `workflow_dispatch` trigger and drops `needs: packed-install`. That run mints an OIDC token npm accepts and stages arbitrary bytes. It skips the tag check, the on-`main` check and the tested-tarball guarantee the header promises ("the bytes a human approves are the bytes the gates tested"). The `npm stage approve` with two-factor authentication is still the backstop. But `npm stage list` shows every stage as "GitHub Actions (trusted automation)", so the approver cannot tell a gated stage from an ungated one.
-**Fix:** Add `environment: npm-release` to the publish job. Restrict that environment's deployment refs to `v*` tags (optionally with required reviewers), and set the npm trusted-publisher entry to require the environment `npm-release`. Also make the tag ruleset that CONTRIBUTING calls "Optional hardening" required.
+**File:** `scripts/release-ci-gate.ts:39-44,163-164,266-268`, `.github/workflows/release.yml:109-131`, `CONTRIBUTING.md:150-152`
+**Issue:**
+- **Timeout.** The gate waits at most 50 minutes from when `ci-passed` starts, and that is after `gates` (npm ci plus freshness). The script's own header says the required ubuntu job "took 36 minutes in the tag-push run of 2026-11-29". That leaves about 14 minutes of margin for runner queue time and suite growth, and the suite grows every plan. When CI is slow, the gate times out on a commit whose CI is green.
+- **Rate limits.** `getList` treats every non-5xx, non-2xx status as fatal at once. That includes 429 and the 403 GitHub returns for a primary or secondary rate limit. Both clear on their own, unlike a missing permission.
+- **Remedy.** CONTRIBUTING.md:150-152 says "When `ci-passed` fails, nothing is staged; the fix ships as the next version". D-07's reason for never reusing a version is that npm versions are permanent. When `ci-passed` fails, nothing reached npm, so a GitHub-side hiccup gets the same remedy as a red test suite: a new version number and a dead tag.
+**Fix:**
+- Treat 429, and 403 with `x-ratelimit-remaining: 0` or a `retry-after` header, as transient. `fetchJson` has to pass those headers back.
+- Raise the job's `timeout-minutes` and the default wait together, keeping the wait below the job timeout. Or start counting from the ci run's `run_started_at` rather than from this job's start.
+- In CONTRIBUTING.md, separate the cases. If `ci-passed` failed because CI was red, ship the fix as the next version. If it timed out or the API refused, nothing was staged, so "Re-run failed jobs" on the same release run is safe: it re-runs the same reviewed `release.yml` at the same tagged commit and re-uses the same version.
 
 ## Info
 
-### IN-01: The `latest` dist-tag points at a version that does not install
+### IN-13: In checkout mode, a stray `TARGET` that names an existing folder still redirects the install without a word
 
-**File:** `CONTRIBUTING.md` (Release record, `npm view grugops dist-tags`), `install/README.md:105-106`
-**Issue:** `latest` is `3.1.0-rc.0`, which "has no command and does not install". Any unpinned `npx grugops` (from a blog post, shell history, or a user who skips the pin) fails with npm's "could not determine executable to run" error. This is registry state, not code, and moving the tag is a human decision.
-**Fix:** A human runs `npm deprecate grugops@3.1.0-rc.0 "does not install; use the version in the README"` and/or moves `latest`.
+**File:** `install/install.ts:612-616,675-680`, `install/uninstall.ts:2589-2594`
+**Issue:** The WR-01 fix refuses a missing folder. When `TARGET` names a folder that exists (for example `TARGET=build` in a repository that has `build/`), install and `--migrate` still land in that subfolder. The D-14 check passes, because the subfolder is inside the work tree. The npx note goes to stderr only under npx; a checkout run prints nothing, because every installer test sets `TARGET`. This was the maintainer's choice (a note, not a refusal), and the README now documents it. The README's headline command is npx, which does print the note, so the risk is small.
+**Fix:** Optional. In checkout mode, print the same note when `TARGET` came from the environment and the run is not a test. A test-only opt-out variable would keep the test runs quiet.
 
-### IN-02: A plain `vX.Y.Z` tag always stages under `latest`, even for an older release line
+### IN-14: Uninstall's command for the subfolder install uses this run's agent flags, not the agents that install records
 
-**File:** `.github/workflows/release.yml:148`
-**Issue:** A patch to an older line (for example `v3.0.1` after `3.1.0`) would move `latest` backwards. The approver sees the dist-tag only if they read `npm stage view`.
-**Fix:** Compare the version with the current `latest` (`npm view grugops dist-tags.latest`) and stage older versions under a line tag such as `v3.0-latest`.
+**File:** `install/uninstall.ts:2695`
+**Issue:** `removeThere` is built from `HOST_TOOLS.filter((h) => REMOVE.has(h.id))`, the agents of the current run. Reproduced: `r/sub` holds a Claude Code install, and `uninstall --dry-run --codex` from `r/sub` prints ``To remove that install, run `... uninstall.js --target .../r/sub --codex` ``. Running that command removes nothing from `r/sub`, yet the text calls it the command that removes "that install". With no agent flag, the command has no flag and removes every agent, which is correct.
+**Fix:** Build the command with no agent flag (`[]`), as install's warning does (`install.ts:747`). Or word it as "to remove the named agents from that install".
 
-### IN-03: `concurrency: group: release` cancels a pending release when a third tag is pushed
+### IN-15: release.yml says the environment plus the trusted publisher are enough; CONTRIBUTING says the tag ruleset is also required
 
-**File:** `.github/workflows/release.yml:57-59`
-**Issue:** GitHub keeps one pending run per group and cancels any earlier pending run. If three tags are pushed in quick succession, the middle one's run is cancelled, and D-07 forbids re-tagging it.
-**Fix:** Use `group: release-${{ github.ref_name }}`, or document that tags must be pushed one run at a time.
-
-### IN-04: The publish job checks out the repository for no reason, and checkouts keep credentials
-
-**File:** `.github/workflows/release.yml:113-114`, `.github/workflows/release.yml:66-71`
-**Issue:** The publish job stages a downloaded tarball and uses nothing from the checkout. Every `actions/checkout` also writes the job token into `.git/config` (`persist-credentials` defaults to true). In the gates job that token is readable by `npm ci` lifecycle scripts.
-**Fix:** Drop the checkout from `publish`, and set `persist-credentials: false` on the other checkouts.
-
-### IN-05: Actions are pinned by major tag in the job that holds `id-token: write`
-
-**File:** `.github/workflows/release.yml:114,117,129`
-**Issue:** `actions/checkout@v4`, `actions/setup-node@v4` and `actions/download-artifact@v4` run with an OIDC-capable token. A moved tag would run new code there. They are first-party actions and staging still needs human approval, so the risk is low.
-**Fix:** Pin these three to full commit SHAs, with a version comment.
-
-### IN-06: `ci.yml` declares no `permissions:`
-
-**File:** `.github/workflows/ci.yml:23-26`
-**Issue:** The `test` job gets the repository's default token permissions, which can be write-all on older repositories. The called `packed-install.yml` lowers its own permissions, but `ci.yml` itself does not.
-**Fix:** Add `permissions: { contents: read }` at the top of `ci.yml`.
-
-### IN-07: The version and docs guards miss some pinned or tag forms
-
-**File:** `scripts/version-agreement.ts:55`, `scripts/install-docs.test.ts:58,65-67`
-**Issue:**
-- `NPX_RE` requires `npx grugops@` with nothing in between. A stale pin written as `npx -y grugops@3.0.0` or `npx --yes grugops@…` in README.md is not compared with the version.
-- `install-docs.test.ts` refuses `@latest` but not `@next` or a range (`grugops@3`, `grugops@^3`). Outside README.md (for example in install/README.md or docs/), such a command passes both guards.
-
-**Fix:** Allow npx options in `NPX_RE` (`npx(?:\.cmd)?(?:\s+-\S+)*\s+grugops@(...)`). Make the docs guard require an exact `\d+\.\d+\.\d+(-…)?` or the `<version>` placeholder after `grugops@`.
-
-### IN-08: Some failure messages under npx still print the npm cache path
-
-**File:** `install/install.ts:1079,4852,5189,9174,9179,9205,9210,9254`
-**Issue:** `install/README.md` (around line 119) says the `source:` line never names a folder in npm's cache, and packed-install-check fails any npx step whose output names the cache (INST-05). But the kit-source error messages still name `join(GRUGOPS_SRC, …)`, which under npx is the cache folder. These lines print only on failure, so the packed check never exercises them. The cache path is useful for diagnosis, but this departs from the stated rule.
-**Fix:** Either use `SOURCE_NAME` plus the relative path under npx, or record in INST-05 that diagnostic paths are an accepted exception.
-
-### IN-09: Uninstall names the npx source as a pseudo-path
-
-**File:** `install/uninstall.ts:2871`
-**Issue:** `${SOURCE_NAME}/${srcRel}` gives strings like `npm:grugops@3.1.0-rc.1/tools/grugops/claim.js`, which read like a path that exists nowhere.
-**Fix:** Write `${srcRel} in npm:grugops@<v>` under npx.
-
-### IN-10: Uninstall's home refusal does not say when the walk-up found the home directory
-
-**File:** `install/uninstall.ts:2541-2548`
-**Issue:** When `~` is a dotfiles repository and uninstall runs from a non-repository folder under it, the walk-up picks `~`. The message says "the target is your home directory", though the user named no target. `install.ts` has the walk-up wording (`TARGET_FROM_WALK_UP`); uninstall does not.
-**Fix:** Track whether the target came from the walk-up, and use the same sentence as install.
-
-### IN-11: The same SemVer shape is written three times, and install/README.md names a different canonical source from the version check
-
-**File:** `install/grugops.ts:33`, `install/npx-marker.ts:155`, `scripts/version-agreement.ts:52`, `install/README.md:8`
-**Issue:**
-- The launcher's `SEMVER` and `NPX_VERSION_SHAPE` are the same regex, kept apart. If one changes alone, the launcher can set a marker that `install.js` then refuses with exit 2.
-- install/README.md says "`agent-factory/VERSION` is canonical", while `version-agreement.ts` treats `package.json` as canonical. Harmless while they agree, but contradictory.
-
-**Fix:** Export the shape from `npx-marker.ts` and import it in the launcher after the floor. Make the README name `package.json` as the canonical version, or make both say "all equal".
-
-### IN-12: `packed-install.test.ts` gives ten sequential npx steps a 170-second test timeout
-
-**File:** `install/packed-install.test.ts:47-59`
-**Issue:** The check runs about ten npx or installer steps, each with its own 150-second limit (`STEP_TIMEOUT_MS`). On a slow or loaded machine the total can exceed 170 seconds. `spawnSync` blocks the worker, so vitest only reports the timeout after the child returns, which makes this a likely source of flaky failures. Whether it actually goes over the limit is `UNKNOWN - verify`; this review did not time a run.
-**Fix:** Raise the test timeout to cover the step budget (for example 600 seconds), or lower `STEP_TIMEOUT_MS`.
+**File:** `.github/workflows/release.yml:33-35,146-154`
+**Issue:** Both comment blocks say that once the environment is limited to `v*` tags and the trusted publisher requires it, "a release.yml edited on a branch cannot get a token npm accepts". CONTRIBUTING.md, step 2 of "Protecting the publish job", says otherwise: "The environment's rule checks only the tag's name. Without the ruleset, anyone with write access can tag a commit whose `release.yml` was edited, and that run passes the environment's tag rule." The workflow's comments leave out the control that closes WR-04, and the record shows that control is not in place yet.
+**Fix:** In both comment blocks, add "and a tag ruleset limits who may create `v*` tags (CONTRIBUTING.md step 2)" to the list of conditions.
 
 ---
 
-_Reviewed: 2026-11-29T16:06:29Z_
+_Reviewed: 2026-11-29T22:25:02Z_
 _Reviewer: Claude (gsd-code-reviewer)_
 _Depth: standard_
