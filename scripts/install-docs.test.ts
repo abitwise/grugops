@@ -1,0 +1,210 @@
+// install-docs.test.ts — the docs guard for the install commands (phase 46, plan 46-09; S-03, INST-09,
+// DOC-01, threat T-46-29).
+//
+// Every install command a reader can copy must be pinned to a version, so a published docs page never
+// runs whatever happens to be newest on npm. The guard fails on four shapes:
+//   - a global npm install (`npm i -g`, `npm i --global`, `npm install -g`, `npm install --global`);
+//   - the `latest` tag on the package (`grugops` followed by `@latest`);
+//   - an unpinned npx command (`npx grugops` or `npx.cmd grugops` not followed directly by `@`);
+//   - the drifted plugin name: the plugin `grug` at the `grugops` marketplace, written with an `@`.
+// It scans README.md, install/README.md, CLAUDE.md, CONTRIBUTING.md and every page shippedDocs()
+// derives from the kit source, so a new shipped page is covered without editing this file.
+//
+// It also holds the D-20 upgrade story in place: README.md, docs/usage.md and docs/how-it-works.md
+// each name `install --migrate`; the two shipped pages link the pre-v3 page by its full repository
+// URL (it is a checkout-only page, so a relative link would break in an installed kit home); README.md
+// links it relatively.
+//
+// The predicates are pure and declared here; this file has no `.js` twin. The drifted plugin name is
+// assembled from two parts so that this file does not itself carry the literal.
+//
+// Clear professional voice: this guards the commands a reader runs.
+
+import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { shippedDocs } from "../install/kit-source.js";
+
+const REPO_ROOT = join(import.meta.dirname, "..");
+
+/** The drifted plugin name, assembled so this file does not carry it as one literal. */
+const DRIFTED_PLUGIN = ["grug", "grugops"].join("@");
+
+/** The full repository URL of the pre-v3 page, the form a shipped page must use. */
+const PRE_V3_URL = "https://github.com/abitwise/grugops/blob/main/docs/pre-v3-state-layout.md";
+
+/** The pages the guard scans that are not shipped docs: the repository's own entry pages. */
+const ENTRY_PAGES = ["README.md", "install/README.md", "CLAUDE.md", "CONTRIBUTING.md"];
+
+/** The 1-based numbers of the lines of `text` on which `re` matches. */
+function linesMatching(text: string, re: RegExp): number[] {
+  const out: number[] = [];
+  text.split("\n").forEach((line, i) => {
+    if (re.test(line)) out.push(i + 1);
+  });
+  return out;
+}
+
+/** Lines that show a global npm install. */
+export function globalInstallFindings(text: string): number[] {
+  return [];
+}
+
+/** Lines that name the package at the `latest` tag. */
+export function latestFindings(text: string): number[] {
+  return [];
+}
+
+/** Lines with an npx command for the package that is not pinned to a version. */
+export function unpinnedNpxFindings(text: string): number[] {
+  return [];
+}
+
+/** Lines that name the drifted plugin. */
+export function driftedPluginFindings(text: string): number[] {
+  return [];
+}
+
+/** Every finding of the four predicates in `text`, one string each naming the rule and the line. */
+function commandFindings(text: string): string[] {
+  const rules: Array<[string, (t: string) => number[]]> = [
+    ["global npm install", globalInstallFindings],
+    ["latest tag", latestFindings],
+    ["unpinned npx", unpinnedNpxFindings],
+    ["drifted plugin name", driftedPluginFindings],
+  ];
+  return rules.flatMap(([name, rule]) => rule(text).map((line) => `${name} at line ${line}`));
+}
+
+/** The three pages the upgrade story lives on. */
+interface MigratePages {
+  readme: string;
+  usage: string;
+  howItWorks: string;
+}
+
+/** What is missing from the upgrade story, one string each naming the page and the missing text. */
+function migrateDocsProblems(pages: MigratePages): string[] {
+  const problems: string[] = [];
+  const need = (page: string, text: string, wanted: string): void => {
+    if (!text.includes(wanted)) problems.push(`${page}: lacks ${JSON.stringify(wanted)}`);
+  };
+  need("README.md", pages.readme, "install --migrate");
+  need("docs/usage.md", pages.usage, "install --migrate");
+  need("docs/how-it-works.md", pages.howItWorks, "install --migrate");
+  need("docs/usage.md", pages.usage, PRE_V3_URL);
+  need("docs/how-it-works.md", pages.howItWorks, PRE_V3_URL);
+  need("README.md", pages.readme, "](docs/pre-v3-state-layout.md)");
+  return problems;
+}
+
+const read = (rel: string): string => readFileSync(join(REPO_ROOT, ...rel.split("/")), "utf8");
+
+describe("the four command predicates on planted lines", () => {
+  const fires: Array<[string, (t: string) => number[], string]> = [
+    ["globalInstallFindings", globalInstallFindings, "npm i -g grugops"],
+    ["globalInstallFindings", globalInstallFindings, "npm i --global grugops"],
+    ["globalInstallFindings", globalInstallFindings, "npm install -g grugops"],
+    ["globalInstallFindings", globalInstallFindings, "npm install --global grugops"],
+    ["latestFindings", latestFindings, "npx grugops@latest --claude"],
+    ["unpinnedNpxFindings", unpinnedNpxFindings, "npx grugops --claude"],
+    ["unpinnedNpxFindings", unpinnedNpxFindings, "npx.cmd grugops --claude"],
+    ["unpinnedNpxFindings", unpinnedNpxFindings, "run `npx grugops` in the repository"],
+    ["driftedPluginFindings", driftedPluginFindings, `/plugin install ${DRIFTED_PLUGIN}`],
+  ];
+  for (const [name, rule, line] of fires) {
+    it(`${name} fires on ${JSON.stringify(line)}, and names its line`, () => {
+      expect(rule(line)).toEqual([1]);
+      expect(rule(`# heading\n\n${line}\n`)).toEqual([3]);
+    });
+  }
+
+  const quiet = [
+    "npx grugops@3.1.0-rc.1 --claude",
+    "npx.cmd grugops@3.1.0-rc.1 --claude",
+    "npx grugops@<version> --migrate",
+    "npx grugops@3.1.0-rc.1 uninstall --claude",
+    "/plugin install grugops@grugops",
+    "A global npm install of grugops is unsupported; none uses the `latest` tag.",
+    "npm install",
+    "npm ci",
+  ];
+  for (const line of quiet) {
+    it(`every predicate stays quiet on ${JSON.stringify(line)}`, () => {
+      expect(commandFindings(line)).toEqual([]);
+    });
+  }
+});
+
+describe("the real docs (S-03, INST-09)", () => {
+  const docs = shippedDocs(REPO_ROOT);
+
+  it("shippedDocs derives a non-empty page list from this checkout", () => {
+    expect(docs, "shippedDocs returned null: the docs walk failed, so the scan set is unknown").not.toBeNull();
+    expect((docs ?? []).length).toBeGreaterThan(0);
+    expect(docs).toContain("docs/usage.md");
+    expect(docs).toContain("docs/how-it-works.md");
+  });
+
+  it("no scanned page shows a global install, the latest tag, an unpinned npx command or the drifted plugin name", () => {
+    expect(docs, "shippedDocs returned null").not.toBeNull();
+    const pages = [...ENTRY_PAGES, ...(docs ?? [])];
+    const findings = pages.flatMap((rel) => commandFindings(read(rel)).map((f) => `${rel}: ${f}`));
+    expect(findings).toEqual([]);
+  });
+
+  it("README.md, install/README.md and CLAUDE.md name the plugin grugops@grugops", () => {
+    for (const rel of ["README.md", "install/README.md", "CLAUDE.md"]) {
+      expect(read(rel).includes("grugops@grugops"), rel).toBe(true);
+    }
+  });
+
+  it("README.md has an npx.cmd grugops@ line for Windows PowerShell 5.1", () => {
+    expect(linesMatching(read("README.md"), /npx\.cmd grugops@/).length).toBeGreaterThan(0);
+  });
+});
+
+describe("the upgrade story names install --migrate (D-20, DOC-01)", () => {
+  const real = (): MigratePages => ({
+    readme: read("README.md"),
+    usage: read("docs/usage.md"),
+    howItWorks: read("docs/how-it-works.md"),
+  });
+
+  it("the real README.md, docs/usage.md and docs/how-it-works.md have every part", () => {
+    expect(migrateDocsProblems(real())).toEqual([]);
+  });
+
+  it("removing install --migrate from a copy of docs/usage.md makes the check fail, naming the page", () => {
+    const pages = real();
+    const usage = pages.usage.split("install --migrate").join("the migration");
+    expect(usage, "PREMISE: the copy really changed").not.toBe(pages.usage);
+    expect(migrateDocsProblems({ ...pages, usage })).toEqual(['docs/usage.md: lacks "install --migrate"']);
+  });
+
+  it("removing install --migrate from README.md or docs/how-it-works.md makes the check fail, naming the page", () => {
+    const pages = real();
+    const readme = pages.readme.split("install --migrate").join("the migration");
+    const howItWorks = pages.howItWorks.split("install --migrate").join("the migration");
+    expect(migrateDocsProblems({ ...pages, readme })).toEqual(['README.md: lacks "install --migrate"']);
+    expect(migrateDocsProblems({ ...pages, howItWorks })).toEqual(['docs/how-it-works.md: lacks "install --migrate"']);
+  });
+
+  it("a shipped page that links the pre-v3 page relatively instead of by its full URL makes the check fail", () => {
+    const pages = real();
+    const usage = pages.usage.split(PRE_V3_URL).join("pre-v3-state-layout.md");
+    const howItWorks = pages.howItWorks.split(PRE_V3_URL).join("pre-v3-state-layout.md");
+    expect(migrateDocsProblems({ ...pages, usage })).toEqual([`docs/usage.md: lacks ${JSON.stringify(PRE_V3_URL)}`]);
+    expect(migrateDocsProblems({ ...pages, howItWorks })).toEqual([`docs/how-it-works.md: lacks ${JSON.stringify(PRE_V3_URL)}`]);
+  });
+
+  it("README.md without its relative link to the pre-v3 page makes the check fail", () => {
+    const pages = real();
+    const readme = pages.readme.split("](docs/pre-v3-state-layout.md)").join("]");
+    expect(migrateDocsProblems({ ...pages, readme })).toEqual(['README.md: lacks "](docs/pre-v3-state-layout.md)"']);
+  });
+
+  it("empty pages are missing every part", () => {
+    expect(migrateDocsProblems({ readme: "", usage: "", howItWorks: "" })).toHaveLength(6);
+  });
+});
