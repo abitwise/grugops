@@ -67,7 +67,7 @@
 - [ ] **INST-02**: The same command runs uninstall, update, `--check`, `--migrate` and `--dry-run`.
 - [ ] **INST-03**: The command refuses Node below 22 with a clear message.
 - [ ] **INST-04**: The default target is the git top level; the home directory and folders that are not repositories are refused.
-- [ ] **INST-05**: Under npx, every printed follow-up command uses the versioned npx form, never a cache path, and uninstall from a freshly fetched package restores the tree.
+- [x] **INST-05**: Under npx, every printed follow-up command uses the versioned npx form, never a cache path, and uninstall from a freshly fetched package restores the tree.
 - [ ] **INST-06**: The package ships every file the installer reads, with no runtime dependencies and no lifecycle scripts; a packed-tarball install test gates each release.
 - [ ] **INST-07**: Releases publish from CI through trusted publishing and staging approved by a named human; a human publishes `3.1.0-rc.0` by hand early in the milestone to claim the name.
 - [ ] **INST-08**: A recorded decision amends the Out of Scope line: no global binary is documented or required, and `npm i -g` is unsupported.
@@ -142,7 +142,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | INST-02 | Phase 46 | Pending |
 | INST-03 | Phase 46 | Pending |
 | INST-04 | Phase 46 | Pending |
-| INST-05 | Phase 46 | Pending |
+| INST-05 | Phase 46 | Complete |
 | INST-06 | Phase 46 | Pending |
 | INST-07 | Phase 46 | Pending |
 | INST-08 | Phase 46 | Pending |
