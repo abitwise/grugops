@@ -657,6 +657,7 @@ const MODE_TABLE: Readonly<Record<string, { readonly cls: ModeClass; readonly re
   "uninstall.ts --target=": { cls: "modifier", reason: "the inline-value spelling of --target" },
   "uninstall.ts --allow-self": { cls: "modifier", reason: "overrides the self-checkout guard" },
   "uninstall.ts --force": { cls: "modifier", reason: "the other spelling of --allow-self" },
+  "uninstall.ts --dry-run": { cls: "modifier", reason: "the argument spelling of DRY_RUN=1: the uninstall is previewed and nothing is removed, the install.ts spelling (plan 46-04)" },
   // The per-agent flags (phase 34.1, D-01), one row per registry row, spelled by agentFlag: install.ts's argv loop
   // reads them through hostForFlag, which argvLiterals expands to the same derived set.
   ...Object.fromEntries(
@@ -677,8 +678,8 @@ const MODE_TABLE: Readonly<Record<string, { readonly cls: ModeClass; readonly re
     ]),
   ),
 };
-/** 19 typed rows (17 until plan 38-09 added --dry-run, 18 until plan 38-10 added --archive-done-context), plus one derived row per registry agent for each binary (phase 34.1, D-01, D-05). */
-const MODE_TABLE_COUNT = 19 + 2 * HOST_TOOL_COUNT;
+/** 20 typed rows (17 until plan 38-09 added --dry-run, 18 until plan 38-10 added --archive-done-context, 19 until plan 46-04 added uninstall.ts --dry-run), plus one derived row per registry agent for each binary (phase 34.1, D-01, D-05). */
+const MODE_TABLE_COUNT = 20 + 2 * HOST_TOOL_COUNT;
 
 /**
  * The literals the argv loop of `file` compares its argument with (`a === "..."`, `a.startsWith("...")`),
