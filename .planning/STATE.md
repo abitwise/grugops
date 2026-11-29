@@ -4,17 +4,17 @@ milestone: v3.1
 milestone_name: Upstream design, consultation and one-command install
 current_phase: 46
 current_phase_name: One-command install and install --migrate docs
-status: verifying
-stopped_at: Completed 46-10-PLAN.md
-last_updated: "2026-11-29T15:32:47.714Z"
+status: executing
+stopped_at: Completed 46-11-PLAN.md
+last_updated: "2026-11-29T19:30:35.503Z"
 last_activity: 2026-11-29
-last_activity_desc: "46-10 complete; grugops 3.1.0-rc.1 published under next (CI staging through trusted publishing, approved by Olger with 2FA); the README npx line installed it from the registry (install, --check, uninstall exit 0 from a subfolder); CONTRIBUTING release record; INST-01, INST-07, INST-10 complete; all 10 phase-46 plans have a SUMMARY, ready for verification"
-state_head: caacbbe6b851b775beaf906eaf38419552da5a9d
+last_activity_desc: Phase 46 execution started
+state_head: 4faf6602a0301c13e26cbd5754ae7a1689f55fa6
 progress:
   total_phases: 6
   completed_phases: 2
-  total_plans: 40
-  completed_plans: 40
+  total_plans: 44
+  completed_plans: 41
   percent: 33
 ---
 
@@ -29,10 +29,10 @@ See: .planning/PROJECT.md (updated 2026-11-27 after Phase 45)
 
 ## Current Position
 
-Phase: 46 (One-command install and install --migrate docs) — EXECUTED, READY FOR VERIFICATION
-Plan: 10 of 10
-Status: All 10 phase-46 plans have a SUMMARY; ready for phase verification
-Last activity: 2026-11-29 — 46-10 complete; Olger pushed main (CI run 46271687399: ubuntu test and the five packed-install jobs success) and approved the staged 3.1.0-rc.1 with 2FA (release run 46276277925: gates, packed-install, publish success); `npm view grugops dist-tags --json` gives next 3.1.0-rc.1, latest still 3.1.0-rc.0 (a human decision); the registry metadata lists a SLSA provenance attestation; `npx grugops@3.1.0-rc.1 --claude --yes`, `--check` and `uninstall --claude` from a scratch repo subfolder all exit 0 with the install at the top level; CONTRIBUTING.md Release record, claim rows C-28-004/005/006 registry-measured, PROJECT.md S-03 Confirmed; INST-01, INST-07, INST-10 complete; open: npmjs.com lockdown and page provenance UNKNOWN - verify, the #v3.1.0-rc.1 plugin pin not run live
+Phase: 46 (One-command install and install --migrate docs) — EXECUTING
+Plan: 12 of 14
+Status: Ready to execute
+Last activity: 2026-11-29 — Phase 46 execution started
 
 ## Gap-closure round 7 — PLANNED 2026-08-06, ready to execute
 
@@ -944,6 +944,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 46 P07 | 49min | 3 tasks | 8 files |
 | Phase 46 P09 | 54min | 3 tasks | 14 files |
 | Phase 46 P10 | 25min | 3 tasks | 3 files |
+| Phase 46 P11 | 29 min | 3 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -2674,6 +2675,8 @@ Recent decisions affecting current work:
 - [Phase 46]: 46-09: INST-02, INST-09 and DOC-01 marked complete (46-10 does not list them); INST-01, INST-07 and INST-10 stay Pending for 46-10
 - [Phase 46]: 46-10: grugops 3.1.0-rc.1 published under next through CI staging (trusted publishing) and Olger's 2FA approval; the README npx line installed it from the registry; latest stays at 3.1.0-rc.0 pending a human dist-tag decision
 - [Phase 46]: 46-10: the registry metadata lists a SLSA provenance attestation for 3.1.0-rc.1; the npmjs.com page observation and the 2FA/no-token lockdown are UNKNOWN - verify (not stated by the human)
+- [Phase 46]: 46-11: a --target or TARGET that is not an existing folder is refused with exit 1 in install, --migrate and uninstall; grugops never creates the target folder
+- [Phase 46]: 46-11: under npx only, both binaries note on stderr when the target came from the TARGET environment variable
 
 ### Pending Todos
 
@@ -3083,8 +3086,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-11-29T15:32:47.459Z
-Stopped at: Completed 46-10-PLAN.md
+Last session: 2026-11-29T19:30:35.071Z
+Stopped at: Completed 46-11-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
