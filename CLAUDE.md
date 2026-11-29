@@ -75,7 +75,7 @@ It is lean by default and scales to enterprise governance on a single config fla
 - **Each plugin entry REQUIRED:** `name` + `source`. `source` can be a relative path (`"./"`, must start with `./`, resolved from the marketplace **root** = the dir containing `.claude-plugin/`, never `..`), or an object: `{ "source": "github", "repo": "owner/repo", "ref": "v2.0.0", "sha": "..." }`, or `url` / `git-subdir` / `npm` forms.
 - **Optional entry fields:** any `plugin.json` field plus `category`, `tags`, `strict` (default `true`), `displayName`, `defaultEnabled`.
 - **Reserved names** (cannot use): `claude-plugins-official`, `anthropic-plugins`, `agent-skills`, etc. `grugops` is clear (confirmed available in brand manual §10.6).
-- **Install flow:** `/plugin marketplace add <owner>/repo` (or local `./path`, or git URL) → `/plugin install grug@grugops`. CLI equivalents: `claude plugin marketplace add ...` / `claude plugin install grug@grugops`, with `--scope user|project|local`.
+- **Install flow:** `/plugin marketplace add <owner>/repo` (or local `./path`, or git URL) → `/plugin install grugops@grugops`. CLI equivalents: `claude plugin marketplace add ...` / `claude plugin install grugops@grugops`, with `--scope user|project|local`.
 - **Caching gotcha:** plugins are **copied to a cache** on install. Files referenced via `../` outside the plugin dir are NOT copied. Keep everything the plugin needs inside the plugin directory (or symlink). This matters because grugops's canonical role text lives in `agent-factory/roles/` — see decision below.
 ### 3. Subagent: `.claude/agents/<role>.md` (standalone) or plugin `agents/<role>.md`
 - **REQUIRED:** `name`, `description`. Everything else optional.
