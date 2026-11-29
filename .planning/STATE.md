@@ -5,16 +5,16 @@ milestone_name: Upstream design, consultation and one-command install
 current_phase: 46
 current_phase_name: One-command install and install --migrate docs
 status: executing
-stopped_at: Completed 46-05-PLAN.md
-last_updated: "2026-11-29T01:36:14.012Z"
+stopped_at: Completed 46-06-PLAN.md
+last_updated: "2026-11-29T10:18:16.362Z"
 last_activity: 2026-11-29
-last_activity_desc: 46-05 complete; npx mode in install.js and uninstall.js, npx grugops@<v> follow-ups, source npm:grugops@<v> in the marker, symlink refused under npx, nine-step packed round trip
-state_head: b6af8edac5b72d10dd8a312a2b4cdc54f96ac41e
+last_activity_desc: "46-06 complete; reusable packed-install workflow called from ci.yml, packed round trip green on ubuntu-latest and windows-latest, npx.cmd under Windows PowerShell 5.1, Node 20 floor job; CI run 46250286874 on 2e6e5c82 pushed by Olger"
+state_head: 9bab557db6b4c7e4aaaa1619e5d0ce70152c75ee
 progress:
   total_phases: 6
   completed_phases: 2
   total_plans: 40
-  completed_plans: 35
+  completed_plans: 36
   percent: 33
 ---
 
@@ -30,9 +30,9 @@ See: .planning/PROJECT.md (updated 2026-11-27 after Phase 45)
 ## Current Position
 
 Phase: 46 (One-command install and install --migrate docs) — EXECUTING
-Plan: 6 of 10
+Plan: 7 of 10
 Status: Ready to execute
-Last activity: 2026-11-29 — 46-05 complete; under the npx launcher every printed follow-up is `GRUGOPS_HOME=<dir> [INSTALL_MODE=copy] npx grugops@<v> [uninstall] ...`, the marker records `source: npm:grugops@<v>`, symlink mode is refused, and the packed round trip proves previews, idempotence, --update, --migrate, checkout equality and a fresh-cache uninstall
+Last activity: 2026-11-29 — 46-06 complete; `.github/workflows/packed-install.yml` (workflow_call) packs once on ubuntu and runs the ten-step packed round trip on ubuntu-latest and windows-latest, `npx.cmd` install/--check/uninstall under Windows PowerShell 5.1 with a Restricted policy, and the Node 20 floor; ci.yml calls it; on main `2e6e5c82` (pushed by Olger) all five packed-install jobs concluded success (run 46250286874)
 
 ## Gap-closure round 7 — PLANNED 2026-08-06, ready to execute
 
@@ -939,6 +939,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 46 P03 | 97min | 3 tasks | 35 files |
 | Phase 46 P04 | 54min | 3 tasks | 19 files |
 | Phase 46 P05 | 31min | 3 tasks | 21 files |
+| Phase 46 P06 | 21min | 3 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -2651,6 +2652,11 @@ Recent decisions affecting current work:
 - [Phase 46]: 46-05: an npx install records source npm:grugops@<v> between installMode and target; a checkout install writes no source key; installMarkerProblems refuses a non-string source
 - [Phase 46]: 46-05: the env census resolves process.env[NPX_VERSION_ENV] through ENV_NAME_CONSTANTS and classes it npx marker
 - [Phase 46]: 46-05: symlink mode under npx is refused with exit 2 before any read or write (D-11)
+- [Phase 46]: 46-06: one reusable workflow (.github/workflows/packed-install.yml, on: workflow_call) is D-04 gate 3; ci.yml calls it on every push and release.yml (46-07) is to call the same file
+- [Phase 46]: 46-06: pack once on ubuntu-latest with Node 24 and upload grugops-tarball; install (ubuntu-latest, windows-latest, Node 22) and windows-npx-cmd download that same artifact
+- [Phase 46]: 46-06: windows-npx-cmd runs npx.cmd install, --check and uninstall under Windows PowerShell 5.1 with a Restricted process policy; plain npx on a Windows client stays UNKNOWN - verify (RESEARCH A4)
+- [Phase 46]: 46-06: node-floor proves on real Node 20 that install.js, uninstall.js and grugops.js exit 1 with the floor sentence; INST-03 marked complete
+- [Phase 46]: 46-06: CI run 46250286874 on main 2e6e5c82 (pushed by Olger): pack, install (ubuntu-latest), install (windows-latest), windows-npx-cmd and node-floor all success; the actions @v4 majors carry a Node 20 deprecation annotation, left for 46-07
 
 ### Pending Todos
 
@@ -3060,8 +3066,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-11-29T01:36:13.753Z
-Stopped at: Completed 46-05-PLAN.md
+Last session: 2026-11-29T10:18:16.109Z
+Stopped at: Completed 46-06-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
