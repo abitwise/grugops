@@ -5,16 +5,16 @@ milestone_name: Upstream design, consultation and one-command install
 current_phase: 46
 current_phase_name: One-command install and install --migrate docs
 status: executing
-stopped_at: Completed 46-04-PLAN.md
-last_updated: "2026-11-29T00:33:03.388Z"
+stopped_at: Completed 46-05-PLAN.md
+last_updated: "2026-11-29T01:36:14.012Z"
 last_activity: 2026-11-29
-last_activity_desc: 46-04 complete; npm bin launcher, Node floor first in every entry, packed-tarball round trip, uninstall --dry-run
-state_head: 56d4fa7f18cc1a557b422962896db206310bc84a
+last_activity_desc: 46-05 complete; npx mode in install.js and uninstall.js, npx grugops@<v> follow-ups, source npm:grugops@<v> in the marker, symlink refused under npx, nine-step packed round trip
+state_head: b6af8edac5b72d10dd8a312a2b4cdc54f96ac41e
 progress:
   total_phases: 6
   completed_phases: 2
   total_plans: 40
-  completed_plans: 34
+  completed_plans: 35
   percent: 33
 ---
 
@@ -30,9 +30,9 @@ See: .planning/PROJECT.md (updated 2026-11-27 after Phase 45)
 ## Current Position
 
 Phase: 46 (One-command install and install --migrate docs) — EXECUTING
-Plan: 5 of 10
+Plan: 6 of 10
 Status: Ready to execute
-Last activity: 2026-11-29 — 46-04 complete; `npx --package=<tarball> grugops` installs, checks and uninstalls through the thin bin launcher; Node 16/18/20 refused by name from every entry (docker); uninstall --dry-run
+Last activity: 2026-11-29 — 46-05 complete; under the npx launcher every printed follow-up is `GRUGOPS_HOME=<dir> [INSTALL_MODE=copy] npx grugops@<v> [uninstall] ...`, the marker records `source: npm:grugops@<v>`, symlink mode is refused, and the packed round trip proves previews, idempotence, --update, --migrate, checkout equality and a fresh-cache uninstall
 
 ## Gap-closure round 7 — PLANNED 2026-08-06, ready to execute
 
@@ -938,6 +938,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 46 P02 | 12min | 3 tasks | 11 files |
 | Phase 46 P03 | 97min | 3 tasks | 35 files |
 | Phase 46 P04 | 54min | 3 tasks | 19 files |
+| Phase 46 P05 | 31min | 3 tasks | 21 files |
 
 ## Accumulated Context
 
@@ -2645,6 +2646,11 @@ Recent decisions affecting current work:
 - [Phase 46]: 46-04: the npm bin install/grugops.ts has one static import (./node-floor.js) and loads everything else by await import(); installer-fs-census allows exactly those loads through a two-sided DYNAMIC_IMPORT_SITES table
 - [Phase 46]: 46-04: the npx marker is the env var GRUGOPS_NPX_VERSION (install/npx-marker.ts); the launcher always overrides it and GRUGOPS_SRC; install.js/uninstall.js read it from plan 46-05
 - [Phase 46]: 46-04: uninstall.js accepts --dry-run (DRY_RUN=1 as an argument), so npx grugops@<v> uninstall --dry-run works in PowerShell
+- [Phase 46]: 46-05: the npx marker is cross-checked against <GRUGOPS_SRC>/package.json (name grugops, version equal), not agent-factory/VERSION
+- [Phase 46]: 46-05: a printed npx install command always states INSTALL_MODE=copy and drops GRUGOPS_SRC (the launcher sets it); GRUGOPS_HOME stays on every command
+- [Phase 46]: 46-05: an npx install records source npm:grugops@<v> between installMode and target; a checkout install writes no source key; installMarkerProblems refuses a non-string source
+- [Phase 46]: 46-05: the env census resolves process.env[NPX_VERSION_ENV] through ENV_NAME_CONSTANTS and classes it npx marker
+- [Phase 46]: 46-05: symlink mode under npx is refused with exit 2 before any read or write (D-11)
 
 ### Pending Todos
 
@@ -3054,8 +3060,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-11-29T00:33:03.136Z
-Stopped at: Completed 46-04-PLAN.md
+Last session: 2026-11-29T01:36:13.753Z
+Stopped at: Completed 46-05-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
