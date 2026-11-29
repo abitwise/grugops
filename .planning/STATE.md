@@ -5,16 +5,16 @@ milestone_name: Upstream design, consultation and one-command install
 current_phase: 46
 current_phase_name: One-command install and install --migrate docs
 status: executing
-stopped_at: Completed 46-06-PLAN.md
-last_updated: "2026-11-29T10:18:16.362Z"
+stopped_at: Completed 46-08-PLAN.md
+last_updated: "2026-11-29T11:27:09.412Z"
 last_activity: 2026-11-29
-last_activity_desc: "46-06 complete; reusable packed-install workflow called from ci.yml, packed round trip green on ubuntu-latest and windows-latest, npx.cmd under Windows PowerShell 5.1, Node 20 floor job; CI run 46250286874 on 2e6e5c82 pushed by Olger"
-state_head: 9bab557db6b4c7e4aaaa1619e5d0ce70152c75ee
+last_activity_desc: "46-08 complete; usage and how-it-works name install --migrate with the full-URL pre-v3 link, install/README.md leads with the pinned npx command and npx.cmd, plugin named grugops@grugops in CLAUDE.md, PROJECT.md Out of Scope amended (INST-08)"
+state_head: 3ce4d9e51aebd1e986511e00c793a12d7f4d1674
 progress:
   total_phases: 6
   completed_phases: 2
   total_plans: 40
-  completed_plans: 36
+  completed_plans: 37
   percent: 33
 ---
 
@@ -30,9 +30,9 @@ See: .planning/PROJECT.md (updated 2026-11-27 after Phase 45)
 ## Current Position
 
 Phase: 46 (One-command install and install --migrate docs) — EXECUTING
-Plan: 7 of 10
-Status: Ready to execute
-Last activity: 2026-11-29 — 46-06 complete; `.github/workflows/packed-install.yml` (workflow_call) packs once on ubuntu and runs the ten-step packed round trip on ubuntu-latest and windows-latest, `npx.cmd` install/--check/uninstall under Windows PowerShell 5.1 with a Restricted policy, and the Node 20 floor; ci.yml calls it; on main `2e6e5c82` (pushed by Olger) all five packed-install jobs concluded success (run 46250286874)
+Plan: 8 of 10
+Status: Ready to execute 46-07 (46-08 ran ahead of it; 7 of 10 phase-46 plans have a SUMMARY)
+Last activity: 2026-11-29 — 46-08 complete; docs/usage.md and docs/how-it-works.md name `install --migrate` with `npx grugops@<version> --migrate` and the full-URL pre-v3 link; install/README.md §2 opens with `### One command with npx (no clone)` (npx.cmd for PowerShell 5.1), the checkout install moves under `### From a checkout (contributors, offline use)`, the npx refusals and printed forms are documented, §3 shows `/plugin install grugops@grugops`; CLAUDE.md names `grugops@grugops`; PROJECT.md records the INST-08 amendment
 
 ## Gap-closure round 7 — PLANNED 2026-08-06, ready to execute
 
@@ -940,6 +940,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 46 P04 | 54min | 3 tasks | 19 files |
 | Phase 46 P05 | 31min | 3 tasks | 21 files |
 | Phase 46 P06 | 21min | 3 tasks | 5 files |
+| Phase 46 P08 | 40min | 3 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -2657,6 +2658,9 @@ Recent decisions affecting current work:
 - [Phase 46]: 46-06: windows-npx-cmd runs npx.cmd install, --check and uninstall under Windows PowerShell 5.1 with a Restricted process policy; plain npx on a Windows client stays UNKNOWN - verify (RESEARCH A4)
 - [Phase 46]: 46-06: node-floor proves on real Node 20 that install.js, uninstall.js and grugops.js exit 1 with the floor sentence; INST-03 marked complete
 - [Phase 46]: 46-06: CI run 46250286874 on main 2e6e5c82 (pushed by Olger): pack, install (ubuntu-latest), install (windows-latest), windows-npx-cmd and node-floor all success; the actions @v4 majors carry a Node 20 deprecation annotation, left for 46-07
+- [Phase 46]: 46-08: install/README.md section 2 leads with the pinned npx grugops@<version> command (npx.cmd for PowerShell 5.1) and moves the clone install below it; the page carries no literal npm i -g or @latest so 46-09's install-docs guard passes on it
+- [Phase 46]: 46-08: plain npx blocked on a Windows client stays UNKNOWN - verify (RESEARCH A4); /plugin install grugops@grugops loses its mark on Phase 33 live evidence, the #v<version> tag pin keeps it
+- [Phase 46]: 46-08: INST-08 marked complete; DOC-01, INST-09, INST-10 and INST-02 stay Pending because 46-09 lists or owes them
 
 ### Pending Todos
 
@@ -3066,8 +3070,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-11-29T10:18:16.109Z
-Stopped at: Completed 46-06-PLAN.md
+Last session: 2026-11-29T11:27:08.013Z
+Stopped at: Completed 46-08-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
