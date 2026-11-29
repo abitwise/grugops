@@ -23,10 +23,24 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
-import { findRepoTop } from "./user-file.js";
+import { findRepoTop, markerFoldersBelowTop } from "./user-file.js";
 import { skipLine, stageShapeOrSkip } from "../scripts/check-platform-shapes.js";
 import { NPX_VERSION_ENV } from "./npx-marker.js";
-import { INSTALL_JS, MARKER_REL, REPO_ROOT, UNINSTALL_JS, hermeticEnv, lineNamesPath, makeRepoMarker, pathText, snapshotTree, spawnBin, withAgentFlags } from "./installer-paths.test-support.js";
+import {
+  INSTALL_JS,
+  MARKER_REL,
+  REPO_ROOT,
+  UNINSTALL_JS,
+  hermeticEnv,
+  lineNamesPath,
+  makeRepoMarker,
+  pathText,
+  printedCommand,
+  runPrintedCommand,
+  snapshotTree,
+  spawnBin,
+  withAgentFlags,
+} from "./installer-paths.test-support.js";
 
 const ROOT = realpathSync(mkdtempSync(join(tmpdir(), "grugops-target-rules-")));
 afterAll(() => rmSync(ROOT, { recursive: true, force: true }));
@@ -454,6 +468,109 @@ describe("WR-01: install and --migrate refuse a target that is not an existing f
     expect(`missing, two deep: ${String(findRepoTop(join(repo, "a", "b")))}`).toBe("missing, two deep: null");
     expect(`regular file: ${String(findRepoTop(file))}`).toBe("regular file: null");
     expect(`subfolder: ${String(findRepoTop(sub))}`).toBe(`subfolder: ${repo}`);
+  });
+});
+
+// ── WR-02: an install an earlier version wrote into a subfolder (plan 46-12, gap G-46-6) ─────────────────────────────
+//
+// Review WR-02: before phase 46 a run with no target installed into the current folder, so an older install may sit in
+// `repo/sub` with no marker at `repo`. Since D-13 both binaries default to the git top level, so from `repo/sub` such an
+// install was never looked at: uninstall printed `uninstall complete` and exited 0 having removed nothing, and install
+// laid down a second copy at `repo` without a word. D-13 stays (the maintainer chose to warn, UAT test 6): the rules held
+// here are that uninstall never reports complete over an install it did not find (a counted verify, the INCOMPLETE
+// banner and exit 3), that the command it prints for that install works, and that every printed command is the
+// agentCommand form. The check applies only when the target came from the walk-up.
+
+/** The footprint an install from `repo/sub` had before phase 46: the marker at `repo/sub`, none at `repo`. */
+function olderSubfolderInstall(name: string): { readonly r: Row; readonly repo: string; readonly sub: string } {
+  const r = row();
+  const repo = makeRepoMarker(scratch(name));
+  const sub = join(repo, "sub");
+  mkdirSync(sub);
+  const inst = spawnBin(INSTALL_JS, ["--claude", "--yes", "--target", sub], repo, r.kitHome, {
+    home: r.home,
+    env: { ...hermeticEnv(r.home, r.bin), TARGET: undefined },
+  });
+  expect(inst.status, inst.stdout + inst.stderr).toBe(0);
+  expect(existsSync(join(sub, MARKER_REL)), "premise: the older install's marker is in repo/sub").toBe(true);
+  expect(existsSync(join(repo, MARKER_REL)), "premise: there is no marker at repo").toBe(false);
+  return { r, repo, sub };
+}
+/** The `verify` lines of a run that name `folder`'s install marker. */
+const verifyLinesNaming = (stdout: string, folder: string): string[] =>
+  stdout.split("\n").filter((l) => /^ {2}verify\s/.test(l) && lineNamesPath(l, join(folder, MARKER_REL)));
+/** A walk-up run from `cwd`: no --target, TARGET unset. */
+const walkUpEnv = (r: Row, extra: Readonly<Record<string, string | undefined>> = {}): Readonly<Record<string, string | undefined>> => ({
+  ...hermeticEnv(r.home, r.bin),
+  TARGET: undefined,
+  ...extra,
+});
+
+describe("WR-02: uninstall does not report complete over an install in a subfolder it did not act on (plan 46-12)", () => {
+  for (const dryRun of [false, true]) {
+    it(`from repo/sub with no target${dryRun ? " under DRY_RUN" : ""}: a verify line names repo/sub and its uninstall command, INCOMPLETE, exit 3, repo/sub untouched`, () => {
+      const { r, sub } = olderSubfolderInstall(`wr02-un${dryRun ? "-dry" : ""}`);
+      const before = snapshotTree(sub);
+      const run = spawnBin(UNINSTALL_JS, [], sub, r.kitHome, { home: r.home, cwd: sub, env: walkUpEnv(r), dryRun });
+      expect(run.status, run.stdout + run.stderr).toBe(3);
+      expect(run.stdout).toContain("uninstall INCOMPLETE");
+      expect(run.stdout).not.toContain("== uninstall complete");
+      if (dryRun) expect(run.stdout).toContain("(DRY_RUN — nothing changed)");
+      const lines = verifyLinesNaming(run.stdout, sub);
+      expect(lines.length, run.stdout).toBe(1);
+      expect(lineNamesPath(printedCommand(lines[0]), sub), lines[0]).toBe(true);
+      expect(printedCommand(lines[0])).toContain("uninstall.js --target");
+      expect(existsSync(join(sub, MARKER_REL))).toBe(true);
+      expect(snapshotTree(sub)).toBe(before);
+    });
+  }
+
+  it("the uninstall command that verify line prints, run as printed, removes the install in repo/sub and exits 0", () => {
+    const { r, sub } = olderSubfolderInstall("wr02-remedy");
+    const run = spawnBin(UNINSTALL_JS, [], sub, r.kitHome, { home: r.home, cwd: sub, env: walkUpEnv(r) });
+    expect(run.status, run.stdout + run.stderr).toBe(3);
+    const lines = verifyLinesNaming(run.stdout, sub);
+    expect(lines.length, run.stdout).toBe(1);
+    const ran = runPrintedCommand(lines[0], { home: r.home, timeoutMs: 180_000 });
+    expect(ran.status, ran.stdout + ran.stderr).toBe(0);
+    expect(existsSync(join(sub, MARKER_REL)), ran.stdout).toBe(false);
+    expect(ran.premise.conflictingTargetEmpty).toBe(true);
+  });
+
+  it("uninstall --claude from repo/sub: the printed command carries --claude", () => {
+    const { r, sub } = olderSubfolderInstall("wr02-un-claude");
+    const run = spawnBin(UNINSTALL_JS, ["--claude"], sub, r.kitHome, { home: r.home, cwd: sub, env: walkUpEnv(r) });
+    expect(run.status, run.stdout + run.stderr).toBe(3);
+    const lines = verifyLinesNaming(run.stdout, sub);
+    expect(lines.length, run.stdout).toBe(1);
+    expect(printedCommand(lines[0]).split(" ")).toContain("--claude");
+  });
+
+  it("control: uninstall --target <repo> from repo/sub (a named target) prints no verify line about repo/sub", () => {
+    const { r, repo, sub } = olderSubfolderInstall("wr02-un-named");
+    const run = spawnBin(UNINSTALL_JS, ["--target", repo], repo, r.kitHome, { home: r.home, cwd: sub, env: walkUpEnv(r) });
+    expect(run.status, run.stdout + run.stderr).toBe(0);
+    expect(verifyLinesNaming(run.stdout, sub)).toEqual([]);
+    expect(run.stdout).toContain("== uninstall complete");
+    expect(existsSync(join(sub, MARKER_REL))).toBe(true);
+  });
+
+  it("markerFoldersBelowTop: the folders from the start up to, not including, the top level that hold the entry, nearest first", () => {
+    const repo = makeRepoMarker(scratch("wr02-helper"));
+    const sub = join(repo, "sub");
+    const deep = join(sub, "deep");
+    mkdirSync(deep, { recursive: true });
+    mkdirSync(join(sub, ".grugops"));
+    writeFileSync(join(sub, MARKER_REL), "{}\n");
+    mkdirSync(join(repo, ".grugops"));
+    writeFileSync(join(repo, MARKER_REL), "{}\n");
+    expect(markerFoldersBelowTop(deep, MARKER_REL)).toEqual([sub]);
+    expect(markerFoldersBelowTop(sub, MARKER_REL)).toEqual([sub]);
+    expect(markerFoldersBelowTop(repo, MARKER_REL)).toEqual([]);
+    const outside = scratch("wr02-helper-outside");
+    mkdirSync(join(outside, ".grugops"));
+    writeFileSync(join(outside, MARKER_REL), "{}\n");
+    expect(markerFoldersBelowTop(outside, MARKER_REL)).toEqual([]);
   });
 });
 
