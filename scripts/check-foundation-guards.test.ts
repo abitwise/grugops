@@ -10326,7 +10326,13 @@ const censusRelationshipFindings = (c: TripwireCensus): string[] => {
 // version agreement check (each source changed alone, the CRLF, leading-zero and empty-tag cases, the tag grammar) and
 // its CLI over scratch folders. The pin moved because a module landed, not to make a red go away. Re-derived rather
 // than incremented: `ls scripts/*.test.ts | wc -l` reports 91 on this tree (2026-11-29, plan 46-07).
-const TRIPWIRE_MODULES = 91;
+//
+// 91 -> 92 (plan 46-09, 2026-11-29): ONE test module, `scripts/install-docs.test.ts` — the docs guard for the install
+// commands (no global npm install, no `latest` tag, no unpinned npx command, one plugin name) over the entry pages and
+// every page shippedDocs derives, and the `install --migrate` presence cases. The pin moved because a module landed,
+// not to make a red go away. Re-derived rather than incremented: `ls scripts/*.test.ts | wc -l` reports 92 on this
+// tree (2026-11-29, plan 46-09).
+const TRIPWIRE_MODULES = 92;
 /**
  * Corpus-derived floors, expressed as RATES so the floor grows with the corpus it floors.
  * Each is set well below its measured live value: the point is to catch a measurement that

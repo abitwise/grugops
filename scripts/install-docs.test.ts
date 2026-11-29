@@ -45,24 +45,30 @@ function linesMatching(text: string, re: RegExp): number[] {
   return out;
 }
 
-/** Lines that show a global npm install. */
+/**
+ * Lines that show a global npm install: `npm i` or `npm install` with `-g` or `--global` anywhere after
+ * it on the line, so `npm install grugops -g` counts as well as `npm i -g grugops`.
+ */
 export function globalInstallFindings(text: string): number[] {
-  return [];
+  return linesMatching(text, /(?<![\w.-])npm\s+(?:i|install)(?![\w-])[^\n]*?\s(?:-g|--global)(?![\w-])/);
 }
 
 /** Lines that name the package at the `latest` tag. */
 export function latestFindings(text: string): number[] {
-  return [];
+  return linesMatching(text, /(?<![\w.-])grugops@latest(?![\w.-])/);
 }
 
-/** Lines with an npx command for the package that is not pinned to a version. */
+/**
+ * Lines with an npx command for the package that is not pinned: `npx grugops` or `npx.cmd grugops`, with
+ * any npx options between (`npx -y grugops`), not followed directly by `@`.
+ */
 export function unpinnedNpxFindings(text: string): number[] {
-  return [];
+  return linesMatching(text, /(?<![\w.-])npx(?:\.cmd)?(?:\s+-\S+)*\s+grugops(?![@\w-])/);
 }
 
-/** Lines that name the drifted plugin. */
+/** Lines that name the drifted plugin: `grug` at the `grugops` marketplace, written with an `@`. */
 export function driftedPluginFindings(text: string): number[] {
-  return [];
+  return linesMatching(text, new RegExp(`(?<![\\w.-])${DRIFTED_PLUGIN}(?![\\w-])`));
 }
 
 /** Every finding of the four predicates in `text`, one string each naming the rule and the line. */
@@ -106,10 +112,14 @@ describe("the four command predicates on planted lines", () => {
     ["globalInstallFindings", globalInstallFindings, "npm i --global grugops"],
     ["globalInstallFindings", globalInstallFindings, "npm install -g grugops"],
     ["globalInstallFindings", globalInstallFindings, "npm install --global grugops"],
+    ["globalInstallFindings", globalInstallFindings, "npm install grugops -g"],
     ["latestFindings", latestFindings, "npx grugops@latest --claude"],
     ["unpinnedNpxFindings", unpinnedNpxFindings, "npx grugops --claude"],
     ["unpinnedNpxFindings", unpinnedNpxFindings, "npx.cmd grugops --claude"],
     ["unpinnedNpxFindings", unpinnedNpxFindings, "run `npx grugops` in the repository"],
+    ["unpinnedNpxFindings", unpinnedNpxFindings, "npx -y grugops --claude"],
+    ["unpinnedNpxFindings", unpinnedNpxFindings, "npx  grugops --claude"],
+    ["unpinnedNpxFindings", unpinnedNpxFindings, "then run npx grugops."],
     ["driftedPluginFindings", driftedPluginFindings, `/plugin install ${DRIFTED_PLUGIN}`],
   ];
   for (const [name, rule, line] of fires) {
@@ -128,6 +138,9 @@ describe("the four command predicates on planted lines", () => {
     "A global npm install of grugops is unsupported; none uses the `latest` tag.",
     "npm install",
     "npm ci",
+    "npm install --save-dev typescript",
+    "npx -y grugops@3.1.0-rc.1 --claude",
+    "npx grugops-other --claude",
   ];
   for (const line of quiet) {
     it(`every predicate stays quiet on ${JSON.stringify(line)}`, () => {
