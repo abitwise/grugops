@@ -19,13 +19,14 @@
 // Vitest `globals: false` (the repo default) → the test functions are imported explicitly.
 
 import { describe, it, expect, afterAll } from "vitest";
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
 import { findRepoTop } from "./user-file.js";
 import { skipLine, stageShapeOrSkip } from "../scripts/check-platform-shapes.js";
-import { INSTALL_JS, MARKER_REL, UNINSTALL_JS, hermeticEnv, lineNamesPath, makeRepoMarker, pathText, snapshotTree, spawnBin, withAgentFlags } from "./installer-paths.test-support.js";
+import { NPX_VERSION_ENV } from "./npx-marker.js";
+import { INSTALL_JS, MARKER_REL, REPO_ROOT, UNINSTALL_JS, hermeticEnv, lineNamesPath, makeRepoMarker, pathText, snapshotTree, spawnBin, withAgentFlags } from "./installer-paths.test-support.js";
 
 const ROOT = realpathSync(mkdtempSync(join(tmpdir(), "grugops-target-rules-")));
 afterAll(() => rmSync(ROOT, { recursive: true, force: true }));
@@ -267,6 +268,9 @@ describe("D-15: uninstall with no target acts on the git top level, or on the cu
 
 const MISSING_REFUSAL = "is not an existing folder";
 const ENV_CLAUSE = "TARGET environment variable";
+const NPX_NOTE = "comes from the TARGET environment variable";
+/** The running package's version, the value the npx launcher sets as GRUGOPS_NPX_VERSION (as npx-mode.test.ts reads it). */
+const NPX_RUN_VERSION = String((JSON.parse(readFileSync(join(REPO_ROOT, "package.json"), "utf8")) as { version?: unknown }).version);
 
 describe("WR-01: install and --migrate refuse a target that is not an existing folder (plan 46-11)", () => {
   for (const dryRun of [false, true]) {
@@ -360,6 +364,96 @@ describe("WR-01: install and --migrate refuse a target that is not an existing f
     expect(run.status, run.stdout + run.stderr).toBe(0);
     expect(run.stderr).not.toContain(MISSING_REFUSAL);
     expect(run.stderr).not.toContain(REFUSAL);
+  });
+
+  // uninstall: the same existing-folder rule. D-15's exemption from the not-a-repository refusal is unchanged; this rule
+  // is about the folder existing, not about `.git`.
+  it("uninstall --target naming a missing folder: exit 1, named, no environment clause, nothing on stdout", () => {
+    const r = row();
+    const repo = makeRepoMarker(scratch("wr01-un-flag"));
+    const missing = join(repo, "sbu");
+    const run = spawnBin(UNINSTALL_JS, ["--target", missing], repo, r.kitHome, {
+      home: r.home,
+      env: { ...hermeticEnv(r.home, r.bin), TARGET: undefined },
+    });
+    expect(run.status, run.stdout + run.stderr).toBe(1);
+    expect(run.stdout).toBe("");
+    expect(run.stdout).not.toContain("uninstall complete");
+    expect(run.stderr).toContain(MISSING_REFUSAL);
+    expect(run.stderr).not.toContain("environment variable");
+    expect(lineNamesPath(run.stderr.trim(), missing), run.stderr).toBe(true);
+    expect(existsSync(missing)).toBe(false);
+  });
+
+  it("uninstall with a stray TARGET naming a missing folder: exit 1, the environment clause", () => {
+    const r = row();
+    const repo = makeRepoMarker(scratch("wr01-un-env"));
+    const run = spawnBin(UNINSTALL_JS, [], "x86_64-unknown-linux-gnu", r.kitHome, { home: r.home, cwd: repo, env: hermeticEnv(r.home, r.bin) });
+    expect(run.status, run.stdout + run.stderr).toBe(1);
+    expect(run.stdout).toBe("");
+    expect(run.stderr).toContain(MISSING_REFUSAL);
+    expect(run.stderr).toContain(ENV_CLAUSE);
+    expect(lineNamesPath(run.stderr.trim(), join(repo, "x86_64-unknown-linux-gnu")), run.stderr).toBe(true);
+  });
+
+  // The npx note: under npx (the launcher sets GRUGOPS_NPX_VERSION, D-09) a run whose target came from the TARGET
+  // environment variable says so on stderr. A checkout run never prints it: every installer test passes TARGET through
+  // the environment.
+  const npxEnv = (r: Row, extra: Readonly<Record<string, string | undefined>> = {}): Readonly<Record<string, string | undefined>> => ({
+    ...hermeticEnv(r.home, r.bin),
+    [NPX_VERSION_ENV]: NPX_RUN_VERSION,
+    ...extra,
+  });
+  const noteLine = (stderr: string): string | undefined => stderr.split("\n").find((l) => l.includes(NPX_NOTE));
+
+  it("install under npx with TARGET naming an existing repository: one stderr note naming it, exit 0", () => {
+    const r = row();
+    const repo = makeRepoMarker(scratch("wr01-npx-env"));
+    const run = spawnBin(INSTALL_JS, ["--claude", "--yes"], repo, r.kitHome, { home: r.home, env: npxEnv(r), dryRun: true });
+    expect(run.status, run.stdout + run.stderr).toBe(0);
+    const line = noteLine(run.stderr);
+    expect(line, run.stderr).toBeDefined();
+    expect(lineNamesPath(line ?? "", repo), line).toBe(true);
+    expect(run.stderr.split("\n").filter((l) => l.includes(NPX_NOTE)).length).toBe(1);
+  });
+
+  it("install under npx given --target, TARGET unset: no note", () => {
+    const r = row();
+    const repo = makeRepoMarker(scratch("wr01-npx-flag"));
+    const run = spawnBin(INSTALL_JS, ["--claude", "--yes", "--target", repo], repo, r.kitHome, { home: r.home, env: npxEnv(r, { TARGET: undefined }), dryRun: true });
+    expect(run.status, run.stdout + run.stderr).toBe(0);
+    expect(run.stderr).not.toContain(NPX_NOTE);
+  });
+
+  it("a checkout run with TARGET set: no note", () => {
+    const r = row();
+    const repo = makeRepoMarker(scratch("wr01-checkout-env"));
+    const run = spawnBin(INSTALL_JS, ["--claude", "--yes"], repo, r.kitHome, { home: r.home, env: hermeticEnv(r.home, r.bin), dryRun: true });
+    expect(run.status, run.stdout + run.stderr).toBe(0);
+    expect(run.stderr).not.toContain(NPX_NOTE);
+  });
+
+  it("uninstall under npx with TARGET naming an existing repository: the note", () => {
+    const r = row();
+    const repo = makeRepoMarker(scratch("wr01-npx-un"));
+    const run = spawnBin(UNINSTALL_JS, [], repo, r.kitHome, { home: r.home, env: npxEnv(r), dryRun: true });
+    const line = noteLine(run.stderr);
+    expect(line, run.stdout + run.stderr).toBeDefined();
+    expect(lineNamesPath(line ?? "", repo), line).toBe(true);
+  });
+
+  // findRepoTop agrees with git for a start path that is not an existing folder: git cannot run there, so the answer is
+  // null. Before plan 46-11 the walk went up through missing folders.
+  it("findRepoTop: a missing path or a regular file inside a repository gives null; an existing subfolder gives the repository", () => {
+    const repo = makeRepoMarker(scratch("wr01-detector"));
+    const sub = join(repo, "sub");
+    mkdirSync(sub);
+    const file = join(repo, "notes.txt");
+    writeFileSync(file, "user notes\n");
+    expect(`missing: ${String(findRepoTop(join(repo, "missing")))}`).toBe("missing: null");
+    expect(`missing, two deep: ${String(findRepoTop(join(repo, "a", "b")))}`).toBe("missing, two deep: null");
+    expect(`regular file: ${String(findRepoTop(file))}`).toBe("regular file: null");
+    expect(`subfolder: ${String(findRepoTop(sub))}`).toBe(`subfolder: ${repo}`);
   });
 });
 
