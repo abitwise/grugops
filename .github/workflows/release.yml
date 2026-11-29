@@ -3,9 +3,9 @@
 #
 # Created in Phase 46 plan 46-07 (INST-07, INST-06; D-03, D-04, D-05, D-07).
 #
-# WHO DECIDES (D-03). This workflow never publishes a version by itself. Its last step stages the
-# tested tarball with `npm stage publish`, and the version becomes public only when a named human
-# runs `npm stage approve` with two-factor authentication. No agent approves a staged version.
+# WHO DECIDES (D-03). This workflow never makes a version public by itself. Its last step stages
+# the tested tarball on npm (staged publishing), and the version becomes public only when a named
+# human runs `npm stage approve` with two-factor authentication. No agent approves a staged version.
 # The human steps are written down in CONTRIBUTING.md, section "Releasing (maintainers)".
 #
 # WHAT STARTS IT (46-RESEARCH Pitfall 12). Only a tag named `vX.Y.Z` or `vX.Y.Z-rc.N`. GitHub
@@ -28,10 +28,18 @@
 # rejected, or a run fails after the tag is pushed, the fix ships as the next version number and
 # this tag stays as history. Nothing is re-tagged.
 #
+# WHICH TARBALL IS STAGED (INST-06; 46-RESEARCH Open Question 10). The packed-install workflow packs
+# the tarball once and uploads it as the `grugops-tarball` artifact; its install jobs test that
+# file. The publish job downloads the same artifact and stages that file by path, so the bytes a
+# human approves are the bytes the gates tested. npm 11.20.0's source shows the stage command shares
+# the publish command's spec handling, which accepts a tarball path and sends the file unchanged
+# (recorded in plan 46-07's SUMMARY).
+#
 # SECURITY SHAPE (checked by scripts/release-workflow.test.ts). The tag name reaches a script only
 # through an `env:` entry, never through a workflow expression inside a `run:` script
-# (46-RESEARCH Pitfall 13). No setup-node step sets a dependency cache. Only first-party
-# `actions/*` steps run.
+# (46-RESEARCH Pitfall 13), and the publish step re-validates it with an anchored regex. Only the
+# publish job may request an OIDC token. No setup-node step sets a dependency cache. Only
+# first-party `actions/*` steps run.
 
 name: release
 
@@ -79,3 +87,72 @@ jobs:
 
       - name: Build freshness (D-04 gate 2)
         run: npm run freshness
+
+  # ── D-04 gate 3: the packed tarball installs on ubuntu-latest and windows-latest ───────────────
+  # The same reusable definition ci.yml calls on every push. Its `pack` job uploads the tarball as
+  # the `grugops-tarball` artifact, which the publish job below stages.
+  packed-install:
+    name: packed-install
+    needs: gates
+    uses: ./.github/workflows/packed-install.yml
+
+  # ── Stage the tested tarball for a named human to approve (D-03, D-05) ─────────────────────────
+  # The only job that may request an OIDC token, which npm trusted publishing exchanges for a
+  # short-lived publish credential. Node 24 because Node 22 bundles npm 10, below the 11.15.0 floor
+  # staged publishing needs.
+  publish:
+    name: publish
+    needs: packed-install
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+
+      - name: npm is new enough for staged publishing (11.15.0 or later)
+        shell: bash
+        run: |
+          v="$(npm --version)"
+          node -e 'const v = process.argv[1]; const [a, b] = v.split(".").map(Number); if (!(a > 11 || (a === 11 && b >= 15))) { console.error(`npm ${v} is older than 11.15.0, the floor for staged publishing`); process.exit(1); } console.log(`npm ${v} supports staged publishing`);' "$v"
+
+      - name: Download the tested tarball
+        uses: actions/download-artifact@v4
+        with:
+          name: grugops-tarball
+          path: tarball
+
+      # A named human approves the staged version with `npm stage approve` and two-factor
+      # authentication (D-03); see CONTRIBUTING.md, "Releasing (maintainers)". Whether provenance
+      # survives staging is `UNKNOWN - verify` until the first staged version's npmjs.com page is
+      # read (D-06). On a rejection, or a failure after the tag was pushed, the fix ships as the next
+      # version and this tag stays as history (D-07).
+      - name: Stage the tested tarball (a named human approves)
+        env:
+          TAG: ${{ github.ref_name }}
+        shell: bash
+        run: |
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]]; then
+            echo "refusing to stage: '$TAG' is not a release tag (vX.Y.Z or vX.Y.Z-rc.N)"
+            exit 1
+          fi
+          if [[ "$TAG" == *-rc.* ]]; then DIST=next; else DIST=latest; fi
+          shopt -s nullglob
+          files=(tarball/grugops-*.tgz)
+          if [ "${#files[@]}" -ne 1 ]; then
+            echo "expected one tarball under tarball/, found ${#files[@]}"
+            exit 1
+          fi
+          if [ "${files[0]}" != "tarball/grugops-${TAG#v}.tgz" ]; then
+            echo "the tested tarball ${files[0]} does not carry the tag's version ${TAG#v}"
+            exit 1
+          fi
+          echo "staging ${files[0]} under dist-tag $DIST"
+          npm stage publish "./${files[0]}" --tag "$DIST"

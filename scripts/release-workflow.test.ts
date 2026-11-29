@@ -18,7 +18,7 @@
 //
 // Clear professional voice: this is a release gate.
 
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -294,5 +294,101 @@ describe(".github/workflows/release.yml: the trigger and the gates job (plan 46-
     const scripts = runScriptLines(RELEASE);
     expect(scripts.length, "the workflow has run scripts to check").toBeGreaterThan(1);
     expect(scripts.filter((line) => line.includes("${{"))).toEqual([]);
+  });
+});
+
+describe(".github/workflows/release.yml: the packed-install gate and the staged publish (plan 46-07)", () => {
+  it("has exactly the three planned jobs, chained gates -> packed-install -> publish", () => {
+    expect(jobNames(RELEASE)).toEqual(["gates", "packed-install", "publish"]);
+    expect(jobBlock(RELEASE, "packed-install")).toContain("    needs: gates");
+    expect(jobBlock(RELEASE, "packed-install")).toContain("    uses: ./.github/workflows/packed-install.yml");
+    expect(jobBlock(RELEASE, "publish")).toContain("    needs: packed-install");
+  });
+
+  it("grants id-token: write exactly once, inside the publish job", () => {
+    expect(RELEASE.split("\n").filter((line) => line.includes("id-token"))).toEqual(["      id-token: write"]);
+    const publish = jobBlock(RELEASE, "publish");
+    expect(publish).toContain("    permissions:");
+    expect(publish).toContain("      contents: read");
+    expect(publish).toContain("      id-token: write");
+  });
+
+  it("the publish job runs Node 24 against the npm registry and refuses an npm older than 11.15.0", () => {
+    const publish = jobBlock(RELEASE, "publish");
+    expect(publish).toContain("    runs-on: ubuntu-latest");
+    expect(publish).toContain("          node-version: 24");
+    expect(publish).toContain("          registry-url: https://registry.npmjs.org");
+    const text = publish.join("\n");
+    expect(text).toContain('v="$(npm --version)"');
+    expect(text).toContain("(a > 11 || (a === 11 && b >= 15))");
+    expect(text).toContain("process.exit(1)");
+    const check = publish.findIndex((line) => line.includes("(a === 11 && b >= 15)"));
+    const stage = publish.findIndex((line) => line.includes("npm stage publish"));
+    expect(check, "the npm floor check runs").toBeGreaterThan(0);
+    expect(stage, "the npm floor check runs before the stage").toBeGreaterThan(check);
+  });
+
+  it("stages, never publishes directly: one npm stage publish and no npm publish text anywhere", () => {
+    expect(RELEASE.split("\n").filter((line) => line.includes("npm stage publish"))).toEqual([
+      '          npm stage publish "./${files[0]}" --tag "$DIST"',
+    ]);
+    expect(RELEASE).not.toMatch(/npm\s+publish/);
+  });
+
+  it("re-validates the tag with an anchored regex and picks next for -rc. tags and latest otherwise", () => {
+    const script = jobBlock(RELEASE, "publish").map((line) => line.trim());
+    const validate = script.indexOf('if [[ ! "$TAG" =~ ^v[0-9]+\\.[0-9]+\\.[0-9]+(-rc\\.[0-9]+)?$ ]]; then');
+    const dist = script.indexOf('if [[ "$TAG" == *-rc.* ]]; then DIST=next; else DIST=latest; fi');
+    const stage = script.findIndex((line) => line.startsWith("npm stage publish"));
+    expect(validate, "the anchored tag check is present").toBeGreaterThan(0);
+    expect(script[validate + 2], "a tag that fails the check stops the step").toBe("exit 1");
+    expect(dist, "the dist-tag follows the check").toBeGreaterThan(validate);
+    expect(stage, "the stage follows the dist-tag choice").toBeGreaterThan(dist);
+    const stepStart = script.lastIndexOf("- name: Stage the tested tarball (a named human approves)", validate);
+    expect(script.slice(stepStart, validate), "the tag reaches the stage step through env").toContain("TAG: ${{ github.ref_name }}");
+  });
+
+  it("stages the downloaded grugops-tarball artifact the packed-install jobs tested, by path", () => {
+    const publish = jobBlock(RELEASE, "publish");
+    expect(publish).toContain("        uses: actions/download-artifact@v4");
+    expect(publish).toContain("          name: grugops-tarball");
+    expect(publish).toContain("          path: tarball");
+    const script = publish.map((line) => line.trim());
+    const download = script.indexOf("uses: actions/download-artifact@v4");
+    const glob = script.indexOf("files=(tarball/grugops-*.tgz)");
+    const one = script.indexOf('if [ "${#files[@]}" -ne 1 ]; then');
+    const version = script.indexOf('if [ "${files[0]}" != "tarball/grugops-${TAG#v}.tgz" ]; then');
+    const stage = script.indexOf('npm stage publish "./${files[0]}" --tag "$DIST"');
+    expect(download, "the artifact is downloaded").toBeGreaterThan(0);
+    expect(glob, "the stage step reads the downloaded folder").toBeGreaterThan(download);
+    expect(one, "exactly one tarball is required").toBeGreaterThan(glob);
+    expect(version, "the tarball must carry the tag's version").toBeGreaterThan(one);
+    expect(stage, "the stage command names the tested file").toBeGreaterThan(version);
+    expect(publish.filter((line) => /\bnpm pack\b/.test(line)), "the publish job never repacks").toEqual([]);
+  });
+
+  it("no setup-node step in release.yml sets a dependency cache", () => {
+    expect(RELEASE.split("\n").filter((line) => line.includes("uses: actions/setup-node@")).length).toBe(2);
+    expect(RELEASE.split("\n").filter((line) => /^\s*cache(-dependency-path)?:/.test(line))).toEqual([]);
+  });
+
+  it("uses only first-party actions/* steps on the v4 major, plus the local reusable workflow", () => {
+    const uses = RELEASE.split("\n").filter((line) => /^\s*(- )?uses:/.test(line)).map((line) => line.trim());
+    expect(uses.filter((line) => !/^(- )?uses: actions\/[a-z-]+@v4$/.test(line))).toEqual(["uses: ./.github/workflows/packed-install.yml"]);
+  });
+});
+
+describe("no file in .github/workflows/ names an npm token (plan 46-07, D-05)", () => {
+  it("every workflow file is free of NPM_TOKEN and NODE_AUTH_TOKEN, comments included", () => {
+    const dir = join(ROOT, ".github", "workflows");
+    const files = readdirSync(dir).filter((name) => statSync(join(dir, name)).isFile());
+    expect(files, "the folder holds at least ci.yml, packed-install.yml and release.yml").toEqual(
+      expect.arrayContaining(["ci.yml", "packed-install.yml", "release.yml"]),
+    );
+    for (const name of files) {
+      const text = readFileSync(join(dir, name), "utf8");
+      expect(text.includes("NPM_TOKEN"), `${name} names NPM_TOKEN`).toBe(false);
+      expect(text.includes("NODE_AUTH_TOKEN"), `${name} names NODE_AUTH_TOKEN`).toBe(false);
+    }
   });
 });
