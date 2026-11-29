@@ -200,10 +200,49 @@ does not block a release. Do not claim provenance in any document before it has 
   entry. Its `url` is `https://registry.npmjs.org/-/npm/v1/attestations/grugops@3.1.0-rc.1`, and
   its `provenance.predicateType` is `https://slsa.dev/provenance/v1`. What the npmjs.com page
   shows about provenance was not reported, `UNKNOWN - verify`.
-- Package lockdown (require two-factor authentication, disallow tokens): not confirmed,
-  `UNKNOWN - verify`. `gh secret list` printed nothing, so the repository holds no npm token.
+- Package lockdown (require two-factor authentication, disallow tokens): not confirmed at release
+  time, `UNKNOWN - verify`. On 2026-11-29 the maintainer saw the weaker option "Require two-factor
+  authentication or a granular access token with bypass 2fa enabled" selected (UAT test 1). Later
+  on 2026-11-29 Olger confirmed the change in a reply ending with his typed name: "Task 1
+  followups: 1. currently active setting is "Require two-factor authentication and disallow bypass
+  2fa tokens (recommended)" ; 2. done i think ; lockdown set; environment and ruleset created,
+  Olger". The label he quoted is npm's label as he saw it on 2026-11-29. It differs from the words
+  "Require two-factor authentication and disallow tokens" used in "After the first approval".
+  Whether this option refuses every token or only granular tokens that bypass two-factor
+  authentication, and whether npm's statement that the setting affects only token authentication
+  covers this label, is `UNKNOWN - verify`. An agent cannot read this setting. `gh secret list`
+  printed nothing at release time and again on 2026-11-29 after the change, so the repository
+  holds no npm token.
 - The README command, run against the registry from a subfolder of a new git repository with a
   scratch home and an empty npm cache: `npx grugops@3.1.0-rc.1 --claude --yes`,
   `npx grugops@3.1.0-rc.1 --check` and `npx grugops@3.1.0-rc.1 uninstall --claude` each exited 0,
   and the install landed at the repository's top level.
 - The plugin pin `/plugin marketplace add abitwise/grugops#v3.1.0-rc.1`: not run live.
+
+#### Repository and registry settings, 2026-11-29
+
+The reply quoted in the 3.1.0-rc.1 entry says "environment and ruleset created" and "done i
+think". The GitHub settings below are stated as the read-only `gh api` calls returned them at
+2026-11-29T22:16Z, from the account `abitwise`, which has admin permission on the repository.
+
+- Package lockdown: Olger confirmed, in the reply ending with his typed name, that the active
+  publishing-access setting is "Require two-factor authentication and disallow bypass 2fa tokens
+  (recommended)", npm's label as he saw it. Its exact effect on token authentication is
+  `UNKNOWN - verify`. An agent cannot read this setting.
+- Environment `npm-release` (step 1 of "Protecting the publish job"): it exists.
+  `gh api repos/abitwise/grugops/environments/npm-release` shows it created at
+  2026-11-29T22:12:02Z, with one protection rule of type `branch_policy`, no required reviewers,
+  `can_admins_bypass: true`, and `deployment_branch_policy`
+  `{"protected_branches": false, "custom_branch_policies": true}`.
+  `gh api repos/abitwise/grugops/environments/npm-release/deployment-branch-policies` lists one
+  rule, name `v*`, type `branch`. Step 1 asks for a rule of ref type Tag, so the environment
+  admits branches named `v*` and has no rule for `v*` tags. Open for the maintainer: change the
+  rule to ref type Tag before the next release tag. How a tag-started `publish` job fares against
+  the current rule is not tested, `UNKNOWN - verify`.
+- Tag ruleset for `v*` (step 2): not created. `gh api repos/abitwise/grugops/rulesets` printed
+  `[]`, and so did the same call with `includes_parents=true` and with `targets=tag`. Open for the
+  maintainer.
+- The trusted publisher's environment requirement (step 4): not set; it is step 4 of "Protecting
+  the publish job", done immediately before the next release tag. The maintainer did not report
+  doing it, and an agent cannot read it.
+- `gh secret list` printed nothing, so the repository holds no npm token.
