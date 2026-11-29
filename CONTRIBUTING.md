@@ -92,9 +92,42 @@ old tag stays as history. Never move, delete and re-push a release tag.
 ### Record what the registry shows
 
 After each approval, record the output of `npm view grugops dist-tags --json`, and what the
-npmjs.com page for the new version shows about provenance. Whether provenance survives staged
-publishing is `UNKNOWN - verify` until it is observed. Missing provenance is a known gap and does
-not block a release. Do not claim provenance in any document before it has been seen.
+npmjs.com page for the new version shows about provenance. Missing provenance is a known gap and
+does not block a release. Do not claim provenance in any document before it has been seen.
+
+### Release record
+
+#### 3.1.0-rc.1, 2026-11-29
+
+- Commit `a9de9a47f1cc549653e8ee9807d1e23078415164`, tag `v3.1.0-rc.1`. Olger pushed `main`. The
+  GitHub account `abitwise`, the same account that pushed `main`, pushed the tag.
+- CI run on that commit: https://github.com/abitwise/grugops/actions/runs/46271687399. The jobs
+  `test (ubuntu-latest)`, `packed-install / pack`, `packed-install / install (ubuntu-latest)`,
+  `packed-install / install (windows-latest)`, `packed-install / windows-npx-cmd` and
+  `packed-install / node-floor` concluded `success`. The `test (windows-latest)` job was still
+  running its Vitest step when the release was approved.
+- Release run: https://github.com/abitwise/grugops/actions/runs/46276277925. The jobs `gates`,
+  the five `packed-install` jobs and `publish` concluded `success`, and `publish` staged the
+  version.
+- Staged version: `npm stage list grugops` showed stage id `e0bf847b-3f39-4222-b975-6949ac6eb51d`,
+  version `3.1.0-rc.1`, tag `next`, staged by "GitHub Actions (trusted automation)", shasum
+  `dd3f5707c05557b60a96b08a5eca70c51f500569`. Olger approved it with `npm stage approve` and
+  two-factor authentication. The registry's `dist.shasum` for `3.1.0-rc.1` is the same value.
+- `npm view grugops dist-tags --json` printed `{"latest": "3.1.0-rc.0", "next": "3.1.0-rc.1"}`.
+  `latest` has pointed at `3.1.0-rc.0` since the hand publish on 2026-11-28, and nobody has moved
+  it. Moving it is a human decision.
+- `npm view grugops versions --json` printed `["0.0.0-stage", "3.1.0-rc.0", "3.1.0-rc.1"]`.
+- Provenance: the `dist` block of `npm view grugops@3.1.0-rc.1 --json` has an `attestations`
+  entry. Its `url` is `https://registry.npmjs.org/-/npm/v1/attestations/grugops@3.1.0-rc.1`, and
+  its `provenance.predicateType` is `https://slsa.dev/provenance/v1`. What the npmjs.com page
+  shows about provenance was not reported, `UNKNOWN - verify`.
+- Package lockdown (require two-factor authentication, disallow tokens): not confirmed,
+  `UNKNOWN - verify`. `gh secret list` printed nothing, so the repository holds no npm token.
+- The README command, run against the registry from a subfolder of a new git repository with a
+  scratch home and an empty npm cache: `npx grugops@3.1.0-rc.1 --claude --yes`,
+  `npx grugops@3.1.0-rc.1 --check` and `npx grugops@3.1.0-rc.1 uninstall --claude` each exited 0,
+  and the install landed at the repository's top level.
+- The plugin pin `/plugin marketplace add abitwise/grugops#v3.1.0-rc.1`: not run live.
 
 ### Optional hardening
 
