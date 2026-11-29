@@ -86,3 +86,84 @@ jobs:
 
       - name: Packed install round trip
         run: node scripts/packed-install-check.js --tarball tarball --checkout .
+
+  # ── The README's Windows form under Windows PowerShell 5.1 (INST-10, D-17; 46-RESEARCH A4) ──────
+  # Node 24 also ships `npx.ps1`, which a Windows client's default execution policy (Restricted)
+  # blocks under Windows PowerShell 5.1, so the README shows `npx.cmd`. This job sets the process
+  # policy to Restricted, as a client has it, and runs that exact form: install, `--check`, then
+  # uninstall, each stopped on a non-zero `$LASTEXITCODE`. A `.cmd` file is not a PowerShell
+  # script, so the policy must not block it. The job asserts nothing about plain `npx`: whether a
+  # client blocks it stays `UNKNOWN - verify` (see the carve-out at the top of this file).
+  windows-npx-cmd:
+    name: windows-npx-cmd
+    needs: pack
+    runs-on: windows-latest
+    steps:
+      - name: Download the tarball
+        uses: actions/download-artifact@v4
+        with:
+          name: grugops-tarball
+          path: tarball
+
+      - name: Setup Node 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: npx.cmd install, check and uninstall (Windows PowerShell 5.1, Restricted policy)
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Continue'
+          Set-ExecutionPolicy -Scope Process -ExecutionPolicy Restricted -Force
+          Write-Output "PowerShell $($PSVersionTable.PSVersion); effective execution policy: $(Get-ExecutionPolicy)"
+          $found = @(Get-ChildItem -Path tarball -Filter 'grugops-*.tgz')
+          if ($found.Count -ne 1) { Write-Output "expected one tarball under tarball, found $($found.Count)"; exit 1 }
+          $tgz = $found[0].FullName
+          $repo = Join-Path $env:RUNNER_TEMP 'grugops-target'
+          New-Item -ItemType Directory -Force -Path $repo | Out-Null
+          git init -q $repo
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:GRUGOPS_HOME = Join-Path $env:RUNNER_TEMP 'grugops-home'
+          npx.cmd --yes --package=$tgz grugops --target $repo --claude --yes
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npx.cmd --yes --package=$tgz grugops --check --target $repo
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npx.cmd --yes --package=$tgz grugops uninstall --target $repo --claude
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+  # ── The Node floor on real Node 20 (INST-03; 46-RESEARCH Pitfall 1) ────────────────────────────
+  # Each of the three entries imports install/node-floor.js first, so on Node 20 it must print the
+  # one refusal sentence and exit 1 before any other module body runs. Each entry runs from the
+  # checkout; the step records every exit code and fails unless all three refused correctly.
+  node-floor:
+    name: node-floor
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Every entry refuses Node 20 with the floor sentence
+        shell: bash
+        run: |
+          expected='grugops needs Node.js 22 or later; this is Node.js 20'
+          node --version
+          failed=0
+          for entry in install/install.js install/uninstall.js install/grugops.js; do
+            out="$(node "$entry" --check 2>&1)" && code=0 || code=$?
+            printf '%s exited %s:\n%s\n' "$entry" "$code" "$out"
+            if [ "$code" -ne 1 ]; then
+              echo "FAIL $entry: exit $code, expected 1"
+              failed=1
+            elif ! printf '%s\n' "$out" | grep -Fq "$expected"; then
+              echo "FAIL $entry: the output does not contain the floor sentence"
+              failed=1
+            else
+              echo "PASS $entry"
+            fi
+          done
+          exit "$failed"

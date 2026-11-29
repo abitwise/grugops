@@ -184,6 +184,47 @@ describe(".github/workflows/packed-install.yml", () => {
     expect(scripts.filter((line) => line.includes("${{"))).toEqual([]);
   });
 
+  it("runs the README's npx.cmd form under Windows PowerShell 5.1 with a Restricted process policy", () => {
+    const job = jobBlock(PACKED, "windows-npx-cmd");
+    expect(job).toContain("    needs: pack");
+    expect(job).toContain("    runs-on: windows-latest");
+    expect(job).toContain("          node-version: 24");
+    expect(job).toContain("        shell: powershell");
+    const script = job.map((line) => line.trim());
+    expect(script).toContain("$ErrorActionPreference = 'Continue'");
+    const policyAt = script.indexOf("Set-ExecutionPolicy -Scope Process -ExecutionPolicy Restricted -Force");
+    expect(policyAt, "the process policy is set to Restricted").toBeGreaterThanOrEqual(0);
+    const calls = script.map((line, i) => [line, i] as const).filter(([line]) => line.startsWith("npx.cmd --yes --package="));
+    expect(calls.map(([line]) => line)).toEqual([
+      "npx.cmd --yes --package=$tgz grugops --target $repo --claude --yes",
+      "npx.cmd --yes --package=$tgz grugops --check --target $repo",
+      "npx.cmd --yes --package=$tgz grugops uninstall --target $repo --claude",
+    ]);
+    for (const [line, i] of calls) {
+      expect(i, `${line} runs after the policy is set`).toBeGreaterThan(policyAt);
+      expect(script[i + 1], `${line} is followed by its exit-code check`).toBe("if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }");
+    }
+    expect(script.filter((line) => /^npx(\.ps1)?\s/.test(line)), "plain npx is never run: A4 stays UNKNOWN - verify").toEqual([]);
+  });
+
+  it("proves the Node floor on Node 20 for all three entries", () => {
+    const job = jobBlock(PACKED, "node-floor");
+    expect(job).toContain("    runs-on: ubuntu-latest");
+    expect(job).toContain("          node-version: 20");
+    expect(PACKED.split("\n").filter((line) => line.trim() === "node-version: 20")).toHaveLength(1);
+    const text = job.join("\n");
+    for (const entry of ["install/install.js", "install/uninstall.js", "install/grugops.js"]) {
+      expect(text, `node-floor runs ${entry}`).toContain(entry);
+    }
+    expect(text).toContain("expected='grugops needs Node.js 22 or later; this is Node.js 20'");
+    expect(text).toContain('if [ "$code" -ne 1 ]; then');
+    expect(text).toContain('exit "$failed"');
+  });
+
+  it("has exactly the four planned jobs", () => {
+    expect(jobNames(PACKED)).toEqual(["pack", "install", "windows-npx-cmd", "node-floor"]);
+  });
+
   it("uses only first-party actions/* steps on the v4 major", () => {
     const uses = PACKED.split("\n").filter((line) => /^\s*(- )?uses:/.test(line));
     expect(uses.length).toBeGreaterThan(0);
