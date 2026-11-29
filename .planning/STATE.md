@@ -2685,10 +2685,9 @@ Recent decisions affecting current work:
 
 ### Pending Todos
 
-[From .planning/todos/pending/ — ideas captured during sessions]
-
-- `wr10-bootstrap-unknown-stack-item.md` — give the bootstrap `UNKNOWN - verify` stack item an owner after the floor stop lifts (WR-10, WR-04; Phase 45)
-- `windows-graft-check-45-06.md` — run the 45-06 graft protection on Windows git when Windows support is added (45-UAT test 5)
+- [2026-11-29] [general] Bound agent probes and clean up after a second OOM kill — [todo file](.planning/todos/pending/2026-11-29-bound-agent-probes-after-second-oom-kill.md) — Needs Suggested approach (TBD in planning):.
+- [2026-11-27] [scripts/upstream-git.ts] Run the 45-06 graft-protection check on Windows git when Windows support is added — [todo file](.planning/todos/pending/windows-graft-check-45-06.md)
+- [2026-11-27] [agent-factory/workflows/00-bootstrap-greenfield.md, agent-factory/workflows/20-upstream-sources.md] Give the bootstrap UNKNOWN - verify stack item … — [todo file](.planning/todos/pending/wr10-bootstrap-unknown-stack-item.md)
 
 ### Blockers/Concerns
 
