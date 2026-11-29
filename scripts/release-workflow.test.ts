@@ -419,6 +419,20 @@ describe(".github/workflows/release.yml: the ci-passed job reads CI's result on 
   });
 });
 
+describe(".github/workflows/release.yml: the publish job runs in the protected environment npm-release (plan 46-13, WR-04)", () => {
+  it("the publish job declares environment: npm-release at job level", () => {
+    expect(jobBlock(RELEASE, "publish")).toContain("    environment: npm-release");
+  });
+
+  it("release.yml declares exactly one environment, inside the publish job", () => {
+    const lines = RELEASE.split("\n").filter((line) => /^\s*environment:/.test(line));
+    expect(lines).toEqual(["    environment: npm-release"]);
+    for (const name of jobNames(RELEASE).filter((n) => n !== "publish")) {
+      expect(jobBlock(RELEASE, name).filter((line) => /^\s*environment:/.test(line)), `${name} declares an environment`).toEqual([]);
+    }
+  });
+});
+
 describe("no file in .github/workflows/ names an npm token (plan 46-07, D-05)", () => {
   it("every workflow file is free of NPM_TOKEN and NODE_AUTH_TOKEN, comments included", () => {
     const dir = join(ROOT, ".github", "workflows");
