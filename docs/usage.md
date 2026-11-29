@@ -31,6 +31,10 @@ Why `--agent`: the Orchestrator is the main thread, and Claude Code enforces the
 <!-- claim: C-28-074 -->
 `claude --agent grugops-orchestrator` needs an install that chose Claude Code (`--claude`, or Claude Code ticked in the checkbox list), because that install writes `.claude/agents/grugops-orchestrator.md`. The Claude Code plugin form ships no agents, so it gives the commands only. To start every session in a project this way, you can set `"agent": "grugops-orchestrator"` in your own `.claude/settings.json`. The installer never writes that key, and whether it enforces the same list is `UNKNOWN - verify` (`install/README.md` §6).
 
+## Upgrade a repository installed before 3.0
+
+A repository installed before 3.0 keeps its planning state in the old layout, and a plain install refuses it. Run `install --migrate` first, with the README's pinned command and `--migrate`: `npx grugops@<version> --migrate`, where `<version>` is the version in the README Quickstart. Add `--dry-run` to preview it; what moves and how to roll it back are on [the pre-v3 state layout page](https://github.com/abitwise/grugops/blob/main/docs/pre-v3-state-layout.md).
+
 ## Usage across the supported host tools
 
 <!-- claim: C-28-027 -->

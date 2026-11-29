@@ -88,6 +88,10 @@ The workflows and role files tell agents to stop at a pull request and to leave 
   the role pulls the shared verified context and publishes typed notes back into it
   (Workflow 16), so the next role inherits exactly what it needs — never a relay from the role before it.
 
+## Upgrading a repository installed before 3.0
+
+A repository installed before 3.0 keeps its planning state in the old layout, so a plain install refuses it until `install --migrate` moves that state: run `npx grugops@<version> --migrate`, where `<version>` is the version in the README Quickstart, and add `--dry-run` to preview it. What moves and how to roll it back are on [the pre-v3 state layout page](https://github.com/abitwise/grugops/blob/main/docs/pre-v3-state-layout.md).
+
 ## Open gaps
 
 <!-- claim: C-28-055 -->
