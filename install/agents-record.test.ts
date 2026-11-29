@@ -4865,6 +4865,9 @@ const REMOVAL_EXEMPT: readonly ExemptRow[] = [
   // The code review fix of phase 38 (2026-10-28): the note after a completed migrate whose staging directory was left
   // says to remove that directory by hand before the next install; it never names the marker.
   ["install.ts", "runStateMigrate", "remove it by hand before the next install", 1, "the staging directory a completed --migrate could not take away, inside the memory-bank root"],
+  // Plan 46-12 (2026-11-29, review WR-02): uninstall's counted verify for an install an earlier version wrote into a
+  // folder inside its walk-up target, which holds no marker; its remedy is the printed uninstall command for that folder.
+  ["uninstall.ts", "<module>", "remove that install, run `${removeThere}`", 1, "the install in a folder inside the walk-up target, by its printed uninstall command (agentCommand)"],
 ];
 const removalKey = (module: string, fn: string, clause: string): string => `${module} :: ${fn} :: ${clause}`;
 
@@ -4926,14 +4929,16 @@ describe("D-37: the widened removal-matcher census, by search over every printed
     // runnable it recorded (the `would-remove` label), tells the user to remove one by hand when its removal did not take,
     // and to delete an edited or unrecorded one by hand if unused; install never deletes an unrecorded one (measured: the
     // census printed these five clauses).
-    expect(hits.length, "the hit count moved").toBe(150);
-    expect(REMOVAL_EXEMPT.length, "the exempt table size moved").toBe(103);
+    // 150 -> 151, table 103 -> 104, uninstall.ts 82 -> 83 (plan 46-12, 2026-11-29, review WR-02): uninstall's verify for
+    // an install in a folder inside its walk-up target names the command that removes that install (measured).
+    expect(hits.length, "the hit count moved").toBe(151);
+    expect(REMOVAL_EXEMPT.length, "the exempt table size moved").toBe(104);
     expect(countBy(hits, (h) => h.module), "per-module hits").toEqual({
       "checkpoint-ask-rules.ts": 1,
       "install-marker.ts": 2,
       "install.ts": 63,
       "state-migrate.ts": 2,
-      "uninstall.ts": 82,
+      "uninstall.ts": 83,
     });
   });
 });
@@ -5832,12 +5837,14 @@ const RERUN_FRAGMENT_COUNT = 0;
 //                 2 scriptCommand calls (plan 34.1-28 task 2, D-33: the update INCOMPLETE banner's
 //                 `--update` command and the --update success hint's `--check --target <repo>` command; --update takes
 //                 no target and no agent flag, so its commands are the invocation words and a mode);
-//   uninstall.ts  5 agentCommand calls (rerunCommand 1, finishCommand 3: FULL, UNFINISHED and NAMED, and, from plan
-//                 34.1-25, reinstallCommand 1: the install step of the unusable-marker remedy, WR-20), 0 scriptCommand.
+//   uninstall.ts  6 agentCommand calls (rerunCommand 1, finishCommand 3: FULL, UNFINISHED and NAMED, and, from plan
+//                 34.1-25, reinstallCommand 1: the install step of the unusable-marker remedy, WR-20; plan 46-12, review
+//                 WR-02: the uninstall command for an install in a folder inside the walk-up target, 1 -> 6),
+//                 0 scriptCommand.
 // A later plan that adds a call re-pins its count here with the reason.
 const CONTEXT_CALLS: Readonly<Record<string, { readonly agentCommand: number; readonly scriptCommand: number }>> = {
   "install/install.ts": { agentCommand: 17, scriptCommand: 2 },
-  "install/uninstall.ts": { agentCommand: 5, scriptCommand: 0 },
+  "install/uninstall.ts": { agentCommand: 6, scriptCommand: 0 },
 };
 /** The builder module, whose own scriptCommand call passes agentCommand's context parameter. */
 const BUILDER_MODULE = "install/host-tools.ts";

@@ -134,7 +134,7 @@ import { readJsonText, keyCount, memberNamed, valueOf, documentValue, removeItem
 // and kindAt names what is at a path. isOwnLink is
 // the one "this link is the link install makes" predicate, shared with install.ts, and gone is the
 // one "nothing is there any more" check a removal is reported by (red-team of plan 33.1-27).
-import { readUserFile, readForWrite, wayTo, kindAt, isOwnLink, gone, canonicalPathSpelling, findRepoTop, realPathThroughExisting } from "./user-file.js";
+import { readUserFile, readForWrite, wayTo, kindAt, isOwnLink, gone, canonicalPathSpelling, findRepoTop, markerFoldersBelowTop, realPathThroughExisting } from "./user-file.js";
 // Phase 34.1, D-05: the one registry of agents (pure data). agentFlag and hostForFlag are the one spelling of a
 // per-agent flag, shared with install.ts; entryOwners is the one answer to "which agents own this ledger entry";
 // hostFootprint (each row's kind footprint, then its launch agent) gives the report pass its directory candidates
@@ -273,9 +273,15 @@ const abspath = (p) => (isAbsolute(p) ? p : `${process.cwd()}/${p}`);
 // TARGET_FROM_ENV (plan 46-11, review WR-01): whether TARGET is the TARGET environment variable (no --target), so the
 // existing-folder refusal and the npx note below can say where the value came from; install.ts holds the twin. The
 // variable is read once, here, so the environment-read census (agents-record.test.ts ENV_READ_TABLE) still counts one.
+// WALK_UP_TOP (plan 46-12, review WR-02): the git top level found from the current folder when neither --target nor
+// TARGET named the target, else null; TARGET_FROM_WALK_UP says the target is that top level, so the check for an install
+// an earlier version wrote into a folder between the current folder and the top level (after COMMAND_CONTEXT below)
+// runs only for a target the user did not name.
 const ENV_TARGET = process.env.TARGET;
 const TARGET_FROM_ENV = !ARG_TARGET && Boolean(ENV_TARGET);
-const TARGET = abspath(ARG_TARGET || ENV_TARGET || (findRepoTop(process.cwd()) ?? process.cwd()));
+const WALK_UP_TOP = ARG_TARGET || ENV_TARGET ? null : findRepoTop(process.cwd());
+const TARGET_FROM_WALK_UP = WALK_UP_TOP !== null;
+const TARGET = abspath(ARG_TARGET || ENV_TARGET || (WALK_UP_TOP ?? process.cwd()));
 const CLAUDE_OPEN = "<!-- GSD:grugops-start-here -->";
 const CLAUDE_CLOSE = "<!-- GSD:grugops-start-here-end -->";
 const COPILOT_REL = ".github/copilot-instructions.md";
@@ -2427,6 +2433,26 @@ const COMMAND_CONTEXT = commandContextFromRecord(MARKER_READ, {
     src: canonicalPathSpelling(GRUGOPS_SRC),
     npxVersion: NPX_VERSION,
 });
+// --- an install in a folder between the current folder and the target (phase 46, plan 46-12, review WR-02, gap G-46-6):
+// before phase 46 a run with no target installed into the current folder, so an install an earlier version wrote may sit
+// in `repo/sub` while this run, from `repo/sub` with no --target and no TARGET, acts on the git top level `repo` (D-13).
+// Such a run used to print `== uninstall complete ==` and exit 0 having removed nothing. When the target came from the
+// walk-up, every folder from the current folder up to, not including, the top level that holds an install marker
+// (user-file.ts markerFoldersBelowTop, an lstat probe that reads nothing) is named with the command that removes that
+// install (agentCommand with this run's agents, as rerunCommand):
+//   - the target holds no marker: a counted verify per folder, so the run ends with the INCOMPLETE banner and exit 3;
+//     the install in that folder is not touched.
+// D-13 stays: the default target is still the top level (the maintainer chose to warn). A target named with --target or
+// TARGET is the user's choice and is not checked. Before any removal. ---
+if (TARGET_FROM_WALK_UP) {
+    for (const folder of markerFoldersBelowTop(process.cwd(), MARKER_REL)) {
+        const removeThere = agentCommand("uninstall.js", folder, HOST_TOOLS.filter((h) => REMOVE.has(h.id)), COMMAND_CONTEXT);
+        if (MARKER_READ.state === "absent") {
+            verify(`${folder}/${MARKER_REL} records a grugops install in a folder inside the target ${TARGET}, and the target holds ` +
+                `no install marker, so this run did not touch that install. To remove that install, run \`${removeThere}\`.`);
+        }
+    }
+}
 const MARKER = MARKER_READ.state === "unbound" ? { state: "unreadable", marker: null, why: MARKER_READ.why, jsonObject: true } : MARKER_READ;
 const LEDGER = readLedger(MARKER.state === "ok" ? MARKER.marker : null);
 if (MARKER_READ.state === "unbound") {

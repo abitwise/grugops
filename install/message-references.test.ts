@@ -399,6 +399,7 @@ const COMMAND_TABLE: readonly Row[] = [
   ["uninstall.ts", "uninstall.js", "builder argument", "finishCommand (plan 34.1-14)"],
   ["uninstall.ts", "uninstall.js", "builder argument", "finishCommand (plan 34.1-14)"],
   ["uninstall.ts", "uninstall.js", "builder argument", "finishCommand's NAMED case, split from the UNFINISHED case (plan 34.1-21, D-31); its last case is rerunCommand"],
+  ["uninstall.ts", "uninstall.js", "builder argument", "the uninstall command for an install in a folder inside the walk-up target, on the counted verify when the target holds no marker (plan 46-12, review WR-02)"],
   ["uninstall.ts", "-- reversing what the install ledger records (only what install.js wrote) --", "section heading", "a section heading naming the binary, not a command"],
 ];
 const RERUN_TABLE: readonly RerunRow[] = [
@@ -546,7 +547,9 @@ describe("MSG-1 census over the product modules' string fragments (D-26)", () =>
     // argument" 30 -> 31), and each binary's npx-marker refusal is headed by its prefix (install.ts 45 -> 46,
     // uninstall.ts 8 -> 9, "message prefix" 8 -> 10). Its D-11 symlink refusal under npx is headed by the install.js:
     // prefix too (install.ts 46 -> 47, "message prefix" 10 -> 11).
-    expect(countBy(found, (f) => f.module)).toEqual({ "grugops.ts": 2, "host-tools.ts": 7, "install.ts": 47, "kit-source.ts": 1, "uninstall.ts": 9 });
+    // Plan 46-12 (2026-11-29, review WR-02): uninstall's command for an install in a folder inside its walk-up target, an
+    // agentCommand argument (uninstall.ts 9 -> 10, "builder argument" 31 -> 32).
+    expect(countBy(found, (f) => f.module)).toEqual({ "grugops.ts": 2, "host-tools.ts": 7, "install.ts": 47, "kit-source.ts": 1, "uninstall.ts": 10 });
     // THE CLASSES (plan 34.1-28, D-33, brief §4): a fragment that names a binary is a builder argument (or the builder's
     // own signature), sits in an expression that prints a built command, or is one of the non-command classes, each
     // held by its own rule below. Plan 34.1-28 split the former "names no agent flag" (12, of which the --update hint
@@ -560,7 +563,7 @@ describe("MSG-1 census over the product modules' string fragments (D-26)", () =>
     // which prints migrateCommand() in the same expression, 15 -> 16, and its cannot-be-asked refusal's install.js:
     // prefix, "message prefix" 7 -> 8.
     expect(countBy(COMMAND_TABLE, (r) => r[2])).toEqual({
-      "builder argument": 31,
+      "builder argument": 32,
       "builder in the same expression": 16,
       "file text": 1,
       "message prefix": 11,
@@ -577,7 +580,7 @@ describe("MSG-1 census over the product modules' string fragments (D-26)", () =>
   it("(c) a \"builder argument\" row's fragment is an argument of an agentCommand or scriptCommand call (or inside the builder)", () => {
     const rows = new Set(COMMAND_TABLE.filter((r) => r[2] === "builder argument").map((r) => `${r[0]} :: ${norm(r[1])}`));
     const found = all.filter((f) => COMMAND.test(f.text) && rows.has(`${f.module} :: ${norm(f.text)}`));
-    expect(found.length, "premise: the builder-argument rows are found (28 since plan 34.1-28's mode banners; 30 since plan 34.1-29's Recorded-as-chosen line; 31 since plan 46-05's npx form)").toBe(31);
+    expect(found.length, "premise: the builder-argument rows are found (28 since plan 34.1-28's mode banners; 30 since plan 34.1-29's Recorded-as-chosen line; 31 since plan 46-05's npx form; 32 since plan 46-12's subfolder-install verify)").toBe(32);
     const builder = new Set(BUILDERS);
     for (const f of found) {
       const call = nearestCall(f.node);

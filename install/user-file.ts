@@ -497,6 +497,40 @@ export function findRepoTop(start: string): string | null {
   }
 }
 
+/**
+ * markerFoldersBelowTop (phase 46, plan 46-12, review WR-02): the folders from `start` up to, not including, its git top
+ * level (findRepoTop) that hold an entry at `rel`, nearest first; [] when `start` is not inside a work tree or is the top
+ * level itself.
+ *
+ * What it is for: before phase 46 a run with no target installed into the current folder, so an install an earlier
+ * version wrote may sit in a subfolder of the repository. Since D-13 both binaries default to the git top level, so such
+ * an install was never looked at. The binaries ask this helper, with the install marker's relative path, to warn about
+ * it (install) or to refuse to report complete over it (uninstall). It does not change the default target: D-13 keeps
+ * the git top level, and the maintainer chose to warn.
+ *
+ * The walk compares folders in the spelling findRepoTop returned (both come from resolve(start) and dirname, so the
+ * user's spelling is kept). Each probe is an lstat: any entry type counts, a link is not followed, and any error counts
+ * as absent. It opens no file, so a FIFO or a socket at `rel` cannot block it, and it never reads a marker's content.
+ * `rel` is a parameter so install-marker.ts, which imports this module, is not imported back.
+ */
+export function markerFoldersBelowTop(start: string, rel: string): string[] {
+  const top = findRepoTop(start);
+  if (top === null) return [];
+  const found: string[] = [];
+  for (let dir = resolve(start); dir !== top; ) {
+    try {
+      lstatSync(join(dir, rel));
+      found.push(dir);
+    } catch {
+      // absent, or not reachable: not a marker folder
+    }
+    const up = dirname(dir);
+    if (up === dir) break;
+    dir = up;
+  }
+  return found;
+}
+
 // ── ONE DIRECTORY UNDER TWO SPELLINGS (plan 43.1-06, 2026-11-19, D739, red-team B1 of 33.1) ─────────────
 //
 // WHY A REAL-PATH STRING IS NOT ENOUGH. install.ts refuses a kit home that overlaps the target by comparing
