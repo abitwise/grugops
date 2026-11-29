@@ -116,7 +116,7 @@ import { HIDE_CURSOR, decodeKeys, initialPicker, pickerRows, render, restoreTerm
 // it walks the path with lstat and answers `create`, `ok` (a regular file, never a link) or
 // `blocked` (a link, a special file, or a non-directory on the way). directoryComponent is the same
 // rule for the directories mkdirp creates, and unreadState is the one wording of an unread state.
-import { readUserFile, readForWrite, wayTo, kindAt, isRecordedAbsolute, directoryComponent, unreadState, isOwnLink, gone, pathLimitProblem, writeAccessProblem, TREE_MAX_ENTRIES, USER_FILE_MAX_BYTES, realTargetPath, realPathThroughExisting, pathNodes, kitHomeOverlap, sameRecordedPath, treeRecord, canonicalPathSpelling, absoluteSpelling, findRepoTop, } from "./user-file.js";
+import { readUserFile, readForWrite, wayTo, kindAt, isRecordedAbsolute, directoryComponent, unreadState, isOwnLink, gone, pathLimitProblem, writeAccessProblem, TREE_MAX_ENTRIES, USER_FILE_MAX_BYTES, realTargetPath, realPathThroughExisting, pathNodes, kitHomeOverlap, sameRecordedPath, treeRecord, canonicalPathSpelling, absoluteSpelling, findRepoTop, markerFoldersBelowTop, } from "./user-file.js";
 // Phase 46 (plan 46-05, D-09, D-10): the npx-mode marker's name, its one validator and the source spelling an npx
 // install records. Imports nothing, so install/ still imports nothing from scripts/.
 import { NPX_VERSION_ENV, npxVersionProblem, npxSourceSpec } from "./npx-marker.js";
@@ -541,6 +541,25 @@ const COMMAND_CONTEXT = commandContextFromRecord(DOCTOR_MARKER_READ, {
     src: canonicalPathSpelling(GRUGOPS_SRC),
     npxVersion: NPX_VERSION,
 });
+// --- an install in a folder between the current folder and the target (phase 46, plan 46-12, review WR-02, gap G-46-6):
+// before phase 46 a run with no target installed into the current folder, so an install an earlier version wrote may sit
+// in `repo/sub` while this run, from `repo/sub` with no --target and no TARGET, uses the git top level `repo` (D-13).
+// Without a word, an install laid down a second copy at `repo`. When the target came from the walk-up
+// (TARGET_FROM_WALK_UP), every folder from the current folder up to, not including, the top level that holds an install
+// marker (user-file.ts markerFoldersBelowTop, an lstat probe that reads nothing) gets one stderr warning with the
+// commands that update or remove that install (agentCommand with no agent flag: an install with no agent flag into a
+// folder that holds a marker uses the agents that marker records, and an uninstall with none removes every agent). The
+// run goes on and its exit code does not change: D-13 keeps the top level as the target, and the maintainer chose to
+// warn. Install, --migrate, --check and --prune-old-kit print it, before their branches below; --update reads no target
+// and prints none. A target named with --target, TARGET or a typed answer is the user's choice and is not checked. ---
+if (!UPDATE && TARGET_FROM_WALK_UP) {
+    for (const folder of markerFoldersBelowTop(process.cwd(), MARKER_REL)) {
+        process.stderr.write(`warning: ${folder}/${MARKER_REL} records a grugops install in a folder inside the git top level ${TARGET}, which ` +
+            `this run uses as its target. To update that install instead, run ` +
+            `\`${agentCommand("install.js", folder, [], COMMAND_CONTEXT)}\`; to remove that install, run ` +
+            `\`${agentCommand("uninstall.js", folder, [], COMMAND_CONTEXT)}\`.\n`);
+    }
+}
 // DOCTOR_KIT_HOME and DOCTOR_KIT_ROOT (plan 34.1-50, D-38, review WR-24): the one kit home a `--check` run reads, and
 // its agent-factory in canonicalPathSpelling's one spelling. It is COMMAND_CONTEXT's, so the doctor's header (`home:`
 // and `kit:`), the kit-root cross-check's rule source, the stat checks of the kit, the kit VERSION read, the

@@ -4867,7 +4867,9 @@ const REMOVAL_EXEMPT: readonly ExemptRow[] = [
   ["install.ts", "runStateMigrate", "remove it by hand before the next install", 1, "the staging directory a completed --migrate could not take away, inside the memory-bank root"],
   // Plan 46-12 (2026-11-29, review WR-02): uninstall's counted verify for an install an earlier version wrote into a
   // folder inside its walk-up target, which holds no marker; its remedy is the printed uninstall command for that folder.
-  ["uninstall.ts", "<module>", "remove that install, run `${removeThere}`", 1, "the install in a folder inside the walk-up target, by its printed uninstall command (agentCommand)"],
+  ["uninstall.ts", "<module>", "remove that install, run `${removeThere}`", 2, "the install in a folder inside the walk-up target, by its printed uninstall command (agentCommand): the counted verify when the target holds no marker, and the stderr warning when it holds one"],
+  // Plan 46-12 (review WR-02): install's stderr warning for the same install names the command that removes it.
+  ["install.ts", "<module>", "remove that install, run `${agentCommand", 1, "the install in a folder inside the walk-up target, by its printed uninstall command (agentCommand)"],
 ];
 const removalKey = (module: string, fn: string, clause: string): string => `${module} :: ${fn} :: ${clause}`;
 
@@ -4929,16 +4931,17 @@ describe("D-37: the widened removal-matcher census, by search over every printed
     // runnable it recorded (the `would-remove` label), tells the user to remove one by hand when its removal did not take,
     // and to delete an edited or unrecorded one by hand if unused; install never deletes an unrecorded one (measured: the
     // census printed these five clauses).
-    // 150 -> 151, table 103 -> 104, uninstall.ts 82 -> 83 (plan 46-12, 2026-11-29, review WR-02): uninstall's verify for
-    // an install in a folder inside its walk-up target names the command that removes that install (measured).
-    expect(hits.length, "the hit count moved").toBe(151);
-    expect(REMOVAL_EXEMPT.length, "the exempt table size moved").toBe(104);
+    // 150 -> 153, table 103 -> 105, install.ts 63 -> 64, uninstall.ts 82 -> 84 (plan 46-12, 2026-11-29, review WR-02):
+    // uninstall's verify and stderr warning, and install's stderr warning, for an install in a folder inside the walk-up
+    // target each name the command that removes that install (measured).
+    expect(hits.length, "the hit count moved").toBe(153);
+    expect(REMOVAL_EXEMPT.length, "the exempt table size moved").toBe(105);
     expect(countBy(hits, (h) => h.module), "per-module hits").toEqual({
       "checkpoint-ask-rules.ts": 1,
       "install-marker.ts": 2,
-      "install.ts": 63,
+      "install.ts": 64,
       "state-migrate.ts": 2,
-      "uninstall.ts": 83,
+      "uninstall.ts": 84,
     });
   });
 });
@@ -5833,7 +5836,9 @@ const RERUN_FRAGMENT_COUNT = 0;
 //                 --migrate same-run command both migrate INCOMPLETE banners and the handoffs abort print, 1 -> 14;
 //                 plan 34.1-28 task 2: the prune INCOMPLETE banner's command, --prune-old-kit with no agent flag,
 //                 1 -> 15; plan 34.1-29, D-31, IN-23: the closing notes' "Recorded as chosen" line, which gives a
-//                 recorded agent with nothing installed its install command and its uninstall command, 2 -> 17),
+//                 recorded agent with nothing installed its install command and its uninstall command, 2 -> 17;
+//                 plan 46-12, review WR-02: the stderr warning for an install in a folder inside the walk-up target,
+//                 which gives that install's install command and its uninstall command, 2 -> 19),
 //                 2 scriptCommand calls (plan 34.1-28 task 2, D-33: the update INCOMPLETE banner's
 //                 `--update` command and the --update success hint's `--check --target <repo>` command; --update takes
 //                 no target and no agent flag, so its commands are the invocation words and a mode);
@@ -5843,7 +5848,7 @@ const RERUN_FRAGMENT_COUNT = 0;
 //                 0 scriptCommand.
 // A later plan that adds a call re-pins its count here with the reason.
 const CONTEXT_CALLS: Readonly<Record<string, { readonly agentCommand: number; readonly scriptCommand: number }>> = {
-  "install/install.ts": { agentCommand: 17, scriptCommand: 2 },
+  "install/install.ts": { agentCommand: 19, scriptCommand: 2 },
   "install/uninstall.ts": { agentCommand: 6, scriptCommand: 0 },
 };
 /** The builder module, whose own scriptCommand call passes agentCommand's context parameter. */

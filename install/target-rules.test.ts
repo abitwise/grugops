@@ -684,7 +684,7 @@ describe("WR-02: install warns about an install in a subfolder, and keeps the to
     expect(lines.length, run.stderr).toBe(1);
     expect(lines[0]).toContain(`npx grugops@${NPX_RUN_VERSION} --target `);
     expect(lines[0]).toContain(`npx grugops@${NPX_RUN_VERSION} uninstall --target `);
-    expect(lines[0]).not.toContain("/install.js");
+    expect(lines[0]).not.toMatch(/\/(un)?install\.js\b/);
   });
 });
 

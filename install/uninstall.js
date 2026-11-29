@@ -2441,7 +2441,9 @@ const COMMAND_CONTEXT = commandContextFromRecord(MARKER_READ, {
 // (user-file.ts markerFoldersBelowTop, an lstat probe that reads nothing) is named with the command that removes that
 // install (agentCommand with this run's agents, as rerunCommand):
 //   - the target holds no marker: a counted verify per folder, so the run ends with the INCOMPLETE banner and exit 3;
-//     the install in that folder is not touched.
+//     the install in that folder is not touched;
+//   - the target holds a marker: this run acts on it as before, and a stderr warning per folder names the other install
+//     and its uninstall command; nothing is counted and the exit code does not change.
 // D-13 stays: the default target is still the top level (the maintainer chose to warn). A target named with --target or
 // TARGET is the user's choice and is not checked. Before any removal. ---
 if (TARGET_FROM_WALK_UP) {
@@ -2450,6 +2452,10 @@ if (TARGET_FROM_WALK_UP) {
         if (MARKER_READ.state === "absent") {
             verify(`${folder}/${MARKER_REL} records a grugops install in a folder inside the target ${TARGET}, and the target holds ` +
                 `no install marker, so this run did not touch that install. To remove that install, run \`${removeThere}\`.`);
+        }
+        else {
+            process.stderr.write(`warning: ${folder}/${MARKER_REL} records another grugops install, in a folder inside the target ${TARGET}; ` +
+                `this run acts on the target and does not touch that install. To remove that install, run \`${removeThere}\`.\n`);
         }
     }
 }

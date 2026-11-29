@@ -387,6 +387,8 @@ const COMMAND_TABLE: readonly Row[] = [
   ["install.ts", "uninstall.js", "builder argument", "the left-installed note (D-26)"],
   ["install.ts", "install.js", "builder argument", "the closing notes' Recorded-as-chosen line, the install command of a recorded agent with nothing installed (plan 34.1-29, D-31, IN-23)"],
   ["install.ts", "uninstall.js", "builder argument", "the closing notes' Recorded-as-chosen line, the command that takes a recorded agent with nothing installed out of the record (plan 34.1-29, D-31, IN-23)"],
+  ["install.ts", "install.js", "builder argument", "the stderr warning for an install in a folder inside the walk-up target: the command that updates that install, with no agent flag (plan 46-12, review WR-02)"],
+  ["install.ts", "uninstall.js", "builder argument", "the stderr warning for an install in a folder inside the walk-up target: the command that removes that install, with no agent flag (plan 46-12, review WR-02)"],
   ["install.ts", "install.js", "builder argument", "the install INCOMPLETE banner's same-run command (D-26)"],
   ["kit-source.ts", "install/install.js", "path", "a path (SOURCE_MARKERS, the files that mark a kit checkout), not a command"],
   ["grugops.ts", "install/uninstall.js", "path", "the npm bin's child script, joined to its package root into the path it spawns (plan 46-04, D-08), not a command"],
@@ -548,8 +550,9 @@ describe("MSG-1 census over the product modules' string fragments (D-26)", () =>
     // uninstall.ts 8 -> 9, "message prefix" 8 -> 10). Its D-11 symlink refusal under npx is headed by the install.js:
     // prefix too (install.ts 46 -> 47, "message prefix" 10 -> 11).
     // Plan 46-12 (2026-11-29, review WR-02): uninstall's command for an install in a folder inside its walk-up target, an
-    // agentCommand argument (uninstall.ts 9 -> 10, "builder argument" 31 -> 32).
-    expect(countBy(found, (f) => f.module)).toEqual({ "grugops.ts": 2, "host-tools.ts": 7, "install.ts": 47, "kit-source.ts": 1, "uninstall.ts": 10 });
+    // agentCommand argument (uninstall.ts 9 -> 10), and install's stderr warning for it, whose update and remove commands
+    // are two agentCommand arguments (install.ts 47 -> 49); "builder argument" 31 -> 34.
+    expect(countBy(found, (f) => f.module)).toEqual({ "grugops.ts": 2, "host-tools.ts": 7, "install.ts": 49, "kit-source.ts": 1, "uninstall.ts": 10 });
     // THE CLASSES (plan 34.1-28, D-33, brief §4): a fragment that names a binary is a builder argument (or the builder's
     // own signature), sits in an expression that prints a built command, or is one of the non-command classes, each
     // held by its own rule below. Plan 34.1-28 split the former "names no agent flag" (12, of which the --update hint
@@ -563,7 +566,7 @@ describe("MSG-1 census over the product modules' string fragments (D-26)", () =>
     // which prints migrateCommand() in the same expression, 15 -> 16, and its cannot-be-asked refusal's install.js:
     // prefix, "message prefix" 7 -> 8.
     expect(countBy(COMMAND_TABLE, (r) => r[2])).toEqual({
-      "builder argument": 32,
+      "builder argument": 34,
       "builder in the same expression": 16,
       "file text": 1,
       "message prefix": 11,
@@ -580,7 +583,7 @@ describe("MSG-1 census over the product modules' string fragments (D-26)", () =>
   it("(c) a \"builder argument\" row's fragment is an argument of an agentCommand or scriptCommand call (or inside the builder)", () => {
     const rows = new Set(COMMAND_TABLE.filter((r) => r[2] === "builder argument").map((r) => `${r[0]} :: ${norm(r[1])}`));
     const found = all.filter((f) => COMMAND.test(f.text) && rows.has(`${f.module} :: ${norm(f.text)}`));
-    expect(found.length, "premise: the builder-argument rows are found (28 since plan 34.1-28's mode banners; 30 since plan 34.1-29's Recorded-as-chosen line; 31 since plan 46-05's npx form; 32 since plan 46-12's subfolder-install verify)").toBe(32);
+    expect(found.length, "premise: the builder-argument rows are found (28 since plan 34.1-28's mode banners; 30 since plan 34.1-29's Recorded-as-chosen line; 31 since plan 46-05's npx form; 34 since plan 46-12's subfolder-install verify and warning)").toBe(34);
     const builder = new Set(BUILDERS);
     for (const f of found) {
       const call = nearestCall(f.node);
