@@ -6278,7 +6278,9 @@ describe("install.js / uninstall.js — single-installer contract (folds install
     // version is refused with exit 2 right after INSTALL_MODE is read, before the target is resolved and before any write.
     // SIXTEEN since plan 46-05 (2026-11-29, D-11): symlink mode under npx is refused with exit 2 right after that, before
     // the target is resolved and before any write.
-    expect(`mid-script exit sites: ${callSites}`).toBe("mid-script exit sites: 16");
+    // SEVENTEEN since plan 46-11 (2026-11-29, review WR-01): install and --migrate refuse a target that is not an existing
+    // folder with exit 1, immediately before the D-14 not-a-repository refusal.
+    expect(`mid-script exit sites: ${callSites}`).toBe("mid-script exit sites: 17");
     // ...and the raw count is one more, which is the fact that makes the filter necessary rather than
     // cosmetic. Pinned so a future author who deletes the filter sees why it was there.
     const raw = src.split("\n").filter((l) => l.includes("process.exit(")).length;
@@ -6288,7 +6290,8 @@ describe("install.js / uninstall.js — single-installer contract (folds install
     // Re-pinned 2026-11-28 by plan 46-02 (D-15): 14 -> 15, the home-directory refusal's exit (the prose line is unchanged).
     // Re-pinned 2026-11-29 by plan 46-05 (D-09): 15 -> 16, the npx-marker refusal's exit (the prose line is unchanged).
     // Re-pinned 2026-11-29 by plan 46-05 (D-11): 16 -> 17, the npx symlink refusal's exit (the prose line is unchanged).
-    expect(`raw occurrences including prose: ${raw}`).toBe("raw occurrences including prose: 17");
+    // Re-pinned 2026-11-29 by plan 46-11 (review WR-01): 17 -> 18, the existing-folder refusal's exit (the prose line is unchanged).
+    expect(`raw occurrences including prose: ${raw}`).toBe("raw occurrences including prose: 18");
     // THE ROTTED LIST IS GONE, NOT SOFTENED — and not quoted back as evidence either. A note that
     // reprints the stale numbers to explain why it deleted them still puts numbers in front of a
     // reader who may trust them. The measurement lives in 27-35-SUMMARY.md; this asserts that no

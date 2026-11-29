@@ -604,8 +604,15 @@ function pickAgents(rows: readonly PickerRow[], checked: readonly boolean[]): re
 // and no typed answer at the prompt), so the D-15 home refusal below can say the top level found is the home directory
 // rather than that the user named it.
 let TARGET_FROM_WALK_UP = false;
+// TARGET_FROM_ENV (plan 46-11, review WR-01): whether TARGET is the TARGET environment variable (no --target, and no
+// typed answer at the prompt), so the existing-folder refusal and the npx note below can say where the value came from.
+// TARGET is a common variable name in build tools and CI images, so it can be set without the user meaning it.
+let TARGET_FROM_ENV = false;
 function defaultTarget(): string {
-  if (process.env.TARGET) return resolve(process.env.TARGET);
+  if (process.env.TARGET) {
+    TARGET_FROM_ENV = true;
+    return resolve(process.env.TARGET);
+  }
   const top = findRepoTop(process.cwd());
   if (top === null) return process.cwd();
   TARGET_FROM_WALK_UP = true;
@@ -623,13 +630,19 @@ function resolveTarget(): string {
   if (PRUNE_OLD_KIT) {
     process.stdout.write(`Prune grugops backups in which repo? [${canonicalPathSpelling(def)}] `);
     const pruneAns = readlineSync().trim();
-    if (pruneAns) TARGET_FROM_WALK_UP = false;
+    if (pruneAns) {
+      TARGET_FROM_WALK_UP = false;
+      TARGET_FROM_ENV = false;
+    }
     return canonicalPathSpelling(pruneAns ? resolve(pruneAns) : def);
   }
   // Interactive confirm-the-default prompt (synchronous one-line read of stdin).
   process.stdout.write(`Install grugops into which repo? [${canonicalPathSpelling(def)}] `);
   const ans = readlineSync().trim();
-  if (ans) TARGET_FROM_WALK_UP = false;
+  if (ans) {
+    TARGET_FROM_WALK_UP = false;
+    TARGET_FROM_ENV = false;
+  }
   return canonicalPathSpelling(ans ? resolve(ans) : def);
 }
 const TARGET = resolveTarget();
@@ -3863,6 +3876,32 @@ if (PRUNE_OLD_KIT) {
     console.log(`\n== prune complete${DRY_RUN ? " (DRY_RUN — nothing changed)" : ""} ==`);
   }
   process.exit(VERIFY_FINDINGS > 0 ? 3 : 0);
+}
+
+// --- existing-folder refusal (ALWAYS-ON; phase 46, plan 46-11, review WR-01, gap G-46-6): install and --migrate act only
+// on a target that is an existing folder; grugops never creates the target folder. The --check, --update and
+// --prune-old-kit branches have already exited above and create nothing in the target, so this covers install and
+// --migrate. It sits immediately before the D-14 check because a missing folder inside a repository used to pass D-14
+// (findRepoTop walked up through folders that do not exist) and the write path then created it and installed into it
+// without a word: a stray TARGET environment variable, or a mistyped --target, chose a folder the user did not mean.
+// statSync follows a link, so a link to a folder passes; any error, or anything that is not a directory, is refused.
+// The line names the folder and, when TARGET_FROM_ENV, that the value came from the TARGET environment variable. A
+// refused run prints nothing on stdout and writes nothing in the target or the kit home. Neither DRY_RUN nor
+// --allow-self exempts it. ---
+{
+  let isFolder = false;
+  try {
+    isFolder = statSync(TARGET).isDirectory();
+  } catch {
+    isFolder = false;
+  }
+  if (!isFolder) {
+    process.stderr.write(
+      `refusing: ${TARGET} is not an existing folder${TARGET_FROM_ENV ? " (it came from the TARGET environment variable)" : ""}. ` +
+        `grugops does not create the target folder; create it, or pass --target <repo>.\n`,
+    );
+    process.exit(1);
+  }
 }
 
 // --- D-14 not-a-repository refusal (ALWAYS-ON; phase 46, plan 46-02): install and --migrate write only into a git
