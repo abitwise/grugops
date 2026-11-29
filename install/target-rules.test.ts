@@ -617,14 +617,17 @@ describe("WR-02: install warns about an install in a subfolder, and keeps the to
     expect(ran.premise.conflictingTargetEmpty).toBe(true);
   });
 
-  for (const [label, args] of [
-    ["--check", ["--check"]],
-    ["--prune-old-kit", ["--prune-old-kit"]],
-    ["--migrate --claude --yes", ["--migrate", "--claude", "--yes"]],
-  ] as const) {
-    it(`install.js ${label} from repo/sub: the same warning on stderr`, () => {
-      const { r, sub } = olderSubfolderInstall(`wr02-mode-${args[0].slice(2)}`);
-      const run = spawnBin(INSTALL_JS, [...args], sub, r.kitHome, { home: r.home, cwd: sub, env: walkUpEnv(r), dryRun: true });
+  // The arguments are written as literals at the spawn site, so the agent-flag census sees the mode flag each one names.
+  for (const mode of ["check", "prune-old-kit", "migrate"] as const) {
+    it(`install.js --${mode} from repo/sub: the same warning on stderr`, () => {
+      const { r, sub } = olderSubfolderInstall(`wr02-mode-${mode}`);
+      const run = spawnBin(
+        INSTALL_JS,
+        mode === "check" ? ["--check"] : mode === "prune-old-kit" ? ["--prune-old-kit"] : ["--migrate", "--claude", "--yes"],
+        sub,
+        r.kitHome,
+        { home: r.home, cwd: sub, env: walkUpEnv(r), dryRun: true },
+      );
       const lines = warningLinesNaming(run.stderr, sub);
       expect(lines.length, run.stdout + run.stderr).toBe(1);
       expect(namesCommandFor(lines[0], "install.js", sub), lines[0]).toBe(true);
