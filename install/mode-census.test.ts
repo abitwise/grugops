@@ -184,7 +184,10 @@ const INSTALL_TEST_FILE_COUNT = 54;
 // SCRIPTS_TEST_FILE_COUNT 91 -> 92 (2026-11-29, plan 46-09, re-derived by listing scripts/, not incremented) for
 // install-docs.test.ts, which has no chmod call and reads no `.mode` (it reads docs pages as text and runs pure
 // predicates over them).
-const SCRIPTS_TEST_FILE_COUNT = 92;
+// SCRIPTS_TEST_FILE_COUNT 92 -> 93 (2026-11-29, plan 46-13, re-derived by listing scripts/, not incremented) for
+// release-ci-gate.test.ts, which has no chmod call and reads no `.mode` (it drives the release CI gate with a fake
+// fetch, sleep and clock, in memory).
+const SCRIPTS_TEST_FILE_COUNT = 93;
 // SOURCE_FILE_COUNT 11 -> 14 (2026-11-28, plan 46-04, re-derived by listing install/, not incremented) for
 // node-floor.ts, npx-marker.ts and grugops.ts, none of which renders a mode or compares a recorded mode (the floor
 // prints one sentence, the marker is one constant, and the launcher spawns its child with the caller's stdio).

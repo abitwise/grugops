@@ -1,6 +1,6 @@
 // release-workflow.test.ts — the shape guard for the packed-install workflow (phase 46, plan 46-06;
 // INST-06, INST-10, D-04 gate 3) and the release workflow (plan 46-07; INST-07, INST-06, D-03, D-04,
-// D-05). The release cases are at the end of this file.
+// D-05; plan 46-13 added the ci-passed job, review WR-03). The release cases are at the end of this file.
 //
 // It reads .github/workflows/packed-install.yml and .github/workflows/ci.yml as text and checks the
 // security and coverage shape the plan's threat model names: one ubuntu pack job uploads the tarball
@@ -298,11 +298,13 @@ describe(".github/workflows/release.yml: the trigger and the gates job (plan 46-
 });
 
 describe(".github/workflows/release.yml: the packed-install gate and the staged publish (plan 46-07)", () => {
-  it("has exactly the three planned jobs, chained gates -> packed-install -> publish", () => {
-    expect(jobNames(RELEASE)).toEqual(["gates", "packed-install", "publish"]);
+  it("has exactly the four planned jobs: gates, then ci-passed and packed-install, then publish needing both", () => {
+    expect(jobNames(RELEASE)).toEqual(["gates", "ci-passed", "packed-install", "publish"]);
+    expect(jobBlock(RELEASE, "ci-passed")).toContain("    needs: gates");
     expect(jobBlock(RELEASE, "packed-install")).toContain("    needs: gates");
     expect(jobBlock(RELEASE, "packed-install")).toContain("    uses: ./.github/workflows/packed-install.yml");
-    expect(jobBlock(RELEASE, "publish")).toContain("    needs: packed-install");
+    expect(jobBlock(RELEASE, "publish")).toContain("    needs: [packed-install, ci-passed]");
+    expect(jobBlock(RELEASE, "publish").filter((line) => /^\s*needs:/.test(line))).toEqual(["    needs: [packed-install, ci-passed]"]);
   });
 
   it("grants id-token: write exactly once, inside the publish job", () => {
@@ -368,13 +370,52 @@ describe(".github/workflows/release.yml: the packed-install gate and the staged 
   });
 
   it("no setup-node step in release.yml sets a dependency cache", () => {
-    expect(RELEASE.split("\n").filter((line) => line.includes("uses: actions/setup-node@")).length).toBe(2);
+    expect(RELEASE.split("\n").filter((line) => line.includes("uses: actions/setup-node@")).length).toBe(3);
     expect(RELEASE.split("\n").filter((line) => /^\s*cache(-dependency-path)?:/.test(line))).toEqual([]);
   });
 
   it("uses only first-party actions/* steps on the v4 major, plus the local reusable workflow", () => {
     const uses = RELEASE.split("\n").filter((line) => /^\s*(- )?uses:/.test(line)).map((line) => line.trim());
     expect(uses.filter((line) => !/^(- )?uses: actions\/[a-z-]+@v4$/.test(line))).toEqual(["uses: ./.github/workflows/packed-install.yml"]);
+  });
+});
+
+describe(".github/workflows/release.yml: the ci-passed job reads CI's result on the tagged commit (plan 46-13, WR-03)", () => {
+  it("needs gates, times out at 60 minutes, and holds exactly contents: read and actions: read", () => {
+    const job = jobBlock(RELEASE, "ci-passed");
+    expect(job).toContain("    needs: gates");
+    expect(job).toContain("    runs-on: ubuntu-latest");
+    expect(job).toContain("    timeout-minutes: 60");
+    const at = job.indexOf("    permissions:");
+    expect(at, "the job declares its own permissions").toBeGreaterThan(0);
+    const perms: string[] = [];
+    for (let i = at + 1; i < job.length && indentOf(job[i]) > 4; i += 1) if (job[i].trim() !== "") perms.push(job[i]);
+    expect(perms).toEqual(["      contents: read", "      actions: read"]);
+  });
+
+  it("checks out without persisted credentials, runs Node 22, and runs the gate script with the token on an env line", () => {
+    const job = jobBlock(RELEASE, "ci-passed");
+    expect(job).toContain("          persist-credentials: false");
+    expect(job).toContain("          node-version: 22");
+    const run = job.indexOf("        run: node scripts/release-ci-gate.js");
+    expect(run, "the gate script runs").toBeGreaterThan(0);
+    const stepStart = job.slice(0, run).map((line) => line.trimStart().startsWith("- name:")).lastIndexOf(true);
+    const step = job.slice(stepStart, run + 1);
+    expect(step).toContain("        env:");
+    expect(step).toContain("          GH_TOKEN: ${{ github.token }}");
+    expect(RELEASE.split("\n").filter((line) => line.includes("release-ci-gate.js"))).toEqual(["        run: node scripts/release-ci-gate.js"]);
+  });
+
+  it("grants actions: read exactly once, and no job other than ci-passed names actions:", () => {
+    expect(RELEASE.split("\n").filter((line) => line.includes("actions: read"))).toEqual(["      actions: read"]);
+    for (const name of jobNames(RELEASE).filter((n) => n !== "ci-passed")) {
+      expect(jobBlock(RELEASE, name).filter((line) => /^\s*actions:/.test(line)), `${name} names actions:`).toEqual([]);
+    }
+    expect(topLevelBlock(RELEASE, "permissions")).toEqual(["  contents: read"]);
+  });
+
+  it("names github.token only on the GH_TOKEN env line", () => {
+    expect(RELEASE.split("\n").filter((line) => line.includes("github.token"))).toEqual(["          GH_TOKEN: ${{ github.token }}"]);
   });
 });
 

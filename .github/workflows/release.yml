@@ -19,8 +19,13 @@
 #      guard test runs in ordinary CI), and the tagged commit is on main;
 #   2. the committed .js is a fresh build of its .ts (`npm run freshness`);
 #   3. the packed tarball installs on ubuntu-latest and windows-latest (the reusable
-#      packed-install workflow, the same definition ci.yml calls on every push).
-# The full vitest suite is not re-run here: ordinary CI on main covers it.
+#      packed-install workflow, the same definition ci.yml calls on every push);
+# and, beside gate 3, the CI gate (review WR-03): ordinary CI passed on the tagged commit, meaning
+# a `ci` run (event push) on GITHUB_SHA has its `test (ubuntu-latest)` job concluded `success` and
+# no such job concluded otherwise (the `ci-passed` job runs the gate script, which waits up to 50
+# minutes for it). The publish job needs both.
+# The full vitest suite is still not re-run here (D-04): the CI gate reads the result of the run
+# ordinary CI already makes on every push, tags included.
 #
 # CREDENTIALS (D-05). Publishing uses npm trusted publishing: a short-lived OIDC identity that
 # GitHub issues to the publish job alone. This file names no npm token anywhere, and the
@@ -90,6 +95,38 @@ jobs:
       - name: Build freshness (D-04 gate 2)
         run: npm run freshness
 
+  # ── The CI gate: ordinary CI passed on the tagged commit (review WR-03; D-04 unchanged) ────────
+  # Reads CI's result instead of re-running the suite. It requires the `test (ubuntu-latest)` job of
+  # a `ci` run (event push) on this commit and ignores the windows leg, which fails every run today
+  # and is outside phase 46 (CAP-02, HOST-02). The tag push starts a ci run alongside this one, so
+  # the script polls every 30 seconds for up to 50 minutes; the job's timeout is 60. Listing ci.yml
+  # runs and their jobs needs read access to Actions, granted to this job alone. GITHUB_SHA,
+  # GITHUB_REPOSITORY and GITHUB_API_URL come from the runner's own environment, so no workflow
+  # expression enters the run script; the read-only token arrives on an `env:` line.
+  ci-passed:
+    name: ci-passed
+    needs: gates
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: ci passed on the tagged commit (test (ubuntu-latest) concluded success)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release-ci-gate.js
+
   # ── D-04 gate 3: the packed tarball installs on ubuntu-latest and windows-latest ───────────────
   # The same reusable definition ci.yml calls on every push. Its `pack` job uploads the tarball as
   # the `grugops-tarball` artifact, which the publish job below stages.
@@ -104,7 +141,7 @@ jobs:
   # staged publishing needs.
   publish:
     name: publish
-    needs: packed-install
+    needs: [packed-install, ci-passed]
     runs-on: ubuntu-latest
     permissions:
       contents: read
