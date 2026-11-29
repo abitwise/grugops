@@ -5,19 +5,19 @@ titles: json
 findings:
   - id: WR-01
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "A stray `TARGET` environment variable redirects the install, and a nonexistent target inside a repository passes the not-a-repository refusal"
   - id: WR-02
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "The new top-level default hides an install that an earlier version wrote into a subfolder; uninstall reports \"complete\" after removing nothing"
   - id: WR-03
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "The release gates do not require CI to have passed on the tagged commit"
   - id: WR-04
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "The OIDC publish job is not bound to a protected environment, so the gates can be bypassed by an edited `release.yml`"
   - id: IN-01
     severity: info
@@ -67,7 +67,7 @@ findings:
     severity: info
     disposition: open
     title: "`packed-install.test.ts` gives ten sequential npx steps a 170-second test timeout"
-open: 16
+open: 12
 total: 16
 recorded: 2026-11-29T16:08:14.596Z
 ---
@@ -76,10 +76,10 @@ recorded: 2026-11-29T16:08:14.596Z
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
-| WR-01 | warning | open | - |
-| WR-02 | warning | open | - |
-| WR-03 | warning | open | - |
-| WR-04 | warning | open | - |
+| WR-01 | warning | fixed | plan 46-11 (f9b914fe, e86ec035, 92a2b61e, 7a2b5202, bd20c196, 4faf6602) |
+| WR-02 | warning | fixed | plan 46-12 (684d85e1, de5ee851, 53c9d296, 802c1bf2, 14eff3fd, dec49951) |
+| WR-03 | warning | fixed | plan 46-13 (54cea3ee, 0d7309b8) |
+| WR-04 | warning | fixed | plan 46-13 (1713c255, ad5fe7a7, bd63cd8d); the environment and trusted-publisher steps are human steps in CONTRIBUTING.md, their state is in the release record |
 | IN-01 | info | open | - |
 | IN-02 | info | open | - |
 | IN-03 | info | open | - |

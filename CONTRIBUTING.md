@@ -32,7 +32,11 @@ release workflow. A package's first version is never staged, because staging a p
 not yet exist publishes a `0.0.0-stage` placeholder version. A `0.0.0-stage` version appeared on
 the registry anyway when rc.0 was published by hand; its cause is `UNKNOWN - verify`, and npm
 versions are permanent. After that publish, on 2026-11-28, `npm view grugops dist-tags` showed both
-`next` and `latest` at `3.1.0-rc.0`. Moving `latest` is a human decision made with `npm dist-tag`.
+`next` and `latest` at `3.1.0-rc.0`. On 2026-11-29 the maintainer moved `latest` to `3.1.0-rc.1`
+and deprecated `3.1.0-rc.0` and `0.0.0-stage`. `npm view grugops@3.1.0-rc.0 deprecated` then
+printed `does not install; use the version in the README`, and
+`npm view grugops@0.0.0-stage deprecated` printed
+`placeholder from staged publishing; not a release`.
 
 ### One-time setup
 
@@ -187,9 +191,10 @@ does not block a release. Do not claim provenance in any document before it has 
   version `3.1.0-rc.1`, tag `next`, staged by "GitHub Actions (trusted automation)", shasum
   `dd3f5707c05557b60a96b08a5eca70c51f500569`. Olger approved it with `npm stage approve` and
   two-factor authentication. The registry's `dist.shasum` for `3.1.0-rc.1` is the same value.
-- `npm view grugops dist-tags --json` printed `{"latest": "3.1.0-rc.0", "next": "3.1.0-rc.1"}`.
-  `latest` has pointed at `3.1.0-rc.0` since the hand publish on 2026-11-28, and nobody has moved
-  it. Moving it is a human decision.
+- `npm view grugops dist-tags --json` printed `{"latest": "3.1.0-rc.0", "next": "3.1.0-rc.1"}`
+  at approval time. On 2026-11-29, after the approval, the maintainer moved `latest` to
+  `3.1.0-rc.1`, and `npm view grugops dist-tags --json` then printed
+  `{"latest": "3.1.0-rc.1", "next": "3.1.0-rc.1"}`.
 - `npm view grugops versions --json` printed `["0.0.0-stage", "3.1.0-rc.0", "3.1.0-rc.1"]`.
 - Provenance: the `dist` block of `npm view grugops@3.1.0-rc.1 --json` has an `attestations`
   entry. Its `url` is `https://registry.npmjs.org/-/npm/v1/attestations/grugops@3.1.0-rc.1`, and
