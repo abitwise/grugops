@@ -86,8 +86,10 @@ import {
 // absolutes, `C-28-075`, `C-28-077` .. `C-28-086`. Moved BY HAND, in the same commit as the map.
 // 68 -> 70 architecture and 12 -> 14 install (plan 43.1-08 task 3, 2026-11-19): `C-28-087` .. `C-28-090`,
 // four bounded regions of install/README.md. Moved BY HAND, in the same commit as the map.
+// 14 -> 16 install (plan 46-09, 2026-11-29): `C-28-091` (README.md's plugin path) and `C-28-092` (README.md's
+// Upgrading step). Moved BY HAND, in the same commit as the map.
 const MIRROR_ARCHITECTURE_CLAIMS = 70;
-const MIRROR_INSTALL_CLAIMS = 14;
+const MIRROR_INSTALL_CLAIMS = 16;
 
 /**
  * The SAFETY ARM, spelled out exactly as the live registry carries it. The gate pins this roster

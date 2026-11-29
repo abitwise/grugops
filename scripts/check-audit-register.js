@@ -311,7 +311,12 @@ export const CLAIM_KIND_CARDINALITY = [
     // `C-28-088` (the `What the installer touches (per-repo), and only this` heading) state installer
     // behavior and rest on no safety floor. This gate refused until the number moved ("install declares
     // 12 but the registry carries 14").
-    { kind: "install", count: 14 },
+    // 14 -> 16 (plan 46-09, 2026-11-29; D-19, D-20). TWO ROWS ADDED, NONE RECLASSIFIED. `C-28-091` (README.md's
+    // Claude Code plugin path and what the plugin does not carry) and `C-28-092` (README.md's Upgrading step, which
+    // names `install --migrate`) state installer behavior and rest on no safety floor. This gate refused until the
+    // number moved ("install declares 14 but the registry carries 16"). The companion edit landed one commit after the
+    // registry rows (8e193f84), because the wide test run found it, not in the same commit as D-04 asks.
+    { kind: "install", count: 16 },
 ];
 /**
  * The registry arm's NON-MARKDOWN members, declared with their reason.
