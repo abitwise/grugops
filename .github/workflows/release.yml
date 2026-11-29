@@ -8,9 +8,11 @@
 # human runs `npm stage approve` with two-factor authentication. No agent approves a staged version.
 # The human steps are written down in CONTRIBUTING.md, section "Releasing (maintainers)".
 #
-# WHAT STARTS IT (46-RESEARCH Pitfall 12). Only a tag named `vX.Y.Z` or `vX.Y.Z-rc.N`. GitHub
-# matches a tag filter against the whole tag name, so the GSD milestone tags (`v3.0`, `v3.1`)
-# start nothing. The first check re-validates the tag with an anchored regex anyway.
+# WHAT STARTS IT (46-RESEARCH Pitfall 12). Only a tag named `vX.Y.Z` or `vX.Y.Z-rc.N`. Both
+# filters need three number groups, so the GSD milestone tags (`v3.0`, `v3.1`) start nothing.
+# Whether GitHub matches a filter against the whole tag name is implied by its docs but not read
+# directly, so the first check re-validates the tag with an anchored regex
+# (scripts/version-agreement.js, RELEASE_TAG_RE) and refuses anything else.
 #
 # THE GATES, IN ORDER (D-04). Before anything is staged:
 #   1. the tag and every version text agree (scripts/version-agreement.js, the same check the D-18
