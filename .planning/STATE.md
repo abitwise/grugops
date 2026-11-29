@@ -5,16 +5,16 @@ milestone_name: Upstream design, consultation and one-command install
 current_phase: 46
 current_phase_name: One-command install and install --migrate docs
 status: executing
-stopped_at: Completed 46-03-PLAN.md
-last_updated: "2026-11-28T23:32:56.490Z"
-last_activity: 2026-11-28
-last_activity_desc: 46-03 complete; fixture sweep closed the D-14 red window; full suite at base state by test name
-state_head: 55e775e298995891242e1af33d449cb015a67256
+stopped_at: Completed 46-04-PLAN.md
+last_updated: "2026-11-29T00:33:03.388Z"
+last_activity: 2026-11-29
+last_activity_desc: 46-04 complete; npm bin launcher, Node floor first in every entry, packed-tarball round trip, uninstall --dry-run
+state_head: 56d4fa7f18cc1a557b422962896db206310bc84a
 progress:
   total_phases: 6
   completed_phases: 2
   total_plans: 40
-  completed_plans: 33
+  completed_plans: 34
   percent: 33
 ---
 
@@ -30,9 +30,9 @@ See: .planning/PROJECT.md (updated 2026-11-27 after Phase 45)
 ## Current Position
 
 Phase: 46 (One-command install and install --migrate docs) — EXECUTING
-Plan: 4 of 10
+Plan: 5 of 10
 Status: Ready to execute
-Last activity: 2026-11-28 — 46-03 complete; D-14 red window closed: installer test fixtures run inside a repository, full suite matches the base commit by test name
+Last activity: 2026-11-29 — 46-04 complete; `npx --package=<tarball> grugops` installs, checks and uninstalls through the thin bin launcher; Node 16/18/20 refused by name from every entry (docker); uninstall --dry-run
 
 ## Gap-closure round 7 — PLANNED 2026-08-06, ready to execute
 
@@ -937,6 +937,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 46 P01 | 263min | 3 tasks | 8 files |
 | Phase 46 P02 | 12min | 3 tasks | 11 files |
 | Phase 46 P03 | 97min | 3 tasks | 35 files |
+| Phase 46 P04 | 54min | 3 tasks | 19 files |
 
 ## Accumulated Context
 
@@ -2641,6 +2642,9 @@ Recent decisions affecting current work:
 - [Phase 46]: 46-02: install and --migrate refuse a target outside every git work tree (exit 1, before any write); every mode but --update refuses the home directory; uninstall defaults to the git top level, else the current folder
 - [Phase 46]: 46-03: installer test fixtures run inside a repository by marking each file's scratch root with makeRepoMarker (or one REPO_SCRATCH root for mkTmp-style files); no opt-out from the D-14 refusal
 - [Phase 46]: 46-03: scripts/coordinator-resolution-precheck writes the three-entry repository marker into its scratch target with node:fs (not git init: hard rule 1 allows two child processes)
+- [Phase 46]: 46-04: the npm bin install/grugops.ts has one static import (./node-floor.js) and loads everything else by await import(); installer-fs-census allows exactly those loads through a two-sided DYNAMIC_IMPORT_SITES table
+- [Phase 46]: 46-04: the npx marker is the env var GRUGOPS_NPX_VERSION (install/npx-marker.ts); the launcher always overrides it and GRUGOPS_SRC; install.js/uninstall.js read it from plan 46-05
+- [Phase 46]: 46-04: uninstall.js accepts --dry-run (DRY_RUN=1 as an argument), so npx grugops@<v> uninstall --dry-run works in PowerShell
 
 ### Pending Todos
 
@@ -3050,8 +3054,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-11-28T23:32:56.205Z
-Stopped at: Completed 46-03-PLAN.md
+Last session: 2026-11-29T00:33:03.136Z
+Stopped at: Completed 46-04-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
