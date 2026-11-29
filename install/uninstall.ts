@@ -315,10 +315,12 @@ const abspath = (p: string): string => (isAbsolute(p) ? p : `${process.cwd()}/${
 // after `.git` is gone: a former repository is still a valid place to uninstall from, so uninstall gets no
 // not-a-repository refusal. Resolved to an ABSOLUTE path before any removal so the reversal operates on the named
 // target, not the CWD.
-const TARGET = abspath(ARG_TARGET || process.env.TARGET || (findRepoTop(process.cwd()) ?? process.cwd()));
 // TARGET_FROM_ENV (plan 46-11, review WR-01): whether TARGET is the TARGET environment variable (no --target), so the
-// existing-folder refusal and the npx note below can say where the value came from; install.ts holds the twin.
-const TARGET_FROM_ENV = !ARG_TARGET && Boolean(process.env.TARGET);
+// existing-folder refusal and the npx note below can say where the value came from; install.ts holds the twin. The
+// variable is read once, here, so the environment-read census (agents-record.test.ts ENV_READ_TABLE) still counts one.
+const ENV_TARGET = process.env.TARGET;
+const TARGET_FROM_ENV = !ARG_TARGET && Boolean(ENV_TARGET);
+const TARGET = abspath(ARG_TARGET || ENV_TARGET || (findRepoTop(process.cwd()) ?? process.cwd()));
 
 const CLAUDE_OPEN = "<!-- GSD:grugops-start-here -->";
 const CLAUDE_CLOSE = "<!-- GSD:grugops-start-here-end -->";
