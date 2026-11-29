@@ -1,0 +1,88 @@
+# grugops packed-install — the tarball users get, installed from an empty npm cache on ubuntu and Windows.
+#
+# Created in Phase 46 plan 46-06 (INST-06, INST-10; D-04 gate 3). It is a reusable workflow
+# (`on: workflow_call` only): ci.yml calls it on every push and pull request, and the release
+# workflow (plan 46-07) is to call the same definition before it publishes, so the gate a release
+# passes is the gate every commit passes. There is one definition of this test, not one per caller.
+#
+# WHAT IT PROVES. The `install` job runs scripts/packed-install-check.js on the tarball the `pack`
+# job made. That script fetches the package from the tarball into an empty npm cache through npx and
+# runs a dry run, an install, a reinstall, `--check`, `--update`, `--migrate`, a checkout-install
+# twin and an uninstall in a fresh git repository (its header lists every step). It prints one PASS
+# or FAIL line per step and exits 0 only when every step passed.
+#
+# WHY IT PACKS ONCE, ON UBUNTU (46-RESEARCH Pitfall 7). Users get one tarball, packed once by the
+# release job. Packing again on each test system would test a different file per system, and a
+# tarball packed on Windows can carry CRLF line endings no user ever receives. So `pack` runs once
+# on ubuntu-latest with Node 24 (the npm major the release job publishes with), uploads the
+# tarball as the `grugops-tarball` artifact, and every test job downloads that same artifact.
+# The test jobs use Node 22, the supported floor.
+#
+# SECURITY SHAPE (checked by scripts/release-workflow.test.ts). Top-level permissions are read-only
+# repository contents. No step's run script interpolates a workflow expression; values reach a
+# script only through the environment the runner sets. No setup-node step sets a dependency cache.
+# No package is installed: the jobs run only the tarball this repository packed, with first-party
+# actions/* steps.
+#
+# HONESTY CARVE-OUT (no fabrication): a GREEN Windows run proves the round trip and `npx.cmd`
+# on a GitHub-hosted runner. It does NOT prove what a Windows client machine's default execution
+# policy does to plain `npx` (which runs `npx.ps1` in PowerShell): GitHub-hosted runners are
+# Windows Server images, whose default policy differs from a client's. That half is
+# `UNKNOWN - verify` until a human runs it on a Windows client (46-RESEARCH A4).
+
+name: packed-install
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  pack:
+    name: pack
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Pack the tarball
+        run: npm pack
+
+      - name: Upload the tarball
+        uses: actions/upload-artifact@v4
+        with:
+          name: grugops-tarball
+          path: grugops-*.tgz
+          if-no-files-found: error
+
+  install:
+    name: install (${{ matrix.os }})
+    needs: pack
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Download the tarball
+        uses: actions/download-artifact@v4
+        with:
+          name: grugops-tarball
+          path: tarball
+
+      - name: Packed install round trip
+        run: node scripts/packed-install-check.js --tarball tarball --checkout .

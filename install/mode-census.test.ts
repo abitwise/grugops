@@ -175,7 +175,10 @@ const INSTALL_TEST_FILE_COUNT = 54;
 // SCRIPTS_TEST_FILE_COUNT 88 -> 89 (2026-11-26, plan 45-06, re-derived by listing scripts/, not incremented) for
 // upstream-git.test.ts, which has no chmod call and reads no `.mode` from a stat (its `mode` values are git tree modes
 // that ls-tree prints; it builds synthetic upstream repositories with git and calls the git reads directly).
-const SCRIPTS_TEST_FILE_COUNT = 89;
+// SCRIPTS_TEST_FILE_COUNT 89 -> 90 (2026-11-29, plan 46-06, re-derived by listing scripts/, not incremented) for
+// release-workflow.test.ts, which has no chmod call and reads no `.mode` (it reads two workflow files as text and
+// checks their shape).
+const SCRIPTS_TEST_FILE_COUNT = 90;
 // SOURCE_FILE_COUNT 11 -> 14 (2026-11-28, plan 46-04, re-derived by listing install/, not incremented) for
 // node-floor.ts, npx-marker.ts and grugops.ts, none of which renders a mode or compares a recorded mode (the floor
 // prints one sentence, the marker is one constant, and the launcher spawns its child with the caller's stdio).

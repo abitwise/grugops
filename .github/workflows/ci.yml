@@ -592,3 +592,15 @@ jobs:
           # layout marker. Wired HERE and in scripts/runnable-ref/state-check.test.ts (plan 37-19).
           node scripts/runnable-ref/state-check.js .
           VALIDATE_KIT_ROOT=. node scripts/validate-agent-factory.js
+
+  # ── D-04 gate 3: the packed-tarball install test (phase 46, plan 46-06; INST-06, INST-10) ─────
+  # WHAT IT IS. The one definition of the packed-install test, in .github/workflows/packed-install.yml.
+  # The release workflow (plan 46-07) is to call the same file, so a release passes the gate every
+  # push passes. It packs the tarball once on ubuntu and runs the round trip on ubuntu-latest and
+  # windows-latest, the README's `npx.cmd` form under Windows PowerShell 5.1, and the Node floor on
+  # real Node 20.
+  #
+  # WHAT MUST BE GREEN FOR PHASE 46. Only the jobs this call runs. The windows-latest leg of the
+  # `test` job above stays out of scope for Phase 46 (CAP-02); its state is recorded, not required.
+  packed-install:
+    uses: ./.github/workflows/packed-install.yml

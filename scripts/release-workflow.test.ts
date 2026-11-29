@@ -1,0 +1,210 @@
+// release-workflow.test.ts — the shape guard for the packed-install workflow (phase 46, plan 46-06;
+// INST-06, INST-10, D-04 gate 3). Plan 46-07 adds the release workflow's cases here.
+//
+// It reads .github/workflows/packed-install.yml and .github/workflows/ci.yml as text and checks the
+// security and coverage shape the plan's threat model names: one ubuntu pack job uploads the tarball
+// and every test job downloads that same artifact (T-46-14); no `run:` script interpolates a workflow
+// expression (T-46-15); top-level permissions are read-only with no `id-token` (T-46-16); no
+// setup-node step sets a dependency cache (T-46-17); only first-party `actions/*@v4` steps run
+// (T-46-SC); and neither file names an npm token, comments included.
+//
+// It does NOT locate the ubuntu gate block of ci.yml: scripts/ci-workflow.testkit.ts is the one
+// authority over that block. This file only asks ci.yml whether a job calls the reusable workflow and
+// whether its text names a token.
+//
+// It checks text, not behavior: a green run here says the workflow is shaped as planned, not that a
+// GitHub runner ran it green. That proof is the CI run itself, recorded in the plan's SUMMARY.
+//
+// Clear professional voice: this is a release gate.
+
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+
+/** The repository root, resolved from this module's own directory rather than from a caller's cwd. */
+const ROOT = join(import.meta.dirname, "..");
+
+const workflow = (file: string): string => readFileSync(join(ROOT, ".github", "workflows", file), "utf8");
+const PACKED = workflow("packed-install.yml");
+const CI = workflow("ci.yml");
+
+const indentOf = (line: string): number => line.length - line.trimStart().length;
+
+/**
+ * jobBlock: the lines of one job under `jobs:`, from `  <name>:` up to the next non-empty line
+ * indented two spaces or less. Empty when the job is absent, so a missing job fails the
+ * containment checks that follow rather than passing over nothing.
+ */
+function jobBlock(text: string, name: string): string[] {
+  const lines = text.split("\n");
+  const jobsAt = lines.indexOf("jobs:");
+  if (jobsAt < 0) return [];
+  const start = lines.findIndex((line, i) => i > jobsAt && line === `  ${name}:`);
+  if (start < 0) return [];
+  let end = start + 1;
+  while (end < lines.length && (lines[end].trim() === "" || indentOf(lines[end]) > 2)) end += 1;
+  return lines.slice(start, end);
+}
+
+/** The non-empty lines under one top-level key (`on:`, `permissions:`), up to the next top-level line. */
+function topLevelBlock(text: string, key: string): string[] {
+  const lines = text.split("\n");
+  const start = lines.indexOf(`${key}:`);
+  if (start < 0) return [];
+  const out: string[] = [];
+  for (let i = start + 1; i < lines.length && (lines[i].trim() === "" || indentOf(lines[i]) > 0); i += 1) {
+    if (lines[i].trim() !== "" && !lines[i].trim().startsWith("#")) out.push(lines[i]);
+  }
+  return out;
+}
+
+/** The names of every job under `jobs:` (the lines indented exactly two spaces that end in a colon). */
+function jobNames(text: string): string[] {
+  const lines = text.split("\n");
+  const jobsAt = lines.indexOf("jobs:");
+  return lines
+    .slice(jobsAt + 1)
+    .filter((line) => /^ {2}[A-Za-z0-9_-]+:$/.test(line))
+    .map((line) => line.trim().slice(0, -1));
+}
+
+/**
+ * runScriptLines: every line of every `run:` script, the inline value of `run: <cmd>` and each
+ * line of a `run: |` block (the lines indented deeper than the `run:` key).
+ */
+function runScriptLines(text: string): string[] {
+  const lines = text.split("\n");
+  const out: string[] = [];
+  for (let i = 0; i < lines.length; i += 1) {
+    const m = /^(\s*(?:- )?)run:\s*(.*)$/.exec(lines[i]);
+    if (m === null) continue;
+    const keyColumn = m[1].length;
+    const value = m[2];
+    if (value !== "|" && value !== ">" && value !== "|-" && value !== ">-") {
+      out.push(value);
+      continue;
+    }
+    let j = i + 1;
+    while (j < lines.length && (lines[j].trim() === "" || indentOf(lines[j]) > keyColumn)) {
+      if (lines[j].trim() !== "") out.push(lines[j]);
+      j += 1;
+    }
+    i = j - 1;
+  }
+  return out;
+}
+
+describe("the helpers read the shapes they claim to read (planted inputs)", () => {
+  const planted = [
+    "on:",
+    "  workflow_call:",
+    "jobs:",
+    "  a:",
+    "    steps:",
+    "      - run: echo one",
+    "      - name: block",
+    "        run: |",
+    "          echo two",
+    "",
+    "          echo ${{ github.ref }}",
+    "        shell: bash",
+    "  # a comment at job indentation ends the block",
+    "  b:",
+    "    runs-on: x",
+  ].join("\n");
+
+  it("jobBlock bounds a job at the next line indented two spaces or less, and is empty for a missing job", () => {
+    expect(jobBlock(planted, "a")).toHaveLength(9);
+    expect(jobBlock(planted, "b")).toEqual(["  b:", "    runs-on: x"]);
+    expect(jobBlock(planted, "missing")).toEqual([]);
+  });
+
+  it("runScriptLines returns inline and block script lines, stops at the block's end and sees an expression", () => {
+    expect(runScriptLines(planted)).toEqual(["echo one", "          echo two", "          echo ${{ github.ref }}"]);
+    expect(runScriptLines(planted).some((line) => line.includes("${{"))).toBe(true);
+  });
+
+  it("topLevelBlock and jobNames read the trigger and the job list", () => {
+    expect(topLevelBlock(planted, "on")).toEqual(["  workflow_call:"]);
+    expect(jobNames(planted)).toEqual(["a", "b"]);
+  });
+});
+
+describe(".github/workflows/packed-install.yml", () => {
+  it("is triggered only by workflow_call", () => {
+    expect(topLevelBlock(PACKED, "on")).toEqual(["  workflow_call:"]);
+  });
+
+  it("has top-level permissions of contents: read and no id-token anywhere", () => {
+    expect(topLevelBlock(PACKED, "permissions")).toEqual(["  contents: read"]);
+    expect(PACKED).not.toContain("id-token");
+  });
+
+  it("packs once on ubuntu with Node 24 and uploads the grugops-tarball artifact", () => {
+    const pack = jobBlock(PACKED, "pack");
+    expect(pack).toContain("    runs-on: ubuntu-latest");
+    expect(pack).toContain("          node-version: 24");
+    expect(pack).toContain("        run: npm pack");
+    expect(pack).toContain("        uses: actions/upload-artifact@v4");
+    expect(pack).toContain("          name: grugops-tarball");
+    expect(pack).toContain("          if-no-files-found: error");
+    const packers = jobNames(PACKED).filter((name) => jobBlock(PACKED, name).some((line) => /\bnpm pack\b/.test(line)));
+    expect(packers, "only the pack job may run npm pack: one tarball for every system").toEqual(["pack"]);
+  });
+
+  it("runs the round-trip check on ubuntu-latest and windows-latest with Node 22", () => {
+    const install = jobBlock(PACKED, "install");
+    expect(install).toContain("    needs: pack");
+    expect(install).toContain("    runs-on: ${{ matrix.os }}");
+    expect(install).toContain("      fail-fast: false");
+    expect(install).toContain("        os: [ubuntu-latest, windows-latest]");
+    expect(install).toContain("          node-version: 22");
+    expect(install).toContain("        run: node scripts/packed-install-check.js --tarball tarball --checkout .");
+  });
+
+  it("every job that needs the pack job downloads the same grugops-tarball artifact", () => {
+    const consumers = jobNames(PACKED).filter((name) => jobBlock(PACKED, name).includes("    needs: pack"));
+    expect(consumers.length, "at least the install job consumes the tarball").toBeGreaterThan(0);
+    for (const name of consumers) {
+      const block = jobBlock(PACKED, name);
+      expect(block, `${name} downloads the artifact`).toContain("        uses: actions/download-artifact@v4");
+      expect(block, `${name} names the pack job's artifact`).toContain("          name: grugops-tarball");
+    }
+  });
+
+  it("no setup-node step sets a dependency cache", () => {
+    const setupNode = PACKED.split("\n").filter((line) => line.includes("uses: actions/setup-node@"));
+    expect(setupNode.length, "the workflow has setup-node steps to check").toBeGreaterThan(1);
+    expect(PACKED.split("\n").filter((line) => /^\s*cache(-dependency-path)?:/.test(line))).toEqual([]);
+  });
+
+  it("no line of a run script interpolates a workflow expression", () => {
+    const scripts = runScriptLines(PACKED);
+    expect(scripts.length, "the workflow has run scripts to check").toBeGreaterThan(1);
+    expect(scripts.filter((line) => line.includes("${{"))).toEqual([]);
+  });
+
+  it("uses only first-party actions/* steps on the v4 major", () => {
+    const uses = PACKED.split("\n").filter((line) => /^\s*(- )?uses:/.test(line));
+    expect(uses.length).toBeGreaterThan(0);
+    expect(uses.filter((line) => !/uses: actions\/[a-z-]+@v4$/.test(line.trim()))).toEqual([]);
+  });
+});
+
+describe("no npm token is named and ci.yml calls the reusable workflow", () => {
+  it("neither packed-install.yml nor ci.yml contains an npm token name, comments included", () => {
+    for (const [file, text] of [
+      ["packed-install.yml", PACKED],
+      ["ci.yml", CI],
+    ] as const) {
+      expect(text.length, `${file} was read`).toBeGreaterThan(0);
+      expect(text.includes("NPM_TOKEN"), `${file} names NPM_TOKEN`).toBe(false);
+      expect(text.includes("NODE_AUTH_TOKEN"), `${file} names NODE_AUTH_TOKEN`).toBe(false);
+    }
+  });
+
+  it("ci.yml has a packed-install job that uses ./.github/workflows/packed-install.yml", () => {
+    expect(jobBlock(CI, "packed-install")).toContain("    uses: ./.github/workflows/packed-install.yml");
+    expect(CI.split("\n").filter((line) => line.trim() === "uses: ./.github/workflows/packed-install.yml")).toHaveLength(1);
+  });
+});

@@ -10300,7 +10300,13 @@ const censusRelationshipFindings = (c: TripwireCensus): string[] => {
 // cases, the partial-clone guard and the argument grammar). The pin moved because a module landed, not to make a red go
 // away. Re-derived rather than incremented: `ls scripts/*.test.ts | wc -l` reports 89 on this tree (2026-11-26, plan
 // 45-06).
-const TRIPWIRE_MODULES = 89;
+//
+// 89 -> 90 (plan 46-06, 2026-11-29): ONE test module, `scripts/release-workflow.test.ts` — the shape cases of the
+// packed-install workflow and its ci.yml call (the trigger, the read-only permissions, the one pack job and its
+// artifact, the run scripts free of workflow expressions, no dependency cache, no npm token name). The pin moved because
+// a module landed, not to make a red go away. Re-derived rather than incremented: `ls scripts/*.test.ts | wc -l`
+// reports 90 on this tree (2026-11-29, plan 46-06).
+const TRIPWIRE_MODULES = 90;
 /**
  * Corpus-derived floors, expressed as RATES so the floor grows with the corpus it floors.
  * Each is set well below its measured live value: the point is to catch a measurement that
