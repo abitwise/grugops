@@ -256,6 +256,113 @@ describe("D-15: uninstall with no target acts on the git top level, or on the cu
   });
 });
 
+// ── WR-01: a target that is not an existing folder is refused, never created (plan 46-11, gap G-46-6) ──────────────
+//
+// Review WR-01: install.ts defaultTarget() reads the TARGET environment variable before the git top-level walk-up, and
+// findRepoTop used to walk up through folders that do not exist. So a stray TARGET (a common name in Makefiles,
+// cross-compilation setups and CI images), or a mistyped --target, naming a missing folder inside a repository passed
+// the D-14 refusal, and the write path created that folder and installed into it without a word. The rule held here:
+// a target that is not an existing folder is refused by name with exit 1, before the D-14 check and before any write,
+// with or without DRY_RUN; the refusal says when the value came from the TARGET environment variable.
+
+const MISSING_REFUSAL = "is not an existing folder";
+const ENV_CLAUSE = "TARGET environment variable";
+
+describe("WR-01: install and --migrate refuse a target that is not an existing folder (plan 46-11)", () => {
+  for (const dryRun of [false, true]) {
+    it(`a stray TARGET naming a missing folder inside a repository${dryRun ? " under DRY_RUN" : ""}: exit 1, named, nothing created`, () => {
+      const r = row();
+      const repo = makeRepoMarker(scratch("wr01-env"));
+      const missing = join(repo, "x86_64-unknown-linux-gnu");
+      const before = snapshotTree(repo);
+      // The relative name arrives through the TARGET environment variable, resolved against the current folder.
+      const run = spawnBin(INSTALL_JS, ["--claude", "--yes"], "x86_64-unknown-linux-gnu", r.kitHome, {
+        home: r.home,
+        cwd: repo,
+        env: hermeticEnv(r.home, r.bin),
+        dryRun,
+      });
+      expect(run.status, run.stdout + run.stderr).toBe(1);
+      expect(run.stdout).toBe("");
+      expect(run.stderr).toContain(MISSING_REFUSAL);
+      expect(run.stderr).toContain(ENV_CLAUSE);
+      expect(lineNamesPath(run.stderr.trim(), missing), run.stderr).toBe(true);
+      expect(existsSync(missing)).toBe(false);
+      expect(existsSync(r.kitHome)).toBe(false);
+      expect(snapshotTree(repo)).toBe(before);
+    });
+  }
+
+  it("--target naming a missing folder inside a repository: exit 1, named, no environment clause, nothing created", () => {
+    const r = row();
+    const repo = makeRepoMarker(scratch("wr01-flag"));
+    const missing = join(repo, "sbu");
+    const before = snapshotTree(repo);
+    const run = spawnBin(INSTALL_JS, ["--claude", "--yes", "--target", missing], repo, r.kitHome, {
+      home: r.home,
+      env: { ...hermeticEnv(r.home, r.bin), TARGET: undefined },
+    });
+    expect(run.status, run.stdout + run.stderr).toBe(1);
+    expect(run.stdout).toBe("");
+    expect(run.stderr).toContain(MISSING_REFUSAL);
+    expect(run.stderr).not.toContain("environment variable");
+    expect(lineNamesPath(run.stderr.trim(), missing), run.stderr).toBe(true);
+    expect(existsSync(missing)).toBe(false);
+    expect(existsSync(r.kitHome)).toBe(false);
+    expect(snapshotTree(repo)).toBe(before);
+  });
+
+  it("--migrate --target naming a missing folder is refused the same way", () => {
+    const r = row();
+    const repo = makeRepoMarker(scratch("wr01-migrate"));
+    const missing = join(repo, "missing");
+    const before = snapshotTree(repo);
+    const run = spawnBin(INSTALL_JS, ["--migrate", "--claude", "--yes", "--target", missing], repo, r.kitHome, {
+      home: r.home,
+      env: { ...hermeticEnv(r.home, r.bin), TARGET: undefined },
+    });
+    expect(run.status, run.stdout + run.stderr).toBe(1);
+    expect(run.stdout).toBe("");
+    expect(run.stderr).toContain(MISSING_REFUSAL);
+    expect(existsSync(missing)).toBe(false);
+    expect(existsSync(r.kitHome)).toBe(false);
+    expect(snapshotTree(repo)).toBe(before);
+  });
+
+  it("--target naming an existing regular file is refused", () => {
+    const r = row();
+    const repo = makeRepoMarker(scratch("wr01-file"));
+    const file = join(repo, "notes.txt");
+    writeFileSync(file, "user notes\n");
+    const before = snapshotTree(repo);
+    const run = spawnBin(INSTALL_JS, ["--claude", "--yes", "--target", file], repo, r.kitHome, {
+      home: r.home,
+      env: { ...hermeticEnv(r.home, r.bin), TARGET: undefined },
+    });
+    expect(run.status, run.stdout + run.stderr).toBe(1);
+    expect(run.stdout).toBe("");
+    expect(run.stderr).toContain(MISSING_REFUSAL);
+    expect(lineNamesPath(run.stderr.trim(), file), run.stderr).toBe(true);
+    expect(existsSync(r.kitHome)).toBe(false);
+    expect(snapshotTree(repo)).toBe(before);
+  });
+
+  it("control: --target naming an existing subfolder of a repository is still accepted", () => {
+    const r = row();
+    const repo = makeRepoMarker(scratch("wr01-control"));
+    const pkg = join(repo, "packages", "app");
+    mkdirSync(pkg, { recursive: true });
+    const run = spawnBin(INSTALL_JS, ["--claude", "--yes", "--target", pkg], repo, r.kitHome, {
+      home: r.home,
+      env: { ...hermeticEnv(r.home, r.bin), TARGET: undefined },
+      dryRun: true,
+    });
+    expect(run.status, run.stdout + run.stderr).toBe(0);
+    expect(run.stderr).not.toContain(MISSING_REFUSAL);
+    expect(run.stderr).not.toContain(REFUSAL);
+  });
+});
+
 // ── the git-equivalence table (D-13) ───────────────────────────────────────────────────────────────────────────────
 
 const GIT_HOME = scratch("git-home");
