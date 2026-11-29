@@ -4,17 +4,17 @@ milestone: v3.1
 milestone_name: Upstream design, consultation and one-command install
 current_phase: 46
 current_phase_name: One-command install and install --migrate docs
-status: executing
-stopped_at: Completed 46-13-PLAN.md
-last_updated: "2026-11-29T21:02:47.571Z"
+status: verifying
+stopped_at: Completed 46-14-PLAN.md
+last_updated: "2026-11-29T22:18:58.899Z"
 last_activity: 2026-11-29
 last_activity_desc: Phase 46 execution started
-state_head: bd63cd8d911335a7ffdb8c88108e9fb7e6ef20e2
+state_head: 1ce3d662ea8aeb7123b869f4c741f2ee9b74471f
 progress:
   total_phases: 6
   completed_phases: 2
   total_plans: 44
-  completed_plans: 43
+  completed_plans: 44
   percent: 33
 ---
 
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-11-27 after Phase 45)
 
 Phase: 46 (One-command install and install --migrate docs) — EXECUTING
 Plan: 14 of 14
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-11-29 — Phase 46 execution started
 
 ## Gap-closure round 7 — PLANNED 2026-08-06, ready to execute
@@ -947,6 +947,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 46 P11 | 29 min | 3 tasks | 9 files |
 | Phase 46 P12 | 26min | 3 tasks | 10 files |
 | Phase 46 P13 | 60 min | 3 tasks | 9 files |
+| Phase 46 P14 | 75 min | 3 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -2682,6 +2683,8 @@ Recent decisions affecting current work:
 - [Phase 46]: 46-12: WR-02 closed by warning, not by moving the default target (D-13 stays). A marker in a folder between the current folder and the walk-up top level gives install a stderr warning and uninstall a counted verify (exit 3) when the top holds no marker, else a stderr warning
 - [Phase 46]: 46-13: the release CI gate (ci-passed job, scripts/release-ci-gate.js) requires test (ubuntu-latest) of a ci.yml push run on the tagged commit to conclude success, waits up to 50 minutes, and sits beside D-04 gate 3 rather than renumbering it
 - [Phase 46]: 46-13: the publish job runs in environment npm-release; the environment, the required v* tag ruleset and the trusted publisher requiring --env npm-release are human steps in CONTRIBUTING.md, Protecting the publish job
+- [Phase 46]: 46-14: npm publishing access recorded under the label Olger quoted, 'Require two-factor authentication and disallow bypass 2fa tokens (recommended)'; its effect on every token is UNKNOWN - verify
+- [Phase 46]: 46-14: npm-release environment exists but its v* rule is type branch, not tag; no v* tag ruleset exists (read back 2026-11-29); both open for the maintainer before the next release tag
 
 ### Pending Todos
 
@@ -2705,7 +2708,7 @@ Recent decisions affecting current work:
 
 **Open — carried into the next milestone:**
 
-- **[Phase 42] Four open code-review warnings, advisory** (42-REVIEW.md re-run 2026-11-17, `42-REVIEW-DISPOSITION.md`): WR-01 plugin real-path containment covers only a manifest `skills` path, not the default `skills/` folder or per-skill links; WR-02 an unresolvable `skills` path gets a false refusal reason; WR-03 the `claude --version` probe fails with ENOENT when `HOME` does not exist; WR-04 a CR-02 test fails under a long TMPDIR. Four Info items (IN-01..IN-04) also open. None defeats SKILL-05 (verification 5/5).
+- **[Phase 42] Four open code-review warnings, advisory** (42-REVIEW.md re-run 2026-11-17, `42-REVIEW-DISPOSITION.md`): WR-01 plugin real-path containment covers only a manifest `skills` path, not the default `skills/` folder or per-skill links; WR-02 an unresolvable `skills` path gets a false refusal reason; WR-03 the `claude --version` probe fails with ENOENT when `HOME` does not exist; WR-04 a CR-02 test fails under a long TMPDIR. Four Info items (IN-01..IN-04) also open. defeats SKILL-05 (verification 5/5).
 - **[Phase 38] Board stays over budget on a migrated real repository** — a code span holding `<!-- RUN -->` in Done row ABC-109 is read by the phase 37 state rules as an HTML comment, so the Done roll is skipped (`install --migrate` notes it, `state-roll.js` exits 2); the board stays at 221,821 bytes against 24,576, and leftover header comment blocks plus 190 long rows keep it over budget even after a roll. Whether a code span counts as a comment is `UNKNOWN - verify`. Logged open in `deferred-items.md` (finding C of 38-DOGFOOD.md).
 - **[Phase 38] Trace order depends on which context root holds a task** — `collectTraceNotes` reads the live root, then the archive root, so a move between roots can reorder a trace file; every install arm that moves a folder now renders the trace afterwards, but a move by hand or by a later tool leaves it stale until the next render (`state-check` reports `trace-stale`). Order-independence changes the phase 37 trace model; logged open in `deferred-items.md` (finding B).
 - **[Phase 38] Five open Info review findings** (38-REVIEW-DISPOSITION.md): IN-01 `parseNfrIndex` embedded but unused, IN-02 a literal U+FEFF in the source, IN-03 docs say the traceability matrix is "split" while the code archives it and renders a fresh trace, IN-04 removing a trailing `_Updated:` line drops the board's final newline, IN-05 duplicate refusal for a linked `.grugops/context/` with `--archive-done-context`.
@@ -2763,6 +2766,7 @@ Recent decisions affecting current work:
 - [Phase 33] prod-deploy guard: round-4 review CR-01 and CR-02 are LIVE bypasses accepted open at the Phase 33 close (D-33-R4-08), not fixed; WINDOWS.md rows 301-302; first in the next phase, ahead of every other carried item (D-33-R4-06 redesign is coupled).
 - [Phase 40] Role-safety guard residuals accepted open at the Phase 40 close (2026-11-04): CR-05 and CR-06 (the D-30 stand-in admits a `## Hard limits` sentence moved to an unfrozen section, or a permission under a planted `# ` heading, with no human row); WR-12 (`_role-switch-protocol.md` never inventoried) awaits a named-human ruling; WR-10, WR-11, IN-08..IN-10 open in 40-REVIEW-DISPOSITION.md
 - READ-1 Group B: 12 rows in scripts/runnable-ref/note-read-sites.test.ts stay red; the root ladder fail-open needs a new gap plan, not yet written. CR-01, READ-1 and the fail-open are open.
+- Before the next release tag (46-14 read-back 2026-11-29): the npm-release environment's v* deployment rule is type branch, not tag, and no v* tag ruleset exists; maintainer to fix both (CONTRIBUTING.md, Protecting the publish job, steps 1 and 2)
 
 ### Quick Tasks Completed
 
@@ -3090,8 +3094,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-11-29T21:02:46.938Z
-Stopped at: Completed 46-13-PLAN.md
+Last session: 2026-11-29T22:18:45.622Z
+Stopped at: Completed 46-14-PLAN.md
 Resume file: None
 
 ## Operator Next Steps

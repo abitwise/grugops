@@ -287,7 +287,7 @@ Plans:
   4. `npm view grugops` shows `3.1.0-rc.0` under dist-tag `next`, published by hand by a named human early in the milestone; after that, releases publish only from CI through trusted publishing, staged until a named human approves, with no long-lived npm token (INST-07)
   5. PROJECT.md records the decision that amends the Out of Scope line (no global binary is documented or required; `npm i -g` is unsupported); the README documents the Claude Code plugin one-liner as a second, Claude-Code-only path with one plugin name everywhere; and README.md, docs/usage.md and docs/how-it-works.md name `install --migrate` and link the pre-v3 page in a form that resolves from the kit home (INST-08, INST-09, DOC-01)
 
-**Plans:** 13/14 plans executed (10 executed; 4 gap-closure plans from the 2026-11-29 UAT, G-46-1 and G-46-6)
+**Plans:** 14/14 plans executed (10 executed; 4 gap-closure plans from the 2026-11-29 UAT, G-46-1 and G-46-6)
 
 Plans:
 **Wave 1**
@@ -320,7 +320,7 @@ Plans:
 - [x] 46-11-PLAN.md — WR-01 (G-46-6): refuse a `--target` or `TARGET` that is not an existing folder in install, `--migrate` and uninstall; under npx say when `TARGET` chose the folder; findRepoTop returns null for a missing path (test-first)
 - [x] 46-12-PLAN.md — WR-02 (G-46-6): warn when a folder between the current folder and the git top level holds an older install marker; uninstall reports INCOMPLETE (exit 3) with the remedy instead of "complete"; the default target stays the top level (D-13; test-first)
 - [x] 46-13-PLAN.md — WR-03 and WR-04 (G-46-6): a `ci-passed` release job that requires CI's `test (ubuntu-latest)` on the tagged commit, `environment: npm-release` on the publish job, and the human protection steps in a safe order in CONTRIBUTING.md
-- [ ] 46-14-PLAN.md — G-46-1 and the records: a named human sets "Require two-factor authentication and disallow tokens" on npmjs.com (and may create the environment and tag ruleset); the release record's dist-tags and lockdown lines refreshed; WR-01..WR-04 moved to fixed
+- [x] 46-14-PLAN.md — G-46-1 and the records: a named human sets "Require two-factor authentication and disallow tokens" on npmjs.com (and may create the environment and tag ruleset); the release record's dist-tags and lockdown lines refreshed; WR-01..WR-04 moved to fixed
 
 **Notes**: Claim the npm name first (S-04, research D8 and D9): the first plan prepares a publishable manifest (today's `package.json` is the private `grugops-tooling`) so a named human can publish `3.1.0-rc.0`. `install.js` stays the single installer (D-07/D-08) behind a thin dispatcher that checks Node. S-03 amends the v1.1 Out of Scope line; the docs never show `-g` or `@latest`. The migrate docs ride here because both changes rewrite the README install claims. The plugin-name drift includes `CLAUDE.md` (`grug@grugops`) against `install/README.md` (`grugops@grugops`). Research flag: the first publish and staging, provenance through staging, the installer run from an ephemeral package source end to end, and the Windows proof; whether trusted publishing can publish a brand-new package's first version is `UNKNOWN - verify`. The existing windows-latest test leg stays out of scope; only the packed-tarball install job must be green. No agent approves a staged publish.
 
@@ -372,7 +372,7 @@ Plans:
 |-------|-----------|----------------|--------|-----------|
 | 44. Upstream source declaration and pin check | v3.1 | 14/14 | Complete    | 2026-11-25 |
 | 45. Traceability, build requests and architecture as input | v3.1 | 16/16 | Complete    | 2026-11-27 |
-| 46. One-command install and install --migrate docs | v3.1 | 13/14 | In Progress | - |
+| 46. One-command install and install --migrate docs | v3.1 | 14/14 | In Progress | - |
 | 47. Universal consultant | v3.1 | 0/TBD | Not started | - |
 | 47.1. Configurable fast flow to local main | v3.1 | 0/TBD | Not started | - |
 | 48. Feature docs and the 3.1.0 release | v3.1 | 0/TBD | Not started | - |
