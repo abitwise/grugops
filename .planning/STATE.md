@@ -5,16 +5,16 @@ milestone_name: Upstream design, consultation and one-command install
 current_phase: 46
 current_phase_name: One-command install and install --migrate docs
 status: executing
-stopped_at: Completed 46-11-PLAN.md
-last_updated: "2026-11-29T19:30:35.503Z"
+stopped_at: Completed 46-12-PLAN.md
+last_updated: "2026-11-29T19:58:51.222Z"
 last_activity: 2026-11-29
 last_activity_desc: Phase 46 execution started
-state_head: 4faf6602a0301c13e26cbd5754ae7a1689f55fa6
+state_head: 14eff3fd670301c5a9b30867070f35d55a10c665
 progress:
   total_phases: 6
   completed_phases: 2
   total_plans: 44
-  completed_plans: 41
+  completed_plans: 42
   percent: 33
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-27 after Phase 45)
 ## Current Position
 
 Phase: 46 (One-command install and install --migrate docs) — EXECUTING
-Plan: 12 of 14
+Plan: 13 of 14
 Status: Ready to execute
 Last activity: 2026-11-29 — Phase 46 execution started
 
@@ -945,6 +945,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 46 P09 | 54min | 3 tasks | 14 files |
 | Phase 46 P10 | 25min | 3 tasks | 3 files |
 | Phase 46 P11 | 29 min | 3 tasks | 9 files |
+| Phase 46 P12 | 26min | 3 tasks | 10 files |
 
 ## Accumulated Context
 
@@ -2677,6 +2678,7 @@ Recent decisions affecting current work:
 - [Phase 46]: 46-10: the registry metadata lists a SLSA provenance attestation for 3.1.0-rc.1; the npmjs.com page observation and the 2FA/no-token lockdown are UNKNOWN - verify (not stated by the human)
 - [Phase 46]: 46-11: a --target or TARGET that is not an existing folder is refused with exit 1 in install, --migrate and uninstall; grugops never creates the target folder
 - [Phase 46]: 46-11: under npx only, both binaries note on stderr when the target came from the TARGET environment variable
+- [Phase 46]: 46-12: WR-02 closed by warning, not by moving the default target (D-13 stays). A marker in a folder between the current folder and the walk-up top level gives install a stderr warning and uninstall a counted verify (exit 3) when the top holds no marker, else a stderr warning
 
 ### Pending Todos
 
@@ -3086,8 +3088,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-11-29T19:30:35.071Z
-Stopped at: Completed 46-11-PLAN.md
+Last session: 2026-11-29T19:58:50.683Z
+Stopped at: Completed 46-12-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
