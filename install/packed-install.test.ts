@@ -1,10 +1,13 @@
-// install/packed-install.test.ts — the packed-tarball round trip in the vitest suite (phase 46, plan
-// 46-04; INST-01, INST-02).
+// install/packed-install.test.ts — the packed-tarball round trip in the vitest suite (phase 46, plans
+// 46-04 and 46-05; INST-01, INST-02, INST-05).
 //
 // It packs this tree with `npm pack`, then runs scripts/packed-install-check.js against the tarball:
-// npx installs all six agents through the `grugops` bin, `--check` passes, and `uninstall` fetched
-// into a second, empty npm cache restores the user's CLAUDE.md. The round-trip logic lives once, in
-// that script, so this wrapper and the CI packed-install job (plan 46-06) run the same check.
+// through the `grugops` bin, npx previews and installs all six agents, installs again with no byte
+// changed, passes `--check`, `--update` and `--migrate`, builds the same kit home and repository as a
+// checkout install, previews the uninstall, and `uninstall` fetched into a second, empty npm cache
+// leaves what a checkout uninstall leaves. No step prints an npm cache path. The round-trip logic
+// lives once, in that script, so this wrapper and the CI packed-install job (plan 46-06) run the same
+// check.
 //
 // Skipped on win32: the windows-latest packed-install job runs this check (plan 46-06).
 
@@ -41,7 +44,7 @@ describe.skipIf(WIN)("packed install (npm pack, then npx through the grugops bin
     if (scratch !== "") rmSync(scratch, { recursive: true, force: true });
   });
 
-  it("installs all six agents, passes --check, and uninstalls from an empty cache", () => {
+  it("previews, installs twice, checks, updates, migrates, matches a checkout install, and uninstalls from an empty cache", () => {
     const r = spawnSync(process.execPath, [join(REPO_ROOT, "scripts", "packed-install-check.js"), "--tarball", tarball], {
       cwd: REPO_ROOT,
       encoding: "utf8",
@@ -50,5 +53,8 @@ describe.skipIf(WIN)("packed install (npm pack, then npx through the grugops bin
     const out = `${r.stdout}${r.stderr}`;
     expect(out, out).toContain("== packed install check: PASS ==");
     expect(r.status, out).toBe(0);
+    // Plan 46-05: the tarball preflight and the nine steps each print one PASS line, in order.
+    const steps = out.split("\n").filter((l) => l.startsWith("PASS ")).map((l) => l.slice(5).split(" ")[0]);
+    expect(steps).toEqual(["tarball", "dry-run", "install", "reinstall", "check", "update", "migrate", "twin", "uninstall-dry-run", "uninstall"]);
   }, 170_000);
 });
