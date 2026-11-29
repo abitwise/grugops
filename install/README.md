@@ -66,6 +66,76 @@ The flags name the agents to install for: one flag per supported agent (`--claud
 `--antigravity`, `--opencode`, `--copilot`, `--pi`), and there is no all-agents flag. Each run writes
 the shared files and the entries of the agents it is for (see "What the installer touches" below).
 
+### One command with npx (no clone)
+
+Run these from inside the repository you install into:
+
+```sh
+# Install for Claude Code. The other agent flags are --codex, --antigravity, --opencode,
+# --copilot and --pi; name one or more:
+npx grugops@<version> --claude
+# Preview first; changes nothing on disk:
+npx grugops@<version> --claude --dry-run
+# Check an install:
+npx grugops@<version> --check
+# Refresh the shared kit home from this version:
+npx grugops@<version> --update
+# Move an older install to the current layout (see "Migrating an existing install"):
+npx grugops@<version> --migrate
+# Undo, and preview the undo:
+npx grugops@<version> uninstall --claude
+npx grugops@<version> uninstall --claude --dry-run
+```
+
+On Windows PowerShell 5.1, type `npx.cmd` in place of `npx`:
+
+```powershell
+npx.cmd grugops@<version> --claude
+```
+
+In PowerShell, plain `npx` runs `npx.ps1`, a PowerShell script, which the default PowerShell 5.1
+execution policy on a Windows client is expected to block; grugops has not run that on a client
+(`UNKNOWN - verify`). `npx.cmd` is not a PowerShell script, so the execution policy does not apply to
+it. CI runs the `npx.cmd` install, `--check` and uninstall under Windows PowerShell 5.1 with a
+Restricted execution policy.
+
+`<version>` is the version in the README Quickstart. Every command names a version: none is
+unpinned and none uses the `latest` tag, because one shared kit home serves every repository you
+install into, and a command that picked up a new version by itself would change the kit under all of
+them at once. A global npm install of grugops is unsupported and not needed. `grugops@3.1.0-rc.0` on
+npm has no command and does not install; use the version the README Quickstart names.
+
+What the command does:
+
+- It runs the same single installer as a checkout install. The package's `grugops` command is a
+  thin launcher: it hands a first argument of `uninstall`, with the rest, to `install/uninstall.js`,
+  hands everything else to `install/install.js`, and passes the exit code back.
+- It needs Node.js 22 or later. On older Node the launcher, `install.js` and `uninstall.js` each print
+  `grugops needs Node.js 22 or later; this is Node.js <version>. Install Node.js 22 or later and run
+  the command again. Nothing was written.` and exit `1`.
+- The kit lands in the shared kit home, `~/.grugops` unless `GRUGOPS_HOME` names another folder, as
+  with a checkout install. No copy of the package is kept there: a command printed to finish, repeat
+  or undo an install fetches the same version again.
+- `.grugops/install.json` records `"source": "npm:grugops@<version>"`, and the `source:` line the
+  run prints names `npm:grugops@<version>`, never a folder in npm's cache. A checkout install
+  records no `source`.
+- Symlink mode needs a checkout. Under npx, `--symlink` or `INSTALL_MODE=symlink` is refused with
+  exit `2` and nothing changes: `install.js: symlink mode needs a grugops checkout; under npx
+  grugops@<version> the install is a copy. Drop --symlink and unset INSTALL_MODE or set it to copy.`
+- `--update` refreshes the kit home from the version the command names, with the same downgrade
+  warning as a checkout run (see "Updating the shared kit").
+
+### From a checkout (contributors, offline use)
+
+Clone grugops once, then run the installer from the checkout against any repository:
+
+```sh
+git clone https://github.com/abitwise/grugops.git ~/grugops
+node ~/grugops/install/install.js --target /path/to/your-project
+```
+
+The examples below run from inside the checkout:
+
 ```sh
 # Install into a chosen repo (run from the grugops checkout; the target can be anywhere) for Claude Code:
 node install/install.js --target /path/to/repo --claude
@@ -82,7 +152,7 @@ node install/install.js --yes --claude
 
 # Preview first — prints the plan, changes NOTHING on disk (in either root):
 DRY_RUN=1 node install/install.js
-# The same preview as a flag (every install.js mode takes it; uninstall.js does not):
+# The same preview as a flag (every install.js mode takes it, and uninstall.js takes it too):
 node install/install.js --dry-run
 
 # Put the shared kit somewhere other than ~/.grugops:
@@ -103,6 +173,12 @@ GRUGOPS_SRC=<dir> node`, and an uninstall command with `GRUGOPS_HOME=<dir> GRUGO
 checkout the script is in are stated too, and no printed command carries `--symlink`, so a
 `GRUGOPS_HOME`, `INSTALL_MODE` or `GRUGOPS_SRC` exported in your shell does not change what a
 printed command does.
+Under npx a printed command names the package instead of a script path: an install command starts
+with `GRUGOPS_HOME=<dir> INSTALL_MODE=copy npx grugops@<version>`, and an uninstall command with
+`GRUGOPS_HOME=<dir> npx grugops@<version> uninstall`. No npm cache path is printed, and no
+`GRUGOPS_SRC`. The variable prefix is POSIX shell syntax, so it does not run as written in
+PowerShell or cmd: there, set the variables first and then run the rest of the command. This holds
+for every printed command, from a checkout too, and is a known gap.
 `install.js --check` reads the install marker it checks (`.grugops/install.json`). When that marker
 is install's own record for this directory, the install commands `--check` prints carry the kit home
 and install mode the marker records, whatever kit home or mode the `--check` run was given, and
@@ -301,8 +377,8 @@ step, a Makefile), read the exit code. Both `install.js` and `uninstall.js` use 
 | Code | Meaning |
 |------|---------|
 | `0` | **complete** — every class installed (or removed); the run printed `== install complete ==` (or `== uninstall complete ==`). The **non-install modes** exit `0` too, and each prints its **own** closing line rather than the install banner — `--check` on a clean doctor prints `ALL CHECKS PASSED`, `--update` prints `== update complete ==` only when the kit was copied, `--prune-old-kit` prints `== prune complete ==`, and a `--migrate` on an already-migrated repo says what it changed (the legacy handoffs backup it made, named, and whether it was recorded in `.grugops/install.json`; [docs/pre-v3-state-layout.md](../docs/pre-v3-state-layout.md) describes that backup) or that nothing was changed. All four are **`install.js` only**. `uninstall.js` also exits `0` when it left a recorded file you edited: it then prints `== uninstall complete — N recorded item(s) left in place; .grugops/install.json kept to record them ==` (see Undo). An uninstall that removes some agents (`--codex`, …) adds which agents it removed and which stay installed to its closing line (see "Removing one agent" under Undo). So do not test for the install banner to decide a run succeeded; test the exit code. |
-| `1` | **refused or aborted** — the run changed nothing. The self-checkout guard (the target looks like the grugops source checkout) is the usual cause, and **both binaries implement it**: each writes a refusal to stderr naming `--allow-self`, and neither writes nor removes anything. `install.js` also refuses a kit home that overlaps the target (see the kit-home paragraph below), refuses when no agent was named, none is recorded and none was detected (see "Which agents an unattended install is for"), and refuses when the agent list at a terminal is cancelled with Ctrl-C or confirmed with no agent checked (see "The agent list at a terminal"); each of these selection refusals names every agent flag. When `.grugops/install.json` is a file install cannot use, these selection refusals exit `3` instead, with the `verify` line about the file (row `3`). `install.js` also refuses a plain install on a repository whose planning state is still in the pre-v3 layout, and names the `--migrate` command; [docs/pre-v3-state-layout.md](../docs/pre-v3-state-layout.md) describes that refusal. `--check` also reports `1` on a doctor FAIL — that half is **`install.js` only**, because `uninstall.js` has no doctor mode. |
-| `2` | **bad usage** — an unknown argument, `--target` with no value, or (`install.js` only) an agent flag (`--claude`, `--codex`, …) combined with `--check`, `--update` or `--prune-old-kit`. Nothing was read or written. |
+| `1` | **refused or aborted** — the run changed nothing. The self-checkout guard (the target looks like the grugops source checkout) is the usual cause, and **both binaries implement it**: each writes a refusal to stderr naming `--allow-self`, and neither writes nor removes anything. `install.js` also refuses a kit home that overlaps the target (see the kit-home paragraph below), refuses when no agent was named, none is recorded and none was detected (see "Which agents an unattended install is for"), and refuses when the agent list at a terminal is cancelled with Ctrl-C or confirmed with no agent checked (see "The agent list at a terminal"); each of these selection refusals names every agent flag. When `.grugops/install.json` is a file install cannot use, these selection refusals exit `3` instead, with the `verify` line about the file (row `3`). `install.js` also refuses a plain install on a repository whose planning state is still in the pre-v3 layout, and names the `--migrate` command; [docs/pre-v3-state-layout.md](../docs/pre-v3-state-layout.md) describes that refusal. `--check` also reports `1` on a doctor FAIL — that half is **`install.js` only**, because `uninstall.js` has no doctor mode. These refusals exit `1` too, each before anything is written: Node.js older than 22, in the npx launcher, `install.js` and `uninstall.js` (`grugops needs Node.js 22 or later; this is Node.js <version>. Install Node.js 22 or later and run the command again. Nothing was written.`); the home directory as the target, in install, `--migrate`, `--check`, `--prune-old-kit` and `uninstall.js` (`refusing: the target is your home directory (<home>). grugops installs into a repository, not the home folder; pass --target <repo>.`, or `refusing: the git top level found from <folder> is your home directory (<home>). …` when the walk up from the current folder found it, and from `uninstall.js` `refusing: the target is your home directory (<home>); uninstall acts on a repository, not the home folder. Pass --target <repo>.`); a target that is not inside a git repository, in install and `--migrate` (``refusing: <target> is not inside a git repository. Run `git init` there first, then run the install again.``); and a package version the npx launcher cannot read (`grugops: cannot read the package version from <file> (<reason>); the package is incomplete. Nothing was written.`). |
+| `2` | **bad usage** — an unknown argument, `--target` with no value, or (`install.js` only) an agent flag (`--claude`, `--codex`, …) combined with `--check`, `--update` or `--prune-old-kit`. Nothing was read or written. Under npx, `install.js` also exits `2` on `--symlink` or `INSTALL_MODE=symlink` (symlink mode needs a checkout; see "One command with npx"), and both binaries exit `2` when `GRUGOPS_NPX_VERSION` holds a value the running package does not match. The npx launcher sets that variable, so unset it to run from a checkout. |
 | `3` | **incomplete** — the run went ahead but could not finish a whole class, and printed `== install INCOMPLETE — N item(s) need verification ==` (`uninstall.js` prints the same line with `uninstall` in place of `install`, `--update` with `update`, `--migrate` with `migrate`, and `--prune-old-kit` with `prune`). Every `verify` line in the output names what was left undone and the remedy for it. `install.js` also exits `3`, and stops before it writes anything in the repository or the kit home, when `.grugops/install.json` is a file it cannot use, whether or not an agent was named or could be chosen: a file install never wrote, one it cannot read, or one whose install ledger is malformed (see the paragraph under Undo that opens "The marker is install's record for one directory"). |
 
 Code `3` is the important one: grug not lie about finish. A run that could not read a source
@@ -381,9 +457,18 @@ stdout and nothing on disk changes. Almost always the fix is to name the repo yo
 ### Choosing the target (`--target`, the prompt, `--yes`)
 
 Where the install lands is resolved in this precedence: **`--target <repo>`** wins, then the
-**`TARGET=` env var**, then a **prompt** (defaulting to the current directory). The `--target`
-flag means you can install into any repo from any working directory — you no longer have to
-`cd` into the repo first.
+**`TARGET=` env var**, then the **git top level of the current folder** (at a terminal the prompt
+shows it as its default), then the **current folder**. The `--target` flag means you can install
+into any repo from any working directory — you no longer have to `cd` into the repo first.
+
+A target you name may be any folder inside a git repository, its top level or a subfolder (a package
+folder in a monorepo, say). Install and `--migrate` refuse a target that is not inside a git
+repository, with `git init` as the remedy (exit `1`). `--check`, `--update`, `--prune-old-kit` and
+uninstall are not refused outside a repository: `--check` only reads, `--update` and
+`--prune-old-kit` touch only the kit home, and uninstall must work after `.git` is gone. Every mode
+except `--update` refuses the home directory as its target; `--update` reads no target, so starting
+it from the home folder works. Uninstall with no target acts on the git top level of the current
+folder too, or on the current folder once `.git` is gone.
 
 `--target` needs a value. `--target` given last, `--target=` with nothing after it, and `--target`
 followed by another option are bad usage in both binaries (exit `2`, with a usage line), and nothing
@@ -1147,6 +1232,11 @@ section "Pi (pi.dev) conventions".
 node install/uninstall.js --target /path/to/repo
 # preview the reversal first (read the note below before previewing inside a grugops checkout):
 DRY_RUN=1 node install/uninstall.js --target /path/to/repo
+# the same preview as a flag; uninstall.js accepts --dry-run:
+node install/uninstall.js --dry-run --target /path/to/repo
+# the same with npx, from inside the repository:
+npx grugops@<version> uninstall
+npx grugops@<version> uninstall --dry-run
 ```
 
 **The self-checkout guard is always on, and `DRY_RUN=1` does not exempt it.** It is a mechanical
@@ -1559,6 +1649,9 @@ node install/install.js --migrate --target /path/to/repo
 node install/install.js --migrate --dry-run --target /path/to/repo
 # also move finished tickets' context folders to .grugops/archive/context/:
 node install/install.js --migrate --archive-done-context --target /path/to/repo
+# the same with npx, from inside the repository:
+npx grugops@<version> --migrate
+npx grugops@<version> --migrate --dry-run
 ```
 
 **The v3 state move.** On a repository whose planning state is still in the pre-v3 layout,
@@ -1681,6 +1774,9 @@ When you pull a newer grugops checkout and want every repo to pick up the new ki
 node install/install.js --update
 # preview the refresh first (changes NOTHING on disk):
 DRY_RUN=1 node install/install.js --update
+# the same with npx, refreshing the kit home from the version the command names:
+npx grugops@<version> --update
+npx grugops@<version> --update --dry-run
 ```
 
 `--update` is **kit-home-only**: it refreshes the read-only kit at `${GRUGOPS_HOME:-$HOME/.grugops}`
@@ -1714,7 +1810,9 @@ not write.
 If the checkout you run `--update` from is **older** than the kit already installed (a downgrade),
 `--update` prints a clear warning naming both versions and then **proceeds** — it refreshes the kit
 to the older version (retaining the newer one as the timestamped backup) rather than refusing. If
-that was not what you intended, the backup is right there to restore.
+that was not what you intended, the backup is right there to restore. The check compares
+MAJOR.MINOR.PATCH only and ignores a pre-release suffix, so a move from `3.1.0` to `3.1.0-rc.1` is
+not warned, although SemVer orders `3.1.0-rc.1` before `3.1.0`; the refresh goes ahead either way.
 
 ### Pruning old backups (`--prune-old-kit`)
 
@@ -1788,16 +1886,21 @@ Claude Code can also install grugops as a plugin, which gives you the colon-name
 commands (`/grugops:plan`, `/grugops:ticket`, …). The plugin form cannot carry Claude Code
 permission rules, so it adds no ask-rule speed bump; only the scripted installer writes those (§5).
 
-The plugin writes nothing under `tools/grugops/`. Workflow 17 needs `tools/grugops/claim.js` and
-`tools/grugops/note.js`, so run the scripted install (§2) in the repository as well. The two forms
-coexist.
+This path is for Claude Code only. The plugin gives the `/grugops:<cmd>` skills, but not the
+per-repository state or the `tools/grugops/` programs the queue needs (Workflow 17 runs
+`tools/grugops/claim.js` and `tools/grugops/note.js`), so run the npx install (§2) in the repository
+as well. The two forms coexist.
 
 In Claude Code:
 
 ```
-/plugin marketplace add abitwise/grugops   # UNKNOWN - verify against current tool docs
-/plugin install grugops@grugops            # UNKNOWN - verify against current tool docs
+/plugin marketplace add abitwise/grugops#v<version>   # tag pin per code.claude.com/docs/en/discover-plugins; not yet run live: UNKNOWN - verify
+/plugin install grugops@grugops
 ```
+
+`grugops@grugops` is the plugin `grugops` from the marketplace `grugops`; a live run of
+`claude plugin install grugops@grugops` installed it. The `#v<version>` tag pin follows the vendor
+docs and has not been run live.
 
 The standalone skills installed by the scripted path use the dash form (`/grugops-plan`); the
 plugin form uses the colon form (`/grugops:plan`). Both coexist. Plugin and marketplace schema
