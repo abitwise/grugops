@@ -21,7 +21,8 @@ public.
 An agent may prepare a release: the version bump, and a passing
 `node scripts/version-agreement.js v<version>`. A named human pushes `main`, pushes the tag, and
 approves the staged version. No agent approves a staged version, configures trusted publishing or
-pushes a release tag. The npm package `grugops` belongs to the maintainer's personal npm account.
+pushes a release tag, and no agent creates or changes the repository's environments or rulesets.
+The npm package `grugops` belongs to the maintainer's personal npm account.
 
 ### History
 
@@ -55,12 +56,83 @@ two-factor authentication and disallow tokens. npm's documentation says this set
 traditional token authentication, so publishing through trusted publishing (OIDC) keeps working.
 No npm token exists in the repository or in its secrets, and none is added.
 
+### Protecting the publish job
+
+Do this once, before the next release tag, in the order below. The release workflow's `publish`
+job runs in the GitHub environment `npm-release` (review WR-04). npm trusted publishing matches the
+repository and the workflow file, and matches an environment only when its configuration names
+one. Until the steps below are done, anyone with write access could push a branch whose
+`release.yml` drops the gates, and npm would accept that run's token. After them, only the
+reviewed `release.yml`, run from a `v*` tag the maintainer pushed, can stage a version. The
+trusted publisher stays stage-only, and no npm token is added (D-05). Each step says why it sits
+where it does. These steps are written down here; a named human performs them, and the release
+record says when each was done.
+
+The GitHub setting names below are quoted from docs.github.com, "Managing environments for
+deployment", "Creating rulesets for a repository" and "Available rules for rulesets" (read
+2026-11-29).
+
+1. **Create the environment `npm-release` and limit it to `v*` tags.** In the repository's
+   settings, open Environments, click **New environment**, enter `npm-release` and click
+   **Configure environment**. In the **Deployment branches** dropdown choose **Selected branches
+   and tags**, click **Add deployment branch or tag rule**, set "Ref type" to **Tag**, enter the
+   pattern `v*` and click **Add rule**. Optionally select **Required reviewers** and add yourself,
+   so a stage also waits for your approval in GitHub.
+
+   Why first: `release.yml` names the environment, and GitHub creates a missing environment, with
+   no protection rules, the first time a job that names it runs. An environment created by hand
+   before the next release tag carries its tag rule from the first run.
+
+2. **Add a tag ruleset for tags matching `v*`.** In the repository's settings, open Rulesets,
+   click **New ruleset**, then **New tag ruleset**. Give it a name, set its enforcement status to
+   **Active**, and under "Target tags" click **Add a target** and include tags matching `v*`.
+   Select **Restrict creations**, **Restrict updates** and **Restrict deletions**. In the "Bypass
+   list" click **Add bypass** and add the repository admin role, so only the maintainer may create,
+   move or delete a release tag. Click **Create**.
+
+   This step is required. The environment's rule checks only the tag's name. Without the ruleset,
+   anyone with write access can tag a commit whose `release.yml` was edited, and that run passes
+   the environment's tag rule. It comes before step 4, because once npm requires the environment,
+   the tag is what decides who can start a stage.
+
+3. **Push `main` with `release.yml` naming the environment.** Releases keep working: the trusted
+   publisher does not require an environment yet, and npm accepts a token from a job that runs in
+   one.
+
+4. **Immediately before the next release tag, replace the trusted publisher with one that requires
+   the environment.** npm has no edit command and a package has one trusted publisher
+   configuration, so a change is a revoke and a new configuration
+   (docs.npmjs.com/cli/v11/commands/npm-trust, read 2026-11-29). Each command needs npm 11.15.0 or
+   later and two-factor authentication:
+
+   ```sh
+   npm trust list grugops
+   npm trust revoke grugops --id=<trust-id>
+   npm trust github grugops --file release.yml --repo abitwise/grugops --env npm-release --allow-stage-publish
+   ```
+
+   Then push the release tag at once and approve the staged version within 2 days.
+
+   Why here: if npm required the environment while the `release.yml` on the tagged commit named
+   none, npm would refuse the stage, so this follows step 3. A new configuration that completes no
+   publish within 2 days expires and must be revoked and created again, so this comes immediately
+   before the tag, not earlier.
+
+5. **After that release, record in the release record that the `publish` job ran in
+   `npm-release`**, with the link to the run, and which of steps 1 to 4 were done and when.
+
 ### Each release
 
 1. Bump every version text together, then check that they agree:
    `node scripts/version-agreement.js v<version>` must print `PASS`.
-2. Push `main` and wait for the `ci` workflow to be green.
-3. Tag and push the tag:
+2. Push `main`. The release run's `ci-passed` job requires that the `test (ubuntu-latest)` job of a
+   `ci` run (event push) on the tagged commit concluded `success`. It waits up to 50 minutes for
+   that job, and fails when such a job on that commit concluded anything else. The
+   `test (windows-latest)` leg is not required. The tag push starts its own `ci` run, so the
+   release can start without waiting for the `main` push run to finish.
+3. If the npm trusted publisher does not yet require the environment `npm-release`, do step 4 of
+   "Protecting the publish job" first.
+4. Tag and push the tag:
 
    ```sh
    git tag v<version>
@@ -69,10 +141,12 @@ No npm token exists in the repository or in its secrets, and none is added.
 
    A `vX.Y.Z-rc.N` tag stages the version under the dist-tag `next`. A plain `vX.Y.Z` tag stages
    it under `latest`. Other tags, such as the milestone tags `v3.0` and `v3.1`, start no release.
-4. Watch the release run. Its jobs are `gates` (version agreement, the tagged commit is on `main`,
-   build freshness), `packed-install` (the packed tarball installs on ubuntu and Windows) and
-   `publish` (stages that same tarball).
-5. Review and decide:
+5. Watch the release run. Its jobs are `gates` (version agreement, the tagged commit is on `main`,
+   build freshness), `ci-passed` (CI's `test (ubuntu-latest)` job passed on the tagged commit),
+   `packed-install` (the packed tarball installs on ubuntu and Windows) and `publish` (stages that
+   same tarball, in the environment `npm-release`). When `ci-passed` fails, nothing is staged; the
+   fix ships as the next version, as "Never re-tag, never reuse a version" says.
+6. Review and decide:
 
    ```sh
    npm stage list grugops
@@ -128,7 +202,3 @@ does not block a release. Do not claim provenance in any document before it has 
   `npx grugops@3.1.0-rc.1 --check` and `npx grugops@3.1.0-rc.1 uninstall --claude` each exited 0,
   and the install landed at the repository's top level.
 - The plugin pin `/plugin marketplace add abitwise/grugops#v3.1.0-rc.1`: not run live.
-
-### Optional hardening
-
-Add a GitHub tag ruleset that limits who may push tags matching `v*`.
