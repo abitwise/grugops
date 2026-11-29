@@ -287,7 +287,7 @@ Plans:
   4. `npm view grugops` shows `3.1.0-rc.0` under dist-tag `next`, published by hand by a named human early in the milestone; after that, releases publish only from CI through trusted publishing, staged until a named human approves, with no long-lived npm token (INST-07)
   5. PROJECT.md records the decision that amends the Out of Scope line (no global binary is documented or required; `npm i -g` is unsupported); the README documents the Claude Code plugin one-liner as a second, Claude-Code-only path with one plugin name everywhere; and README.md, docs/usage.md and docs/how-it-works.md name `install --migrate` and link the pre-v3 page in a form that resolves from the kit home (INST-08, INST-09, DOC-01)
 
-**Plans:** 8/10 plans executed
+**Plans:** 9/10 plans executed
 
 Plans:
 **Wave 1**
@@ -311,7 +311,7 @@ Plans:
 - [x] 46-07-PLAN.md — Release path: tag-triggered `release.yml` with the three D-04 gates and an OIDC `npm stage publish` of the tested tarball, the shared version-agreement script, and the human release steps in CONTRIBUTING.md
 
 **Wave 7** *(blocked on Wave 6 completion)*
-- [ ] 46-09-PLAN.md — Release prep: every version text to `3.1.0-rc.1` under the version-agreement guard, the README Quickstart rewritten around the pinned npx command with claim rows, and the S-03 docs guard
+- [x] 46-09-PLAN.md — Release prep: every version text to `3.1.0-rc.1` under the version-agreement guard, the README Quickstart rewritten around the pinned npx command with claim rows, and the S-03 docs guard
 
 **Wave 8** *(blocked on Wave 7 completion)*
 - [ ] 46-10-PLAN.md — Release: a named human configures the stage-only trusted publisher, tags `v3.1.0-rc.1` and approves the staged version; the README line installs from the registry and the release is recorded
@@ -366,7 +366,7 @@ Plans:
 |-------|-----------|----------------|--------|-----------|
 | 44. Upstream source declaration and pin check | v3.1 | 14/14 | Complete    | 2026-11-25 |
 | 45. Traceability, build requests and architecture as input | v3.1 | 16/16 | Complete    | 2026-11-27 |
-| 46. One-command install and install --migrate docs | v3.1 | 8/10 | In Progress | - |
+| 46. One-command install and install --migrate docs | v3.1 | 9/10 | In Progress | - |
 | 47. Universal consultant | v3.1 | 0/TBD | Not started | - |
 | 47.1. Configurable fast flow to local main | v3.1 | 0/TBD | Not started | - |
 | 48. Feature docs and the 3.1.0 release | v3.1 | 0/TBD | Not started | - |
