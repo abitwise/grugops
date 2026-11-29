@@ -1,25 +1,29 @@
 // version-agreement.test.ts — the cases of the one version agreement check (phase 46, plan 46-07;
 // INST-07, D-04 gate 1, D-18).
 //
-// Fixture cases only: the committed tree does not agree with itself until plan 46-09 moves every
-// version text to 3.1.0-rc.1, and that plan adds the real-tree case here. The pure function is
-// imported from the committed `.js`; the CLI is run by spawning that `.js` over a CHECK_ROOT folder.
+// Fixture cases, plus the real-tree case plan 46-09 added when it moved every version text to
+// 3.1.0-rc.1 (D-18): the committed tree must agree with itself and with the tag `v<package.json
+// version>`, so a later bump that misses one file goes red in ordinary CI before any tag is pushed.
+// The pure function is imported from the committed `.js`; the CLI is run by spawning that `.js` over
+// a CHECK_ROOT folder.
 //
 // Clear professional voice: this is a release gate.
 
 import { afterAll, describe, expect, it } from "vitest";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import {
   RELEASE_TAG_RE,
   VERSION_SOURCE_PATHS,
+  readVersionSources,
   versionAgreementProblems,
   type VersionSources,
 } from "./version-agreement.js";
 
 const ROOT = join(import.meta.dirname, "..");
+const REPO_ROOT = ROOT;
 const GATE_JS = join(ROOT, "scripts", "version-agreement.js");
 
 const tmpDirs: string[] = [];
@@ -193,5 +197,20 @@ describe("the CLI over a CHECK_ROOT fixture folder", () => {
   it("exits 2 with two arguments", () => {
     const r = run(plant(fixture()), ["v3.1.0-rc.1", "extra"]);
     expect(r.status, r.stdout + r.stderr).toBe(2);
+  });
+});
+
+describe("the committed tree (plan 46-09, D-18)", () => {
+  it("every version text in this checkout agrees, with no tag and with the tag v<package.json version>", () => {
+    const version = (JSON.parse(readFileSync(join(REPO_ROOT, "package.json"), "utf8")) as { version: string }).version;
+    expect(typeof version, "PREMISE: package.json carries a version string").toBe("string");
+    expect(versionAgreementProblems(readVersionSources(REPO_ROOT))).toEqual([]);
+    expect(versionAgreementProblems(readVersionSources(REPO_ROOT), `v${version}`)).toEqual([]);
+  });
+
+  it("the committed tree gives a problem for any other tag, so the real-tree case is not vacuous", () => {
+    const problems = versionAgreementProblems(readVersionSources(REPO_ROOT), "v0.0.1");
+    expect(problems).toHaveLength(1);
+    expect(problems[0].startsWith('tag: found "0.0.1"'), problems[0]).toBe(true);
   });
 });

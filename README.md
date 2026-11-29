@@ -16,17 +16,17 @@ grugops gives the coding agent you already use a team of specialist roles for so
 ## Quickstart
 
 <!-- claim: C-28-004 -->
-grugops version `3.0.0`.
+grugops version `3.1.0-rc.1`.
 
 <!-- claim: C-28-005 -->
-1. **Install** — clone grugops once, then run its idempotent, additive, reversible installer (Node 22+) against the project you want it in:
+1. **Install** — inside the repository you want grugops in, run one pinned command (Node 22+). It installs at the repository's git top level, without cloning grugops, with an idempotent, additive and reversible installer:
 
    ```bash
-   git clone https://github.com/abitwise/grugops.git ~/grugops
-   node ~/grugops/install/install.js --target /path/to/your-project
+   npx grugops@3.1.0-rc.1 --claude
+   # other agents: --codex --antigravity --opencode --copilot --pi (any mix, one flag each)
    ```
 
-   From inside the project you can drop `--target`. The installer refuses to install into the grugops checkout itself. The shared kit lands in `~/.grugops`; your project gets only per-repo state.
+   In Windows PowerShell 5.1, type `npx.cmd grugops@3.1.0-rc.1 --claude`. The shared kit lands in `~/.grugops`; your repository gets only per-repo state. To install from a checkout instead (contributors, offline use), see [install/README.md](install/README.md).
 
 <!-- claim: C-28-006 -->
    The installer never overwrites or deletes your content; re-running it is safe, and `node ~/grugops/install/uninstall.js --target /path/to/your-project` removes only what was added. Set `DRY_RUN=1` to preview the changes first.

@@ -170,27 +170,27 @@ Each agent is grug-brained on purpose: one job, short words, hard limits. Lean b
 ### C-28-004
 
 - file: README.md
-- line: 26
+- line: 18
 - kind: architecture
 - depends_on: —
 - status: true
-- mechanism: `agent-factory/VERSION` and `.claude-plugin/plugin.json` `version` read `3.0.0`, the kit version this README line states; `package.json` `version` and the two `package-lock.json` root version fields read `3.1.0-rc.0`, the npm name claim (plan 46-01, D-01), which is not a kit release; all of them move together to `3.1.0-rc.1` in plan 46-09 under the version-agreement guard (D-18), measured 2026-11-28. The note on versions at the top of `CHANGELOG.md` reconciles the artifact version with `git tag`: `v2.1` and `v2.2` are release tags, 3.0.0 is released under the three-part tag `v3.0.0`, and `v1.0`, `v1.1`, `v1.2`, `v2.0` and `v3.0` mark milestones, not releases. RECORDED RESIDUAL, adjacent but not this claim's defect: `CLAUDE.md`'s stack table names a root `VERSION` file that does not exist on disk.
+- mechanism: RE-MEASURED 2026-11-29 by plan 46-09 (D-18), when every version text moved to `3.1.0-rc.1` together. `node scripts/version-agreement.js v3.1.0-rc.1` exits 0 and prints `PASS version agreement: 3.1.0-rc.1 in 9 places`: `package.json` `version` (the canonical value), the two `package-lock.json` root version fields, `agent-factory/VERSION` (one line, one LF), `.claude-plugin/plugin.json` `version`, the two `npx grugops@` and `npx.cmd grugops@` captures in README.md, the install/README.md `**Version:` line, and the tag. The real-tree case in `scripts/version-agreement.test.ts` (`every version text in this checkout agrees, with no tag and with the tag v<package.json version>`) runs the same pure function over the committed tree in ordinary CI, so a bump that misses one file goes red before a tag is pushed. The note on versions at the top of `CHANGELOG.md` reconciles the artifact version with `git tag`: `v2.1` and `v2.2` are release tags, 3.0.0 is released under the three-part tag `v3.0.0`, and `v1.0`, `v1.1`, `v1.2`, `v2.0` and `v3.0` mark milestones, not releases. WHAT THIS ROW STILL DOES NOT CLAIM: that `3.1.0-rc.1` is on the npm registry. It is staged and approved by a human in plan 46-10; until then the registry has only `3.1.0-rc.0`, which does not install, `UNKNOWN - verify`. RECORDED RESIDUAL, adjacent but not this claim's defect: `CLAUDE.md`'s stack table names a root `VERSION` file that does not exist on disk.
 
 ```
-grugops version `3.0.0`.
+grugops version `3.1.0-rc.1`.
 ```
 
 ### C-28-005
 
 - file: README.md
-- line: 29
+- line: 21
 - kind: install
 - depends_on: —
 - status: true
-- mechanism: `install/install.ts` and `install/uninstall.ts` both ship with committed `.js`; `DRY_RUN` is read at 37 sites; `install/install.test.ts` carries the idempotence and non-overwrite cases. `Node 22+` matches the documented hard prerequisite in `CLAUDE.md` and `install/README.md`.
+- mechanism: RE-MEASURED 2026-11-29 by plan 46-09 (D-17), when the Quickstart moved from the checkout install to the pinned npx command. (1) `one pinned command`: `install/grugops.ts` (committed `install/grugops.js`, the `bin` of `package.json`) is the launcher `npx grugops@<version>` runs; it starts `install/install.js` from the package, so nothing is cloned. (2) The plan 46-05 packed-tarball check run on this tree: `npm pack` of the 3.1.0-rc.1 tree, then `node scripts/packed-install-check.js --tarball <dir>`, which installs from the tarball through the bin with all six agent flags (`--claude --codex --antigravity --opencode --copilot --pi`), printed `PASS tarball`, `PASS dry-run`, `PASS install`, `PASS reinstall (repository 114 entries and kit home 170 entries byte-identical)`, `PASS check`, `PASS update`, `PASS migrate`, `PASS twin`, `PASS uninstall-dry-run`, `PASS uninstall` and `== packed install check: PASS ==`; the reinstall step is the idempotence measurement, and the twin step shows the npx install equals a checkout install. (3) `at the repository's git top level`: `install/target-rules.test.ts` (`D-13: the default target is the git top level of the current folder (plan 46-02)`, case `tracer: from a subfolder, an install with no --target and no TARGET lands at the top level`). (4) `additive and reversible`: `install/install.test.ts` carries the non-overwrite cases, and uninstall removes only what the install ledger records. (5) `Node 22+`: `install/node-floor.ts` (`NODE_FLOOR_MAJOR = 22`) refuses an older Node with one plain sentence, and matches the hard prerequisite in `CLAUDE.md` and `install/README.md`. WHAT THIS ROW STILL DOES NOT CLAIM: that the registry copy of `3.1.0-rc.1` runs this way. That copy is checked in plan 46-10, after a human tags and approves it, `UNKNOWN - verify` until then.
 
 ```
-1. **Install** — clone grugops once, then run its idempotent, additive, reversible installer (Node 22+) against the project you want it in:
+1. **Install** — inside the repository you want grugops in, run one pinned command (Node 22+). It installs at the repository's git top level, without cloning grugops, with an idempotent, additive and reversible installer:
 ```
 
 ### C-28-006
