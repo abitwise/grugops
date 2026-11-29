@@ -29,7 +29,10 @@
 #
 # CREDENTIALS (D-05). Publishing uses npm trusted publishing: a short-lived OIDC identity that
 # GitHub issues to the publish job alone. This file names no npm token anywhere, and the
-# repository holds none. Top-level permissions are read-only repository contents.
+# repository holds none. Top-level permissions are read-only repository contents. The publish job
+# runs in the GitHub environment `npm-release` (review WR-04). Once a human limits that environment
+# to `v*` tags and the npm trusted publisher requires it (CONTRIBUTING.md, "Protecting the publish
+# job"), a release.yml edited on a branch cannot get a token npm accepts.
 #
 # NEVER RE-RUN UNDER THE SAME VERSION (D-07). npm versions are permanent. When a staged version is
 # rejected, or a run fails after the tag is pushed, the fix ships as the next version number and
@@ -139,10 +142,21 @@ jobs:
   # The only job that may request an OIDC token, which npm trusted publishing exchanges for a
   # short-lived publish credential. Node 24 because Node 22 bundles npm 10, below the 11.15.0 floor
   # staged publishing needs.
+  #
+  # THE ENVIRONMENT (review WR-04). npm trusted publishing matches the repository and the workflow
+  # file, and matches an environment only when its configuration names one. Without an environment,
+  # anyone with write access could push a branch whose release.yml drops the gates, and that run's
+  # OIDC token would be accepted. With this job in `npm-release`, the environment limited to `v*`
+  # tags, and the trusted publisher requiring `npm-release`, a release.yml edited on a branch cannot
+  # get a token npm accepts. Creating and limiting the environment and changing the trusted
+  # publisher are human steps, written down in CONTRIBUTING.md, "Protecting the publish job". GitHub
+  # creates a missing environment, with no protection rules, the first time a job naming it runs, so
+  # a human creates `npm-release` before the next release tag.
   publish:
     name: publish
     needs: [packed-install, ci-passed]
     runs-on: ubuntu-latest
+    environment: npm-release
     permissions:
       contents: read
       id-token: write
