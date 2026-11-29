@@ -491,6 +491,7 @@ export function commandContextFromRecord(record, run) {
         kitHome,
         installMode,
         src: run.src,
+        npxVersion: run.npxVersion,
     };
 }
 /**
@@ -525,13 +526,32 @@ export function commandContextFromRecord(record, run) {
  * because an uninstall run has no install mode. Following it can therefore put the kit somewhere other than the earlier
  * install did, so both binaries' unusable-marker remedies name their context's kit home. The script path and every
  * value pass through shellWord. Pure: no I/O.
+ *
+ * The npx form (phase 46, plan 46-05, D-10, INST-05): when `ctx.npxVersion` is not null the run was started by the
+ * grugops npm bin, so the script path lies in an npm cache folder that npm may delete; a printed command naming it would
+ * stop working once npm clears its cache. The words are instead:
+ *   - install.js: `GRUGOPS_HOME=<kit home>`, `INSTALL_MODE=copy`, `npx`, `grugops@<v>`;
+ *   - uninstall.js: `GRUGOPS_HOME=<kit home>`, `npx`, `grugops@<v>`, `uninstall`.
+ * The mode word is always copy (D-11): install.js refuses symlink mode under npx, because a link into a cache folder
+ * npm may delete would dangle, so a printed npx install command states copy even when the context's install mode (an
+ * `ok` record's) is symlink. There is no GRUGOPS_SRC word: the launcher sets GRUGOPS_SRC to its own package root in its
+ * child's environment, overriding any exported value, so the word would do nothing. `GRUGOPS_HOME=<dir>` stays on
+ * every command (34.1 D-38). The version is pinned (`grugops@<v>`, never bare `grugops`), so a follow-up runs the
+ * package that printed it. Known limit: like every printed command, the leading `NAME=value` words are POSIX shell
+ * syntax and do not paste into PowerShell or cmd (46-RESEARCH Open Question 5).
  */
 export function scriptCommand(binary, ctx) {
+    const home = "GRUGOPS_HOME=" + shellWord(ctx.kitHome);
+    if (ctx.npxVersion !== null) {
+        const pkg = shellWord("grugops@" + ctx.npxVersion);
+        if (binary === "uninstall.js")
+            return [home, "npx", pkg, "uninstall"].join(" ");
+        return [home, "INSTALL_MODE=copy", "npx", pkg].join(" ");
+    }
     let dir = ctx.scriptDir;
     while (dir.length > 1 && dir.endsWith("/"))
         dir = dir.slice(0, -1);
     const script = shellWord(dir + "/" + binary);
-    const home = "GRUGOPS_HOME=" + shellWord(ctx.kitHome);
     const src = "GRUGOPS_SRC=" + shellWord(ctx.src);
     if (binary === "uninstall.js")
         return [home, src, "node", script].join(" ");

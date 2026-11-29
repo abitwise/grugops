@@ -117,6 +117,9 @@ import { HIDE_CURSOR, decodeKeys, initialPicker, pickerRows, render, restoreTerm
 // `blocked` (a link, a special file, or a non-directory on the way). directoryComponent is the same
 // rule for the directories mkdirp creates, and unreadState is the one wording of an unread state.
 import { readUserFile, readForWrite, wayTo, kindAt, isRecordedAbsolute, directoryComponent, unreadState, isOwnLink, gone, pathLimitProblem, writeAccessProblem, TREE_MAX_ENTRIES, USER_FILE_MAX_BYTES, realTargetPath, realPathThroughExisting, pathNodes, kitHomeOverlap, sameRecordedPath, treeRecord, canonicalPathSpelling, absoluteSpelling, findRepoTop, } from "./user-file.js";
+// Phase 46 (plan 46-05, D-09, D-10): the npx-mode marker's name, its one validator and the source spelling an npx
+// install records. Imports nothing, so install/ still imports nothing from scripts/.
+import { NPX_VERSION_ENV, npxVersionProblem, npxSourceSpec } from "./npx-marker.js";
 // --- argument parsing (INSTALL-03), layered over the TARGET/INSTALL_MODE env overrides ---
 //   --check    run the non-mutating doctor (INSTALL-05): verify every referenced path resolves,
 //              name the FIRST failure with its referencing file, mutate nothing
@@ -255,6 +258,28 @@ const INSTALL_MODE = (() => {
     process.stderr.write(`install.js: INSTALL_MODE must be copy or symlink (it is ${JSON.stringify(env).slice(0, 80)})\n`);
     process.exit(2);
 })();
+// NPX_VERSION (phase 46, plan 46-05, D-09, threat T-46-11): the package version when the grugops npm bin
+// (install/grugops.ts) started this run, else null. The bin sets GRUGOPS_NPX_VERSION (NPX_VERSION_ENV) to the version in
+// its own package.json and GRUGOPS_SRC to its package root. An absent or empty value is a run from a checkout. Any other
+// value is accepted only when npx-marker.ts npxVersionProblem finds it equal to the version in <GRUGOPS_SRC>/package.json
+// under the name grugops; otherwise the run stops here with exit 2, before the target is resolved and before anything is
+// read from it or written. Under npx mode every printed command is the `npx grugops@<v>` form (host-tools.ts
+// scriptCommand), the `source:` banner lines name npxSourceSpec(NPX_VERSION), and writeMarker records it as `source`
+// (D-10). Nothing guesses npx mode from npm's own variables or an `_npx` path (46-RESEARCH E1).
+const NPX_VERSION = (() => {
+    const marker = process.env[NPX_VERSION_ENV];
+    if (marker === undefined || marker === "")
+        return null;
+    const pkg = readUserFile(join(GRUGOPS_SRC, "package.json"));
+    const problem = npxVersionProblem(marker, pkg.state === "ok" ? pkg.text : null);
+    if (problem === null)
+        return marker;
+    process.stderr.write(`install.js: ${problem}. The grugops npx launcher sets this variable; unset it to run from a checkout.\n`);
+    process.exit(2);
+})();
+// SOURCE_LINE: what the `source:` banner lines name, the package spec under npx (never the npm cache path, which npm may
+// delete) and the checkout path otherwise.
+const SOURCE_LINE = NPX_VERSION === null ? GRUGOPS_SRC : npxSourceSpec(NPX_VERSION);
 // resolveGrugopsHome: mirror install.sh's resolve_grugops_home. Empty-string GRUGOPS_HOME must
 // also fall back (the sh :- colon form). Resolve via os.homedir() so the Windows home (USERPROFILE)
 // matches Git Bash $HOME. Spelled by user-file.ts canonicalPathSpelling, the one spelling of every path
@@ -480,6 +505,7 @@ const COMMAND_CONTEXT = commandContextFromRecord(DOCTOR_MARKER_READ, {
     kitHome: GRUGOPS_HOME,
     installMode: INSTALL_MODE,
     src: canonicalPathSpelling(GRUGOPS_SRC),
+    npxVersion: NPX_VERSION,
 });
 // DOCTOR_KIT_HOME and DOCTOR_KIT_ROOT (plan 34.1-50, D-38, review WR-24): the one kit home a `--check` run reads, and
 // its agent-factory in canonicalPathSpelling's one spelling. It is COMMAND_CONTEXT's, so the doctor's header (`home:`
@@ -3362,7 +3388,7 @@ if (CHECK) {
 // the hint's `<repo>` is the placeholder for the repository to check. Printed under DRY_RUN too. ---
 if (UPDATE) {
     console.log("== grugops update (--update) ==");
-    console.log(`source: ${GRUGOPS_SRC}`);
+    console.log(`source: ${SOURCE_LINE}`);
     console.log(`home:   ${GRUGOPS_HOME}`);
     console.log(`kit:    ${KIT_ROOT}`);
     if (DRY_RUN)
@@ -6348,6 +6374,9 @@ function writeMarker() {
         grugopsHome: kept("grugopsHome", GRUGOPS_HOME),
         kitRoot: kept("kitRoot", KIT_ROOT),
         installMode: kept("installMode", INSTALL_MODE),
+        // D-10 (plan 46-05): the package spec an npx run installed from; a checkout run writes no `source` key, so a
+        // checkout install's key order is unchanged.
+        ...(NPX_VERSION === null ? {} : { source: npxSourceSpec(NPX_VERSION) }),
         target: here,
         // D-04 (plan 34.1-06), D-26 (plan 34.1-14), D-31 (plan 34.1-30, IN-26): `agents`, between target and ledger, from
         // the one derivation every marker write that sets the field asks (install-marker.ts agentsToRecord), over the
@@ -8076,7 +8105,7 @@ if (MIGRATE) {
 }
 // --- run -------------------------------------------------------------------
 console.log("== grugops install ==");
-console.log(`source: ${GRUGOPS_SRC}`);
+console.log(`source: ${SOURCE_LINE}`);
 console.log(`home:   ${GRUGOPS_HOME}`);
 console.log(`kit:    ${KIT_ROOT}`);
 console.log(`target: ${TARGET}`);

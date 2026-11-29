@@ -92,6 +92,8 @@ interface StepResult {
   status: number | null;
   output: string;
   error?: string;
+  /** The npm cache folder an npx step used (absent for a step run with node from a checkout). */
+  cache?: string;
 }
 
 function lastLines(text: string, n: number): string {
@@ -120,12 +122,18 @@ function main(): number {
   };
 
   try {
-    // Preflight: the tarball comes from the named checkout.
+    // Preflight: the version comes from the tarball's file name (`grugops-<v>.tgz`, plan 46-05), and the tarball comes
+    // from the named checkout.
+    const named = /^grugops-(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)\.tgz$/.exec(basename(tarball));
+    if (named === null) {
+      fail("tarball", `${basename(tarball)} is not named grugops-<version>.tgz`);
+      return 1;
+    }
+    const version = named[1];
     const pkgText = readFileSync(join(opts.checkout, "package.json"), "utf8");
-    const version = String((JSON.parse(pkgText) as { version?: unknown }).version ?? "");
-    const expected = `grugops-${version}.tgz`;
-    if (basename(tarball) !== expected) {
-      fail("tarball", `${basename(tarball)} is not ${expected}, the package of ${opts.checkout}`);
+    const checkoutVersion = String((JSON.parse(pkgText) as { version?: unknown }).version ?? "");
+    if (version !== checkoutVersion) {
+      fail("tarball", `${basename(tarball)} is not grugops-${checkoutVersion}.tgz, the package of ${opts.checkout}`);
       return 1;
     }
     pass("tarball");
@@ -174,13 +182,32 @@ function main(): number {
         status: r.status,
         output: `${r.stdout ?? ""}${r.stderr ?? ""}`,
         error: r.error ? r.error.message : undefined,
+        cache,
       };
+    };
+    // INST-05 (plan 46-05): no output line of an npx step names an `_npx` folder or the npm cache folder the step used,
+    // because npm may delete both; a printed command or source line naming one stops working.
+    const cacheProblem = (r: StepResult): string | null => {
+      const lines = r.output.replace(/\r\n/g, "\n").split("\n");
+      const cacheSpellings = r.cache === undefined ? [] : [r.cache, r.cache.split("\\").join("/")];
+      const hit = lines.find((l) => l.includes("_npx") || cacheSpellings.some((c) => l.includes(c)));
+      return hit === undefined ? null : `an output line names the npm cache: ${JSON.stringify(hit.slice(0, 200))}`;
     };
 
     // 1. install, all six agents.
     const install = npx(["--target", repo, ...AGENT_FLAGS, "--yes"], cacheA);
+    const recorded = (): string => {
+      try {
+        const marker = JSON.parse(readFileSync(join(repo, ".grugops", "install.json"), "utf8")) as { source?: unknown };
+        return JSON.stringify(marker.source ?? null);
+      } catch (e) {
+        return `<unreadable: ${(e as Error).message}>`;
+      }
+    };
     if (install.status !== 0) fail("install", "the install did not exit 0", install);
     else if (!install.output.includes("== install complete ==")) fail("install", "no `== install complete ==` line", install);
+    else if (cacheProblem(install) !== null) fail("install", cacheProblem(install)!, install);
+    else if (recorded() !== JSON.stringify(`npm:grugops@${version}`)) fail("install", `.grugops/install.json source is ${recorded()}, not "npm:grugops@${version}"`, install);
     else pass("install");
 
     // 2. check.
@@ -188,6 +215,7 @@ function main(): number {
       const check = npx(["--check", "--target", repo], cacheA);
       if (check.status !== 0) fail("check", "the check did not exit 0", check);
       else if (!/^ALL CHECKS PASSED/m.test(check.output)) fail("check", "no line starting `ALL CHECKS PASSED`", check);
+      else if (cacheProblem(check) !== null) fail("check", cacheProblem(check)!, check);
       else pass("check");
     }
 
@@ -196,6 +224,7 @@ function main(): number {
       const un = npx(["uninstall", "--target", repo], cacheB);
       if (un.status !== 0) fail("uninstall", "the uninstall did not exit 0", un);
       else if (!un.output.includes("== uninstall complete")) fail("uninstall", "no `== uninstall complete` line", un);
+      else if (cacheProblem(un) !== null) fail("uninstall", cacheProblem(un)!, un);
       else {
         let after = "";
         try {

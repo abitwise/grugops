@@ -159,6 +159,7 @@ import {
 } from "./installer-paths.test-support.js";
 import { readMarkerObject, withLedger } from "./ledger.test-support.js";
 import { USER_FILE_MAX_BYTES } from "./user-file.js";
+import { NPX_VERSION_ENV } from "./npx-marker.js";
 // Phase 36 (D-13 step 2, plan 36-03): the legacy handoffs directory is named only through the state path authority.
 import {
   BOARD_REL,
@@ -415,7 +416,7 @@ describe("agentCommand: the one builder of a printed command that names agents (
   // every expected install.js command states `INSTALL_MODE=<mode>` and `GRUGOPS_SRC=<checkout>` after the kit home and
   // carries no `--symlink`, and every expected uninstall.js command states `GRUGOPS_SRC=<checkout>` and no install mode.
   const runContext = (scriptDir: string, kitHome: string, installMode: "copy" | "symlink" = "copy", src = CHECKOUT) =>
-    commandContextFromRecord(null, { scriptDir, kitHome, installMode, src });
+    commandContextFromRecord(null, { scriptDir, kitHome, installMode, src, npxVersion: null });
   const plain = runContext(DIR, DEFAULT_KIT);
   const withKit = runContext(DIR, KIT);
   const linked = runContext(DIR, DEFAULT_KIT, "symlink");
@@ -482,7 +483,7 @@ describe("agentCommand: the one builder of a printed command that names agents (
     for (const rec of records) {
       for (const run of runs) {
         it(`${rec.name} / ${run.name} -> the ${rec.takes}'s values`, () => {
-          const got = commandContextFromRecord(rec.record, { scriptDir: DIR, kitHome: run.kitHome, installMode: run.mode, src: CHECKOUT });
+          const got = commandContextFromRecord(rec.record, { scriptDir: DIR, kitHome: run.kitHome, installMode: run.mode, src: CHECKOUT, npxVersion: null });
           const home = rec.takes === "record" ? rec.home : run.kitHome;
           const mode = rec.takes === "record" ? rec.mode : run.mode;
           expect(got.scriptDir).toBe(DIR);
@@ -499,8 +500,9 @@ describe("agentCommand: the one builder of a printed command that names agents (
   // Re-pinned by plan 34.1-47 (2026-10-13, D-38): the default kit home is a path in the context, not null.
   // Re-pinned by plan 34.1-48 (2026-10-13, D-38): the context holds the install mode and the checkout as stated values, this checkout included.
   it("commandContextFromRecord with no record: kitHome is the run's kit home as a path, the default included; installMode and src are the run's", () => {
-    expect(plain).toEqual({ scriptDir: DIR, kitHome: DEFAULT_KIT, installMode: "copy", src: CHECKOUT });
-    expect(withKit).toEqual({ scriptDir: DIR, kitHome: KIT, installMode: "copy", src: CHECKOUT });
+    // Re-pinned by plan 46-05 (2026-11-29, D-09): a context carries npxVersion, null for a checkout run.
+    expect(plain).toEqual({ scriptDir: DIR, kitHome: DEFAULT_KIT, installMode: "copy", src: CHECKOUT, npxVersion: null });
+    expect(withKit).toEqual({ scriptDir: DIR, kitHome: KIT, installMode: "copy", src: CHECKOUT, npxVersion: null });
     expect(linked.installMode).toBe("symlink");
   });
   // Re-pinned by plan 34.1-47 (2026-10-13, D-38): the default kit home is stated like any other.
@@ -542,7 +544,7 @@ describe("agentCommand: the one builder of a printed command that names agents (
     expect(runContext(DIR, DEFAULT_KIT).src).toBe(CHECKOUT);
     expect(runContext(DIR, DEFAULT_KIT, "copy", OTHER_SRC).src).toBe(OTHER_SRC);
     const ok: RecordRead = { state: "ok", marker: { grugopsHome: KIT, installMode: "symlink" } };
-    const run = { scriptDir: DIR, kitHome: DEFAULT_KIT, installMode: "copy" as const };
+    const run = { scriptDir: DIR, kitHome: DEFAULT_KIT, installMode: "copy" as const, npxVersion: null };
     expect(commandContextFromRecord(ok, { ...run, src: CHECKOUT }).src, "an ok record names no checkout").toBe(CHECKOUT);
     expect(commandContextFromRecord(ok, { ...run, src: OTHER_SRC }).src, "an ok record names no checkout").toBe(OTHER_SRC);
   });
@@ -6041,11 +6043,25 @@ describe("D-36: one CommandContext constructor (WR-21, WR-22)", () => {
 //   - launcher pass-through: install/grugops.ts, the npm bin (plan 46-04, D-08, D-09), copies the whole environment for
 //     the install.js or uninstall.js child it starts and overrides GRUGOPS_SRC and GRUGOPS_NPX_VERSION in the copy. It
 //     reads no variable to decide anything itself and prints no command, so the child's own reads are the ones this
-//     census classes (held below: the copy sets both overrides).
+//     census classes (held below: the copy sets both overrides);
+//   - npx marker: GRUGOPS_NPX_VERSION (npx-marker.ts NPX_VERSION_ENV), read by each binary once at module level (plan
+//     46-05, D-09). The launcher sets it in its child's copy of the environment, overriding any exported value, so a
+//     printed npx command (`npx grugops@<v>`), which runs through the launcher, carries the value the launcher sets; and
+//     an absent or empty value is the checkout run whose printed `node <path>` commands are today's. A value that does
+//     not equal the running package's version stops the run with exit 2 before anything is read or written. Under npx
+//     the launcher also sets GRUGOPS_SRC, so a printed npx command states GRUGOPS_HOME (and, for install, INSTALL_MODE)
+//     but no GRUGOPS_SRC (held by the property test below). The read is spelled `process.env[NPX_VERSION_ENV]`; the walk
+//     resolves the imported constant through ENV_NAME_CONSTANTS, and any other `process.env[<expression>]` stays a name
+//     no row can class.
 // A later plan that adds a read re-pins ENV_READ_TABLE here with its class and the reason.
 
 /** The classes an environment read may have (D-38). */
-type EnvReadClass = "stated" | "overridden" | "preview" | "home" | "host location" | "program lookup" | "temp" | "whole environment" | "launcher pass-through";
+type EnvReadClass = "stated" | "overridden" | "preview" | "home" | "host location" | "program lookup" | "temp" | "whole environment" | "launcher pass-through" | "npx marker";
+/**
+ * The environment-name constants a product module may index process.env with (plan 46-05): the module it is imported
+ * from, the imported name, and its value, read from the module itself so the name is spelled once.
+ */
+const ENV_NAME_CONSTANTS: Readonly<Record<string, Readonly<Record<string, string>>>> = { "./npx-marker.js": { NPX_VERSION_ENV } };
 /** node:os functions that read the environment, and the variable each reads. */
 const ENV_OS_READS: Readonly<Record<string, string>> = { homedir: "HOME", tmpdir: "TMPDIR" };
 /** node:os names that read no environment variable; a product module may import them unclassed. */
@@ -6098,6 +6114,9 @@ const ENV_READ_TABLE: Readonly<Record<string, { readonly count: number; readonly
   // 2026-11-28, plan 46-04: the npm bin copies the whole environment for its child, overriding GRUGOPS_SRC and
   // GRUGOPS_NPX_VERSION in the copy (D-09).
   "grugops.ts :: * :: <module>": { count: 1, cls: "launcher pass-through" },
+  // 2026-11-29, plan 46-05 (D-09): each binary reads the npx marker once, to choose npx mode.
+  "install.ts :: GRUGOPS_NPX_VERSION :: <module>": { count: 1, cls: "npx marker" },
+  "uninstall.ts :: GRUGOPS_NPX_VERSION :: <module>": { count: 1, cls: "npx marker" },
 };
 /** The npm bin launcher (plan 46-04): it reads the environment only to pass it on, so it is not an ENV_BINARY. */
 const ENV_LAUNCHER = "grugops.ts";
@@ -6119,9 +6138,16 @@ function envReadsOf(sf: ts.SourceFile): Map<string, number> {
     out.set(key, (out.get(key) ?? 0) + 1);
   };
   const osLocal = new Map<string, string>();
+  const envNameLocal = new Map<string, string>();
   for (const imp of sf.statements.filter(ts.isImportDeclaration)) {
     const from = ts.isStringLiteral(imp.moduleSpecifier) ? imp.moduleSpecifier.text : "";
     const bindings = imp.importClause?.namedBindings;
+    if (Object.hasOwn(ENV_NAME_CONSTANTS, from) && bindings !== undefined && ts.isNamedImports(bindings)) {
+      for (const el of bindings.elements) {
+        const orig = (el.propertyName ?? el.name).text;
+        if (Object.hasOwn(ENV_NAME_CONSTANTS[from], orig)) envNameLocal.set(el.name.text, ENV_NAME_CONSTANTS[from][orig]);
+      }
+    }
     if (from === "node:os" || from === "os") {
       if (imp.importClause?.name !== undefined || (bindings !== undefined && ts.isNamespaceImport(bindings))) add("?node:os namespace or default import", imp);
       if (bindings !== undefined && ts.isNamedImports(bindings)) {
@@ -6142,6 +6168,7 @@ function envReadsOf(sf: ts.SourceFile): Map<string, number> {
       if (ts.isPropertyAccessExpression(p) && p.expression === n) add(p.name.text, p);
       else if (ts.isElementAccessExpression(p) && p.expression === n) {
         if (ts.isStringLiteralLike(p.argumentExpression)) add(p.argumentExpression.text, p);
+        else if (ts.isIdentifier(p.argumentExpression) && envNameLocal.has(p.argumentExpression.text)) add(envNameLocal.get(p.argumentExpression.text)!, p);
         else add("?process.env[<expression>]", p);
       } else add("*", n);
     }
@@ -6212,6 +6239,7 @@ describe("D-38: every environment variable a binary reads is stated in its print
       if (r.cls === "program lookup") expect(k, k).toMatch(/^install\.ts :: (PATH|PATHEXT) :: doctorClaudeVersion$/);
       if (r.cls === "whole environment") expect(["install.ts :: * :: renderAdaptersInMirror", "install.ts :: * :: doctorClaudeVersion"], k).toContain(k);
       if (r.cls === "launcher pass-through") expect(k, k).toBe(`${ENV_LAUNCHER} :: * :: <module>`);
+      if (r.cls === "npx marker") expect(k, k).toMatch(new RegExp(`^(install|uninstall)\\.ts :: ${NPX_VERSION_ENV} :: <module>$`));
     }
     expect(Object.keys(ENV_READ_TABLE).filter((k) => k.startsWith("uninstall.ts :: INSTALL_MODE ")), "uninstall.ts reads no INSTALL_MODE").toEqual([]);
   });
@@ -6245,7 +6273,7 @@ describe("D-38: every environment variable a binary reads is stated in its print
   });
 
   it("agentCommand prints --target right after the invocation words, and scriptCommand's own two calls are --update's", () => {
-    const ctx = commandContextFromRecord(null, { scriptDir: "/opt/g/install", kitHome: "/k", installMode: "copy", src: "/opt/g" });
+    const ctx = commandContextFromRecord(null, { scriptDir: "/opt/g/install", kitHome: "/k", installMode: "copy", src: "/opt/g", npxVersion: null });
     for (const binary of ["install.js", "uninstall.js"] as const) {
       const words = shellWords(agentCommand(binary, "/t a", [], ctx));
       const at = words.indexOf("node");
@@ -6272,26 +6300,34 @@ describe("D-38: every environment variable a binary reads is stated in its print
     const kitHomes = ["/home/u/.grugops", "/srv/kits/other", "/tmp/a kit/it's here"];
     const modes = ["copy", "symlink"] as const;
     const checkouts = ["/opt/grugops", "/opt/other checkout"];
+    // Plan 46-05 (D-09, D-10, D-11): a checkout run (null) and a run the npx launcher started. Under npx the launcher
+    // sets GRUGOPS_SRC, so the command states the stated set without it, its install mode is always copy, and its words
+    // are `npx grugops@<v>` (then `uninstall` for uninstall.js).
+    const npxVersions = [null, "3.1.0", "3.1.0-rc.0"];
     let cells = 0;
     const off: string[] = [];
     for (const kitHome of kitHomes) {
       for (const installMode of modes) {
         for (const src of checkouts) {
-          const ctx = commandContextFromRecord(null, { scriptDir: `${src}/install`, kitHome, installMode, src });
-          for (const [mod, binary] of Object.entries(ENV_BINARY)) {
-            cells++;
-            const text = scriptCommand(binary, ctx);
-            const { assigned, words } = printedInvocation(text);
-            const want: Record<string, string> = { GRUGOPS_HOME: kitHome, INSTALL_MODE: installMode, GRUGOPS_SRC: src };
-            const names = Object.keys(assigned).sort();
-            if (JSON.stringify(names) !== JSON.stringify(stated(mod))) off.push(`${binary} [${kitHome} | ${installMode} | ${src}]: states ${names.join(",")}, the stated set is ${stated(mod).join(",")}: ${text}`);
-            for (const name of names) if (assigned[name] !== want[name]) off.push(`${binary}: ${name}=${assigned[name]}, the context's is ${want[name]}: ${text}`);
-            if (words[0] !== "node" || words[1] !== `${src}/install/${binary}` || words.length !== 2) off.push(`${binary}: the words after the assignments are not node and the script: ${text}`);
+          for (const npxVersion of npxVersions) {
+            const ctx = commandContextFromRecord(null, { scriptDir: `${src}/install`, kitHome, installMode, src, npxVersion });
+            for (const [mod, binary] of Object.entries(ENV_BINARY)) {
+              cells++;
+              const text = scriptCommand(binary, ctx);
+              const { assigned, words } = printedInvocation(text);
+              const want: Record<string, string> = { GRUGOPS_HOME: kitHome, INSTALL_MODE: npxVersion === null ? installMode : "copy", GRUGOPS_SRC: src };
+              const statedHere = stated(mod).filter((n) => npxVersion === null || n !== "GRUGOPS_SRC");
+              const names = Object.keys(assigned).sort();
+              if (JSON.stringify(names) !== JSON.stringify(statedHere)) off.push(`${binary} [${kitHome} | ${installMode} | ${src} | ${npxVersion}]: states ${names.join(",")}, the stated set is ${statedHere.join(",")}: ${text}`);
+              for (const name of names) if (assigned[name] !== want[name]) off.push(`${binary}: ${name}=${assigned[name]}, the context's is ${want[name]}: ${text}`);
+              const wantWords = npxVersion === null ? ["node", `${src}/install/${binary}`] : ["npx", `grugops@${npxVersion}`, ...(binary === "uninstall.js" ? ["uninstall"] : [])];
+              if (JSON.stringify(words) !== JSON.stringify(wantWords)) off.push(`${binary}: the words after the assignments are not ${wantWords.join(" ")}: ${text}`);
+            }
           }
         }
       }
     }
-    expect(cells, "premise: every cell ran").toBe(kitHomes.length * modes.length * checkouts.length * Object.keys(ENV_BINARY).length);
+    expect(cells, "premise: every cell ran").toBe(kitHomes.length * modes.length * checkouts.length * npxVersions.length * Object.keys(ENV_BINARY).length);
     expect(off, "a printed command leaves a variable its binary reads to the shell, or states one it does not read (D-38)").toEqual([]);
   });
 });

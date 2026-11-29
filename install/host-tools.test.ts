@@ -52,6 +52,9 @@ import {
   routeCarriers,
   reachVia,
   strandedBy,
+  scriptCommand,
+  agentCommand,
+  commandContextFromRecord,
   type HostTool,
   type HostAdapterKind,
   type LaunchForm,
@@ -59,7 +62,7 @@ import {
 } from "./host-tools.js";
 import { BLOCK_RELS } from "./install-marker.js";
 import { ENTRY_SHAPES } from "../scripts/generate-host-entries.js";
-import { makeRepoMarker, runInstall } from "./installer-paths.test-support.js";
+import { makeRepoMarker, runInstall, shellWords } from "./installer-paths.test-support.js";
 
 // 2026-11-28, plan 46-03 (D-14): the scratch root is a repository (makeRepoMarker), so install and --migrate do not refuse the targets below it.
 const SCRATCH = makeRepoMarker(realpathSync(mkdtempSync(join(tmpdir(), "grugops-host-tools-"))));
@@ -1891,5 +1894,79 @@ describe("HOST_SKILL_DIRS is keyed by exactly the registry ids, both ways (plan 
     for (const [id, row] of Object.entries(HOST_SKILL_DIRS)) {
       for (const v of row.userOverrides) expect(v, id).toMatch(/^[A-Z][A-Z0-9_]*$/);
     }
+  });
+});
+
+describe("scriptCommand's npx form (phase 46, plan 46-05, D-10, D-11, INST-05)", () => {
+  const run = (over: { readonly installMode?: "copy" | "symlink"; readonly npxVersion?: string | null; readonly kitHome?: string } = {}) =>
+    commandContextFromRecord(null, {
+      scriptDir: "/home/u/.npm/_npx/0a1b2c/node_modules/grugops/install",
+      kitHome: over.kitHome ?? "/home/u/.grugops",
+      installMode: over.installMode ?? "copy",
+      src: "/home/u/.npm/_npx/0a1b2c/node_modules/grugops",
+      npxVersion: over.npxVersion === undefined ? "3.1.0" : over.npxVersion,
+    });
+
+  it("an npx install command is `GRUGOPS_HOME=<kit home> INSTALL_MODE=copy npx grugops@<v>`, naming no cache path, node, GRUGOPS_SRC or install.js", () => {
+    const cmd = scriptCommand("install.js", run());
+    expect(cmd).toBe("GRUGOPS_HOME=/home/u/.grugops INSTALL_MODE=copy npx grugops@3.1.0");
+    for (const banned of ["_npx", "node ", "GRUGOPS_SRC", "install.js"]) expect(cmd, banned).not.toContain(banned);
+  });
+
+  it("an npx uninstall command is `GRUGOPS_HOME=<kit home> npx grugops@<v> uninstall`, with no install mode", () => {
+    const cmd = scriptCommand("uninstall.js", run());
+    expect(cmd).toBe("GRUGOPS_HOME=/home/u/.grugops npx grugops@3.1.0 uninstall");
+    for (const banned of ["_npx", "node ", "GRUGOPS_SRC", "uninstall.js", "INSTALL_MODE"]) expect(cmd, banned).not.toContain(banned);
+  });
+
+  it("an npx install command states INSTALL_MODE=copy even when the context's install mode is symlink (D-11)", () => {
+    expect(scriptCommand("install.js", run({ installMode: "symlink" }))).toBe("GRUGOPS_HOME=/home/u/.grugops INSTALL_MODE=copy npx grugops@3.1.0");
+    const recorded = commandContextFromRecord(
+      { state: "ok", marker: { grugopsHome: "/srv/kit", installMode: "symlink" } },
+      { scriptDir: "/c/install", kitHome: "/home/u/.grugops", installMode: "copy", src: "/c", npxVersion: "3.1.0" },
+    );
+    expect(recorded.installMode, "premise: the record's symlink mode reached the context").toBe("symlink");
+    expect(scriptCommand("install.js", recorded)).toBe("GRUGOPS_HOME=/srv/kit INSTALL_MODE=copy npx grugops@3.1.0");
+  });
+
+  it("a pre-release version and a kit home with a space stay one shell word each", () => {
+    const cmd = scriptCommand("install.js", run({ npxVersion: "3.1.0-rc.0", kitHome: "/tmp/a kit/it's" }));
+    expect(shellWords(cmd)).toEqual(["GRUGOPS_HOME=/tmp/a kit/it's", "INSTALL_MODE=copy", "npx", "grugops@3.1.0-rc.0"]);
+  });
+
+  it("[EDGE INST-05/ordering] agentCommand's words are the kit home, the mode (install), npx, the package, uninstall (uninstall), --target, the agent flags as given, then the modes", () => {
+    const hosts = [HOST_TOOLS.find((h) => h.id === "codex")!, HOST_TOOLS.find((h) => h.id === "claude")!];
+    expect(shellWords(agentCommand("install.js", "/r/my repo", hosts, run(), ["--migrate", "--archive-done-context"]))).toEqual([
+      "GRUGOPS_HOME=/home/u/.grugops",
+      "INSTALL_MODE=copy",
+      "npx",
+      "grugops@3.1.0",
+      "--target",
+      "/r/my repo",
+      agentFlag(hosts[0]),
+      agentFlag(hosts[1]),
+      "--migrate",
+      "--archive-done-context",
+    ]);
+    expect(shellWords(agentCommand("uninstall.js", "/r", hosts, run()))).toEqual([
+      "GRUGOPS_HOME=/home/u/.grugops",
+      "npx",
+      "grugops@3.1.0",
+      "uninstall",
+      "--target",
+      "/r",
+      agentFlag(hosts[0]),
+      agentFlag(hosts[1]),
+    ]);
+  });
+
+  it("with npxVersion null the checkout form is unchanged", () => {
+    const ctx = run({ npxVersion: null });
+    expect(scriptCommand("install.js", ctx)).toBe(
+      "GRUGOPS_HOME=/home/u/.grugops INSTALL_MODE=copy GRUGOPS_SRC=/home/u/.npm/_npx/0a1b2c/node_modules/grugops node /home/u/.npm/_npx/0a1b2c/node_modules/grugops/install/install.js",
+    );
+    expect(scriptCommand("uninstall.js", ctx)).toBe(
+      "GRUGOPS_HOME=/home/u/.grugops GRUGOPS_SRC=/home/u/.npm/_npx/0a1b2c/node_modules/grugops node /home/u/.npm/_npx/0a1b2c/node_modules/grugops/install/uninstall.js",
+    );
   });
 });

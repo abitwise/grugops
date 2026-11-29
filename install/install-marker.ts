@@ -1656,6 +1656,10 @@ export function installMarkerProblems(marker: Readonly<Record<string, unknown>>,
   if (!has("installMode")) out.push("no installMode");
   else if (marker.installMode !== "copy" && marker.installMode !== "symlink") out.push("installMode is neither copy nor symlink");
   if (has("kitVersion") && typeof marker.kitVersion !== "string") out.push("kitVersion is not a string");
+  // `source` (phase 46, plan 46-05, D-10): an npx install records the package it ran from, `npm:grugops@<v>`. Any string
+  // is accepted, so a later reader keeps accepting the spelling an earlier release recorded; a value of another type is
+  // not install's (fail closed).
+  if (has("source") && typeof marker.source !== "string") out.push("source is not a string");
   if (has("target") && !isAbsolutePathValue(marker.target)) out.push("target is not an absolute path");
   // `agents` (plan 34.1-06, D-03): install writes a list of distinct registry-shaped ids. Anything else is not install's
   // value, so the marker is not install's and reads `unreadable` (fail closed, T-34.1-10): a garbled or forged field

@@ -143,6 +143,8 @@ import { HOST_TOOLS, OPENCODE_CONFIG_REL, agentFlag, hostForFlag, hostFootprint,
 // Phase 36 D-13: the one state path authority (constants only, imports nothing). STATE_ROOTS is the one
 // protected root list isProtected reads and the preserved banner prints.
 import { LEGACY_HANDOFFS_REL, STATE_ROOTS } from "./state-layout.js";
+// Phase 46 (plan 46-05, D-09, D-10): the npx-mode marker's name, its one validator and the source spelling.
+import { NPX_VERSION_ENV, npxVersionProblem, npxSourceSpec } from "./npx-marker.js";
 // ---------------------------------------------------------------------------
 // Argument parsing (CR-02). Mirrors install.ts's loop so uninstall honors the surface its own
 // README advertises (`node install/uninstall.js --target /path/to/repo`). Without this loop the
@@ -240,6 +242,25 @@ const NO_FLAG_INSTALL_CLAUSE = REMOVE.size === 0
 const SCRIPT_DIR = import.meta.dirname;
 const GRUGOPS_SRC = process.env.GRUGOPS_SRC ? resolve(process.env.GRUGOPS_SRC) : resolve(SCRIPT_DIR, "..");
 const DRY_RUN = process.env.DRY_RUN === "1" || ARG_DRY_RUN;
+// NPX_VERSION (phase 46, plan 46-05, D-09, threat T-46-11): the package version when the grugops npm bin started this
+// run, else null; install.ts NPX_VERSION is the twin and says why. An absent or empty GRUGOPS_NPX_VERSION is a run from a
+// checkout; any other value must equal the version in <GRUGOPS_SRC>/package.json under the name grugops
+// (npx-marker.ts npxVersionProblem), or the run stops here with exit 2, before anything is read from the target or
+// removed. Under npx mode a printed command is the `npx grugops@<v>` form (host-tools.ts scriptCommand), and the
+// `source:` banner line and the report of unrecorded files name npxSourceSpec(NPX_VERSION), never the npm cache path.
+const NPX_VERSION = (() => {
+    const marker = process.env[NPX_VERSION_ENV];
+    if (marker === undefined || marker === "")
+        return null;
+    const pkg = readUserFile(join(GRUGOPS_SRC, "package.json"));
+    const problem = npxVersionProblem(marker, pkg.state === "ok" ? pkg.text : null);
+    if (problem === null)
+        return marker;
+    process.stderr.write(`uninstall.js: ${problem}. The grugops npx launcher sets this variable; unset it to run from a checkout.\n`);
+    process.exit(2);
+})();
+/** What the `source:` banner line and the report of unrecorded files name: the package spec under npx, else the checkout. */
+const SOURCE_NAME = NPX_VERSION === null ? GRUGOPS_SRC : npxSourceSpec(NPX_VERSION);
 // abspath: resolve a (possibly not-yet-existing) path to an absolute one without requiring the
 // leaf to exist (mirrors uninstall.sh's abspath — Security V5: validate to absolute before use).
 // uninstall.sh's abspath does NOT collapse `.`/`..`; it only prefixes a relative path with cwd.
@@ -2290,7 +2311,7 @@ if (!ALLOW_SELF) {
 }
 console.log("== grugops uninstall ==");
 console.log(`target: ${TARGET}`);
-console.log(`source: ${GRUGOPS_SRC}`);
+console.log(`source: ${SOURCE_NAME}`);
 if (DRY_RUN)
     console.log("mode:   DRY_RUN (no filesystem changes)");
 // The kit source's skill and adapter names, read once here, before anything is removed. Since plan
@@ -2370,6 +2391,7 @@ const COMMAND_CONTEXT = commandContextFromRecord(MARKER_READ, {
     kitHome: GIVEN_KIT_HOME && GIVEN_KIT_HOME.trim() ? canonicalPathSpelling(resolve(GIVEN_KIT_HOME)) : DEFAULT_KIT_HOME,
     installMode: "copy",
     src: canonicalPathSpelling(GRUGOPS_SRC),
+    npxVersion: NPX_VERSION,
 });
 const MARKER = MARKER_READ.state === "unbound" ? { state: "unreadable", marker: null, why: MARKER_READ.why, jsonObject: true } : MARKER_READ;
 const LEDGER = readLedger(MARKER.state === "ok" ? MARKER.marker : null);

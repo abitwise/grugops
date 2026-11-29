@@ -602,12 +602,18 @@ export interface PrintedInvocation {
  * printedInvocation (plan 34.1-47, D-38): a printed command `span` (shellWords) split into its leading `NAME=value`
  * assignments and its words from `node` on. A row reads a word position from `words` and an assignment from
  * `assigned`, so neither depends on how many assignments the command carries. Throws when the words are not
- * `[NAME=value ...] node ...` or when a name is assigned twice.
+ * `[NAME=value ...] node ...` or `[NAME=value ...] npx ...` (the npx form, plan 46-05) or when a name is assigned twice.
  */
 export function printedInvocation(span: string): PrintedInvocation {
   const all = shellWords(span);
-  const at = nodeWordAt(all);
-  if (at === -1) throw new Error(`printedInvocation: not \`[NAME=value ...] node ...\`: ${span}`);
+  // Plan 46-05 (D-10): a command printed under the npx launcher runs `npx grugops@<v>`, so its words start at `npx`.
+  let at = nodeWordAt(all);
+  if (at === -1) {
+    let i = 0;
+    while (i < all.length && ASSIGNMENT_WORD.test(all[i])) i++;
+    if (all[i] === "npx") at = i;
+  }
+  if (at === -1) throw new Error(`printedInvocation: not \`[NAME=value ...] node|npx ...\`: ${span}`);
   const assigned: Record<string, string> = {};
   for (const w of all.slice(0, at)) {
     const eq = w.indexOf("=");
@@ -704,13 +710,21 @@ export function statedKitHome(binary: "install.js" | "uninstall.js", run: Stated
  * command with agentCommand(..., this context). It is built by the product's one constructor, host-tools.ts
  * commandContextFromRecord, with no record (plan 34.1-36, D-36). Plan 34.1-47 (D-38) dropped its `home` option and
  * plan 34.1-48 (D-38) its boolean `symlink`: a context's kit home, install mode and checkout are always stated values.
+ * Plan 46-05 (D-09) added `npxVersion`, null (a checkout run) when omitted.
  */
-export function commandContextFor(opts: { readonly grugopsHome: string; readonly installMode?: "copy" | "symlink"; readonly src?: string }): CommandContext {
+export function commandContextFor(opts: {
+  readonly grugopsHome: string;
+  readonly installMode?: "copy" | "symlink";
+  readonly src?: string;
+  readonly npxVersion?: string | null;
+}): CommandContext {
   return commandContextFromRecord(null, {
     scriptDir: canonicalPathSpelling(import.meta.dirname),
     kitHome: canonicalPathSpelling(resolve(opts.grugopsHome)),
     installMode: opts.installMode ?? "copy",
     src: canonicalPathSpelling(resolve(opts.src ?? REPO_ROOT)),
+    // Plan 46-05 (D-09): null is a run from a checkout; a version is a run the npx launcher started.
+    npxVersion: opts.npxVersion ?? null,
   });
 }
 

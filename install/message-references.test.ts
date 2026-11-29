@@ -340,9 +340,11 @@ const COMMAND_TABLE: readonly Row[] = [
   ["host-tools.ts", "uninstall.js", "builder argument", "the builder itself: the binary's name in scriptCommand's signature (agentCommand's invocation words, plan 34.1-22)"],
   ["host-tools.ts", "uninstall.js", "builder argument", "the builder itself: scriptCommand gives an uninstall.js command no kit home and no --symlink (D-33)"],
   ["host-tools.ts", "uninstall.js", "builder argument", "the builder itself: agentCommand refuses a mode on an uninstall.js command"],
+  ["host-tools.ts", "uninstall.js", "builder argument", "the builder itself: scriptCommand's npx form gives an uninstall.js command `npx grugops@<v> uninstall` (plan 46-05, 2026-11-29, D-10)"],
   ["install.ts", "--target needs a directory (usage: node install/install.js --target <repo>, or --target=<path> for a", "usage synopsis", "the usage of --target, printed on bad usage (exit 2): the form, with a <repo> placeholder, not a command to run"],
   ["install.ts", "install.js:", "message prefix", "the install.js: prefix of a usage message"],
   ["install.ts", "install.js: INSTALL_MODE must be copy or symlink (it is", "message prefix", "the install.js: prefix of a usage message"],
+  ["install.ts", "install.js:", "message prefix", "the install.js: prefix of the npx-marker refusal (exit 2, before anything is read or written); it prints no command (plan 46-05, 2026-11-29, D-09)"],
   ["install.ts", "it, re-run `node install/install.js --target <this repository>` from the grugops checkout. The", "file text", "written into a target file, not printed"],
   ["install.ts", "— run install.js `", "builder in the same expression", "notInstalled: doctorInstallCommand() then doctorCheckCommand(), and the no-agent-flag clause (plan 34.1-27, D-33)"],
   ["install.ts", "and re-run install.js, which links or copies the current kit", "builder in the same expression", "linkOwnership's remedy ends with doctorInstallCommand() (plan 34.1-27, D-33)"],
@@ -390,6 +392,7 @@ const COMMAND_TABLE: readonly Row[] = [
   ["grugops.ts", "install/install.js", "path", "the npm bin's child script, joined to its package root into the path it spawns (plan 46-04, D-08), not a command"],
   ["uninstall.ts", "--target needs a directory (usage: node install/uninstall.js --target <repo>, or --target=<path> for a", "usage synopsis", "the usage of --target, printed on bad usage (exit 2): the form, with a <repo> placeholder, not a command to run"],
   ["uninstall.ts", "uninstall.js:", "message prefix", "the uninstall.js: prefix of a usage message"],
+  ["uninstall.ts", "uninstall.js:", "message prefix", "the uninstall.js: prefix of the npx-marker refusal (exit 2, before anything is read or removed); it prints no command (plan 46-05, 2026-11-29, D-09)"],
   ["uninstall.ts", "uninstall.js", "builder argument", "rerunCommand (plan 34.1-14)"],
   ["uninstall.ts", "install.js", "builder argument", "reinstallCommand (plan 34.1-25, WR-20): the install step of the unusable-marker remedy, with this run's agents"],
   ["uninstall.ts", "uninstall.js", "builder argument", "finishCommand (plan 34.1-14)"],
@@ -538,7 +541,10 @@ describe("MSG-1 census over the product modules' string fragments (D-26)", () =>
     // refusal, each headed by the install.js: prefix: install.ts 43 + 2 = 45.
     // Plan 46-04 (2026-11-28, D-08): the npm bin joins `install/uninstall.js` or `install/install.js` to its package root
     // into the path it spawns: grugops.ts 2, "path" 1 -> 3.
-    expect(countBy(found, (f) => f.module)).toEqual({ "grugops.ts": 2, "host-tools.ts": 6, "install.ts": 45, "kit-source.ts": 1, "uninstall.ts": 8 });
+    // Plan 46-05 (2026-11-29, D-09, D-10): scriptCommand's npx branch names uninstall.js (host-tools.ts 6 -> 7, "builder
+    // argument" 30 -> 31), and each binary's npx-marker refusal is headed by its prefix (install.ts 45 -> 46,
+    // uninstall.ts 8 -> 9, "message prefix" 8 -> 10).
+    expect(countBy(found, (f) => f.module)).toEqual({ "grugops.ts": 2, "host-tools.ts": 7, "install.ts": 46, "kit-source.ts": 1, "uninstall.ts": 9 });
     // THE CLASSES (plan 34.1-28, D-33, brief §4): a fragment that names a binary is a builder argument (or the builder's
     // own signature), sits in an expression that prints a built command, or is one of the non-command classes, each
     // held by its own rule below. Plan 34.1-28 split the former "names no agent flag" (12, of which the --update hint
@@ -552,10 +558,10 @@ describe("MSG-1 census over the product modules' string fragments (D-26)", () =>
     // which prints migrateCommand() in the same expression, 15 -> 16, and its cannot-be-asked refusal's install.js:
     // prefix, "message prefix" 7 -> 8.
     expect(countBy(COMMAND_TABLE, (r) => r[2])).toEqual({
-      "builder argument": 30,
+      "builder argument": 31,
       "builder in the same expression": 16,
       "file text": 1,
-      "message prefix": 8,
+      "message prefix": 10,
       "note naming a mode": 1,
       path: 3,
       "section heading": 1,
@@ -569,7 +575,7 @@ describe("MSG-1 census over the product modules' string fragments (D-26)", () =>
   it("(c) a \"builder argument\" row's fragment is an argument of an agentCommand or scriptCommand call (or inside the builder)", () => {
     const rows = new Set(COMMAND_TABLE.filter((r) => r[2] === "builder argument").map((r) => `${r[0]} :: ${norm(r[1])}`));
     const found = all.filter((f) => COMMAND.test(f.text) && rows.has(`${f.module} :: ${norm(f.text)}`));
-    expect(found.length, "premise: the builder-argument rows are found (28 since plan 34.1-28's mode banners; 30 since plan 34.1-29's Recorded-as-chosen line)").toBe(30);
+    expect(found.length, "premise: the builder-argument rows are found (28 since plan 34.1-28's mode banners; 30 since plan 34.1-29's Recorded-as-chosen line; 31 since plan 46-05's npx form)").toBe(31);
     const builder = new Set(BUILDERS);
     for (const f of found) {
       const call = nearestCall(f.node);
@@ -627,7 +633,8 @@ describe("MSG-1 census over the product modules' string fragments (D-26)", () =>
     // 12 -> 13 on 2026-10-21 (plan 36-12, D-05): the unreadable state-layout refusal's install.js: prefix ("message prefix").
     // 13 -> 14 on 2026-10-28 (plan 38-08, MIGRATE-04): the staging-directory cannot-be-asked refusal's install.js: prefix.
     // 14 -> 16 on 2026-11-28 (plan 46-04, D-08): the npm bin's two child script paths, class path.
-    expect(rowCount, "premise: the non-command rows").toBe(16);
+    // 16 -> 18 on 2026-11-29 (plan 46-05, D-09): the two binaries' npx-marker refusal prefixes ("message prefix").
+    expect(rowCount, "premise: the non-command rows").toBe(18);
     expect(read.size, "premise: one fragment was read for each non-command row").toBe(rowCount);
     expect(off, "a row classed as a non-command class that is not what its class says").toEqual([]);
   });
