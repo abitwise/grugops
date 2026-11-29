@@ -1,0 +1,334 @@
+// release-ci-gate.test.ts — the cases of the release gate that reads CI's result on the tagged commit
+// (phase 46, plan 46-13; INST-07, review WR-03, D-04).
+//
+// Two groups. The verdict table drives the pure ciGateVerdict over hand-built observations: which
+// observations count (this commit, event push, the `test (ubuntu-latest)` job) and how their
+// states combine into pass, wait or fail. The polling cases drive runCiGate with a fake fetch, a fake
+// sleep and a fake clock, so no case touches the network or waits in real time.
+//
+// The pure functions are imported from the module the build emits next to this file. The live read
+// of the real GitHub API is not a unit test: it is recorded in the plan's SUMMARY.
+//
+// Clear professional voice: this is a release gate.
+
+import { describe, expect, it } from "vitest";
+import {
+  CI_WORKFLOW_FILE,
+  DEFAULT_TIMEOUT_MINUTES,
+  POLL_SECONDS,
+  REQUIRED_CI_JOB,
+  ciGateVerdict,
+  runCiGate,
+  type CiGateDeps,
+  type CiJobObservation,
+} from "./release-ci-gate.js";
+
+const SHA = "a9de9a47f1cc549653e8ee9807d1e23078415164";
+const OTHER_SHA = "0123456789abcdef0123456789abcdef01234567";
+const TOKEN = "ghs_FAKEtokenVALUEthatMUSTneverBEprinted123";
+
+function obs(over: Partial<CiJobObservation> = {}): CiJobObservation {
+  return {
+    runId: 101,
+    event: "push",
+    headSha: SHA,
+    jobName: REQUIRED_CI_JOB,
+    status: "completed",
+    conclusion: "success",
+    ...over,
+  };
+}
+
+describe("the constants the release workflow and CONTRIBUTING.md rely on", () => {
+  it("names ci.yml, the ubuntu test job, a 30-second poll and a 50-minute default wait", () => {
+    expect(CI_WORKFLOW_FILE).toBe("ci.yml");
+    expect(REQUIRED_CI_JOB).toBe("test (ubuntu-latest)");
+    expect(POLL_SECONDS).toBe(30);
+    expect(DEFAULT_TIMEOUT_MINUTES).toBe(50);
+  });
+});
+
+describe("ciGateVerdict: which observations count and how they combine", () => {
+  it("waits when there are no observations", () => {
+    expect(ciGateVerdict(SHA, []).verdict).toBe("wait");
+  });
+
+  it("waits while the required job is in progress", () => {
+    expect(ciGateVerdict(SHA, [obs({ status: "in_progress", conclusion: null })]).verdict).toBe("wait");
+  });
+
+  it("waits while the required job is queued", () => {
+    expect(ciGateVerdict(SHA, [obs({ status: "queued", conclusion: null })]).verdict).toBe("wait");
+  });
+
+  it("passes when the required job completed with success", () => {
+    const v = ciGateVerdict(SHA, [obs()]);
+    expect(v.verdict).toBe("pass");
+    expect(v.reason).toContain("101");
+  });
+
+  it("passes when one run succeeded and another is still in progress", () => {
+    const v = ciGateVerdict(SHA, [obs({ runId: 1 }), obs({ runId: 2, status: "in_progress", conclusion: null })]);
+    expect(v.verdict).toBe("pass");
+  });
+
+  it("fails when one run succeeded and another completed with failure, naming the failing run and conclusion", () => {
+    const v = ciGateVerdict(SHA, [obs({ runId: 1 }), obs({ runId: 2, conclusion: "failure" })]);
+    expect(v.verdict).toBe("fail");
+    expect(v.reason).toContain("2");
+    expect(v.reason).toContain("failure");
+  });
+
+  for (const conclusion of ["cancelled", "skipped", "timed_out", "action_required", "failure", "neutral", "stale"]) {
+    it(`fails when the only required job completed with ${conclusion}`, () => {
+      const v = ciGateVerdict(SHA, [obs({ runId: 7, conclusion })]);
+      expect(v.verdict).toBe("fail");
+      expect(v.reason).toContain(conclusion);
+      expect(v.reason).toContain("7");
+    });
+  }
+
+  it("fails when the required job completed with no conclusion at all", () => {
+    expect(ciGateVerdict(SHA, [obs({ conclusion: null })]).verdict).toBe("fail");
+  });
+
+  it("ignores a failure on a different commit (waits when nothing else counts)", () => {
+    expect(ciGateVerdict(SHA, [obs({ headSha: OTHER_SHA, conclusion: "failure" })]).verdict).toBe("wait");
+  });
+
+  it("ignores a success on a different commit (waits when nothing else counts)", () => {
+    expect(ciGateVerdict(SHA, [obs({ headSha: OTHER_SHA })]).verdict).toBe("wait");
+  });
+
+  it("ignores a pull_request run", () => {
+    expect(ciGateVerdict(SHA, [obs({ event: "pull_request" })]).verdict).toBe("wait");
+    expect(ciGateVerdict(SHA, [obs({ event: "pull_request", conclusion: "failure" })]).verdict).toBe("wait");
+  });
+
+  it("passes on an ubuntu success next to a windows failure: the windows leg is not required", () => {
+    const v = ciGateVerdict(SHA, [obs({ jobName: "test (windows-latest)", conclusion: "failure" }), obs()]);
+    expect(v.verdict).toBe("pass");
+  });
+
+  it("waits when only the windows leg has completed", () => {
+    expect(ciGateVerdict(SHA, [obs({ jobName: "test (windows-latest)" })]).verdict).toBe("wait");
+  });
+});
+
+// ── the polling loop ──────────────────────────────────────────────────────────────────────────────
+
+type Reply = { status: number; body?: unknown } | "network-error";
+
+/** The runs list and jobs list bodies the GitHub Actions API returns, reduced to the fields read. */
+function runsBody(ids: number[], sha = SHA): unknown {
+  return { total_count: ids.length, workflow_runs: ids.map((id) => ({ id, event: "push", head_sha: sha })) };
+}
+function jobsBody(jobs: Array<{ name: string; status: string; conclusion: string | null }>): unknown {
+  return { total_count: jobs.length, jobs };
+}
+const ubuntu = (status: string, conclusion: string | null) => ({ name: REQUIRED_CI_JOB, status, conclusion });
+const windows = (status: string, conclusion: string | null) => ({ name: "test (windows-latest)", status, conclusion });
+
+interface Harness {
+  deps: CiGateDeps;
+  urls: string[];
+  tokens: string[];
+  sleeps: number[];
+  logs: string[];
+}
+
+/**
+ * A fake world. `polls[i]` answers the i-th poll: `runs` answers the runs-list request and `jobs[id]`
+ * answers each run's jobs request. The last entry repeats once the script runs out. The clock moves
+ * only when the gate sleeps.
+ */
+function harness(
+  polls: Array<{ runs: Reply; jobs?: Record<number, Reply> }>,
+  env: Record<string, string | undefined> = {},
+): Harness {
+  const h: Harness = { deps: undefined as unknown as CiGateDeps, urls: [], tokens: [], sleeps: [], logs: [] };
+  let clock = 1_000_000;
+  let poll = -1;
+  h.deps = {
+    env: {
+      GITHUB_SHA: SHA,
+      GITHUB_REPOSITORY: "abitwise/grugops",
+      GH_TOKEN: TOKEN,
+      ...env,
+    },
+    fetchJson: async (url: string, token: string) => {
+      h.urls.push(url);
+      h.tokens.push(token);
+      let reply: Reply | undefined;
+      if (url.includes(`/actions/workflows/${CI_WORKFLOW_FILE}/runs?`)) {
+        poll += 1;
+        reply = polls[Math.min(poll, polls.length - 1)].runs;
+      } else {
+        const m = /\/actions\/runs\/(\d+)\/jobs\?/.exec(url);
+        if (m === null) throw new Error(`unexpected url ${url}`);
+        reply = polls[Math.min(poll, polls.length - 1)].jobs?.[Number(m[1])];
+      }
+      if (reply === undefined) throw new Error(`no scripted reply for ${url}`);
+      if (reply === "network-error") throw new Error("getaddrinfo ENOTFOUND api.github.com");
+      return { status: reply.status, body: reply.body };
+    },
+    sleep: async (ms: number) => {
+      h.sleeps.push(ms);
+      clock += ms;
+    },
+    now: () => clock,
+    log: (line: string) => {
+      h.logs.push(line);
+    },
+  };
+  return h;
+}
+
+const waitPoll = { runs: { status: 200, body: runsBody([11]) }, jobs: { 11: { status: 200, body: jobsBody([ubuntu("in_progress", null)]) } } };
+const passPoll = {
+  runs: { status: 200, body: runsBody([11]) },
+  jobs: { 11: { status: 200, body: jobsBody([windows("completed", "failure"), ubuntu("completed", "success")]) } },
+};
+
+describe("runCiGate: the polling loop", () => {
+  it("wait, wait, pass returns 0 after exactly two sleeps of 30 seconds", async () => {
+    const h = harness([waitPoll, waitPoll, passPoll]);
+    expect(await runCiGate(h.deps)).toBe(0);
+    expect(h.sleeps).toEqual([30_000, 30_000]);
+    expect(h.logs.some((line) => line.startsWith("PASS"))).toBe(true);
+  });
+
+  it("asks for ci.yml push runs of this commit, then each run's latest-attempt jobs, at the default API", async () => {
+    const h = harness([passPoll]);
+    expect(await runCiGate(h.deps)).toBe(0);
+    expect(h.urls).toEqual([
+      `https://api.github.com/repos/abitwise/grugops/actions/workflows/ci.yml/runs?head_sha=${SHA}&event=push&per_page=100`,
+      "https://api.github.com/repos/abitwise/grugops/actions/runs/11/jobs?filter=latest&per_page=100",
+    ]);
+  });
+
+  it("fails at once when the required job completed with failure", async () => {
+    const h = harness([{ runs: { status: 200, body: runsBody([11]) }, jobs: { 11: { status: 200, body: jobsBody([ubuntu("completed", "failure")]) } } }]);
+    expect(await runCiGate(h.deps)).toBe(1);
+    expect(h.sleeps).toEqual([]);
+    expect(h.logs.some((line) => line.startsWith("FAIL") && line.includes("failure"))).toBe(true);
+  });
+
+  it("always wait returns 1 once the clock passes the deadline, with timed out in the log", async () => {
+    const h = harness([waitPoll]);
+    expect(await runCiGate(h.deps)).toBe(1);
+    const waited = h.sleeps.reduce((a, b) => a + b, 0);
+    expect(waited).toBeGreaterThanOrEqual(DEFAULT_TIMEOUT_MINUTES * 60_000);
+    expect(waited).toBeLessThanOrEqual(DEFAULT_TIMEOUT_MINUTES * 60_000 + POLL_SECONDS * 1000);
+    expect(h.logs.some((line) => line.includes("timed out after 50 minutes"))).toBe(true);
+  });
+
+  it("CI_GATE_TIMEOUT_MINUTES sets the deadline when it is an integer from 1 to 55", async () => {
+    const h = harness([waitPoll], { CI_GATE_TIMEOUT_MINUTES: "2" });
+    expect(await runCiGate(h.deps)).toBe(1);
+    expect(h.sleeps.reduce((a, b) => a + b, 0)).toBe(2 * 60_000);
+    expect(h.logs.some((line) => line.includes("timed out after 2 minutes"))).toBe(true);
+  });
+
+  for (const bad of ["0", "56", "abc", "1.5", "-3", ""]) {
+    it(`CI_GATE_TIMEOUT_MINUTES=${JSON.stringify(bad)} falls back to the default`, async () => {
+      const h = harness([waitPoll], { CI_GATE_TIMEOUT_MINUTES: bad });
+      expect(await runCiGate(h.deps)).toBe(1);
+      expect(h.logs.some((line) => line.includes("timed out after 50 minutes"))).toBe(true);
+    });
+  }
+
+  it("HTTP 403 on the first request returns 1 at once, names the status, and never sleeps", async () => {
+    const h = harness([{ runs: { status: 403, body: { message: "Resource not accessible by integration" } } }]);
+    expect(await runCiGate(h.deps)).toBe(1);
+    expect(h.sleeps).toEqual([]);
+    expect(h.urls).toHaveLength(1);
+    expect(h.logs.some((line) => line.includes("403"))).toBe(true);
+  });
+
+  it("HTTP 404 on a jobs request returns 1 at once, naming the status", async () => {
+    const h = harness([{ runs: { status: 200, body: runsBody([11]) }, jobs: { 11: { status: 404 } } }]);
+    expect(await runCiGate(h.deps)).toBe(1);
+    expect(h.sleeps).toEqual([]);
+    expect(h.logs.some((line) => line.includes("404"))).toBe(true);
+  });
+
+  it("HTTP 502, then the pass data, returns 0: a 5xx is waited out", async () => {
+    const h = harness([{ runs: { status: 502 } }, passPoll]);
+    expect(await runCiGate(h.deps)).toBe(0);
+    expect(h.sleeps).toEqual([30_000]);
+    expect(h.logs.some((line) => line.includes("502"))).toBe(true);
+  });
+
+  it("a network error, then the pass data, returns 0: a network error is waited out", async () => {
+    const h = harness([{ runs: "network-error" }, passPoll]);
+    expect(await runCiGate(h.deps)).toBe(0);
+    expect(h.sleeps).toEqual([30_000]);
+  });
+
+  it("a response that is not the shape the API documents returns 1", async () => {
+    const h = harness([{ runs: { status: 200, body: { unexpected: true } } }]);
+    expect(await runCiGate(h.deps)).toBe(1);
+    expect(h.sleeps).toEqual([]);
+  });
+
+  it("a list longer than one page returns 1 rather than judging part of it", async () => {
+    const h = harness([{ runs: { status: 200, body: { total_count: 101, workflow_runs: [{ id: 11, event: "push", head_sha: SHA }] } } }]);
+    expect(await runCiGate(h.deps)).toBe(1);
+  });
+
+  it("ignores a run the API returns for a different commit", async () => {
+    const h = harness([
+      {
+        runs: { status: 200, body: runsBody([12], OTHER_SHA) },
+        jobs: { 12: { status: 200, body: jobsBody([ubuntu("completed", "success")]) } },
+      },
+    ], { CI_GATE_TIMEOUT_MINUTES: "1" });
+    expect(await runCiGate(h.deps)).toBe(1);
+    expect(h.logs.some((line) => line.includes("timed out"))).toBe(true);
+  });
+
+  const invalidEnvs: Array<[string, Record<string, string | undefined>]> = [
+    ["GITHUB_SHA in upper case", { GITHUB_SHA: SHA.toUpperCase() }],
+    ["GITHUB_SHA too short", { GITHUB_SHA: SHA.slice(0, 39) }],
+    ["GITHUB_SHA missing", { GITHUB_SHA: undefined }],
+    ["GITHUB_REPOSITORY without an owner", { GITHUB_REPOSITORY: "grugops" }],
+    ["GITHUB_REPOSITORY with a path", { GITHUB_REPOSITORY: "abitwise/grugops/x" }],
+    ["GITHUB_REPOSITORY with a query", { GITHUB_REPOSITORY: "abitwise/grugops?x=1" }],
+    ["GH_TOKEN empty", { GH_TOKEN: "" }],
+    ["GH_TOKEN missing", { GH_TOKEN: undefined }],
+    ["GITHUB_API_URL over plain http", { GITHUB_API_URL: "http://api.github.com" }],
+  ];
+  for (const [label, env] of invalidEnvs) {
+    it(`returns 1 before any request when ${label}`, async () => {
+      const h = harness([passPoll], env);
+      expect(await runCiGate(h.deps)).toBe(1);
+      expect(h.urls).toEqual([]);
+      expect(h.sleeps).toEqual([]);
+    });
+  }
+
+  it("uses GITHUB_API_URL when it is https, without a doubled slash", async () => {
+    const h = harness([passPoll], { GITHUB_API_URL: "https://ghe.example.com/api/v3/" });
+    expect(await runCiGate(h.deps)).toBe(0);
+    expect(h.urls[0].startsWith("https://ghe.example.com/api/v3/repos/abitwise/grugops/actions/")).toBe(true);
+  });
+
+  it("sends the token only as the fetch argument: it is in no URL and no logged line", async () => {
+    const runs: Array<{ deps: Harness }> = [
+      { deps: harness([waitPoll, passPoll]) },
+      { deps: harness([{ runs: { status: 403 } }]) },
+      { deps: harness([{ runs: { status: 502 } }, passPoll]) },
+      { deps: harness([{ runs: "network-error" }, passPoll]) },
+      { deps: harness([waitPoll], { CI_GATE_TIMEOUT_MINUTES: "1" }) },
+      { deps: harness([passPoll], { GITHUB_SHA: "bad" }) },
+    ];
+    for (const { deps: h } of runs) {
+      await runCiGate(h.deps);
+      expect(h.logs.length).toBeGreaterThan(0);
+      for (const line of h.logs) expect(line.includes(TOKEN)).toBe(false);
+      for (const url of h.urls) expect(url.includes(TOKEN)).toBe(false);
+      for (const token of h.tokens) expect(token).toBe(TOKEN);
+    }
+  });
+});
