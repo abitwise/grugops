@@ -5,16 +5,16 @@ milestone_name: Upstream design, consultation and one-command install
 current_phase: 46
 current_phase_name: One-command install and install --migrate docs
 status: executing
-stopped_at: Completed 46-12-PLAN.md
-last_updated: "2026-11-29T19:58:51.222Z"
+stopped_at: Completed 46-13-PLAN.md
+last_updated: "2026-11-29T21:02:47.571Z"
 last_activity: 2026-11-29
 last_activity_desc: Phase 46 execution started
-state_head: 14eff3fd670301c5a9b30867070f35d55a10c665
+state_head: bd63cd8d911335a7ffdb8c88108e9fb7e6ef20e2
 progress:
   total_phases: 6
   completed_phases: 2
   total_plans: 44
-  completed_plans: 42
+  completed_plans: 43
   percent: 33
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-27 after Phase 45)
 ## Current Position
 
 Phase: 46 (One-command install and install --migrate docs) — EXECUTING
-Plan: 13 of 14
+Plan: 14 of 14
 Status: Ready to execute
 Last activity: 2026-11-29 — Phase 46 execution started
 
@@ -946,6 +946,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 46 P10 | 25min | 3 tasks | 3 files |
 | Phase 46 P11 | 29 min | 3 tasks | 9 files |
 | Phase 46 P12 | 26min | 3 tasks | 10 files |
+| Phase 46 P13 | 60 min | 3 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -2679,6 +2680,8 @@ Recent decisions affecting current work:
 - [Phase 46]: 46-11: a --target or TARGET that is not an existing folder is refused with exit 1 in install, --migrate and uninstall; grugops never creates the target folder
 - [Phase 46]: 46-11: under npx only, both binaries note on stderr when the target came from the TARGET environment variable
 - [Phase 46]: 46-12: WR-02 closed by warning, not by moving the default target (D-13 stays). A marker in a folder between the current folder and the walk-up top level gives install a stderr warning and uninstall a counted verify (exit 3) when the top holds no marker, else a stderr warning
+- [Phase 46]: 46-13: the release CI gate (ci-passed job, scripts/release-ci-gate.js) requires test (ubuntu-latest) of a ci.yml push run on the tagged commit to conclude success, waits up to 50 minutes, and sits beside D-04 gate 3 rather than renumbering it
+- [Phase 46]: 46-13: the publish job runs in environment npm-release; the environment, the required v* tag ruleset and the trusted publisher requiring --env npm-release are human steps in CONTRIBUTING.md, Protecting the publish job
 
 ### Pending Todos
 
@@ -3088,8 +3091,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-11-29T19:58:50.683Z
-Stopped at: Completed 46-12-PLAN.md
+Last session: 2026-11-29T21:02:46.938Z
+Stopped at: Completed 46-13-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
