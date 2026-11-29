@@ -463,6 +463,23 @@ const NPX_VERSION: string | null = (() => {
 // SOURCE_LINE: what the `source:` banner lines name, the package spec under npx (never the npm cache path, which npm may
 // delete) and the checkout path otherwise.
 const SOURCE_LINE = NPX_VERSION === null ? GRUGOPS_SRC : npxSourceSpec(NPX_VERSION);
+// D-11 (plan 46-05, threat T-46-13): under npx the kit source is a folder in npm's cache, which npm may delete, so a
+// symlink install would leave links into it that later dangle. Symlink mode (--symlink or INSTALL_MODE=symlink) is
+// therefore refused under npx with exit 2, before the target is resolved and before anything is read from it or
+// written; a run from a checkout keeps it.
+if (NPX_VERSION !== null && INSTALL_MODE === "symlink") {
+  process.stderr.write(
+    `install.js: symlink mode needs a grugops checkout; under npx grugops@${NPX_VERSION} the install is a copy. ` +
+      `Drop --symlink and unset INSTALL_MODE or set it to copy.\n`,
+  );
+  process.exit(2);
+}
+// SOURCE_NAME and COMPLETE_SOURCE (plan 46-05, 46-RESEARCH Pattern 3): how a message names the kit source this run
+// reads, and the complete source it asks the user to re-run from. From a checkout they are the wording every message
+// used before (`the kit checkout at <GRUGOPS_SRC>`, `a complete kit checkout`), byte for byte; under npx they name the
+// package (`the grugops@<v> package`, `a complete copy of the grugops@<v> package`), never the npm cache path.
+const SOURCE_NAME = NPX_VERSION === null ? `the kit checkout at ${GRUGOPS_SRC}` : `the grugops@${NPX_VERSION} package`;
+const COMPLETE_SOURCE = NPX_VERSION === null ? "a complete kit checkout" : `a complete copy of the grugops@${NPX_VERSION} package`;
 
 // resolveGrugopsHome: mirror install.sh's resolve_grugops_home. Empty-string GRUGOPS_HOME must
 // also fall back (the sh :- colon form). Resolve via os.homedir() so the Windows home (USERPROFILE)
@@ -3537,8 +3554,7 @@ function doctor(): number {
               `kit's own adapter set does not carry — ${unlisted.join(", ")} — so NO VERDICT on ` +
               `adapter staleness was produced for them. Whatever this target holds under those ` +
               `names was never compared against anything. The adapter directory and the role corpus ` +
-              `in the kit checkout at ${GRUGOPS_SRC} disagree; re-run --check from a complete kit ` +
-              `checkout.`,
+              `in ${SOURCE_NAME} disagree; re-run --check from ${COMPLETE_SOURCE}.`,
           );
         }
 
@@ -3621,8 +3637,8 @@ function doctor(): number {
           docWarn(
             `adapter staleness: the fresh render produced no file for ${unrendered.length} member(s) ` +
               `of the kit's adapter set — ${unrendered.join(", ")} — so NO VERDICT on adapter ` +
-              `staleness was produced for them. The adapter directory and the role corpus in the kit ` +
-              `checkout at ${GRUGOPS_SRC} disagree; re-run --check from a complete kit checkout.`,
+              `staleness was produced for them. The adapter directory and the role corpus in ` +
+              `${SOURCE_NAME} disagree; re-run --check from ${COMPLETE_SOURCE}.`,
           );
         }
         if (stale.length > 0 || absent.length > 0) {
@@ -3635,14 +3651,17 @@ function doctor(): number {
           // remedy renders from the same checkout: doctorInstallCommand's context states `GRUGOPS_SRC=<dir>`, this
           // script's own checkout included (host-tools.ts scriptCommand, D-38). So both places name that one checkout,
           // in the one spelling (canonicalPathSpelling).
+          // Under npx (plan 46-05, INST-05) the compared source is named as the package, never by its npm cache path.
           const comparedCheckout = canonicalPathSpelling(GRUGOPS_SRC);
+          const compared = NPX_VERSION === null ? `the kit checkout at ${comparedCheckout}` : SOURCE_NAME;
+          const comparedAgain = NPX_VERSION === null ? `the checkout at ${comparedCheckout}` : SOURCE_NAME;
           docWarn(
             `stale adapter(s) under ${join(TARGET, ".claude", "agents")} — ${parts.join("; ")}. ` +
-              `Each was byte-compared, whole file, against a fresh render of the kit checkout at ` +
-              `${comparedCheckout}, materialized exactly the way an install would materialize it — so ` +
-              `what differs here is what a re-run would change. That checkout is a DIFFERENT root ` +
+              `Each was byte-compared, whole file, against a fresh render of ` +
+              `${compared}, materialized exactly the way an install would materialize it — so ` +
+              `what differs here is what a re-run would change. That ${NPX_VERSION === null ? "checkout" : "package"} is a DIFFERENT root ` +
               `from the installed kit at ${DOCTOR_KIT_ROOT} the version line reports on, and the remedy is ` +
-              `\`${doctorInstallCommand()}\`, which renders from the checkout at ${comparedCheckout}, the one compared here`,
+              `\`${doctorInstallCommand()}\`, which renders from ${comparedAgain}, the one compared here`,
           );
         }
       });
@@ -5611,11 +5630,11 @@ function renderAdaptersInMirror(use: (result: MirrorResult) => void): void {
       ok: false,
       reason:
         `the adapter render could not start: ${missingTwins.length} of ${GENERATOR_TWINS.length} ` +
-        `compiled generator file(s) are absent from the kit checkout at ${GRUGOPS_SRC} — ` +
+        `compiled generator file(s) are absent from ${SOURCE_NAME} — ` +
         `${missingTwins.join(", ")}. NO VERDICT on this target's adapters was produced, which is a ` +
         `different fact from a clean one: the render was never able to run, so what these adapters ` +
-        `should contain is unknown rather than known to be unchanged. Re-run the installer from a ` +
-        `complete kit checkout, or run the kit's build there so the committed .js twins exist.`,
+        `should contain is unknown rather than known to be unchanged. Re-run the installer from ` +
+        `${COMPLETE_SOURCE}, or run the kit's build there so the committed .js twins exist.`,
     });
     return;
   }
@@ -5670,12 +5689,12 @@ function renderAdaptersInMirror(use: (result: MirrorResult) => void): void {
       use({
         ok: false,
         reason:
-          `the adapter render could not start: the render mirror could not be built from the kit ` +
-          `checkout at ${GRUGOPS_SRC} (${e instanceof Error ? e.message : String(e)}). The four ` +
+          `the adapter render could not start: the render mirror could not be built from ` +
+          `${SOURCE_NAME} (${e instanceof Error ? e.message : String(e)}). The four ` +
           `compiled generator file(s) were all present, so this is a different condition from the ` +
           `absent-twin one: the inputs the generator READS — ${GENERATOR_KIT_SOURCES.join(", ")} — ` +
           `or the mirror's own layout could not be assembled. NO VERDICT on this target's adapters ` +
-          `was produced. Re-run the installer from a complete kit checkout.`,
+          `was produced. Re-run the installer from ${COMPLETE_SOURCE}.`,
       });
       return;
     }
@@ -5811,7 +5830,7 @@ function renderAdaptersInMirror(use: (result: MirrorResult) => void): void {
         reason:
           `the adapter render completed but the resolution reader printed ${probeLines.length} ` +
           `line(s) where exactly one was required, so its answer cannot be read. No adapter was ` +
-          `installed. Re-run the installer from a complete kit checkout.`,
+          `installed. Re-run the installer from ${COMPLETE_SOURCE}.`,
       });
       return;
     }
@@ -7408,9 +7427,11 @@ function isDowngrade(installed: string, source: string): boolean {
 function updateKitHome(): void {
   const installedRead = readKitVersion(join(KIT_ROOT, "VERSION"));
   const sourceRead = readKitVersion(join(GRUGOPS_SRC, "agent-factory", "VERSION"));
+  // Plan 46-05 (D-12): under npx the source is the running package, named by its spec, in the label and the sentence.
+  const sourceLabel = NPX_VERSION === null ? "running checkout" : `running package grugops@${NPX_VERSION}`;
   for (const [what, file, r] of [
     ["installed kit", join(KIT_ROOT, "VERSION"), installedRead],
-    ["running checkout", join(GRUGOPS_SRC, "agent-factory", "VERSION"), sourceRead],
+    [sourceLabel, join(GRUGOPS_SRC, "agent-factory", "VERSION"), sourceRead],
   ] as const) {
     if (r.problem !== null) {
       report(
@@ -7425,7 +7446,7 @@ function updateKitHome(): void {
   if (installedVer !== "" && sourceVer !== "" && isDowngrade(installedVer, sourceVer)) {
     report(
       "warning",
-      `the running checkout (${sourceVer}) is OLDER than the installed kit (${installedVer}). ` +
+      `the ${sourceLabel} (${sourceVer}) is OLDER than the installed kit (${installedVer}). ` +
         `Proceeding to refresh the kit to ${sourceVer} — the displaced kit is retained as a timestamped backup ` +
         `(remove it later with --prune-old-kit).`,
     );
@@ -9151,7 +9172,7 @@ function buildKitPlan(): KitPlan {
   if (SRC_SKILLS === null) {
     refusals.push(
       `.claude/skills/ — cannot read ${join(GRUGOPS_SRC, ".claude", "skills")}, so the install set is ` +
-        `unknown. No skill was installed. Re-run the installer from a complete kit checkout.`,
+        `unknown. No skill was installed. Re-run the installer from ${COMPLETE_SOURCE}.`,
     );
   } else if (SRC_SKILLS.length === 0) {
     refusals.push(
@@ -9182,7 +9203,7 @@ function buildKitPlan(): KitPlan {
   if (SRC_ADAPTERS === null) {
     refusals.push(
       `.claude/agents/ — cannot read ${join(GRUGOPS_SRC, ".claude", "agents")}, so the install set is ` +
-        `unknown. No adapter was installed. Re-run the installer from a complete kit checkout.`,
+        `unknown. No adapter was installed. Re-run the installer from ${COMPLETE_SOURCE}.`,
     );
   } else if (SRC_ADAPTERS.length === 0) {
     refusals.push(
@@ -9246,7 +9267,7 @@ function buildKitPlan(): KitPlan {
         refusals.push(
           `${why}\n` +
             `                 No adapter was installed and every pre-existing target adapter was left ` +
-            `as it was. Re-run the installer from a complete kit checkout whose adapter directory ` +
+            `as it was. Re-run the installer from ${COMPLETE_SOURCE} whose adapter directory ` +
             `matches its role corpus.`,
         );
         return;

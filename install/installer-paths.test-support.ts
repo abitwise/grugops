@@ -416,7 +416,7 @@ export interface RunOptions {
 /**
  * Run a committed installer binary against `target` with the kit home at `grugopsHome`. INSTALL_MODE is
  * `opts.installMode` (copy when omitted; `--symlink` in `args` overrides it); GRUGOPS_SRC is this repository
- * unless `opts.src` names another.
+ * unless `opts.src` names another. GRUGOPS_NPX_VERSION is removed unless `opts.env` sets it (plan 46-05).
  */
 export function spawnBin(bin: string, args: readonly string[], target: string, grugopsHome: string, opts: RunOptions = {}): Run {
   const env: NodeJS.ProcessEnv = { ...process.env, INSTALL_MODE: opts.installMode ?? "copy", GRUGOPS_SRC: opts.src ?? REPO_ROOT, GRUGOPS_HOME: grugopsHome, TARGET: target };
@@ -429,6 +429,9 @@ export function spawnBin(bin: string, args: readonly string[], target: string, g
   if (opts.home !== undefined) env.HOME = opts.home;
   if (opts.dryRun) env.DRY_RUN = "1";
   else delete env.DRY_RUN;
+  // Plan 46-05 (D-09): a run is a checkout run unless the test sets the npx marker through `env`, so an exported
+  // GRUGOPS_NPX_VERSION in the caller's shell cannot turn every spawn into an npx-mode run.
+  delete env.GRUGOPS_NPX_VERSION;
   for (const [k, v] of Object.entries(opts.env ?? {})) {
     if (v === undefined) delete env[k];
     else env[k] = v;

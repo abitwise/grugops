@@ -345,6 +345,7 @@ const COMMAND_TABLE: readonly Row[] = [
   ["install.ts", "install.js:", "message prefix", "the install.js: prefix of a usage message"],
   ["install.ts", "install.js: INSTALL_MODE must be copy or symlink (it is", "message prefix", "the install.js: prefix of a usage message"],
   ["install.ts", "install.js:", "message prefix", "the install.js: prefix of the npx-marker refusal (exit 2, before anything is read or written); it prints no command (plan 46-05, 2026-11-29, D-09)"],
+  ["install.ts", "install.js: symlink mode needs a grugops checkout; under npx grugops@", "message prefix", "the install.js: prefix of the npx symlink refusal (exit 2, before anything is read or written); it prints no command (plan 46-05, 2026-11-29, D-11)"],
   ["install.ts", "it, re-run `node install/install.js --target <this repository>` from the grugops checkout. The", "file text", "written into a target file, not printed"],
   ["install.ts", "— run install.js `", "builder in the same expression", "notInstalled: doctorInstallCommand() then doctorCheckCommand(), and the no-agent-flag clause (plan 34.1-27, D-33)"],
   ["install.ts", "and re-run install.js, which links or copies the current kit", "builder in the same expression", "linkOwnership's remedy ends with doctorInstallCommand() (plan 34.1-27, D-33)"],
@@ -423,9 +424,9 @@ const RERUN_TABLE: readonly RerunRow[] = [
   ["install.ts", "its records here and changes nothing. Re-run install.js here, `", "builder in the same expression", "the doctor's unbound no-target or no-ledger WARN: doctorInstallCommand() and the clause, then the uninstall agentCommand (plan 34.1-27, D-33)", null],
   ["install.ts", ", so NO VERDICT was reached on any agent's route to the Orchestrator. Re-run install.js with the", "builder in the same expression", "no agent recorded or detected: doctorInstallCommand(), then an agentCommand example with one agent's flag (plan 34.1-27, D-33)", null],
   ["install.ts", "(run install.js to re-seed: `", "builder in the same expression", "the missing optional seed: doctorInstallCommand() (plan 34.1-27, D-33)", null],
-  ["install.ts", "disagree; re-run --check from a complete kit", "no command: names another checkout (DI-12)", "asks for --check from ANOTHER, complete kit checkout, which no command this run builds can name (the builder names this script's own checkout); open for human triage as DI-12 (plan 34.1-27), not hidden here", null],
-  ["install.ts", "disagree; re-run --check from a complete kit checkout.", "no command: names another checkout (DI-12)", "asks for --check from ANOTHER, complete kit checkout, which no command this run builds can name (the builder names this script's own checkout); open for human triage as DI-12 (plan 34.1-27), not hidden here", null],
-  ["install.ts", "what differs here is what a re-run would change. That checkout is a DIFFERENT root", "builder in the same expression", "the stale-adapter WARN prints doctorInstallCommand() in the same expression (plan 34.1-27, DI-08)", null],
+  ["install.ts", "disagree; re-run --check from", "no command: names another checkout (DI-12)", "asks for --check from ANOTHER, complete kit checkout, which no command this run builds can name (the builder names this script's own checkout); open for human triage as DI-12 (plan 34.1-27), not hidden here (fragment re-cut 2026-11-29 by plan 46-05: the source is named by SOURCE_NAME / COMPLETE_SOURCE, so the checkout wording is no longer literal here)", null],
+  ["install.ts", "disagree; re-run --check from", "no command: names another checkout (DI-12)", "asks for --check from ANOTHER, complete kit checkout, which no command this run builds can name (the builder names this script's own checkout); open for human triage as DI-12 (plan 34.1-27), not hidden here (fragment re-cut 2026-11-29 by plan 46-05: the source is named by SOURCE_NAME / COMPLETE_SOURCE, so the checkout wording is no longer literal here)", null],
+  ["install.ts", "what differs here is what a re-run would change. That", "builder in the same expression", "the stale-adapter WARN prints doctorInstallCommand() in the same expression (plan 34.1-27, DI-08; fragment re-cut 2026-11-29 by plan 46-05: `checkout` or `package` follows by the run's source)", null],
   ["install.ts", "were not checked, and neither the installer nor the uninstaller will change them until the field is fixed", "not a remedy", "says what the installer does with a malformed ledger; asks for nothing", null],
   ["install.ts", "the install ledger records no ask rules for .claude/settings.json — re-run the installer to write them: `", "builder in the same expression", "printed only when Claude Code is recorded: doctorInstallCommand() (plan 34.1-27, D-33)", null],
   ["install.ts", "(re-run the installer to restore it: `", "builder in the same expression", "printed only when Claude Code is recorded: doctorInstallCommand() (plan 34.1-27, D-33)", null],
@@ -433,21 +434,21 @@ const RERUN_TABLE: readonly RerunRow[] = [
   ["install.ts", "and not renamed to a .bak. Replace it with a regular file (or remove it) and re-run --migrate.", "same-run command (a migrate banner)", "a config-carry refusal: the --migrate pre-check prints it (planConfigCarry's refusals, its verify loop) and ends in the migrate INCOMPLETE banner, which prints migrateCommand() (plan 34.1-28, D-31, DI-09); migratePreSteps asks the same step only after the pre-check found no refusal", "configCarryStep"],
   ["install.ts", "and re-run --migrate.", "same-run command (a migrate banner)", "a config-carry refusal: the --migrate pre-check prints it (planConfigCarry's refusals, its verify loop) and ends in the migrate INCOMPLETE banner, which prints migrateCommand() (plan 34.1-28, D-31, DI-09); migratePreSteps asks the same step only after the pre-check found no refusal", "configCarryStep"],
   ["install.ts", "copied (never overwrite a backup). Move that backup and re-run.", "same-run command (install or update banner)", "copyKit's counted verify: under install the install INCOMPLETE banner prints agentCommand(\"install.js\", TARGET, SELECTION, COMMAND_CONTEXT); under --update (updateKitHome) the update INCOMPLETE banner prints scriptCommand(\"install.js\", COMMAND_CONTEXT) --update (plan 34.1-28, D-31)", "copyKit"],
-  ["install.ts", "should contain is unknown rather than known to be unchanged. Re-run the installer from a", "agent-independent: shared footprint", "the kit checkout the render runs from, which no agent flag changes", null],
+  ["install.ts", "should contain is unknown rather than known to be unchanged. Re-run the installer from", "agent-independent: shared footprint", "the kit checkout the render runs from, which no agent flag changes (fragment re-cut 2026-11-29 by plan 46-05: the source is named by SOURCE_NAME / COMPLETE_SOURCE, so the checkout wording is no longer literal here)", null],
   ["install.ts", "directory writable — or point TMPDIR at one that is — and re-run.", "agent-independent: shared footprint", "the temporary directory the render runs in, which no agent flag changes", null],
-  ["install.ts", "was produced. Re-run the installer from a complete kit checkout.", "agent-independent: shared footprint", "the kit checkout the render runs from, which no agent flag changes", null],
+  ["install.ts", "was produced. Re-run the installer from", "agent-independent: shared footprint", "the kit checkout the render runs from, which no agent flag changes (fragment re-cut 2026-11-29 by plan 46-05: the source is named by SOURCE_NAME / COMPLETE_SOURCE, so the checkout wording is no longer literal here)", null],
   ["install.ts", "file, or remove it, and re-run.", "agent-independent: shared footprint", "the temporary directory the render runs in, which no agent flag changes", null],
   ["install.ts", "was installed. Check that the system temporary directory is writable and re-run.", "agent-independent: shared footprint", "the temporary directory the render runs in, which no agent flag changes", null],
-  ["install.ts", "installed. Re-run the installer from a complete kit checkout.", "agent-independent: shared footprint", "the kit checkout the render runs from, which no agent flag changes", null],
+  ["install.ts", "installed. Re-run the installer from", "agent-independent: shared footprint", "the kit checkout the render runs from, which no agent flag changes (fragment re-cut 2026-11-29 by plan 46-05: the source is named by SOURCE_NAME / COMPLETE_SOURCE, so the checkout wording is no longer literal here)", null],
   ["install.ts", "and not unlinked, and nothing was written. Replace it with a regular file (or remove it) and re-run.", "same-run command", "a counted verify of the install mode about Claude Code's kit, adapters or ask rules; the install INCOMPLETE banner prints agentCommand(\"install.js\", TARGET, SELECTION, COMMAND_CONTEXT)", "kitDestDecision"],
   ["install.ts", "re-run with --backup-edited-kit to back them up and refresh the whole kit, or restore them first", "same-run command", "a counted verify of the install mode about Claude Code's kit, adapters or ask rules; the install INCOMPLETE banner prints agentCommand(\"install.js\", TARGET, SELECTION, COMMAND_CONTEXT); the verify names --backup-edited-kit itself", "kitWriteDecision"],
   ["install.ts", "(listed above) were kept. Fix the cause and re-run with --backup-edited-kit, or restore the edited files first.", "same-run command", "a counted verify of the install mode about Claude Code's kit, adapters or ask rules; the install INCOMPLETE banner prints agentCommand(\"install.js\", TARGET, SELECTION, COMMAND_CONTEXT); the verify names --backup-edited-kit itself", "verify"],
   ["install.ts", "is still the old layout. Resolve each verify above and re-run --migrate.", "same-run command (a migrate banner)", "the --migrate pre-check's report, right after its verify loop; the migrate INCOMPLETE banner after it prints migrateCommand() (plan 34.1-28, D-31, DI-09)", "report"],
   ["install.ts", "the pre-v3 layout. Resolve each verify above and re-run --migrate.", "same-run command (a migrate banner)", "the --migrate pre-check's report when the v3 state arm is involved (plan 38-03, D-11), right after its verify loop; the migrate INCOMPLETE banner after it prints migrateCommand()", "report"],
   ["install.ts", "is as it was. Resolve each verify above and re-run --migrate.", "same-run command (a migrate banner)", "the --migrate pre-check's report when only the state layout refuses (plan 38-07, MIGRATE-04), right after its verify loop; the migrate INCOMPLETE banner after it prints migrateCommand()", "report"],
-  ["install.ts", "unknown. No skill was installed. Re-run the installer from a complete kit checkout.", "same-run command", "a counted verify of the install mode about Claude Code's kit, adapters or ask rules; the install INCOMPLETE banner prints agentCommand(\"install.js\", TARGET, SELECTION, COMMAND_CONTEXT)", "refusals.push"],
-  ["install.ts", "unknown. No adapter was installed. Re-run the installer from a complete kit checkout.", "same-run command", "a counted verify of the install mode about Claude Code's kit, adapters or ask rules; the install INCOMPLETE banner prints agentCommand(\"install.js\", TARGET, SELECTION, COMMAND_CONTEXT)", "refusals.push"],
-  ["install.ts", "as it was. Re-run the installer from a complete kit checkout whose adapter directory", "same-run command", "a counted verify of the install mode about Claude Code's kit, adapters or ask rules; the install INCOMPLETE banner prints agentCommand(\"install.js\", TARGET, SELECTION, COMMAND_CONTEXT)", "refusals.push"],
+  ["install.ts", "unknown. No skill was installed. Re-run the installer from", "same-run command", "a counted verify of the install mode about Claude Code's kit, adapters or ask rules; the install INCOMPLETE banner prints agentCommand(\"install.js\", TARGET, SELECTION, COMMAND_CONTEXT)", "refusals.push"],
+  ["install.ts", "unknown. No adapter was installed. Re-run the installer from", "same-run command", "a counted verify of the install mode about Claude Code's kit, adapters or ask rules; the install INCOMPLETE banner prints agentCommand(\"install.js\", TARGET, SELECTION, COMMAND_CONTEXT)", "refusals.push"],
+  ["install.ts", "as it was. Re-run the installer from", "same-run command", "a counted verify of the install mode about Claude Code's kit, adapters or ask rules; the install INCOMPLETE banner prints agentCommand(\"install.js\", TARGET, SELECTION, COMMAND_CONTEXT)", "refusals.push"],
   ["install.ts", "was rendered without the installer's kit slot line, so it", "not a remedy", "names the installer's kit slot line; asks for nothing", null],
   ["install.ts", "left as it was. Re-run the installer from a kit checkout whose generator and installer", "same-run command", "a counted verify of the install mode about Claude Code's kit, adapters or ask rules; the install INCOMPLETE banner prints agentCommand(\"install.js\", TARGET, SELECTION, COMMAND_CONTEXT)", "refusals.push"],
   ["install.ts", "left as it was. Re-run the installer from a kit checkout whose generator and installer", "same-run command", "a counted verify of the install mode about Claude Code's kit, adapters or ask rules; the install INCOMPLETE banner prints agentCommand(\"install.js\", TARGET, SELECTION, COMMAND_CONTEXT)", "refusals.push"],
@@ -543,8 +544,9 @@ describe("MSG-1 census over the product modules' string fragments (D-26)", () =>
     // into the path it spawns: grugops.ts 2, "path" 1 -> 3.
     // Plan 46-05 (2026-11-29, D-09, D-10): scriptCommand's npx branch names uninstall.js (host-tools.ts 6 -> 7, "builder
     // argument" 30 -> 31), and each binary's npx-marker refusal is headed by its prefix (install.ts 45 -> 46,
-    // uninstall.ts 8 -> 9, "message prefix" 8 -> 10).
-    expect(countBy(found, (f) => f.module)).toEqual({ "grugops.ts": 2, "host-tools.ts": 7, "install.ts": 46, "kit-source.ts": 1, "uninstall.ts": 9 });
+    // uninstall.ts 8 -> 9, "message prefix" 8 -> 10). Its D-11 symlink refusal under npx is headed by the install.js:
+    // prefix too (install.ts 46 -> 47, "message prefix" 10 -> 11).
+    expect(countBy(found, (f) => f.module)).toEqual({ "grugops.ts": 2, "host-tools.ts": 7, "install.ts": 47, "kit-source.ts": 1, "uninstall.ts": 9 });
     // THE CLASSES (plan 34.1-28, D-33, brief §4): a fragment that names a binary is a builder argument (or the builder's
     // own signature), sits in an expression that prints a built command, or is one of the non-command classes, each
     // held by its own rule below. Plan 34.1-28 split the former "names no agent flag" (12, of which the --update hint
@@ -561,7 +563,7 @@ describe("MSG-1 census over the product modules' string fragments (D-26)", () =>
       "builder argument": 31,
       "builder in the same expression": 16,
       "file text": 1,
-      "message prefix": 10,
+      "message prefix": 11,
       "note naming a mode": 1,
       path: 3,
       "section heading": 1,
@@ -634,7 +636,8 @@ describe("MSG-1 census over the product modules' string fragments (D-26)", () =>
     // 13 -> 14 on 2026-10-28 (plan 38-08, MIGRATE-04): the staging-directory cannot-be-asked refusal's install.js: prefix.
     // 14 -> 16 on 2026-11-28 (plan 46-04, D-08): the npm bin's two child script paths, class path.
     // 16 -> 18 on 2026-11-29 (plan 46-05, D-09): the two binaries' npx-marker refusal prefixes ("message prefix").
-    expect(rowCount, "premise: the non-command rows").toBe(18);
+    // 18 -> 19 on 2026-11-29 (plan 46-05, D-11): install.js's npx symlink refusal prefix ("message prefix").
+    expect(rowCount, "premise: the non-command rows").toBe(19);
     expect(read.size, "premise: one fragment was read for each non-command row").toBe(rowCount);
     expect(off, "a row classed as a non-command class that is not what its class says").toEqual([]);
   });

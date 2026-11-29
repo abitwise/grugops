@@ -2867,7 +2867,8 @@ function reportUnrecordedRunnables(): void {
   const reason = unrecordedFileReason();
   for (const [srcRel, destRel] of RUNNABLES_MIRROR) {
     if (entryAt(LEDGER, destRel, "file") !== undefined) continue;
-    reportUnrecordedFile(destRel, `${GRUGOPS_SRC}/${srcRel}`, reason);
+    // Plan 46-05: under npx the kit source is named by its package spec, never by its npm cache path.
+    reportUnrecordedFile(destRel, `${SOURCE_NAME}/${srcRel}`, reason);
   }
   if (entryAt(LEDGER, "tools", "dir") === undefined && isDir(`${TARGET}/tools`)) report("left", TOOLS_LEFT);
 }

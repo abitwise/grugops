@@ -6276,7 +6276,9 @@ describe("install.js / uninstall.js — single-installer contract (folds install
     // with exit 1, right after TARGET is resolved and before the --check marker read.
     // FIFTEEN since plan 46-05 (2026-11-29, D-09): a GRUGOPS_NPX_VERSION that does not equal the running package's
     // version is refused with exit 2 right after INSTALL_MODE is read, before the target is resolved and before any write.
-    expect(`mid-script exit sites: ${callSites}`).toBe("mid-script exit sites: 15");
+    // SIXTEEN since plan 46-05 (2026-11-29, D-11): symlink mode under npx is refused with exit 2 right after that, before
+    // the target is resolved and before any write.
+    expect(`mid-script exit sites: ${callSites}`).toBe("mid-script exit sites: 16");
     // ...and the raw count is one more, which is the fact that makes the filter necessary rather than
     // cosmetic. Pinned so a future author who deletes the filter sees why it was there.
     const raw = src.split("\n").filter((l) => l.includes("process.exit(")).length;
@@ -6285,7 +6287,8 @@ describe("install.js / uninstall.js — single-installer contract (folds install
     // Re-pinned 2026-11-28 by plan 46-02 (D-14): 13 -> 14, the not-a-repository refusal's exit (the prose line is unchanged).
     // Re-pinned 2026-11-28 by plan 46-02 (D-15): 14 -> 15, the home-directory refusal's exit (the prose line is unchanged).
     // Re-pinned 2026-11-29 by plan 46-05 (D-09): 15 -> 16, the npx-marker refusal's exit (the prose line is unchanged).
-    expect(`raw occurrences including prose: ${raw}`).toBe("raw occurrences including prose: 16");
+    // Re-pinned 2026-11-29 by plan 46-05 (D-11): 16 -> 17, the npx symlink refusal's exit (the prose line is unchanged).
+    expect(`raw occurrences including prose: ${raw}`).toBe("raw occurrences including prose: 17");
     // THE ROTTED LIST IS GONE, NOT SOFTENED — and not quoted back as evidence either. A note that
     // reprints the stale numbers to explain why it deleted them still puts numbers in front of a
     // reader who may trust them. The measurement lives in 27-35-SUMMARY.md; this asserts that no

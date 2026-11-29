@@ -1,0 +1,183 @@
+// install/npx-mode.test.ts — npx mode, driven by its environment marker from a checkout run (phase 46, plan 46-05;
+// INST-05, D-09, D-10, D-11, D-12).
+//
+// The grugops npm bin (install/grugops.ts) sets GRUGOPS_NPX_VERSION to its package version and GRUGOPS_SRC to its
+// package root before it starts install.js or uninstall.js. These cases set the same marker on a run from this checkout
+// (GRUGOPS_SRC stays this checkout, whose package.json is the running package), so every npx-mode branch is proven
+// without npm. The packed-tarball round trip (install/packed-install.test.ts) proves the same through real npx.
+//
+// Every scratch target is a repository (makeRepoDir), because install and --migrate refuse a target outside every git
+// work tree. Every kit home and HOME is a scratch folder.
+
+import { describe, it, expect, afterAll } from "vitest";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { NPX_VERSION_ENV, npxSourceSpec, npxVersionProblem } from "./npx-marker.js";
+import { installMarkerProblems } from "./install-marker.js";
+import { REPO_ROOT, makeRepoDir, runInstall, runUninstall, snapshotTree, type RunOptions } from "./installer-paths.test-support.js";
+
+const VERSION = String((JSON.parse(readFileSync(join(REPO_ROOT, "package.json"), "utf8")) as { version?: unknown }).version);
+const SPEC = `npm:grugops@${VERSION}`;
+const scratch: string[] = [];
+const tmp = (prefix: string): string => {
+  const d = mkdtempSync(join(tmpdir(), prefix));
+  scratch.push(d);
+  return d;
+};
+const repo = (): string => {
+  const d = makeRepoDir("grugops-npx-repo-");
+  scratch.push(d);
+  writeFileSync(join(d, "CLAUDE.md"), "mine\n");
+  return d;
+};
+afterAll(() => {
+  for (const d of scratch) rmSync(d, { recursive: true, force: true });
+});
+
+/** Run options with the npx marker set to `marker` (undefined: the marker deleted) and a scratch HOME. */
+const opts = (marker: string | undefined, extra: RunOptions = {}): RunOptions => ({ home: tmp("grugops-npx-home-"), ...extra, env: { ...(extra.env ?? {}), [NPX_VERSION_ENV]: marker } });
+/** The output lines that name an installer script by path: a printed checkout-form command. */
+const scriptLines = (out: string): string[] => out.split("\n").filter((l) => l.includes("/install/install.js") || l.includes("/install/uninstall.js"));
+const markerKeys = (target: string): string[] => Object.keys(JSON.parse(readFileSync(join(target, ".grugops", "install.json"), "utf8")) as object);
+const markerOf = (target: string): Record<string, unknown> => JSON.parse(readFileSync(join(target, ".grugops", "install.json"), "utf8")) as Record<string, unknown>;
+
+describe("npxVersionProblem and npxSourceSpec (plan 46-05, D-09, D-10, T-46-11)", () => {
+  const pkg = (o: unknown): string => JSON.stringify(o);
+  it("accepts a marker equal to the grugops package version, release or pre-release", () => {
+    expect(npxVersionProblem("3.1.0", pkg({ name: "grugops", version: "3.1.0" }))).toBeNull();
+    expect(npxVersionProblem("3.1.0-rc.0", pkg({ name: "grugops", version: "3.1.0-rc.0" }))).toBeNull();
+  });
+  it("refuses a value that is not exactly a version, naming it JSON-quoted and cut to 80 characters", () => {
+    expect(npxVersionProblem(" 3.1.0", pkg({ name: "grugops", version: "3.1.0" }))).toBe('GRUGOPS_NPX_VERSION is not a version (" 3.1.0")');
+    expect(npxVersionProblem("3.1.0\n", pkg({ name: "grugops", version: "3.1.0" }))).toBe('GRUGOPS_NPX_VERSION is not a version ("3.1.0\\n")');
+    expect(npxVersionProblem("garbage", null)).toBe('GRUGOPS_NPX_VERSION is not a version ("garbage")');
+    expect(npxVersionProblem("3.1", pkg({ name: "grugops", version: "3.1" }))).toMatch(/is not a version/);
+    expect(npxVersionProblem("3.1.0+build", pkg({ name: "grugops", version: "3.1.0+build" }))).toMatch(/is not a version/);
+    const long = "x".repeat(200);
+    expect(npxVersionProblem(long, null)).toBe(`GRUGOPS_NPX_VERSION is not a version (${JSON.stringify(long).slice(0, 80)})`);
+  });
+  it("refuses when package.json is unreadable, not JSON, not grugops, or at another version", () => {
+    expect(npxVersionProblem("3.1.0", null)).toBe("the running source has no readable package.json");
+    expect(npxVersionProblem("3.1.0", "{not json")).toBe("the running source's package.json is not the grugops package");
+    expect(npxVersionProblem("3.1.0", pkg(["grugops"]))).toBe("the running source's package.json is not the grugops package");
+    expect(npxVersionProblem("3.1.0", pkg({ name: "other", version: "3.1.0" }))).toBe("the running source's package.json is not the grugops package");
+    expect(npxVersionProblem("9.9.9", pkg({ name: "grugops", version: "3.1.0" }))).toBe("GRUGOPS_NPX_VERSION says 9.9.9 but the running source is grugops@3.1.0");
+    expect(npxVersionProblem("3.1.0", pkg({ name: "grugops" }))).toBe("GRUGOPS_NPX_VERSION says 3.1.0 but the running source is grugops@null");
+  });
+  it("npxSourceSpec spells the recorded source npm:grugops@<v>", () => {
+    expect(npxSourceSpec("3.1.0-rc.0")).toBe("npm:grugops@3.1.0-rc.0");
+  });
+  it("installMarkerProblems accepts any string source and refuses any other type (fail closed)", () => {
+    const base = { grugopsHome: "/h/.grugops", kitRoot: "/h/.grugops/agent-factory", installMode: "copy", target: "/r" };
+    expect(installMarkerProblems({ ...base, source: SPEC })).toEqual([]);
+    expect(installMarkerProblems({ ...base, source: "a later spelling" })).toEqual([]);
+    for (const bad of [5, null, true, ["npm:grugops@3.1.0"], { v: 1 }]) expect(installMarkerProblems({ ...base, source: bad }), JSON.stringify(bad)).toEqual(["source is not a string"]);
+  });
+});
+
+describe("install.js under the npx marker (plan 46-05, D-09, D-10, INST-05)", () => {
+  it("premise: this checkout's package.json is the grugops package at a SemVer version", () => {
+    expect(VERSION).toMatch(/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/);
+  });
+
+  it("an install records source npm:grugops@<v> between installMode and target, prints it on source:, and prints no checkout command", () => {
+    const target = repo();
+    const kitHome = join(tmp("grugops-npx-kit-"), "kit");
+    const r = runInstall(target, kitHome, ["--claude", "--codex"], opts(VERSION));
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    expect(r.stdout).toContain(`source: ${SPEC}\n`);
+    expect(markerKeys(target)).toEqual(["kitVersion", "grugopsHome", "kitRoot", "installMode", "source", "target", "agents", "ledger"]);
+    expect(markerOf(target).source).toBe(SPEC);
+    expect(scriptLines(r.stdout + r.stderr), "a printed command names an installer script by path").toEqual([]);
+
+    // Under the marker, --check on the installed target names nothing of this checkout.
+    const c = runInstall(target, kitHome, ["--check"], opts(VERSION));
+    expect(c.status, c.stdout + c.stderr).toBe(0);
+    expect((c.stdout + c.stderr).split("\n").filter((l) => l.includes(REPO_ROOT)), "a --check line names the checkout").toEqual([]);
+
+    // uninstall.js under the marker prints the package spec as its source.
+    const u = runUninstall(target, kitHome, opts(VERSION));
+    expect(u.status, u.stdout + u.stderr).toBe(0);
+    expect(u.stdout).toContain(`source: ${SPEC}\n`);
+    expect(scriptLines(u.stdout + u.stderr)).toEqual([]);
+  });
+
+  it("a run with no marker writes today's key order with no source", () => {
+    const target = repo();
+    const r = runInstall(target, join(tmp("grugops-npx-kit-"), "kit"), ["--claude"], opts(undefined));
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    expect(markerKeys(target)).toEqual(["kitVersion", "grugopsHome", "kitRoot", "installMode", "target", "agents", "ledger"]);
+    expect(r.stdout).toContain(`source: ${REPO_ROOT}\n`);
+  });
+
+  it("[EDGE INST-05/empty] an empty marker runs in checkout mode: source: names the checkout path", () => {
+    const target = repo();
+    const r = runInstall(target, join(tmp("grugops-npx-kit-"), "kit"), ["--claude"], opts("", { dryRun: true }));
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    expect(r.stdout).toContain(`source: ${REPO_ROOT}\n`);
+  });
+
+  it("[EDGE INST-05/adjacency] another version, surrounding whitespace or a non-version exits 2 naming the value, before anything is written", () => {
+    for (const bad of ["9.9.9", ` ${VERSION}`, `${VERSION} `, "garbage"]) {
+      const target = repo();
+      const before = snapshotTree(target);
+      const kitHome = join(tmp("grugops-npx-kit-"), "kit");
+      const r = runInstall(target, kitHome, ["--claude"], opts(bad));
+      expect(r.status, `${JSON.stringify(bad)}: ${r.stdout}${r.stderr}`).toBe(2);
+      expect(r.stdout, "nothing reaches stdout before the refusal").toBe("");
+      expect(r.stderr).toMatch(/^install\.js: /);
+      expect(r.stderr).toContain(bad === "9.9.9" ? `says 9.9.9 but the running source is grugops@${VERSION}` : JSON.stringify(bad));
+      expect(r.stderr).toContain("The grugops npx launcher sets this variable; unset it to run from a checkout.");
+      expect(existsSync(kitHome), "no kit home was created").toBe(false);
+      expect(snapshotTree(target), "the target is unchanged").toBe(before);
+    }
+  });
+
+  it("[D-11] symlink mode under the marker exits 2 before anything is written, by --symlink and by INSTALL_MODE=symlink", () => {
+    for (const how of ["flag", "env"] as const) {
+      const target = repo();
+      const before = snapshotTree(target);
+      const kitHome = join(tmp("grugops-npx-kit-"), "kit");
+      const r = runInstall(target, kitHome, how === "flag" ? ["--claude", "--symlink"] : ["--claude"], opts(VERSION, how === "env" ? { installMode: "symlink" } : {}));
+      expect(r.status, `${how}: ${r.stdout}${r.stderr}`).toBe(2);
+      expect(r.stdout).toBe("");
+      expect(r.stderr).toContain(`install.js: symlink mode needs a grugops checkout; under npx grugops@${VERSION} the install is a copy.`);
+      expect(existsSync(kitHome)).toBe(false);
+      expect(snapshotTree(target)).toBe(before);
+    }
+  });
+
+  it("[D-11] a checkout run keeps --symlink", () => {
+    const target = repo();
+    const r = runInstall(target, join(tmp("grugops-npx-kit-"), "kit"), ["--claude", "--symlink"], opts(undefined, { dryRun: true }));
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    expect(r.stderr).not.toContain("symlink mode needs a grugops checkout");
+  });
+
+  it("[D-12] --update refreshes the kit home, prints source npm:grugops@<v>, and its hint is the npx --check command", () => {
+    const target = repo();
+    const kitHome = join(tmp("grugops-npx-kit-"), "kit");
+    const r = runInstall(target, kitHome, ["--update"], opts(VERSION));
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    expect(r.stdout).toContain(`source: ${SPEC}\n`);
+    expect(r.stdout).toContain("== update complete ==");
+    expect(r.stdout).toContain(`GRUGOPS_HOME=${kitHome} INSTALL_MODE=copy npx grugops@${VERSION} --check --target <repo>`);
+    expect(existsSync(join(kitHome, "agent-factory")), "the kit home was refreshed").toBe(true);
+    expect(scriptLines(r.stdout)).toEqual([]);
+  });
+});
+
+describe("uninstall.js under the npx marker (plan 46-05, D-09)", () => {
+  it("a marker that is not a version exits 2 before anything is removed", () => {
+    const target = repo();
+    const kitHome = join(tmp("grugops-npx-kit-"), "kit");
+    expect(runInstall(target, kitHome, ["--claude"], opts(undefined)).status).toBe(0);
+    const before = snapshotTree(target);
+    const u = runUninstall(target, kitHome, opts("garbage"));
+    expect(u.status, u.stdout + u.stderr).toBe(2);
+    expect(u.stdout).toBe("");
+    expect(u.stderr).toContain('uninstall.js: GRUGOPS_NPX_VERSION is not a version ("garbage")');
+    expect(snapshotTree(target)).toBe(before);
+  });
+});

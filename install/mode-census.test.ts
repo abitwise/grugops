@@ -147,8 +147,11 @@ const SCRIPTS_DIR = join(INSTALL_DIR, "..", "scripts");
  * scripts/packed-install-check.js against the tarball). The same plan: 51 -> 52 for node-floor.test.ts, which has no
  * chmod call and no expected mode (it pins the floor sentence and reads the entries' import lines), and 52 -> 53 for
  * launcher.test.ts, which has no chmod call and no expected mode (it copies the launcher's import closure into a
- * scratch package with stub children and compares their recorded argv and environment). */
-const INSTALL_TEST_FILE_COUNT = 53;
+ * scratch package with stub children and compares their recorded argv and environment).
+ * 2026-11-29, plan 46-05 (re-derived by listing install/, not incremented): INSTALL_TEST_FILE_COUNT 53 -> 54 for
+ * npx-mode.test.ts, which has no chmod call and no expected mode (it runs the installers with the npx marker set and
+ * compares their printed lines, exit codes, marker keys and snapshotTree manifests). */
+const INSTALL_TEST_FILE_COUNT = 54;
 // SCRIPTS_TEST_FILE_COUNT 80 -> 81 (2026-10-29, plan 39-05, re-derived by listing scripts/, not incremented) for
 // tier-kit-text.test.ts, which has no chmod call and no expected mode (it reads kit markdown and asserts phrases).
 // SCRIPTS_TEST_FILE_COUNT 81 -> 82 (2026-11-01, plan 40-01, re-derived by listing scripts/, not incremented) for
