@@ -5,16 +5,16 @@ milestone_name: Upstream design, consultation and one-command install
 current_phase: 46
 current_phase_name: One-command install and install --migrate docs
 status: executing
-stopped_at: Completed 46-07-PLAN.md
-last_updated: "2026-11-29T12:20:51.483Z"
+stopped_at: Completed 46-09-PLAN.md
+last_updated: "2026-11-29T13:16:28.000Z"
 last_activity: 2026-11-29
-last_activity_desc: "46-07 complete; tag-triggered release.yml (gates: version agreement + on-main + freshness, then reusable packed-install, then an OIDC-only publish job that stages the tested tarball with npm stage publish), scripts/version-agreement.js, CONTRIBUTING.md Releasing (maintainers) section (INST-06 complete)"
-state_head: b1d2b689ed9afd80c17c1c3fd4cf8a5dc2ca1585
+last_activity_desc: "46-09 complete; every version text reads 3.1.0-rc.1 (version agreement PASS in 12 places), README Quickstart leads with npx grugops@3.1.0-rc.1 --claude plus npx.cmd, uninstall/--dry-run, Upgrading (install --migrate) and the plugin path; claim rows C-28-004/005/006 re-measured, C-28-091/092 added (92 rows); scripts/install-docs.test.ts guard (INST-02, INST-09, DOC-01 complete)"
+state_head: 839e30379e9f810d42a20f10fa7349410edd5264
 progress:
   total_phases: 6
   completed_phases: 2
   total_plans: 40
-  completed_plans: 38
+  completed_plans: 39
   percent: 33
 ---
 
@@ -30,9 +30,9 @@ See: .planning/PROJECT.md (updated 2026-11-27 after Phase 45)
 ## Current Position
 
 Phase: 46 (One-command install and install --migrate docs) — EXECUTING
-Plan: 9 of 10
-Status: Ready to execute 46-09 (8 of 10 phase-46 plans have a SUMMARY; 46-07 and 46-08 done)
-Last activity: 2026-11-29 — 46-07 complete; `.github/workflows/release.yml` runs only on `vX.Y.Z` / `vX.Y.Z-rc.N` tags: `gates` (`node scripts/version-agreement.js "$TAG"`, the tagged commit an ancestor of main, `npm run freshness`), then `packed-install` (the reusable workflow), then `publish` (the only `id-token: write` job, Node 24, npm >= 11.15.0) which stages the downloaded tested `grugops-tarball` with `npm stage publish --tag next|latest`; no npm token anywhere; CONTRIBUTING.md `## Releasing (maintainers)` holds the human steps; INST-06 marked complete, INST-07 pending for 46-09/46-10
+Plan: 10 of 10
+Status: Ready to execute 46-10 (9 of 10 phase-46 plans have a SUMMARY; 46-10 needs the human release steps: push main, npm trust, tag v3.1.0-rc.1, staged approval)
+Last activity: 2026-11-29 — 46-09 complete; package.json, both lockfile root fields, agent-factory/VERSION, plugin.json, install/README.md and the README npx/npx.cmd/#v lines read `3.1.0-rc.1` (`node scripts/version-agreement.js v3.1.0-rc.1` PASS in 12 places); README step 1 is `npx grugops@3.1.0-rc.1 --claude` with the Windows `npx.cmd` line, the uninstall form and `--dry-run` note, an Upgrading paragraph naming `install --migrate`, and the Claude Code plugin as a second path; registry rows C-28-004/005/006 re-measured, C-28-091/092 added (92 rows, install cardinality 14 -> 16); version-agreement real-tree case; scripts/install-docs.test.ts guard; `claude plugin validate .` passed with warnings; INST-02, INST-09 and DOC-01 marked complete, INST-01/07/10 pending for 46-10
 
 ## Gap-closure round 7 — PLANNED 2026-08-06, ready to execute
 
@@ -942,6 +942,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 46 P06 | 21min | 3 tasks | 5 files |
 | Phase 46 P08 | 40min | 3 tasks | 5 files |
 | Phase 46 P07 | 49min | 3 tasks | 8 files |
+| Phase 46 P09 | 54min | 3 tasks | 14 files |
 
 ## Accumulated Context
 
@@ -2666,6 +2667,10 @@ Recent decisions affecting current work:
 - [Phase 46]: 46-07: Open Question 10 settled from npm 11.20.0 source (stage publish shares publish's spec handling, which accepts ./foo.tgz); the offline dry-run probe was refused by the auto-mode classifier; runtime confirmation is 46-10's release run
 - [Phase 46]: 46-07: scripts/version-agreement.js is the one version agreement check shared by release.yml and the D-18 guard; exact string equality, VERSION loses one trailing LF, CRLF and leading zeros never equal
 - [Phase 46]: 46-07: INST-06 marked complete (release gate was its last owed piece, no later plan lists it); INST-07 stays Pending for 46-09 and 46-10
+- [Phase 46]: 46-09: every version text moved to 3.1.0-rc.1 together; the version-agreement real-tree case runs in ordinary CI; registry-run claims (C-28-004/005/006) carry UNKNOWN - verify until 46-10 checks the registry copy
+- [Phase 46]: 46-09: README Quickstart leads with npx grugops@3.1.0-rc.1 --claude (npx.cmd for PowerShell 5.1), uninstall and --dry-run forms, an Upgrading step naming install --migrate, and the plugin as a Claude-Code-only second path; the #v3.1.0-rc.1 marketplace pin stays UNKNOWN - verify
+- [Phase 46]: 46-09: scripts/install-docs.test.ts fails on a global npm install, grugops@latest, unpinned npx or the drifted plugin name over the entry pages and every shippedDocs page; CLAIM_KIND_CARDINALITY install 14 -> 16 landed one commit after the rows
+- [Phase 46]: 46-09: INST-02, INST-09 and DOC-01 marked complete (46-10 does not list them); INST-01, INST-07 and INST-10 stay Pending for 46-10
 
 ### Pending Todos
 
@@ -3075,8 +3080,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-11-29T12:20:51.232Z
-Stopped at: Completed 46-07-PLAN.md
+Last session: 2026-11-29T13:16:28.000Z
+Stopped at: Completed 46-09-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
