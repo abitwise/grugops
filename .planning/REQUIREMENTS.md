@@ -70,7 +70,7 @@
 - [x] **INST-05**: Under npx, every printed follow-up command uses the versioned npx form, never a cache path, and uninstall from a freshly fetched package restores the tree.
 - [ ] **INST-06**: The package ships every file the installer reads, with no runtime dependencies and no lifecycle scripts; a packed-tarball install test gates each release.
 - [ ] **INST-07**: Releases publish from CI through trusted publishing and staging approved by a named human; a human publishes `3.1.0-rc.0` by hand early in the milestone to claim the name.
-- [ ] **INST-08**: A recorded decision amends the Out of Scope line: no global binary is documented or required, and `npm i -g` is unsupported.
+- [x] **INST-08**: A recorded decision amends the Out of Scope line: no global binary is documented or required, and `npm i -g` is unsupported.
 - [ ] **INST-09**: The README documents the Claude Code plugin one-liner as a second, Claude-Code-only path, and the `grug@grugops` versus `grugops@grugops` drift is fixed.
 - [ ] **INST-10**: A Windows packed-tarball install job is green, and the README shows `npx.cmd` for PowerShell 5.1.
 
@@ -145,7 +145,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | INST-05 | Phase 46 | Complete |
 | INST-06 | Phase 46 | Pending |
 | INST-07 | Phase 46 | Pending |
-| INST-08 | Phase 46 | Pending |
+| INST-08 | Phase 46 | Complete |
 | INST-09 | Phase 46 | Pending |
 | INST-10 | Phase 46 | Pending |
 | DOC-01 | Phase 46 | Pending |
