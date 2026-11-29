@@ -36,6 +36,7 @@ import {
   makeRepoMarker,
   pathText,
   printedCommand,
+  printedCommands,
   runPrintedCommand,
   snapshotTree,
   spawnBin,
@@ -571,6 +572,119 @@ describe("WR-02: uninstall does not report complete over an install in a subfold
     mkdirSync(join(outside, ".grugops"));
     writeFileSync(join(outside, MARKER_REL), "{}\n");
     expect(markerFoldersBelowTop(outside, MARKER_REL)).toEqual([]);
+  });
+});
+
+/** The stderr lines of a run that warn about `folder`'s install marker. */
+const warningLinesNaming = (stderr: string, folder: string): string[] =>
+  stderr.split("\n").filter((l) => l.startsWith("warning:") && lineNamesPath(l, join(folder, MARKER_REL)));
+/** Whether a printed command (a backtick span of `line`) names `binary` with `--target <folder>`. */
+const namesCommandFor = (line: string, binary: "install.js" | "uninstall.js", folder: string): boolean =>
+  printedCommands(line).some((c) => c.includes(`/${binary} --target `) && lineNamesPath(c, folder));
+
+describe("WR-02: install warns about an install in a subfolder, and keeps the top level as the target (plan 46-12)", () => {
+  for (const dryRun of [true, false]) {
+    it(`install --claude --yes from repo/sub${dryRun ? " under DRY_RUN" : ""}: target repo, one stderr warning naming repo/sub with its install and uninstall commands`, () => {
+      const { r, repo, sub } = olderSubfolderInstall(`wr02-in${dryRun ? "-dry" : ""}`);
+      const before = snapshotTree(sub);
+      const run = spawnBin(INSTALL_JS, ["--claude", "--yes"], sub, r.kitHome, { home: r.home, cwd: sub, env: walkUpEnv(r), dryRun });
+      expect(run.status, run.stdout + run.stderr).toBe(0);
+      const targetLines = run.stdout.split("\n").filter((l) => l.startsWith("target:"));
+      expect(targetLines.length, run.stdout).toBe(1);
+      expect(lineNamesPath(targetLines[0], repo), targetLines[0]).toBe(true);
+      const lines = warningLinesNaming(run.stderr, sub);
+      expect(lines.length, run.stderr).toBe(1);
+      expect(namesCommandFor(lines[0], "install.js", sub), lines[0]).toBe(true);
+      expect(namesCommandFor(lines[0], "uninstall.js", sub), lines[0]).toBe(true);
+      expect(snapshotTree(sub)).toBe(before);
+      if (!dryRun) expect(existsSync(join(repo, MARKER_REL)), run.stdout).toBe(true);
+    });
+  }
+
+  it("the install command that warning prints, run as printed, exits 0 with its target at repo/sub", () => {
+    const { r, sub } = olderSubfolderInstall("wr02-in-remedy");
+    const run = spawnBin(INSTALL_JS, ["--claude", "--yes"], sub, r.kitHome, { home: r.home, cwd: sub, env: walkUpEnv(r), dryRun: true });
+    expect(run.status, run.stdout + run.stderr).toBe(0);
+    const lines = warningLinesNaming(run.stderr, sub);
+    expect(lines.length, run.stderr).toBe(1);
+    const install = printedCommands(lines[0]).find((c) => c.includes("/install.js --target "));
+    expect(install, lines[0]).toBeDefined();
+    const ran = runPrintedCommand("`" + (install ?? "") + "`", { home: r.home, timeoutMs: 180_000 });
+    expect(ran.status, ran.stdout + ran.stderr).toBe(0);
+    const targetLines = ran.stdout.split("\n").filter((l) => l.startsWith("target:"));
+    expect(targetLines.length, ran.stdout).toBe(1);
+    expect(lineNamesPath(targetLines[0], sub), targetLines[0]).toBe(true);
+    expect(ran.premise.conflictingTargetEmpty).toBe(true);
+  });
+
+  for (const [label, args] of [
+    ["--check", ["--check"]],
+    ["--prune-old-kit", ["--prune-old-kit"]],
+    ["--migrate --claude --yes", ["--migrate", "--claude", "--yes"]],
+  ] as const) {
+    it(`install.js ${label} from repo/sub: the same warning on stderr`, () => {
+      const { r, sub } = olderSubfolderInstall(`wr02-mode-${args[0].slice(2)}`);
+      const run = spawnBin(INSTALL_JS, [...args], sub, r.kitHome, { home: r.home, cwd: sub, env: walkUpEnv(r), dryRun: true });
+      const lines = warningLinesNaming(run.stderr, sub);
+      expect(lines.length, run.stdout + run.stderr).toBe(1);
+      expect(namesCommandFor(lines[0], "install.js", sub), lines[0]).toBe(true);
+      expect(namesCommandFor(lines[0], "uninstall.js", sub), lines[0]).toBe(true);
+    });
+  }
+
+  it("install.js --update from repo/sub: no warning", () => {
+    const { r, sub } = olderSubfolderInstall("wr02-update");
+    const run = spawnBin(INSTALL_JS, ["--update"], sub, r.kitHome, { home: r.home, cwd: sub, env: walkUpEnv(r), dryRun: true });
+    expect(run.status, run.stdout + run.stderr).toBe(0);
+    expect(warningLinesNaming(run.stderr, sub)).toEqual([]);
+  });
+
+  it("markers at both repo and repo/sub: uninstall from repo/sub removes the install at repo, warns about repo/sub, exit 0", () => {
+    const { r, repo, sub } = olderSubfolderInstall("wr02-both");
+    const top = spawnBin(INSTALL_JS, ["--claude", "--yes", "--target", repo], repo, r.kitHome, { home: r.home, env: walkUpEnv(r) });
+    expect(top.status, top.stdout + top.stderr).toBe(0);
+    expect(existsSync(join(repo, MARKER_REL))).toBe(true);
+    const run = spawnBin(UNINSTALL_JS, [], sub, r.kitHome, { home: r.home, cwd: sub, env: walkUpEnv(r) });
+    expect(run.status, run.stdout + run.stderr).toBe(0);
+    expect(existsSync(join(repo, MARKER_REL)), run.stdout).toBe(false);
+    expect(existsSync(join(sub, MARKER_REL)), run.stdout).toBe(true);
+    expect(verifyLinesNaming(run.stdout, sub)).toEqual([]);
+    const lines = warningLinesNaming(run.stderr, sub);
+    expect(lines.length, run.stderr).toBe(1);
+    expect(namesCommandFor(lines[0], "uninstall.js", sub), lines[0]).toBe(true);
+  });
+
+  it("control: install --claude --yes --target <repo> from repo/sub (a named target) prints no warning", () => {
+    const { r, repo, sub } = olderSubfolderInstall("wr02-in-named");
+    const run = spawnBin(INSTALL_JS, ["--claude", "--yes", "--target", repo], repo, r.kitHome, { home: r.home, cwd: sub, env: walkUpEnv(r), dryRun: true });
+    expect(run.status, run.stdout + run.stderr).toBe(0);
+    expect(warningLinesNaming(run.stderr, sub)).toEqual([]);
+  });
+
+  it("control: no marker in any folder below the top level, so no warning (the D-13 tracer case)", () => {
+    const r = row();
+    const repo = makeRepoMarker(scratch("wr02-none"));
+    const sub = join(repo, "sub");
+    mkdirSync(sub);
+    const run = spawnBin(INSTALL_JS, ["--claude", "--yes"], sub, r.kitHome, { home: r.home, cwd: sub, env: walkUpEnv(r), dryRun: true });
+    expect(run.status, run.stdout + run.stderr).toBe(0);
+    expect(run.stderr.split("\n").filter((l) => l.startsWith("warning:"))).toEqual([]);
+  });
+
+  it("under npx, the warning's commands are the npx grugops@<version> form", () => {
+    const { r, sub } = olderSubfolderInstall("wr02-npx");
+    const run = spawnBin(INSTALL_JS, ["--claude", "--yes"], sub, r.kitHome, {
+      home: r.home,
+      cwd: sub,
+      env: walkUpEnv(r, { [NPX_VERSION_ENV]: NPX_RUN_VERSION }),
+      dryRun: true,
+    });
+    expect(run.status, run.stdout + run.stderr).toBe(0);
+    const lines = warningLinesNaming(run.stderr, sub);
+    expect(lines.length, run.stderr).toBe(1);
+    expect(lines[0]).toContain(`npx grugops@${NPX_RUN_VERSION} --target `);
+    expect(lines[0]).toContain(`npx grugops@${NPX_RUN_VERSION} uninstall --target `);
+    expect(lines[0]).not.toContain("/install.js");
   });
 });
 
