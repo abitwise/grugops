@@ -472,9 +472,19 @@ function isGitEntry(dotGit: string): boolean {
  * volumes); git's resolved symbolic links, which lose the user's spelling; and an inherited GIT_DIR, which
  * makes any folder pass. It reads no environment variable and spawns nothing. Known difference: a `.git`
  * that git rejects for a deeper reason (a corrupt HEAD, a `gitdir:` naming nothing) still counts here.
+ *
+ * A `start` that is not an existing folder gives null (statSync, which follows a link; a regular file or any
+ * error is null): git cannot run in a folder that does not exist, so the answer for one is null. Before plan
+ * 46-11 the walk went up through missing folders, and a missing target inside a repository passed the D-14
+ * check (review WR-01).
  */
 export function findRepoTop(start: string): string | null {
   const from = resolve(start);
+  try {
+    if (!statSync(from).isDirectory()) return null;
+  } catch {
+    return null;
+  }
   let dir = from;
   // The name of the folder the walk last came up from: the first segment below `dir` on the way to `from`.
   let below: string | null = null;

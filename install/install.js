@@ -484,6 +484,15 @@ if (!UPDATE) {
             : `refusing: the target is your home directory (${home}). grugops installs into a repository, not the home folder; pass --target <repo>.\n`);
         process.exit(1);
     }
+    // The npx note (plan 46-11, review WR-01): under npx (NPX_VERSION, D-09), a run whose target came from the TARGET
+    // environment variable says so on stderr, because TARGET is a common variable name in build tools and CI images and can
+    // be set without the user meaning it. Inside this `!UPDATE` scope because --update reads no target; uninstall.ts prints
+    // the same note. A checkout run never prints it: every installer test passes TARGET through the environment, so a
+    // checkout-mode note would add a stderr line to every one of those runs.
+    if (NPX_VERSION !== null && TARGET_FROM_ENV) {
+        process.stderr.write(`note: the target ${TARGET} comes from the TARGET environment variable, not from the git top level of the current folder; ` +
+            `unset TARGET, or pass --target, to choose the folder.\n`);
+    }
 }
 // DOCTOR_MARKER_READ (phase 34.1 gap round 3, D-36, review WR-21): under `--check`, the one read of this target's install
 // marker. The doctor checks it, and COMMAND_CONTEXT below takes the doctor's printed kit home and install mode from it,

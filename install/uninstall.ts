@@ -111,7 +111,7 @@
 
 // D-16: the Node floor runs before any other module body, because ESM evaluates imports in order.
 import "./node-floor.js";
-import { existsSync, writeFileSync, unlinkSync, rmdirSync, readdirSync, lstatSync } from "node:fs";
+import { existsSync, writeFileSync, unlinkSync, rmdirSync, readdirSync, lstatSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve, isAbsolute } from "node:path";
 import { homedir } from "node:os";
 // KIT-02 / D-28: the ONE derivation of "what is in the kit source", shared with install.ts. Since plan
@@ -316,6 +316,9 @@ const abspath = (p: string): string => (isAbsolute(p) ? p : `${process.cwd()}/${
 // not-a-repository refusal. Resolved to an ABSOLUTE path before any removal so the reversal operates on the named
 // target, not the CWD.
 const TARGET = abspath(ARG_TARGET || process.env.TARGET || (findRepoTop(process.cwd()) ?? process.cwd()));
+// TARGET_FROM_ENV (plan 46-11, review WR-01): whether TARGET is the TARGET environment variable (no --target), so the
+// existing-folder refusal and the npx note below can say where the value came from; install.ts holds the twin.
+const TARGET_FROM_ENV = !ARG_TARGET && Boolean(process.env.TARGET);
 
 const CLAUDE_OPEN = "<!-- GSD:grugops-start-here -->";
 const CLAUDE_CLOSE = "<!-- GSD:grugops-start-here-end -->";
@@ -2546,6 +2549,40 @@ if (!ALLOW_SELF) {
     process.stderr.write(`refusing: the target is your home directory (${home}); uninstall acts on a repository, not the home folder. Pass --target <repo>.\n`);
     process.exit(1);
   }
+}
+
+// --- existing-folder refusal (ALWAYS-ON; phase 46, plan 46-11, review WR-01, gap G-46-6): uninstall acts only on a
+// target that is an existing folder, the rule install.ts applies before its D-14 check. A stray TARGET environment
+// variable, or a mistyped --target, naming a folder that does not exist used to run to `== uninstall complete ==` over a
+// folder that holds nothing. After the D-15 home refusal and before the run banner, so a refused run prints nothing on
+// stdout and changes nothing. statSync follows a link, so a link to a folder passes; any error, or anything that is not
+// a directory, is refused. DRY_RUN does not exempt it. D-15's rule that uninstall gets no not-a-repository refusal is
+// unchanged: this rule is about the folder existing, not about `.git`. ---
+{
+  let isFolder = false;
+  try {
+    isFolder = statSync(TARGET).isDirectory();
+  } catch {
+    isFolder = false;
+  }
+  if (!isFolder) {
+    process.stderr.write(
+      `refusing: ${TARGET} is not an existing folder${TARGET_FROM_ENV ? " (it came from the TARGET environment variable)" : ""}, ` +
+        `so there is nothing to uninstall there. Pass --target <repo>.\n`,
+    );
+    process.exit(1);
+  }
+}
+
+// --- the npx note (phase 46, plan 46-11, review WR-01): under npx (NPX_VERSION set by the launcher, D-09), a run whose
+// target came from the TARGET environment variable says so on stderr, because TARGET is a common variable name in build
+// tools and CI images and can be set without the user meaning it. install.ts prints the same note. A checkout run never
+// prints it: every installer test passes TARGET through the environment. ---
+if (NPX_VERSION !== null && TARGET_FROM_ENV) {
+  process.stderr.write(
+    `note: the target ${TARGET} comes from the TARGET environment variable, not from the git top level of the current folder; ` +
+      `unset TARGET, or pass --target, to choose the folder.\n`,
+  );
 }
 
 console.log("== grugops uninstall ==");
