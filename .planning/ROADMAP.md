@@ -287,7 +287,7 @@ Plans:
   4. `npm view grugops` shows `3.1.0-rc.0` under dist-tag `next`, published by hand by a named human early in the milestone; after that, releases publish only from CI through trusted publishing, staged until a named human approves, with no long-lived npm token (INST-07)
   5. PROJECT.md records the decision that amends the Out of Scope line (no global binary is documented or required; `npm i -g` is unsupported); the README documents the Claude Code plugin one-liner as a second, Claude-Code-only path with one plugin name everywhere; and README.md, docs/usage.md and docs/how-it-works.md name `install --migrate` and link the pre-v3 page in a form that resolves from the kit home (INST-08, INST-09, DOC-01)
 
-**Plans:** 5/10 plans executed
+**Plans:** 6/10 plans executed
 
 Plans:
 **Wave 1**
@@ -304,7 +304,7 @@ Plans:
 - [x] 46-05-PLAN.md — npx mode: the launcher's marker cross-checked, `npx grugops@<v>` follow-ups from the one command owner, `source: npm:grugops@<v>` in the marker, symlink refused under npx, and the packed round trip proving previews, idempotence, update, migrate and equality with a checkout
 
 **Wave 5** *(blocked on Wave 4 completion)*
-- [ ] 46-06-PLAN.md — CI: the reusable packed-install workflow on ubuntu and windows-latest, the PowerShell 5.1 `npx.cmd` job, the Node 20 floor job, called from ci.yml; a named human pushes main and every job is green
+- [x] 46-06-PLAN.md — CI: the reusable packed-install workflow on ubuntu and windows-latest, the PowerShell 5.1 `npx.cmd` job, the Node 20 floor job, called from ci.yml; a named human pushes main and every job is green
 - [ ] 46-08-PLAN.md — Install docs: `install --migrate` with full-URL links in usage and how-it-works, install/README.md led by the pinned npx command, the plugin as a Claude-Code-only path, CLAUDE.md's plugin name, and the PROJECT.md Out of Scope amendment
 
 **Wave 6** *(blocked on Wave 5 completion)*
@@ -366,7 +366,7 @@ Plans:
 |-------|-----------|----------------|--------|-----------|
 | 44. Upstream source declaration and pin check | v3.1 | 14/14 | Complete    | 2026-11-25 |
 | 45. Traceability, build requests and architecture as input | v3.1 | 16/16 | Complete    | 2026-11-27 |
-| 46. One-command install and install --migrate docs | v3.1 | 5/10 | In Progress | - |
+| 46. One-command install and install --migrate docs | v3.1 | 6/10 | In Progress | - |
 | 47. Universal consultant | v3.1 | 0/TBD | Not started | - |
 | 47.1. Configurable fast flow to local main | v3.1 | 0/TBD | Not started | - |
 | 48. Feature docs and the 3.1.0 release | v3.1 | 0/TBD | Not started | - |

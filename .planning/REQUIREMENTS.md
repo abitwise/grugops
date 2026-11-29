@@ -65,7 +65,7 @@
 
 - [ ] **INST-01**: A user installs grugops into the current repository with one pinned command copied from the README, `npx grugops@<version> --<agent>`, without cloning.
 - [ ] **INST-02**: The same command runs uninstall, update, `--check`, `--migrate` and `--dry-run`.
-- [ ] **INST-03**: The command refuses Node below 22 with a clear message.
+- [x] **INST-03**: The command refuses Node below 22 with a clear message.
 - [ ] **INST-04**: The default target is the git top level; the home directory and folders that are not repositories are refused.
 - [x] **INST-05**: Under npx, every printed follow-up command uses the versioned npx form, never a cache path, and uninstall from a freshly fetched package restores the tree.
 - [ ] **INST-06**: The package ships every file the installer reads, with no runtime dependencies and no lifecycle scripts; a packed-tarball install test gates each release.
@@ -140,7 +140,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | CON-08 | Phase 47 | Pending |
 | INST-01 | Phase 46 | Pending |
 | INST-02 | Phase 46 | Pending |
-| INST-03 | Phase 46 | Pending |
+| INST-03 | Phase 46 | Complete |
 | INST-04 | Phase 46 | Pending |
 | INST-05 | Phase 46 | Complete |
 | INST-06 | Phase 46 | Pending |
