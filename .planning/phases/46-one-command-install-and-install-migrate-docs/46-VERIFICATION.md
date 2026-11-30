@@ -1,8 +1,8 @@
 ---
 phase: 46-one-command-install-and-install-migrate-docs
-verified: 2026-11-29T22:40:00Z
+verified: 2026-11-30T10:40:00Z
 status: human_needed
-score: 6/7 must-haves verified
+score: 7/8 must-haves verified
 covered_files:
   - .github/workflows/ci.yml
   - .github/workflows/packed-install.yml
@@ -35,6 +35,12 @@ covered_files:
   - .planning/phases/46-one-command-install-and-install-migrate-docs/46-13-SUMMARY.md
   - .planning/phases/46-one-command-install-and-install-migrate-docs/46-14-PLAN.md
   - .planning/phases/46-one-command-install-and-install-migrate-docs/46-14-SUMMARY.md
+  - .planning/phases/46-one-command-install-and-install-migrate-docs/46-15-PLAN.md
+  - .planning/phases/46-one-command-install-and-install-migrate-docs/46-15-SUMMARY.md
+  - .planning/phases/46-one-command-install-and-install-migrate-docs/46-16-PLAN.md
+  - .planning/phases/46-one-command-install-and-install-migrate-docs/46-16-SUMMARY.md
+  - .planning/phases/46-one-command-install-and-install-migrate-docs/46-17-PLAN.md
+  - .planning/phases/46-one-command-install-and-install-migrate-docs/46-17-SUMMARY.md
   - CONTRIBUTING.md
   - README.md
   - docs/how-it-works.md
@@ -50,49 +56,49 @@ covered_files:
   - install/user-file.ts
   - package.json
   - scripts/release-ci-gate.js
+  - scripts/release-ci-gate.test.ts
   - scripts/release-ci-gate.ts
-covered_digest: "v3:sha256:6d97e6a5dff60c22fa5738abf22b1d0f2a94bacef9f20cf01a283a7ab60ccecf"
+  - scripts/release-workflow.test.ts
+covered_digest: "v3:sha256:b4d7993f2feb6943a9de1e740e0b85f0d426c2818372568f18127f97bf39d7df"
 behavior_unverified: 1
 overrides_applied: 0
 re_verification:
   previous_status: human_needed
-  previous_score: 5/5
+  previous_score: 6/7
   gaps_closed:
-    - "G-46-6: WR-01 (missing target refused), WR-02 (subfolder install warned and not reported complete), WR-03 (release CI gate), WR-04 (publish job names environment npm-release) are fixed in code and tests"
-    - "G-46-1 (record part): the npm lockdown, the dist-tag move and the deprecations are recorded from the maintainer's typed-name reply and from npm view"
+    - "G-46-4: WR-05 (strict CI gate pass rule), WR-06 (rate limits, 90-minute wait, two next steps), IN-14 (flag-less remove command), IN-15 (release.yml comments name the tag ruleset) are fixed in code, tests and documents"
+    - "UAT test 1: environment npm-release deployment rule is now type tag (v*) and an active tag ruleset exists, read back today with gh api"
+    - "CONTRIBUTING.md release record now carries the 2026-11-30 repository settings"
   gaps_remaining: []
   regressions: []
 behavior_unverified_items:
-  - truth: "A release cannot stage unless ordinary CI passed on the tagged commit (the ci-passed job gates publish)"
-    test: "On the next real release tag, watch the release run: the ci-passed job must poll the ci run's test (ubuntu-latest) job and the publish job must wait for it"
-    expected: "ci-passed concludes success only after the ci push run's ubuntu test job concluded success on the tagged commit; publish does not start before"
-    why_human: "The gate was exercised only with injected fetch, sleep and clock in release-ci-gate.test.ts and shape-checked in release-workflow.test.ts. It has never run inside a real release run, so the live GitHub Actions API response shapes, the actions: read token and the 30-second polling are unproven. Presence checks cannot see a live API mismatch"
+  - truth: "A release cannot stage unless ordinary CI passed on the tagged commit, with the strict rule that every counted test (ubuntu-latest) job has completed with success (the ci-passed job gates publish)"
+    test: "On the next real release tag, watch the release run: ci-passed must poll the ci runs' test (ubuntu-latest) jobs and publish must wait for it; also note whether the tag-push ci run is already listed at the first poll"
+    expected: "ci-passed concludes success only after every ci push run's ubuntu test job on the tagged commit concluded success; publish does not start before"
+    why_human: "The gate was exercised only with injected fetch, sleep and clock in release-ci-gate.test.ts and shape-checked in release-workflow.test.ts, and ciGateVerdict was called directly by me. It has never run inside a real release run, so the live GitHub Actions response shapes, the actions: read token, the 30-second polling, the rate-limit headers and the run-listing timing (WR-07) are unproven. Presence checks cannot see a live API mismatch"
 human_verification:
-  - test: "Change the deployment rule of environment npm-release from ref type Branch to ref type Tag (pattern v*), then create the tag ruleset for v* (CONTRIBUTING.md 'Protecting the publish job' steps 1 and 2)"
-    expected: "gh api repos/abitwise/grugops/environments/npm-release/deployment-branch-policies shows name v*, type tag; gh api repos/abitwise/grugops/rulesets lists an active tag ruleset"
-    why_human: "Agents may not create or change environments or rulesets. I re-read both today with gh api GET: the only deployment rule is {name: v*, type: branch} and rulesets is []. release.yml's publish job already names npm-release, so how GitHub treats a tag-started job against a branch-type rule is UNKNOWN - verify, and the next tagged release could be refused after all gates passed (cost: a version number, per D-07)"
-  - test: "Immediately before the next release tag, replace the trusted publisher with one that requires the environment (npm trust revoke, then npm trust github grugops --file release.yml --repo abitwise/grugops --env npm-release --allow-stage-publish)"
+  - test: "Immediately before the next release tag, replace the trusted publisher with one that requires the environment (npm trust revoke, then npm trust github grugops --file release.yml --repo abitwise/grugops --env npm-release --allow-stage-publish) (CONTRIBUTING.md step 4)"
     expected: "npm trust list grugops shows the environment npm-release; the next tag run stages through it"
-    why_human: "npm-side account action; an agent can neither run nor read it. Deliberately deferred to just before the next tag (2-day expiry window)"
-  - test: "On npmjs.com confirm what 'Require two-factor authentication and disallow bypass 2fa tokens (recommended)' blocks, and that trusted publishing still works under it"
-    expected: "Either the label refuses every token (D-05 met in full) or only granular bypass-2FA tokens (record this as a narrower guarantee)"
-    why_human: "The maintainer confirmed the label by typed name; the plan's wording was 'disallow tokens'. Whether npm's label equals D-05's intent is UNKNOWN - verify, and an agent cannot read the setting. The next staged publish after the lockdown also proves OIDC publishing still works"
-  - test: "Triage WR-05 and WR-06 (and IN-13 to IN-15) in 46-REVIEW.md; choose the strict or lenient pass rule for the CI gate and decide how GitHub rate limits and a slow CI run are handled"
-    expected: "Each marked fixed, deferred or skipped by a human, or a follow-up plan; CONTRIBUTING.md and scripts/release-ci-gate.ts say the same thing"
-    why_human: "46-REVIEW-DISPOSITION.md shows 17 of 21 open. WR-05: the gate passes on the first completed success, so a later red run on the same commit is ignored, while CONTRIBUTING.md says the gate fails on any non-success. WR-06: a 50-minute wait against a 36-minute CI run leaves about 14 minutes; a 429 or rate-limit 403 fails the gate at once. Neither blocks a must-have; both can cost a version number"
+    why_human: "npm-side account action needing the maintainer's 2FA; an agent can neither run nor read it. Deliberately deferred to just before the next tag (a new configuration expires in 2 days). UAT test 2 recorded 'skipped' on purpose"
+  - test: "On npmjs.com confirm what 'Require two-factor authentication and disallow bypass 2fa tokens (recommended)' blocks, and that trusted publishing still works under it (UAT test 3, blocked)"
+    expected: "Either the label refuses every token (D-05 met in full) or only granular bypass-2FA tokens (record this as a narrower guarantee); the next staged publish proves OIDC publishing still works"
+    why_human: "The maintainer confirmed the label by typed name; whether npm's label equals D-05's intent is UNKNOWN - verify and an agent cannot read the setting. Needs the next staged publish"
+  - test: "Triage the new review findings WR-07, WR-08, WR-09 and IN-16 in 46-REVIEW.md (all open in 46-REVIEW-DISPOSITION.md): fix, defer or skip each"
+    expected: "Each marked fixed, deferred or skipped by a human, or turned into a follow-up plan, before the next release tag; the strongest reason to act first is WR-07 (the gate can pass on a green main-push run without ever reading the tag-push run) and WR-08 (a cancelled ci run is reported as red CI, whose remedy costs a version number)"
+    why_human: "These are review warnings about the strength and remedies of the release gate. None breaks a roadmap criterion or a requirement, but each can cost a version number or let a red tag-push run slip past the gate (human approval of the staged version remains the backstop). Whether to fix now or after the next release is a maintainer decision"
   - test: "Optionally open https://www.npmjs.com/package/grugops/v/3.1.0-rc.1 and look at the rendered provenance badge"
     expected: "A provenance badge linking to release run 46276277925"
-    why_human: "UAT test 2 passed on registry data (SLSA predicate names that run); the rendered page was not viewed"
+    why_human: "UAT test 5 passed on registry attestation data; the rendered page was not viewed"
 ---
 
 # Phase 46: One-command install and install --migrate docs Verification Report
 
 **Phase Goal:** A user installs grugops into the repository they are in with one pinned command copied from the README, without cloning, and the same command updates, checks, migrates and removes it
-**Verified:** 2026-11-29T22:40:00Z
+**Verified:** 2026-11-30T10:40:00Z
 **Status:** human_needed
-**Re-verification:** Yes, after gap closure plans 46-11 to 46-14 (UAT gaps G-46-1 and G-46-6)
+**Re-verification:** Yes, after gap closure G-46-4 (plans 46-15, 46-16, 46-17)
 
-The goal holds. The five roadmap criteria verified last time still hold, and the two UAT gaps are closed in code and in the written record. What is left needs a human: GitHub and npm settings an agent may not change, and review warnings nobody has triaged. I count none of the residuals as a gap against INST-01 to INST-10 or DOC-01. They are recorded follow-ups, with one risk to the next release (see Human Verification, item 1).
+The goal holds, and the gap round did what it claimed. The five roadmap criteria and the two earlier gap-closure truths still hold. The four G-46-4 findings (WR-05, WR-06, IN-14, IN-15) are fixed in code, tests and documents, which I checked in the source and by running code, not from the summaries. The repository settings that UAT test 1 asked for are in force and I read them back. What remains needs a human (npm account steps and the first live run of the CI gate), plus four new open review findings from the incremental review that I judge to be warnings about the release gate, not failures of the phase goal.
 
 ## Goal Achievement
 
@@ -100,73 +106,81 @@ The goal holds. The five roadmap criteria verified last time still hold, and the
 
 | # | Truth | Status | Evidence |
 |---|-------|--------|----------|
-| 1 | `npx grugops@<version> --<agent>` from the README installs without cloning; the same form runs uninstall, update, `--check`, `--migrate`, `--dry-run`; README shows `npx.cmd` | VERIFIED (regression check) | README lines 25-35 carry the pinned `3.1.0-rc.1` forms, `npx.cmd` on line 29, uninstall, `--dry-run`, `--migrate`. `package.json` still has `bin`. Today my launcher run: install from the repository top exits 0. `npm view grugops dist-tags` is `latest` and `next` at `3.1.0-rc.1`. Unchanged from the earlier report, which ran the command against the registry (46-10). |
-| 2 | Refuses Node below 22, the home directory and a non-repository; from a subfolder targets the git top level; follow-ups are the versioned npx form; uninstall restores the tree | VERIFIED (regression check, one change) | Live today: a non-git folder gives `refusing: ... is not inside a git repository. Run git init there first`, exit 1. `target-rules.test.ts` passes (part of 159 tests, 4 files). The only change since the earlier run is the new missing-target refusal (truth 6), which only adds a refusal. |
-| 3 | Packed tarball carries every file the installer reads, no runtime deps, no lifecycle scripts; a packed-install test gates each release, green on ubuntu and windows | VERIFIED (regression check) | `package.json` still has no dependencies and no lifecycle scripts. `npm run freshness` today: 103 committed `.js` files match a rebuild. `scripts/release-ci-gate.js` is excluded from the package (46-REVIEW confirms with `npm pack --dry-run`), so the new file adds nothing to the shipped set. `packed-install.yml` and its call from `release.yml` are unchanged. The CI conclusions from the earlier report were not re-queried. |
-| 4 | `npm view grugops` shows rc.0 under `next`, hand-published; afterwards CI-only trusted publishing, staged until a named human approves, no long-lived token | VERIFIED (see residuals) | `release.yml` read in full: tag-triggered, `ci-passed` and `packed-install` gate `publish`, `id-token: write` only on `publish`, no `NPM_TOKEN` or `NODE_AUTH_TOKEN`, `npm stage publish` of the tested tarball. Registry today: versions `0.0.0-stage`, rc.0, rc.1; `next` rc.1, `latest` rc.1. The literal "rc.0 under next" is superseded by the release flow itself (rc.1 staged and approved through it). The npm lockdown, the environment's tag rule, the tag ruleset and the trusted publisher's environment binding are human steps (Human Verification 1 to 3); none of them is in the INST-07 text. |
-| 5 | PROJECT.md Out of Scope amendment; README plugin one-liner as a second Claude-Code-only path with one plugin name; README, usage and how-it-works name `install --migrate` and link the pre-v3 page | VERIFIED | `scripts/install-docs.test.ts` 34/34 re-run today. README line 38 has the plugin line with `#v3.1.0-rc.1`. UAT test 3 ran the pin on Claude Code 2.1.332 in an isolated config: the marketplace resolved the tag and `grugops@grugops` 3.1.0-rc.1 installed. UAT test 4: the maintainer read the PROJECT.md wording and replied "yes". |
-| 6 | G-46-6: WR-01 to WR-04 are fixed (maintainer chose fix for all four) | VERIFIED in code and tests; WR-04's protection is not yet in effect (human steps) | WR-01: `findRepoTop` returns null when the start is not an existing folder (`install/user-file.ts` 483-487). Live today from a repository subfolder: `--target <missing>` gives `refusing: ... is not an existing folder. grugops does not create the target folder`, exit 1, nothing created. WR-02: I installed from a subfolder `r2/sub` with `TARGET`, then ran `grugops.js uninstall --dry-run` from that subfolder: it printed `install.json ... not present, so there was nothing to remove` and `== uninstall INCOMPLETE — 1 item(s) need verification`, exit 3. Before the fix it said complete and exited 0. WR-03: `ci-passed` job with `needs: gates`, `actions: read` on that job only, `publish` has `needs: [packed-install, ci-passed]`; `scripts/release-ci-gate.ts` fails on a completed non-success, passes on a completed success, waits otherwise (read, and `release-ci-gate.test.ts` and `release-workflow.test.ts` pass). WR-04: `publish` declares `environment: npm-release`. `46-REVIEW.md` (commit 357e8ceb) independently found WR-01 to WR-04 verified fixed. `46-REVIEW-DISPOSITION.md` shows the four as `fixed`. |
-| 7 | G-46-1: the npm package requires 2FA and disallows tokens (D-05) | ? UNCERTAIN (human-confirmed, not agent-verifiable) | Not counted in the score. `CONTRIBUTING.md` release record: the maintainer replied, ending with his typed name, that the active setting is "Require two-factor authentication and disallow bypass 2fa tokens (recommended)". The record keeps the label verbatim, says it differs from D-05's wording "disallow tokens", and marks its exact effect `UNKNOWN - verify`. That is honest. An agent cannot read the npmjs.com setting, and the weaker label seen in UAT ("or a granular access token with bypass 2fa enabled") is no longer the one he reports. `gh secret list` empty per the record; no token string in `.github` (earlier grep). The dist-tag and deprecation parts of the gap are verified: `npm view` today gives `latest` and `next` at rc.1, rc.0 deprecated "does not install; use the version in the README", `0.0.0-stage` deprecated "placeholder from staged publishing; not a release". |
+| 1 | `npx grugops@<version> --<agent>` from the README installs without cloning; the same form runs uninstall, update, `--check`, `--migrate`, `--dry-run`; README shows `npx.cmd` | VERIFIED (regression check) | `scripts/install-docs.test.ts` passes (in the 468-test targeted run). `package.json` still has `bin`. Today I ran `grugops.js --claude --yes` with `TARGET` set in a temp repository: exit 0. `npm view grugops dist-tags` gives `latest` and `next` at `3.1.0-rc.1`. The registry install run itself was done in 46-10 and is carried forward. |
+| 2 | Refuses Node below 22, the home directory and a non-repository; from a subfolder targets the git top level; follow-ups are the versioned npx form; uninstall restores the tree | VERIFIED (regression check) | `install/target-rules.test.ts` passes today. The uninstall message I triggered live names the versioned npx form (`npx grugops@3.1.0-rc.1 uninstall --target ...`). Unchanged code paths otherwise (only the IN-14 remove command wording changed). |
+| 3 | Packed tarball carries every file the installer reads, no runtime deps, no lifecycle scripts; a packed-install test gates each release, green on ubuntu and windows | VERIFIED (regression check) | `npm run freshness` today: 103 committed `.js` files match a rebuild; `npx tsc --noEmit` passes. `package.json` unchanged in substance by plans 46-15 to 46-17 (those touched `scripts/release-ci-gate.*`, `release.yml`, `uninstall.*`, `CONTRIBUTING.md`, tests). `scripts/release-ci-gate.js` stays excluded from the package. CI conclusions were not re-queried. |
+| 4 | `npm view grugops` shows rc.0 under `next`, hand-published; afterwards CI-only trusted publishing, staged until a named human approves, no long-lived token | VERIFIED (see residuals) | `release.yml` read: tag-triggered; `gates`, `ci-passed`, `packed-install` gate `publish`; `id-token: write` on `publish` alone; no npm token; `environment: npm-release`. Registry today: versions `0.0.0-stage`, `3.1.0-rc.0`, `3.1.0-rc.1`; dist-tags `latest` and `next` both rc.1. The literal "rc.0 under next" is superseded by the release flow itself (rc.1 was staged and approved through it). The npm-side binding of the trusted publisher is a human step (item 1 below). |
+| 5 | PROJECT.md Out of Scope amendment; README plugin one-liner as a second Claude-Code-only path with one plugin name; README, usage and how-it-works name `install --migrate` and link the pre-v3 page | VERIFIED | `scripts/install-docs.test.ts` passes; UAT 3 ran the marketplace pin on Claude Code 2.1.332; UAT 4 the maintainer replied "yes" to the PROJECT.md wording. |
+| 6 | G-46-6: WR-01 to WR-04 are fixed (missing target refused, subfolder install warned and not reported complete, release CI gate, publish job names an environment) | VERIFIED in code and tests | Unchanged since the earlier report; `target-rules.test.ts`, `release-workflow.test.ts` pass. The live subfolder-install and uninstall run today reproduces the WR-02 behaviour (`INCOMPLETE`, exit 3). |
+| 7 | G-46-1: the npm package requires 2FA and disallows tokens (D-05) | ? UNCERTAIN (human-confirmed, not agent-verifiable) | Not counted in the score. Unchanged: CONTRIBUTING.md records the maintainer's typed-name confirmation of the label "Require two-factor authentication and disallow bypass 2fa tokens (recommended)" and marks its exact effect `UNKNOWN - verify`. UAT test 3 is still `blocked` on the maintainer reading the npmjs.com setting and on the next staged publish. An agent cannot read that setting. |
+| 8 | G-46-4: the CI gate's pass rule, its handling of GitHub rate limits and a slow CI run, and the documents (CONTRIBUTING.md, `release.yml`, the script header) say the same thing; WR-05, WR-06, IN-14, IN-15 are fixed | VERIFIED in code, tests and documents; live behavior of the gate unproven | **WR-05:** `ciGateVerdict(sha, observations)` in `scripts/release-ci-gate.ts` 177-201 read in full. I called the compiled `.js` directly with three observation sets: green plus in-progress gives `wait`, green plus failure gives `fail`, a lone green gives `pass`. So the strict rule is real (green next to a pending job waits). **WR-06:** default wait `DEFAULT_TIMEOUT_MINUTES = 90`, `MAX_TIMEOUT_MINUTES = 110`, `ci-passed` has `timeout-minutes: 120` in `release.yml`; 429 and 403 with `x-ratelimit-remaining: 0` or `retry-after` are waited out (header text, tests pass); two next-step constants `RED_CI_NEXT_STEP` and `RERUN_NEXT_STEP`; `release-workflow.test.ts` holds that the documents' "up to N minutes" equals the constant and that the job timeout is at least `MAX_TIMEOUT_MINUTES + 5`. **IN-14:** `uninstall.ts` 2699 builds the command with `[]`. Live: installed `--claude` into `r/sub` via `TARGET`, then from `r/sub` ran `grugops.js uninstall --codex --dry-run`: it printed `To remove that install, run \`GRUGOPS_HOME=... npx grugops@3.1.0-rc.1 uninstall --target <r>/sub\`` with no agent flag, and `== uninstall INCOMPLETE — 1 item(s) need verification ==`, exit 3. **IN-15:** both comment blocks in `release.yml` (lines 33-39 and the publish-job block) now list the tag ruleset as a condition and point to CONTRIBUTING steps 1, 2 and 4. The 46-REVIEW.md reviewer independently found all four fixed. 46-REVIEW-DISPOSITION.md shows WR-05, WR-06, IN-14, IN-15 `fixed` and IN-13 `skipped` by the maintainer. |
 
-**Score:** 6/7 truths verified (1 present and behavior-unverified, see below; 1 human-confirmed). Truth 7 is excluded from the score and routed to human verification.
+**Score:** 7/8 truths verified (1 of them present and behavior-unverified, see below; truth 7 is human-confirmed and excluded from the score, routed to human verification).
 
-The `behavior_unverified` count of 1 is the CI gate inside truth 6 (WR-03): the gate's logic is covered by injected-dependency unit tests, but it has never run in a real release run. It is not FAILED, and the code is present and wired.
+The `behavior_unverified` count of 1 is the CI gate inside truth 8 (and truth 6's WR-03): its logic is covered by injected-dependency unit tests and by my direct call of `ciGateVerdict`, but it has never run inside a real release run, so the live API shapes and the run-listing timing are unproven. It is not FAILED, and the code is present and wired.
 
-### Residuals: gaps or recorded follow-ups?
+### Repository settings (UAT test 1), read back today
 
-I read these against the phase's must-haves and requirements, not against the review's ideal state.
+| Setting | Read back with `gh api` today | Matches the 46-17 record |
+|---------|-------------------------------|--------------------------|
+| `npm-release` deployment rule | one rule, `{name: "v*", type: "tag"}` | yes (policy 68834987, type tag) |
+| Rulesets | one: id 28377435, "release tags v*", target `tag`, enforcement `active` | yes |
 
-| Residual (read back today with `gh api` and `npm view`) | Against a must-have? | Classification |
-|---|---|---|
-| Environment `npm-release` exists, its only deployment rule is `v*` of type `branch`, not `tag` | INST-07 says "trusted publishing and staging approved by a named human". Neither the requirement nor roadmap criterion 4 mentions an environment. The environment is the WR-04 hardening the maintainer added in review | Recorded human follow-up. Risk to the next tag: `release.yml` already names the environment, and the current rule may refuse a tag-started job after the gates passed. Not tested, `UNKNOWN - verify` in CONTRIBUTING.md. Human item 1 |
-| No `v*` tag ruleset (`rulesets` returns `[]`) | Same. CONTRIBUTING.md calls the ruleset "required", release.yml's comments (IN-15) omit it | Recorded human follow-up |
-| Trusted publisher not yet bound to the environment | Same. Deliberately deferred to just before the next tag, because a new configuration expires in 2 days | Recorded human follow-up. Human item 2 |
-| npm lockdown label differs from D-05's wording | D-05 is a phase decision, and the maintainer confirmed the label by typed name | Recorded, exact effect `UNKNOWN - verify`. Human item 3 |
-| WR-05 and WR-06 (new), IN-13 to IN-15, IN-01 to IN-12 | None of them breaks a roadmap criterion or a requirement | Warnings, human triage. Human item 4 |
+The earlier report's top risk (the environment's rule being a branch rule, so a tag-started publish might be refused) is therefore removed for the GitHub side. `CONTRIBUTING.md` lines 279-304 carry the record ("Repository settings, 2026-11-30"), and it states what the agent changed and what it left unchanged (required reviewers not added; step 4 open). Whether a tag-started job passes the tag rule is still only proven by the next real tag run.
 
-Nothing here makes a requirement unmet. CONTRIBUTING.md states each state in its own words without claiming more than was read back (checked against my own `gh api` output today: the record matches). The honest reading is that the protective settings of WR-04 are not in force yet, and the record says so.
+### Open review findings: do they block the goal?
+
+I read each against the roadmap criteria and requirements INST-01 to INST-10 and DOC-01, not against the review's ideal state.
+
+| Finding | What it is (confirmed against code) | Blocks the phase goal? | Classification |
+|---------|--------------------------------------|------------------------|----------------|
+| WR-07 | The gate counts only observations it has seen. With a green main-push run listed and the tag-push run not yet listed, a lone green gives `pass` (I reproduced this: `ciGateVerdict` with one completed/success job returns `pass`). The documents say the gate "always waits" for the tag-push run, which holds only by timing. | No. The goal is install and release hygiene for a user; INST-07's text asks for trusted publishing and staging approved by a named human, and the human approval stays the backstop. | Warning, human triage. A cheap fix is described in the review (record the head branch, require the tag-push run). |
+| WR-08 | `cancelled` or `skipped` conclusion goes down the red-CI path (I reproduced: `cancelled` gives `fail`), whose remedy is the next version | No | Warning: can cost a version number when a human cancels a duplicate ci run |
+| WR-09 | The re-run remedy says re-run failed jobs, which would also re-run a red `packed-install`, against D-07 | No | Warning: a document and remedy wording issue |
+| IN-16 | Re-run causes listed in `release.yml` and CONTRIBUTING.md leave out two cases the code sends to the re-run step | No | Info |
+| IN-13 | Stray `TARGET` redirect in checkout mode | No | Skipped by the maintainer at UAT |
+| IN-01 to IN-12 | Earlier info findings | No | Open info, unchanged |
+
+None of these breaks a must-have. WR-07 to WR-09 are real (WR-07 and WR-08 I reproduced by calling the compiled verdict function), they sit in the release gate that this gap round just changed, and the maintainer should decide before the next release tag whether to fix them. They are recorded as human item 3, not as gaps against the phase goal. One honest caveat: the gap round's own premise (a strict rule that always waits for the tag-push run) is not fully enforced by the code (WR-07), though the documents state it as fact. That is a documentation-versus-code mismatch on a release safeguard, not a failure of an install goal.
 
 ### Required Artifacts
 
 | Artifact | Expected | Status | Details |
 |----------|----------|--------|---------|
-| `package.json` | publishable `grugops`, `bin`, `files`, no deps or lifecycle scripts | VERIFIED | unchanged in substance; excludes `scripts/release-ci-gate.js` from the package |
-| `install/user-file.ts` / `.js` | `findRepoTop` (existing-folder rule), `markerFoldersBelowTop` | VERIFIED | read; `.js` fresh (`npm run freshness`: 103 fresh) |
-| `install/install.ts`, `uninstall.ts` / `.js` | missing-target refusal, subfolder-install warning, uninstall exit 3 | VERIFIED | exercised live (truth 6) |
-| `scripts/release-ci-gate.ts` / `.js` / `.test.ts` | CI gate with injected deps | VERIFIED | read, tests pass; never run live |
-| `.github/workflows/release.yml` | gates, `ci-passed`, `packed-install`, `publish` in `npm-release` | VERIFIED | read in full |
-| `CONTRIBUTING.md` | "Protecting the publish job", release record, settings record | VERIFIED | steps present; record matches `gh api` and `npm view` read today |
-| `46-REVIEW-DISPOSITION.md` | WR-01 to WR-04 `fixed` | VERIFIED | frontmatter shows `fixed` for the four, 17 of 21 open |
-| `README.md`, `docs/usage.md`, `docs/how-it-works.md`, `install/README.md` | Install and migrate docs | VERIFIED | `install-docs.test.ts` 34/34 |
+| `scripts/release-ci-gate.ts` / `.js` | strict rule, rate-limit handling, two next steps | VERIFIED | read in full for the verdict and constants; `.js` fresh (`npm run freshness`: 103 fresh) |
+| `scripts/release-ci-gate.test.ts`, `scripts/release-workflow.test.ts` | tests pinning the strict rule, the 120/90 minutes, document agreement | VERIFIED | pass (7 files, 468 tests, today) |
+| `.github/workflows/release.yml` | `ci-passed` (120-minute timeout, `actions: read`), `publish` in `npm-release`, comments naming the ruleset | VERIFIED | read |
+| `install/uninstall.ts` / `.js` | flag-less remove command | VERIFIED | line 2699 read; run live; `.js` fresh |
+| `CONTRIBUTING.md` | release record with the 2026-11-30 settings, strict rule and two remedies | VERIFIED | read lines around 131-175 and 279-304; matches `gh api` today |
+| `46-REVIEW-DISPOSITION.md` | WR-05, WR-06, IN-14, IN-15 `fixed`; IN-13 `skipped` | VERIFIED | frontmatter read; 16 open of 25 |
+| `package.json`, `install/user-file.*`, `install/install.*`, README, docs | unchanged from the earlier report | VERIFIED (regression check) | docs test and target-rules test pass |
 
 ### Key Link Verification
 
 | From | To | Via | Status | Details |
 |------|----|-----|--------|---------|
-| `release.yml ci-passed` | `scripts/release-ci-gate.js` | `run: node scripts/release-ci-gate.js`, token in `env:` | WIRED | read; live API behaviour unproven (behavior-unverified item) |
+| `release.yml ci-passed` | `scripts/release-ci-gate.js` | `run: node scripts/release-ci-gate.js`, token in `env:` | WIRED | read; live API behavior unproven (behavior-unverified item) |
 | `release.yml publish` | `ci-passed`, `packed-install` | `needs: [packed-install, ci-passed]` | WIRED | read |
-| `release.yml publish` | GitHub environment `npm-release` | `environment: npm-release` | WIRED in the file; the environment's rule type is `branch` (Human item 1) | read and `gh api` |
-| `install.ts` / `uninstall.ts` | `findRepoTop`, `markerFoldersBelowTop` | import and call | WIRED | live refusal and warning outputs |
-| `package.json bin` | `install/grugops.js` | npx | WIRED | registry rc.1 (46-10); launcher run today |
+| `release.yml publish` | environment `npm-release` | `environment: npm-release` | WIRED, and the environment's rule is now type tag | read and `gh api` |
+| `CONTRIBUTING.md` next-step quotes | `RED_CI_NEXT_STEP`, `RERUN_NEXT_STEP` | word-for-word, held by `release-workflow.test.ts` | WIRED | tests pass |
+| `uninstall.ts` walk-up warning | `agentCommand(..., [])` | flag-less command | WIRED | live output |
 
 ### Data-Flow Trace (Level 4)
 
-Not applicable: nothing renders dynamic data. The data that matters is the installed tree and the printed messages, both exercised live above.
+Not applicable: nothing renders dynamic data. The data that matters is the installed tree, the printed messages and the gate's verdicts, all exercised above.
 
 ### Behavioral Spot-Checks
 
 | Behavior | Command | Result | Status |
 |----------|---------|--------|--------|
-| Missing target refused (WR-01) | `grugops.js --claude --yes --dry-run --target <missing>` from a repository subfolder | `not an existing folder`, exit 1 | PASS |
-| Non-repository refused | same without `--target`, from a non-git folder | `not inside a git repository`, exit 1 | PASS |
-| Install from the top level | `grugops.js --claude --yes` | exit 0 | PASS |
-| Uninstall over a subfolder install (WR-02) | install with `TARGET=r2/sub`, then `grugops.js uninstall --dry-run` from `r2/sub` | `INCOMPLETE`, exit 3 | PASS |
-| Targeted tests | `npx vitest run install/target-rules.test.ts scripts/release-ci-gate.test.ts scripts/release-workflow.test.ts scripts/version-agreement.test.ts` | 4 files, 159 tests passed | PASS |
-| Docs guard | `npx vitest run scripts/install-docs.test.ts` | 34 passed | PASS |
-| Build freshness | `npm run freshness` | 103 committed `.js` files fresh | PASS |
-| Registry state | `npm view grugops dist-tags`, `@3.1.0-rc.0 deprecated`, `@0.0.0-stage deprecated`, `versions` | matches the record | PASS |
-| Repository settings | `gh api .../environments/npm-release/deployment-branch-policies` and `.../rulesets` | one rule `v*` type `branch`; `[]` | matches the record; confirms the open follow-ups |
-| Full suite | not re-run (over 20 minutes). Saved result from after 46-13: 13108 tests, 13101 passed, 5 failed, 2 skipped | the 5 failures match by name the known environment baseline in 46-09-SUMMARY.md (readUserFile unix socket, installer-fs-census `openAsBlobSync`, skills-doctor ESC/BEL, two context-io 31-15 cases); none concerns phase 46 | PASS (as baseline) |
+| Strict gate rule | called `ciGateVerdict` of `scripts/release-ci-gate.js` with green plus in-progress / green plus failure / lone green / lone cancelled | `wait` / `fail` / `pass` / `fail` | PASS (matches the strict rule; the last two confirm WR-07 and WR-08 as real) |
+| IN-14 live | install `--claude` into `r/sub` with `TARGET`, then `uninstall --codex --dry-run` from `r/sub` | flag-less remove command; `INCOMPLETE`, exit 3 | PASS |
+| Targeted tests | `npx vitest run scripts/release-ci-gate.test.ts scripts/release-workflow.test.ts install/target-rules.test.ts scripts/install-docs.test.ts scripts/version-agreement.test.ts install/agents-record.test.ts install/message-references.test.ts` | 7 files, 468 passed | PASS |
+| Build freshness | `npm run freshness` | 103 committed `.js` fresh | PASS |
+| Types | `npx tsc --noEmit` | no errors | PASS |
+| Repository settings | `gh api .../environments/npm-release/deployment-branch-policies`, `.../rulesets` | `{v*, tag}`; one active tag ruleset | PASS |
+| Registry state | `npm view grugops dist-tags`, `versions` | latest and next rc.1; 0.0.0-stage, rc.0, rc.1 | PASS |
+| Full suite | not run (over 30 minutes; EDQUOT risk). Saved result of plan 46-16 after the last code change: 13140 tests, 13133 passed, 5 failed, 2 skipped | the 5 failures match by name the known baseline reds in 46-09-SUMMARY.md (readUserFile unix socket, installer-fs-census `openAsBlobSync`, skills-doctor ESC/BEL, two context-io 31-15 cases); none concerns phase 46. Only `CONTRIBUTING.md` changed in source afterwards and the five test files that read it pass | PASS (as baseline; taken from the orchestrator's report, not re-run by me) |
 
 ### Probe Execution
 
@@ -174,57 +188,57 @@ No `probe-*.sh` is declared or present for this phase. Step 7c: SKIPPED (no prob
 
 ### Requirements Coverage
 
-All 11 IDs (INST-01 to INST-10, DOC-01) are claimed by plan frontmatter and mapped to Phase 46 in REQUIREMENTS.md, with `[x]` and `Complete` for each, including INST-04. No orphans.
+All 11 IDs (INST-01 to INST-10, DOC-01) are claimed by plan frontmatter and mapped to Phase 46 in REQUIREMENTS.md as `[x]` / `Complete`. No orphans. The earlier cross-reference is unchanged: plans 46-15 to 46-17 are gap closures for the same IDs (INST-07 hardening of the gate), and they add no new ID.
 
 | Requirement | Source Plans | Status | Evidence |
 |-------------|--------------|--------|----------|
 | INST-01 | 46-04, 46-05, 46-09, 46-10 | SATISFIED | Truth 1 |
-| INST-02 | 46-04, 46-05, 46-08, 46-11, 46-12 | SATISFIED | Truth 1; launcher dispatch |
-| INST-03 | 46-04, 46-06 | SATISFIED | Node floor first import, node-floor tests and Node 20 CI job (earlier run) |
-| INST-04 | 46-02, 46-03, 46-11, 46-12 | SATISFIED | Truths 2 and 6; live refusals today |
+| INST-02 | 46-04, 46-05, 46-08, 46-11, 46-12 | SATISFIED | Truth 1 |
+| INST-03 | 46-04, 46-06 | SATISFIED | Node floor tests (earlier run) |
+| INST-04 | 46-02, 46-03, 46-11, 46-12, 46-16 | SATISFIED | Truths 2, 6, 8 (IN-14 live) |
 | INST-05 | 46-05, 46-12 | SATISFIED | Truth 2 |
 | INST-06 | 46-01, 46-06, 46-07 | SATISFIED | Truth 3 |
-| INST-07 | 46-01, 46-07, 46-09, 46-10, 46-13, 46-14 | SATISFIED; hardening of the publish job still needs human steps | Truth 4; Residuals table |
-| INST-08 | 46-08 | SATISFIED | PROJECT.md lines 297 and 339; maintainer replied "yes" (UAT 4) |
-| INST-09 | 46-08, 46-09 | SATISFIED | README line 38; the pin was run by the agent in UAT 3 |
-| INST-10 | 46-06, 46-08, 46-09, 46-10 | SATISFIED | README line 29; Windows packed-install jobs green in the earlier report |
+| INST-07 | 46-01, 46-07, 46-09, 46-10, 46-13, 46-14, 46-15, 46-17 | SATISFIED; hardening of the publish job still needs human step 4 and the first live gate run | Truths 4, 8; Repository settings table |
+| INST-08 | 46-08 | SATISFIED | PROJECT.md wording; maintainer "yes" (UAT 4) |
+| INST-09 | 46-08, 46-09 | SATISFIED | README plugin line; UAT 3 |
+| INST-10 | 46-06, 46-08, 46-09, 46-10 | SATISFIED | README `npx.cmd`; Windows packed-install jobs (earlier run) |
 | DOC-01 | 46-08, 46-09 | SATISFIED | Truth 5 |
 
 ### Anti-Patterns Found
 
 | File | Line | Pattern | Severity | Impact |
 |------|------|---------|----------|--------|
-| `scripts/release-ci-gate.ts`, `install/user-file.ts`, `.github/workflows/release.yml` | n/a | TBD, FIXME or XXX markers | none found | clean (grep count 0 in each) |
-| `scripts/release-ci-gate.ts` | 115-131 | WR-05: passes on the first completed success; a later red run on the same commit is ignored. `CONTRIBUTING.md` says the gate fails on any non-success | Warning | Does not break INST-07 (human approval is the backstop), but code and document disagree |
-| `scripts/release-ci-gate.ts`, `release.yml` | 39-44, 109-131 | WR-06: 50-minute wait against a 36-minute CI run; 429 and rate-limit 403 fail the gate at once | Warning | A transient GitHub-side failure costs a version number under the documented remedy |
-| `install/install.ts` | 612-616 | IN-13: a stray `TARGET` naming an existing folder still redirects a checkout-mode install silently | Info | maintainer chose a note, not a refusal; README documents it |
-| `install/uninstall.ts` | 2695 | IN-14: printed removal command carries this run's agent flags | Info | wording |
-| `.github/workflows/release.yml` | 33-35, 146-154 | IN-15: comments omit the tag ruleset that CONTRIBUTING.md calls required | Info | documentation |
+| `scripts/release-ci-gate.ts`, `install/uninstall.ts`, `install/user-file.ts`, `.github/workflows/release.yml`, `CONTRIBUTING.md` | n/a | TBD, FIXME, XXX markers | none found | clean (grep gave no match) |
+| `scripts/release-ci-gate.ts` | 177-201, 279-307 | WR-07: lone green passes without reading the tag-push run | Warning | documents claim an enforcement the code does not make; human approval remains the backstop |
+| `scripts/release-ci-gate.ts` | 177-183, 379-382 | WR-08: `cancelled` reported as red CI | Warning | can cost a version number |
+| `scripts/release-ci-gate.ts`, `CONTRIBUTING.md`, `release.yml` | 124-125, 167-171 | WR-09: "re-run failed jobs" can re-run a red packed-install | Warning | remedy wording against D-07 |
+| `CONTRIBUTING.md`, `release.yml` | 167-168, 44 | IN-16: re-run causes list incomplete | Info | documentation |
 
 ### Human Verification Required
 
-See the `human_verification` and `behavior_unverified_items` lists in the frontmatter. The earlier report's six items are resolved as follows:
+See the `human_verification` and `behavior_unverified_items` lists in the frontmatter. Compared with the earlier report:
 
 | Earlier item | Now |
 |---|---|
-| npmjs.com lockdown | The maintainer confirmed the active label by typed name. Effect of that label: `UNKNOWN - verify` (item 3) |
-| Provenance display on npmjs.com | UAT passed on registry attestation data; the rendered badge is an optional look (item 5) |
-| Plugin marketplace pin | UAT passed (agent ran the CLI equivalents on Claude Code 2.1.332) |
-| PROJECT.md wording | UAT passed (maintainer: "Test 4 - yes") |
-| `latest` and `0.0.0-stage` | Decided and verified: `latest` moved to rc.1; rc.0 and `0.0.0-stage` deprecated |
-| WR-01 to WR-04 triage | Fixed in code (truth 6) |
+| Environment rule type and tag ruleset (item 1) | Done and read back today (UAT 1 passed, agent-applied at the maintainer's instruction) |
+| Trusted publisher bound to the environment (item 2) | Still open, deferred on purpose to just before the next tag (UAT 2 skipped) |
+| npm lockdown label (item 3) | Still open (UAT 3 blocked) |
+| WR-05, WR-06 triage (item 4) | Closed: both fixed; IN-14 and IN-15 fixed; IN-13 skipped |
+| Provenance badge (item 5) | Passed on registry data (UAT 5); rendered page optional |
+| First live run of the CI gate (behavior-unverified) | Still open, now also covers the strict rule and rate-limit handling |
+| New: triage WR-07, WR-08, WR-09, IN-16 | Open |
 
-New items: the environment's rule type and the tag ruleset (item 1), the trusted-publisher binding (item 2), WR-05 and WR-06 triage (item 4), and the first live run of the CI gate (behavior-unverified).
+Items that only a human can do stay human items: UAT test 3 (npm's lockdown label) and the trusted-publisher step 4 before the next release tag. I have not marked either verified.
 
 ### Gaps Summary
 
-No must-have failed and no blocker was found. Status is `human_needed` because the ordered decision tree gives human items priority over `passed`.
+No must-have failed and no blocker was found. Status is `human_needed` because the ordered decision tree gives human items priority over `passed`: two npm-side human steps, the first live run of the CI gate, and the triage of the new review warnings.
 
-The thing to act on first is not a code defect. `release.yml`'s `publish` job names `npm-release`, whose only deployment rule is a branch rule for `v*` and not a tag rule, and no tag ruleset exists. Until the maintainer changes the rule to ref type Tag (CONTRIBUTING.md steps 1 and 2), a tag-started publish may be refused after all gates passed, which under D-07 costs a version number. This is a risk to the next release, not to this phase's goal, which the registry already demonstrates (rc.1 installed from the registry and staged through the pipeline).
+G-46-4 is closed. The strict pass rule, the rate-limit and wait handling, the flag-less uninstall command and the release.yml comments are in the code and documents, and the targeted tests, freshness check and type check pass today. The one thing to act on before the next release tag is not a defect in the phase goal: the incremental review's WR-07 and WR-08 show that the release gate is weaker than the documents say (a lone green run passes without the tag-push run being read; a cancelled run is reported as red CI). Fixing them, or recording them as deferred, is the maintainer's call. The phase goal itself, a pinned `npx grugops@<version>` command that installs, updates, checks, migrates and removes, is demonstrated by the registry (rc.1 installed from the registry and staged through the pipeline) and by the live runs above.
 
-Out of scope and unchanged: `test (windows-latest)` failures (CAP-02) and the five environment-caused baseline failures in the full suite.
+Out of scope and unchanged: `test (windows-latest)` failures (CAP-02, HOST-02) and the five environment-caused baseline failures in the full suite.
 
 ---
 
-_Verified: 2026-11-29T22:40:00Z_
+_Verified: 2026-11-30T10:40:00Z_
 _Verifier: Claude (gsd-verifier)_
