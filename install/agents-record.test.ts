@@ -4867,7 +4867,7 @@ const REMOVAL_EXEMPT: readonly ExemptRow[] = [
   ["install.ts", "runStateMigrate", "remove it by hand before the next install", 1, "the staging directory a completed --migrate could not take away, inside the memory-bank root"],
   // Plan 46-12 (2026-11-29, review WR-02): uninstall's counted verify for an install an earlier version wrote into a
   // folder inside its walk-up target, which holds no marker; its remedy is the printed uninstall command for that folder.
-  ["uninstall.ts", "<module>", "remove that install, run `${removeThere}`", 2, "the install in a folder inside the walk-up target, by its printed uninstall command (agentCommand): the counted verify when the target holds no marker, and the stderr warning when it holds one"],
+  ["uninstall.ts", "<module>", "remove that install, run `${removeThere}`", 2, "the install in a folder inside the walk-up target, by its printed uninstall command (agentCommand with no agent flag, review IN-14, plan 46-16): the counted verify when the target holds no marker, and the stderr warning when it holds one"],
   // Plan 46-12 (review WR-02): install's stderr warning for the same install names the command that removes it.
   ["install.ts", "<module>", "remove that install, run `${agentCommand", 1, "the install in a folder inside the walk-up target, by its printed uninstall command (agentCommand)"],
 ];

@@ -2683,8 +2683,11 @@ const COMMAND_CONTEXT: CommandContext = commandContextFromRecord(MARKER_READ, {
 // in `repo/sub` while this run, from `repo/sub` with no --target and no TARGET, acts on the git top level `repo` (D-13).
 // Such a run used to print `== uninstall complete ==` and exit 0 having removed nothing. When the target came from the
 // walk-up, every folder from the current folder up to, not including, the top level that holds an install marker
-// (user-file.ts markerFoldersBelowTop, an lstat probe that reads nothing) is named with the command that removes that
-// install (agentCommand with this run's agents, as rerunCommand):
+// (user-file.ts markerFoldersBelowTop, an lstat probe that reads nothing, so that folder's marker is not read) is named
+// with the command that removes that install. The command names no agent flag, as install's warning does (agentCommand
+// with no agents): an uninstall with no agent flag removes every agent that install records. Built from this run's
+// agents, `uninstall --codex` printed a --codex command that removed nothing from a folder holding a Claude Code install
+// (review IN-14, plan 46-16, the maintainer's choice at UAT test 4):
 //   - the target holds no marker: a counted verify per folder, so the run ends with the INCOMPLETE banner and exit 3;
 //     the install in that folder is not touched;
 //   - the target holds a marker: this run acts on it as before, and a stderr warning per folder names the other install
@@ -2693,7 +2696,7 @@ const COMMAND_CONTEXT: CommandContext = commandContextFromRecord(MARKER_READ, {
 // TARGET is the user's choice and is not checked. Before any removal. ---
 if (TARGET_FROM_WALK_UP) {
   for (const folder of markerFoldersBelowTop(process.cwd(), MARKER_REL)) {
-    const removeThere = agentCommand("uninstall.js", folder, HOST_TOOLS.filter((h) => REMOVE.has(h.id)), COMMAND_CONTEXT);
+    const removeThere = agentCommand("uninstall.js", folder, [], COMMAND_CONTEXT);
     if (MARKER_READ.state === "absent") {
       verify(
         `${folder}/${MARKER_REL} records a grugops install in a folder inside the target ${TARGET}, and the target holds ` +

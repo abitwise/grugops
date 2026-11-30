@@ -401,7 +401,7 @@ const COMMAND_TABLE: readonly Row[] = [
   ["uninstall.ts", "uninstall.js", "builder argument", "finishCommand (plan 34.1-14)"],
   ["uninstall.ts", "uninstall.js", "builder argument", "finishCommand (plan 34.1-14)"],
   ["uninstall.ts", "uninstall.js", "builder argument", "finishCommand's NAMED case, split from the UNFINISHED case (plan 34.1-21, D-31); its last case is rerunCommand"],
-  ["uninstall.ts", "uninstall.js", "builder argument", "the uninstall command for an install in a folder inside the walk-up target, on the counted verify when the target holds no marker (plan 46-12, review WR-02)"],
+  ["uninstall.ts", "uninstall.js", "builder argument", "the uninstall command for an install in a folder inside the walk-up target, on the counted verify when the target holds no marker (plan 46-12, review WR-02); it names no agent flag (review IN-14, plan 46-16)"],
   ["uninstall.ts", "-- reversing what the install ledger records (only what install.js wrote) --", "section heading", "a section heading naming the binary, not a command"],
 ];
 const RERUN_TABLE: readonly RerunRow[] = [
