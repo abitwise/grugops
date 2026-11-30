@@ -3,7 +3,7 @@ status: partial
 phase: 46-one-command-install-and-install-migrate-docs
 source: [46-VERIFICATION.md]
 started: 2026-11-29T22:29:10Z
-updated: 2026-11-30T15:12:38.295Z
+updated: 2026-11-30T18:25:19.412Z
 ---
 
 ## Current Test
@@ -58,7 +58,7 @@ result: blocked
 blocked_by: release-build
 reason: "Needs the next real release tag; 46-VERIFICATION.md behavior_unverified_items (the gate has only run with injected fetch, sleep and clock)."
 source: 46-VERIFICATION.md re-verification 2026-11-30 behavior_unverified_items
-note: "2026-11-30 12:00Z: still no release tag after v3.1.0-rc.1 (git tag; npm dist-tags latest and next both 3.1.0-rc.1). Tests 2 and 3 wait on the same tag."
+note: "2026-11-30 12:00Z and again 18:04Z: still no release tag after v3.1.0-rc.1 (git tag; npm dist-tags latest and next both 3.1.0-rc.1). Tests 2 and 3 wait on the same tag."
 
 ### 8. Read CONTRIBUTING.md "Each release" steps 2 and 5 and "Never re-tag, never reuse a version"
 expected: Step 2 says the gate checks for the tag-push run and not to cancel a ci run on the tagged commit; step 5 limits the re-run to ci-passed alone, only when it is the only failed job, and sends a red packed-install to the next version
@@ -74,12 +74,28 @@ reported: "9: as suggested"
 severity: major
 source: 46-VERIFICATION.md re-verification 2026-11-30T12:05Z human_verification item 4
 note: "Agent's suggestion the maintainer accepted: fix all six in one gap-closure plan before the next release tag (WR-10 first; IN-17, IN-18, IN-20, IN-21 as the review describes; IN-19 as a note in the script header only). Nothing skipped, so no named acceptance is needed. Recorded as an issue so the fixes get a plan, as tests 4 and 6 were."
+retest: "2026-11-30 18:04Z: G-46-9 resolved by 46-19 (gap_ids [G-46-9], SUMMARY present, 7 commits claimed and 7 measured in 048d867d..7ab5ef70); 46-REVIEW-DISPOSITION.md marks WR-10, IN-17 to IN-21 fixed; re-verification 16:50Z lists G-46-9 under gaps_closed; agent re-ran release-ci-gate and release-workflow tests, 197 passed; freshness: 103 .js files fresh."
+
+### 10. Read CONTRIBUTING.md "Each release" steps 2 and 5 as rewritten by plan 46-19
+expected: Step 2 says every ci push run on the commit counts, branch runs included, gives the gh run list check and says a run that completed without the ubuntu job fails the gate at once; step 5 lists cancelled, stale, action_required, skipped or any other conclusion with a first step for each, limits the re-run to ci-passed alone, only when it is the only failed job, and sends a red packed-install to the next version
+result: pass
+reported: "10: pass"
+source: 46-VERIFICATION.md re-verification 2026-11-30T16:50Z human_verification item 3 (plan 46-19 coverage item D4)
+note: "Agent read CONTRIBUTING.md 130-212 on 2026-11-30 18:04Z: every point is present. Wording notes: step 2 under 'Push main.' is now one 25-line paragraph mostly about the release run; its pre-tag check only says to re-run cancelled runs (review WR-12, test 11); step 5 and the re-run line say 'skipped job' where the FAIL line can name a skipped run (IN-24)."
+
+### 11. Triage the new review findings WR-11, WR-12 and IN-22 to IN-25 in 46-REVIEW.md
+expected: Each marked fixed, deferred or skipped by a human before the next release tag (all six are open in 46-REVIEW-DISPOSITION.md)
+result: issue
+reported: "11: as suggested"
+severity: major
+source: 46-VERIFICATION.md re-verification 2026-11-30T16:50Z human_verification item 4
+note: "Agent's suggestion the maintainer accepted: fix all six in one gap-closure plan before the next release tag (WR-11 first; WR-12; IN-22 keep the rule, correct the comment's reason; IN-23, IN-24, IN-25 as the review describes). Nothing skipped, so no named acceptance is needed. Recorded as an issue so the fixes get a plan, as tests 4, 6 and 9 were."
 
 ## Summary
 
-total: 9
-passed: 3
-issues: 3
+total: 11
+passed: 4
+issues: 4
 pending: 0
 skipped: 1
 blocked: 2
@@ -153,7 +169,7 @@ blocked: 2
 
 - gap_id: G-46-9
   truth: "The release CI gate decides at once on a ci push run that completed without a test (ubuntu-latest) job (red for failure, startup_failure or no conclusion; re-run otherwise) instead of holding to the deadline; the gate header, release.yml and CONTRIBUTING.md give one matching list of conclusions sent to the re-run step, with remedies that can work for each; review findings WR-10, IN-17, IN-18, IN-19, IN-20 and IN-21 are fixed"
-  status: failed
+  status: resolved
   reason: "User reported: 9: as suggested (fix WR-10, IN-17, IN-18, IN-20, IN-21; IN-19 as a header note only)"
   severity: major
   test: 9
@@ -182,3 +198,38 @@ blocked: 2
     - "IN-21: CONTRIBUTING step 2 says every ci push run on the commit counts, branch runs included, and to check before tagging with gh run list --workflow ci.yml --commit <sha>"
     - "46-REVIEW-DISPOSITION.md marks WR-10, IN-17, IN-18, IN-19, IN-20, IN-21 fixed with the plan and commits; release-ci-gate.js rebuilt and fresh; release-ci-gate and release-workflow tests pass"
   debug_session: "none: diagnosis taken from 46-REVIEW.md (2026-11-30T11:25Z) and 46-VERIFICATION.md (12:05Z, WR-10 reproduced with a direct call)"
+  resolved_by: 46-19-PLAN.md
+  resolved_at: 2026-11-30
+  resolution_note: "Closed by plan 46-19 (gap_ids [G-46-9], SUMMARY present). Re-verification 2026-11-30T16:50Z lists G-46-9 under gaps_closed; the incremental review 16:35Z found WR-10 and IN-17 to IN-21 fixed and raised WR-11, WR-12 and IN-22 to IN-25 (UAT test 11)."
+
+- gap_id: G-46-11
+  truth: "The release CI gate cannot drift from ci.yml's job name unnoticed, and a missing job is named as such; the check before tagging in CONTRIBUTING.md shows each run's test (ubuntu-latest) job result; the gate header gives the true reasons for its run-level rules; release.yml states that a cancelled ci job is not red CI and a test asserts that phrase; review findings WR-11, WR-12, IN-22, IN-23, IN-24 and IN-25 are fixed"
+  status: failed
+  reason: "User reported: 11: as suggested (fix WR-11, WR-12, IN-22 to IN-25; IN-22 keeps the rule and corrects the comment)"
+  severity: major
+  test: 11
+  root_cause: "Diagnosed by the incremental phase code review (46-REVIEW.md, 2026-11-30T16:35Z) and confirmed in 46-VERIFICATION.md 16:50Z; re-checked against the code 2026-11-30 18:10Z; per-finding causes in artifacts"
+  artifacts:
+    - path: "scripts/release-ci-gate.ts"
+      issue: "WR-11: REQUIRED_CI_JOB (143) is the literal 'test (ubuntu-latest)'; since WR-10, finishedWithoutJob (262-271) fails every run at once, and today each run concludes failure (windows leg), so a renamed job gives RED_CI_NEXT_STEP and costs a version; the FAIL reason (267) does not say the job name may not match ci.yml"
+    - path: ".github/workflows/ci.yml"
+      issue: "WR-11: job name built as 'test (${{ matrix.os }})' with os: [ubuntu-latest, windows-latest] (27-34); no test ties it to REQUIRED_CI_JOB"
+    - path: "scripts/release-ci-gate.ts"
+      issue: "IN-22: header (100-102) says a jobless startup_failure run is red 'because a ci.yml that fails to start on the tagged commit is a defect in that commit', which test V1 contradicts (another run on the same commit started)"
+    - path: "scripts/release-ci-gate.ts"
+      issue: "IN-24: header does not say why a run-level timed_out takes the re-run step while a job-level timed_out is red; RERUN_NEXT_STEP (163) says 'skipped job' where the FAIL line can name a skipped run"
+    - path: "CONTRIBUTING.md"
+      issue: "WR-12: step 2 (~150-155) pre-tag check uses gh run list (run-level conclusion only, all 'failure' today) and only says to re-run cancelled runs; IN-24: step 5 says 'skipped job'"
+    - path: ".github/workflows/release.yml"
+      issue: "IN-23: ~138-139 'any other failure staged nothing, including a cancelled ci job' does not state the rule; IN-24: 'skipped job' wording"
+    - path: "scripts/release-workflow.test.ts"
+      issue: "IN-23: test at 530 asserts the sentence above; IN-25: CONTRIBUTING, GATE and joined defined three times (461-465, 486-490, 535-539)"
+  missing:
+    - "WR-11: agreement test in release-workflow.test.ts pinning REQUIRED_CI_JOB to ci.yml's test job (name 'test (${{ matrix.os }})', os list contains ubuntu-latest); the FAIL reason for a completed run without the job adds 'check that ci.yml still names it'"
+    - "WR-12: CONTRIBUTING step 2 gives a per-run check of the test (ubuntu-latest) job conclusion (gh run view <id> --json jobs,conclusion); every run must show that job concluded success; re-run any run whose ubuntu job did not succeed or that has none (within 30 days), else make a new commit before tagging"
+    - "IN-22: keep the rule; header comment gives the true reason (treated as red to stay safe, even when another run on the commit started)"
+    - "IN-23: release.yml states 'A cancelled ci job is not red CI; it takes the re-run step' and the test asserts that phrase"
+    - "IN-24: one header sentence on why a run-level timed_out is not red; 'a skipped job or run' in RERUN_NEXT_STEP, CONTRIBUTING.md and release.yml, keeping the word-for-word quote test passing"
+    - "IN-25: CONTRIBUTING, GATE and joined moved to module scope in release-workflow.test.ts"
+    - "46-REVIEW-DISPOSITION.md marks WR-11, WR-12, IN-22 to IN-25 fixed with the plan and commits; release-ci-gate.js rebuilt and fresh; release-ci-gate and release-workflow tests pass"
+  debug_session: "none: diagnosis taken from 46-REVIEW.md (2026-11-30T16:35Z) and 46-VERIFICATION.md (16:50Z), re-checked against the code 18:10Z (REQUIRED_CI_JOB 143, finishedWithoutJob 262-271, header 100-102, RERUN_NEXT_STEP 163, release.yml 139, release-workflow.test.ts 461/486/535 and 530)"
