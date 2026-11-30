@@ -64,7 +64,10 @@ describe("the constants the release workflow and CONTRIBUTING.md rely on", () =>
     }
     expect(RED_CI_NEXT_STEP).not.toBe(RERUN_NEXT_STEP);
     expect(RED_CI_NEXT_STEP).toContain("next version");
-    expect(RERUN_NEXT_STEP).toContain("re-run the failed jobs");
+    // The re-run is scoped to ci-passed alone, only when it is the only failed job (review WR-09),
+    // and names the cancelled case (review WR-08).
+    for (const fragment of ["ci-passed", "only failed job", "cancelled", "next version"]) expect(RERUN_NEXT_STEP).toContain(fragment);
+    expect(RERUN_NEXT_STEP).not.toContain("failed jobs");
   });
 });
 
@@ -154,10 +157,22 @@ describe("ciGateVerdict: which observations count and how they combine", () => {
     expect(v.reason).toContain("failure");
   });
 
-  for (const conclusion of ["cancelled", "skipped", "timed_out", "action_required", "failure", "neutral", "stale"]) {
-    it(`fails when the only required job completed with ${conclusion}`, () => {
+  // Red CI is exactly failure, timed_out and a completed job with no conclusion (review WR-08). Every
+  // other non-success conclusion fails with the re-run remedy, including a value outside today's list.
+  const remedies: Array<[string, "red" | "rerun"]> = [
+    ["failure", "red"],
+    ["timed_out", "red"],
+    ["cancelled", "rerun"],
+    ["skipped", "rerun"],
+    ["stale", "rerun"],
+    ["action_required", "rerun"],
+    ["neutral", "rerun"],
+    ["startup_failure", "rerun"],
+  ];
+  for (const [conclusion, remedy] of remedies) {
+    it(`fails with remedy ${remedy} when the only required job completed with ${conclusion}`, () => {
       const v = verdictOf([obs({ runId: 7, conclusion })]);
-      expect(v.verdict).toBe("fail");
+      expect(v).toMatchObject({ verdict: "fail", remedy });
       expect(v.reason).toContain(conclusion);
       expect(v.reason).toContain("7");
     });
@@ -165,6 +180,31 @@ describe("ciGateVerdict: which observations count and how they combine", () => {
 
   it("fails when the required job completed with no conclusion at all", () => {
     expect(verdictOf([obs({ conclusion: null })]).verdict).toBe("fail");
+  });
+
+  it("a completed job with no conclusion is red CI", () => {
+    expect(verdictOf([obs({ conclusion: null })])).toMatchObject({ verdict: "fail", remedy: "red" });
+  });
+
+  it("red wins: run 1 cancelled and run 2 failure gives remedy red, naming both", () => {
+    const v = verdictOf([obs({ runId: 1, conclusion: "cancelled" }), obs({ runId: 2, conclusion: "failure" })]);
+    expect(v).toMatchObject({ verdict: "fail", remedy: "red" });
+    expect(v.reason).toContain("run 1");
+    expect(v.reason).toContain("run 2");
+  });
+
+  it("a cancelled job fails at once with remedy rerun, even next to a job still running", () => {
+    const v = verdictOf([obs({ runId: 1, conclusion: "cancelled" }), obs({ runId: 2, status: "in_progress", conclusion: null })]);
+    expect(v).toMatchObject({ verdict: "fail", remedy: "rerun" });
+  });
+
+  it("pass and wait verdicts carry no remedy", () => {
+    const pass = verdictOf([obs()]);
+    expect(pass.verdict).toBe("pass");
+    expect("remedy" in pass).toBe(false);
+    const wait = verdictOf([obs({ status: "in_progress", conclusion: null })]);
+    expect(wait.verdict).toBe("wait");
+    expect("remedy" in wait).toBe(false);
   });
 
   it("ignores a failure on a different commit (waits when nothing else counts)", () => {
@@ -691,7 +731,29 @@ describe("runCiGate: the polling loop", () => {
     expect(h.logs).not.toContain(RERUN_NEXT_STEP);
   });
 
+  const onlyUbuntu = (conclusion: string | null) => [
+    { runs: { status: 200, body: runsBody([11]) }, jobs: { 11: { status: 200, body: jobsBody([ubuntu("completed", conclusion)]) } } },
+  ];
+
+  it("a cancelled ubuntu job returns 1 at once and ends with the re-run step, not the red-CI step (review WR-08)", async () => {
+    const h = harness(onlyUbuntu("cancelled"));
+    expect(await runCiGate(h.deps)).toBe(1);
+    expect(h.sleeps).toEqual([]);
+    expect(h.logs[h.logs.length - 1]).toBe(RERUN_NEXT_STEP);
+    expect(h.logs).not.toContain(RED_CI_NEXT_STEP);
+  });
+
+  for (const conclusion of ["timed_out", null]) {
+    it(`an ubuntu job that completed ${conclusion ?? "with no conclusion"} ends with the red-CI step`, async () => {
+      const h = harness(onlyUbuntu(conclusion));
+      expect(await runCiGate(h.deps)).toBe(1);
+      expect(h.logs[h.logs.length - 1]).toBe(RED_CI_NEXT_STEP);
+      expect(h.logs).not.toContain(RERUN_NEXT_STEP);
+    });
+  }
+
   const rerunCases: Array<[string, Harness]> = [
+    ["a cancelled ci job", harness(onlyUbuntu("cancelled"))],
     ["a timeout", harness([waitPoll], { CI_GATE_TIMEOUT_MINUTES: "1" })],
     ["an HTTP 403 refusal", harness([{ runs: { status: 403 } }])],
     ["an HTTP 404 refusal", harness([{ runs: { status: 200, body: runsBody([11]) }, jobs: { 11: { status: 404 } } }])],
