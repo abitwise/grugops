@@ -7,7 +7,8 @@
 //              ci push run on GITHUB_SHA has that job, and one of those runs is from the push of
 //              GITHUB_REF_NAME (the tag).
 //     exit 1 — such a job concluded otherwise (`failure`, `timed_out` or no conclusion, which is red
-//              CI; or `cancelled`, `skipped`, `stale` or `action_required`, which is not), the wait ran out, the environment is not valid, the
+//              CI; or `cancelled`, `skipped`, `stale` or `action_required`, which is not), a listed ci
+//              push run on GITHUB_SHA completed without that job, the wait ran out, the environment is not valid, the
 //              GitHub API refused a request or answered in a shape this script does not read, or a
 //              GitHub rate limit asked for a wait that would end after the deadline. The last log
 //              line is always one of the two next steps (NEXT STEP below).
@@ -86,15 +87,24 @@
 // completed with any other conclusion fails the gate at once, even next to a success. The windows
 // leg is not counted, so it never holds the gate and never fails it. A listed ci push run on this
 // commit that has no counted job yet holds the gate (review WR-07), so a green run next to a run
-// whose jobs are not listed yet does not pass. A run that completed without that job holds the
-// gate until the deadline. In the one sample read, run 46276278011 and its ubuntu job were both
+// whose jobs are not listed yet does not pass. A listed ci push run on this commit that has
+// completed without a `test (ubuntu-latest)` job fails the gate at once, naming the run and its
+// conclusion (review WR-10). It is red CI when the run completed `failure` or `startup_failure` or
+// with no conclusion, because a ci.yml that fails to start on the tagged commit is a defect in that
+// commit. Any other conclusion takes the re-run step, for example a run cancelled while still
+// queued. Only a run that has not completed, or that reports no status, keeps the wait. The
+// run-level state is read only for a run with no counted job: a run whose ubuntu job is green
+// passes even when the run as a whole completed `failure` because of its windows leg, as both ci
+// runs on the 3.1.0-rc.1 commit did. In the one sample read, run 46276278011 and its ubuntu job were both
 // created at 2026-11-29T15:04:03Z, which is why the wait for a missing job is usually short; the
 // gate does not rely on it. A list longer than one page is refused rather than judged in part,
 // because the part not read could hold the failure.
 //
 // NEXT STEP. Every failing run ends with one of two lines, RED_CI_NEXT_STEP or RERUN_NEXT_STEP,
 // because the two cases need different remedies. Red CI is exactly a counted job that concluded
-// `failure` or `timed_out`, or completed with no conclusion (review WR-08): the code is wrong, the
+// `failure` or `timed_out`, or completed with no conclusion (review WR-08), or a listed ci push run
+// that completed `failure` or `startup_failure` or with no conclusion without that job (review
+// WR-10): the code is wrong, the
 // fix ships as the next version, and nothing is re-tagged (D-07). The re-run step covers a counted
 // job that ended any other way (a human or GitHub cancelled it, for example, or it was skipped,
 // stale or waiting for approval), and the gate's own cases: a timeout, an API refusal, a rate
@@ -146,12 +156,18 @@ const PER_PAGE = 100;
 const SHA_RE = /^[0-9a-f]{40}$/;
 const REPOSITORY_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 
-/** One listed ci run, as the gate saw it. headBranch is the tag name for a tag push, null when GitHub gives none. */
+/**
+ * One listed ci run, as the gate saw it. headBranch is the tag name for a tag push, null when GitHub
+ * gives none. GitHub's schema gives a run's status and conclusion as a string or null (docs.github.com,
+ * "List workflow runs for a workflow", read 2026-11-30); a null status counts as not completed.
+ */
 export interface CiRunSeen {
   id: number;
   event: string;
   headSha: string;
   headBranch: string | null;
+  status: string | null;
+  conclusion: string | null;
 }
 
 /** One job of one ci run, as the gate saw it. */
@@ -174,6 +190,13 @@ export type CiGateVerdict = { verdict: "pass" | "wait"; reason: string } | { ver
 
 /** The conclusions that are red CI; a completed job with no conclusion is red too. Any other non-success conclusion is not. */
 const RED_CONCLUSIONS: ReadonlySet<string> = new Set(["failure", "timed_out"]);
+
+/**
+ * The run-level conclusions that are red CI for a run with no counted job: a run that completed with
+ * one of these, or with no conclusion, without the required job is red CI (review WR-10). Any other
+ * conclusion of such a run takes the re-run step.
+ */
+const RED_RUN_CONCLUSIONS: ReadonlySet<string> = new Set(["failure", "startup_failure"]);
 
 /** The three response headers that tell a rate limit from a refusal, or null when absent. */
 export interface RateLimitHeaders {
@@ -200,14 +223,19 @@ const describeState = (o: CiJobObservation): string =>
  * strict rule (review WR-05, chosen by the maintainer at UAT test 4) and the tag-push check (review
  * WR-07, chosen at UAT test 6). Counted: headSha equals sha, event is `push`, job is REQUIRED_CI_JOB.
  * The checks run in this order:
- *   1. any counted job completed with a conclusion other than `success` → fail, with remedy red when
- *      any such job concluded `failure` or `timed_out` or has no conclusion, else remedy rerun;
- *   2. any listed push run on sha with no counted job → wait, naming those runs;
+ *   1. any counted job completed with a conclusion other than `success`, or any listed push run on
+ *      sha that completed without a counted job → fail, naming each; remedy red when any such job
+ *      concluded `failure` or `timed_out` or has no conclusion, or any such run completed `failure`
+ *      or `startup_failure` or with no conclusion (review WR-10), else remedy rerun;
+ *   2. any listed push run on sha with no counted job that has not completed (a null status
+ *      included) → wait, naming those runs;
  *   3. no listed push run on sha has headBranch equal to tag → wait, naming the tag;
  *   4. any counted job not yet completed → wait, even next to a success, because that run can
- *      still go red; no counted job at all → wait (a guard);
+ *      still go red;
  *   5. otherwise every counted job completed `success` → pass, naming every counted run and the
  *      run from the push of the tag.
+ * Before the pass, an invariant: at least one counted job exists. Checks 1 to 3 make a breach
+ * unreachable (review IN-17); a breach throws rather than passes.
  */
 export function ciGateVerdict(
   sha: string,
@@ -216,10 +244,19 @@ export function ciGateVerdict(
   observations: readonly CiJobObservation[],
 ): CiGateVerdict {
   const counted = observations.filter((o) => o.headSha === sha && o.event === "push" && o.jobName === REQUIRED_CI_JOB);
+  const onSha = runs.filter((r) => r.headSha === sha && r.event === "push");
+  const countedRunIds = new Set(counted.map((o) => o.runId));
+  const missingJob = onSha.filter((r) => !countedRunIds.has(r.id));
+  const finishedWithoutJob = missingJob.filter((r) => r.status === "completed");
   const bad = counted.filter((o) => o.status === "completed" && o.conclusion !== "success");
-  if (bad.length > 0) {
-    const named = bad.map((o) => `run ${o.runId} concluded ${o.conclusion ?? "with no conclusion"}`).join("; ");
-    const red = bad.some((o) => o.conclusion === null || RED_CONCLUSIONS.has(o.conclusion));
+  if (bad.length > 0 || finishedWithoutJob.length > 0) {
+    const named = [
+      ...bad.map((o) => `run ${o.runId} concluded ${o.conclusion ?? "with no conclusion"}`),
+      ...finishedWithoutJob.map((r) => `run ${r.id} completed ${r.conclusion ?? "with no conclusion"} without a ${REQUIRED_CI_JOB} job`),
+    ].join("; ");
+    const red =
+      bad.some((o) => o.conclusion === null || RED_CONCLUSIONS.has(o.conclusion)) ||
+      finishedWithoutJob.some((r) => r.conclusion === null || RED_RUN_CONCLUSIONS.has(r.conclusion));
     if (red) return { verdict: "fail", reason: `${REQUIRED_CI_JOB} on ${sha}: ${named}`, remedy: "red" };
     return {
       verdict: "fail",
@@ -229,9 +266,7 @@ export function ciGateVerdict(
   }
   const good = counted.filter((o) => o.status === "completed" && o.conclusion === "success");
   const goodRuns = [...new Set(good.map((o) => o.runId))];
-  const onSha = runs.filter((r) => r.headSha === sha && r.event === "push");
-  const countedRunIds = new Set(counted.map((o) => o.runId));
-  const missingJob = onSha.filter((r) => !countedRunIds.has(r.id));
+  // Every run left in missingJob has not completed (or reports no status): it keeps the wait.
   if (missingJob.length > 0) {
     const ids = missingJob.map((r) => `run ${r.id}`).join(", ");
     return {
@@ -244,9 +279,6 @@ export function ciGateVerdict(
     const already = goodRuns.length > 0 ? `; ${REQUIRED_CI_JOB} on ${sha} already succeeded in ${goodRuns.map((id) => `run ${id}`).join(", ")}` : "";
     return { verdict: "wait", reason: `no ${CI_WORKFLOW_FILE} run from the push of ${tag} is listed yet${already}` };
   }
-  if (counted.length === 0) {
-    return { verdict: "wait", reason: `no ${CI_WORKFLOW_FILE} push run on ${sha} has a ${REQUIRED_CI_JOB} job yet` };
-  }
   const pending = counted.filter((o) => o.status !== "completed");
   if (pending.length > 0) {
     const states = pending.map((o) => `run ${o.runId} ${describeState(o)}`).join("; ");
@@ -258,6 +290,11 @@ export function ciGateVerdict(
       };
     }
     return { verdict: "wait", reason: `${REQUIRED_CI_JOB} on ${sha} has not finished: ${states}` };
+  }
+  // Unreachable: a tag-push run is listed (check 3) and every listed push run on sha has a counted job
+  // (checks 1 and 2). main()'s catch turns this throw into a FAIL line and RERUN_NEXT_STEP (review IN-17).
+  if (counted.length === 0) {
+    throw new Error(`ciGateVerdict invariant broken: no counted ${REQUIRED_CI_JOB} job on ${sha} at the pass`);
   }
   const tagIds = tagRuns.map((r) => r.id).join(", ");
   return {
@@ -357,7 +394,20 @@ async function pollOnce(deps: CiGateDeps, api: string, repo: string, sha: string
     if (!(typeof run.head_branch === "string" || run.head_branch === null)) {
       return { kind: "fatal", reason: `the ${CI_WORKFLOW_FILE} runs: run ${runId} has a head_branch that is neither a string nor null` };
     }
-    runs.push({ id: runId, event: run.event, headSha: run.head_sha, headBranch: run.head_branch as string | null });
+    // The same for the run's status and conclusion (review WR-10); a null status counts as not completed.
+    for (const field of ["status", "conclusion"] as const) {
+      if (!(typeof run[field] === "string" || run[field] === null)) {
+        return { kind: "fatal", reason: `the ${CI_WORKFLOW_FILE} runs: run ${runId} has a ${field} that is neither a string nor null` };
+      }
+    }
+    runs.push({
+      id: runId,
+      event: run.event,
+      headSha: run.head_sha,
+      headBranch: run.head_branch as string | null,
+      status: run.status as string | null,
+      conclusion: run.conclusion as string | null,
+    });
     const jobsUrl = `${api}/repos/${repo}/actions/runs/${runId}/jobs?filter=latest&per_page=${PER_PAGE}`;
     const jobs = await getList(deps, jobsUrl, token, "jobs", `the jobs of run ${runId}`);
     if (jobs.kind !== "ok") return jobs;
@@ -383,7 +433,8 @@ function seen(runs: readonly CiRunSeen[], observations: readonly CiJobObservatio
   if (runs.length === 0) return "seen: no runs";
   const parts = runs.map((run) => {
     const required = observations.filter((o) => o.runId === run.id && o.jobName === REQUIRED_CI_JOB);
-    const state = required.length === 0 ? `no ${REQUIRED_CI_JOB} job yet` : required.map(describeState).join(", ");
+    const runState = run.status === "completed" ? `completed/${run.conclusion ?? "no conclusion"}` : (run.status ?? "no status");
+    const state = required.length === 0 ? `no ${REQUIRED_CI_JOB} job, run ${runState}` : required.map(describeState).join(", ");
     return `run ${run.id} (${run.event} ${run.headBranch ?? "no head branch"}, ${run.headSha.slice(0, 12)}) ${state}`;
   });
   return `seen: ${parts.join("; ")}`;
