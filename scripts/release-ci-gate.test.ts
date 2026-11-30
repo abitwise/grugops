@@ -67,6 +67,10 @@ describe("the constants the release workflow and CONTRIBUTING.md rely on", () =>
     // The re-run is scoped to ci-passed alone, only when it is the only failed job (review WR-09),
     // and names the cancelled case (review WR-08).
     for (const fragment of ["ci-passed", "only failed job", "cancelled", "next version"]) expect(RERUN_NEXT_STEP).toContain(fragment);
+    // A remedy that can work for each conclusion it covers (review IN-18).
+    for (const fragment of ["re-run that ci run first", "approve that ci run first", "a re-run will not change it"]) {
+      expect(RERUN_NEXT_STEP).toContain(fragment);
+    }
     expect(RERUN_NEXT_STEP).not.toContain("failed jobs");
   });
 });
@@ -91,6 +95,9 @@ function verdictOf(observations: readonly CiJobObservation[], runs?: readonly Ci
     ];
   return ciGateVerdict(SHA, TAG, listed, observations);
 }
+
+/** The neutral words of a re-run fail reason (review IN-18). */
+const NOT_RED_BY_RULE = "not red CI by the gate's rule";
 
 const run = (id: number, headBranch: string | null, over: Partial<CiRunSeen> = {}): CiRunSeen => ({
   id,
@@ -190,6 +197,8 @@ describe("ciGateVerdict: which observations count and how they combine", () => {
       expect(v).toMatchObject({ verdict: "fail", remedy });
       expect(v.reason).toContain(conclusion);
       expect(v.reason).toContain("7");
+      // The re-run reason is neutral: not red CI by the gate's rule (review IN-18).
+      expect(v.reason.includes(NOT_RED_BY_RULE)).toBe(remedy === "rerun");
     });
   }
 
@@ -332,6 +341,7 @@ describe("ciGateVerdict: which observations count and how they combine", () => {
       expect(v).toMatchObject({ verdict: "fail", remedy });
       expect(v.reason).toContain("run 12");
       expect(v.reason).toContain(conclusion ?? "with no conclusion");
+      expect(v.reason.includes(NOT_RED_BY_RULE)).toBe(remedy === "rerun");
     });
   }
 
