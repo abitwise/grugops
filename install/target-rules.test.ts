@@ -26,6 +26,7 @@ import { spawnSync } from "node:child_process";
 import { findRepoTop, markerFoldersBelowTop } from "./user-file.js";
 import { skipLine, stageShapeOrSkip } from "../scripts/check-platform-shapes.js";
 import { NPX_VERSION_ENV } from "./npx-marker.js";
+import { HOST_TOOLS, agentFlag } from "./host-tools.js";
 import {
   INSTALL_JS,
   MARKER_REL,
@@ -507,6 +508,12 @@ const walkUpEnv = (r: Row, extra: Readonly<Record<string, string | undefined>> =
   ...extra,
 });
 
+/** Every agent flag (agentFlag of each HOST_TOOLS row) that a printed command holds as a word, in registry order. */
+const agentFlagsIn = (command: string): string[] => {
+  const words = command.split(/\s+/);
+  return HOST_TOOLS.map(agentFlag).filter((f) => words.includes(f));
+};
+
 describe("WR-02: uninstall does not report complete over an install in a subfolder it did not act on (plan 46-12)", () => {
   for (const dryRun of [false, true]) {
     it(`from repo/sub with no target${dryRun ? " under DRY_RUN" : ""}: a verify line names repo/sub and its uninstall command, INCOMPLETE, exit 3, repo/sub untouched`, () => {
@@ -538,13 +545,53 @@ describe("WR-02: uninstall does not report complete over an install in a subfold
     expect(ran.premise.conflictingTargetEmpty).toBe(true);
   });
 
-  it("uninstall --claude from repo/sub: the printed command carries --claude", () => {
-    const { r, sub } = olderSubfolderInstall("wr02-un-claude");
+  // Review IN-14 (plan 46-16, UAT gap G-46-4): the command printed for the install in repo/sub names no agent flag, as
+  // install's warning does, because an uninstall with no agent flag removes every agent that install records. Built from
+  // this run's agents, `uninstall --codex` printed a --codex command that, run, left repo/sub's Claude Code install in
+  // place. The arguments are written as literals at the spawn site, so the agent-flag census sees each flag.
+  it("IN-14: uninstall --claude from repo/sub: the printed command names no agent flag", () => {
+    const { r, sub } = olderSubfolderInstall("in14-un-claude");
     const run = spawnBin(UNINSTALL_JS, ["--claude"], sub, r.kitHome, { home: r.home, cwd: sub, env: walkUpEnv(r) });
     expect(run.status, run.stdout + run.stderr).toBe(3);
     const lines = verifyLinesNaming(run.stdout, sub);
     expect(lines.length, run.stdout).toBe(1);
-    expect(printedCommand(lines[0]).split(" ")).toContain("--claude");
+    expect(agentFlagsIn(printedCommand(lines[0])).join(" "), lines[0]).toBe("");
+  });
+
+  it("IN-14: uninstall --codex from repo/sub under DRY_RUN (a Claude Code install there): the printed command names no agent flag and, run as printed, removes that install and exits 0", () => {
+    const { r, sub } = olderSubfolderInstall("in14-un-codex");
+    const run = spawnBin(UNINSTALL_JS, ["--codex"], sub, r.kitHome, { home: r.home, cwd: sub, env: walkUpEnv(r), dryRun: true });
+    expect(run.status, run.stdout + run.stderr).toBe(3);
+    const lines = verifyLinesNaming(run.stdout, sub);
+    expect(lines.length, run.stdout).toBe(1);
+    const command = printedCommand(lines[0]);
+    expect(command).toContain("uninstall.js --target");
+    expect(lineNamesPath(command, sub), command).toBe(true);
+    expect(existsSync(join(sub, MARKER_REL)), "premise: the dry run left repo/sub's marker").toBe(true);
+    // Run first, so a command that removes nothing fails on the marker the review reported, not only on the flag.
+    const ran = runPrintedCommand(lines[0], { home: r.home, timeoutMs: 180_000 });
+    expect(ran.status, ran.stdout + ran.stderr).toBe(0);
+    expect(existsSync(join(sub, MARKER_REL)), `${command} | ${ran.stdout.split("\n").join(" | ")}`).toBe(false);
+    expect(agentFlagsIn(command).join(" "), command).toBe("");
+  });
+
+  it("IN-14: under npx, the command printed for repo/sub is the npx grugops@<version> uninstall form and names no agent flag", () => {
+    const { r, sub } = olderSubfolderInstall("in14-un-npx");
+    const run = spawnBin(UNINSTALL_JS, ["--codex"], sub, r.kitHome, {
+      home: r.home,
+      cwd: sub,
+      env: walkUpEnv(r, { [NPX_VERSION_ENV]: NPX_RUN_VERSION }),
+      dryRun: true,
+    });
+    expect(run.status, run.stdout + run.stderr).toBe(3);
+    const lines = verifyLinesNaming(run.stdout, sub);
+    expect(lines.length, run.stdout).toBe(1);
+    // printedCommand reads only the `node <script>` form, so the npx command is the line's one backtick span.
+    const command = /`([^`]*)`/.exec(lines[0])?.[1] ?? "";
+    expect(command).toContain(`npx grugops@${NPX_RUN_VERSION} uninstall --target `);
+    expect(lineNamesPath(command, sub), command).toBe(true);
+    expect(command).not.toMatch(/\/(un)?install\.js\b/);
+    expect(agentFlagsIn(command).join(" "), command).toBe("");
   });
 
   it("control: uninstall --target <repo> from repo/sub (a named target) prints no verify line about repo/sub", () => {
@@ -655,6 +702,25 @@ describe("WR-02: install warns about an install in a subfolder, and keeps the to
     const lines = warningLinesNaming(run.stderr, sub);
     expect(lines.length, run.stderr).toBe(1);
     expect(namesCommandFor(lines[0], "uninstall.js", sub), lines[0]).toBe(true);
+  });
+
+  it("IN-14: markers at both repo and repo/sub: uninstall --claude from repo/sub warns with a command that names no agent flag and, run as printed, removes repo/sub's install and exits 0", () => {
+    const { r, repo, sub } = olderSubfolderInstall("in14-both");
+    const top = spawnBin(INSTALL_JS, ["--claude", "--yes", "--target", repo], repo, r.kitHome, { home: r.home, env: walkUpEnv(r) });
+    expect(top.status, top.stdout + top.stderr).toBe(0);
+    const run = spawnBin(UNINSTALL_JS, ["--claude"], sub, r.kitHome, { home: r.home, cwd: sub, env: walkUpEnv(r) });
+    expect(run.status, run.stdout + run.stderr).toBe(0);
+    expect(existsSync(join(repo, MARKER_REL)), run.stdout).toBe(false);
+    expect(existsSync(join(sub, MARKER_REL)), run.stdout).toBe(true);
+    const lines = warningLinesNaming(run.stderr, sub);
+    expect(lines.length, run.stderr).toBe(1);
+    const uninstall = printedCommands(lines[0]).find((c) => c.includes("/uninstall.js --target "));
+    expect(uninstall, lines[0]).toBeDefined();
+    expect(lineNamesPath(uninstall ?? "", sub), lines[0]).toBe(true);
+    expect(agentFlagsIn(uninstall ?? "").join(" "), lines[0]).toBe("");
+    const ran = runPrintedCommand("`" + (uninstall ?? "") + "`", { home: r.home, timeoutMs: 180_000 });
+    expect(ran.status, ran.stdout + ran.stderr).toBe(0);
+    expect(existsSync(join(sub, MARKER_REL)), ran.stdout).toBe(false);
   });
 
   it("control: install --claude --yes --target <repo> from repo/sub (a named target) prints no warning", () => {
