@@ -13,7 +13,7 @@ findings:
     title: "A slow but green CI run, or a GitHub API rate limit, fails the gate, and the documented remedy costs a version number"
   - id: IN-13
     severity: info
-    disposition: open
+    disposition: skipped
     title: "In checkout mode, a stray `TARGET` that names an existing folder still redirects the install without a word"
   - id: IN-14
     severity: info
@@ -87,7 +87,7 @@ findings:
     severity: info
     disposition: open
     title: "`packed-install.test.ts` gives ten sequential npx steps a 170-second test timeout"
-open: 17
+open: 16
 total: 21
 recorded: 2026-11-29T22:26:11.117Z
 ---
@@ -98,7 +98,7 @@ recorded: 2026-11-29T22:26:11.117Z
 |---------|----------|-------------|--------|
 | WR-05 | warning | open | - |
 | WR-06 | warning | open | - |
-| IN-13 | info | open | - |
+| IN-13 | info | skipped | 46-UAT.md test 4: maintainer accepted "skip IN-13" (2026-11-30); a note, not a refusal, was the maintainer's earlier choice |
 | IN-14 | info | open | - |
 | IN-15 | info | open | - |
 | WR-01 | warning | fixed | plan 46-11 (f9b914fe, e86ec035, 92a2b61e, 7a2b5202, bd20c196, 4faf6602) (not in the current review) |
