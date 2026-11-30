@@ -5,11 +5,11 @@ titles: json
 findings:
   - id: WR-05
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "The CI gate passes as soon as one run succeeds, so a red result on the same commit is ignored whenever it finishes later"
   - id: WR-06
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "A slow but green CI run, or a GitHub API rate limit, fails the gate, and the documented remedy costs a version number"
   - id: IN-13
     severity: info
@@ -17,11 +17,11 @@ findings:
     title: "In checkout mode, a stray `TARGET` that names an existing folder still redirects the install without a word"
   - id: IN-14
     severity: info
-    disposition: open
+    disposition: fixed
     title: "Uninstall's command for the subfolder install uses this run's agent flags, not the agents that install records"
   - id: IN-15
     severity: info
-    disposition: open
+    disposition: fixed
     title: "release.yml says the environment plus the trusted publisher are enough; CONTRIBUTING says the tag ruleset is also required"
   - id: WR-01
     severity: warning
@@ -87,7 +87,7 @@ findings:
     severity: info
     disposition: open
     title: "`packed-install.test.ts` gives ten sequential npx steps a 170-second test timeout"
-open: 16
+open: 12
 total: 21
 recorded: 2026-11-29T22:26:11.117Z
 ---
@@ -96,11 +96,11 @@ recorded: 2026-11-29T22:26:11.117Z
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
-| WR-05 | warning | open | - |
-| WR-06 | warning | open | - |
+| WR-05 | warning | fixed | plan 46-15 (bb399b1a, 178f4d6b, 692dbc5b) |
+| WR-06 | warning | fixed | plan 46-15 (0154dac2, e628c885, 97102b09, 692dbc5b) |
 | IN-13 | info | skipped | 46-UAT.md test 4: maintainer accepted "skip IN-13" (2026-11-30); a note, not a refusal, was the maintainer's earlier choice |
-| IN-14 | info | open | - |
-| IN-15 | info | open | - |
+| IN-14 | info | fixed | plan 46-16 (00558b45, 8d0e70df) |
+| IN-15 | info | fixed | plan 46-15 (692dbc5b) |
 | WR-01 | warning | fixed | plan 46-11 (f9b914fe, e86ec035, 92a2b61e, 7a2b5202, bd20c196, 4faf6602) (not in the current review) |
 | WR-02 | warning | fixed | plan 46-12 (684d85e1, de5ee851, 53c9d296, 802c1bf2, 14eff3fd, dec49951) (not in the current review) |
 | WR-03 | warning | fixed | plan 46-13 (54cea3ee, 0d7309b8) (not in the current review) |
