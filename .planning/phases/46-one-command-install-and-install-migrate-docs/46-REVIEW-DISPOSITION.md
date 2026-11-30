@@ -3,6 +3,22 @@ phase: 46
 review: 46-REVIEW.md
 titles: json
 findings:
+  - id: WR-13
+    severity: warning
+    disposition: open
+    title: "The check before tagging prints `missing` both for a run that has not started its jobs and for a run that completed without them, and the text calls the first fine and the second a re-run"
+  - id: IN-26
+    severity: info
+    disposition: open
+    title: "The ci.yml hint is added to every jobless run, so it cannot tell a renamed job from a run that never started one"
+  - id: IN-27
+    severity: info
+    disposition: open
+    title: "The agreement test reads the `os` list but not a matrix `exclude` or `include`, so a matrix that drops the ubuntu leg still passes"
+  - id: IN-28
+    severity: info
+    disposition: open
+    title: "CONTRIBUTING.md states that every ci run concludes `failure` \"today\", which will become false without anything flagging it"
   - id: WR-11
     severity: warning
     disposition: fixed
@@ -151,21 +167,25 @@ findings:
     severity: info
     disposition: open
     title: "`packed-install.test.ts` gives ten sequential npx steps a 170-second test timeout"
-open: 12
-total: 37
-recorded: 2026-11-30T16:32:35.331Z
+open: 16
+total: 41
+recorded: 2026-11-30T19:45:49.220Z
 ---
 
 # Phase 46: Code Review Disposition
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
-| WR-11 | warning | fixed | plan 46-20 (bac5cc4d, 085f0cf4) |
-| WR-12 | warning | fixed | plan 46-20 (6f76dc90, 6f223b17) |
-| IN-22 | info | fixed | plan 46-20 (3b9cfa10); rule kept, comment reason corrected, the maintainer's UAT test 11 choice |
-| IN-23 | info | fixed | plan 46-20 (6f76dc90, 6f223b17) |
-| IN-24 | info | fixed | plan 46-20 (90bc5050, 3b9cfa10, 6f76dc90, 6f223b17) |
-| IN-25 | info | fixed | plan 46-20 (5fd6e5cd) |
+| WR-13 | warning | open | - |
+| IN-26 | info | open | - |
+| IN-27 | info | open | - |
+| IN-28 | info | open | - |
+| WR-11 | warning | fixed | plan 46-20 (bac5cc4d, 085f0cf4) (not in the current review) |
+| WR-12 | warning | fixed | plan 46-20 (6f76dc90, 6f223b17) (not in the current review) |
+| IN-22 | info | fixed | plan 46-20 (3b9cfa10); rule kept, comment reason corrected, the maintainer's UAT test 11 choice (not in the current review) |
+| IN-23 | info | fixed | plan 46-20 (6f76dc90, 6f223b17) (not in the current review) |
+| IN-24 | info | fixed | plan 46-20 (90bc5050, 3b9cfa10, 6f76dc90, 6f223b17) (not in the current review) |
+| IN-25 | info | fixed | plan 46-20 (5fd6e5cd) (not in the current review) |
 | WR-10 | warning | fixed | plan 46-19 (66a49bfd, f22395be, e854ff87, 13d501ff) (not in the current review) |
 | IN-17 | info | fixed | plan 46-19 (f22395be) (not in the current review) |
 | IN-18 | info | fixed | plan 46-19 (fbd21923, 270b0dad, e854ff87, 13d501ff) (not in the current review) |
