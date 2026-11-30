@@ -31,6 +31,11 @@ const workflow = (file: string): string => readFileSync(join(ROOT, ".github", "w
 const PACKED = workflow("packed-install.yml");
 const CI = workflow("ci.yml");
 const RELEASE = workflow("release.yml");
+const CONTRIBUTING = readFileSync(join(ROOT, "CONTRIBUTING.md"), "utf8");
+const GATE = readFileSync(join(ROOT, "scripts", "release-ci-gate.ts"), "utf8");
+
+/** Joins wrapped lines: a newline, optional spaces and an optional `#` or `//` marker become one space. */
+const joined = (text: string): string => text.replace(/[ \t]*\n[ \t]*(?:#|\/\/)?[ \t]*/g, " ");
 
 const indentOf = (line: string): number => line.length - line.trimStart().length;
 
@@ -521,12 +526,6 @@ describe("no file in .github/workflows/ names an npm token (plan 46-07, D-05)", 
 });
 
 describe("the gate script, release.yml and CONTRIBUTING.md state the same wait and the same next steps (plan 46-15, WR-05, WR-06)", () => {
-  const CONTRIBUTING = readFileSync(join(ROOT, "CONTRIBUTING.md"), "utf8");
-  const GATE = readFileSync(join(ROOT, "scripts", "release-ci-gate.ts"), "utf8");
-
-  /** Joins wrapped lines: a newline, optional spaces and an optional `#` or `//` marker become one space. */
-  const joined = (text: string): string => text.replace(/[ \t]*\n[ \t]*(?:#|\/\/)?[ \t]*/g, " ");
-
   for (const [label, text] of [
     ["scripts/release-ci-gate.ts", GATE],
     [".github/workflows/release.yml", RELEASE],
@@ -546,12 +545,6 @@ describe("the gate script, release.yml and CONTRIBUTING.md state the same wait a
 });
 
 describe("the gate script, release.yml and CONTRIBUTING.md state the same tag-push check, red-CI rule, re-run causes and scoped re-run (plan 46-18, WR-07, WR-08, WR-09, IN-16)", () => {
-  const CONTRIBUTING = readFileSync(join(ROOT, "CONTRIBUTING.md"), "utf8");
-  const GATE = readFileSync(join(ROOT, "scripts", "release-ci-gate.ts"), "utf8");
-
-  /** Joins wrapped lines: a newline, optional spaces and an optional `#` or `//` marker become one space. */
-  const joined = (text: string): string => text.replace(/[ \t]*\n[ \t]*(?:#|\/\/)?[ \t]*/g, " ");
-
   for (const [label, text] of [
     ["scripts/release-ci-gate.ts", GATE],
     [".github/workflows/release.yml", RELEASE],
@@ -595,12 +588,6 @@ describe("the gate script, release.yml and CONTRIBUTING.md state the same tag-pu
 });
 
 describe("the gate script, release.yml and CONTRIBUTING.md state the same run-level red rule, one list of re-run conclusions and a remedy for each (plan 46-19, WR-10, IN-18, IN-20, IN-21)", () => {
-  const CONTRIBUTING = readFileSync(join(ROOT, "CONTRIBUTING.md"), "utf8");
-  const GATE = readFileSync(join(ROOT, "scripts", "release-ci-gate.ts"), "utf8");
-
-  /** Joins wrapped lines: a newline, optional spaces and an optional `#` or `//` marker become one space. */
-  const joined = (text: string): string => text.replace(/[ \t]*\n[ \t]*(?:#|\/\/)?[ \t]*/g, " ");
-
   for (const [label, text] of [
     ["scripts/release-ci-gate.ts", GATE],
     [".github/workflows/release.yml", RELEASE],
