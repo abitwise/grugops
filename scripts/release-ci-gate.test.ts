@@ -68,10 +68,12 @@ describe("the constants the release workflow and CONTRIBUTING.md rely on", () =>
     // and names the cancelled case (review WR-08).
     for (const fragment of ["ci-passed", "only failed job", "cancelled", "next version"]) expect(RERUN_NEXT_STEP).toContain(fragment);
     // A remedy that can work for each conclusion it covers (review IN-18).
-    for (const fragment of ["re-run that ci run first", "approve that ci run first", "a re-run will not change it"]) {
+    for (const fragment of ["re-run that ci run first", "approve that ci run first", "a re-run will not change it", "a skipped job or run"]) {
       expect(RERUN_NEXT_STEP).toContain(fragment);
     }
     expect(RERUN_NEXT_STEP).not.toContain("failed jobs");
+    // The FAIL line can name a skipped run as well as a skipped job (review IN-24).
+    expect(RERUN_NEXT_STEP).not.toContain("a skipped job, a re-run");
   });
 });
 
