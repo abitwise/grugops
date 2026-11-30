@@ -5,16 +5,16 @@ milestone_name: Upstream design, consultation and one-command install
 current_phase: 46
 current_phase_name: One-command install and install --migrate docs
 status: verifying
-stopped_at: Completed 46-20-PLAN.md
-last_updated: "2026-11-30T19:07:32.025Z"
+stopped_at: Completed 46-21-PLAN.md
+last_updated: "2026-11-30T21:13:03.342Z"
 last_activity: 2026-11-30
 last_activity_desc: Phase 46 execution started
-state_head: 631b2c5f308198782d51c9a87ec4610e05f1360e
+state_head: 32f2fc52f11eb60ce96d84efff9d6614f67a05f2
 progress:
   total_phases: 6
   completed_phases: 2
-  total_plans: 50
-  completed_plans: 50
+  total_plans: 51
+  completed_plans: 51
   percent: 33
 ---
 
@@ -954,6 +954,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 46 P18 | 11 min | 3 tasks | 7 files |
 | Phase 46 P19 | 10 min | 3 tasks | 7 files |
 | Phase 46 P20 | 10 min | 3 tasks | 7 files |
+| Phase 46 P21 | 9 min | 3 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -2704,6 +2705,8 @@ Recent decisions affecting current work:
 - [Phase 46]: 46-19: per-conclusion remedies live inside RERUN_NEXT_STEP; the remedy enum stays red | rerun (IN-18)
 - [Phase 46]: 46-20: WR-11 agreement by derivation - ubuntuTestJobName reads ci.yml's test job name and os list, null fails closed; jobless-run FAIL items carry a ci.yml hint
 - [Phase 46]: 46-20: IN-22 keeps the start-up rule as a safe default (UAT test 11) and corrects only the header reason
+- [Phase 46]: 46-21: WR-13 supersedes 46-20's CONTRIBUTING.md must-have literal (old --json field list and every-run-must-show truth); step-2 meanings key on the ubuntu job first and send only a completed run to a re-run
+- [Phase 46]: 46-21: the gate's ci.yml hint goes only on a jobless run that listed other jobs (IN-26); ubuntuTestJobName refuses a test-job matrix exclude/include (IN-27)
 
 ### Pending Todos
 
@@ -3113,8 +3116,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-11-30T19:07:30.856Z
-Stopped at: Completed 46-20-PLAN.md
+Last session: 2026-11-30T21:13:02.835Z
+Stopped at: Completed 46-21-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
