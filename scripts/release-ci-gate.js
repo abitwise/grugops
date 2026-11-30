@@ -2,8 +2,8 @@
 // 46-13; INST-07, review WR-03, D-04).
 //
 //   node scripts/release-ci-gate.js
-//     exit 0 — a `ci` workflow run (event push) on GITHUB_SHA has its `test (ubuntu-latest)` job
-//              concluded `success`, and no such job on that commit concluded otherwise.
+//     exit 0 — every `test (ubuntu-latest)` job of a `ci` workflow run (event push) on GITHUB_SHA
+//              has completed and concluded `success`, and at least one such job exists.
 //     exit 1 — such a job concluded otherwise, the wait ran out, the environment is not valid, or the
 //              GitHub API refused a request or answered in a shape this script does not read.
 //
@@ -38,16 +38,25 @@
 //
 // WHY IT WAITS. ci.yml runs on every push, tags included, so the tag push starts a ci run at the
 // same moment as the release run, and the main push started one earlier only when this commit was
-// the pushed tip. Either counts. The ubuntu test job took 36 minutes in the tag-push run of
+// the pushed tip. Both count, and under the strict rule (WHAT COUNTS) the gate now always waits for
+// the tag-push run as well, even when the main-push run is already green. The ubuntu test job took 36 minutes in the tag-push run of
 // 2026-11-29, so the gate polls every 30 seconds for up to 50 minutes (the job's own timeout is
 // 60). A network error or an HTTP 5xx is waited out; any other refusal fails at once, because a
 // wrong token or a missing permission will not fix itself.
 //
 // WHAT COUNTS. Only observations whose run is on this exact commit, whose event is `push` and
-// whose job is `test (ubuntu-latest)`. Any counted job that completed with a conclusion other than
-// `success` fails the gate, even next to a success: a second run that went red on the same commit
-// is a signal a human reads before staging. A list longer than one page is refused rather than
-// judged in part, because the part not read could hold the failure.
+// whose job is `test (ubuntu-latest)`. The gate passes only when every counted job has completed
+// with `success` (review WR-05, the strict rule the maintainer chose at UAT test 4). A queued or
+// running counted job holds the gate even next to a success, because that run can still go red:
+// in the normal flow the main-push run is green before the tag-push run on the same commit
+// finishes, and a pass on the first success would never read the second. A counted job that
+// completed with any other conclusion fails the gate at once, even next to a success. The windows
+// leg is not counted, so it never holds the gate and never fails it. A run is seen only once its
+// jobs are listed, and GitHub lists a run's jobs from the moment the run exists: run 46276278011
+// and its ubuntu job were both created at 2026-11-29T15:04:03Z. The gates job runs before this
+// one, 27 seconds in release run 46276277925, so the tag-push run is listed by the first poll. A
+// list longer than one page is refused rather than judged in part, because the part not read
+// could hold the failure.
 //
 // THE TOKEN. It is read from GH_TOKEN and handed to fetchJson as its own argument, which sends it
 // only in the Authorization header. It never enters a URL or a logged line; a unit test asserts
@@ -70,9 +79,11 @@ const SHA_RE = /^[0-9a-f]{40}$/;
 const REPOSITORY_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 const describeState = (o) => o.status === "completed" ? `completed/${o.conclusion ?? "no conclusion"}` : o.status;
 /**
- * The verdict for `sha` over `observations`. Counted: headSha equals sha, event is `push`, job is
- * REQUIRED_CI_JOB. Any counted job completed with a conclusion other than `success` → fail;
- * otherwise a counted completed success → pass; otherwise → wait.
+ * The verdict for `sha` over `observations`, under the strict rule (review WR-05, chosen by the
+ * maintainer at UAT test 4). Counted: headSha equals sha, event is `push`, job is REQUIRED_CI_JOB.
+ * Any counted job completed with a conclusion other than `success` → fail; no counted job → wait;
+ * any counted job not yet completed → wait, even next to a success, because that run can still go
+ * red; otherwise every counted job completed `success` → pass.
  */
 export function ciGateVerdict(sha, observations) {
     const counted = observations.filter((o) => o.headSha === sha && o.event === "push" && o.jobName === REQUIRED_CI_JOB);
@@ -81,15 +92,23 @@ export function ciGateVerdict(sha, observations) {
         const named = bad.map((o) => `run ${o.runId} concluded ${o.conclusion ?? "with no conclusion"}`).join("; ");
         return { verdict: "fail", reason: `${REQUIRED_CI_JOB} on ${sha}: ${named}` };
     }
-    const good = counted.filter((o) => o.status === "completed" && o.conclusion === "success");
-    if (good.length > 0) {
-        return { verdict: "pass", reason: `${REQUIRED_CI_JOB} on ${sha} concluded success in run ${good.map((o) => o.runId).join(", ")}` };
-    }
     if (counted.length === 0) {
         return { verdict: "wait", reason: `no ${CI_WORKFLOW_FILE} push run on ${sha} has a ${REQUIRED_CI_JOB} job yet` };
     }
-    const states = counted.map((o) => `run ${o.runId} ${describeState(o)}`).join("; ");
-    return { verdict: "wait", reason: `${REQUIRED_CI_JOB} on ${sha} has not finished: ${states}` };
+    const good = counted.filter((o) => o.status === "completed" && o.conclusion === "success");
+    const pending = counted.filter((o) => o.status !== "completed");
+    if (pending.length > 0) {
+        const states = pending.map((o) => `run ${o.runId} ${describeState(o)}`).join("; ");
+        if (good.length > 0) {
+            const runs = good.map((o) => `run ${o.runId}`).join(", ");
+            return {
+                verdict: "wait",
+                reason: `${REQUIRED_CI_JOB} on ${sha} succeeded in ${runs}; waiting for the same job on the same commit in ${states}`,
+            };
+        }
+        return { verdict: "wait", reason: `${REQUIRED_CI_JOB} on ${sha} has not finished: ${states}` };
+    }
+    return { verdict: "pass", reason: `${REQUIRED_CI_JOB} on ${sha} concluded success in every counted run: ${good.map((o) => o.runId).join(", ")}` };
 }
 /** The deadline in minutes: CI_GATE_TIMEOUT_MINUTES when it is an integer from 1 to 55, else the default. */
 function timeoutMinutes(raw, log) {
