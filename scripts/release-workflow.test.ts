@@ -159,8 +159,11 @@ describe("the helpers read the shapes they claim to read (planted inputs)", () =
     expect(jobNames(planted)).toEqual(["a", "b"]);
   });
 
-  /** A ci.yml test job with `name` as its name line and `os` as its os list line (review WR-11). */
-  const ciShape = (name: string | null, os: string): string =>
+  /**
+   * A ci.yml test job with `name` as its name line and `os` as its os list line (review WR-11), and
+   * `matrixExtra` as further matrix lines right after the os line (review IN-27).
+   */
+  const ciShape = (name: string | null, os: string, matrixExtra: readonly string[] = []): string =>
     [
       "jobs:",
       "  test:",
@@ -170,6 +173,7 @@ describe("the helpers read the shapes they claim to read (planted inputs)", () =
       "      fail-fast: false",
       "      matrix:",
       os,
+      ...matrixExtra,
       "",
       "    steps:",
       "      - name: Checkout",
@@ -192,6 +196,12 @@ describe("the helpers read the shapes they claim to read (planted inputs)", () =
   it("ubuntuTestJobName gives null with no test job, or a test job with no four-space name line", () => {
     expect(ubuntuTestJobName(planted)).toBeNull();
     expect(ubuntuTestJobName(ciShape(null, REAL_OS))).toBeNull();
+  });
+
+  it("ubuntuTestJobName gives null when the test job's matrix has an exclude or an include (review IN-27)", () => {
+    const realName = "    name: test (${{ matrix.os }})";
+    expect(ubuntuTestJobName(ciShape(realName, REAL_OS, ["        exclude:", "          - os: ubuntu-latest"]))).toBeNull();
+    expect(ubuntuTestJobName(ciShape(realName, REAL_OS, ["        include:", "          - os: ubuntu-latest", "            node: 22"]))).toBeNull();
   });
 });
 
