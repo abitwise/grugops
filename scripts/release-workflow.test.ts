@@ -12,7 +12,8 @@
 // It does NOT locate the ubuntu gate block of ci.yml: scripts/ci-workflow.testkit.ts is the one
 // authority over that block. This file asks ci.yml whether a job calls the reusable workflow and
 // whether its text names a token, and it reads the test job's name line and os list to pin the job
-// name the release gate requires (review WR-11).
+// name the release gate requires (review WR-11). It refuses a test job whose matrix has an exclude
+// or include, which it does not read (review IN-27).
 //
 // It checks text, not behavior: a green run here says the workflow is shaped as planned, not that a
 // GitHub runner ran it green. That proof is the CI run itself, recorded in the plan's SUMMARY.
@@ -83,10 +84,14 @@ function jobNames(text: string): string[] {
  * `os: [` line whose list holds ubuntu-latest as an element. It returns null when the job, that name
  * line or that os list is missing, or when the filled-in name still holds a workflow expression (for
  * example a second matrix dimension). Null fails the agreement test, so a shape it cannot read fails
- * rather than passes (review WR-11).
+ * rather than passes (review WR-11). It also returns null when the job's block has an `exclude:` or
+ * `include:` line, because a matrix exclude or include can drop or change the ubuntu leg and this
+ * helper does not read either (review IN-27); a step key with either name also gives null, which
+ * fails closed.
  */
 function ubuntuTestJobName(text: string): string | null {
   const block = jobBlock(text, "test");
+  if (block.some((line) => /^\s*(exclude|include):/.test(line))) return null;
   const nameLines = block.filter((line) => /^ {4}name:/.test(line));
   if (nameLines.length !== 1) return null;
   const osLines = block.filter((line) => /^\s*os:\s*\[/.test(line));
