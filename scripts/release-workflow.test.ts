@@ -648,8 +648,44 @@ describe("the gate script, release.yml and CONTRIBUTING.md state the per-run che
 
   it("CONTRIBUTING.md step 2 checks the test (ubuntu-latest) job of each run before tagging (WR-12)", () => {
     expect(CONTRIBUTING).toContain(`select(.name == "${REQUIRED_CI_JOB}")`);
-    expect(CONTRIBUTING).toContain('gh run view "$id" --json databaseId,headBranch,jobs');
-    expect(flatOf(CONTRIBUTING)).toContain("every run must show test (ubuntu-latest) completed/success");
+    // Plan 46-21 replaced the field-list and every-run assertions that stood here (review WR-13).
     expect(CONTRIBUTING).not.toContain("re-run any that was cancelled");
+  });
+});
+
+describe("CONTRIBUTING.md step 2 prints each run's own state beside its ubuntu job's, says what each line means and gives the lasting reason (plan 46-21, WR-13, IN-28)", () => {
+  /** The joined text, lower-cased, with every backtick removed. */
+  const flatOf = (text: string): string => joined(text).toLowerCase().replaceAll("`", "");
+  const viewLines = CONTRIBUTING.split("\n").filter((line) => line.includes('gh run view "$id"'));
+  const occurrences = (text: string, part: string): number => text.split(part).length - 1;
+
+  it("the check asks for each run's own status and conclusion and prints them before the job (WR-13)", () => {
+    expect(viewLines).toHaveLength(1);
+    expect(viewLines[0]).toContain("--json databaseId,headBranch,status,conclusion,jobs");
+    expect(viewLines[0]).toContain("\\(.status)/\\(.conclusion): " + REQUIRED_CI_JOB + ' "');
+  });
+
+  it("every job name in the check is REQUIRED_CI_JOB (WR-13)", () => {
+    expect(viewLines).toHaveLength(1);
+    expect(occurrences(viewLines[0], REQUIRED_CI_JOB)).toBe(2);
+    expect(occurrences(viewLines[0], "test (")).toBe(2);
+  });
+
+  it("step 2 says what each line means (WR-13)", () => {
+    const flat = flatOf(CONTRIBUTING);
+    expect(flat).toContain("each run must end with completed/success for its ubuntu job");
+    expect(flat).toContain("check again before you tag if you can");
+    expect(flat).toContain("the run is completed and its ubuntu job shows missing");
+  });
+
+  it("step 2 gives the lasting reason the run conclusion is not enough (IN-28)", () => {
+    expect(flatOf(CONTRIBUTING)).toContain("includes the test (windows-latest) leg, which the gate ignores");
+  });
+
+  it("the old step-2 wording is gone (WR-13, IN-28)", () => {
+    expect(CONTRIBUTING).not.toContain("--json databaseId,headBranch,jobs");
+    expect(CONTRIBUTING).not.toContain("A run still queued or in progress is fine");
+    expect(flatOf(CONTRIBUTING)).not.toContain("every run must show");
+    expect(flatOf(CONTRIBUTING)).not.toContain("for every run today");
   });
 });
