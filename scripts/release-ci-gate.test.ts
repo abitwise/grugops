@@ -104,6 +104,9 @@ const NOT_RED_BY_RULE = "not red CI by the gate's rule";
 /** A jobless-run item asks to check ci.yml's job name, which may no longer match (review WR-11). */
 const HINT = "check that ci.yml still names it";
 
+/** The hint is given only for a jobless run that listed other jobs (review IN-26). */
+const LISTED_HINT = `it listed other jobs; ${HINT}`;
+
 const run = (id: number, headBranch: string | null, over: Partial<CiRunSeen> = {}): CiRunSeen => ({
   id,
   event: "push",
@@ -305,6 +308,8 @@ describe("ciGateVerdict: which observations count and how they combine", () => {
 
   // ── a listed run that completed without the ubuntu job (review WR-10) ─────────────────────────
   // Run 11 is the green tag-push run; run 12 is a main-push run with no counted job.
+  // Run 12 listed no jobs, so it started none and its job names say nothing about ci.yml: its
+  // item carries no ci.yml hint (review IN-26).
 
   it("V1: a run that completed startup_failure without the ubuntu job fails at once with remedy red, naming it", () => {
     const v = verdictOf([obs({ runId: 11 })], [run(11, TAG), run(12, "main", done("startup_failure"))]);
@@ -312,7 +317,7 @@ describe("ciGateVerdict: which observations count and how they combine", () => {
     expect(v.reason).toContain("run 12");
     expect(v.reason).toContain("startup_failure");
     expect(v.reason).toContain("without");
-    expect(v.reason).toContain(HINT);
+    expect(v.reason).not.toContain(HINT);
   });
 
   it("V2: a run that completed cancelled without the ubuntu job fails at once with remedy rerun, naming it", () => {
@@ -320,7 +325,7 @@ describe("ciGateVerdict: which observations count and how they combine", () => {
     expect(v).toMatchObject({ verdict: "fail", remedy: "rerun" });
     expect(v.reason).toContain("run 12");
     expect(v.reason).toContain("cancelled");
-    expect(v.reason).toContain(HINT);
+    expect(v.reason).not.toContain(HINT);
   });
 
   it("V3: a run that completed with no conclusion without the ubuntu job fails at once with remedy red", () => {
@@ -328,7 +333,7 @@ describe("ciGateVerdict: which observations count and how they combine", () => {
     expect(v).toMatchObject({ verdict: "fail", remedy: "red" });
     expect(v.reason).toContain("run 12");
     expect(v.reason).toContain("with no conclusion");
-    expect(v.reason).toContain(HINT);
+    expect(v.reason).not.toContain(HINT);
   });
 
   // V4: the run-level remedies. A completed run with no counted job is red for failure,
@@ -352,7 +357,7 @@ describe("ciGateVerdict: which observations count and how they combine", () => {
       expect(v.reason).toContain("run 12");
       expect(v.reason).toContain(conclusion ?? "with no conclusion");
       expect(v.reason.includes(NOT_RED_BY_RULE)).toBe(remedy === "rerun");
-      expect(v.reason).toContain(HINT);
+      expect(v.reason).not.toContain(HINT);
     });
   }
 
@@ -415,13 +420,24 @@ describe("ciGateVerdict: which observations count and how they combine", () => {
     expect(v.reason).toContain("run 11");
     expect(v.reason).toContain("run 12");
     expect(v.reason).toContain(HINT);
+    expect(v.reason).toContain(LISTED_HINT);
   });
 
   it("V11: a renamed ubuntu job with runs that completed success fails with remedy rerun and the ci.yml hint", () => {
     const v = verdictOf([...renamed(11, "success"), ...renamed(12, "success")], [run(11, TAG, done("success")), run(12, "main", done("success"))]);
     expect(v).toMatchObject({ verdict: "fail", remedy: "rerun" });
     expect(v.reason).toContain(HINT);
+    expect(v.reason).toContain(LISTED_HINT);
     expect(v.reason).toContain(NOT_RED_BY_RULE);
+  });
+
+  it("V12: in a mixed pair only the run that listed other jobs gets the ci.yml hint (review IN-26)", () => {
+    const v = verdictOf(renamed(11, "failure"), [run(11, TAG, done("failure")), run(12, "main", done("startup_failure"))]);
+    expect(v).toMatchObject({ verdict: "fail", remedy: "red" });
+    // The hint holds a semicolon, the character that joins items, so the full item texts are checked.
+    expect(v.reason).toContain("run 11 completed failure without a test (ubuntu-latest) job (it listed other jobs; check that ci.yml still names it)");
+    expect(v.reason).toContain("run 12 completed startup_failure without a test (ubuntu-latest) job");
+    expect(v.reason.split(HINT).length - 1).toBe(1);
   });
 });
 
@@ -743,6 +759,7 @@ describe("runCiGate: the polling loop", () => {
     expect(await runCiGate(h.deps)).toBe(1);
     expect(h.sleeps).toEqual([]);
     expect(h.logs.some((line) => line.startsWith("FAIL ci-passed:") && line.includes("run 12") && line.includes("startup_failure"))).toBe(true);
+    expect(h.logs.some((line) => line.includes(HINT))).toBe(false);
     expect(h.logs[h.logs.length - 1]).toBe(RED_CI_NEXT_STEP);
     expect(h.logs).not.toContain(RERUN_NEXT_STEP);
   });
@@ -752,6 +769,7 @@ describe("runCiGate: the polling loop", () => {
     expect(await runCiGate(h.deps)).toBe(1);
     expect(h.sleeps).toEqual([]);
     expect(h.logs.some((line) => line.startsWith("FAIL ci-passed:") && line.includes("run 12") && line.includes("cancelled"))).toBe(true);
+    expect(h.logs.some((line) => line.includes(HINT))).toBe(false);
     expect(h.logs[h.logs.length - 1]).toBe(RERUN_NEXT_STEP);
     expect(h.logs).not.toContain(RED_CI_NEXT_STEP);
   });
@@ -835,6 +853,7 @@ describe("runCiGate: the polling loop", () => {
     expect(
       h.logs.some((line) => line.startsWith("FAIL ci-passed:") && line.includes("run 11") && line.includes("run 12") && line.includes(HINT)),
     ).toBe(true);
+    expect(h.logs.some((line) => line.startsWith("FAIL ci-passed:") && line.includes(LISTED_HINT))).toBe(true);
     expect(h.logs[h.logs.length - 1]).toBe(RED_CI_NEXT_STEP);
     expect(h.logs).not.toContain(RERUN_NEXT_STEP);
   });
