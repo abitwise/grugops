@@ -135,11 +135,15 @@ deployment", "Creating rulesets for a repository" and "Available rules for rules
    job of a `ci` run (event push) on the tagged commit has finished and each concluded `success`.
    While one is queued or running it waits, even when another already succeeded, and it fails as
    soon as one concluded anything else. The `test (windows-latest)` leg is not required. The tag
-   push starts its own `ci` run and the gate always waits for it, so the release takes about as
-   long as the ubuntu job: 36 to 48 minutes in the five `ci` runs of 2026-11-28 and 2026-11-29.
-   The gate waits up to 90 minutes, within the job's 120-minute timeout. A GitHub rate limit is
-   waited out as GitHub asks. The release can start without waiting for the `main` push run to
-   finish.
+   push starts its own `ci` run, and the gate also checks that a `ci` run from the push of this
+   tag is listed: it compares each listed run's head branch with the tag name (`GITHUB_REF_NAME`),
+   waits until one matches, and waits while a listed `ci` push run on the commit has no
+   `test (ubuntu-latest)` job yet. It does not rely on timing (review WR-07). The release still
+   takes about as long as the ubuntu job: 36 to 48 minutes in the five `ci` runs of 2026-11-28 and
+   2026-11-29. The gate waits up to 90 minutes, within the job's 120-minute timeout, and that wait
+   also ends a release whose tag-push `ci` run never appears. A GitHub rate limit is waited out as
+   GitHub asks. The release can start without waiting for the `main` push run to finish.
+   Do not cancel a `ci` run on the tagged commit; a cancelled run fails the gate.
 3. If the npm trusted publisher does not yet require the environment `npm-release`, do step 4 of
    "Protecting the publish job" first.
 4. Tag and push the tag:
@@ -162,18 +166,30 @@ deployment", "Creating rulesets for a repository" and "Available rules for rules
    next step: nothing was staged and CI is not known to be red; if the FAIL line names a ci run that was cancelled, skipped, stale or waiting for approval, re-run that ci run first; then the maintainer may re-run this ci-passed job alone, only when it is the only failed job of this release run, else the fix ships as the next version (CONTRIBUTING.md, Each release, step 5).
    ```
 
-   - **Red CI** (the first line): a `test (ubuntu-latest)` job on the tagged commit failed. Fix
-     it and ship the fix as the next version, as "Never re-tag, never reuse a version" says (D-07).
-   - **Re-run** (the second line): the gate timed out, GitHub's API refused a request, or the gate
-     got a response it could not read. Re-run the failed jobs of the same release run, either with
-     GitHub's **Re-run failed jobs** (in the **Re-run jobs** menu of the run's page) or with
-     `gh run rerun <run-id> --failed`. A re-run uses the same `GITHUB_SHA` and `GITHUB_REF`, so it
-     runs the same reviewed `release.yml` at the same tagged commit and keeps the version. GitHub
-     also re-runs the jobs that depend on the failed ones, and allows a re-run up to 30 days after
-     the run started (docs.github.com, "Re-running workflows and jobs", read 2026-11-30). If the
-     same refusal comes back, read its HTTP status in the log: a cause in the repository's
-     settings can be fixed and the jobs re-run again; a cause in `release.yml` needs a new commit,
-     and the fix ships as the next version.
+   - **Red CI** (the first line): a `test (ubuntu-latest)` job on the tagged commit concluded
+     `failure` or `timed_out`, or completed with no conclusion. Fix it and ship the fix as the next
+     version, as "Never re-tag, never reuse a version" says (D-07).
+   - **Re-run** (the second line): nothing was staged. The causes are a `ci` job on the tagged
+     commit that ended `cancelled`, `skipped`, `stale` or `action_required` (review WR-08), and the
+     gate's own cases: a timeout, an API refusal, a rate limit past the deadline, an invalid
+     environment, or a response it could not read.
+     - If a `ci` run was cancelled or skipped, re-run that `ci` run first; the gate reads each
+       run's latest attempt.
+     - Then re-run only the `ci-passed` job, and only when it is the release run's only failed job.
+       On the run's page, use the re-run icon next to `ci-passed` in the Jobs list and click
+       **Re-run jobs**. Or run `gh run rerun --job <job-id>`, where the job id is the `databaseId`
+       that `gh run view <run-id> --json jobs --jq '.jobs[] | {name, databaseId}'` prints for
+       `ci-passed`. The number in the job page's URL is not that id (`gh run rerun --help`,
+       gh 2.103.3, read 2026-11-30).
+     - GitHub also re-runs the jobs that depend on it (`publish`), the re-run uses the same
+       `GITHUB_SHA` and `GITHUB_REF`, and a run can be re-run up to 30 days after it first ran
+       (docs.github.com, "Re-running workflows and jobs", read 2026-11-30). So the re-run runs the
+       same reviewed `release.yml` at the same tagged commit and keeps the version.
+     - If `packed-install` also failed, do not re-run: follow "Never re-tag, never reuse a
+       version" (D-07, review WR-09).
+     - If the same refusal comes back, read its HTTP status in the log: a cause in the
+       repository's settings can be fixed and `ci-passed` re-run again; a cause in `release.yml`
+       needs a new commit, and the fix ships as the next version.
 6. Review and decide:
 
    ```sh
@@ -191,7 +207,7 @@ npm versions are permanent. When a staged version is rejected, or the release ru
 tag was pushed, the fix ships as the next version number (the next `-rc.N`, or a patch), and the
 old tag stays as history. Never move, delete and re-push a release tag.
 
-Re-running the failed jobs of a release run that staged nothing, as "Each release" step 5
+Re-running the `ci-passed` job of a release run that staged nothing, as "Each release" step 5
 describes for the re-run case, is neither a re-tag nor a reuse of a version: the tag does not
 move, and nothing reached npm.
 
