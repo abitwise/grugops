@@ -3,14 +3,16 @@
 //
 //   node scripts/release-ci-gate.js
 //     exit 0 — every `test (ubuntu-latest)` job of a `ci` workflow run (event push) on GITHUB_SHA
-//              has completed and concluded `success`, and at least one such job exists.
+//              has completed and concluded `success`, at least one such job exists, every listed
+//              ci push run on GITHUB_SHA has that job, and one of those runs is from the push of
+//              GITHUB_REF_NAME (the tag).
 //     exit 1 — such a job concluded otherwise, the wait ran out, the environment is not valid, the
 //              GitHub API refused a request or answered in a shape this script does not read, or a
 //              GitHub rate limit asked for a wait that would end after the deadline. The last log
 //              line is always one of the two next steps (NEXT STEP below).
 //
-// It reads GITHUB_SHA, GITHUB_REPOSITORY and GITHUB_API_URL (GitHub sets all three in every run
-// step), GH_TOKEN (the job's read-only token, passed on an `env:` line) and an optional
+// It reads GITHUB_SHA, GITHUB_REF_NAME, GITHUB_REPOSITORY and GITHUB_API_URL (GitHub sets all four
+// in every run step), GH_TOKEN (the job's read-only token, passed on an `env:` line) and an optional
 // CI_GATE_TIMEOUT_MINUTES (an integer from 1 to 110; anything else means the default of 90).
 //
 // Node stdlib ONLY — the global fetch. Zero npm dependencies. CI-only: excluded from the package
@@ -40,8 +42,13 @@
 //
 // WHY IT WAITS. ci.yml runs on every push, tags included, so the tag push starts a ci run at the
 // same moment as the release run, and the main push started one earlier only when this commit was
-// the pushed tip. Both count, and under the strict rule (WHAT COUNTS) the gate now always waits for
-// the tag-push run as well, even when the main-push run is already green. The ubuntu test job took
+// the pushed tip. Both count. The gate checks for the tag-push run rather than relying on timing
+// (review WR-07): it waits until a listed ci push run on GITHUB_SHA has a head_branch equal to
+// GITHUB_REF_NAME, which is the tag name for a tag push. Run 46276278011 has head_branch
+// v3.1.0-rc.1 and run 46271687399 has main (read 2026-11-30). GitHub does not promise when a run is
+// created after a push, so the deadline below is only the backstop for a tag-push run that never
+// appears. Under the strict rule (WHAT COUNTS) the gate also waits for that run's ubuntu job to
+// finish, even when the main-push run is already green. The ubuntu test job took
 // 36 to 48 minutes in the five ci runs of 2026-11-28 and 2026-11-29 (review WR-06), so the gate
 // polls every 30 seconds for up to 90 minutes by default, and the ci-passed job's timeout is 120.
 // CI_GATE_TIMEOUT_MINUTES can set the wait from 1 to 110 minutes, which still leaves the job time
@@ -76,12 +83,13 @@
 // in the normal flow the main-push run is green before the tag-push run on the same commit
 // finishes, and a pass on the first success would never read the second. A counted job that
 // completed with any other conclusion fails the gate at once, even next to a success. The windows
-// leg is not counted, so it never holds the gate and never fails it. A run is seen only once its
-// jobs are listed, and GitHub lists a run's jobs from the moment the run exists: run 46276278011
-// and its ubuntu job were both created at 2026-11-29T15:04:03Z. The gates job runs before this
-// one, 27 seconds in release run 46276277925, so the tag-push run is listed by the first poll. A
-// list longer than one page is refused rather than judged in part, because the part not read
-// could hold the failure.
+// leg is not counted, so it never holds the gate and never fails it. A listed ci push run on this
+// commit that has no counted job yet holds the gate (review WR-07), so a green run next to a run
+// whose jobs are not listed yet does not pass. A run that completed without that job holds the
+// gate until the deadline. In the one sample read, run 46276278011 and its ubuntu job were both
+// created at 2026-11-29T15:04:03Z, which is why the wait for a missing job is usually short; the
+// gate does not rely on it. A list longer than one page is refused rather than judged in part,
+// because the part not read could hold the failure.
 //
 // NEXT STEP. Every failing run ends with one of two lines, RED_CI_NEXT_STEP or RERUN_NEXT_STEP,
 // because the two cases need different remedies. Red CI on the tagged commit means the code is
@@ -130,6 +138,14 @@ const PER_PAGE = 100;
 const SHA_RE = /^[0-9a-f]{40}$/;
 const REPOSITORY_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 
+/** One listed ci run, as the gate saw it. headBranch is the tag name for a tag push, null when GitHub gives none. */
+export interface CiRunSeen {
+  id: number;
+  event: string;
+  headSha: string;
+  headBranch: string | null;
+}
+
 /** One job of one ci run, as the gate saw it. */
 export interface CiJobObservation {
   runId: number;
@@ -168,36 +184,67 @@ const describeState = (o: CiJobObservation): string =>
   o.status === "completed" ? `completed/${o.conclusion ?? "no conclusion"}` : o.status;
 
 /**
- * The verdict for `sha` over `observations`, under the strict rule (review WR-05, chosen by the
- * maintainer at UAT test 4). Counted: headSha equals sha, event is `push`, job is REQUIRED_CI_JOB.
- * Any counted job completed with a conclusion other than `success` → fail; no counted job → wait;
- * any counted job not yet completed → wait, even next to a success, because that run can still go
- * red; otherwise every counted job completed `success` → pass.
+ * The verdict for `sha` and `tag` over the listed `runs` and their job `observations`, under the
+ * strict rule (review WR-05, chosen by the maintainer at UAT test 4) and the tag-push check (review
+ * WR-07, chosen at UAT test 6). Counted: headSha equals sha, event is `push`, job is REQUIRED_CI_JOB.
+ * The checks run in this order:
+ *   1. any counted job completed with a conclusion other than `success` → fail;
+ *   2. any listed push run on sha with no counted job → wait, naming those runs;
+ *   3. no listed push run on sha has headBranch equal to tag → wait, naming the tag;
+ *   4. any counted job not yet completed → wait, even next to a success, because that run can
+ *      still go red; no counted job at all → wait (a guard);
+ *   5. otherwise every counted job completed `success` → pass, naming every counted run and the
+ *      run from the push of the tag.
  */
-export function ciGateVerdict(sha: string, observations: readonly CiJobObservation[]): CiGateVerdict {
+export function ciGateVerdict(
+  sha: string,
+  tag: string,
+  runs: readonly CiRunSeen[],
+  observations: readonly CiJobObservation[],
+): CiGateVerdict {
   const counted = observations.filter((o) => o.headSha === sha && o.event === "push" && o.jobName === REQUIRED_CI_JOB);
   const bad = counted.filter((o) => o.status === "completed" && o.conclusion !== "success");
   if (bad.length > 0) {
     const named = bad.map((o) => `run ${o.runId} concluded ${o.conclusion ?? "with no conclusion"}`).join("; ");
     return { verdict: "fail", reason: `${REQUIRED_CI_JOB} on ${sha}: ${named}` };
   }
+  const good = counted.filter((o) => o.status === "completed" && o.conclusion === "success");
+  const goodRuns = [...new Set(good.map((o) => o.runId))];
+  const onSha = runs.filter((r) => r.headSha === sha && r.event === "push");
+  const countedRunIds = new Set(counted.map((o) => o.runId));
+  const missingJob = onSha.filter((r) => !countedRunIds.has(r.id));
+  if (missingJob.length > 0) {
+    const ids = missingJob.map((r) => `run ${r.id}`).join(", ");
+    return {
+      verdict: "wait",
+      reason: `${CI_WORKFLOW_FILE} push runs on ${sha} are listed but not judged yet: ${ids}; each has no ${REQUIRED_CI_JOB} job yet`,
+    };
+  }
+  const tagRuns = onSha.filter((r) => r.headBranch === tag);
+  if (tagRuns.length === 0) {
+    const already = goodRuns.length > 0 ? `; ${REQUIRED_CI_JOB} on ${sha} already succeeded in ${goodRuns.map((id) => `run ${id}`).join(", ")}` : "";
+    return { verdict: "wait", reason: `no ${CI_WORKFLOW_FILE} run from the push of ${tag} is listed yet${already}` };
+  }
   if (counted.length === 0) {
     return { verdict: "wait", reason: `no ${CI_WORKFLOW_FILE} push run on ${sha} has a ${REQUIRED_CI_JOB} job yet` };
   }
-  const good = counted.filter((o) => o.status === "completed" && o.conclusion === "success");
   const pending = counted.filter((o) => o.status !== "completed");
   if (pending.length > 0) {
     const states = pending.map((o) => `run ${o.runId} ${describeState(o)}`).join("; ");
     if (good.length > 0) {
-      const runs = good.map((o) => `run ${o.runId}`).join(", ");
+      const runsDone = goodRuns.map((id) => `run ${id}`).join(", ");
       return {
         verdict: "wait",
-        reason: `${REQUIRED_CI_JOB} on ${sha} succeeded in ${runs}; waiting for the same job on the same commit in ${states}`,
+        reason: `${REQUIRED_CI_JOB} on ${sha} succeeded in ${runsDone}; waiting for the same job on the same commit in ${states}`,
       };
     }
     return { verdict: "wait", reason: `${REQUIRED_CI_JOB} on ${sha} has not finished: ${states}` };
   }
-  return { verdict: "pass", reason: `${REQUIRED_CI_JOB} on ${sha} concluded success in every counted run: ${good.map((o) => o.runId).join(", ")}` };
+  const tagIds = tagRuns.map((r) => r.id).join(", ");
+  return {
+    verdict: "pass",
+    reason: `${REQUIRED_CI_JOB} on ${sha} concluded success in every counted run: ${goodRuns.join(", ")}; run ${tagIds} is from the push of ${tag}`,
+  };
 }
 
 /** The deadline in minutes: CI_GATE_TIMEOUT_MINUTES when it is an integer from 1 to MAX_TIMEOUT_MINUTES, else the default. */
@@ -217,8 +264,8 @@ function timeoutMinutes(raw: string | undefined, log: (line: string) => void): n
  */
 type Transient = { kind: "transient"; reason: string; rateLimitMs?: number };
 
-/** One poll's outcome: observations, a wait-worthy transient problem, or a fatal one. */
-type PollResult = { kind: "ok"; observations: CiJobObservation[] } | Transient | { kind: "fatal"; reason: string };
+/** One poll's outcome: the listed runs and their observations, a wait-worthy transient problem, or a fatal one. */
+type PollResult = { kind: "ok"; runs: CiRunSeen[]; observations: CiJobObservation[] } | Transient | { kind: "fatal"; reason: string };
 
 const WHOLE_NUMBER_RE = /^[0-9]+$/;
 
@@ -278,14 +325,20 @@ async function getList(
 
 async function pollOnce(deps: CiGateDeps, api: string, repo: string, sha: string, token: string): Promise<PollResult> {
   const runsUrl = `${api}/repos/${repo}/actions/workflows/${CI_WORKFLOW_FILE}/runs?head_sha=${sha}&event=push&per_page=${PER_PAGE}`;
-  const runs = await getList(deps, runsUrl, token, "workflow_runs", `the ${CI_WORKFLOW_FILE} runs`);
-  if (runs.kind !== "ok") return runs;
+  const list = await getList(deps, runsUrl, token, "workflow_runs", `the ${CI_WORKFLOW_FILE} runs`);
+  if (list.kind !== "ok") return list;
+  const runs: CiRunSeen[] = [];
   const observations: CiJobObservation[] = [];
-  for (const run of runs.items) {
+  for (const run of list.items) {
     if (!isObject(run) || !Number.isSafeInteger(run.id) || (run.id as number) <= 0 || typeof run.event !== "string" || typeof run.head_sha !== "string") {
       return { kind: "fatal", reason: `the ${CI_WORKFLOW_FILE} runs: a run without a numeric id, an event and a head_sha` };
     }
     const runId = run.id as number;
+    // GitHub's schema gives head_branch as a string or null; any other type is a response the gate cannot read.
+    if (!(typeof run.head_branch === "string" || run.head_branch === null)) {
+      return { kind: "fatal", reason: `the ${CI_WORKFLOW_FILE} runs: run ${runId} has a head_branch that is neither a string nor null` };
+    }
+    runs.push({ id: runId, event: run.event, headSha: run.head_sha, headBranch: run.head_branch as string | null });
     const jobsUrl = `${api}/repos/${repo}/actions/runs/${runId}/jobs?filter=latest&per_page=${PER_PAGE}`;
     const jobs = await getList(deps, jobsUrl, token, "jobs", `the jobs of run ${runId}`);
     if (jobs.kind !== "ok") return jobs;
@@ -303,18 +356,16 @@ async function pollOnce(deps: CiGateDeps, api: string, repo: string, sha: string
       });
     }
   }
-  return { kind: "ok", observations };
+  return { kind: "ok", runs, observations };
 }
 
-/** The runs and required-job states one poll saw, for the log line. */
-function seen(observations: readonly CiJobObservation[]): string {
-  const runIds = [...new Set(observations.map((o) => o.runId))];
-  if (runIds.length === 0) return "seen: no runs";
-  const parts = runIds.map((id) => {
-    const required = observations.filter((o) => o.runId === id && o.jobName === REQUIRED_CI_JOB);
-    const first = observations.find((o) => o.runId === id) as CiJobObservation;
+/** The runs and required-job states one poll saw, for the log line. A listed run with no jobs appears too. */
+function seen(runs: readonly CiRunSeen[], observations: readonly CiJobObservation[]): string {
+  if (runs.length === 0) return "seen: no runs";
+  const parts = runs.map((run) => {
+    const required = observations.filter((o) => o.runId === run.id && o.jobName === REQUIRED_CI_JOB);
     const state = required.length === 0 ? `no ${REQUIRED_CI_JOB} job yet` : required.map(describeState).join(", ");
-    return `run ${id} (${first.event}, ${first.headSha.slice(0, 12)}) ${state}`;
+    return `run ${run.id} (${run.event} ${run.headBranch ?? "no head branch"}, ${run.headSha.slice(0, 12)}) ${state}`;
   });
   return `seen: ${parts.join("; ")}`;
 }
@@ -326,11 +377,13 @@ function seen(observations: readonly CiJobObservation[]): string {
 export async function runCiGate(deps: CiGateDeps): Promise<number> {
   const { env, log } = deps;
   const sha = env.GITHUB_SHA ?? "";
+  const tag = env.GITHUB_REF_NAME ?? "";
   const repo = env.GITHUB_REPOSITORY ?? "";
   const token = env.GH_TOKEN ?? "";
   const apiRaw = env.GITHUB_API_URL === undefined || env.GITHUB_API_URL === "" ? "https://api.github.com" : env.GITHUB_API_URL;
   const problems: string[] = [];
   if (!SHA_RE.test(sha)) problems.push(`GITHUB_SHA ${JSON.stringify(sha)} is not 40 lowercase hex characters`);
+  if (tag === "") problems.push("GITHUB_REF_NAME (the tag of this release run) is empty or unset");
   if (!REPOSITORY_RE.test(repo)) problems.push(`GITHUB_REPOSITORY ${JSON.stringify(repo)} is not owner/repo`);
   if (token === "") problems.push("GH_TOKEN is empty or unset");
   if (!apiRaw.startsWith("https://")) problems.push(`GITHUB_API_URL ${JSON.stringify(apiRaw)} does not start with https://`);
@@ -342,7 +395,10 @@ export async function runCiGate(deps: CiGateDeps): Promise<number> {
   const api = apiRaw.replace(/\/+$/, "");
   const minutes = timeoutMinutes(env.CI_GATE_TIMEOUT_MINUTES, log);
   const deadline = deps.now() + minutes * 60_000;
-  log(`ci-passed: waiting up to ${minutes} minutes for every ${REQUIRED_CI_JOB} job of a ${CI_WORKFLOW_FILE} push run on ${sha}`);
+  log(
+    `ci-passed: waiting up to ${minutes} minutes for every ${REQUIRED_CI_JOB} job of a ${CI_WORKFLOW_FILE} push run on ${sha}, ` +
+      `including a run from the push of ${tag}`,
+  );
   let lastWait = `no ${CI_WORKFLOW_FILE} push run on ${sha} has been read yet`;
   for (let poll = 1; ; poll += 1) {
     const result = await pollOnce(deps, api, repo, sha, token);
@@ -370,8 +426,8 @@ export async function runCiGate(deps: CiGateDeps): Promise<number> {
       }
       log(`WAIT ci-passed (poll ${poll}): ${result.reason}`);
     } else {
-      const v = ciGateVerdict(sha, result.observations);
-      const line = `${v.reason} [${seen(result.observations)}]`;
+      const v = ciGateVerdict(sha, tag, result.runs, result.observations);
+      const line = `${v.reason} [${seen(result.runs, result.observations)}]`;
       if (v.verdict === "pass") {
         log(`PASS ci-passed: ${line}`);
         return 0;

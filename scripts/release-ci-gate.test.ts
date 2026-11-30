@@ -24,6 +24,7 @@ import {
   runCiGate,
   type CiGateDeps,
   type CiJobObservation,
+  type CiRunSeen,
 } from "./release-ci-gate.js";
 
 const SHA = "a9de9a47f1cc549653e8ee9807d1e23078415164";
@@ -67,27 +68,48 @@ describe("the constants the release workflow and CONTRIBUTING.md rely on", () =>
   });
 });
 
+/**
+ * The verdict over `observations`, with `runs` as the listed runs. When `runs` is omitted it holds one
+ * run per distinct runId of the observations, with their event and headSha and head_branch TAG. The
+ * old table exercises the job-state rules with every run counted as a tag-push run; the WR-07 cases
+ * below pass explicit runs.
+ */
+function verdictOf(observations: readonly CiJobObservation[], runs?: readonly CiRunSeen[]): ReturnType<typeof ciGateVerdict> {
+  const listed =
+    runs ??
+    [...new Map(observations.map((o) => [o.runId, { id: o.runId, event: o.event, headSha: o.headSha, headBranch: TAG }])).values()];
+  return ciGateVerdict(SHA, TAG, listed, observations);
+}
+
+const run = (id: number, headBranch: string | null, over: Partial<CiRunSeen> = {}): CiRunSeen => ({
+  id,
+  event: "push",
+  headSha: SHA,
+  headBranch,
+  ...over,
+});
+
 describe("ciGateVerdict: which observations count and how they combine", () => {
   it("waits when there are no observations", () => {
-    expect(ciGateVerdict(SHA, []).verdict).toBe("wait");
+    expect(verdictOf([]).verdict).toBe("wait");
   });
 
   it("waits while the required job is in progress", () => {
-    expect(ciGateVerdict(SHA, [obs({ status: "in_progress", conclusion: null })]).verdict).toBe("wait");
+    expect(verdictOf([obs({ status: "in_progress", conclusion: null })]).verdict).toBe("wait");
   });
 
   it("waits while the required job is queued", () => {
-    expect(ciGateVerdict(SHA, [obs({ status: "queued", conclusion: null })]).verdict).toBe("wait");
+    expect(verdictOf([obs({ status: "queued", conclusion: null })]).verdict).toBe("wait");
   });
 
   it("passes when the required job completed with success", () => {
-    const v = ciGateVerdict(SHA, [obs()]);
+    const v = verdictOf([obs()]);
     expect(v.verdict).toBe("pass");
     expect(v.reason).toContain("101");
   });
 
   it("waits when one run succeeded and another is still in progress, naming both runs (review WR-05)", () => {
-    const v = ciGateVerdict(SHA, [obs({ runId: 1 }), obs({ runId: 2, status: "in_progress", conclusion: null })]);
+    const v = verdictOf([obs({ runId: 1 }), obs({ runId: 2, status: "in_progress", conclusion: null })]);
     expect(v.verdict).toBe("wait");
     expect(v.reason).toContain("run 1");
     expect(v.reason).toContain("run 2");
@@ -95,20 +117,20 @@ describe("ciGateVerdict: which observations count and how they combine", () => {
   });
 
   it("waits when one run succeeded and another is still queued", () => {
-    const v = ciGateVerdict(SHA, [obs({ runId: 1 }), obs({ runId: 2, status: "queued", conclusion: null })]);
+    const v = verdictOf([obs({ runId: 1 }), obs({ runId: 2, status: "queued", conclusion: null })]);
     expect(v.verdict).toBe("wait");
     expect(v.reason).toContain("run 2");
   });
 
   it("passes when two runs both completed with success, naming both run ids", () => {
-    const v = ciGateVerdict(SHA, [obs({ runId: 31 }), obs({ runId: 32 })]);
+    const v = verdictOf([obs({ runId: 31 }), obs({ runId: 32 })]);
     expect(v.verdict).toBe("pass");
     expect(v.reason).toContain("31");
     expect(v.reason).toContain("32");
   });
 
   it("fails at once on one success, one in progress and one failure, naming the failing run", () => {
-    const v = ciGateVerdict(SHA, [
+    const v = verdictOf([
       obs({ runId: 1 }),
       obs({ runId: 2, status: "in_progress", conclusion: null }),
       obs({ runId: 3, conclusion: "failure" }),
@@ -120,13 +142,13 @@ describe("ciGateVerdict: which observations count and how they combine", () => {
 
   it("passes on an ubuntu success next to a windows job in progress or queued: the windows leg never holds the gate", () => {
     for (const status of ["in_progress", "queued"]) {
-      const v = ciGateVerdict(SHA, [obs({ runId: 1 }), obs({ runId: 1, jobName: "test (windows-latest)", status, conclusion: null })]);
+      const v = verdictOf([obs({ runId: 1 }), obs({ runId: 1, jobName: "test (windows-latest)", status, conclusion: null })]);
       expect(v.verdict).toBe("pass");
     }
   });
 
   it("fails when one run succeeded and another completed with failure, naming the failing run and conclusion", () => {
-    const v = ciGateVerdict(SHA, [obs({ runId: 1 }), obs({ runId: 2, conclusion: "failure" })]);
+    const v = verdictOf([obs({ runId: 1 }), obs({ runId: 2, conclusion: "failure" })]);
     expect(v.verdict).toBe("fail");
     expect(v.reason).toContain("2");
     expect(v.reason).toContain("failure");
@@ -134,7 +156,7 @@ describe("ciGateVerdict: which observations count and how they combine", () => {
 
   for (const conclusion of ["cancelled", "skipped", "timed_out", "action_required", "failure", "neutral", "stale"]) {
     it(`fails when the only required job completed with ${conclusion}`, () => {
-      const v = ciGateVerdict(SHA, [obs({ runId: 7, conclusion })]);
+      const v = verdictOf([obs({ runId: 7, conclusion })]);
       expect(v.verdict).toBe("fail");
       expect(v.reason).toContain(conclusion);
       expect(v.reason).toContain("7");
@@ -142,29 +164,72 @@ describe("ciGateVerdict: which observations count and how they combine", () => {
   }
 
   it("fails when the required job completed with no conclusion at all", () => {
-    expect(ciGateVerdict(SHA, [obs({ conclusion: null })]).verdict).toBe("fail");
+    expect(verdictOf([obs({ conclusion: null })]).verdict).toBe("fail");
   });
 
   it("ignores a failure on a different commit (waits when nothing else counts)", () => {
-    expect(ciGateVerdict(SHA, [obs({ headSha: OTHER_SHA, conclusion: "failure" })]).verdict).toBe("wait");
+    expect(verdictOf([obs({ headSha: OTHER_SHA, conclusion: "failure" })]).verdict).toBe("wait");
   });
 
   it("ignores a success on a different commit (waits when nothing else counts)", () => {
-    expect(ciGateVerdict(SHA, [obs({ headSha: OTHER_SHA })]).verdict).toBe("wait");
+    expect(verdictOf([obs({ headSha: OTHER_SHA })]).verdict).toBe("wait");
   });
 
   it("ignores a pull_request run", () => {
-    expect(ciGateVerdict(SHA, [obs({ event: "pull_request" })]).verdict).toBe("wait");
-    expect(ciGateVerdict(SHA, [obs({ event: "pull_request", conclusion: "failure" })]).verdict).toBe("wait");
+    expect(verdictOf([obs({ event: "pull_request" })]).verdict).toBe("wait");
+    expect(verdictOf([obs({ event: "pull_request", conclusion: "failure" })]).verdict).toBe("wait");
   });
 
   it("passes on an ubuntu success next to a windows failure: the windows leg is not required", () => {
-    const v = ciGateVerdict(SHA, [obs({ jobName: "test (windows-latest)", conclusion: "failure" }), obs()]);
+    const v = verdictOf([obs({ jobName: "test (windows-latest)", conclusion: "failure" }), obs()]);
     expect(v.verdict).toBe("pass");
   });
 
   it("waits when only the windows leg has completed", () => {
-    expect(ciGateVerdict(SHA, [obs({ jobName: "test (windows-latest)" })]).verdict).toBe("wait");
+    expect(verdictOf([obs({ jobName: "test (windows-latest)" })]).verdict).toBe("wait");
+  });
+
+  // ── the tag-push check (review WR-07) ─────────────────────────────────────────────────────────
+
+  it("waits on a green main-push run alone, naming the tag", () => {
+    const v = verdictOf([obs({ runId: 11 })], [run(11, "main")]);
+    expect(v.verdict).toBe("wait");
+    expect(v.reason).toContain(TAG);
+  });
+
+  it("waits on a green tag-push run next to a listed run with no ubuntu job, naming that run", () => {
+    const v = verdictOf([obs({ runId: 11 })], [run(11, TAG), run(12, "main")]);
+    expect(v.verdict).toBe("wait");
+    expect(v.reason).toContain("run 12");
+  });
+
+  it("passes when the main-push and tag-push runs both succeeded, naming 11, 12 and the tag", () => {
+    const v = verdictOf([obs({ runId: 11 }), obs({ runId: 12 })], [run(11, "main"), run(12, TAG)]);
+    expect(v.verdict).toBe("pass");
+    expect(v.reason).toContain("11");
+    expect(v.reason).toContain("12");
+    expect(v.reason).toContain(TAG);
+  });
+
+  it("a tag run on another commit, or a tag run of a pull_request event, does not satisfy the tag check", () => {
+    const otherSha = verdictOf(
+      [obs({ runId: 11 }), obs({ runId: 12, headSha: OTHER_SHA })],
+      [run(11, "main"), run(12, TAG, { headSha: OTHER_SHA })],
+    );
+    expect(otherSha.verdict).toBe("wait");
+    expect(otherSha.reason).toContain(TAG);
+    const pr = verdictOf(
+      [obs({ runId: 11 }), obs({ runId: 12, event: "pull_request" })],
+      [run(11, "main"), run(12, TAG, { event: "pull_request" })],
+    );
+    expect(pr.verdict).toBe("wait");
+    expect(pr.reason).toContain(TAG);
+  });
+
+  it("fails at once on a red main-push run, before the tag-push run is listed", () => {
+    const v = verdictOf([obs({ runId: 11, conclusion: "failure" })], [run(11, "main")]);
+    expect(v.verdict).toBe("fail");
+    expect(v.reason).toContain("run 11");
   });
 });
 
