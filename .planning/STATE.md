@@ -4,17 +4,17 @@ milestone: v3.1
 milestone_name: Upstream design, consultation and one-command install
 current_phase: 46
 current_phase_name: One-command install and install --migrate docs
-status: executing
-stopped_at: Completed 46-16-PLAN.md
-last_updated: "2026-11-30T10:16:55.264Z"
+status: verifying
+stopped_at: Completed 46-17-PLAN.md
+last_updated: "2026-11-30T10:21:03.835Z"
 last_activity: 2026-11-30
 last_activity_desc: Phase 46 execution started
-state_head: 9005bf0a70edbecc53feaf20f284038d9b7dae8d
+state_head: fb666eb011fd44fcf2c06a309c57a632dd4d1f68
 progress:
   total_phases: 6
   completed_phases: 2
   total_plans: 47
-  completed_plans: 46
+  completed_plans: 47
   percent: 33
 ---
 
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-11-27 after Phase 45)
 
 Phase: 46 (One-command install and install --migrate docs) — EXECUTING
 Plan: 17 of 17
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-11-30 — Phase 46 execution started
 
 ## Gap-closure round 7 — PLANNED 2026-08-06, ready to execute
@@ -950,6 +950,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 46 P14 | 75 min | 3 tasks | 2 files |
 | Phase 46 P15 | 7 min | 3 tasks | 6 files |
 | Phase 46 P16 | 50min | 2 tasks | 5 files |
+| Phase 46 P17 | 2 min | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -2691,6 +2692,7 @@ Recent decisions affecting current work:
 - [Phase 46]: ci-passed waits a fixed 90 minutes from its own start (max 110, job timeout 120) and waits out GitHub rate limits per retry-after/x-ratelimit-reset (WR-06)
 - [Phase 46]: A ci-passed failure other than red CI staged nothing and may be re-run with Re-run failed jobs on the same release run; red CI ships the fix as the next version (D-07)
 - [Phase 46]: 46-16: the uninstall remedy for a subfolder install names no agent flag (agentCommand with no agents, as install's warning); the subfolder marker is still not read (IN-14, UAT test 4)
+- [Phase 46]: The 2026-11-30 environment and ruleset change is recorded as a departure from 'Who does what' at the maintainer's explicit instruction; the rule stays as written
 
 ### Pending Todos
 
@@ -3100,8 +3102,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-11-30T10:16:53.940Z
-Stopped at: Completed 46-16-PLAN.md
+Last session: 2026-11-30T10:21:03.367Z
+Stopped at: Completed 46-17-PLAN.md
 Resume file: None
 
 ## Operator Next Steps

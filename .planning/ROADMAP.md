@@ -287,7 +287,7 @@ Plans:
   4. `npm view grugops` shows `3.1.0-rc.0` under dist-tag `next`, published by hand by a named human early in the milestone; after that, releases publish only from CI through trusted publishing, staged until a named human approves, with no long-lived npm token (INST-07)
   5. PROJECT.md records the decision that amends the Out of Scope line (no global binary is documented or required; `npm i -g` is unsupported); the README documents the Claude Code plugin one-liner as a second, Claude-Code-only path with one plugin name everywhere; and README.md, docs/usage.md and docs/how-it-works.md name `install --migrate` and link the pre-v3 page in a form that resolves from the kit home (INST-08, INST-09, DOC-01)
 
-**Plans:** 16/17 plans executed (10 executed; 4 gap-closure plans from the 2026-11-29 UAT, G-46-1 and G-46-6; 3 gap-closure plans planned from the 2026-11-30 UAT, G-46-4)
+**Plans:** 17/17 plans executed (10 executed; 4 gap-closure plans from the 2026-11-29 UAT, G-46-1 and G-46-6; 3 gap-closure plans planned from the 2026-11-30 UAT, G-46-4)
 
 Plans:
 **Wave 1**
@@ -325,7 +325,7 @@ Plans:
 **Gap closure (UAT 2026-11-30, test 4; waves serialized: 46-16 rebuilds the tree with `tsc` after 46-15, and 46-17 records both plans' commits)**
 - [x] 46-15-PLAN.md — WR-05, WR-06 and IN-15 (G-46-4): the CI gate's strict rule (every `test (ubuntu-latest)` job on the tagged commit finished green), rate limits waited out as GitHub asks, a 90-minute wait in a 120-minute job, a next-step line naming red CI (next version, D-07) or a re-run (nothing staged), and release.yml and CONTRIBUTING.md saying the same, the tag ruleset included (test-first)
 - [x] 46-16-PLAN.md — IN-14 (G-46-4): uninstall's command for an install in a subfolder names no agent flag and works as printed; the full suite once for the round against its baseline (test-first)
-- [ ] 46-17-PLAN.md — G-46-4 records: the 2026-11-30 repository settings (policy 68834987, ruleset 28377435, applied by the agent at the maintainer's instruction) in the release record; WR-05, WR-06, IN-14 and IN-15 moved to fixed
+- [x] 46-17-PLAN.md — G-46-4 records: the 2026-11-30 repository settings (policy 68834987, ruleset 28377435, applied by the agent at the maintainer's instruction) in the release record; WR-05, WR-06, IN-14 and IN-15 moved to fixed
 
 **Notes**: Claim the npm name first (S-04, research D8 and D9): the first plan prepares a publishable manifest (today's `package.json` is the private `grugops-tooling`) so a named human can publish `3.1.0-rc.0`. `install.js` stays the single installer (D-07/D-08) behind a thin dispatcher that checks Node. S-03 amends the v1.1 Out of Scope line; the docs never show `-g` or `@latest`. The migrate docs ride here because both changes rewrite the README install claims. The plugin-name drift includes `CLAUDE.md` (`grug@grugops`) against `install/README.md` (`grugops@grugops`). Research flag: the first publish and staging, provenance through staging, the installer run from an ephemeral package source end to end, and the Windows proof; whether trusted publishing can publish a brand-new package's first version is `UNKNOWN - verify`. The existing windows-latest test leg stays out of scope; only the packed-tarball install job must be green. No agent approves a staged publish.
 
@@ -377,7 +377,7 @@ Plans:
 |-------|-----------|----------------|--------|-----------|
 | 44. Upstream source declaration and pin check | v3.1 | 14/14 | Complete    | 2026-11-25 |
 | 45. Traceability, build requests and architecture as input | v3.1 | 16/16 | Complete    | 2026-11-27 |
-| 46. One-command install and install --migrate docs | v3.1 | 16/17 | In Progress | - |
+| 46. One-command install and install --migrate docs | v3.1 | 17/17 | In Progress | - |
 | 47. Universal consultant | v3.1 | 0/TBD | Not started | - |
 | 47.1. Configurable fast flow to local main | v3.1 | 0/TBD | Not started | - |
 | 48. Feature docs and the 3.1.0 release | v3.1 | 0/TBD | Not started | - |
