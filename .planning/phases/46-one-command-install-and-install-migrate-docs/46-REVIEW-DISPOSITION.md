@@ -3,6 +3,22 @@ phase: 46
 review: 46-REVIEW.md
 titles: json
 findings:
+  - id: WR-07
+    severity: warning
+    disposition: open
+    title: "The gate never checks that the tag-push ci run exists, so \"the gate always waits for it\" holds only by timing"
+  - id: WR-08
+    severity: warning
+    disposition: open
+    title: "A `cancelled` (or `skipped`) ci job ends with the red-CI step, so a non-code event costs a version number"
+  - id: WR-09
+    severity: warning
+    disposition: open
+    title: "The re-run remedy says \"re-run the failed jobs\", which also re-runs a red `packed-install`, against D-07"
+  - id: IN-16
+    severity: info
+    disposition: open
+    title: "The re-run causes listed in release.yml and CONTRIBUTING leave out two cases the code sends to the re-run step"
   - id: WR-05
     severity: warning
     disposition: fixed
@@ -87,20 +103,24 @@ findings:
     severity: info
     disposition: open
     title: "`packed-install.test.ts` gives ten sequential npx steps a 170-second test timeout"
-open: 12
-total: 21
-recorded: 2026-11-29T22:26:11.117Z
+open: 16
+total: 25
+recorded: 2026-11-30T10:27:41.107Z
 ---
 
 # Phase 46: Code Review Disposition
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
-| WR-05 | warning | fixed | plan 46-15 (bb399b1a, 178f4d6b, 692dbc5b) |
-| WR-06 | warning | fixed | plan 46-15 (0154dac2, e628c885, 97102b09, 692dbc5b) |
-| IN-13 | info | skipped | 46-UAT.md test 4: maintainer accepted "skip IN-13" (2026-11-30); a note, not a refusal, was the maintainer's earlier choice |
-| IN-14 | info | fixed | plan 46-16 (00558b45, 8d0e70df) |
-| IN-15 | info | fixed | plan 46-15 (692dbc5b) |
+| WR-07 | warning | open | - |
+| WR-08 | warning | open | - |
+| WR-09 | warning | open | - |
+| IN-16 | info | open | - |
+| WR-05 | warning | fixed | plan 46-15 (bb399b1a, 178f4d6b, 692dbc5b) (not in the current review) |
+| WR-06 | warning | fixed | plan 46-15 (0154dac2, e628c885, 97102b09, 692dbc5b) (not in the current review) |
+| IN-13 | info | skipped | 46-UAT.md test 4: maintainer accepted "skip IN-13" (2026-11-30); a note, not a refusal, was the maintainer's earlier choice (not in the current review) |
+| IN-14 | info | fixed | plan 46-16 (00558b45, 8d0e70df) (not in the current review) |
+| IN-15 | info | fixed | plan 46-15 (692dbc5b) (not in the current review) |
 | WR-01 | warning | fixed | plan 46-11 (f9b914fe, e86ec035, 92a2b61e, 7a2b5202, bd20c196, 4faf6602) (not in the current review) |
 | WR-02 | warning | fixed | plan 46-12 (684d85e1, de5ee851, 53c9d296, 802c1bf2, 14eff3fd, dec49951) (not in the current review) |
 | WR-03 | warning | fixed | plan 46-13 (54cea3ee, 0d7309b8) (not in the current review) |
