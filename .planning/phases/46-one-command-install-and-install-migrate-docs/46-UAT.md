@@ -1,5 +1,5 @@
 ---
-status: partial
+status: diagnosed
 phase: 46-one-command-install-and-install-migrate-docs
 source: [46-VERIFICATION.md]
 started: 2026-11-29T22:29:10Z
@@ -72,11 +72,11 @@ blocked: 1
     - path: "CONTRIBUTING.md"
       issue: "WR-05: ~131-136 describes a strict rule the code does not apply; WR-06: ~150-152 gives a timeout or API refusal the same remedy (new version) as red CI, though nothing was staged"
     - path: "install/uninstall.ts"
-      issue: "IN-14: ~2695 builds the 'to remove that install' command from this run's agent flags, not the agents the subfolder install recorded"
+      issue: "IN-14: line 2696 builds the 'to remove that install' command from this run's agent flags, not the agents the subfolder install recorded"
   missing:
     - "WR-05 strict rule: pass only when every counted job has completed and none failed; wait otherwise; update the unit test, the script header and CONTRIBUTING.md to match"
     - "WR-06: treat 429, and 403 with x-ratelimit-remaining: 0 or retry-after, as transient (fetchJson returns those headers); raise the job timeout-minutes and the default wait together, wait below the job timeout (or count from the ci run's run_started_at); CONTRIBUTING.md separates red CI (next version) from timeout or API refusal (re-run failed jobs on the same release run)"
     - "IN-14: build the uninstall command with no agent flag, as install's warning does (install.ts ~747)"
     - "IN-15: both release.yml comment blocks add that a tag ruleset limits who may create v* tags (CONTRIBUTING.md step 2)"
     - "CONTRIBUTING.md release record: steps 1 and 2 of 'Protecting the publish job' were applied 2026-11-30 (policy 68834987, ruleset 28377435) by the agent at the maintainer's instruction"
-  debug_session: ""
+  debug_session: "none: diagnosis taken from 46-REVIEW.md and re-checked against the code on 2026-11-30 (ciGateVerdict 115-131, getList 163-164, DEFAULT_TIMEOUT_MINUTES 69 with job timeout-minutes 60, uninstall.ts 2696)"
