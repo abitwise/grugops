@@ -5,19 +5,19 @@ titles: json
 findings:
   - id: WR-07
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "The gate never checks that the tag-push ci run exists, so \"the gate always waits for it\" holds only by timing"
   - id: WR-08
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "A `cancelled` (or `skipped`) ci job ends with the red-CI step, so a non-code event costs a version number"
   - id: WR-09
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "The re-run remedy says \"re-run the failed jobs\", which also re-runs a red `packed-install`, against D-07"
   - id: IN-16
     severity: info
-    disposition: open
+    disposition: fixed
     title: "The re-run causes listed in release.yml and CONTRIBUTING leave out two cases the code sends to the re-run step"
   - id: WR-05
     severity: warning
@@ -103,7 +103,7 @@ findings:
     severity: info
     disposition: open
     title: "`packed-install.test.ts` gives ten sequential npx steps a 170-second test timeout"
-open: 16
+open: 12
 total: 25
 recorded: 2026-11-30T10:27:41.107Z
 ---
@@ -112,10 +112,10 @@ recorded: 2026-11-30T10:27:41.107Z
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
-| WR-07 | warning | open | - |
-| WR-08 | warning | open | - |
-| WR-09 | warning | open | - |
-| IN-16 | info | open | - |
+| WR-07 | warning | fixed | plan 46-18 (6adb02dc, 2e9ad2e2, 6e0947a0, 65016451) |
+| WR-08 | warning | fixed | plan 46-18 (54fd8dde, 636672de, 6e0947a0, 65016451) |
+| WR-09 | warning | fixed | plan 46-18 (54fd8dde, 636672de, 6e0947a0, 65016451) |
+| IN-16 | info | fixed | plan 46-18 (636672de, 6e0947a0, 65016451) |
 | WR-05 | warning | fixed | plan 46-15 (bb399b1a, 178f4d6b, 692dbc5b) (not in the current review) |
 | WR-06 | warning | fixed | plan 46-15 (0154dac2, e628c885, 97102b09, 692dbc5b) (not in the current review) |
 | IN-13 | info | skipped | 46-UAT.md test 4: maintainer accepted "skip IN-13" (2026-11-30); a note, not a refusal, was the maintainer's earlier choice (not in the current review) |
