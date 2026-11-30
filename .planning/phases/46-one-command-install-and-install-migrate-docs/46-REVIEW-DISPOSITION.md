@@ -3,6 +3,18 @@ phase: 46
 review: 46-REVIEW.md
 titles: json
 findings:
+  - id: IN-29
+    severity: info
+    disposition: open
+    title: "Plan 46-21 adds a second copy of `flatOf`, which IN-25 had cut down to one"
+  - id: IN-30
+    severity: info
+    disposition: open
+    title: "The \"fails every run today\" claim that IN-28 removed from CONTRIBUTING.md is still in the gate header and in release.yml"
+  - id: IN-31
+    severity: info
+    disposition: open
+    title: "The step-2 \"what each line means\" test pins only two of the four meanings"
   - id: WR-13
     severity: warning
     disposition: fixed
@@ -167,19 +179,22 @@ findings:
     severity: info
     disposition: open
     title: "`packed-install.test.ts` gives ten sequential npx steps a 170-second test timeout"
-open: 12
-total: 41
-recorded: 2026-11-30T19:45:49.220Z
+open: 15
+total: 44
+recorded: 2026-11-30T21:51:16.897Z
 ---
 
 # Phase 46: Code Review Disposition
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
-| WR-13 | warning | fixed | plan 46-21 (20f41255, 237dc73a) |
-| IN-26 | info | fixed | plan 46-21 (0237fdc4, 46368d18) |
-| IN-27 | info | fixed | plan 46-21 (46213a11, 541327da) |
-| IN-28 | info | fixed | plan 46-21 (20f41255, 237dc73a) |
+| IN-29 | info | open | - |
+| IN-30 | info | open | - |
+| IN-31 | info | open | - |
+| WR-13 | warning | fixed | plan 46-21 (20f41255, 237dc73a) (not in the current review) |
+| IN-26 | info | fixed | plan 46-21 (0237fdc4, 46368d18) (not in the current review) |
+| IN-27 | info | fixed | plan 46-21 (46213a11, 541327da) (not in the current review) |
+| IN-28 | info | fixed | plan 46-21 (20f41255, 237dc73a) (not in the current review) |
 | WR-11 | warning | fixed | plan 46-20 (bac5cc4d, 085f0cf4) (not in the current review) |
 | WR-12 | warning | fixed | plan 46-20 (6f76dc90, 6f223b17) (not in the current review) |
 | IN-22 | info | fixed | plan 46-20 (3b9cfa10); rule kept, comment reason corrected, the maintainer's UAT test 11 choice (not in the current review) |
