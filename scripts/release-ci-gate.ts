@@ -6,9 +6,12 @@
 //              has completed and concluded `success`, at least one such job exists, every listed
 //              ci push run on GITHUB_SHA has that job, and one of those runs is from the push of
 //              GITHUB_REF_NAME (the tag).
-//     exit 1 — such a job concluded otherwise (`failure`, `timed_out` or no conclusion, which is red
-//              CI; or `cancelled`, `skipped`, `stale` or `action_required`, which is not), a listed ci
-//              push run on GITHUB_SHA completed without that job, the wait ran out, the environment is not valid, the
+//     exit 1 — such a job concluded otherwise, or a listed ci push run on GITHUB_SHA completed
+//              without that job. Red CI is such a job that concluded `failure` or `timed_out` or has
+//              no conclusion, or such a run that completed `failure` or `startup_failure` or with no
+//              conclusion; the gate fails too on a conclusion which is not red CI (`cancelled`,
+//              `stale`, `action_required`, `skipped` or any other conclusion that is not red CI).
+//              It also fails when the wait ran out, the environment is not valid, the
 //              GitHub API refused a request or answered in a shape this script does not read, or a
 //              GitHub rate limit asked for a wait that would end after the deadline. The last log
 //              line is always one of the two next steps (NEXT STEP below).
@@ -47,7 +50,12 @@
 // the pushed tip. Both count. The gate checks for the tag-push run rather than relying on timing
 // (review WR-07): it waits until a listed ci push run on GITHUB_SHA has a head_branch equal to
 // GITHUB_REF_NAME, which is the tag name for a tag push. Run 46276278011 has head_branch
-// v3.1.0-rc.1 and run 46271687399 has main (read 2026-11-30). GitHub does not promise when a run is
+// v3.1.0-rc.1 and run 46271687399 has main (read 2026-11-30). head_branch is the short ref name for
+// a branch push and a tag push alike, and the runs list has no field that tells them apart, so a ci
+// run from a branch with the same name as the tag, pushed at the tagged commit, also satisfies this
+// check (review IN-19). The `v*` tag ruleset limits tags, not branches. Such a run tests the same
+// commit with the same ci.yml, and the strict rule still needs every counted job green; the
+// maintainer chose this note and no code change (UAT test 9). GitHub does not promise when a run is
 // created after a push, so the deadline below is only the backstop for a tag-push run that never
 // appears. Under the strict rule (WHAT COUNTS) the gate also waits for that run's ubuntu job to
 // finish, even when the main-push run is already green. The ubuntu test job took
@@ -104,12 +112,16 @@
 // because the two cases need different remedies. Red CI is exactly a counted job that concluded
 // `failure` or `timed_out`, or completed with no conclusion (review WR-08), or a listed ci push run
 // that completed `failure` or `startup_failure` or with no conclusion without that job (review
-// WR-10): the code is wrong, the
-// fix ships as the next version, and nothing is re-tagged (D-07). The re-run step covers a counted
-// job that ended any other way (a human or GitHub cancelled it, for example, or it was skipped,
-// stale or waiting for approval), and the gate's own cases: a timeout, an API refusal, a rate
-// limit past the deadline, an invalid environment, or a response it could not read (IN-16). None
-// of those says anything about the code, and nothing was staged. A re-run never stages red code,
+// WR-10): the code is wrong, the fix ships as the next version, and nothing is re-tagged (D-07).
+// The re-run step covers a ci job or run that concluded `cancelled`, `stale`, `action_required`,
+// `skipped` or any other conclusion that is not red CI, and the gate's own cases: a timeout, an
+// API refusal, a rate limit past the deadline, an invalid environment, or a response it could not
+// read (IN-16). Each of those conclusions is not red CI by the gate's rule (review IN-18), and
+// nothing was staged. The first step depends on the conclusion. For `cancelled` or `stale`,
+// re-run that ci run first, because the gate reads each run's latest attempt. For
+// `action_required`, approve that ci run first. For `skipped`, a re-run will not change it, so the
+// fix ships as the next version. For any other conclusion, no re-run is known to change it, so the
+// fix ships as the next version. A re-run never stages red code,
 // because the re-run gate still passes only when every counted job concluded `success`. The
 // maintainer re-runs this ci-passed job alone, with `gh run rerun --job <id>`, and only when it is
 // the only failed job of the release run (the maintainer's UAT decisions on review WR-06 and
@@ -148,7 +160,7 @@ export const RED_CI_NEXT_STEP =
 
 /** The last log line of every other failure: nothing was staged and CI is not known to be red. */
 export const RERUN_NEXT_STEP =
-  "next step: nothing was staged and CI is not known to be red; if the FAIL line names a ci run that was cancelled, skipped, stale or waiting for approval, re-run that ci run first; then the maintainer may re-run this ci-passed job alone, only when it is the only failed job of this release run, else the fix ships as the next version (CONTRIBUTING.md, Each release, step 5).";
+  "next step: nothing was staged and CI is not known to be red; if the FAIL line names a ci run or job that was cancelled or stale, re-run that ci run first, and if it names action_required, approve that ci run first; if it names a skipped job, a re-run will not change it, and no re-run is known to change any other conclusion, so for those the fix ships as the next version; otherwise the maintainer may re-run this ci-passed job alone, only when it is the only failed job of this release run, else the fix ships as the next version (CONTRIBUTING.md, Each release, step 5).";
 
 /** The most items one list request returns; a longer list is refused (see WHAT COUNTS). */
 const PER_PAGE = 100;
@@ -260,7 +272,7 @@ export function ciGateVerdict(
     if (red) return { verdict: "fail", reason: `${REQUIRED_CI_JOB} on ${sha}: ${named}`, remedy: "red" };
     return {
       verdict: "fail",
-      reason: `${REQUIRED_CI_JOB} on ${sha}: ${named}; that conclusion says nothing about the code`,
+      reason: `${REQUIRED_CI_JOB} on ${sha}: ${named}; not red CI by the gate's rule`,
       remedy: "rerun",
     };
   }
