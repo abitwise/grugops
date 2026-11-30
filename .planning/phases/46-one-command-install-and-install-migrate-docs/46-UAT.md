@@ -1,9 +1,9 @@
 ---
-status: diagnosed
+status: partial
 phase: 46-one-command-install-and-install-migrate-docs
 source: [46-VERIFICATION.md]
 started: 2026-11-29T22:29:10Z
-updated: 2026-11-30T08:32:26.734Z
+updated: 2026-11-30T10:39:21.625Z
 ---
 
 ## Current Test
@@ -35,6 +35,7 @@ result: issue
 reported: "4: as suggested."
 severity: major
 note: "Agent's suggestion the maintainer accepted: fix WR-05 (strict pass rule), fix WR-06 (429 and rate-limit 403 are retryable, longer wait, CONTRIBUTING separates red CI from timeout or API refusal), skip IN-13 (the maintainer's earlier choice: a note, not a refusal), fix IN-14 (agent-free uninstall command), fix IN-15 (release.yml comments name the tag ruleset). IN-13 is recorded as skipped in 46-REVIEW-DISPOSITION.md."
+retest: "2026-11-30: G-46-4 resolved by 46-15/46-16/46-17; 46-REVIEW-DISPOSITION.md marks WR-05, WR-06, IN-14, IN-15 fixed and IN-13 skipped; targeted tests 409/409 pass."
 
 ### 5. (Optional) Look at the rendered provenance badge on https://www.npmjs.com/package/grugops/v/3.1.0-rc.1
 expected: A provenance badge linking to release run 46276277925
@@ -42,20 +43,35 @@ result: pass
 source: agent-checked
 note: "2026-11-29 agent read the registry data the badge renders from: `npm view grugops@3.1.0-rc.1 dist.attestations` gives predicateType https://slsa.dev/provenance/v1; the decoded SLSA statement from https://registry.npmjs.org/-/npm/v1/attestations/grugops@3.1.0-rc.1 names invocationId https://github.com/abitwise/grugops/actions/runs/46276277925/attempts/1, ref refs/tags/v3.1.0-rc.1, workflow .github/workflows/release.yml. The rendered page itself was not looked at (optional item)."
 
+### 6. Triage the new review findings WR-07, WR-08, WR-09 and IN-16 in 46-REVIEW.md
+expected: Each marked fixed, deferred or skipped by a human, or turned into a follow-up plan, before the next release tag (all four are open in 46-REVIEW-DISPOSITION.md)
+result: issue
+reported: "pass, fix all findings"
+severity: major
+note: "The maintainer triaged all four as fix (the agent's suggestion: WR-07, WR-08, WR-09, IN-16 fixed in one gap-closure plan before the next release tag). Recorded as an issue so the fixes get a plan, as test 4 was."
+source: 46-VERIFICATION.md re-verification 2026-11-30 human_verification item 3
+
+### 7. First live run of the release CI gate on the next real release tag
+expected: ci-passed concludes success only after every ci push run's test (ubuntu-latest) job on the tagged commit concluded success; publish does not start before; note whether the tag-push ci run is already listed at the first poll
+result: blocked
+blocked_by: release-build
+reason: "Needs the next real release tag; 46-VERIFICATION.md behavior_unverified_items (the gate has only run with injected fetch, sleep and clock)."
+source: 46-VERIFICATION.md re-verification 2026-11-30 behavior_unverified_items
+
 ## Summary
 
-total: 5
+total: 7
 passed: 2
-issues: 1
+issues: 2
 pending: 0
 skipped: 1
-blocked: 1
+blocked: 2
 
 ## Gaps
 
 - gap_id: G-46-4
   truth: "The CI gate's pass rule, its handling of GitHub rate limits and a slow CI run, and the docs (CONTRIBUTING.md, scripts/release-ci-gate.ts header) say the same thing; review findings WR-05, WR-06, IN-14 and IN-15 are fixed"
-  status: failed
+  status: resolved
   reason: "User reported: 4: as suggested. (fix WR-05, WR-06, IN-14, IN-15; skip IN-13)"
   severity: major
   test: 4
@@ -80,3 +96,36 @@ blocked: 1
     - "IN-15: both release.yml comment blocks add that a tag ruleset limits who may create v* tags (CONTRIBUTING.md step 2)"
     - "CONTRIBUTING.md release record: steps 1 and 2 of 'Protecting the publish job' were applied 2026-11-30 (policy 68834987, ruleset 28377435) by the agent at the maintainer's instruction"
   debug_session: "none: diagnosis taken from 46-REVIEW.md and re-checked against the code on 2026-11-30 (ciGateVerdict 115-131, getList 163-164, DEFAULT_TIMEOUT_MINUTES 69 with job timeout-minutes 60, uninstall.ts 2696)"
+  resolved_by: 46-17-PLAN.md
+  resolved_at: 2026-11-30
+  resolution_note: "Closed by plans 46-15, 46-16 and 46-17 (all carry gap_ids [G-46-4] and have SUMMARYs); 46-17 is the last of the three. Re-verification 2026-11-30T10:40Z lists G-46-4 under gaps_closed. Agent re-ran the targeted tests 2026-11-30 10:36: release-ci-gate, release-workflow, target-rules, message-references, agents-record, 5 files, 409 passed."
+
+- gap_id: G-46-6
+  truth: "The release CI gate waits for the tag-push ci run and for every listed run's test (ubuntu-latest) job; only failure, timed_out or no conclusion counts as red CI; the re-run remedy applies only when ci-passed is the run's only failed job; CONTRIBUTING.md, release.yml and the script header list the same re-run causes (review findings WR-07, WR-08, WR-09, IN-16 fixed)"
+  status: failed
+  reason: "User reported: pass, fix all findings (WR-07, WR-08, WR-09, IN-16)"
+  severity: major
+  test: 6
+  root_cause: "Diagnosed by the incremental phase code review (46-REVIEW.md, 2026-11-30T10:26Z); per-finding causes in artifacts"
+  artifacts:
+    - path: "scripts/release-ci-gate.ts"
+      issue: "WR-07: ciGateVerdict(sha, observations) (~177) judges only jobs already listed; it has no tag and no run list, so a green main-push run alone passes before the tag-push run is listed, and a listed run with no test (ubuntu-latest) job adds nothing (seen() ~310 only logs it); runCiGate reads GITHUB_SHA (~328) but not GITHUB_REF_NAME; pollOnce drops run.head_branch"
+    - path: "scripts/release-ci-gate.ts"
+      issue: "WR-08: ~179 counts every completed non-success conclusion as bad, and ~381 always logs RED_CI_NEXT_STEP, so cancelled/skipped/stale/action_required burn a version number"
+    - path: "scripts/release-ci-gate.ts"
+      issue: "WR-09: RERUN_NEXT_STEP (~124) says the maintainer may re-run the failed jobs, which also re-runs a red packed-install (D-07)"
+    - path: "scripts/release-ci-gate.test.ts"
+      issue: "WR-07: no test for a lone green main-push run or a listed run with no jobs; WR-08: the parameterised conclusion test (~133) does not check the remedy"
+    - path: "scripts/release-workflow.test.ts"
+      issue: "WR-09: ~480-481 checks CONTRIBUTING.md quotes RED_CI_NEXT_STEP and RERUN_NEXT_STEP word for word, so the line and the doc change together"
+    - path: "CONTRIBUTING.md"
+      issue: "WR-07: step 2 (~136-137) says the gate always waits for the tag-push run; WR-08: ~165-166 describes red CI only as a failed job, no 'do not cancel' line; WR-09: re-run bullet ~167-175 and ~194-196 use 'Re-run failed jobs' / gh run rerun --failed; IN-16: ~167-168 lists three re-run causes, not five"
+    - path: ".github/workflows/release.yml"
+      issue: "WR-07: comments ~26-27, ~114-115 say the gate always waits; WR-09/IN-16: ~43-47 re-run comment lacks the ci-passed-only condition and lists three causes"
+  missing:
+    - "WR-07: runCiGate validates GITHUB_REF_NAME as non-empty; pollOnce records head_branch and the run ids seen; ciGateVerdict waits while a listed push run on the sha has no counted job, and while no run with head_branch == tag is listed; keep the 90-minute deadline as backstop; tests (a) lone green main-push run with the tag set gives wait, (b) green run next to a listed run with no jobs gives wait; header and docs say the gate waits for the tag-push run by check, not by timing"
+    - "WR-08: ciGateVerdict returns a remedy: failure, timed_out and a completed job with no conclusion are red; cancelled, skipped, stale and action_required are fail with the re-run remedy; runCiGate picks the line from the remedy; parameterised test checks the remedy per conclusion; CONTRIBUTING step 2 adds 'Do not cancel a ci run on the tagged commit; a cancelled run fails the gate'"
+    - "WR-09: RERUN_NEXT_STEP and the CONTRIBUTING re-run bullet allow a re-run only when ci-passed is the run's only failed job, otherwise follow 'Never re-tag, never reuse a version'; name gh run rerun --job <ci-passed job id>; release.yml ~43-47 says the same; release-workflow.test.ts still passes on the word-for-word quote"
+    - "IN-16: CONTRIBUTING.md and release.yml use the header's five causes: a timeout, an API refusal, a rate limit past the deadline, an invalid environment, or a response it could not read"
+    - "46-REVIEW-DISPOSITION.md marks WR-07, WR-08, WR-09, IN-16 fixed with the plan and commits; release-ci-gate.js rebuilt and fresh"
+  debug_session: "none: diagnosis taken from 46-REVIEW.md and re-checked against the code on 2026-11-30 (ciGateVerdict signature ~177, bad filter ~179, RED_CI_NEXT_STEP log ~381, RERUN_NEXT_STEP ~124, CONTRIBUTING ~162-175, release.yml ~44-45, release-workflow.test.ts ~480-481)"
