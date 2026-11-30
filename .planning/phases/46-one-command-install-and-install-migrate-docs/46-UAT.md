@@ -3,7 +3,7 @@ status: partial
 phase: 46-one-command-install-and-install-migrate-docs
 source: [46-VERIFICATION.md]
 started: 2026-11-29T22:29:10Z
-updated: 2026-11-30T18:25:19.412Z
+updated: 2026-11-30T20:29:21.627Z
 ---
 
 ## Current Test
@@ -90,12 +90,29 @@ reported: "11: as suggested"
 severity: major
 source: 46-VERIFICATION.md re-verification 2026-11-30T16:50Z human_verification item 4
 note: "Agent's suggestion the maintainer accepted: fix all six in one gap-closure plan before the next release tag (WR-11 first; WR-12; IN-22 keep the rule, correct the comment's reason; IN-23, IN-24, IN-25 as the review describes). Nothing skipped, so no named acceptance is needed. Recorded as an issue so the fixes get a plan, as tests 4, 6 and 9 were."
+retest: "2026-11-30 20:13Z: G-46-11 resolved by 46-20 (gap_ids [G-46-11], SUMMARY present, 8 commits claimed and 8 measured in 8a595ad2..fbeb0323); re-verification 20:15Z lists G-46-11 under gaps_closed; agent re-ran release-ci-gate and release-workflow tests, 210 passed; freshness: 103 .js files fresh."
+
+### 12. Run the CONTRIBUTING.md step-2 check before tagging and read step 2 as rewritten by plan 46-20
+expected: The loop prints one line per ci push run with its test (ubuntu-latest) job state; the step-2 text reads correctly
+result: issue
+reported: "12: issue"
+severity: major
+source: 46-VERIFICATION.md re-verification 2026-11-30T20:15Z human_verification item 3 (plan 46-20 coverage item D3)
+note: "Agent ran the command read-only on the rc.1 commit a9de9a47 on 2026-11-30 20:13Z: 'run 46276278011 (v3.1.0-rc.1): test (ubuntu-latest) completed/success' and 'run 46271687399 (main): test (ubuntu-latest) completed/success'. Agent read CONTRIBUTING.md 136-167: the text says both 'Every run must show completed/success' and 'A run still queued or in progress is fine', and 'missing' covers both a run not started yet (gate waits) and a run that completed without the job (gate fails at once), which the text tells the maintainer to re-run (review WR-13, test 13). IN-28: 'failure for every run today' will go stale."
+
+### 13. Triage the new review findings WR-13 and IN-26 to IN-28 in 46-REVIEW.md
+expected: Each marked fixed, deferred or skipped by a human before the next release tag (all four are open in 46-REVIEW-DISPOSITION.md)
+result: issue
+reported: "13: as suggested"
+severity: major
+source: 46-VERIFICATION.md re-verification 2026-11-30T20:15Z human_verification item 4
+note: "Agent's suggestion the maintainer accepted: fix all four in one gap-closure plan before the next release tag (WR-13 first; IN-26, IN-27, IN-28 as the review describes). Nothing skipped, so no named acceptance is needed. Recorded as an issue so the fixes get a plan, as tests 4, 6, 9 and 11 were. Test 12's wording issue is WR-13 and IN-28, closed by the same plan."
 
 ## Summary
 
-total: 11
+total: 13
 passed: 4
-issues: 4
+issues: 6
 pending: 0
 skipped: 1
 blocked: 2
@@ -204,7 +221,7 @@ blocked: 2
 
 - gap_id: G-46-11
   truth: "The release CI gate cannot drift from ci.yml's job name unnoticed, and a missing job is named as such; the check before tagging in CONTRIBUTING.md shows each run's test (ubuntu-latest) job result; the gate header gives the true reasons for its run-level rules; release.yml states that a cancelled ci job is not red CI and a test asserts that phrase; review findings WR-11, WR-12, IN-22, IN-23, IN-24 and IN-25 are fixed"
-  status: failed
+  status: resolved
   reason: "User reported: 11: as suggested (fix WR-11, WR-12, IN-22 to IN-25; IN-22 keeps the rule and corrects the comment)"
   severity: major
   test: 11
@@ -233,3 +250,46 @@ blocked: 2
     - "IN-25: CONTRIBUTING, GATE and joined moved to module scope in release-workflow.test.ts"
     - "46-REVIEW-DISPOSITION.md marks WR-11, WR-12, IN-22 to IN-25 fixed with the plan and commits; release-ci-gate.js rebuilt and fresh; release-ci-gate and release-workflow tests pass"
   debug_session: "none: diagnosis taken from 46-REVIEW.md (2026-11-30T16:35Z) and 46-VERIFICATION.md (16:50Z), re-checked against the code 18:10Z (REQUIRED_CI_JOB 143, finishedWithoutJob 262-271, header 100-102, RERUN_NEXT_STEP 163, release.yml 139, release-workflow.test.ts 461/486/535 and 530)"
+  resolved_by: 46-20-PLAN.md
+  resolved_at: 2026-11-30
+  resolution_note: "Closed by plan 46-20 (gap_ids [G-46-11], SUMMARY present, 8 commits claimed and 8 measured in 8a595ad2..fbeb0323). Re-verification 2026-11-30T20:15Z lists G-46-11 under gaps_closed; the incremental review 19:50Z found WR-11, IN-22 to IN-25 fixed, WR-12 fixed with a defect, and raised WR-13 and IN-26 to IN-28 (UAT test 13)."
+
+- gap_id: G-46-12
+  truth: "CONTRIBUTING.md step 2's check before tagging tells apart a ci push run that has not finished (the gate waits) from one that completed without the test (ubuntu-latest) job (the gate fails at once); the text around it does not contradict itself and does not rest on a claim that holds only today"
+  status: failed
+  reason: "User reported: 12: issue"
+  severity: major
+  test: 12
+  root_cause: "Diagnosed by the incremental phase code review (46-REVIEW.md, 2026-11-30T19:50Z, WR-13 and IN-28) and confirmed by the agent's read of CONTRIBUTING.md 136-167 on 2026-11-30 20:13Z"
+  artifacts:
+    - path: "CONTRIBUTING.md"
+      issue: "WR-13: the step-2 loop (~157) asks gh run view only for databaseId,headBranch,jobs and prints 'missing' both for a run not started yet and for a run completed without the job; ~162-164 say 'Every run must show completed/success' and 'A run still queued or in progress is fine', and tell the maintainer to re-run any 'missing' run (gh run rerun refuses an in-progress run)"
+    - path: "CONTRIBUTING.md"
+      issue: "IN-28: ~151-153 say every run concludes failure 'today because of the windows leg'"
+  missing:
+    - "See G-46-13 (one plan closes both)"
+  debug_session: "none: diagnosis taken from 46-REVIEW.md (2026-11-30T19:50Z)"
+
+- gap_id: G-46-13
+  truth: "Review findings WR-13, IN-26, IN-27 and IN-28 are fixed: the pre-tag check prints each run's own status/conclusion beside the ubuntu job's and the text says what each combination means; the gate's ci.yml hint appears only for a run that listed other jobs; the agreement test fails on a matrix exclude or include; CONTRIBUTING gives the lasting reason the run conclusion is not enough"
+  status: failed
+  reason: "User reported: 13: as suggested (fix WR-13, IN-26, IN-27, IN-28)"
+  severity: major
+  test: 13
+  root_cause: "Diagnosed by the incremental phase code review (46-REVIEW.md, 2026-11-30T19:50Z); re-checked against the code 2026-11-30 20:20Z; per-finding causes in artifacts"
+  artifacts:
+    - path: "CONTRIBUTING.md"
+      issue: "WR-13: step-2 loop (~157) prints only the ubuntu job state; text ~162-167 contradicts itself for an unfinished run and sends a queued run to re-run; IN-28: ~151-153 'failure for every run today'"
+    - path: "scripts/release-ci-gate.ts"
+      issue: "IN-26: finishedWithoutJob items (285-288) always append '(check that ci.yml still names it)', though pollOnce (445-458) records every job of every run, so the verdict can tell a run that listed other jobs from one that listed none"
+    - path: "scripts/release-ci-gate.test.ts"
+      issue: "IN-26: V1 to V3 and V4 expect the hint on jobless runs that listed no jobs; V10, V11, L6 cover the renamed-job case"
+    - path: "scripts/release-workflow.test.ts"
+      issue: "IN-27: ubuntuTestJobName (88-99) reads the os list but not a matrix exclude or include, so a matrix that drops the ubuntu leg still yields 'test (ubuntu-latest)'; WR-13: no assertion that the step-2 command asks for the run's status and conclusion"
+  missing:
+    - "WR-13: the step-2 command asks gh run view for databaseId,headBranch,status,conclusion,jobs and prints the run's status/conclusion beside the ubuntu job's state (review's jq); reword: each run must end with completed/success for its ubuntu job; a run not yet completed is fine, the gate waits, check again before tagging if you can; re-run a completed run whose ubuntu job did not succeed or shows missing; a release-workflow.test.ts assertion that the command asks for the run's status and conclusion and that the job name in it equals REQUIRED_CI_JOB; run the command read-only on the rc.1 commit and record its output"
+    - "IN-26: add the ci.yml hint only when the run listed at least one job (observations.some(o => o.runId === r.id)); V1 to V3 and V4 expect no hint; V10, V11, L6 still expect it"
+    - "IN-27: ubuntuTestJobName returns null when the test job's block has an exclude: or include: line; a planted-input case next to the other ciShape cases"
+    - "IN-28: CONTRIBUTING gives the lasting reason: a run's own conclusion includes the test (windows-latest) leg, which the gate ignores, so it does not show whether the ubuntu job passed"
+    - "46-REVIEW-DISPOSITION.md marks WR-13, IN-26, IN-27, IN-28 fixed with the plan and commits; release-ci-gate.js rebuilt and fresh; release-ci-gate and release-workflow tests pass"
+  debug_session: "none: diagnosis taken from 46-REVIEW.md (2026-11-30T19:50Z) and re-checked against the code 20:20Z (release-ci-gate.ts 278-295 and 445-458, release-workflow.test.ts 88-99, ci.yml 28-34, CONTRIBUTING.md 136-167)"
