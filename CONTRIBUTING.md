@@ -159,7 +159,7 @@ deployment", "Creating rulesets for a repository" and "Available rules for rules
 
    ```text
    next step: CI is red on the tagged commit and nothing was staged; fix the code and ship the fix as the next version (CONTRIBUTING.md, Never re-tag, never reuse a version).
-   next step: nothing was staged and CI is not known to be red; the maintainer may re-run the failed jobs of this release run (CONTRIBUTING.md, Each release, step 5).
+   next step: nothing was staged and CI is not known to be red; if the FAIL line names a ci run that was cancelled, skipped, stale or waiting for approval, re-run that ci run first; then the maintainer may re-run this ci-passed job alone, only when it is the only failed job of this release run, else the fix ships as the next version (CONTRIBUTING.md, Each release, step 5).
    ```
 
    - **Red CI** (the first line): a `test (ubuntu-latest)` job on the tagged commit failed. Fix

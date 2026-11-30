@@ -6,7 +6,8 @@
 //              has completed and concluded `success`, at least one such job exists, every listed
 //              ci push run on GITHUB_SHA has that job, and one of those runs is from the push of
 //              GITHUB_REF_NAME (the tag).
-//     exit 1 — such a job concluded otherwise, the wait ran out, the environment is not valid, the
+//     exit 1 — such a job concluded otherwise (`failure`, `timed_out` or no conclusion, which is red
+//              CI; or `cancelled`, `skipped`, `stale` or `action_required`, which is not), the wait ran out, the environment is not valid, the
 //              GitHub API refused a request or answered in a shape this script does not read, or a
 //              GitHub rate limit asked for a wait that would end after the deadline. The last log
 //              line is always one of the two next steps (NEXT STEP below).
@@ -92,12 +93,19 @@
 // because the part not read could hold the failure.
 //
 // NEXT STEP. Every failing run ends with one of two lines, RED_CI_NEXT_STEP or RERUN_NEXT_STEP,
-// because the two cases need different remedies. Red CI on the tagged commit means the code is
-// wrong: the fix ships as the next version, and nothing is re-tagged (D-07). A timeout, an API
-// refusal, a rate limit past the deadline, an invalid environment or a response the gate could not
-// read says nothing about the code, and nothing was staged, so the maintainer may re-run the failed
-// jobs of the same release run (the maintainer's UAT decision on review WR-06). A re-run uses the
-// same GITHUB_SHA and GITHUB_REF, so it neither reuses a version on npm nor re-tags anything.
+// because the two cases need different remedies. Red CI is exactly a counted job that concluded
+// `failure` or `timed_out`, or completed with no conclusion (review WR-08): the code is wrong, the
+// fix ships as the next version, and nothing is re-tagged (D-07). The re-run step covers a counted
+// job that ended any other way (a human or GitHub cancelled it, for example, or it was skipped,
+// stale or waiting for approval), and the gate's own cases: a timeout, an API refusal, a rate
+// limit past the deadline, an invalid environment, or a response it could not read (IN-16). None
+// of those says anything about the code, and nothing was staged. A re-run never stages red code,
+// because the re-run gate still passes only when every counted job concluded `success`. The
+// maintainer re-runs this ci-passed job alone, with `gh run rerun --job <id>`, and only when it is
+// the only failed job of the release run (the maintainer's UAT decisions on review WR-06 and
+// WR-09). A whole-run re-run of failed jobs would also re-run a red packed-install, which D-07
+// sends to the next version. A re-run uses the same GITHUB_SHA and GITHUB_REF, so it neither
+// reuses a version on npm nor re-tags anything.
 //
 // THE TOKEN. It is read from GH_TOKEN and handed to fetchJson as its own argument, which sends it
 // only in the Authorization header. It never enters a URL or a logged line; a unit test asserts
@@ -130,7 +138,7 @@ export const RED_CI_NEXT_STEP =
 
 /** The last log line of every other failure: nothing was staged and CI is not known to be red. */
 export const RERUN_NEXT_STEP =
-  "next step: nothing was staged and CI is not known to be red; the maintainer may re-run the failed jobs of this release run (CONTRIBUTING.md, Each release, step 5).";
+  "next step: nothing was staged and CI is not known to be red; if the FAIL line names a ci run that was cancelled, skipped, stale or waiting for approval, re-run that ci run first; then the maintainer may re-run this ci-passed job alone, only when it is the only failed job of this release run, else the fix ships as the next version (CONTRIBUTING.md, Each release, step 5).";
 
 /** The most items one list request returns; a longer list is refused (see WHAT COUNTS). */
 const PER_PAGE = 100;
@@ -158,10 +166,14 @@ export interface CiJobObservation {
 
 export type CiGateVerdictKind = "pass" | "wait" | "fail";
 
-export interface CiGateVerdict {
-  verdict: CiGateVerdictKind;
-  reason: string;
-}
+/** Which next step a fail verdict ends with: red CI (the next version) or the re-run of ci-passed. */
+export type CiGateRemedy = "red" | "rerun";
+
+/** A pass or wait carries a reason; a fail also carries its remedy (review WR-08). */
+export type CiGateVerdict = { verdict: "pass" | "wait"; reason: string } | { verdict: "fail"; reason: string; remedy: CiGateRemedy };
+
+/** The conclusions that are red CI; a completed job with no conclusion is red too. Any other non-success conclusion is not. */
+const RED_CONCLUSIONS: ReadonlySet<string> = new Set(["failure", "timed_out"]);
 
 /** The three response headers that tell a rate limit from a refusal, or null when absent. */
 export interface RateLimitHeaders {
@@ -188,7 +200,8 @@ const describeState = (o: CiJobObservation): string =>
  * strict rule (review WR-05, chosen by the maintainer at UAT test 4) and the tag-push check (review
  * WR-07, chosen at UAT test 6). Counted: headSha equals sha, event is `push`, job is REQUIRED_CI_JOB.
  * The checks run in this order:
- *   1. any counted job completed with a conclusion other than `success` → fail;
+ *   1. any counted job completed with a conclusion other than `success` → fail, with remedy red when
+ *      any such job concluded `failure` or `timed_out` or has no conclusion, else remedy rerun;
  *   2. any listed push run on sha with no counted job → wait, naming those runs;
  *   3. no listed push run on sha has headBranch equal to tag → wait, naming the tag;
  *   4. any counted job not yet completed → wait, even next to a success, because that run can
@@ -206,7 +219,13 @@ export function ciGateVerdict(
   const bad = counted.filter((o) => o.status === "completed" && o.conclusion !== "success");
   if (bad.length > 0) {
     const named = bad.map((o) => `run ${o.runId} concluded ${o.conclusion ?? "with no conclusion"}`).join("; ");
-    return { verdict: "fail", reason: `${REQUIRED_CI_JOB} on ${sha}: ${named}` };
+    const red = bad.some((o) => o.conclusion === null || RED_CONCLUSIONS.has(o.conclusion));
+    if (red) return { verdict: "fail", reason: `${REQUIRED_CI_JOB} on ${sha}: ${named}`, remedy: "red" };
+    return {
+      verdict: "fail",
+      reason: `${REQUIRED_CI_JOB} on ${sha}: ${named}; that conclusion says nothing about the code`,
+      remedy: "rerun",
+    };
   }
   const good = counted.filter((o) => o.status === "completed" && o.conclusion === "success");
   const goodRuns = [...new Set(good.map((o) => o.runId))];
@@ -434,7 +453,7 @@ export async function runCiGate(deps: CiGateDeps): Promise<number> {
       }
       if (v.verdict === "fail") {
         log(`FAIL ci-passed: ${line}`);
-        log(RED_CI_NEXT_STEP);
+        log(v.remedy === "red" ? RED_CI_NEXT_STEP : RERUN_NEXT_STEP);
         return 1;
       }
       lastWait = v.reason;
