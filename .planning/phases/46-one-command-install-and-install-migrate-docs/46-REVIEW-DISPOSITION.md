@@ -5,27 +5,27 @@ titles: json
 findings:
   - id: WR-11
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "Nothing ties `REQUIRED_CI_JOB` to `ci.yml`, and since WR-10 a missing job name now fails every release at once as \"CI is red\""
   - id: WR-12
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "The check before tagging only looks for cancelled runs, and `gh run list` cannot show the ubuntu job's state"
   - id: IN-22
     severity: info
-    disposition: open
+    disposition: fixed
     title: "The stated reason for treating a jobless `startup_failure` run as red does not hold when another run on the same commit started"
   - id: IN-23
     severity: info
-    disposition: open
+    disposition: fixed
     title: "The IN-20 test asserts a sentence that says every failure staged nothing, not that a cancelled job is not red"
   - id: IN-24
     severity: info
-    disposition: open
+    disposition: fixed
     title: "The run-level and job-level remedies differ for `timed_out`, and the re-run line says \"skipped job\" where the FAIL line can name a skipped run"
   - id: IN-25
     severity: info
-    disposition: open
+    disposition: fixed
     title: "`release-workflow.test.ts` repeats the same helper and file reads in three describe blocks"
   - id: WR-10
     severity: warning
@@ -151,7 +151,7 @@ findings:
     severity: info
     disposition: open
     title: "`packed-install.test.ts` gives ten sequential npx steps a 170-second test timeout"
-open: 18
+open: 12
 total: 37
 recorded: 2026-11-30T16:32:35.331Z
 ---
@@ -160,12 +160,12 @@ recorded: 2026-11-30T16:32:35.331Z
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
-| WR-11 | warning | open | - |
-| WR-12 | warning | open | - |
-| IN-22 | info | open | - |
-| IN-23 | info | open | - |
-| IN-24 | info | open | - |
-| IN-25 | info | open | - |
+| WR-11 | warning | fixed | plan 46-20 (bac5cc4d, 085f0cf4) |
+| WR-12 | warning | fixed | plan 46-20 (6f76dc90, 6f223b17) |
+| IN-22 | info | fixed | plan 46-20 (3b9cfa10); rule kept, comment reason corrected, the maintainer's UAT test 11 choice |
+| IN-23 | info | fixed | plan 46-20 (6f76dc90, 6f223b17) |
+| IN-24 | info | fixed | plan 46-20 (90bc5050, 3b9cfa10, 6f76dc90, 6f223b17) |
+| IN-25 | info | fixed | plan 46-20 (5fd6e5cd) |
 | WR-10 | warning | fixed | plan 46-19 (66a49bfd, f22395be, e854ff87, 13d501ff) (not in the current review) |
 | IN-17 | info | fixed | plan 46-19 (f22395be) (not in the current review) |
 | IN-18 | info | fixed | plan 46-19 (fbd21923, 270b0dad, e854ff87, 13d501ff) (not in the current review) |
