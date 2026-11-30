@@ -75,12 +75,20 @@ describe("the constants the release workflow and CONTRIBUTING.md rely on", () =>
  * The verdict over `observations`, with `runs` as the listed runs. When `runs` is omitted it holds one
  * run per distinct runId of the observations, with their event and headSha and head_branch TAG. The
  * old table exercises the job-state rules with every run counted as a tag-push run; the WR-07 cases
- * below pass explicit runs.
+ * below pass explicit runs. A default run has status in_progress and no conclusion: the run-level
+ * state matters only for a run with no counted job (review WR-10), and the explicit-runs cases cover it.
  */
 function verdictOf(observations: readonly CiJobObservation[], runs?: readonly CiRunSeen[]): ReturnType<typeof ciGateVerdict> {
   const listed =
     runs ??
-    [...new Map(observations.map((o) => [o.runId, { id: o.runId, event: o.event, headSha: o.headSha, headBranch: TAG }])).values()];
+    [
+      ...new Map(
+        observations.map((o) => [
+          o.runId,
+          { id: o.runId, event: o.event, headSha: o.headSha, headBranch: TAG, status: "in_progress", conclusion: null },
+        ]),
+      ).values(),
+    ];
   return ciGateVerdict(SHA, TAG, listed, observations);
 }
 
@@ -89,8 +97,13 @@ const run = (id: number, headBranch: string | null, over: Partial<CiRunSeen> = {
   event: "push",
   headSha: SHA,
   headBranch,
+  status: "in_progress",
+  conclusion: null,
   ...over,
 });
+
+/** A run that has completed with `conclusion` (review WR-10). */
+const done = (conclusion: string | null): Partial<CiRunSeen> => ({ status: "completed", conclusion });
 
 describe("ciGateVerdict: which observations count and how they combine", () => {
   it("waits when there are no observations", () => {
@@ -159,6 +172,8 @@ describe("ciGateVerdict: which observations count and how they combine", () => {
 
   // Red CI is exactly failure, timed_out and a completed job with no conclusion (review WR-08). Every
   // other non-success conclusion fails with the re-run remedy, including a value outside today's list.
+  // A job never reports startup_failure, so that row stands for a value outside the job list; a run
+  // that completed startup_failure without the job is red (the WR-10 cases below).
   const remedies: Array<[string, "red" | "rerun"]> = [
     ["failure", "red"],
     ["timed_out", "red"],
@@ -271,6 +286,97 @@ describe("ciGateVerdict: which observations count and how they combine", () => {
     expect(v.verdict).toBe("fail");
     expect(v.reason).toContain("run 11");
   });
+
+  // ── a listed run that completed without the ubuntu job (review WR-10) ─────────────────────────
+  // Run 11 is the green tag-push run; run 12 is a main-push run with no counted job.
+
+  it("V1: a run that completed startup_failure without the ubuntu job fails at once with remedy red, naming it", () => {
+    const v = verdictOf([obs({ runId: 11 })], [run(11, TAG), run(12, "main", done("startup_failure"))]);
+    expect(v).toMatchObject({ verdict: "fail", remedy: "red" });
+    expect(v.reason).toContain("run 12");
+    expect(v.reason).toContain("startup_failure");
+    expect(v.reason).toContain("without");
+  });
+
+  it("V2: a run that completed cancelled without the ubuntu job fails at once with remedy rerun, naming it", () => {
+    const v = verdictOf([obs({ runId: 11 })], [run(11, TAG), run(12, "main", done("cancelled"))]);
+    expect(v).toMatchObject({ verdict: "fail", remedy: "rerun" });
+    expect(v.reason).toContain("run 12");
+    expect(v.reason).toContain("cancelled");
+  });
+
+  it("V3: a run that completed with no conclusion without the ubuntu job fails at once with remedy red", () => {
+    const v = verdictOf([obs({ runId: 11 })], [run(11, TAG), run(12, "main", done(null))]);
+    expect(v).toMatchObject({ verdict: "fail", remedy: "red" });
+    expect(v.reason).toContain("run 12");
+    expect(v.reason).toContain("with no conclusion");
+  });
+
+  // V4: the run-level remedies. A completed run with no counted job is red for failure,
+  // startup_failure or no conclusion, and takes the re-run step for any other conclusion.
+  const runRemedies: Array<[string | null, "red" | "rerun"]> = [
+    ["failure", "red"],
+    ["startup_failure", "red"],
+    [null, "red"],
+    ["cancelled", "rerun"],
+    ["skipped", "rerun"],
+    ["stale", "rerun"],
+    ["action_required", "rerun"],
+    ["neutral", "rerun"],
+    ["timed_out", "rerun"],
+    ["success", "rerun"],
+  ];
+  for (const [conclusion, remedy] of runRemedies) {
+    it(`V4: a run that completed ${conclusion ?? "with no conclusion"} without the ubuntu job fails with remedy ${remedy}`, () => {
+      const v = verdictOf([obs({ runId: 11 })], [run(11, TAG), run(12, "main", done(conclusion))]);
+      expect(v).toMatchObject({ verdict: "fail", remedy });
+      expect(v.reason).toContain("run 12");
+      expect(v.reason).toContain(conclusion ?? "with no conclusion");
+    });
+  }
+
+  it("V5: a run with no ubuntu job that is in progress, queued or reports no status keeps the wait, naming it", () => {
+    for (const status of ["in_progress", "queued", null]) {
+      const v = verdictOf([obs({ runId: 11 })], [run(11, TAG), run(12, "main", { status, conclusion: null })]);
+      expect(v.verdict).toBe("wait");
+      expect(v.reason).toContain("run 12");
+    }
+  });
+
+  it("V6: a run that completed startup_failure fails at once with remedy red before the tag-push run is listed", () => {
+    const v = verdictOf([], [run(12, "main", done("startup_failure"))]);
+    expect(v).toMatchObject({ verdict: "fail", remedy: "red" });
+    expect(v.reason).toContain("run 12");
+  });
+
+  it("V7: red wins across jobs and runs: a cancelled job next to a startup_failure run gives remedy red, naming both", () => {
+    const v = verdictOf([obs({ runId: 11, conclusion: "cancelled" })], [run(11, TAG), run(12, "main", done("startup_failure"))]);
+    expect(v).toMatchObject({ verdict: "fail", remedy: "red" });
+    expect(v.reason).toContain("run 11");
+    expect(v.reason).toContain("run 12");
+  });
+
+  it("V8: a completed run with no job on another commit, or of a pull_request event, is ignored", () => {
+    const otherSha = verdictOf([obs({ runId: 11 })], [run(11, TAG), run(12, "main", { ...done("startup_failure"), headSha: OTHER_SHA })]);
+    expect(otherSha.verdict).toBe("pass");
+    const pr = verdictOf([obs({ runId: 11 })], [run(11, TAG), run(12, "main", { ...done("startup_failure"), event: "pull_request" })]);
+    expect(pr.verdict).toBe("pass");
+  });
+
+  it("V9: the real rc.1 shape passes: two runs completed failure at the run level, each with a green ubuntu job", () => {
+    const v = verdictOf(
+      [
+        obs({ runId: 11, jobName: "test (windows-latest)", conclusion: "failure" }),
+        obs({ runId: 11 }),
+        obs({ runId: 12, jobName: "test (windows-latest)", conclusion: "failure" }),
+        obs({ runId: 12 }),
+      ],
+      [run(11, "main", done("failure")), run(12, TAG, done("failure"))],
+    );
+    expect(v.verdict).toBe("pass");
+    expect(v.reason).toContain("11");
+    expect(v.reason).toContain("12");
+  });
 });
 
 // ── the polling loop ──────────────────────────────────────────────────────────────────────────────
@@ -282,11 +388,28 @@ type Reply = { status: number; body?: unknown; headers?: Record<string, string> 
  * The runs list and jobs list bodies the GitHub Actions API returns, reduced to the fields read.
  * `branches` maps a run id to its head_branch (a string, null, or a wrong type for the refusal
  * case); a run whose id is absent gets TAG, the head_branch of the tag-push run (review WR-07).
+ * `states` maps a run id to its run-level status and conclusion (any type, for the refusal cases); a
+ * run gets status in_progress and conclusion null when its id is absent or a field is unset (review WR-10).
  */
-function runsBody(ids: number[], sha = SHA, branches: Record<number, unknown> = {}): unknown {
+function runsBody(
+  ids: number[],
+  sha = SHA,
+  branches: Record<number, unknown> = {},
+  states: Record<number, { status?: unknown; conclusion?: unknown }> = {},
+): unknown {
   return {
     total_count: ids.length,
-    workflow_runs: ids.map((id) => ({ id, event: "push", head_sha: sha, head_branch: id in branches ? branches[id] : TAG })),
+    workflow_runs: ids.map((id) => {
+      const s = states[id] ?? {};
+      return {
+        id,
+        event: "push",
+        head_sha: sha,
+        head_branch: id in branches ? branches[id] : TAG,
+        status: "status" in s ? s.status : "in_progress",
+        conclusion: "conclusion" in s ? s.conclusion : null,
+      };
+    }),
   };
 }
 function jobsBody(jobs: Array<{ name: string; status: string; conclusion: string | null }>): unknown {
@@ -558,6 +681,92 @@ describe("runCiGate: the polling loop", () => {
     expect(h.sleeps).toEqual([]);
   });
 
+  // ── a listed run that completed without the ubuntu job (review WR-10) ─────────────────────────
+
+  /** Run 11 is the green tag-push run; run 12 is a main-push run that completed `conclusion` with no jobs. */
+  const joblessPoll = (conclusion: string | null) => ({
+    runs: { status: 200, body: runsBody([11, 12], SHA, { 12: "main" }, { 12: { status: "completed", conclusion } }) },
+    jobs: {
+      11: { status: 200, body: jobsBody([ubuntu("completed", "success")]) },
+      12: { status: 200, body: jobsBody([]) },
+    },
+  });
+
+  it("L1: a run that completed startup_failure without the ubuntu job returns 1 at once with the red-CI step (review WR-10)", async () => {
+    const h = harness([joblessPoll("startup_failure")]);
+    expect(await runCiGate(h.deps)).toBe(1);
+    expect(h.sleeps).toEqual([]);
+    expect(h.logs.some((line) => line.startsWith("FAIL ci-passed:") && line.includes("run 12") && line.includes("startup_failure"))).toBe(true);
+    expect(h.logs[h.logs.length - 1]).toBe(RED_CI_NEXT_STEP);
+    expect(h.logs).not.toContain(RERUN_NEXT_STEP);
+  });
+
+  it("L2: a run that completed cancelled without the ubuntu job returns 1 at once with the re-run step (review WR-10)", async () => {
+    const h = harness([joblessPoll("cancelled")]);
+    expect(await runCiGate(h.deps)).toBe(1);
+    expect(h.sleeps).toEqual([]);
+    expect(h.logs.some((line) => line.startsWith("FAIL ci-passed:") && line.includes("run 12") && line.includes("cancelled"))).toBe(true);
+    expect(h.logs[h.logs.length - 1]).toBe(RERUN_NEXT_STEP);
+    expect(h.logs).not.toContain(RED_CI_NEXT_STEP);
+  });
+
+  for (const field of ["status", "conclusion"]) {
+    it(`L3: a run whose ${field} is a number is a response the gate cannot read: returns 1 at once`, async () => {
+      const h = harness([
+        {
+          runs: { status: 200, body: runsBody([11], SHA, {}, { 11: { [field]: 7 } }) },
+          jobs: { 11: { status: 200, body: jobsBody([ubuntu("completed", "success")]) } },
+        },
+      ]);
+      expect(await runCiGate(h.deps)).toBe(1);
+      expect(h.sleeps).toEqual([]);
+      expect(h.logs.some((line) => line.startsWith("FAIL ci-passed:") && line.includes(field))).toBe(true);
+      expect(h.logs[h.logs.length - 1]).toBe(RERUN_NEXT_STEP);
+    });
+  }
+
+  it("L4: a run with no status and no jobs keeps the wait, then passes after one sleep once its ubuntu job succeeded", async () => {
+    const h = harness([
+      {
+        runs: { status: 200, body: runsBody([11, 12], SHA, { 12: "main" }, { 12: { status: null } }) },
+        jobs: {
+          11: { status: 200, body: jobsBody([ubuntu("completed", "success")]) },
+          12: { status: 200, body: jobsBody([]) },
+        },
+      },
+      {
+        runs: { status: 200, body: runsBody([11, 12], SHA, { 12: "main" }) },
+        jobs: {
+          11: { status: 200, body: jobsBody([ubuntu("completed", "success")]) },
+          12: { status: 200, body: jobsBody([ubuntu("completed", "success")]) },
+        },
+      },
+    ]);
+    expect(await runCiGate(h.deps)).toBe(0);
+    expect(h.sleeps).toEqual([30_000]);
+    expect(h.logs.some((line) => line.startsWith("WAIT ci-passed (poll 1)") && line.includes("run 12"))).toBe(true);
+  });
+
+  it("L5: the real rc.1 shape passes at once: two runs completed failure at the run level, each with a green ubuntu job", async () => {
+    const h = harness([
+      {
+        runs: {
+          status: 200,
+          body: runsBody([11, 12], SHA, MAIN_THEN_TAG, {
+            11: { status: "completed", conclusion: "failure" },
+            12: { status: "completed", conclusion: "failure" },
+          }),
+        },
+        jobs: {
+          11: { status: 200, body: jobsBody([windows("completed", "failure"), ubuntu("completed", "success")]) },
+          12: { status: 200, body: jobsBody([windows("completed", "failure"), ubuntu("completed", "success")]) },
+        },
+      },
+    ]);
+    expect(await runCiGate(h.deps)).toBe(0);
+    expect(h.sleeps).toEqual([]);
+  });
+
   it("fails at once when the required job completed with failure", async () => {
     const h = harness([{ runs: { status: 200, body: runsBody([11]) }, jobs: { 11: { status: 200, body: jobsBody([ubuntu("completed", "failure")]) } } }]);
     expect(await runCiGate(h.deps)).toBe(1);
@@ -754,6 +963,7 @@ describe("runCiGate: the polling loop", () => {
 
   const rerunCases: Array<[string, Harness]> = [
     ["a cancelled ci job", harness(onlyUbuntu("cancelled"))],
+    ["a ci run that completed cancelled without the ubuntu job", harness([joblessPoll("cancelled")])],
     ["a timeout", harness([waitPoll], { CI_GATE_TIMEOUT_MINUTES: "1" })],
     ["an HTTP 403 refusal", harness([{ runs: { status: 403 } }])],
     ["an HTTP 404 refusal", harness([{ runs: { status: 200, body: runsBody([11]) }, jobs: { 11: { status: 404 } } }])],
@@ -801,6 +1011,8 @@ describe("runCiGate: the polling loop", () => {
       { deps: harness([mainOnlyPoll], { CI_GATE_TIMEOUT_MINUTES: "1" }) },
       { deps: harness([mainOnlyPoll, passPoll]) },
       { deps: harness([passPoll], { GITHUB_REF_NAME: "" }) },
+      { deps: harness([joblessPoll("startup_failure")]) },
+      { deps: harness([joblessPoll("cancelled")]) },
     ];
     for (const { deps: h } of runs) {
       await runCiGate(h.deps);
