@@ -137,13 +137,22 @@ deployment", "Creating rulesets for a repository" and "Available rules for rules
    soon as one concluded anything else. The `test (windows-latest)` leg is not required. The tag
    push starts its own `ci` run, and the gate also checks that a `ci` run from the push of this
    tag is listed: it compares each listed run's head branch with the tag name (`GITHUB_REF_NAME`),
-   waits until one matches, and waits while a listed `ci` push run on the commit has no
-   `test (ubuntu-latest)` job yet. It does not rely on timing (review WR-07). The release still
+   waits until one matches, and waits while a listed `ci` push run on the commit that has not
+   completed has no `test (ubuntu-latest)` job yet. It does not rely on timing (review WR-07). A
+   listed `ci` push run that completed without a `test (ubuntu-latest)` job fails the gate at once
+   (review WR-10): that is red CI when it completed `failure` or `startup_failure` or with no
+   conclusion, and the re-run step otherwise. The release still
    takes about as long as the ubuntu job: 36 to 48 minutes in the five `ci` runs of 2026-11-28 and
    2026-11-29. The gate waits up to 90 minutes, within the job's 120-minute timeout, and that wait
    also ends a release whose tag-push `ci` run never appears. A GitHub rate limit is waited out as
    GitHub asks. The release can start without waiting for the `main` push run to finish.
    Do not cancel a `ci` run on the tagged commit; a cancelled run fails the gate.
+   Every `ci` push run on the commit counts, branch runs included: a run of a feature branch that
+   was later fast-forwarded to `main` counts too (review IN-21). Before you tag, list them with
+   `gh run list --workflow ci.yml --commit <sha> --event push`
+   and re-run any that was cancelled. GitHub re-runs a run only up to 30 days after it first ran.
+   A cancelled run older than that keeps the gate from passing on this commit, so make a new
+   commit before tagging. Nothing is tagged yet, so no version is spent.
 3. If the npm trusted publisher does not yet require the environment `npm-release`, do step 4 of
    "Protecting the publish job" first.
 4. Tag and push the tag:
@@ -167,15 +176,24 @@ deployment", "Creating rulesets for a repository" and "Available rules for rules
    ```
 
    - **Red CI** (the first line): a `test (ubuntu-latest)` job on the tagged commit concluded
-     `failure` or `timed_out`, or completed with no conclusion. Fix it and ship the fix as the next
-     version, as "Never re-tag, never reuse a version" says (D-07).
-   - **Re-run** (the second line): nothing was staged. The causes are a `ci` job on the tagged
-     commit that ended `cancelled`, `skipped`, `stale` or `action_required` (review WR-08), and the
-     gate's own cases: a timeout, an API refusal, a rate limit past the deadline, an invalid
-     environment, or a response it could not read.
-     - If a `ci` run was cancelled or skipped, re-run that `ci` run first; the gate reads each
-       run's latest attempt.
-     - Then re-run only the `ci-passed` job, and only when it is the release run's only failed job.
+     `failure` or `timed_out`, or completed with no conclusion; or a `ci` push run on the tagged
+     commit completed `failure` or `startup_failure` or with no conclusion without a
+     `test (ubuntu-latest)` job (review WR-10). Fix it and ship the fix as the next version, as
+     "Never re-tag, never reuse a version" says (D-07).
+   - **Re-run** (the second line): nothing was staged. The causes are a `ci` job or run on the
+     tagged commit that concluded `cancelled`, `stale`, `action_required`, `skipped` or any other
+     conclusion that is not red CI (review WR-08, IN-18), and the gate's own cases: a timeout, an
+     API refusal, a rate limit past the deadline, an invalid environment, or a response it could
+     not read. The first step depends on the conclusion the FAIL line names:
+     - `cancelled` or `stale`: re-run that ci run first; the gate reads each run's latest attempt.
+       This covers a run cancelled while still queued, which completes without a
+       `test (ubuntu-latest)` job (review WR-10).
+     - `action_required`: approve that ci run first.
+     - `skipped`: a re-run will not change it; fix the cause and ship the fix as the next version.
+     - Any other conclusion (for example `neutral`) is not red CI by the gate's rule, but no re-run
+       is known to change it, so the fix ships as the next version.
+     - After that first step, or straight away for one of the gate's own cases, re-run only the
+       `ci-passed` job, and only when it is the release run's only failed job.
        On the run's page, use the re-run icon next to `ci-passed` in the Jobs list and click
        **Re-run jobs**. Or run `gh run rerun --job <job-id>`, where the job id is the `databaseId`
        that `gh run view <run-id> --json jobs --jq '.jobs[] | {name, databaseId}'` prints for

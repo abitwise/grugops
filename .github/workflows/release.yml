@@ -25,8 +25,10 @@
 # `success` (review WR-05). A queued or running one holds the gate, even next to a success; the
 # windows leg is not counted. The tag push starts a ci run of its own, and the gate checks that a
 # ci run from the push of this tag is listed (its head_branch equals GITHUB_REF_NAME) and waits
-# until it is; it also waits while a listed ci push run on the commit has no
-# `test (ubuntu-latest)` job yet (review WR-07). The `ci-passed` job runs the gate script, which
+# until it is; it also waits while a listed ci push run on the commit that has not completed has
+# no `test (ubuntu-latest)` job yet (review WR-07), and a listed ci push run that has completed
+# without a `test (ubuntu-latest)` job fails the gate at once (review WR-10). The `ci-passed` job
+# runs the gate script, which
 # waits up to 90 minutes for those jobs, within the job's timeout of 120, and waits out a GitHub
 # rate limit as GitHub asks (review WR-06). The publish job needs both.
 # The full vitest suite is still not re-run here (D-04): the CI gate reads the result of the run
@@ -47,11 +49,15 @@
 # re-run that `ci-passed` job alone with `gh run rerun --job <id>`. That re-run uses the same
 # GITHUB_SHA and GITHUB_REF, and GitHub also re-runs `publish`, which depends on it. When
 # `packed-install` also failed, the fix ships as the next version (D-07, review WR-09). The
-# re-run causes are a ci job that ended cancelled, skipped, stale or waiting for approval
-# (review WR-08), and a timeout, an API refusal, a rate limit past the deadline, an invalid
-# environment, or a response it could not read (IN-16, the gate script's list). Re-run only when
-# `ci-passed` is the only failed job (the maintainer's UAT decisions on review WR-06 and WR-09;
-# CONTRIBUTING.md, "Each release", step 5).
+# re-run causes are a ci job or run that concluded `cancelled`, `stale`, `action_required`,
+# `skipped` or any other conclusion that is not red CI (review WR-08, IN-18), and a timeout, an
+# API refusal, a rate limit past the deadline, an invalid environment, or a response it could not
+# read (IN-16, the gate script's list). The first step depends on the conclusion: `cancelled` or
+# `stale`, re-run that ci run first; `action_required`, approve that ci run first; `skipped`, a
+# re-run will not change it, so the fix ships as the next version; any other conclusion is not red
+# CI by the gate's rule, but no re-run is known to change it, so the fix ships as the next version.
+# Re-run `ci-passed` only when it is the only failed job (the maintainer's UAT decisions on review
+# WR-06 and WR-09; CONTRIBUTING.md, "Each release", step 5).
 #
 # WHICH TARBALL IS STAGED (INST-06; 46-RESEARCH Open Question 10). The packed-install workflow packs
 # the tarball once and uploads it as the `grugops-tarball` artifact; its install jobs test that
@@ -122,12 +128,17 @@ jobs:
   # ignores the windows leg, which fails every run today and is outside phase 46 (CAP-02, HOST-02).
   # The tag push starts a ci run alongside this one. The gate checks for it: it waits until a
   # listed ci push run on this commit has a head_branch equal to GITHUB_REF_NAME, and while a
-  # listed ci push run has no `test (ubuntu-latest)` job yet (review WR-07). The script polls
+  # listed ci push run that has not completed has no `test (ubuntu-latest)` job yet (review WR-07).
+  # A listed ci push run that has completed without a `test (ubuntu-latest)` job fails the gate at
+  # once (review WR-10). The script polls
   # every 30 seconds for up to 90 minutes, the backstop for a tag-push run that never appears; the
   # job's timeout is 120. A GitHub rate limit is waited out as GitHub asks (review WR-06). Its last
-  # log line names the next step: red CI (`failure`, `timed_out` or no conclusion) ships the fix
-  # as the next version. Any other failure staged nothing, including a cancelled ci job (review
-  # WR-08), and `ci-passed` alone may be re-run when it is the run's only failed job (review WR-09).
+  # log line names the next step. Red CI is a `test (ubuntu-latest)` job that concluded `failure`
+  # or `timed_out` or has no conclusion, or a ci run that completed `failure`, `startup_failure` or
+  # with no conclusion without that job (review WR-10); it ships the fix as the next version. Any other
+  # failure staged nothing, including a cancelled ci job (review WR-08), and `ci-passed` alone may
+  # be re-run when it is the run's only failed job (review WR-09). NEVER REUSE A VERSION above gives
+  # the step each conclusion needs.
   # Listing ci.yml runs and their jobs needs read access to Actions, granted to this job alone.
   # GITHUB_SHA, GITHUB_REF_NAME, GITHUB_REPOSITORY and GITHUB_API_URL come from the runner's own
   # environment, so no workflow expression enters the run script; the read-only token arrives on an
