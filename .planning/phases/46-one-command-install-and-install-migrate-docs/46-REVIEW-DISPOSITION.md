@@ -3,6 +3,30 @@ phase: 46
 review: 46-REVIEW.md
 titles: json
 findings:
+  - id: WR-11
+    severity: warning
+    disposition: open
+    title: "Nothing ties `REQUIRED_CI_JOB` to `ci.yml`, and since WR-10 a missing job name now fails every release at once as \"CI is red\""
+  - id: WR-12
+    severity: warning
+    disposition: open
+    title: "The check before tagging only looks for cancelled runs, and `gh run list` cannot show the ubuntu job's state"
+  - id: IN-22
+    severity: info
+    disposition: open
+    title: "The stated reason for treating a jobless `startup_failure` run as red does not hold when another run on the same commit started"
+  - id: IN-23
+    severity: info
+    disposition: open
+    title: "The IN-20 test asserts a sentence that says every failure staged nothing, not that a cancelled job is not red"
+  - id: IN-24
+    severity: info
+    disposition: open
+    title: "The run-level and job-level remedies differ for `timed_out`, and the re-run line says \"skipped job\" where the FAIL line can name a skipped run"
+  - id: IN-25
+    severity: info
+    disposition: open
+    title: "`release-workflow.test.ts` repeats the same helper and file reads in three describe blocks"
   - id: WR-10
     severity: warning
     disposition: fixed
@@ -127,21 +151,27 @@ findings:
     severity: info
     disposition: open
     title: "`packed-install.test.ts` gives ten sequential npx steps a 170-second test timeout"
-open: 12
-total: 31
-recorded: 2026-11-30T11:22:18.159Z
+open: 18
+total: 37
+recorded: 2026-11-30T16:32:35.331Z
 ---
 
 # Phase 46: Code Review Disposition
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
-| WR-10 | warning | fixed | plan 46-19 (66a49bfd, f22395be, e854ff87, 13d501ff) |
-| IN-17 | info | fixed | plan 46-19 (f22395be) |
-| IN-18 | info | fixed | plan 46-19 (fbd21923, 270b0dad, e854ff87, 13d501ff) |
-| IN-19 | info | fixed | plan 46-19 (270b0dad); header note only, the maintainer's UAT test 9 choice |
-| IN-20 | info | fixed | plan 46-19 (e854ff87) |
-| IN-21 | info | fixed | plan 46-19 (e854ff87, 13d501ff) |
+| WR-11 | warning | open | - |
+| WR-12 | warning | open | - |
+| IN-22 | info | open | - |
+| IN-23 | info | open | - |
+| IN-24 | info | open | - |
+| IN-25 | info | open | - |
+| WR-10 | warning | fixed | plan 46-19 (66a49bfd, f22395be, e854ff87, 13d501ff) (not in the current review) |
+| IN-17 | info | fixed | plan 46-19 (f22395be) (not in the current review) |
+| IN-18 | info | fixed | plan 46-19 (fbd21923, 270b0dad, e854ff87, 13d501ff) (not in the current review) |
+| IN-19 | info | fixed | plan 46-19 (270b0dad); header note only, the maintainer's UAT test 9 choice (not in the current review) |
+| IN-20 | info | fixed | plan 46-19 (e854ff87) (not in the current review) |
+| IN-21 | info | fixed | plan 46-19 (e854ff87, 13d501ff) (not in the current review) |
 | WR-07 | warning | fixed | plan 46-18 (6adb02dc, 2e9ad2e2, 6e0947a0, 65016451) (not in the current review) |
 | WR-08 | warning | fixed | plan 46-18 (54fd8dde, 636672de, 6e0947a0, 65016451) (not in the current review) |
 | WR-09 | warning | fixed | plan 46-18 (54fd8dde, 636672de, 6e0947a0, 65016451) (not in the current review) |
