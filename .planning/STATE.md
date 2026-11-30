@@ -5,16 +5,16 @@ milestone_name: Upstream design, consultation and one-command install
 current_phase: 46
 current_phase_name: One-command install and install --migrate docs
 status: verifying
-stopped_at: Completed 46-17-PLAN.md
-last_updated: "2026-11-30T10:21:03.835Z"
+stopped_at: Completed 46-18-PLAN.md
+last_updated: "2026-11-30T11:15:54.967Z"
 last_activity: 2026-11-30
 last_activity_desc: Phase 46 execution started
-state_head: fb666eb011fd44fcf2c06a309c57a632dd4d1f68
+state_head: 95dad4def6e94b53518c72f0fc09df8ce226925c
 progress:
   total_phases: 6
   completed_phases: 2
-  total_plans: 47
-  completed_plans: 47
+  total_plans: 48
+  completed_plans: 48
   percent: 33
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-27 after Phase 45)
 ## Current Position
 
 Phase: 46 (One-command install and install --migrate docs) — EXECUTING
-Plan: 17 of 17
+Plan: 18 of 18
 Status: Phase complete — ready for verification
 Last activity: 2026-11-30 — Phase 46 execution started
 
@@ -951,6 +951,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 46 P15 | 7 min | 3 tasks | 6 files |
 | Phase 46 P16 | 50min | 2 tasks | 5 files |
 | Phase 46 P17 | 2 min | 2 tasks | 2 files |
+| Phase 46 P18 | 11 min | 3 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -2693,6 +2694,9 @@ Recent decisions affecting current work:
 - [Phase 46]: A ci-passed failure other than red CI staged nothing and may be re-run with Re-run failed jobs on the same release run; red CI ships the fix as the next version (D-07)
 - [Phase 46]: 46-16: the uninstall remedy for a subfolder install names no agent flag (agentCommand with no agents, as install's warning); the subfolder marker is still not read (IN-14, UAT test 4)
 - [Phase 46]: The 2026-11-30 environment and ruleset change is recorded as a departure from 'Who does what' at the maintainer's explicit instruction; the rule stays as written
+- [Phase 46]: Release CI gate waits until a listed ci push run on GITHUB_SHA has head_branch equal to GITHUB_REF_NAME, and while a listed push run has no test (ubuntu-latest) job; the 90-minute deadline is the backstop (WR-07)
+- [Phase 46]: Red CI is exactly failure, timed_out or no conclusion; every other non-success conclusion fails with the re-run remedy (WR-08)
+- [Phase 46]: Re-run remedy is ci-passed alone via gh run rerun --job, only when it is the release run's only failed job; a red packed-install ships as the next version (WR-09, D-07)
 
 ### Pending Todos
 
@@ -3102,8 +3106,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-11-30T10:21:03.367Z
-Stopped at: Completed 46-17-PLAN.md
+Last session: 2026-11-30T11:15:53.534Z
+Stopped at: Completed 46-18-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
