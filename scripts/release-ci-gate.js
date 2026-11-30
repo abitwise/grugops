@@ -39,6 +39,12 @@
 // gate therefore requires the `test (ubuntu-latest)` job, the one that runs the suite this
 // project's release depends on, and ignores the windows leg.
 //
+// The gate finds the job by its exact name, REQUIRED_CI_JOB, which ci.yml builds from its test
+// job's name line and its os matrix list. scripts/release-workflow.test.ts fails when the two stop
+// agreeing (review WR-11). If a ci.yml change that the test did not catch renames the job anyway,
+// every ci run completes without it and the gate fails at once (WHAT COUNTS). The FAIL line then
+// asks to check that ci.yml still names the job, because the tests themselves may be green.
+//
 // WHY THE ACTIONS API AND `actions: read`. The check-runs list for a commit mixes the jobs of the
 // release run with the jobs of the ci runs, and the two share job names (`packed-install / ...`).
 // Asking the Actions API for runs of the workflow file `ci.yml` on this commit, then for each run's
@@ -171,7 +177,8 @@ const describeState = (o) => o.status === "completed" ? `completed/${o.conclusio
  *   1. any counted job completed with a conclusion other than `success`, or any listed push run on
  *      sha that completed without a counted job → fail, naming each; remedy red when any such job
  *      concluded `failure` or `timed_out` or has no conclusion, or any such run completed `failure`
- *      or `startup_failure` or with no conclusion (review WR-10), else remedy rerun;
+ *      or `startup_failure` or with no conclusion (review WR-10), else remedy rerun; each jobless
+ *      run's item asks to check that ci.yml still names the job (review WR-11);
  *   2. any listed push run on sha with no counted job that has not completed (a null status
  *      included) → wait, naming those runs;
  *   3. no listed push run on sha has headBranch equal to tag → wait, naming the tag;
@@ -192,7 +199,7 @@ export function ciGateVerdict(sha, tag, runs, observations) {
     if (bad.length > 0 || finishedWithoutJob.length > 0) {
         const named = [
             ...bad.map((o) => `run ${o.runId} concluded ${o.conclusion ?? "with no conclusion"}`),
-            ...finishedWithoutJob.map((r) => `run ${r.id} completed ${r.conclusion ?? "with no conclusion"} without a ${REQUIRED_CI_JOB} job`),
+            ...finishedWithoutJob.map((r) => `run ${r.id} completed ${r.conclusion ?? "with no conclusion"} without a ${REQUIRED_CI_JOB} job (check that ${CI_WORKFLOW_FILE} still names it)`),
         ].join("; ");
         const red = bad.some((o) => o.conclusion === null || RED_CONCLUSIONS.has(o.conclusion)) ||
             finishedWithoutJob.some((r) => r.conclusion === null || RED_RUN_CONCLUSIONS.has(r.conclusion));
