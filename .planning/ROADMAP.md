@@ -287,7 +287,7 @@ Plans:
   4. `npm view grugops` shows `3.1.0-rc.0` under dist-tag `next`, published by hand by a named human early in the milestone; after that, releases publish only from CI through trusted publishing, staged until a named human approves, with no long-lived npm token (INST-07)
   5. PROJECT.md records the decision that amends the Out of Scope line (no global binary is documented or required; `npm i -g` is unsupported); the README documents the Claude Code plugin one-liner as a second, Claude-Code-only path with one plugin name everywhere; and README.md, docs/usage.md and docs/how-it-works.md name `install --migrate` and link the pre-v3 page in a form that resolves from the kit home (INST-08, INST-09, DOC-01)
 
-**Plans:** 18/19 plans executed (10 executed; 4 gap-closure plans from the 2026-11-29 UAT, G-46-1 and G-46-6; 3 gap-closure plans from the 2026-11-30 UAT test 4, G-46-4; 1 gap-closure plan from the 2026-11-30 UAT test 6, G-46-6b; 1 gap-closure plan planned from the 2026-11-30 UAT test 9, G-46-9)
+**Plans:** 19/19 plans executed (10 executed; 4 gap-closure plans from the 2026-11-29 UAT, G-46-1 and G-46-6; 3 gap-closure plans from the 2026-11-30 UAT test 4, G-46-4; 1 gap-closure plan from the 2026-11-30 UAT test 6, G-46-6b; 1 gap-closure plan planned from the 2026-11-30 UAT test 9, G-46-9)
 
 Plans:
 **Wave 1**
@@ -331,7 +331,7 @@ Plans:
 - [x] 46-18-PLAN.md — G-46-6b (test 6): the CI gate checks for the tag-push run by its head branch (`GITHUB_REF_NAME`) and waits for every listed run's ubuntu job; only `failure`, `timed_out` or no conclusion is red CI; the re-run remedy is `ci-passed` alone when it is the run's only failed job (`gh run rerun --job`); the gate header, release.yml and CONTRIBUTING.md list the same five re-run causes; the four findings move to fixed (test-first)
 
 **Gap closure (UAT 2026-11-30, test 9; review WR-10 and IN-17 to IN-21 in one plan)**
-- [ ] 46-19-PLAN.md — G-46-9 (test 9): the CI gate reads each ci run's status and conclusion and fails at once on a run that completed without `test (ubuntu-latest)` (red for `failure`, `startup_failure` or no conclusion, re-run otherwise) instead of holding to the deadline; the unreachable wait becomes a fail-closed assertion; one list of re-run conclusions with a working remedy for each in the gate header, release.yml and CONTRIBUTING.md; the branch-name limit noted in the header; the cancelled-job test asserts its rule; CONTRIBUTING step 2 says to check the commit's ci runs before tagging; the six findings move to fixed (test-first)
+- [x] 46-19-PLAN.md — G-46-9 (test 9): the CI gate reads each ci run's status and conclusion and fails at once on a run that completed without `test (ubuntu-latest)` (red for `failure`, `startup_failure` or no conclusion, re-run otherwise) instead of holding to the deadline; the unreachable wait becomes a fail-closed assertion; one list of re-run conclusions with a working remedy for each in the gate header, release.yml and CONTRIBUTING.md; the branch-name limit noted in the header; the cancelled-job test asserts its rule; CONTRIBUTING step 2 says to check the commit's ci runs before tagging; the six findings move to fixed (test-first)
 
 **Notes**: Claim the npm name first (S-04, research D8 and D9): the first plan prepares a publishable manifest (today's `package.json` is the private `grugops-tooling`) so a named human can publish `3.1.0-rc.0`. `install.js` stays the single installer (D-07/D-08) behind a thin dispatcher that checks Node. S-03 amends the v1.1 Out of Scope line; the docs never show `-g` or `@latest`. The migrate docs ride here because both changes rewrite the README install claims. The plugin-name drift includes `CLAUDE.md` (`grug@grugops`) against `install/README.md` (`grugops@grugops`). Research flag: the first publish and staging, provenance through staging, the installer run from an ephemeral package source end to end, and the Windows proof; whether trusted publishing can publish a brand-new package's first version is `UNKNOWN - verify`. The existing windows-latest test leg stays out of scope; only the packed-tarball install job must be green. No agent approves a staged publish.
 
@@ -383,7 +383,7 @@ Plans:
 |-------|-----------|----------------|--------|-----------|
 | 44. Upstream source declaration and pin check | v3.1 | 14/14 | Complete    | 2026-11-25 |
 | 45. Traceability, build requests and architecture as input | v3.1 | 16/16 | Complete    | 2026-11-27 |
-| 46. One-command install and install --migrate docs | v3.1 | 18/18 | In Progress | - |
+| 46. One-command install and install --migrate docs | v3.1 | 19/19 | In Progress | - |
 | 47. Universal consultant | v3.1 | 0/TBD | Not started | - |
 | 47.1. Configurable fast flow to local main | v3.1 | 0/TBD | Not started | - |
 | 48. Feature docs and the 3.1.0 release | v3.1 | 0/TBD | Not started | - |
