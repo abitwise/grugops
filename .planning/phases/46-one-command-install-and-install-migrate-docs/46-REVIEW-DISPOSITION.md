@@ -5,27 +5,27 @@ titles: json
 findings:
   - id: WR-10
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "A listed ci run that completed without a `test (ubuntu-latest)` job holds the gate for the whole deadline, and the re-run step it ends with cannot clear it"
   - id: IN-17
     severity: info
-    disposition: open
+    disposition: fixed
     title: "The \"no counted job at all\" guard in `ciGateVerdict` cannot be reached"
   - id: IN-18
     severity: info
-    disposition: open
+    disposition: fixed
     title: "The documented conclusion lists do not cover every conclusion the code sends to the re-run step, and \"re-run that ci run first\" cannot help some of the ones listed"
   - id: IN-19
     severity: info
-    disposition: open
+    disposition: fixed
     title: "The tag-push check cannot tell a tag push from a push of a branch with the same name"
   - id: IN-20
     severity: info
-    disposition: open
+    disposition: fixed
     title: "The test \"release.yml says a cancelled ci job is not red CI\" only checks that the word appears"
   - id: IN-21
     severity: info
-    disposition: open
+    disposition: fixed
     title: "A ci run cancelled on the commit before it was chosen for the tag still counts, and may be too old to re-run"
   - id: WR-07
     severity: warning
@@ -127,7 +127,7 @@ findings:
     severity: info
     disposition: open
     title: "`packed-install.test.ts` gives ten sequential npx steps a 170-second test timeout"
-open: 18
+open: 12
 total: 31
 recorded: 2026-11-30T11:22:18.159Z
 ---
@@ -136,12 +136,12 @@ recorded: 2026-11-30T11:22:18.159Z
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
-| WR-10 | warning | open | - |
-| IN-17 | info | open | - |
-| IN-18 | info | open | - |
-| IN-19 | info | open | - |
-| IN-20 | info | open | - |
-| IN-21 | info | open | - |
+| WR-10 | warning | fixed | plan 46-19 (66a49bfd, f22395be, e854ff87, 13d501ff) |
+| IN-17 | info | fixed | plan 46-19 (f22395be) |
+| IN-18 | info | fixed | plan 46-19 (fbd21923, 270b0dad, e854ff87, 13d501ff) |
+| IN-19 | info | fixed | plan 46-19 (270b0dad); header note only, the maintainer's UAT test 9 choice |
+| IN-20 | info | fixed | plan 46-19 (e854ff87) |
+| IN-21 | info | fixed | plan 46-19 (e854ff87, 13d501ff) |
 | WR-07 | warning | fixed | plan 46-18 (6adb02dc, 2e9ad2e2, 6e0947a0, 65016451) (not in the current review) |
 | WR-08 | warning | fixed | plan 46-18 (54fd8dde, 636672de, 6e0947a0, 65016451) (not in the current review) |
 | WR-09 | warning | fixed | plan 46-18 (54fd8dde, 636672de, 6e0947a0, 65016451) (not in the current review) |
