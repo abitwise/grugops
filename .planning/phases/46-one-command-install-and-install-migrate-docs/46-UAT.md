@@ -100,7 +100,8 @@ blocked: 2
   resolved_at: 2026-11-30
   resolution_note: "Closed by plans 46-15, 46-16 and 46-17 (all carry gap_ids [G-46-4] and have SUMMARYs); 46-17 is the last of the three. Re-verification 2026-11-30T10:40Z lists G-46-4 under gaps_closed. Agent re-ran the targeted tests 2026-11-30 10:36: release-ci-gate, release-workflow, target-rules, message-references, agents-record, 5 files, 409 passed."
 
-- gap_id: G-46-6
+- gap_id: G-46-6b
+  gap_id_note: "Fresh id: the 2026-11-29 UAT used G-46-6 for WR-01 to WR-04, closed by plans 46-11 to 46-14 (gap_ids [G-46-6]); reusing it would let reconciliation credit this gap to those plans."
   truth: "The release CI gate waits for the tag-push ci run and for every listed run's test (ubuntu-latest) job; only failure, timed_out or no conclusion counts as red CI; the re-run remedy applies only when ci-passed is the run's only failed job; CONTRIBUTING.md, release.yml and the script header list the same re-run causes (review findings WR-07, WR-08, WR-09, IN-16 fixed)"
   status: failed
   reason: "User reported: pass, fix all findings (WR-07, WR-08, WR-09, IN-16)"
