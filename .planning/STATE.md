@@ -5,16 +5,16 @@ milestone_name: Upstream design, consultation and one-command install
 current_phase: 46
 current_phase_name: One-command install and install --migrate docs
 status: executing
-stopped_at: Completed 46-15-PLAN.md
-last_updated: "2026-11-30T09:34:43.366Z"
+stopped_at: Completed 46-16-PLAN.md
+last_updated: "2026-11-30T10:16:55.264Z"
 last_activity: 2026-11-30
 last_activity_desc: Phase 46 execution started
-state_head: abf88dd64264aa0afad153e7bc68232fa92794c7
+state_head: 9005bf0a70edbecc53feaf20f284038d9b7dae8d
 progress:
   total_phases: 6
   completed_phases: 2
   total_plans: 47
-  completed_plans: 45
+  completed_plans: 46
   percent: 33
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-27 after Phase 45)
 ## Current Position
 
 Phase: 46 (One-command install and install --migrate docs) — EXECUTING
-Plan: 16 of 17
+Plan: 17 of 17
 Status: Ready to execute
 Last activity: 2026-11-30 — Phase 46 execution started
 
@@ -949,6 +949,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 46 P13 | 60 min | 3 tasks | 9 files |
 | Phase 46 P14 | 75 min | 3 tasks | 2 files |
 | Phase 46 P15 | 7 min | 3 tasks | 6 files |
+| Phase 46 P16 | 50min | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -2689,6 +2690,7 @@ Recent decisions affecting current work:
 - [Phase 46]: Release CI gate uses the strict rule: a queued or running test (ubuntu-latest) job on the tagged commit holds the gate even next to a success (WR-05, UAT test 4)
 - [Phase 46]: ci-passed waits a fixed 90 minutes from its own start (max 110, job timeout 120) and waits out GitHub rate limits per retry-after/x-ratelimit-reset (WR-06)
 - [Phase 46]: A ci-passed failure other than red CI staged nothing and may be re-run with Re-run failed jobs on the same release run; red CI ships the fix as the next version (D-07)
+- [Phase 46]: 46-16: the uninstall remedy for a subfolder install names no agent flag (agentCommand with no agents, as install's warning); the subfolder marker is still not read (IN-14, UAT test 4)
 
 ### Pending Todos
 
@@ -3098,8 +3100,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-11-30T09:34:42.825Z
-Stopped at: Completed 46-15-PLAN.md
+Last session: 2026-11-30T10:16:53.940Z
+Stopped at: Completed 46-16-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
