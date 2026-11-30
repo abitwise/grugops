@@ -1,6 +1,6 @@
 ---
 phase: 46-one-command-install-and-install-migrate-docs
-reviewed: 2026-11-30T16:35:00Z
+reviewed: 2026-11-30T19:50:00Z
 depth: standard
 files_reviewed: 6
 files_reviewed_list:
@@ -12,15 +12,15 @@ files_reviewed_list:
   - scripts/release-workflow.test.ts
 findings:
   critical: 0
-  warning: 2
-  info: 4
-  total: 6
+  warning: 1
+  info: 3
+  total: 4
 status: issues_found
 ---
 
-# Phase 46: Code Review Report (incremental re-review after gap closure 46-19)
+# Phase 46: Code Review Report (incremental re-review after gap closure 46-20)
 
-**Reviewed:** 2026-11-30T16:35:00Z
+**Reviewed:** 2026-11-30T19:50:00Z
 **Depth:** standard
 **Files Reviewed:** 6
 **Status:** issues_found
@@ -29,102 +29,76 @@ status: issues_found
 
 ## Summary
 
-This is an incremental re-review of `git diff e25275ef..HEAD` on the six files of plan 46-19. That plan closed the prior review's WR-10 and IN-17 to IN-21. Each changed file was read in full, along with `.github/workflows/ci.yml` for context.
+This is an incremental re-review of `git diff 21b623b3..HEAD` on the six files of plan 46-20, which set out to close the prior review's WR-11, WR-12 and IN-22 to IN-25. Each diff hunk was read, along with the surrounding code in `scripts/release-ci-gate.ts` (the verdict function and the poll that collects job observations) and the `test` job of `.github/workflows/ci.yml`.
 
 What was run:
 - `npm run freshness`: all 103 committed `.js` files match a rebuild of their sources, including `scripts/release-ci-gate.js`.
-- `npx vitest run scripts/release-ci-gate.test.ts scripts/release-workflow.test.ts`: 197 tests pass. The full suite was not run.
-- `gh run list --help` was read. It confirms that `--commit`, `--event` and `--workflow` exist, so the command CONTRIBUTING.md gives before tagging is valid. Its default `--limit` is 20.
+- `npx vitest run scripts/release-ci-gate.test.ts scripts/release-workflow.test.ts`: 210 tests pass. The full suite was not run.
+- The jq expression in CONTRIBUTING.md step 2 was run with `jq` 1.x against two sample `gh run view` objects. It is valid and prints `missing` for a run with no jobs and `in_progress/` for a running job. `gh run view --help` confirms `databaseId`, `headBranch` and `jobs` are valid `--json` fields.
+- `ci.yml` runs `npx vitest run --exclude '**/scripts/e2e/**'` in its `test` job, so the new agreement test runs on every ci run.
 
-There are no blockers. The six prior findings are closed (see below). The two new warnings come from the WR-10 fix and the IN-21 fix:
-- The gate now fails at once with the red-CI step on any completed ci run that has no `test (ubuntu-latest)` job. Nothing ties that job name to `ci.yml`, so a renamed or re-shaped matrix would make every release fail as "CI is red" (WR-11).
-- The new check before tagging only finds cancelled runs, and the run list it uses cannot show the state of the ubuntu job (WR-12).
+There are no blockers. All six prior findings are closed (see below). One new warning comes from the WR-12 fix: the check before tagging prints the same word, `missing`, for a run that has not started its jobs yet and for a run that completed without them. The text around it tells the maintainer that the first is fine and the second needs a re-run. Three info items cover the WR-11 hint, a gap in the agreement test, and a claim that only holds today.
 
 ### Status of the prior findings
 
-- **WR-10, fixed.** `CiRunSeen` now carries `status` and `conclusion`. `pollOnce` checks that each is a string or null (`release-ci-gate.ts:409-414`). `ciGateVerdict` fails at once on a completed push run on the SHA with no counted job (`:262-278`), and only runs that have not completed keep the wait (`:281-288`). Tests V1-V9 and L1-L5 cover the red and re-run remedies, the null status, the other-SHA and pull_request exclusions, and the real rc.1 shape.
-- **IN-17, fixed.** The guard is now an invariant that throws (`:306-310`). It cannot be reached: a pass needs a tag-push run in `onSha`, and an empty `missingJob` means every run in `onSha` has a counted job. `main()`'s catch turns the throw into a FAIL line and `RERUN_NEXT_STEP`.
-- **IN-18, fixed.** All three files give the same list ("cancelled, stale, action_required, skipped or any other conclusion that is not red CI") and the same first step for each conclusion. The re-run reason says "not red CI by the gate's rule". Agreement tests are at `release-workflow.test.ts:534-573`.
-- **IN-19, fixed** as a header note only (`release-ci-gate.ts:53-58`), as the maintainer chose.
-- **IN-20, fixed.** The test now checks for a sentence rather than the bare word (see IN-23 for what that sentence actually says).
-- **IN-21, fixed.** CONTRIBUTING.md step 2 now says "branch runs included" and gives a `gh run list` check (see WR-12 for how far that check goes).
+- **WR-11, fixed.** `ubuntuTestJobName` (`release-workflow.test.ts:88-99`) reads the test job's one four-space `name:` line and its one `os: [` list, and returns null for any shape it cannot read. The agreement test (`:494-496`) pins the result to `REQUIRED_CI_JOB`. Because ci.yml's `test` job runs this test, renaming the job makes the renamed job itself fail, so the gate's "CI is red" verdict in that case now matches a real red suite. The FAIL item for a jobless run also carries a hint (see IN-26 for its limits). Tests V10, V11 and L6 cover the renamed shape.
+- **WR-12, fixed with a defect.** CONTRIBUTING.md step 2 now lists each run's `test (ubuntu-latest)` job state instead of the run conclusion. See WR-13 for a case the output cannot tell apart.
+- **IN-22, fixed.** The header now says the rule treats a jobless `startup_failure` run as red "to stay safe, even when another run on the same commit started". The text that said "a defect in that commit" is gone, and a test asserts both.
+- **IN-23, fixed.** release.yml now says "A cancelled ci job is not red CI; it takes the re-run step", and the test asserts that phrase and that the old sentence is gone.
+- **IN-24, fixed.** The header explains why a jobless run that completed `timed_out` takes the re-run step while a counted job that concluded `timed_out` is red. "A skipped job or run" now appears in `RERUN_NEXT_STEP`, CONTRIBUTING.md and release.yml, and tests assert it in all three.
+- **IN-25, fixed.** `CONTRIBUTING`, `GATE` and `joined` are defined once at module scope (`release-workflow.test.ts:34-38`), and the three copies are gone.
 
 ## Warnings
 
-### WR-11: Nothing ties `REQUIRED_CI_JOB` to `ci.yml`, and since WR-10 a missing job name now fails every release at once as "CI is red"
+### WR-13: The check before tagging prints `missing` both for a run that has not started its jobs and for a run that completed without them, and the text calls the first fine and the second a re-run
 
-**File:** `scripts/release-ci-gate.ts:143`, `:262-272`; `.github/workflows/ci.yml:28-34`
-**Issue:** The gate looks for the job by its literal name, `"test (ubuntu-latest)"`. `ci.yml` produces that name from `name: test (${{ matrix.os }})` and `os: [ubuntu-latest, windows-latest]`. No test checks that the two still match. A grep for `REQUIRED_CI_JOB` and `test (ubuntu-latest)` across `scripts/*.test.ts` finds only the gate's own tests and a prose assertion.
+**File:** `CONTRIBUTING.md:155-167`
+**Issue:** The loop prints only the ubuntu job's `status/conclusion`, or `missing` when the run lists no such job. It does not print the run's own status or conclusion. Two different cases print the same line:
+- a run still queued, or one whose jobs GitHub has not created yet. The gate waits for this one, and the text says "A run still queued or in progress is fine".
+- a run that completed `startup_failure`, `failure` or with no conclusion without starting the job. The gate fails this one at once as red CI, which spends the version (`release-ci-gate.ts:280-293`).
 
-Before 46-19, a name mismatch made the gate wait until the deadline and then end with the re-run step. Now every listed ci push run completes without a counted job, so `finishedWithoutJob` holds every run. Today every run concludes `failure` because of the windows leg, so `RED_RUN_CONCLUSIONS` matches and the gate ends at once with `RED_CI_NEXT_STEP`: "CI is red on the tagged commit ... fix the code and ship the fix as the next version". The tests may be fully green when this happens, so the message misdiagnoses the problem and costs a version number.
+The next sentence says to "Re-run any run whose ubuntu job did not succeed or that shows `missing`". A maintainer who re-runs a queued run gets an error from `gh run rerun`, because a run that is still in progress cannot be re-run. A maintainer who instead reads `missing` as "still queued, so fine" tags over a jobless failed run, and that is the case this check exists to catch: it costs a version number. The text also says both "Every run must show `test (ubuntu-latest) completed/success`" and "A run still queued or in progress is fine", which contradict each other for a run that has not finished.
 
-Any of these ordinary future changes to `ci.yml` would trigger it:
-- adding a Node-version dimension to the matrix, which renames the job to `test (ubuntu-latest, 22)`;
-- renaming the job;
-- splitting the windows leg into its own job (CAP-02/HOST-02 work).
-
-If the windows leg is fixed first, runs conclude `success` instead and the remedy becomes "rerun". The step then says no re-run is known to change it, so it is still the next version and the cause is still not named.
-
-**Fix:** Add an agreement test in `release-workflow.test.ts` that pins the gate's job name to what ci.yml produces:
-```ts
-it("ci.yml still produces the job name the release gate requires (REQUIRED_CI_JOB)", () => {
-  const test = jobBlock(CI, "test").map((l) => l.trim());
-  expect(test).toContain("name: test (${{ matrix.os }})");
-  expect(test.find((l) => l.startsWith("os: ["))).toMatch(/\bubuntu-latest\b/);
-  expect(REQUIRED_CI_JOB).toBe("test (ubuntu-latest)");
-});
-```
-Optionally, add the job's name to the FAIL reason for a completed run without the job: "... without a test (ubuntu-latest) job; check that ci.yml still names it". Then a mismatch can be told apart from a real start-up failure.
-
-### WR-12: The check before tagging only looks for cancelled runs, and `gh run list` cannot show the ubuntu job's state
-
-**File:** `CONTRIBUTING.md:150-155`
-**Issue:** Step 2 says every ci push run on the commit counts, branch runs included. It then tells the maintainer to run `gh run list --workflow ci.yml --commit <sha> --event push` "and re-run any that was cancelled". The strict rule also fails the gate when a branch run on the same SHA has:
-- a `test (ubuntu-latest)` job that concluded `failure` or `timed_out`, or completed with no conclusion. This is red CI and costs a version. A flaky test on a feature-branch push of the same commit is enough, even when the `main` run is green.
-- a run that completed `startup_failure`, `failure` or with no conclusion and has no ubuntu job. This is also red.
-- a `stale`, `action_required` or `skipped` conclusion.
-
-The check does not mention any of these. It also cannot find them. `gh run list` prints the run-level conclusion, and every ci run today concludes `failure` because of the windows leg. So a run whose ubuntu job failed looks the same in that list as a run whose ubuntu job passed. The check is meant to stop a release that has no chance from being tagged, and it misses the case that costs a version.
-
-**Fix:** Check the ubuntu job of each run, not the run:
+**Fix:** Print the run's own state next to the job's, and say what each combination means:
 ```sh
-for id in $(gh run list --workflow ci.yml --commit <sha> --event push --json databaseId --jq '.[].databaseId'); do
-  gh run view "$id" --json jobs,conclusion --jq '"\(.conclusion) " + ([.jobs[] | select(.name == "test (ubuntu-latest)") | .conclusion] | tostring)'
-done
+gh run view "$id" --json databaseId,headBranch,status,conclusion,jobs --jq '"run \(.databaseId) (\(.headBranch)) \(.status)/\(.conclusion): test (ubuntu-latest) " + ([.jobs[] | select(.name == "test (ubuntu-latest)") | "\(.status)/\(.conclusion)"] | if length == 0 then "missing" else join(", ") end)'
 ```
-Then reword the step: "Every run must show a `test (ubuntu-latest)` job that concluded `success`. Re-run any run whose ubuntu job did not succeed or that has no ubuntu job (within 30 days). If one cannot be re-run, make a new commit before tagging."
+Then reword: "Each run must end with `completed/success` for its ubuntu job. A run that is not yet `completed` is fine; the gate waits for it, so check again before you tag if you can. Re-run a `completed` run whose ubuntu job did not succeed or shows `missing`." Add an assertion in `release-workflow.test.ts` that the command asks for the run's `status` and `conclusion`.
 
 ## Info
 
-### IN-22: The stated reason for treating a jobless `startup_failure` run as red does not hold when another run on the same commit started
+### IN-26: The ci.yml hint is added to every jobless run, so it cannot tell a renamed job from a run that never started one
 
-**File:** `scripts/release-ci-gate.ts:100-102`, `:211`; `scripts/release-ci-gate.test.ts:302-308` (V1)
-**Issue:** The header says such a run is red CI "because a ci.yml that fails to start on the tagged commit is a defect in that commit". Test V1 encodes this exact situation: run 11 (the tag push) started and its ubuntu job went green, and run 12 on the same SHA and event concluded `startup_failure`. Both runs used the same `ci.yml` at the same commit, and one of them started, so the start-up failure cannot come from the commit. A start-up failure on GitHub's side is still treated as red and costs a version. The policy is the maintainer's choice (UAT test 9) and fails safe, because nothing is staged. The problem is the comment's reason, which is wrong in the case the tests cover.
-**Fix:** Either keep the rule and give the true reason in the comment ("the rule treats it as red to stay safe, even when another run on the commit started; re-running that ci run within 30 days and then tagging a new version is the remedy"), or classify a jobless `startup_failure` as `rerun` when another counted run on the same SHA has a job.
+**File:** `scripts/release-ci-gate.ts:284-289`, `:451-458`
+**Issue:** The poll keeps every job of every run as an observation, not only the ubuntu job (`:451-458`). So the verdict knows whether a jobless run listed other jobs. A run with a renamed ubuntu job lists jobs (`test (ubuntu-latest, 22)`, `test (windows-latest)`). A run that completed `startup_failure`, or one cancelled while still queued (V2), lists none. The hint "(check that ci.yml still names it)" is added to both. In the second case it sends the maintainer to look for a ci.yml naming problem that does not exist. The prior review asked for a hint so that a mismatch "can be told apart from a real start-up failure"; an unconditional hint does not do that.
+**Fix:** Add the hint only when the run listed at least one job:
+```ts
+const hasJobs = (runId: number) => observations.some((o) => o.runId === runId);
+...finishedWithoutJob.map((r) =>
+  `run ${r.id} completed ${r.conclusion ?? "with no conclusion"} without a ${REQUIRED_CI_JOB} job` +
+  (hasJobs(r.id) ? ` (it listed other jobs; check that ${CI_WORKFLOW_FILE} still names it)` : ""),
+),
+```
+Update V1 to V3 and V4 to expect no hint, and keep V10, V11 and L6 expecting it.
 
-### IN-23: The IN-20 test asserts a sentence that says every failure staged nothing, not that a cancelled job is not red
+### IN-27: The agreement test reads the `os` list but not a matrix `exclude` or `include`, so a matrix that drops the ubuntu leg still passes
 
-**File:** `scripts/release-workflow.test.ts:528-531`; `.github/workflows/release.yml:138-139`
-**Issue:** The asserted text is "any other failure staged nothing, including a cancelled ci job". A red-CI failure also stages nothing, so the only thing in this sentence that carries the rule is the word "other". The test passes as long as the sentence survives in any context.
-**Fix:** In release.yml, state the rule directly ("A cancelled ci job is not red CI; it takes the re-run step") and assert that phrase.
+**File:** `scripts/release-workflow.test.ts:88-99`
+**Issue:** `ubuntuTestJobName` checks that `ubuntu-latest` is an element of the one `os: [` line and fills in the name. If ci.yml later adds `exclude: - os: ubuntu-latest` (or an `include` that changes the legs), GitHub creates no ubuntu job, but the helper still returns `test (ubuntu-latest)` and the test passes. No ubuntu job then runs the suite, so nothing in CI turns red, and every release would fail at once with the red-CI step on green code. The helper's own comment says "a shape it cannot read fails rather than passes", and this is a shape it reads wrongly. The risk is low, because removing the ubuntu leg would be a deliberate change.
+**Fix:** Return null when the test job's block has an `exclude:` or `include:` line under `matrix:`:
+```ts
+if (block.some((line) => /^\s*(exclude|include):/.test(line))) return null;
+```
+Add a planted-input case for it next to the other `ciShape` cases.
 
-### IN-24: The run-level and job-level remedies differ for `timed_out`, and the re-run line says "skipped job" where the FAIL line can name a skipped run
+### IN-28: CONTRIBUTING.md states that every ci run concludes `failure` "today", which will become false without anything flagging it
 
-**File:** `scripts/release-ci-gate.ts:204`, `:211`, `:163`; `scripts/release-ci-gate.test.ts:335`
-**Issue:**
-- A job that concluded `timed_out` is red (`RED_CONCLUSIONS`). A run that completed `timed_out` with no ubuntu job takes the re-run step (V4 pins this). The header does not explain why the two differ.
-- `RERUN_NEXT_STEP` says "if it names a skipped job". A run that completed `skipped` produces "run N completed skipped without a test (ubuntu-latest) job". That lands in "any other conclusion", so the outcome is the same, but the wording does not match.
-
-**Fix:** Add one sentence to the header saying why a run-level `timed_out` is not red. Write "a skipped job or run" in `RERUN_NEXT_STEP`, CONTRIBUTING.md and release.yml.
-
-### IN-25: `release-workflow.test.ts` repeats the same helper and file reads in three describe blocks
-
-**File:** `scripts/release-workflow.test.ts:461-465`, `:486-490`, `:535-539`
-**Issue:** `joined`, `CONTRIBUTING` and `GATE` are each defined three times with the same bodies. A change to the line-joining rule (for example to also strip `*` for JSDoc lines) has to be made three times, and if one copy is missed, the blocks silently disagree about what the documents say.
-**Fix:** Move `CONTRIBUTING`, `GATE` and `joined` to module scope next to `RELEASE`, and reuse them.
+**File:** `CONTRIBUTING.md:151-153`
+**Issue:** "The run list shows only each run's own conclusion, which is `failure` for every run today because of the windows leg". When the windows leg is fixed (CAP-02, HOST-02), this sentence becomes false, and no test or comment points back to it. The instruction after it stays right either way, because a run's conclusion includes the windows leg whether it is red or green.
+**Fix:** Give the lasting reason instead: "A run's own conclusion includes the `test (windows-latest)` leg, which the gate ignores, so it does not show whether the ubuntu job passed. Before you tag, check the `test (ubuntu-latest)` job of each run."
 
 ---
 
-_Reviewed: 2026-11-30T16:35:00Z_
+_Reviewed: 2026-11-30T19:50:00Z_
 _Reviewer: Claude (gsd-code-reviewer)_
 _Depth: standard_
