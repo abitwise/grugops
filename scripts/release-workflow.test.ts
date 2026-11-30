@@ -10,8 +10,9 @@
 // (T-46-SC); and neither file names an npm token, comments included.
 //
 // It does NOT locate the ubuntu gate block of ci.yml: scripts/ci-workflow.testkit.ts is the one
-// authority over that block. This file only asks ci.yml whether a job calls the reusable workflow and
-// whether its text names a token.
+// authority over that block. This file asks ci.yml whether a job calls the reusable workflow and
+// whether its text names a token, and it reads the test job's name line and os list to pin the job
+// name the release gate requires (review WR-11).
 //
 // It checks text, not behavior: a green run here says the workflow is shaped as planned, not that a
 // GitHub runner ran it green. That proof is the CI run itself, recorded in the plan's SUMMARY.
@@ -21,7 +22,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { DEFAULT_TIMEOUT_MINUTES, MAX_TIMEOUT_MINUTES, RED_CI_NEXT_STEP, RERUN_NEXT_STEP } from "./release-ci-gate.js";
+import { DEFAULT_TIMEOUT_MINUTES, MAX_TIMEOUT_MINUTES, RED_CI_NEXT_STEP, REQUIRED_CI_JOB, RERUN_NEXT_STEP } from "./release-ci-gate.js";
 
 /** The repository root, resolved from this module's own directory rather than from a caller's cwd. */
 const ROOT = join(import.meta.dirname, "..");
@@ -69,6 +70,27 @@ function jobNames(text: string): string[] {
     .slice(jobsAt + 1)
     .filter((line) => /^ {2}[A-Za-z0-9_-]+:$/.test(line))
     .map((line) => line.trim().slice(0, -1));
+}
+
+/**
+ * ubuntuTestJobName: the name ci.yml gives the ubuntu leg of its test job. It reads the job's one
+ * four-space `name:` line, fills the os placeholder with ubuntu-latest, and requires exactly one
+ * `os: [` line whose list holds ubuntu-latest as an element. It returns null when the job, that name
+ * line or that os list is missing, or when the filled-in name still holds a workflow expression (for
+ * example a second matrix dimension). Null fails the agreement test, so a shape it cannot read fails
+ * rather than passes (review WR-11).
+ */
+function ubuntuTestJobName(text: string): string | null {
+  const block = jobBlock(text, "test");
+  const nameLines = block.filter((line) => /^ {4}name:/.test(line));
+  if (nameLines.length !== 1) return null;
+  const osLines = block.filter((line) => /^\s*os:\s*\[/.test(line));
+  if (osLines.length !== 1) return null;
+  const list = /\[([^\]]*)\]/.exec(osLines[0]);
+  if (list === null || !list[1].split(",").map((item) => item.trim()).includes("ubuntu-latest")) return null;
+  const name = nameLines[0].replace(/^ {4}name:/, "").trim().replace(/\$\{\{\s*matrix\.os\s*\}\}/g, "ubuntu-latest");
+  if (name === "" || name.includes("${{")) return null;
+  return name;
 }
 
 /**
@@ -130,6 +152,41 @@ describe("the helpers read the shapes they claim to read (planted inputs)", () =
   it("topLevelBlock and jobNames read the trigger and the job list", () => {
     expect(topLevelBlock(planted, "on")).toEqual(["  workflow_call:"]);
     expect(jobNames(planted)).toEqual(["a", "b"]);
+  });
+
+  /** A ci.yml test job with `name` as its name line and `os` as its os list line (review WR-11). */
+  const ciShape = (name: string | null, os: string): string =>
+    [
+      "jobs:",
+      "  test:",
+      ...(name === null ? [] : [name]),
+      "    runs-on: ${{ matrix.os }}",
+      "    strategy:",
+      "      fail-fast: false",
+      "      matrix:",
+      os,
+      "",
+      "    steps:",
+      "      - name: Checkout",
+      "        uses: actions/checkout@v4",
+      "  packed-install:",
+      "    uses: ./.github/workflows/packed-install.yml",
+    ].join("\n");
+  const REAL_OS = "        os: [ubuntu-latest, windows-latest]";
+
+  it("ubuntuTestJobName fills the os placeholder of the real shape and of a renamed job", () => {
+    expect(ubuntuTestJobName(ciShape("    name: test (${{ matrix.os }})", REAL_OS))).toBe("test (ubuntu-latest)");
+    expect(ubuntuTestJobName(ciShape("    name: unit (${{ matrix.os }})", REAL_OS))).toBe("unit (ubuntu-latest)");
+  });
+
+  it("ubuntuTestJobName gives null for a second matrix dimension and for an os list without ubuntu-latest", () => {
+    expect(ubuntuTestJobName(ciShape("    name: test (${{ matrix.os }}, ${{ matrix.node }})", REAL_OS))).toBeNull();
+    expect(ubuntuTestJobName(ciShape("    name: test (${{ matrix.os }})", "        os: [windows-latest]"))).toBeNull();
+  });
+
+  it("ubuntuTestJobName gives null with no test job, or a test job with no four-space name line", () => {
+    expect(ubuntuTestJobName(planted)).toBeNull();
+    expect(ubuntuTestJobName(ciShape(null, REAL_OS))).toBeNull();
   });
 });
 
@@ -425,6 +482,12 @@ describe(".github/workflows/release.yml: the ci-passed job reads CI's result on 
 
   it("names github.token only on the GH_TOKEN env line", () => {
     expect(RELEASE.split("\n").filter((line) => line.includes("github.token"))).toEqual(["          GH_TOKEN: ${{ github.token }}"]);
+  });
+});
+
+describe("ci.yml still produces the job name the release gate requires (plan 46-20, WR-11)", () => {
+  it("the ubuntu leg of ci.yml's test job is named exactly REQUIRED_CI_JOB", () => {
+    expect(ubuntuTestJobName(CI)).toBe(REQUIRED_CI_JOB);
   });
 });
 

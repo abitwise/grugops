@@ -99,6 +99,9 @@ function verdictOf(observations: readonly CiJobObservation[], runs?: readonly Ci
 /** The neutral words of a re-run fail reason (review IN-18). */
 const NOT_RED_BY_RULE = "not red CI by the gate's rule";
 
+/** A jobless-run item asks to check ci.yml's job name, which may no longer match (review WR-11). */
+const HINT = "check that ci.yml still names it";
+
 const run = (id: number, headBranch: string | null, over: Partial<CiRunSeen> = {}): CiRunSeen => ({
   id,
   event: "push",
@@ -199,6 +202,8 @@ describe("ciGateVerdict: which observations count and how they combine", () => {
       expect(v.reason).toContain("7");
       // The re-run reason is neutral: not red CI by the gate's rule (review IN-18).
       expect(v.reason.includes(NOT_RED_BY_RULE)).toBe(remedy === "rerun");
+      // A counted job exists, so its name matched: no ci.yml hint (review WR-11).
+      expect(v.reason).not.toContain(HINT);
     });
   }
 
@@ -305,6 +310,7 @@ describe("ciGateVerdict: which observations count and how they combine", () => {
     expect(v.reason).toContain("run 12");
     expect(v.reason).toContain("startup_failure");
     expect(v.reason).toContain("without");
+    expect(v.reason).toContain(HINT);
   });
 
   it("V2: a run that completed cancelled without the ubuntu job fails at once with remedy rerun, naming it", () => {
@@ -312,6 +318,7 @@ describe("ciGateVerdict: which observations count and how they combine", () => {
     expect(v).toMatchObject({ verdict: "fail", remedy: "rerun" });
     expect(v.reason).toContain("run 12");
     expect(v.reason).toContain("cancelled");
+    expect(v.reason).toContain(HINT);
   });
 
   it("V3: a run that completed with no conclusion without the ubuntu job fails at once with remedy red", () => {
@@ -319,6 +326,7 @@ describe("ciGateVerdict: which observations count and how they combine", () => {
     expect(v).toMatchObject({ verdict: "fail", remedy: "red" });
     expect(v.reason).toContain("run 12");
     expect(v.reason).toContain("with no conclusion");
+    expect(v.reason).toContain(HINT);
   });
 
   // V4: the run-level remedies. A completed run with no counted job is red for failure,
@@ -342,6 +350,7 @@ describe("ciGateVerdict: which observations count and how they combine", () => {
       expect(v.reason).toContain("run 12");
       expect(v.reason).toContain(conclusion ?? "with no conclusion");
       expect(v.reason.includes(NOT_RED_BY_RULE)).toBe(remedy === "rerun");
+      expect(v.reason).toContain(HINT);
     });
   }
 
@@ -386,6 +395,31 @@ describe("ciGateVerdict: which observations count and how they combine", () => {
     expect(v.verdict).toBe("pass");
     expect(v.reason).toContain("11");
     expect(v.reason).toContain("12");
+  });
+
+  // ── a ci.yml change that renames the ubuntu job (review WR-11) ────────────────────────────────
+  // A second matrix dimension renames the job to `test (ubuntu-latest, 22)`, so no counted job
+  // exists and every run completes without one. The FAIL reason names each run and asks to check
+  // that ci.yml still names the job, because the tests themselves may be green.
+
+  const renamed = (runId: number, windowsConclusion: string) => [
+    obs({ runId, jobName: "test (ubuntu-latest, 22)" }),
+    obs({ runId, jobName: "test (windows-latest)", conclusion: windowsConclusion }),
+  ];
+
+  it("V10: a renamed ubuntu job with runs that completed failure fails with remedy red, naming both runs and the ci.yml hint", () => {
+    const v = verdictOf([...renamed(11, "failure"), ...renamed(12, "failure")], [run(11, TAG, done("failure")), run(12, "main", done("failure"))]);
+    expect(v).toMatchObject({ verdict: "fail", remedy: "red" });
+    expect(v.reason).toContain("run 11");
+    expect(v.reason).toContain("run 12");
+    expect(v.reason).toContain(HINT);
+  });
+
+  it("V11: a renamed ubuntu job with runs that completed success fails with remedy rerun and the ci.yml hint", () => {
+    const v = verdictOf([...renamed(11, "success"), ...renamed(12, "success")], [run(11, TAG, done("success")), run(12, "main", done("success"))]);
+    expect(v).toMatchObject({ verdict: "fail", remedy: "rerun" });
+    expect(v.reason).toContain(HINT);
+    expect(v.reason).toContain(NOT_RED_BY_RULE);
   });
 });
 
@@ -777,6 +811,32 @@ describe("runCiGate: the polling loop", () => {
     expect(h.sleeps).toEqual([]);
   });
 
+  /** Runs 11 (the tag push) and 12 (main) completed failure, each with only a renamed ubuntu job (review WR-11). */
+  const renamedPoll = {
+    runs: {
+      status: 200,
+      body: runsBody([11, 12], SHA, { 12: "main" }, {
+        11: { status: "completed", conclusion: "failure" },
+        12: { status: "completed", conclusion: "failure" },
+      }),
+    },
+    jobs: {
+      11: { status: 200, body: jobsBody([windows("completed", "failure"), { name: "test (ubuntu-latest, 22)", status: "completed", conclusion: "success" }]) },
+      12: { status: 200, body: jobsBody([windows("completed", "failure"), { name: "test (ubuntu-latest, 22)", status: "completed", conclusion: "success" }]) },
+    },
+  };
+
+  it("L6: a renamed ubuntu job returns 1 at once with the red-CI step and a FAIL line that asks to check ci.yml (review WR-11)", async () => {
+    const h = harness([renamedPoll]);
+    expect(await runCiGate(h.deps)).toBe(1);
+    expect(h.sleeps).toEqual([]);
+    expect(
+      h.logs.some((line) => line.startsWith("FAIL ci-passed:") && line.includes("run 11") && line.includes("run 12") && line.includes(HINT)),
+    ).toBe(true);
+    expect(h.logs[h.logs.length - 1]).toBe(RED_CI_NEXT_STEP);
+    expect(h.logs).not.toContain(RERUN_NEXT_STEP);
+  });
+
   it("fails at once when the required job completed with failure", async () => {
     const h = harness([{ runs: { status: 200, body: runsBody([11]) }, jobs: { 11: { status: 200, body: jobsBody([ubuntu("completed", "failure")]) } } }]);
     expect(await runCiGate(h.deps)).toBe(1);
@@ -1023,6 +1083,7 @@ describe("runCiGate: the polling loop", () => {
       { deps: harness([passPoll], { GITHUB_REF_NAME: "" }) },
       { deps: harness([joblessPoll("startup_failure")]) },
       { deps: harness([joblessPoll("cancelled")]) },
+      { deps: harness([renamedPoll]) },
     ];
     for (const { deps: h } of runs) {
       await runCiGate(h.deps);
