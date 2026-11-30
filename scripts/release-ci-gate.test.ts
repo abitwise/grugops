@@ -67,9 +67,43 @@ describe("ciGateVerdict: which observations count and how they combine", () => {
     expect(v.reason).toContain("101");
   });
 
-  it("passes when one run succeeded and another is still in progress", () => {
+  it("waits when one run succeeded and another is still in progress, naming both runs (review WR-05)", () => {
     const v = ciGateVerdict(SHA, [obs({ runId: 1 }), obs({ runId: 2, status: "in_progress", conclusion: null })]);
+    expect(v.verdict).toBe("wait");
+    expect(v.reason).toContain("run 1");
+    expect(v.reason).toContain("run 2");
+    expect(v.reason).toContain("succeeded");
+  });
+
+  it("waits when one run succeeded and another is still queued", () => {
+    const v = ciGateVerdict(SHA, [obs({ runId: 1 }), obs({ runId: 2, status: "queued", conclusion: null })]);
+    expect(v.verdict).toBe("wait");
+    expect(v.reason).toContain("run 2");
+  });
+
+  it("passes when two runs both completed with success, naming both run ids", () => {
+    const v = ciGateVerdict(SHA, [obs({ runId: 31 }), obs({ runId: 32 })]);
     expect(v.verdict).toBe("pass");
+    expect(v.reason).toContain("31");
+    expect(v.reason).toContain("32");
+  });
+
+  it("fails at once on one success, one in progress and one failure, naming the failing run", () => {
+    const v = ciGateVerdict(SHA, [
+      obs({ runId: 1 }),
+      obs({ runId: 2, status: "in_progress", conclusion: null }),
+      obs({ runId: 3, conclusion: "failure" }),
+    ]);
+    expect(v.verdict).toBe("fail");
+    expect(v.reason).toContain("run 3");
+    expect(v.reason).toContain("failure");
+  });
+
+  it("passes on an ubuntu success next to a windows job in progress or queued: the windows leg never holds the gate", () => {
+    for (const status of ["in_progress", "queued"]) {
+      const v = ciGateVerdict(SHA, [obs({ runId: 1 }), obs({ runId: 1, jobName: "test (windows-latest)", status, conclusion: null })]);
+      expect(v.verdict).toBe("pass");
+    }
   });
 
   it("fails when one run succeeded and another completed with failure, naming the failing run and conclusion", () => {
@@ -196,6 +230,51 @@ describe("runCiGate: the polling loop", () => {
     expect(await runCiGate(h.deps)).toBe(0);
     expect(h.sleeps).toEqual([30_000, 30_000]);
     expect(h.logs.some((line) => line.startsWith("PASS"))).toBe(true);
+  });
+
+  // The WR-05 reproduction: the main-push run (11) is green before the tag-push run (12) on the same
+  // commit finishes. Before the strict rule the gate passed on poll 1 and never read run 12.
+  const twoRunsPoll1 = {
+    runs: { status: 200, body: runsBody([11, 12]) },
+    jobs: {
+      11: { status: 200, body: jobsBody([ubuntu("completed", "success")]) },
+      12: { status: 200, body: jobsBody([ubuntu("in_progress", null)]) },
+    },
+  };
+
+  it("two runs: run 11 green, run 12 still running, then run 12 red, returns 1 after one sleep (review WR-05)", async () => {
+    const h = harness([
+      twoRunsPoll1,
+      {
+        runs: { status: 200, body: runsBody([11, 12]) },
+        jobs: {
+          11: { status: 200, body: jobsBody([ubuntu("completed", "success")]) },
+          12: { status: 200, body: jobsBody([ubuntu("completed", "failure")]) },
+        },
+      },
+    ]);
+    expect(await runCiGate(h.deps)).toBe(1);
+    expect(h.sleeps).toEqual([30_000]);
+    expect(h.logs.some((line) => line.startsWith("FAIL ci-passed:") && line.includes("run 12") && line.includes("failure"))).toBe(true);
+  });
+
+  it("two runs: run 11 green, run 12 still running, then both green, returns 0 after one sleep naming both", async () => {
+    const h = harness([
+      twoRunsPoll1,
+      {
+        runs: { status: 200, body: runsBody([11, 12]) },
+        jobs: {
+          11: { status: 200, body: jobsBody([ubuntu("completed", "success")]) },
+          12: { status: 200, body: jobsBody([ubuntu("completed", "success")]) },
+        },
+      },
+    ]);
+    expect(await runCiGate(h.deps)).toBe(0);
+    expect(h.sleeps).toEqual([30_000]);
+    const pass = h.logs.find((line) => line.startsWith("PASS ci-passed:"));
+    expect(pass).toBeDefined();
+    expect(pass).toContain("run 11");
+    expect(pass).toContain("12");
   });
 
   it("asks for ci.yml push runs of this commit, then each run's latest-attempt jobs, at the default API", async () => {
