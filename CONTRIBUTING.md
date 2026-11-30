@@ -266,11 +266,45 @@ think". The GitHub settings below are stated as the read-only `gh api` calls ret
   rule, name `v*`, type `branch`. Step 1 asks for a rule of ref type Tag, so the environment
   admits branches named `v*` and has no rule for `v*` tags. Open for the maintainer: change the
   rule to ref type Tag before the next release tag. How a tag-started `publish` job fares against
-  the current rule is not tested, `UNKNOWN - verify`.
+  the current rule is not tested, `UNKNOWN - verify`. Changed on 2026-11-30; see
+  "Repository settings, 2026-11-30".
 - Tag ruleset for `v*` (step 2): not created. `gh api repos/abitwise/grugops/rulesets` printed
   `[]`, and so did the same call with `includes_parents=true` and with `targets=tag`. Open for the
-  maintainer.
+  maintainer. Changed on 2026-11-30; see "Repository settings, 2026-11-30".
 - The trusted publisher's environment requirement (step 4): not set; it is step 4 of "Protecting
   the publish job", done immediately before the next release tag. The maintainer did not report
   doing it, and an agent cannot read it.
 - `gh secret list` printed nothing, so the repository holds no npm token.
+
+#### Repository settings, 2026-11-30
+
+On 2026-11-30 an agent applied steps 1 and 2 of "Protecting the publish job" with `gh api`, at the
+maintainer's instruction: his reply in the phase 46 UAT, test 1, was "1: apply it". This departs
+from "Who does what", which says no agent creates or changes the repository's environments or
+rulesets. The maintainer gave the instruction explicitly. The rule in "Who does what" stays as
+written.
+
+- Before: the read-back at 2026-11-29T22:35Z showed one deployment rule on the environment
+  `npm-release`, name `v*`, type `branch` (policy 68786790), and
+  `gh api repos/abitwise/grugops/rulesets` printed `[]`.
+- Step 1: deployment policy 68834987, name `v*`, type `tag`, was added, and branch policy 68786790
+  was deleted. No required reviewers were added; they are optional in step 1.
+- Step 2: ruleset 28377435, "release tags v*", was created with target `tag`, enforcement
+  `active`, include `refs/tags/v*`, rules restricting creation, update and deletion, and a bypass
+  list holding the repository admin role (actor type `RepositoryRole`, id 5) with bypass mode
+  `always`.
+- Read-back at 2026-11-30T10:18Z, from the account `abitwise`, with read-only `gh api` calls. Every
+  value matches what the agent recorded when it applied the change:
+  - `gh api repos/abitwise/grugops/environments/npm-release/deployment-branch-policies` lists one
+    rule: id 68834987, name `v*`, type `tag`.
+  - `gh api repos/abitwise/grugops/environments/npm-release --jq '.protection_rules'` lists one
+    rule, of type `branch_policy`, and no required reviewers rule.
+  - `gh api repos/abitwise/grugops/rulesets` lists one ruleset: id 28377435, name
+    "release tags v*", target `tag`, enforcement `active`, created at 2026-11-30T08:31:43Z.
+  - `gh api repos/abitwise/grugops/rulesets/28377435` shows include `["refs/tags/v*"]`, exclude
+    `[]`, rules `creation`, `update` and `deletion`, and one bypass actor: id 5, type
+    `RepositoryRole`, mode `always`.
+- Still open: step 4, replacing the trusted publisher with one that requires the environment. It
+  is done immediately before the next release tag, because a new configuration that completes no
+  publish within 2 days expires; the UAT deferred it on purpose (test 2). Step 5 follows that
+  release.
