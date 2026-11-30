@@ -148,20 +148,30 @@ deployment", "Creating rulesets for a repository" and "Available rules for rules
    GitHub asks. The release can start without waiting for the `main` push run to finish.
    Do not cancel a `ci` run on the tagged commit; a cancelled run fails the gate.
    Every `ci` push run on the commit counts, branch runs included: a run of a feature branch that
-   was later fast-forwarded to `main` counts too (review IN-21). The run list shows only each
-   run's own conclusion, which is `failure` for every run today because of the windows leg, so
-   before you tag, check the `test (ubuntu-latest)` job of each run (review WR-12):
+   was later fast-forwarded to `main` counts too (review IN-21). A run's own conclusion
+   includes the `test (windows-latest)` leg, which the gate ignores, so it does not show whether
+   the ubuntu job passed (review IN-28). Before you tag, check the `test (ubuntu-latest)` job of
+   each run (review WR-12). The check prints each run's own status and conclusion, then its ubuntu
+   job's (review WR-13):
 
    ```sh
    sha=$(git rev-parse HEAD)
    for id in $(gh run list --workflow ci.yml --commit "$sha" --event push --limit 100 --json databaseId --jq '.[].databaseId'); do
-     gh run view "$id" --json databaseId,headBranch,jobs --jq '"run \(.databaseId) (\(.headBranch)): test (ubuntu-latest) " + ([.jobs[] | select(.name == "test (ubuntu-latest)") | "\(.status)/\(.conclusion)"] | if length == 0 then "missing" else join(", ") end)'
+     gh run view "$id" --json databaseId,headBranch,status,conclusion,jobs --jq '"run \(.databaseId) (\(.headBranch)) \(.status)/\(.conclusion): test (ubuntu-latest) " + ([.jobs[] | select(.name == "test (ubuntu-latest)") | "\(.status)/\(.conclusion)"] | if length == 0 then "missing" else join(", ") end)'
    done
    ```
 
-   Every run must show `test (ubuntu-latest) completed/success`.
-   A run still queued or in progress is fine; the gate waits for it. Re-run any run whose ubuntu
-   job did not succeed or that shows `missing`. If its ubuntu job fails again, fix the code before
+   Each run must end with `completed/success` for its ubuntu job. What each line means:
+
+   - The ubuntu job shows `completed/success`: that run is ready, whatever its own conclusion.
+   - The run is not yet `completed` and its ubuntu job has not completed or shows `missing`: the
+     gate would wait for that run. Check again before you tag if you can.
+   - The ubuntu job shows `completed` with any other conclusion: the gate would fail at once on
+     that run. Once the run is `completed`, re-run it.
+   - The run is `completed` and its ubuntu job shows `missing`: the gate would fail at once on that
+     run. Re-run it.
+
+   If its ubuntu job fails again, or still shows `missing`, fix the cause in a new commit before
    tagging. GitHub re-runs a run only up to 30 days after it first ran. A run that cannot be
    re-run keeps the gate from passing on this commit, so make a new commit before tagging.
    Nothing is tagged yet, so no version is spent.
