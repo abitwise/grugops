@@ -21,9 +21,12 @@
 #   3. the packed tarball installs on ubuntu-latest and windows-latest (the reusable
 #      packed-install workflow, the same definition ci.yml calls on every push);
 # and, beside gate 3, the CI gate (review WR-03): ordinary CI passed on the tagged commit, meaning
-# a `ci` run (event push) on GITHUB_SHA has its `test (ubuntu-latest)` job concluded `success` and
-# no such job concluded otherwise (the `ci-passed` job runs the gate script, which waits up to 50
-# minutes for it). The publish job needs both.
+# every `test (ubuntu-latest)` job of a `ci` run (event push) on GITHUB_SHA has finished with
+# `success` (review WR-05). A queued or running one holds the gate, even next to a success; the
+# windows leg is not counted. The tag push starts a ci run that the gate always waits for. The
+# `ci-passed` job runs the gate script, which waits up to 90 minutes for those jobs, within the
+# job's timeout of 120, and waits out a GitHub rate limit as GitHub asks (review WR-06). The
+# publish job needs both.
 # The full vitest suite is still not re-run here (D-04): the CI gate reads the result of the run
 # ordinary CI already makes on every push, tags included.
 #
@@ -31,12 +34,17 @@
 # GitHub issues to the publish job alone. This file names no npm token anywhere, and the
 # repository holds none. Top-level permissions are read-only repository contents. The publish job
 # runs in the GitHub environment `npm-release` (review WR-04). Once a human limits that environment
-# to `v*` tags and the npm trusted publisher requires it (CONTRIBUTING.md, "Protecting the publish
-# job"), a release.yml edited on a branch cannot get a token npm accepts.
+# to `v*` tags, a tag ruleset limits who may create `v*` tags, and the npm trusted publisher
+# requires the environment (CONTRIBUTING.md, "Protecting the publish job", steps 1, 2 and 4), a
+# release.yml edited on a branch cannot get a token npm accepts.
 #
-# NEVER RE-RUN UNDER THE SAME VERSION (D-07). npm versions are permanent. When a staged version is
-# rejected, or a run fails after the tag is pushed, the fix ships as the next version number and
-# this tag stays as history. Nothing is re-tagged.
+# NEVER REUSE A VERSION (D-07). npm versions are permanent. When a staged version is rejected, or a
+# run fails after the tag is pushed, the fix ships as the next version number and this tag stays as
+# history. Nothing is re-tagged. One exception is not a reuse: when `ci-passed` failed with its
+# re-run next step (a timeout, a GitHub API refusal or a response it could not read), nothing was
+# staged, and the maintainer may re-run the failed jobs of the same run, which uses the same
+# GITHUB_SHA and GITHUB_REF (the maintainer's UAT decision on review WR-06; CONTRIBUTING.md, "Each
+# release", step 5).
 #
 # WHICH TARBALL IS STAGED (INST-06; 46-RESEARCH Open Question 10). The packed-install workflow packs
 # the tarball once and uploads it as the `grugops-tarball` artifact; its install jobs test that
@@ -99,18 +107,22 @@ jobs:
         run: npm run freshness
 
   # ── The CI gate: ordinary CI passed on the tagged commit (review WR-03; D-04 unchanged) ────────
-  # Reads CI's result instead of re-running the suite. It requires the `test (ubuntu-latest)` job of
-  # a `ci` run (event push) on this commit and ignores the windows leg, which fails every run today
-  # and is outside phase 46 (CAP-02, HOST-02). The tag push starts a ci run alongside this one, so
-  # the script polls every 30 seconds for up to 50 minutes; the job's timeout is 60. Listing ci.yml
-  # runs and their jobs needs read access to Actions, granted to this job alone. GITHUB_SHA,
-  # GITHUB_REPOSITORY and GITHUB_API_URL come from the runner's own environment, so no workflow
-  # expression enters the run script; the read-only token arrives on an `env:` line.
+  # Reads CI's result instead of re-running the suite. It passes only when every
+  # `test (ubuntu-latest)` job of a `ci` run (event push) on this commit has finished with
+  # `success`; a queued or running one holds the gate, even next to a success (review WR-05). It
+  # ignores the windows leg, which fails every run today and is outside phase 46 (CAP-02, HOST-02).
+  # The tag push starts a ci run alongside this one, and the gate always waits for it, so the
+  # script polls every 30 seconds for up to 90 minutes; the job's timeout is 120. A GitHub rate
+  # limit is waited out as GitHub asks (review WR-06). Its last log line names the next step: red
+  # CI ships the fix as the next version, any other failure staged nothing and may be re-run.
+  # Listing ci.yml runs and their jobs needs read access to Actions, granted to this job alone.
+  # GITHUB_SHA, GITHUB_REPOSITORY and GITHUB_API_URL come from the runner's own environment, so no
+  # workflow expression enters the run script; the read-only token arrives on an `env:` line.
   ci-passed:
     name: ci-passed
     needs: gates
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 120
     permissions:
       contents: read
       actions: read
@@ -147,9 +159,10 @@ jobs:
   # file, and matches an environment only when its configuration names one. Without an environment,
   # anyone with write access could push a branch whose release.yml drops the gates, and that run's
   # OIDC token would be accepted. With this job in `npm-release`, the environment limited to `v*`
-  # tags, and the trusted publisher requiring `npm-release`, a release.yml edited on a branch cannot
-  # get a token npm accepts. Creating and limiting the environment and changing the trusted
-  # publisher are human steps, written down in CONTRIBUTING.md, "Protecting the publish job". GitHub
+  # tags, a tag ruleset limiting who may create `v*` tags, and the trusted publisher requiring
+  # `npm-release`, a release.yml edited on a branch cannot get a token npm accepts. Creating and
+  # limiting the environment, adding the ruleset and changing the trusted publisher are human
+  # steps, written down in CONTRIBUTING.md, "Protecting the publish job". GitHub
   # creates a missing environment, with no protection rules, the first time a job naming it runs, so
   # a human creates `npm-release` before the next release tag.
   publish:
