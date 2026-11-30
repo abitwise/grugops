@@ -582,8 +582,9 @@ describe("the gate script, release.yml and CONTRIBUTING.md state the same tag-pu
   });
 
   it("release.yml says a cancelled ci job is not red CI (WR-08)", () => {
-    // The sentence that carries the rule, not the bare word (review IN-20).
-    expect(joined(RELEASE).toLowerCase()).toContain("any other failure staged nothing, including a cancelled ci job");
+    // The sentence that carries the rule, not the bare word (review IN-20), stated directly (review IN-23).
+    expect(joined(RELEASE).toLowerCase()).toContain("a cancelled ci job is not red ci; it takes the re-run step");
+    expect(joined(RELEASE).toLowerCase()).not.toContain("including a cancelled ci job");
   });
 });
 
@@ -619,5 +620,36 @@ describe("the gate script, release.yml and CONTRIBUTING.md state the same run-le
 
   it("CONTRIBUTING.md no longer pairs the cancelled and skipped conclusions (IN-18)", () => {
     expect(joined(CONTRIBUTING).toLowerCase().replaceAll("`", "")).not.toContain("cancelled or skipped");
+  });
+});
+
+describe("the gate script, release.yml and CONTRIBUTING.md state the per-run check before tagging, the start-up rule's reason, the cancelled-job rule and a skipped job or run (plan 46-20, WR-12, IN-22, IN-23, IN-24)", () => {
+  /** The joined text, lower-cased, with every backtick removed. */
+  const flatOf = (text: string): string => joined(text).toLowerCase().replaceAll("`", "");
+
+  for (const [label, text] of [
+    ["scripts/release-ci-gate.ts", GATE],
+    [".github/workflows/release.yml", RELEASE],
+    ["CONTRIBUTING.md", CONTRIBUTING],
+  ] as const) {
+    it(`${label} says 'a skipped job or run' (IN-24)`, () => {
+      expect(flatOf(text)).toContain("a skipped job or run");
+    });
+  }
+
+  it("the gate header gives the true reason for the start-up rule, not a defect in the commit (IN-22)", () => {
+    expect(flatOf(GATE)).toContain("to stay safe, even when another run on the same commit started");
+    expect(flatOf(GATE)).not.toContain("defect in that commit");
+  });
+
+  it("the gate header says why a run-level timed_out takes the re-run step (IN-24)", () => {
+    expect(flatOf(GATE)).toContain("a run that completed timed_out without that job takes the re-run step");
+  });
+
+  it("CONTRIBUTING.md step 2 checks the test (ubuntu-latest) job of each run before tagging (WR-12)", () => {
+    expect(CONTRIBUTING).toContain(`select(.name == "${REQUIRED_CI_JOB}")`);
+    expect(CONTRIBUTING).toContain('gh run view "$id" --json databaseId,headBranch,jobs');
+    expect(flatOf(CONTRIBUTING)).toContain("every run must show test (ubuntu-latest) completed/success");
+    expect(CONTRIBUTING).not.toContain("re-run any that was cancelled");
   });
 });
