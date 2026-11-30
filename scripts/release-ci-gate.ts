@@ -43,7 +43,10 @@
 // job's name line and its os matrix list. scripts/release-workflow.test.ts fails when the two stop
 // agreeing (review WR-11). If a ci.yml change that the test did not catch renames the job anyway,
 // every ci run completes without it and the gate fails at once (WHAT COUNTS). The FAIL line then
-// asks to check that ci.yml still names the job, because the tests themselves may be green.
+// asks to check that ci.yml still names the job, because the tests themselves may be green. It asks
+// only when the run listed other jobs (review IN-26). A run that listed none, such as one that
+// completed `startup_failure` or was cancelled while still queued, started no job, so its job names
+// say nothing about ci.yml.
 //
 // WHY THE ACTIONS API AND `actions: read`. The check-runs list for a commit mixes the jobs of the
 // release run with the jobs of the ci runs, and the two share job names (`packed-install / ...`).
@@ -255,8 +258,9 @@ const describeState = (o: CiJobObservation): string =>
  *   1. any counted job completed with a conclusion other than `success`, or any listed push run on
  *      sha that completed without a counted job → fail, naming each; remedy red when any such job
  *      concluded `failure` or `timed_out` or has no conclusion, or any such run completed `failure`
- *      or `startup_failure` or with no conclusion (review WR-10), else remedy rerun; each jobless
- *      run's item asks to check that ci.yml still names the job (review WR-11);
+ *      or `startup_failure` or with no conclusion (review WR-10), else remedy rerun; the item of a
+ *      jobless run that listed other jobs asks to check that ci.yml still names the job (review
+ *      WR-11, IN-26);
  *   2. any listed push run on sha with no counted job that has not completed (a null status
  *      included) → wait, naming those runs;
  *   3. no listed push run on sha has headBranch equal to tag → wait, naming the tag;
@@ -266,6 +270,8 @@ const describeState = (o: CiJobObservation): string =>
  *      run from the push of the tag.
  * Before the pass, an invariant: at least one counted job exists. Checks 1 to 3 make a breach
  * unreachable (review IN-17); a breach throws rather than passes.
+ * `observations` holds every job of each listed run, as pollOnce records them, which is how the
+ * verdict knows whether a run listed any job.
  */
 export function ciGateVerdict(
   sha: string,
@@ -279,12 +285,15 @@ export function ciGateVerdict(
   const missingJob = onSha.filter((r) => !countedRunIds.has(r.id));
   const finishedWithoutJob = missingJob.filter((r) => r.status === "completed");
   const bad = counted.filter((o) => o.status === "completed" && o.conclusion !== "success");
+  /** Whether the run listed any job at all; only then can its job names point at ci.yml (review IN-26). */
+  const listedJobs = (runId: number): boolean => observations.some((o) => o.runId === runId);
   if (bad.length > 0 || finishedWithoutJob.length > 0) {
     const named = [
       ...bad.map((o) => `run ${o.runId} concluded ${o.conclusion ?? "with no conclusion"}`),
       ...finishedWithoutJob.map(
         (r) =>
-          `run ${r.id} completed ${r.conclusion ?? "with no conclusion"} without a ${REQUIRED_CI_JOB} job (check that ${CI_WORKFLOW_FILE} still names it)`,
+          `run ${r.id} completed ${r.conclusion ?? "with no conclusion"} without a ${REQUIRED_CI_JOB} job` +
+          (listedJobs(r.id) ? ` (it listed other jobs; check that ${CI_WORKFLOW_FILE} still names it)` : ""),
       ),
     ].join("; ");
     const red =
