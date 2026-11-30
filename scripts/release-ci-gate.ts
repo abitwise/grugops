@@ -4,12 +4,14 @@
 //   node scripts/release-ci-gate.js
 //     exit 0 — every `test (ubuntu-latest)` job of a `ci` workflow run (event push) on GITHUB_SHA
 //              has completed and concluded `success`, and at least one such job exists.
-//     exit 1 — such a job concluded otherwise, the wait ran out, the environment is not valid, or the
-//              GitHub API refused a request or answered in a shape this script does not read.
+//     exit 1 — such a job concluded otherwise, the wait ran out, the environment is not valid, the
+//              GitHub API refused a request or answered in a shape this script does not read, or a
+//              GitHub rate limit asked for a wait that would end after the deadline. The last log
+//              line is always one of the two next steps (NEXT STEP below).
 //
 // It reads GITHUB_SHA, GITHUB_REPOSITORY and GITHUB_API_URL (GitHub sets all three in every run
 // step), GH_TOKEN (the job's read-only token, passed on an `env:` line) and an optional
-// CI_GATE_TIMEOUT_MINUTES (an integer from 1 to 55; anything else means the default of 50).
+// CI_GATE_TIMEOUT_MINUTES (an integer from 1 to 110; anything else means the default of 90).
 //
 // Node stdlib ONLY — the global fetch. Zero npm dependencies. CI-only: excluded from the package
 // (`!scripts/release-ci-gate.js` in package.json `files`).
@@ -39,10 +41,33 @@
 // WHY IT WAITS. ci.yml runs on every push, tags included, so the tag push starts a ci run at the
 // same moment as the release run, and the main push started one earlier only when this commit was
 // the pushed tip. Both count, and under the strict rule (WHAT COUNTS) the gate now always waits for
-// the tag-push run as well, even when the main-push run is already green. The ubuntu test job took 36 minutes in the tag-push run of
-// 2026-11-29, so the gate polls every 30 seconds for up to 50 minutes (the job's own timeout is
-// 60). A network error or an HTTP 5xx is waited out; any other refusal fails at once, because a
-// wrong token or a missing permission will not fix itself.
+// the tag-push run as well, even when the main-push run is already green. The ubuntu test job took
+// 36 to 48 minutes in the five ci runs of 2026-11-28 and 2026-11-29 (review WR-06), so the gate
+// polls every 30 seconds for up to 90 minutes by default, and the ci-passed job's timeout is 120.
+// CI_GATE_TIMEOUT_MINUTES can set the wait from 1 to 110 minutes, which still leaves the job time
+// to report before its own timeout.
+//
+// The budget is fixed and counted from the start of ci-passed, not from the ci run's
+// run_started_at. A deadline taken from run_started_at would depend on API data that is absent
+// until the run is listed, would compare GitHub's timestamps with the runner's clock, and would
+// still need a job timeout above it. The gates job before ci-passed ran 27 seconds in release run
+// 46276277925, so the two starting points differ by well under a minute.
+//
+// A network error or an HTTP 5xx is waited out. So is a GitHub rate limit: HTTP 429, or HTTP 403
+// with `x-ratelimit-remaining: 0` or a `retry-after` header. GitHub's REST docs ("Rate limits for
+// the REST API", read 2026-11-30) say: "If the retry-after response header is present, you should
+// not retry your request until after that many seconds has elapsed"; if x-ratelimit-remaining is
+// 0, not until the epoch second in x-ratelimit-reset; "Otherwise, wait for at least one minute
+// before retrying"; and "Continuing to make requests while you are rate limited may result in the
+// banning of your integration." The gate therefore pauses for retry-after seconds, else until
+// x-ratelimit-reset, else 60 seconds, and never for less than one 30-second poll; when that pause
+// would end after the deadline it fails at once rather than send another request. Any other
+// refusal, including a 403 with neither header, fails at once, because a wrong token or a missing
+// permission will not fix itself.
+//
+// The request rate is low. Each poll sends one runs request and one jobs request per run, so two
+// runs cost about 360 requests an hour, against GITHUB_TOKEN's 1,000 requests per hour per
+// repository.
 //
 // WHAT COUNTS. Only observations whose run is on this exact commit, whose event is `push` and
 // whose job is `test (ubuntu-latest)`. The gate passes only when every counted job has completed
@@ -57,6 +82,14 @@
 // one, 27 seconds in release run 46276277925, so the tag-push run is listed by the first poll. A
 // list longer than one page is refused rather than judged in part, because the part not read
 // could hold the failure.
+//
+// NEXT STEP. Every failing run ends with one of two lines, RED_CI_NEXT_STEP or RERUN_NEXT_STEP,
+// because the two cases need different remedies. Red CI on the tagged commit means the code is
+// wrong: the fix ships as the next version, and nothing is re-tagged (D-07). A timeout, an API
+// refusal, a rate limit past the deadline, an invalid environment or a response the gate could not
+// read says nothing about the code, and nothing was staged, so the maintainer may re-run the failed
+// jobs of the same release run (the maintainer's UAT decision on review WR-06). A re-run uses the
+// same GITHUB_SHA and GITHUB_REF, so it neither reuses a version on npm nor re-tags anything.
 //
 // THE TOKEN. It is read from GH_TOKEN and handed to fetchJson as its own argument, which sends it
 // only in the Authorization header. It never enters a URL or a logged line; a unit test asserts
@@ -74,11 +107,22 @@ export const REQUIRED_CI_JOB = "test (ubuntu-latest)";
 /** Seconds between polls while the required job has not finished. */
 export const POLL_SECONDS = 30;
 
-/** Minutes the gate waits for the required job before it fails. The ci-passed job's timeout is 60. */
-export const DEFAULT_TIMEOUT_MINUTES = 50;
+/** Minutes the gate waits for the required jobs before it fails. The ci-passed job's timeout is 120. */
+export const DEFAULT_TIMEOUT_MINUTES = 90;
 
 /** The largest CI_GATE_TIMEOUT_MINUTES honored, so the gate always reports before its job times out. */
-const MAX_TIMEOUT_MINUTES = 55;
+export const MAX_TIMEOUT_MINUTES = 110;
+
+/** The pause after a rate limit that gives no usable hint, as GitHub's REST docs ask. */
+const RATE_LIMIT_DEFAULT_SECONDS = 60;
+
+/** The last log line when CI is red on the tagged commit (D-07). */
+export const RED_CI_NEXT_STEP =
+  "next step: CI is red on the tagged commit and nothing was staged; fix the code and ship the fix as the next version (CONTRIBUTING.md, Never re-tag, never reuse a version).";
+
+/** The last log line of every other failure: nothing was staged and CI is not known to be red. */
+export const RERUN_NEXT_STEP =
+  "next step: nothing was staged and CI is not known to be red; the maintainer may re-run the failed jobs of this release run (CONTRIBUTING.md, Each release, step 5).";
 
 /** The most items one list request returns; a longer list is refused (see WHAT COUNTS). */
 const PER_PAGE = 100;
@@ -103,11 +147,18 @@ export interface CiGateVerdict {
   reason: string;
 }
 
+/** The three response headers that tell a rate limit from a refusal, or null when absent. */
+export interface RateLimitHeaders {
+  retryAfter: string | null;
+  rateLimitRemaining: string | null;
+  rateLimitReset: string | null;
+}
+
 /** Everything runCiGate touches outside itself, injected so the tests need no network and no real time. */
 export interface CiGateDeps {
   env: Record<string, string | undefined>;
   /** GET `url` with `token` in the Authorization header. Throws on a network error. */
-  fetchJson(url: string, token: string): Promise<{ status: number; body: unknown }>;
+  fetchJson(url: string, token: string): Promise<{ status: number; body: unknown; headers: RateLimitHeaders }>;
   sleep(ms: number): Promise<void>;
   now(): number;
   log(line: string): void;
@@ -149,7 +200,7 @@ export function ciGateVerdict(sha: string, observations: readonly CiJobObservati
   return { verdict: "pass", reason: `${REQUIRED_CI_JOB} on ${sha} concluded success in every counted run: ${good.map((o) => o.runId).join(", ")}` };
 }
 
-/** The deadline in minutes: CI_GATE_TIMEOUT_MINUTES when it is an integer from 1 to 55, else the default. */
+/** The deadline in minutes: CI_GATE_TIMEOUT_MINUTES when it is an integer from 1 to MAX_TIMEOUT_MINUTES, else the default. */
 function timeoutMinutes(raw: string | undefined, log: (line: string) => void): number {
   if (raw === undefined) return DEFAULT_TIMEOUT_MINUTES;
   if (/^[0-9]+$/.test(raw)) {
@@ -160,8 +211,33 @@ function timeoutMinutes(raw: string | undefined, log: (line: string) => void): n
   return DEFAULT_TIMEOUT_MINUTES;
 }
 
+/**
+ * A wait-worthy problem. `rateLimitMs` is set only for a GitHub rate limit: the wait GitHub asked
+ * for, before which no request may be sent.
+ */
+type Transient = { kind: "transient"; reason: string; rateLimitMs?: number };
+
 /** One poll's outcome: observations, a wait-worthy transient problem, or a fatal one. */
-type PollResult = { kind: "ok"; observations: CiJobObservation[] } | { kind: "transient"; reason: string } | { kind: "fatal"; reason: string };
+type PollResult = { kind: "ok"; observations: CiJobObservation[] } | Transient | { kind: "fatal"; reason: string };
+
+const WHOLE_NUMBER_RE = /^[0-9]+$/;
+
+/** True when an HTTP status and its headers mark a GitHub rate limit rather than a refusal. */
+function isRateLimit(status: number, h: RateLimitHeaders): boolean {
+  if (status === 429) return true;
+  return status === 403 && (h.rateLimitRemaining?.trim() === "0" || h.retryAfter !== null);
+}
+
+/** The wait GitHub asks for: retry-after seconds, else until x-ratelimit-reset, else 60 seconds. */
+function rateLimitWaitMs(h: RateLimitHeaders, nowMs: number): number {
+  const retryAfter = h.retryAfter?.trim() ?? "";
+  if (WHOLE_NUMBER_RE.test(retryAfter)) return Number(retryAfter) * 1000;
+  const reset = h.rateLimitReset?.trim() ?? "";
+  if (h.rateLimitRemaining?.trim() === "0" && WHOLE_NUMBER_RE.test(reset)) return Math.max(0, Number(reset) * 1000 - nowMs);
+  return RATE_LIMIT_DEFAULT_SECONDS * 1000;
+}
+
+const seconds = (ms: number): number => Math.ceil(ms / 1000);
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
@@ -172,14 +248,22 @@ async function getList(
   token: string,
   key: string,
   what: string,
-): Promise<{ kind: "ok"; items: unknown[] } | { kind: "transient"; reason: string } | { kind: "fatal"; reason: string }> {
-  let res: { status: number; body: unknown };
+): Promise<{ kind: "ok"; items: unknown[] } | Transient | { kind: "fatal"; reason: string }> {
+  let res: { status: number; body: unknown; headers: RateLimitHeaders };
   try {
     res = await deps.fetchJson(url, token);
   } catch (err) {
     return { kind: "transient", reason: `network error reading ${what}: ${(err as Error).message}` };
   }
   if (res.status >= 500 && res.status <= 599) return { kind: "transient", reason: `HTTP ${res.status} reading ${what}` };
+  if (isRateLimit(res.status, res.headers)) {
+    const waitMs = rateLimitWaitMs(res.headers, deps.now());
+    return {
+      kind: "transient",
+      reason: `HTTP ${res.status} reading ${what} is a GitHub rate limit; GitHub asks for ${seconds(waitMs)} seconds`,
+      rateLimitMs: waitMs,
+    };
+  }
   if (res.status < 200 || res.status > 299) return { kind: "fatal", reason: `HTTP ${res.status} reading ${what}` };
   const body = res.body;
   if (!isObject(body) || !Array.isArray(body[key]) || typeof body.total_count !== "number") {
@@ -252,21 +336,38 @@ export async function runCiGate(deps: CiGateDeps): Promise<number> {
   if (!apiRaw.startsWith("https://")) problems.push(`GITHUB_API_URL ${JSON.stringify(apiRaw)} does not start with https://`);
   if (problems.length > 0) {
     for (const p of problems) log(`FAIL ci-passed: ${p}`);
+    log(RERUN_NEXT_STEP);
     return 1;
   }
   const api = apiRaw.replace(/\/+$/, "");
   const minutes = timeoutMinutes(env.CI_GATE_TIMEOUT_MINUTES, log);
   const deadline = deps.now() + minutes * 60_000;
-  log(`ci-passed: waiting up to ${minutes} minutes for ${REQUIRED_CI_JOB} of a ${CI_WORKFLOW_FILE} push run on ${sha}`);
+  log(`ci-passed: waiting up to ${minutes} minutes for every ${REQUIRED_CI_JOB} job of a ${CI_WORKFLOW_FILE} push run on ${sha}`);
   let lastWait = `no ${CI_WORKFLOW_FILE} push run on ${sha} has been read yet`;
   for (let poll = 1; ; poll += 1) {
     const result = await pollOnce(deps, api, repo, sha, token);
+    let pauseMs = POLL_SECONDS * 1000;
     if (result.kind === "fatal") {
       log(`FAIL ci-passed: ${result.reason}`);
+      log(RERUN_NEXT_STEP);
       return 1;
     }
     if (result.kind === "transient") {
       lastWait = result.reason;
+      if (result.rateLimitMs !== undefined) {
+        pauseMs = Math.max(pauseMs, result.rateLimitMs);
+        if (deps.now() + pauseMs > deadline) {
+          log(
+            `FAIL ci-passed: ${result.reason}, which ends after the deadline of ${minutes} minutes; ` +
+              "no further request is sent while rate limited",
+          );
+          log(RERUN_NEXT_STEP);
+          return 1;
+        }
+        log(`WAIT ci-passed (poll ${poll}): ${result.reason}; next request in ${seconds(pauseMs)} seconds`);
+        await deps.sleep(pauseMs);
+        continue;
+      }
       log(`WAIT ci-passed (poll ${poll}): ${result.reason}`);
     } else {
       const v = ciGateVerdict(sha, result.observations);
@@ -277,6 +378,7 @@ export async function runCiGate(deps: CiGateDeps): Promise<number> {
       }
       if (v.verdict === "fail") {
         log(`FAIL ci-passed: ${line}`);
+        log(RED_CI_NEXT_STEP);
         return 1;
       }
       lastWait = v.reason;
@@ -284,14 +386,15 @@ export async function runCiGate(deps: CiGateDeps): Promise<number> {
     }
     if (deps.now() >= deadline) {
       log(`FAIL ci-passed: timed out after ${minutes} minutes; still waiting because ${lastWait}`);
+      log(RERUN_NEXT_STEP);
       return 1;
     }
-    await deps.sleep(POLL_SECONDS * 1000);
+    await deps.sleep(pauseMs);
   }
 }
 
 async function main(): Promise<void> {
-  const fetchJson = async (url: string, token: string): Promise<{ status: number; body: unknown }> => {
+  const fetchJson = async (url: string, token: string): Promise<{ status: number; body: unknown; headers: RateLimitHeaders }> => {
     const res = await fetch(url, {
       headers: {
         Authorization: `Bearer ${token}`,
@@ -301,11 +404,18 @@ async function main(): Promise<void> {
       },
       signal: AbortSignal.timeout(30_000),
     });
+    // Exactly these three response headers are read, for ok and non-ok responses alike, so getList
+    // can tell a rate limit from a refusal. Nothing else from the response headers is kept.
+    const headers: RateLimitHeaders = {
+      retryAfter: res.headers.get("retry-after"),
+      rateLimitRemaining: res.headers.get("x-ratelimit-remaining"),
+      rateLimitReset: res.headers.get("x-ratelimit-reset"),
+    };
     if (!res.ok) {
       await res.body?.cancel();
-      return { status: res.status, body: null };
+      return { status: res.status, body: null, headers };
     }
-    return { status: res.status, body: await res.json() };
+    return { status: res.status, body: await res.json(), headers };
   };
   const code = await runCiGate({
     env: process.env,
@@ -320,6 +430,7 @@ async function main(): Promise<void> {
 if (isEntrypoint(import.meta.url)) {
   main().catch((err: unknown) => {
     console.log(`FAIL ci-passed: ${(err as Error).message}`);
+    console.log(RERUN_NEXT_STEP);
     process.exitCode = 1;
   });
 }
