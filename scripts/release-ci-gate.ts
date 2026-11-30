@@ -104,12 +104,22 @@
 // whose jobs are not listed yet does not pass. A listed ci push run on this commit that has
 // completed without a `test (ubuntu-latest)` job fails the gate at once, naming the run and its
 // conclusion (review WR-10). It is red CI when the run completed `failure` or `startup_failure` or
-// with no conclusion, because a ci.yml that fails to start on the tagged commit is a defect in that
-// commit. Any other conclusion takes the re-run step, for example a run cancelled while still
-// queued. Only a run that has not completed, or that reports no status, keeps the wait. The
-// run-level state is read only for a run with no counted job: a run whose ubuntu job is green
-// passes even when the run as a whole completed `failure` because of its windows leg, as both ci
-// runs on the 3.1.0-rc.1 commit did. In the one sample read, run 46276278011 and its ubuntu job were both
+// with no conclusion. The gate reads only the run's conclusion, which does not say why the run did
+// not start its jobs. So the rule treats such a run as red
+// to stay safe, even when another run on the same commit started (review IN-22; test V1 is that case).
+// A start-up failure on GitHub's side therefore also spends a version number. Nothing is staged, and
+// the next version is a new commit with ci runs of its own. The maintainer kept the rule (UAT test
+// 11). Any other conclusion takes the re-run step, for example a run cancelled while still queued.
+// A run that completed `timed_out` without that job takes the re-run step
+// while a counted job that concluded `timed_out` is red (review IN-24). That job ran the suite on
+// this commit past its time limit, which the gate reads as red. A run with no `test (ubuntu-latest)`
+// job did not run that suite, so the maintainer's rule (UAT test 9: red for `failure`,
+// `startup_failure` or no conclusion, the re-run step otherwise) sends it to the re-run step, whose
+// remedy for that conclusion is the next version. Only a run that has not completed, or that
+// reports no status, keeps the wait. The run-level state is read only for a run with no counted
+// job: a run whose ubuntu job is green passes even when the run as a whole completed `failure`
+// because of its windows leg, as both ci runs on the 3.1.0-rc.1 commit did. In the one sample read,
+// run 46276278011 and its ubuntu job were both
 // created at 2026-11-29T15:04:03Z, which is why the wait for a missing job is usually short; the
 // gate does not rely on it. A list longer than one page is refused rather than judged in part,
 // because the part not read could hold the failure.
@@ -125,8 +135,9 @@
 // read (IN-16). Each of those conclusions is not red CI by the gate's rule (review IN-18), and
 // nothing was staged. The first step depends on the conclusion. For `cancelled` or `stale`,
 // re-run that ci run first, because the gate reads each run's latest attempt. For
-// `action_required`, approve that ci run first. For `skipped`, a re-run will not change it, so the
-// fix ships as the next version. For any other conclusion, no re-run is known to change it, so the
+// `action_required`, approve that ci run first.
+// For a skipped job or run, a re-run will not change it, so the fix ships as the next version.
+// For any other conclusion, no re-run is known to change it, so the
 // fix ships as the next version. A re-run never stages red code,
 // because the re-run gate still passes only when every counted job concluded `success`. The
 // maintainer re-runs this ci-passed job alone, with `gh run rerun --job <id>`, and only when it is
@@ -166,7 +177,7 @@ export const RED_CI_NEXT_STEP =
 
 /** The last log line of every other failure: nothing was staged and CI is not known to be red. */
 export const RERUN_NEXT_STEP =
-  "next step: nothing was staged and CI is not known to be red; if the FAIL line names a ci run or job that was cancelled or stale, re-run that ci run first, and if it names action_required, approve that ci run first; if it names a skipped job, a re-run will not change it, and no re-run is known to change any other conclusion, so for those the fix ships as the next version; otherwise the maintainer may re-run this ci-passed job alone, only when it is the only failed job of this release run, else the fix ships as the next version (CONTRIBUTING.md, Each release, step 5).";
+  "next step: nothing was staged and CI is not known to be red; if the FAIL line names a ci run or job that was cancelled or stale, re-run that ci run first, and if it names action_required, approve that ci run first; if it names a skipped job or run, a re-run will not change it, and no re-run is known to change any other conclusion, so for those the fix ships as the next version; otherwise the maintainer may re-run this ci-passed job alone, only when it is the only failed job of this release run, else the fix ships as the next version (CONTRIBUTING.md, Each release, step 5).";
 
 /** The most items one list request returns; a longer list is refused (see WHAT COUNTS). */
 const PER_PAGE = 100;
