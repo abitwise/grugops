@@ -21,6 +21,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { DEFAULT_TIMEOUT_MINUTES, MAX_TIMEOUT_MINUTES, RED_CI_NEXT_STEP, RERUN_NEXT_STEP } from "./release-ci-gate.js";
 
 /** The repository root, resolved from this module's own directory rather than from a caller's cwd. */
 const ROOT = join(import.meta.dirname, "..");
@@ -381,11 +382,11 @@ describe(".github/workflows/release.yml: the packed-install gate and the staged 
 });
 
 describe(".github/workflows/release.yml: the ci-passed job reads CI's result on the tagged commit (plan 46-13, WR-03)", () => {
-  it("needs gates, times out at 60 minutes, and holds exactly contents: read and actions: read", () => {
+  it("needs gates, times out at 120 minutes, and holds exactly contents: read and actions: read", () => {
     const job = jobBlock(RELEASE, "ci-passed");
     expect(job).toContain("    needs: gates");
     expect(job).toContain("    runs-on: ubuntu-latest");
-    expect(job).toContain("    timeout-minutes: 60");
+    expect(job).toContain("    timeout-minutes: 120");
     const at = job.indexOf("    permissions:");
     expect(at, "the job declares its own permissions").toBeGreaterThan(0);
     const perms: string[] = [];
@@ -412,6 +413,14 @@ describe(".github/workflows/release.yml: the ci-passed job reads CI's result on 
       expect(jobBlock(RELEASE, name).filter((line) => /^\s*actions:/.test(line)), `${name} names actions:`).toEqual([]);
     }
     expect(topLevelBlock(RELEASE, "permissions")).toEqual(["  contents: read"]);
+  });
+
+  it("the job timeout leaves at least 5 minutes beyond the gate's largest wait (plan 46-15, WR-06)", () => {
+    const lines = jobBlock(RELEASE, "ci-passed").filter((line) => /^ {4}timeout-minutes:/.test(line));
+    expect(lines).toHaveLength(1);
+    const timeout = Number(/^ {4}timeout-minutes: (\d+)$/.exec(lines[0])?.[1]);
+    // Room for checkout, Node setup and a last poll after the gate's own deadline.
+    expect(timeout).toBeGreaterThanOrEqual(MAX_TIMEOUT_MINUTES + 5);
   });
 
   it("names github.token only on the GH_TOKEN env line", () => {
@@ -445,5 +454,30 @@ describe("no file in .github/workflows/ names an npm token (plan 46-07, D-05)", 
       expect(text.includes("NPM_TOKEN"), `${name} names NPM_TOKEN`).toBe(false);
       expect(text.includes("NODE_AUTH_TOKEN"), `${name} names NODE_AUTH_TOKEN`).toBe(false);
     }
+  });
+});
+
+describe("the gate script, release.yml and CONTRIBUTING.md state the same wait and the same next steps (plan 46-15, WR-05, WR-06)", () => {
+  const CONTRIBUTING = readFileSync(join(ROOT, "CONTRIBUTING.md"), "utf8");
+  const GATE = readFileSync(join(ROOT, "scripts", "release-ci-gate.ts"), "utf8");
+
+  /** Joins wrapped lines: a newline, optional spaces and an optional `#` or `//` marker become one space. */
+  const joined = (text: string): string => text.replace(/[ \t]*\n[ \t]*(?:#|\/\/)?[ \t]*/g, " ");
+
+  for (const [label, text] of [
+    ["scripts/release-ci-gate.ts", GATE],
+    [".github/workflows/release.yml", RELEASE],
+    ["CONTRIBUTING.md", CONTRIBUTING],
+  ] as const) {
+    it(`every 'up to N minutes' in ${label} names DEFAULT_TIMEOUT_MINUTES, and there is at least one`, () => {
+      const found = [...joined(text).matchAll(/up to (\d+) minutes/g)].map((m) => Number(m[1]));
+      expect(found.length, `${label} states the wait`).toBeGreaterThan(0);
+      for (const n of found) expect(n, `${label} says up to ${n} minutes`).toBe(DEFAULT_TIMEOUT_MINUTES);
+    });
+  }
+
+  it("CONTRIBUTING.md quotes both next-step lines verbatim", () => {
+    expect(CONTRIBUTING).toContain(RED_CI_NEXT_STEP);
+    expect(CONTRIBUTING).toContain(RERUN_NEXT_STEP);
   });
 });
