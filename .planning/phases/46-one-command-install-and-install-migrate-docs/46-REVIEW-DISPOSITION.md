@@ -3,6 +3,30 @@ phase: 46
 review: 46-REVIEW.md
 titles: json
 findings:
+  - id: WR-10
+    severity: warning
+    disposition: open
+    title: "A listed ci run that completed without a `test (ubuntu-latest)` job holds the gate for the whole deadline, and the re-run step it ends with cannot clear it"
+  - id: IN-17
+    severity: info
+    disposition: open
+    title: "The \"no counted job at all\" guard in `ciGateVerdict` cannot be reached"
+  - id: IN-18
+    severity: info
+    disposition: open
+    title: "The documented conclusion lists do not cover every conclusion the code sends to the re-run step, and \"re-run that ci run first\" cannot help some of the ones listed"
+  - id: IN-19
+    severity: info
+    disposition: open
+    title: "The tag-push check cannot tell a tag push from a push of a branch with the same name"
+  - id: IN-20
+    severity: info
+    disposition: open
+    title: "The test \"release.yml says a cancelled ci job is not red CI\" only checks that the word appears"
+  - id: IN-21
+    severity: info
+    disposition: open
+    title: "A ci run cancelled on the commit before it was chosen for the tag still counts, and may be too old to re-run"
   - id: WR-07
     severity: warning
     disposition: fixed
@@ -103,19 +127,25 @@ findings:
     severity: info
     disposition: open
     title: "`packed-install.test.ts` gives ten sequential npx steps a 170-second test timeout"
-open: 12
-total: 25
-recorded: 2026-11-30T10:27:41.107Z
+open: 18
+total: 31
+recorded: 2026-11-30T11:22:18.159Z
 ---
 
 # Phase 46: Code Review Disposition
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
-| WR-07 | warning | fixed | plan 46-18 (6adb02dc, 2e9ad2e2, 6e0947a0, 65016451) |
-| WR-08 | warning | fixed | plan 46-18 (54fd8dde, 636672de, 6e0947a0, 65016451) |
-| WR-09 | warning | fixed | plan 46-18 (54fd8dde, 636672de, 6e0947a0, 65016451) |
-| IN-16 | info | fixed | plan 46-18 (636672de, 6e0947a0, 65016451) |
+| WR-10 | warning | open | - |
+| IN-17 | info | open | - |
+| IN-18 | info | open | - |
+| IN-19 | info | open | - |
+| IN-20 | info | open | - |
+| IN-21 | info | open | - |
+| WR-07 | warning | fixed | plan 46-18 (6adb02dc, 2e9ad2e2, 6e0947a0, 65016451) (not in the current review) |
+| WR-08 | warning | fixed | plan 46-18 (54fd8dde, 636672de, 6e0947a0, 65016451) (not in the current review) |
+| WR-09 | warning | fixed | plan 46-18 (54fd8dde, 636672de, 6e0947a0, 65016451) (not in the current review) |
+| IN-16 | info | fixed | plan 46-18 (636672de, 6e0947a0, 65016451) (not in the current review) |
 | WR-05 | warning | fixed | plan 46-15 (bb399b1a, 178f4d6b, 692dbc5b) (not in the current review) |
 | WR-06 | warning | fixed | plan 46-15 (0154dac2, e628c885, 97102b09, 692dbc5b) (not in the current review) |
 | IN-13 | info | skipped | 46-UAT.md test 4: maintainer accepted "skip IN-13" (2026-11-30); a note, not a refusal, was the maintainer's earlier choice (not in the current review) |
