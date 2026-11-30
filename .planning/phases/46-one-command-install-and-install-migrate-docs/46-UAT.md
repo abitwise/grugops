@@ -3,7 +3,7 @@ status: partial
 phase: 46-one-command-install-and-install-migrate-docs
 source: [46-VERIFICATION.md]
 started: 2026-11-29T22:29:10Z
-updated: 2026-11-30T10:39:21.625Z
+updated: 2026-11-30T15:12:38.295Z
 ---
 
 ## Current Test
@@ -50,6 +50,7 @@ reported: "pass, fix all findings"
 severity: major
 note: "The maintainer triaged all four as fix (the agent's suggestion: WR-07, WR-08, WR-09, IN-16 fixed in one gap-closure plan before the next release tag). Recorded as an issue so the fixes get a plan, as test 4 was."
 source: 46-VERIFICATION.md re-verification 2026-11-30 human_verification item 3
+retest: "2026-11-30: G-46-6b resolved by 46-18 (gap_ids [G-46-6b], SUMMARY present, 7 commits claimed and 7 measured in 044f9d43..2217ebbf); 46-REVIEW-DISPOSITION.md marks WR-07, WR-08, WR-09, IN-16 fixed; re-verification 12:05Z lists G-46-6b under gaps_closed; agent re-ran release-ci-gate and release-workflow tests 12:00Z, 152 passed; freshness: 103 .js files fresh."
 
 ### 7. First live run of the release CI gate on the next real release tag
 expected: ci-passed concludes success only after every ci push run's test (ubuntu-latest) job on the tagged commit concluded success; publish does not start before; note whether the tag-push ci run is already listed at the first poll
@@ -57,12 +58,28 @@ result: blocked
 blocked_by: release-build
 reason: "Needs the next real release tag; 46-VERIFICATION.md behavior_unverified_items (the gate has only run with injected fetch, sleep and clock)."
 source: 46-VERIFICATION.md re-verification 2026-11-30 behavior_unverified_items
+note: "2026-11-30 12:00Z: still no release tag after v3.1.0-rc.1 (git tag; npm dist-tags latest and next both 3.1.0-rc.1). Tests 2 and 3 wait on the same tag."
+
+### 8. Read CONTRIBUTING.md "Each release" steps 2 and 5 and "Never re-tag, never reuse a version"
+expected: Step 2 says the gate checks for the tag-push run and not to cancel a ci run on the tagged commit; step 5 limits the re-run to ci-passed alone, only when it is the only failed job, and sends a red packed-install to the next version
+result: pass
+reported: "8: pass"
+source: 46-VERIFICATION.md re-verification 2026-11-30T12:05Z human_verification item 3 (plan 46-18 coverage item D5)
+note: "Agent read CONTRIBUTING.md 130-211 on 2026-11-30: all three points are present. Two wording notes: step 2 ('Push main.') carries the whole gate description, which is about the release run; step 5's sub-bullet says 'cancelled or skipped' where the line above lists four conclusions (review IN-18)."
+
+### 9. Triage the open review findings WR-10 and IN-17 to IN-21 in 46-REVIEW.md
+expected: Each marked fixed, deferred or skipped by a human before the next release tag (all six are open in 46-REVIEW-DISPOSITION.md)
+result: issue
+reported: "9: as suggested"
+severity: major
+source: 46-VERIFICATION.md re-verification 2026-11-30T12:05Z human_verification item 4
+note: "Agent's suggestion the maintainer accepted: fix all six in one gap-closure plan before the next release tag (WR-10 first; IN-17, IN-18, IN-20, IN-21 as the review describes; IN-19 as a note in the script header only). Nothing skipped, so no named acceptance is needed. Recorded as an issue so the fixes get a plan, as tests 4 and 6 were."
 
 ## Summary
 
-total: 7
-passed: 2
-issues: 2
+total: 9
+passed: 3
+issues: 3
 pending: 0
 skipped: 1
 blocked: 2
@@ -103,7 +120,7 @@ blocked: 2
 - gap_id: G-46-6b
   gap_id_note: "Fresh id: the 2026-11-29 UAT used G-46-6 for WR-01 to WR-04, closed by plans 46-11 to 46-14 (gap_ids [G-46-6]); reusing it would let reconciliation credit this gap to those plans."
   truth: "The release CI gate waits for the tag-push ci run and for every listed run's test (ubuntu-latest) job; only failure, timed_out or no conclusion counts as red CI; the re-run remedy applies only when ci-passed is the run's only failed job; CONTRIBUTING.md, release.yml and the script header list the same re-run causes (review findings WR-07, WR-08, WR-09, IN-16 fixed)"
-  status: failed
+  status: resolved
   reason: "User reported: pass, fix all findings (WR-07, WR-08, WR-09, IN-16)"
   severity: major
   test: 6
@@ -130,3 +147,38 @@ blocked: 2
     - "IN-16: CONTRIBUTING.md and release.yml use the header's five causes: a timeout, an API refusal, a rate limit past the deadline, an invalid environment, or a response it could not read"
     - "46-REVIEW-DISPOSITION.md marks WR-07, WR-08, WR-09, IN-16 fixed with the plan and commits; release-ci-gate.js rebuilt and fresh"
   debug_session: "none: diagnosis taken from 46-REVIEW.md and re-checked against the code on 2026-11-30 (ciGateVerdict signature ~177, bad filter ~179, RED_CI_NEXT_STEP log ~381, RERUN_NEXT_STEP ~124, CONTRIBUTING ~162-175, release.yml ~44-45, release-workflow.test.ts ~480-481)"
+  resolved_by: 46-18-PLAN.md
+  resolved_at: 2026-11-30
+  resolution_note: "Closed by plan 46-18 (gap_ids [G-46-6b], SUMMARY present). Re-verification 2026-11-30T12:05Z lists G-46-6b under gaps_closed; the incremental review 11:25Z found WR-07, WR-08, WR-09 and IN-16 fixed and raised WR-10 and IN-17 to IN-21 (UAT test 9)."
+
+- gap_id: G-46-9
+  truth: "The release CI gate decides at once on a ci push run that completed without a test (ubuntu-latest) job (red for failure, startup_failure or no conclusion; re-run otherwise) instead of holding to the deadline; the gate header, release.yml and CONTRIBUTING.md give one matching list of conclusions sent to the re-run step, with remedies that can work for each; review findings WR-10, IN-17, IN-18, IN-19, IN-20 and IN-21 are fixed"
+  status: failed
+  reason: "User reported: 9: as suggested (fix WR-10, IN-17, IN-18, IN-20, IN-21; IN-19 as a header note only)"
+  severity: major
+  test: 9
+  root_cause: "Diagnosed by the incremental phase code review (46-REVIEW.md, 2026-11-30T11:25Z) and re-checked in 46-VERIFICATION.md 12:05Z (WR-10 reproduced with a direct ciGateVerdict call); per-finding causes in artifacts"
+  artifacts:
+    - path: "scripts/release-ci-gate.ts"
+      issue: "WR-10: pollOnce (~351-360) keeps only id, event, head_sha, head_branch of each run, never status or conclusion; ciGateVerdict (~232-241) returns wait for any listed push run with no counted job, so a completed run with no jobs (startup_failure, cancelled while queued) holds the gate to the 90-minute deadline; the timeout line names no conclusion and RERUN_NEXT_STEP then loops; header (~88-90) documents the hold but not that the remedy cannot clear it"
+    - path: "scripts/release-ci-gate.ts"
+      issue: "IN-17: the 'no counted job at all' guard (~247-249) is unreachable through the public inputs (docstring ~208 calls it a guard)"
+    - path: "scripts/release-ci-gate.ts"
+      issue: "IN-18: every non-red, non-success conclusion (including neutral and unknown values) gets the re-run remedy (~222-228) and a FAIL reason claiming the conclusion says nothing about the code (~141); a re-run cannot change skipped or action_required"
+    - path: "scripts/release-ci-gate.ts"
+      issue: "IN-19: the tag-push check (~242, header ~46-48) matches head_branch == tag, which a branch with the tag's name also satisfies; the header does not state the limit"
+    - path: "scripts/release-workflow.test.ts"
+      issue: "IN-20: the test 'release.yml says a cancelled ci job is not red CI' (~528-530) only checks that 'cancelled' appears"
+    - path: "CONTRIBUTING.md"
+      issue: "IN-18: ~172-173 lists cancelled, skipped, stale, action_required and the sub-bullet ~176 narrows to 'cancelled or skipped'; IN-21: step 2 (~146) does not say every ci push run on the commit counts, branch runs included, nor to check for cancelled runs before tagging; WR-10: ~176-177 re-run guidance does not cover a run that completed without the job"
+    - path: ".github/workflows/release.yml"
+      issue: "IN-18: ~50 lists the four conclusions only"
+  missing:
+    - "WR-10: CiRunSeen records the run's status and conclusion (validated like the job fields); ciGateVerdict fails at once on a listed push run that is completed without a counted job, naming the run and its conclusion: remedy red for failure, startup_failure or no conclusion, rerun otherwise; only runs not yet completed keep the wait; loop tests: green tag-push run plus a completed/startup_failure run with no jobs fails at once with RED_CI_NEXT_STEP, plus a completed/cancelled run with no jobs fails at once with RERUN_NEXT_STEP, naming the run; header WHAT COUNTS paragraph updated"
+    - "IN-17: remove the unreachable guard or keep it as one commented assertion"
+    - "IN-18: one list of re-run conclusions in the header, release.yml and CONTRIBUTING.md; the unknown-conclusion reason worded neutrally ('not red CI by the gate's rule'); action_required says approve the ci run; skipped says a re-run will not change it and the fix ships as the next version"
+    - "IN-19: the header notes that a branch with the tag's name also satisfies the tag-push check (no code change)"
+    - "IN-20: the test asserts a phrase that carries the rule, not the bare word 'cancelled'"
+    - "IN-21: CONTRIBUTING step 2 says every ci push run on the commit counts, branch runs included, and to check before tagging with gh run list --workflow ci.yml --commit <sha>"
+    - "46-REVIEW-DISPOSITION.md marks WR-10, IN-17, IN-18, IN-19, IN-20, IN-21 fixed with the plan and commits; release-ci-gate.js rebuilt and fresh; release-ci-gate and release-workflow tests pass"
+  debug_session: "none: diagnosis taken from 46-REVIEW.md (2026-11-30T11:25Z) and 46-VERIFICATION.md (12:05Z, WR-10 reproduced with a direct call)"
