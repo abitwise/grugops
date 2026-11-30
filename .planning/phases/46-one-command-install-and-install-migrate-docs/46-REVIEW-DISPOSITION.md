@@ -5,19 +5,19 @@ titles: json
 findings:
   - id: WR-13
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "The check before tagging prints `missing` both for a run that has not started its jobs and for a run that completed without them, and the text calls the first fine and the second a re-run"
   - id: IN-26
     severity: info
-    disposition: open
+    disposition: fixed
     title: "The ci.yml hint is added to every jobless run, so it cannot tell a renamed job from a run that never started one"
   - id: IN-27
     severity: info
-    disposition: open
+    disposition: fixed
     title: "The agreement test reads the `os` list but not a matrix `exclude` or `include`, so a matrix that drops the ubuntu leg still passes"
   - id: IN-28
     severity: info
-    disposition: open
+    disposition: fixed
     title: "CONTRIBUTING.md states that every ci run concludes `failure` \"today\", which will become false without anything flagging it"
   - id: WR-11
     severity: warning
@@ -167,7 +167,7 @@ findings:
     severity: info
     disposition: open
     title: "`packed-install.test.ts` gives ten sequential npx steps a 170-second test timeout"
-open: 16
+open: 12
 total: 41
 recorded: 2026-11-30T19:45:49.220Z
 ---
@@ -176,10 +176,10 @@ recorded: 2026-11-30T19:45:49.220Z
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
-| WR-13 | warning | open | - |
-| IN-26 | info | open | - |
-| IN-27 | info | open | - |
-| IN-28 | info | open | - |
+| WR-13 | warning | fixed | plan 46-21 (20f41255, 237dc73a) |
+| IN-26 | info | fixed | plan 46-21 (0237fdc4, 46368d18) |
+| IN-27 | info | fixed | plan 46-21 (46213a11, 541327da) |
+| IN-28 | info | fixed | plan 46-21 (20f41255, 237dc73a) |
 | WR-11 | warning | fixed | plan 46-20 (bac5cc4d, 085f0cf4) (not in the current review) |
 | WR-12 | warning | fixed | plan 46-20 (6f76dc90, 6f223b17) (not in the current review) |
 | IN-22 | info | fixed | plan 46-20 (3b9cfa10); rule kept, comment reason corrected, the maintainer's UAT test 11 choice (not in the current review) |
