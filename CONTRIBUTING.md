@@ -148,11 +148,23 @@ deployment", "Creating rulesets for a repository" and "Available rules for rules
    GitHub asks. The release can start without waiting for the `main` push run to finish.
    Do not cancel a `ci` run on the tagged commit; a cancelled run fails the gate.
    Every `ci` push run on the commit counts, branch runs included: a run of a feature branch that
-   was later fast-forwarded to `main` counts too (review IN-21). Before you tag, list them with
-   `gh run list --workflow ci.yml --commit <sha> --event push`
-   and re-run any that was cancelled. GitHub re-runs a run only up to 30 days after it first ran.
-   A cancelled run older than that keeps the gate from passing on this commit, so make a new
-   commit before tagging. Nothing is tagged yet, so no version is spent.
+   was later fast-forwarded to `main` counts too (review IN-21). The run list shows only each
+   run's own conclusion, which is `failure` for every run today because of the windows leg, so
+   before you tag, check the `test (ubuntu-latest)` job of each run (review WR-12):
+
+   ```sh
+   sha=$(git rev-parse HEAD)
+   for id in $(gh run list --workflow ci.yml --commit "$sha" --event push --limit 100 --json databaseId --jq '.[].databaseId'); do
+     gh run view "$id" --json databaseId,headBranch,jobs --jq '"run \(.databaseId) (\(.headBranch)): test (ubuntu-latest) " + ([.jobs[] | select(.name == "test (ubuntu-latest)") | "\(.status)/\(.conclusion)"] | if length == 0 then "missing" else join(", ") end)'
+   done
+   ```
+
+   Every run must show `test (ubuntu-latest) completed/success`.
+   A run still queued or in progress is fine; the gate waits for it. Re-run any run whose ubuntu
+   job did not succeed or that shows `missing`. If its ubuntu job fails again, fix the code before
+   tagging. GitHub re-runs a run only up to 30 days after it first ran. A run that cannot be
+   re-run keeps the gate from passing on this commit, so make a new commit before tagging.
+   Nothing is tagged yet, so no version is spent.
 3. If the npm trusted publisher does not yet require the environment `npm-release`, do step 4 of
    "Protecting the publish job" first.
 4. Tag and push the tag:
@@ -189,7 +201,8 @@ deployment", "Creating rulesets for a repository" and "Available rules for rules
        This covers a run cancelled while still queued, which completes without a
        `test (ubuntu-latest)` job (review WR-10).
      - `action_required`: approve that ci run first.
-     - `skipped`: a re-run will not change it; fix the cause and ship the fix as the next version.
+     - `skipped` (a skipped job or run): a re-run will not change it; fix the cause and ship the
+       fix as the next version.
      - Any other conclusion (for example `neutral`) is not red CI by the gate's rule, but no re-run
        is known to change it, so the fix ships as the next version.
      - After that first step, or straight away for one of the gate's own cases, re-run only the

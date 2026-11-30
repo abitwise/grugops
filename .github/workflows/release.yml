@@ -53,9 +53,10 @@
 # `skipped` or any other conclusion that is not red CI (review WR-08, IN-18), and a timeout, an
 # API refusal, a rate limit past the deadline, an invalid environment, or a response it could not
 # read (IN-16, the gate script's list). The first step depends on the conclusion: `cancelled` or
-# `stale`, re-run that ci run first; `action_required`, approve that ci run first; `skipped`, a
-# re-run will not change it, so the fix ships as the next version; any other conclusion is not red
-# CI by the gate's rule, but no re-run is known to change it, so the fix ships as the next version.
+# `stale`, re-run that ci run first; `action_required`, approve that ci run first; for
+# a skipped job or run, a re-run will not change it, so the fix ships as the next version; any
+# other conclusion is not red CI by the gate's rule, but no re-run is known to change it, so the
+# fix ships as the next version.
 # Re-run `ci-passed` only when it is the only failed job (the maintainer's UAT decisions on review
 # WR-06 and WR-09; CONTRIBUTING.md, "Each release", step 5).
 #
@@ -135,10 +136,11 @@ jobs:
   # job's timeout is 120. A GitHub rate limit is waited out as GitHub asks (review WR-06). Its last
   # log line names the next step. Red CI is a `test (ubuntu-latest)` job that concluded `failure`
   # or `timed_out` or has no conclusion, or a ci run that completed `failure`, `startup_failure` or
-  # with no conclusion without that job (review WR-10); it ships the fix as the next version. Any other
-  # failure staged nothing, including a cancelled ci job (review WR-08), and `ci-passed` alone may
-  # be re-run when it is the run's only failed job (review WR-09). NEVER REUSE A VERSION above gives
-  # the step each conclusion needs.
+  # with no conclusion without that job (review WR-10); it ships the fix as the next version.
+  # Any other failure staged nothing.
+  # A cancelled ci job is not red CI; it takes the re-run step (review WR-08, IN-23), and
+  # `ci-passed` alone may be re-run when it is the run's only failed job (review WR-09).
+  # NEVER REUSE A VERSION above gives the step each conclusion needs.
   # Listing ci.yml runs and their jobs needs read access to Actions, granted to this job alone.
   # GITHUB_SHA, GITHUB_REF_NAME, GITHUB_REPOSITORY and GITHUB_API_URL come from the runner's own
   # environment, so no workflow expression enters the run script; the read-only token arrives on an
