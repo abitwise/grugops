@@ -29,6 +29,8 @@ import {
 const SHA = "a9de9a47f1cc549653e8ee9807d1e23078415164";
 const OTHER_SHA = "0123456789abcdef0123456789abcdef01234567";
 const TOKEN = "ghs_FAKEtokenVALUEthatMUSTneverBEprinted123";
+/** The tag of the release run, as GitHub sets GITHUB_REF_NAME for a tag push (review WR-07). */
+const TAG = "v3.1.0-rc.1";
 
 function obs(over: Partial<CiJobObservation> = {}): CiJobObservation {
   return {
@@ -171,9 +173,16 @@ describe("ciGateVerdict: which observations count and how they combine", () => {
 /** A scripted reply. `headers` uses lower-case names, as fetch's Headers.get does. */
 type Reply = { status: number; body?: unknown; headers?: Record<string, string> } | "network-error";
 
-/** The runs list and jobs list bodies the GitHub Actions API returns, reduced to the fields read. */
-function runsBody(ids: number[], sha = SHA): unknown {
-  return { total_count: ids.length, workflow_runs: ids.map((id) => ({ id, event: "push", head_sha: sha })) };
+/**
+ * The runs list and jobs list bodies the GitHub Actions API returns, reduced to the fields read.
+ * `branches` maps a run id to its head_branch (a string, null, or a wrong type for the refusal
+ * case); a run whose id is absent gets TAG, the head_branch of the tag-push run (review WR-07).
+ */
+function runsBody(ids: number[], sha = SHA, branches: Record<number, unknown> = {}): unknown {
+  return {
+    total_count: ids.length,
+    workflow_runs: ids.map((id) => ({ id, event: "push", head_sha: sha, head_branch: id in branches ? branches[id] : TAG })),
+  };
 }
 function jobsBody(jobs: Array<{ name: string; status: string; conclusion: string | null }>): unknown {
   return { total_count: jobs.length, jobs };
@@ -206,6 +215,7 @@ function harness(
       GITHUB_SHA: SHA,
       GITHUB_REPOSITORY: "abitwise/grugops",
       GH_TOKEN: TOKEN,
+      GITHUB_REF_NAME: TAG,
       ...env,
     },
     fetchJson: async (url: string, token: string) => {
@@ -260,9 +270,12 @@ describe("runCiGate: the polling loop", () => {
   });
 
   // The WR-05 reproduction: the main-push run (11) is green before the tag-push run (12) on the same
-  // commit finishes. Before the strict rule the gate passed on poll 1 and never read run 12.
+  // commit finishes. Before the strict rule the gate passed on poll 1 and never read run 12. Run 11's
+  // head_branch is main and run 12's is the tag, the real order of the 2026-11-30 read: the main
+  // push first, the tag push second.
+  const MAIN_THEN_TAG = { 11: "main" };
   const twoRunsPoll1 = {
-    runs: { status: 200, body: runsBody([11, 12]) },
+    runs: { status: 200, body: runsBody([11, 12], SHA, MAIN_THEN_TAG) },
     jobs: {
       11: { status: 200, body: jobsBody([ubuntu("completed", "success")]) },
       12: { status: 200, body: jobsBody([ubuntu("in_progress", null)]) },
@@ -273,7 +286,7 @@ describe("runCiGate: the polling loop", () => {
     const h = harness([
       twoRunsPoll1,
       {
-        runs: { status: 200, body: runsBody([11, 12]) },
+        runs: { status: 200, body: runsBody([11, 12], SHA, MAIN_THEN_TAG) },
         jobs: {
           11: { status: 200, body: jobsBody([ubuntu("completed", "success")]) },
           12: { status: 200, body: jobsBody([ubuntu("completed", "failure")]) },
@@ -289,7 +302,7 @@ describe("runCiGate: the polling loop", () => {
     const h = harness([
       twoRunsPoll1,
       {
-        runs: { status: 200, body: runsBody([11, 12]) },
+        runs: { status: 200, body: runsBody([11, 12], SHA, MAIN_THEN_TAG) },
         jobs: {
           11: { status: 200, body: jobsBody([ubuntu("completed", "success")]) },
           12: { status: 200, body: jobsBody([ubuntu("completed", "success")]) },
@@ -311,6 +324,133 @@ describe("runCiGate: the polling loop", () => {
       `https://api.github.com/repos/abitwise/grugops/actions/workflows/ci.yml/runs?head_sha=${SHA}&event=push&per_page=100`,
       "https://api.github.com/repos/abitwise/grugops/actions/runs/11/jobs?filter=latest&per_page=100",
     ]);
+    for (const url of h.urls) expect(url.includes(TAG)).toBe(false);
+  });
+
+  // ── the tag-push check (review WR-07): the gate checks for the run, not for the timing ───────
+
+  it("a green main-push run alone waits for the tag-push run, then passes after one sleep naming both (review WR-07)", async () => {
+    const h = harness([
+      {
+        runs: { status: 200, body: runsBody([11], SHA, { 11: "main" }) },
+        jobs: { 11: { status: 200, body: jobsBody([ubuntu("completed", "success")]) } },
+      },
+      {
+        runs: { status: 200, body: runsBody([11, 12], SHA, MAIN_THEN_TAG) },
+        jobs: {
+          11: { status: 200, body: jobsBody([ubuntu("completed", "success")]) },
+          12: { status: 200, body: jobsBody([ubuntu("completed", "success")]) },
+        },
+      },
+    ]);
+    expect(await runCiGate(h.deps)).toBe(0);
+    expect(h.sleeps).toEqual([30_000]);
+    const wait = h.logs.find((line) => line.startsWith("WAIT ci-passed (poll 1)"));
+    expect(wait).toBeDefined();
+    expect(wait).toContain(TAG);
+    const pass = h.logs.find((line) => line.startsWith("PASS ci-passed:"));
+    expect(pass).toBeDefined();
+    expect(pass).toContain("11");
+    expect(pass).toContain("12");
+  });
+
+  it("a listed run with no jobs yet holds the gate next to a green tag-push run, then passes after one sleep (review WR-07)", async () => {
+    const h = harness([
+      {
+        runs: { status: 200, body: runsBody([11, 12], SHA, { 12: "main" }) },
+        jobs: {
+          11: { status: 200, body: jobsBody([ubuntu("completed", "success")]) },
+          12: { status: 200, body: jobsBody([]) },
+        },
+      },
+      {
+        runs: { status: 200, body: runsBody([11, 12], SHA, { 12: "main" }) },
+        jobs: {
+          11: { status: 200, body: jobsBody([ubuntu("completed", "success")]) },
+          12: { status: 200, body: jobsBody([ubuntu("completed", "success")]) },
+        },
+      },
+    ]);
+    expect(await runCiGate(h.deps)).toBe(0);
+    expect(h.sleeps).toEqual([30_000]);
+    const wait = h.logs.find((line) => line.startsWith("WAIT ci-passed (poll 1)"));
+    expect(wait).toBeDefined();
+    expect(wait).toContain("run 12");
+  });
+
+  it("a listed run with only a windows job in progress holds the gate, then passes after one sleep (review WR-07)", async () => {
+    const h = harness([
+      {
+        runs: { status: 200, body: runsBody([11, 12], SHA, { 12: "main" }) },
+        jobs: {
+          11: { status: 200, body: jobsBody([ubuntu("completed", "success")]) },
+          12: { status: 200, body: jobsBody([windows("in_progress", null)]) },
+        },
+      },
+      {
+        runs: { status: 200, body: runsBody([11, 12], SHA, { 12: "main" }) },
+        jobs: {
+          11: { status: 200, body: jobsBody([ubuntu("completed", "success")]) },
+          12: { status: 200, body: jobsBody([windows("in_progress", null), ubuntu("completed", "success")]) },
+        },
+      },
+    ]);
+    expect(await runCiGate(h.deps)).toBe(0);
+    expect(h.sleeps).toEqual([30_000]);
+    expect(h.logs.some((line) => line.startsWith("WAIT ci-passed (poll 1)") && line.includes("run 12"))).toBe(true);
+  });
+
+  const mainOnlyPoll = {
+    runs: { status: 200, body: runsBody([11], SHA, { 11: "main" }) },
+    jobs: { 11: { status: 200, body: jobsBody([ubuntu("completed", "success")]) } },
+  };
+
+  it("a tag-push run that never appears times out naming the tag, and ends with the re-run step (review WR-07)", async () => {
+    const h = harness([mainOnlyPoll], { CI_GATE_TIMEOUT_MINUTES: "1" });
+    expect(await runCiGate(h.deps)).toBe(1);
+    const fail = h.logs.find((line) => line.startsWith("FAIL ci-passed:"));
+    expect(fail).toBeDefined();
+    expect(fail).toContain("timed out after 1 minutes");
+    expect(fail).toContain(TAG);
+    expect(h.logs[h.logs.length - 1]).toBe(RERUN_NEXT_STEP);
+  });
+
+  it("a run whose head_branch is a number is a response the gate cannot read: returns 1 at once", async () => {
+    const h = harness([
+      {
+        runs: { status: 200, body: runsBody([11], SHA, { 11: 42 }) },
+        jobs: { 11: { status: 200, body: jobsBody([ubuntu("completed", "success")]) } },
+      },
+    ]);
+    expect(await runCiGate(h.deps)).toBe(1);
+    expect(h.sleeps).toEqual([]);
+    expect(h.logs.some((line) => line.startsWith("FAIL ci-passed:") && line.includes("head_branch"))).toBe(true);
+    expect(h.logs[h.logs.length - 1]).toBe(RERUN_NEXT_STEP);
+  });
+
+  it("a run whose head_branch is null is accepted but never satisfies the tag check alone", async () => {
+    const h = harness([
+      {
+        runs: { status: 200, body: runsBody([11], SHA, { 11: null }) },
+        jobs: { 11: { status: 200, body: jobsBody([ubuntu("completed", "success")]) } },
+      },
+    ], { CI_GATE_TIMEOUT_MINUTES: "1" });
+    expect(await runCiGate(h.deps)).toBe(1);
+    expect(h.logs.some((line) => line.startsWith("FAIL ci-passed:") && line.includes("timed out after 1 minutes"))).toBe(true);
+  });
+
+  it("a run whose head_branch is null passes next to a green tag-push run when its own ubuntu job succeeded", async () => {
+    const h = harness([
+      {
+        runs: { status: 200, body: runsBody([11, 12], SHA, { 11: null }) },
+        jobs: {
+          11: { status: 200, body: jobsBody([ubuntu("completed", "success")]) },
+          12: { status: 200, body: jobsBody([ubuntu("completed", "success")]) },
+        },
+      },
+    ]);
+    expect(await runCiGate(h.deps)).toBe(0);
+    expect(h.sleeps).toEqual([]);
   });
 
   it("fails at once when the required job completed with failure", async () => {
@@ -410,6 +550,8 @@ describe("runCiGate: the polling loop", () => {
     ["GITHUB_REPOSITORY with a query", { GITHUB_REPOSITORY: "abitwise/grugops?x=1" }],
     ["GH_TOKEN empty", { GH_TOKEN: "" }],
     ["GH_TOKEN missing", { GH_TOKEN: undefined }],
+    ["GITHUB_REF_NAME empty", { GITHUB_REF_NAME: "" }],
+    ["GITHUB_REF_NAME missing", { GITHUB_REF_NAME: undefined }],
     ["GITHUB_API_URL over plain http", { GITHUB_API_URL: "http://api.github.com" }],
   ];
   for (const [label, env] of invalidEnvs) {
@@ -492,6 +634,12 @@ describe("runCiGate: the polling loop", () => {
     ["a list longer than one page", harness([{ runs: { status: 200, body: { total_count: 101, workflow_runs: [{ id: 11, event: "push", head_sha: SHA }] } } }])],
     ["an invalid environment", harness([passPoll], { GITHUB_SHA: "bad" })],
     ["a rate limit past the deadline", harness([{ runs: { status: 429, headers: { "retry-after": "3600" } } }], { CI_GATE_TIMEOUT_MINUTES: "1" })],
+    [
+      "a tag-push run that never appears",
+      harness([{ runs: { status: 200, body: runsBody([11], SHA, { 11: "main" }) }, jobs: { 11: { status: 200, body: jobsBody([ubuntu("completed", "success")]) } } }], {
+        CI_GATE_TIMEOUT_MINUTES: "1",
+      }),
+    ],
   ];
   for (const [label, h] of rerunCases) {
     it(`${label} ends with the re-run step`, async () => {
@@ -523,6 +671,9 @@ describe("runCiGate: the polling loop", () => {
       { deps: harness([{ runs: "network-error" }, passPoll]) },
       { deps: harness([waitPoll], { CI_GATE_TIMEOUT_MINUTES: "1" }) },
       { deps: harness([passPoll], { GITHUB_SHA: "bad" }) },
+      { deps: harness([mainOnlyPoll], { CI_GATE_TIMEOUT_MINUTES: "1" }) },
+      { deps: harness([mainOnlyPoll, passPoll]) },
+      { deps: harness([passPoll], { GITHUB_REF_NAME: "" }) },
     ];
     for (const { deps: h } of runs) {
       await runCiGate(h.deps);
