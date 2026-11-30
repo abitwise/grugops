@@ -4,17 +4,17 @@ milestone: v3.1
 milestone_name: Upstream design, consultation and one-command install
 current_phase: 46
 current_phase_name: One-command install and install --migrate docs
-status: verifying
-stopped_at: Completed 46-14-PLAN.md
-last_updated: "2026-11-29T22:18:58.899Z"
-last_activity: 2026-11-29
+status: executing
+stopped_at: Completed 46-15-PLAN.md
+last_updated: "2026-11-30T09:34:43.366Z"
+last_activity: 2026-11-30
 last_activity_desc: Phase 46 execution started
-state_head: 1ce3d662ea8aeb7123b869f4c741f2ee9b74471f
+state_head: abf88dd64264aa0afad153e7bc68232fa92794c7
 progress:
   total_phases: 6
   completed_phases: 2
-  total_plans: 44
-  completed_plans: 44
+  total_plans: 47
+  completed_plans: 45
   percent: 33
 ---
 
@@ -30,9 +30,9 @@ See: .planning/PROJECT.md (updated 2026-11-27 after Phase 45)
 ## Current Position
 
 Phase: 46 (One-command install and install --migrate docs) — EXECUTING
-Plan: 14 of 14
-Status: Phase complete — ready for verification
-Last activity: 2026-11-29 — Phase 46 execution started
+Plan: 16 of 17
+Status: Ready to execute
+Last activity: 2026-11-30 — Phase 46 execution started
 
 ## Gap-closure round 7 — PLANNED 2026-08-06, ready to execute
 
@@ -948,6 +948,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 46 P12 | 26min | 3 tasks | 10 files |
 | Phase 46 P13 | 60 min | 3 tasks | 9 files |
 | Phase 46 P14 | 75 min | 3 tasks | 2 files |
+| Phase 46 P15 | 7 min | 3 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -2685,6 +2686,9 @@ Recent decisions affecting current work:
 - [Phase 46]: 46-13: the publish job runs in environment npm-release; the environment, the required v* tag ruleset and the trusted publisher requiring --env npm-release are human steps in CONTRIBUTING.md, Protecting the publish job
 - [Phase 46]: 46-14: npm publishing access recorded under the label Olger quoted, 'Require two-factor authentication and disallow bypass 2fa tokens (recommended)'; its effect on every token is UNKNOWN - verify
 - [Phase 46]: 46-14: npm-release environment exists but its v* rule is type branch, not tag; no v* tag ruleset exists (read back 2026-11-29); both open for the maintainer before the next release tag
+- [Phase 46]: Release CI gate uses the strict rule: a queued or running test (ubuntu-latest) job on the tagged commit holds the gate even next to a success (WR-05, UAT test 4)
+- [Phase 46]: ci-passed waits a fixed 90 minutes from its own start (max 110, job timeout 120) and waits out GitHub rate limits per retry-after/x-ratelimit-reset (WR-06)
+- [Phase 46]: A ci-passed failure other than red CI staged nothing and may be re-run with Re-run failed jobs on the same release run; red CI ships the fix as the next version (D-07)
 
 ### Pending Todos
 
@@ -3094,8 +3098,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-11-29T22:18:45.622Z
-Stopped at: Completed 46-14-PLAN.md
+Last session: 2026-11-30T09:34:42.825Z
+Stopped at: Completed 46-15-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
