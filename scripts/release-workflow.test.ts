@@ -481,3 +481,51 @@ describe("the gate script, release.yml and CONTRIBUTING.md state the same wait a
     expect(CONTRIBUTING).toContain(RERUN_NEXT_STEP);
   });
 });
+
+describe("the gate script, release.yml and CONTRIBUTING.md state the same tag-push check, red-CI rule, re-run causes and scoped re-run (plan 46-18, WR-07, WR-08, WR-09, IN-16)", () => {
+  const CONTRIBUTING = readFileSync(join(ROOT, "CONTRIBUTING.md"), "utf8");
+  const GATE = readFileSync(join(ROOT, "scripts", "release-ci-gate.ts"), "utf8");
+
+  /** Joins wrapped lines: a newline, optional spaces and an optional `#` or `//` marker become one space. */
+  const joined = (text: string): string => text.replace(/[ \t]*\n[ \t]*(?:#|\/\/)?[ \t]*/g, " ");
+
+  for (const [label, text] of [
+    ["scripts/release-ci-gate.ts", GATE],
+    [".github/workflows/release.yml", RELEASE],
+    ["CONTRIBUTING.md", CONTRIBUTING],
+  ] as const) {
+    const lower = joined(text).toLowerCase();
+
+    it(`${label} lists the five re-run causes in the header's words (IN-16)`, () => {
+      expect(lower).toContain("a timeout, an api refusal, a rate limit past the deadline, an invalid environment, or a response it could not read");
+    });
+
+    it(`${label} scopes the re-run to the only failed job (WR-09)`, () => {
+      expect(lower).toContain("only failed job");
+    });
+
+    it(`${label} names GITHUB_REF_NAME for the tag-push check (WR-07)`, () => {
+      expect(text).toContain("GITHUB_REF_NAME");
+    });
+
+    it(`${label} neither rests the tag-push check on timing nor sends the maintainer to a whole-run re-run (WR-07, WR-09)`, () => {
+      expect(lower).not.toContain("always waits");
+      expect(lower).not.toContain("re-run the failed jobs");
+    });
+  }
+
+  it("CONTRIBUTING.md names the targeted re-run by job id and neither whole-run form (WR-09)", () => {
+    expect(CONTRIBUTING).toContain("gh run rerun --job");
+    expect(CONTRIBUTING).toContain("databaseId");
+    expect(CONTRIBUTING).not.toContain("--failed");
+    expect(CONTRIBUTING).not.toContain("Re-run failed jobs");
+  });
+
+  it("CONTRIBUTING.md tells the maintainer not to cancel a ci run on the tagged commit (WR-08)", () => {
+    expect(joined(CONTRIBUTING)).toContain("Do not cancel a `ci` run on the tagged commit; a cancelled run fails the gate.");
+  });
+
+  it("release.yml says a cancelled ci job is not red CI (WR-08)", () => {
+    expect(joined(RELEASE).toLowerCase()).toContain("cancelled");
+  });
+});
