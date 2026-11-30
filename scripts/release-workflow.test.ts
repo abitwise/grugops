@@ -526,6 +526,48 @@ describe("the gate script, release.yml and CONTRIBUTING.md state the same tag-pu
   });
 
   it("release.yml says a cancelled ci job is not red CI (WR-08)", () => {
-    expect(joined(RELEASE).toLowerCase()).toContain("cancelled");
+    // The sentence that carries the rule, not the bare word (review IN-20).
+    expect(joined(RELEASE).toLowerCase()).toContain("any other failure staged nothing, including a cancelled ci job");
+  });
+});
+
+describe("the gate script, release.yml and CONTRIBUTING.md state the same run-level red rule, one list of re-run conclusions and a remedy for each (plan 46-19, WR-10, IN-18, IN-20, IN-21)", () => {
+  const CONTRIBUTING = readFileSync(join(ROOT, "CONTRIBUTING.md"), "utf8");
+  const GATE = readFileSync(join(ROOT, "scripts", "release-ci-gate.ts"), "utf8");
+
+  /** Joins wrapped lines: a newline, optional spaces and an optional `#` or `//` marker become one space. */
+  const joined = (text: string): string => text.replace(/[ \t]*\n[ \t]*(?:#|\/\/)?[ \t]*/g, " ");
+
+  for (const [label, text] of [
+    ["scripts/release-ci-gate.ts", GATE],
+    [".github/workflows/release.yml", RELEASE],
+    ["CONTRIBUTING.md", CONTRIBUTING],
+  ] as const) {
+    const flat = joined(text).toLowerCase().replaceAll("`", "");
+
+    it(`${label} gives the one list of conclusions sent to the re-run step (IN-18)`, () => {
+      expect(flat).toContain("cancelled, stale, action_required, skipped or any other conclusion that is not red ci");
+      expect(flat).not.toContain("stale or waiting for approval");
+    });
+
+    for (const phrase of ["re-run that ci run first", "approve that ci run first", "a re-run will not change it", "not red ci by the gate's rule"]) {
+      it(`${label} says '${phrase}' (IN-18)`, () => {
+        expect(flat).toContain(phrase);
+      });
+    }
+
+    it(`${label} names startup_failure and the at-once fail on a run that completed without the job (WR-10)`, () => {
+      expect(flat).toContain("startup_failure");
+      expect(flat).toContain("completed without a test (ubuntu-latest) job fails the gate at once");
+    });
+  }
+
+  it("CONTRIBUTING.md says every ci push run on the commit counts, branch runs included, and how to check before tagging (IN-21)", () => {
+    expect(joined(CONTRIBUTING).toLowerCase().replaceAll("`", "")).toContain("branch runs included");
+    expect(CONTRIBUTING).toContain("gh run list --workflow ci.yml --commit");
+  });
+
+  it("CONTRIBUTING.md no longer pairs the cancelled and skipped conclusions (IN-18)", () => {
+    expect(joined(CONTRIBUTING).toLowerCase().replaceAll("`", "")).not.toContain("cancelled or skipped");
   });
 });
