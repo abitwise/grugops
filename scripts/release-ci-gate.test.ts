@@ -15,8 +15,11 @@ import { describe, expect, it } from "vitest";
 import {
   CI_WORKFLOW_FILE,
   DEFAULT_TIMEOUT_MINUTES,
+  MAX_TIMEOUT_MINUTES,
   POLL_SECONDS,
+  RED_CI_NEXT_STEP,
   REQUIRED_CI_JOB,
+  RERUN_NEXT_STEP,
   ciGateVerdict,
   runCiGate,
   type CiGateDeps,
@@ -40,11 +43,25 @@ function obs(over: Partial<CiJobObservation> = {}): CiJobObservation {
 }
 
 describe("the constants the release workflow and CONTRIBUTING.md rely on", () => {
-  it("names ci.yml, the ubuntu test job, a 30-second poll and a 50-minute default wait", () => {
+  it("names ci.yml, the ubuntu test job, a 30-second poll, a 90-minute default wait and a 110-minute maximum", () => {
     expect(CI_WORKFLOW_FILE).toBe("ci.yml");
     expect(REQUIRED_CI_JOB).toBe("test (ubuntu-latest)");
     expect(POLL_SECONDS).toBe(30);
-    expect(DEFAULT_TIMEOUT_MINUTES).toBe(50);
+    expect(DEFAULT_TIMEOUT_MINUTES).toBe(90);
+    expect(MAX_TIMEOUT_MINUTES).toBe(110);
+  });
+
+  it("exports two one-line next steps that CONTRIBUTING.md can quote in a fenced block", () => {
+    for (const line of [RED_CI_NEXT_STEP, RERUN_NEXT_STEP]) {
+      expect(typeof line).toBe("string");
+      expect(line.startsWith("next step:")).toBe(true);
+      expect(line).not.toContain("\n");
+      expect(line).not.toContain("`");
+      expect(line).not.toContain('"');
+    }
+    expect(RED_CI_NEXT_STEP).not.toBe(RERUN_NEXT_STEP);
+    expect(RED_CI_NEXT_STEP).toContain("next version");
+    expect(RERUN_NEXT_STEP).toContain("re-run the failed jobs");
   });
 });
 
@@ -151,7 +168,8 @@ describe("ciGateVerdict: which observations count and how they combine", () => {
 
 // ── the polling loop ──────────────────────────────────────────────────────────────────────────────
 
-type Reply = { status: number; body?: unknown } | "network-error";
+/** A scripted reply. `headers` uses lower-case names, as fetch's Headers.get does. */
+type Reply = { status: number; body?: unknown; headers?: Record<string, string> } | "network-error";
 
 /** The runs list and jobs list bodies the GitHub Actions API returns, reduced to the fields read. */
 function runsBody(ids: number[], sha = SHA): unknown {
@@ -204,7 +222,16 @@ function harness(
       }
       if (reply === undefined) throw new Error(`no scripted reply for ${url}`);
       if (reply === "network-error") throw new Error("getaddrinfo ENOTFOUND api.github.com");
-      return { status: reply.status, body: reply.body };
+      const hdr = reply.headers ?? {};
+      return {
+        status: reply.status,
+        body: reply.body,
+        headers: {
+          retryAfter: hdr["retry-after"] ?? null,
+          rateLimitRemaining: hdr["x-ratelimit-remaining"] ?? null,
+          rateLimitReset: hdr["x-ratelimit-reset"] ?? null,
+        },
+      };
     },
     sleep: async (ms: number) => {
       h.sleeps.push(ms);
@@ -299,21 +326,28 @@ describe("runCiGate: the polling loop", () => {
     const waited = h.sleeps.reduce((a, b) => a + b, 0);
     expect(waited).toBeGreaterThanOrEqual(DEFAULT_TIMEOUT_MINUTES * 60_000);
     expect(waited).toBeLessThanOrEqual(DEFAULT_TIMEOUT_MINUTES * 60_000 + POLL_SECONDS * 1000);
-    expect(h.logs.some((line) => line.includes("timed out after 50 minutes"))).toBe(true);
+    expect(h.logs.some((line) => line.includes(`timed out after ${DEFAULT_TIMEOUT_MINUTES} minutes`))).toBe(true);
   });
 
-  it("CI_GATE_TIMEOUT_MINUTES sets the deadline when it is an integer from 1 to 55", async () => {
+  it("CI_GATE_TIMEOUT_MINUTES at the maximum waits exactly that many minutes", async () => {
+    const h = harness([waitPoll], { CI_GATE_TIMEOUT_MINUTES: "110" });
+    expect(await runCiGate(h.deps)).toBe(1);
+    expect(h.sleeps.reduce((a, b) => a + b, 0)).toBe(110 * 60_000);
+    expect(h.logs.some((line) => line.includes("timed out after 110 minutes"))).toBe(true);
+  });
+
+  it("CI_GATE_TIMEOUT_MINUTES sets the deadline when it is an integer from 1 to the maximum", async () => {
     const h = harness([waitPoll], { CI_GATE_TIMEOUT_MINUTES: "2" });
     expect(await runCiGate(h.deps)).toBe(1);
     expect(h.sleeps.reduce((a, b) => a + b, 0)).toBe(2 * 60_000);
     expect(h.logs.some((line) => line.includes("timed out after 2 minutes"))).toBe(true);
   });
 
-  for (const bad of ["0", "56", "abc", "1.5", "-3", ""]) {
+  for (const bad of ["0", String(MAX_TIMEOUT_MINUTES + 1), "abc", "1.5", "-3", ""]) {
     it(`CI_GATE_TIMEOUT_MINUTES=${JSON.stringify(bad)} falls back to the default`, async () => {
       const h = harness([waitPoll], { CI_GATE_TIMEOUT_MINUTES: bad });
       expect(await runCiGate(h.deps)).toBe(1);
-      expect(h.logs.some((line) => line.includes("timed out after 50 minutes"))).toBe(true);
+      expect(h.logs.some((line) => line.includes(`timed out after ${DEFAULT_TIMEOUT_MINUTES} minutes`))).toBe(true);
     });
   }
 
@@ -387,6 +421,93 @@ describe("runCiGate: the polling loop", () => {
     });
   }
 
+  // ── rate limits (review WR-06): waited out as GitHub's REST docs ask ──────────────────────────
+  // The fake clock starts at 1_000_000 ms, so the epoch second 1120 is 120 seconds after it.
+
+  it("HTTP 429 with no headers, then the pass data, returns 0 after one sleep of 60 seconds", async () => {
+    const h = harness([{ runs: { status: 429 } }, passPoll]);
+    expect(await runCiGate(h.deps)).toBe(0);
+    expect(h.sleeps).toEqual([60_000]);
+    expect(h.logs.some((line) => line.startsWith("WAIT") && line.includes("429") && line.includes("60 seconds"))).toBe(true);
+  });
+
+  it("HTTP 403 with retry-after 45, then the pass data, returns 0 after one sleep of 45 seconds", async () => {
+    const h = harness([{ runs: { status: 403, headers: { "retry-after": "45" } } }, passPoll]);
+    expect(await runCiGate(h.deps)).toBe(0);
+    expect(h.sleeps).toEqual([45_000]);
+    expect(h.logs.some((line) => line.startsWith("WAIT") && line.includes("403") && line.includes("45 seconds"))).toBe(true);
+  });
+
+  it("HTTP 403 with retry-after 5 sleeps one full poll of 30 seconds, never shorter", async () => {
+    const h = harness([{ runs: { status: 403, headers: { "retry-after": "5" } } }, passPoll]);
+    expect(await runCiGate(h.deps)).toBe(0);
+    expect(h.sleeps).toEqual([30_000]);
+  });
+
+  it("HTTP 403 with x-ratelimit-remaining 0 sleeps until x-ratelimit-reset", async () => {
+    const h = harness([{ runs: { status: 403, headers: { "x-ratelimit-remaining": "0", "x-ratelimit-reset": "1120" } } }, passPoll]);
+    expect(await runCiGate(h.deps)).toBe(0);
+    expect(h.sleeps).toEqual([120_000]);
+    expect(h.logs.some((line) => line.startsWith("WAIT") && line.includes("403") && line.includes("120 seconds"))).toBe(true);
+  });
+
+  it("HTTP 403 with a retry-after that is not a whole number of seconds is a rate limit with no usable hint: 60 seconds", async () => {
+    const h = harness([{ runs: { status: 403, headers: { "retry-after": "soon" } } }, passPoll]);
+    expect(await runCiGate(h.deps)).toBe(0);
+    expect(h.sleeps).toEqual([60_000]);
+  });
+
+  it("HTTP 429 on a jobs request is waited out the same way", async () => {
+    const h = harness([{ runs: { status: 200, body: runsBody([11]) }, jobs: { 11: { status: 429 } } }, passPoll]);
+    expect(await runCiGate(h.deps)).toBe(0);
+    expect(h.sleeps).toEqual([60_000]);
+  });
+
+  it("HTTP 429 asking for a wait past the deadline returns 1 without sleeping or another request", async () => {
+    const h = harness([{ runs: { status: 429, headers: { "retry-after": "3600" } } }, passPoll], { CI_GATE_TIMEOUT_MINUTES: "1" });
+    expect(await runCiGate(h.deps)).toBe(1);
+    expect(h.sleeps).toEqual([]);
+    expect(h.urls).toHaveLength(1);
+    const fail = h.logs.find((line) => line.startsWith("FAIL ci-passed:"));
+    expect(fail).toBeDefined();
+    expect(fail).toContain("rate limit");
+    expect(fail).toContain("3600");
+    expect(fail).toContain("deadline");
+  });
+
+  // ── the next step: every failing run ends with the line that names its remedy ────────────────
+
+  it("red CI ends with the next-version step", async () => {
+    const h = harness([{ runs: { status: 200, body: runsBody([11]) }, jobs: { 11: { status: 200, body: jobsBody([ubuntu("completed", "failure")]) } } }]);
+    expect(await runCiGate(h.deps)).toBe(1);
+    expect(h.logs[h.logs.length - 1]).toBe(RED_CI_NEXT_STEP);
+    expect(h.logs).not.toContain(RERUN_NEXT_STEP);
+  });
+
+  const rerunCases: Array<[string, Harness]> = [
+    ["a timeout", harness([waitPoll], { CI_GATE_TIMEOUT_MINUTES: "1" })],
+    ["an HTTP 403 refusal", harness([{ runs: { status: 403 } }])],
+    ["an HTTP 404 refusal", harness([{ runs: { status: 200, body: runsBody([11]) }, jobs: { 11: { status: 404 } } }])],
+    ["an unexpected response shape", harness([{ runs: { status: 200, body: { unexpected: true } } }])],
+    ["a list longer than one page", harness([{ runs: { status: 200, body: { total_count: 101, workflow_runs: [{ id: 11, event: "push", head_sha: SHA }] } } }])],
+    ["an invalid environment", harness([passPoll], { GITHUB_SHA: "bad" })],
+    ["a rate limit past the deadline", harness([{ runs: { status: 429, headers: { "retry-after": "3600" } } }], { CI_GATE_TIMEOUT_MINUTES: "1" })],
+  ];
+  for (const [label, h] of rerunCases) {
+    it(`${label} ends with the re-run step`, async () => {
+      expect(await runCiGate(h.deps)).toBe(1);
+      expect(h.logs[h.logs.length - 1]).toBe(RERUN_NEXT_STEP);
+      expect(h.logs).not.toContain(RED_CI_NEXT_STEP);
+    });
+  }
+
+  it("a passing run logs neither next step", async () => {
+    const h = harness([passPoll]);
+    expect(await runCiGate(h.deps)).toBe(0);
+    expect(h.logs).not.toContain(RED_CI_NEXT_STEP);
+    expect(h.logs).not.toContain(RERUN_NEXT_STEP);
+  });
+
   it("uses GITHUB_API_URL when it is https, without a doubled slash", async () => {
     const h = harness([passPoll], { GITHUB_API_URL: "https://ghe.example.com/api/v3/" });
     expect(await runCiGate(h.deps)).toBe(0);
@@ -397,6 +518,7 @@ describe("runCiGate: the polling loop", () => {
     const runs: Array<{ deps: Harness }> = [
       { deps: harness([waitPoll, passPoll]) },
       { deps: harness([{ runs: { status: 403 } }]) },
+      { deps: harness([{ runs: { status: 429, headers: { "retry-after": "45" } } }, passPoll]) },
       { deps: harness([{ runs: { status: 502 } }, passPoll]) },
       { deps: harness([{ runs: "network-error" }, passPoll]) },
       { deps: harness([waitPoll], { CI_GATE_TIMEOUT_MINUTES: "1" }) },
