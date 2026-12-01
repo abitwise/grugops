@@ -123,8 +123,7 @@ result: issue
 reported: "15: as suggested"
 severity: minor
 source: 46-VERIFICATION.md re-verification 2026-11-30T21:58Z human_verification item 4
-note: "Incremental review 2026-11-30T21:50Z. IN-29: second copy of flatOf in release-workflow.test.ts. IN-30: the 'fails every run today' claim IN-28 removed from CONTRIBUTING.md still stands in release-ci-gate.ts header (~36-40) and release.yml (~129). IN-31: the step-2 meanings test pins two of the four bullets (not bullet 1 or bullet 3)."
-note2: "Agent's suggestion the maintainer accepted: fix all three in one gap-closure plan before the next release tag (IN-29 one module-scope flatOf; IN-30 the lasting reason in the gate header and release.yml; IN-31 assert bullets 1 and 3), plus the optional step-2 sentence on what an empty output means (test 14 note). Nothing skipped, so no named acceptance is needed. Recorded as an issue so the fixes get a plan, as tests 4, 6, 9, 11 and 13 were."
+note: "Incremental review 2026-11-30T21:50Z. IN-29: second copy of flatOf in release-workflow.test.ts. IN-30: the 'fails every run today' claim IN-28 removed from CONTRIBUTING.md still stands in release-ci-gate.ts header (~36-40) and release.yml (~129). IN-31: the step-2 meanings test pins two of the four bullets (not bullet 1 or bullet 3). Agent's suggestion the maintainer accepted: fix all three in one gap-closure plan before the next release tag (IN-29 one module-scope flatOf; IN-30 the lasting reason in the gate header and release.yml; IN-31 assert bullets 1 and 3), plus the optional step-2 sentence on what an empty output means (test 14 note). Nothing skipped, so no named acceptance is needed. Recorded as an issue so the fixes get a plan, as tests 4, 6, 9, 11 and 13 were."
 
 ## Summary
 
