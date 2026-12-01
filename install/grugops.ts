@@ -24,13 +24,12 @@ import "./node-floor.js";
 const { spawnSync } = await import("node:child_process");
 const { join, resolve } = await import("node:path");
 const { readUserFile, canonicalPathSpelling } = await import("./user-file.js");
-const { NPX_VERSION_ENV } = await import("./npx-marker.js");
+const { NPX_VERSION_ENV, NPX_VERSION_SHAPE } = await import("./npx-marker.js");
 
 // import.meta.dirname is safe here: the floor above guarantees Node 22 or later. Never derive the
 // path from `new URL(import.meta.url).pathname`, which gives `/C:/...` on Windows.
 const PACKAGE_ROOT = resolve(import.meta.dirname, "..");
 const PACKAGE_JSON = join(PACKAGE_ROOT, "package.json");
-const SEMVER = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
 
 /** The package version from this package's own package.json, or the reason it cannot be read. */
 function packageVersion(): { version: string } | { problem: string } {
@@ -52,7 +51,7 @@ function packageVersion(): { version: string } | { problem: string } {
   }
   const pkg = parsed as { name?: unknown; version?: unknown };
   if (pkg.name !== "grugops") return { problem: "its name is not grugops" };
-  if (typeof pkg.version !== "string" || !SEMVER.test(pkg.version)) {
+  if (typeof pkg.version !== "string" || !NPX_VERSION_SHAPE.test(pkg.version)) {
     return { problem: "it holds no SemVer version" };
   }
   return { version: pkg.version };

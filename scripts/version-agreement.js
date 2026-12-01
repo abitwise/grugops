@@ -7,7 +7,8 @@
 //              release tag. Every failure names the source, what it found and the canonical version.
 //     exit 2 — more than one argument.
 //
-// Node stdlib ONLY — node:fs + node:path. Zero npm dependencies.
+// Node stdlib (node:fs + node:path) plus the repository's own install/npx-marker.js, which imports nothing, for
+// the one SemVer shape. Zero npm dependencies.
 //
 // Clear professional voice throughout: this is a release gate.
 //
@@ -40,14 +41,13 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isEntrypoint } from "./is-entry.js";
+import { NPX_VERSION_SHAPE } from "../install/npx-marker.js";
 /**
  * A release tag: `vX.Y.Z` or `vX.Y.Z-rc.N`, anchored at both ends, ASCII digits only (no `u` flag, so
  * `\d` is `[0-9]`). The capture is the version the tag names. The release workflow's tag filter
  * (`v[0-9]+.[0-9]+.[0-9]+` and `v[0-9]+.[0-9]+.[0-9]+-rc.[0-9]+`) admits the same names.
  */
 export const RELEASE_TAG_RE = /^v(\d+\.\d+\.\d+(?:-rc\.\d+)?)$/;
-/** The shape package.json `version` must have before anything is compared with it. */
-const CANONICAL_VERSION_RE = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
 /**
  * Every `npx grugops@<x>` and `npx.cmd grugops@<x>` in README.md, with any npx options between the
  * command and the package (`npx -y grugops@<x>`, `npx --yes grugops@<x>`), so a pin written that way
@@ -119,7 +119,7 @@ export function versionAgreementReport(src, tag) {
         return { problems: ["package.json: not valid JSON, so there is no canonical version"], version: null, places: 0 };
     }
     const version = field(pkg, "version");
-    if (typeof version !== "string" || !CANONICAL_VERSION_RE.test(version)) {
+    if (typeof version !== "string" || !NPX_VERSION_SHAPE.test(version)) {
         return {
             problems: [`package.json: found version ${JSON.stringify(version ?? null)}, which is not X.Y.Z or X.Y.Z-<pre-release>`],
             version: null,

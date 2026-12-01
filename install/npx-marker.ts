@@ -1,5 +1,6 @@
 // install/npx-marker.ts — the npx-mode marker: its environment variable name, spelled once (phase 46, plan 46-04,
-// D-09), its one validator, and the source spelling an npx install records (plan 46-05, D-10).
+// D-09), its one validator, the source spelling an npx install records (plan 46-05, D-10), and the one SemVer
+// shape every version check uses (plan 46-25).
 //
 // Node stdlib only (it imports nothing), so every binary in install/ can import it on a host with
 // nothing installed.
@@ -15,8 +16,14 @@
  */
 export const NPX_VERSION_ENV = "GRUGOPS_NPX_VERSION";
 
-/** The one version shape the marker may hold: SemVer MAJOR.MINOR.PATCH with an optional pre-release, no build part. */
-const NPX_VERSION_SHAPE = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
+/**
+ * NPX_VERSION_SHAPE: the one version shape, SemVer MAJOR.MINOR.PATCH with an optional pre-release and no build part.
+ * It is written here only. The launcher (install/grugops.ts) checks its package.json version with it before it sets
+ * the marker, npxVersionProblem accepts the marker only in this shape, and the version agreement check
+ * (scripts/version-agreement.ts) requires package.json `version` to have it, so the three cannot disagree on what a
+ * version looks like.
+ */
+export const NPX_VERSION_SHAPE = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
 
 /**
  * npxVersionProblem (plan 46-05, D-09, threat T-46-11): why `marker`, a non-empty value of NPX_VERSION_ENV, does not
