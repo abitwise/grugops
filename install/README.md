@@ -5,9 +5,9 @@ plain: there is a floor that needs no scripts at all, and a paved path of idempo
 reversible installers on top. everything below is additive — grugops never overwrites or
 deletes a file you own.
 
-**Version: `3.1.0-rc.1`.** `agent-factory/VERSION` is canonical, the Claude Code plugin mirrors it
-in `.claude-plugin/plugin.json`, and the npm package `grugops` (`package.json`) carries the same
-string. All of them bump together, once per release, held equal by
+**Version: `3.1.0-rc.1`.** The `version` in `package.json` (the npm package `grugops`) is canonical;
+`agent-factory/VERSION`, the Claude Code plugin's `.claude-plugin/plugin.json` and this line carry
+the same string. All of them bump together, once per release, held equal by
 `node scripts/version-agreement.js`. `3.1.0-rc.0` was a name claim published once by hand and does
 not install. From 3.0.0 the release tag carries all three parts, `v<MAJOR>.<MINOR>.<PATCH>`, plus
 `-rc.<N>` on a release candidate (`v3.1.0-rc.1` for this version); the releases before it were
@@ -119,6 +119,10 @@ What the command does:
 - `.grugops/install.json` records `"source": "npm:grugops@<version>"`, and the `source:` line the
   run prints names `npm:grugops@<version>`, never a folder in npm's cache. A checkout install
   records no `source`.
+- A failure message about the package's own files (a kit file or folder that is missing, unreadable
+  or empty) names that file's path inside the package, which under npx is a folder in npm's cache.
+  This is an accepted exception: such a message prints only when the package itself is damaged, to
+  help diagnose it, and no command the run prints names that folder.
 - Symlink mode needs a checkout. Under npx, `--symlink` or `INSTALL_MODE=symlink` is refused with
   exit `2` and nothing changes: `install.js: symlink mode needs a grugops checkout; under npx
   grugops@<version> the install is a copy. Drop --symlink and unset INSTALL_MODE or set it to copy.`
@@ -175,7 +179,7 @@ checkout the script is in are stated too, and no printed command carries `--syml
 printed command does.
 Under npx a printed command names the package instead of a script path: an install command starts
 with `GRUGOPS_HOME=<dir> INSTALL_MODE=copy npx grugops@<version>`, and an uninstall command with
-`GRUGOPS_HOME=<dir> npx grugops@<version> uninstall`. No npm cache path is printed, and no
+`GRUGOPS_HOME=<dir> npx grugops@<version> uninstall`. No printed command names an npm cache path or
 `GRUGOPS_SRC`. The variable prefix is POSIX shell syntax, so it does not run as written in
 PowerShell or cmd: there, set the variables first and then run the rest of the command. This holds
 for every printed command, from a checkout too, and is a known gap.
