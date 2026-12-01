@@ -24,20 +24,20 @@ Two fixes, IN-34 and IN-38, correct the text only. Each finding offers a code ch
 
 ## Fixed Issues
 
-### IN-34: SHA pinning stops at the publish job, but the staged bytes are built and uploaded by tag-pinned actions
+### IN-34: SHA pinning stops at the publish job, but the staged bytes are built and uploaded by tag-pinned actions, and a test now forbids pinning them
 
 **Files modified:** `.github/workflows/release.yml`, `.github/workflows/packed-install.yml`
 **Commit:** d2e5397b
 **Applied fix:** Text only. The release.yml SECURITY SHAPE header now says the publish job's SHA pins protect its OIDC token, not the tarball's bytes. Every other job pins its actions by major tag (`@v4`), the `pack` job that builds and uploads the staged tarball included, and the tests require that. The packed-install.yml header says the same about its actions. Pinning them is recorded as an open decision. No action pin and no test changed.
 **Status:** fixed: text only. Pinning the `pack` actions needs a human decision.
 
-### IN-35: The IN-33 sentence gives the wrong reason why a commit with no `ci` run fails `ci-passed`
+### IN-35: The new IN-33 sentence says a commit with no `ci` run cannot pass `ci-passed`, but the tag push creates the run the gate requires
 
 **Files modified:** `CONTRIBUTING.md`, `scripts/release-workflow.test.ts`
 **Commit:** 9ad6b743
 **Applied fix:** Test first. The IN-33 test now requires the real reason and rejects the old sentence. It failed (1 of 101) before the edit to CONTRIBUTING.md. The sentence now reads: "whatever stopped that run would also stop the run the tag push starts, which `ci-passed` waits for until its 90-minute deadline (review IN-33, IN-35)."
 
-### IN-36: "It is written here only" is not true, and the guard test catches only one spelling
+### IN-36: "It is written here only" is not true, and the guard test that backs it catches only one spelling
 
 **Files modified:** `install/npx-marker.ts`, `install/npx-marker.js`, `install/npx-mode.test.ts`, `scripts/packed-install-check.ts`, `scripts/packed-install-check.js`
 **Commit:** 2a75347b
@@ -56,7 +56,7 @@ One older comment is now out of date. In `scripts/check-foundation-guards.test.t
 - `version-agreement.ts` passes each README npx capture through a new `npxPinOf`. It ends the pin at that same place and drops one sentence-ending `.`. When a capture starts with such a character, `npxPinOf` returns it whole, so a range or a placeholder is reported as written. The `abitwise/grugops#v` plugin-ref capture is unchanged, because the finding does not cover it.
 **Status:** fixed: requires human verification (this changes a matching rule).
 
-### IN-38: With `persist-credentials: false`, the gates job's `git fetch origin main` needs the repository to be public
+### IN-38: With `persist-credentials: false`, the gates job's `git fetch origin main` needs the repository to be public, and a failure there spends the version
 
 **Files modified:** `.github/workflows/release.yml`
 **Commit:** 05e40d62
@@ -65,7 +65,7 @@ One older comment is now out of date. In `scripts/check-foundation-guards.test.t
 - Passing a token to that one command is a credentials policy choice.
 **Status:** fixed: text only. The behavior change needs a human decision.
 
-### IN-39: The credentials test misses a job whose name line carries a comment, and a `persist-credentials` line outside `with:`
+### IN-39: The new credentials test misses a job whose name line carries a comment, and a `persist-credentials` line outside `with:`
 
 **Files modified:** `scripts/release-workflow.test.ts`
 **Commit:** 86e3e120
