@@ -44,6 +44,12 @@ const flatOf = (text: string): string => joined(text).toLowerCase().replaceAll("
 const indentOf = (line: string): number => line.length - line.trimStart().length;
 
 /**
+ * A job's name line under `jobs:`: indented exactly two spaces, the name and a colon, then optional
+ * whitespace and an optional comment, so a trailing comment or space cannot hide a job (review IN-39).
+ */
+const JOB_LINE_RE = /^ {2}([A-Za-z0-9_-]+):\s*(?:#.*)?$/;
+
+/**
  * jobBlock: the lines of one job under `jobs:`, from `  <name>:` up to the next non-empty line
  * indented two spaces or less. Empty when the job is absent, so a missing job fails the
  * containment checks that follow rather than passing over nothing.
@@ -52,7 +58,7 @@ function jobBlock(text: string, name: string): string[] {
   const lines = text.split("\n");
   const jobsAt = lines.indexOf("jobs:");
   if (jobsAt < 0) return [];
-  const start = lines.findIndex((line, i) => i > jobsAt && line === `  ${name}:`);
+  const start = lines.findIndex((line, i) => i > jobsAt && JOB_LINE_RE.exec(line)?.[1] === name);
   if (start < 0) return [];
   let end = start + 1;
   while (end < lines.length && (lines[end].trim() === "" || indentOf(lines[end]) > 2)) end += 1;
@@ -71,14 +77,14 @@ function topLevelBlock(text: string, key: string): string[] {
   return out;
 }
 
-/** The names of every job under `jobs:` (the lines indented exactly two spaces that end in a colon). */
+/** The names of every job under `jobs:` (the lines JOB_LINE_RE reads). */
 function jobNames(text: string): string[] {
   const lines = text.split("\n");
   const jobsAt = lines.indexOf("jobs:");
   return lines
     .slice(jobsAt + 1)
-    .filter((line) => /^ {2}[A-Za-z0-9_-]+:$/.test(line))
-    .map((line) => line.trim().slice(0, -1));
+    .map((line) => JOB_LINE_RE.exec(line)?.[1])
+    .filter((name): name is string => name !== undefined);
 }
 
 /**
@@ -104,6 +110,53 @@ function ubuntuTestJobName(text: string): string | null {
   const name = nameLines[0].replace(/^ {4}name:/, "").trim().replace(/\$\{\{\s*matrix\.os\s*\}\}/g, "ubuntu-latest");
   if (name === "" || name.includes("${{")) return null;
   return name;
+}
+
+/** A checkout step's `uses:` line, with or without the step's leading `- `. */
+const CHECKOUT_USES_RE = /^\s*(?:- )?uses:\s*actions\/checkout@/;
+
+/** Each checkout step of one workflow file: the job it sits in and the step's lines. */
+function checkoutsOf(text: string): { job: string; step: string[] }[] {
+  const out: { job: string; step: string[] }[] = [];
+  for (const name of jobNames(text)) {
+    const job = jobBlock(text, name);
+    job.forEach((line, i) => {
+      if (!CHECKOUT_USES_RE.test(line)) return;
+      let end = i + 1;
+      while (end < job.length && !/^ {6}- /.test(job[end])) end += 1;
+      out.push({ job: name, step: job.slice(i, end) });
+    });
+  }
+  return out;
+}
+
+/**
+ * Why a checkout in `files` ([name, text] pairs) may keep its token in .git/config; empty when none
+ * may (review WR-16). Every checkout line in a file must sit in a job the parser reads, so a job the
+ * parser misses cannot hide one, and `persist-credentials: false` must be an input under the step's
+ * `with:` block, not a key of `env:` or any other block (review IN-39).
+ */
+function checkoutCredentialProblems(files: readonly [string, string][]): string[] {
+  const problems: string[] = [];
+  for (const [file, text] of files) {
+    const all = text.split("\n").filter((line) => CHECKOUT_USES_RE.test(line)).length;
+    const parsed = checkoutsOf(text);
+    if (parsed.length !== all) problems.push(`${file}: ${all} checkout line(s), but only ${parsed.length} in jobs the parser reads`);
+    for (const { job, step } of parsed) {
+      const w = step.indexOf("        with:");
+      if (w < 0) {
+        problems.push(`${file} ${job}: the checkout has no with: block, so it keeps a token in .git/config`);
+        continue;
+      }
+      const rest = step.slice(w + 1);
+      const end = rest.findIndex((line) => line.trim() !== "" && indentOf(line) <= 8);
+      const inputs = end < 0 ? rest : rest.slice(0, end);
+      if (!inputs.includes("          persist-credentials: false")) {
+        problems.push(`${file} ${job}: the checkout's with: block does not set persist-credentials: false, so it keeps a token in .git/config`);
+      }
+    }
+  }
+  return problems;
 }
 
 /**
@@ -166,6 +219,52 @@ describe("the helpers read the shapes they claim to read (planted inputs)", () =
     expect(topLevelBlock(planted, "on")).toEqual(["  workflow_call:"]);
     expect(jobNames(planted)).toEqual(["a", "b"]);
   });
+
+  it("jobNames and jobBlock read a job whose name line has a trailing comment or trailing whitespace (review IN-39)", () => {
+    const text = ["jobs:", "  a: # note", "    runs-on: x", "  b:  ", "    runs-on: y"].join("\n");
+    expect(jobNames(text)).toEqual(["a", "b"]);
+    expect(jobBlock(text, "a")).toEqual(["  a: # note", "    runs-on: x"]);
+    expect(jobBlock(text, "b")).toEqual(["  b:  ", "    runs-on: y"]);
+  });
+
+  /** A workflow with one clean job and one job `extra`, named by `jobLine`, whose checkout lines are `checkout`. */
+  const credentialShape = (jobLine: string, checkout: readonly string[]): string =>
+    [
+      "jobs:",
+      "  ok:",
+      "    steps:",
+      "      - uses: actions/checkout@v4",
+      "        with:",
+      "          persist-credentials: false",
+      jobLine,
+      "    steps:",
+      "      - name: Checkout",
+      ...checkout,
+      "      - run: echo hi",
+    ].join("\n");
+  const CLEAN_CHECKOUT = ["        uses: actions/checkout@v4", "        with:", "          fetch-depth: 0", "          persist-credentials: false"];
+
+  it("checkoutCredentialProblems passes a workflow whose every checkout sets persist-credentials: false under with:", () => {
+    expect(checkoutCredentialProblems([["w.yml", credentialShape("  extra:", CLEAN_CHECKOUT)]])).toEqual([]);
+  });
+
+  const leaks: Array<[string, string, readonly string[]]> = [
+    ["a plain checkout", "  extra:", ["        uses: actions/checkout@v4"]],
+    ["persist-credentials: true", "  extra:", ["        uses: actions/checkout@v4", "        with:", "          persist-credentials: true"]],
+    ["a plain checkout in a job whose name line has a comment", "  extra: # note", ["        uses: actions/checkout@v4"]],
+    ["a plain checkout in a job whose name line has trailing whitespace", "  extra: ", ["        uses: actions/checkout@v4"]],
+    ["persist-credentials under env:, not with:", "  extra:", ["        uses: actions/checkout@v4", "        env:", "          persist-credentials: false"]],
+    [
+      "persist-credentials under env: after a with: block",
+      "  extra:",
+      ["        uses: actions/checkout@v4", "        with:", "          fetch-depth: 0", "        env:", "          persist-credentials: false"],
+    ],
+  ];
+  for (const [label, jobLine, checkout] of leaks) {
+    it(`checkoutCredentialProblems reports ${label} (review WR-16, IN-39)`, () => {
+      expect(checkoutCredentialProblems([["w.yml", credentialShape(jobLine, checkout)]])).not.toEqual([]);
+    });
+  }
 
   /**
    * A ci.yml test job with `name` as its name line and `os` as its os list line (review WR-11), and
@@ -473,20 +572,6 @@ describe(".github/workflows/release.yml: the packed-install gate and the staged 
   });
 
   it("every checkout in the release run sets persist-credentials: false, including the reusable workflows it calls, and the publish job has none (review IN-04, WR-16)", () => {
-    /** Each checkout step of one workflow file: the job it sits in and the step's lines. */
-    const checkoutsOf = (text: string): { job: string; step: string[] }[] => {
-      const out: { job: string; step: string[] }[] = [];
-      for (const name of jobNames(text)) {
-        const job = jobBlock(text, name);
-        job.forEach((line, i) => {
-          if (!/^(- )?uses: actions\/checkout@/.test(line.trim())) return;
-          let end = i + 1;
-          while (end < job.length && !/^ {6}- /.test(job[end])) end += 1;
-          out.push({ job: name, step: job.slice(i, end) });
-        });
-      }
-      return out;
-    };
     // The jobs of a reusable workflow run inside the release run, so its checkouts count too.
     const called = RELEASE.split("\n")
       .map((line) => /^\s*uses: \.\/\.github\/workflows\/([A-Za-z0-9._-]+)$/.exec(line))
@@ -499,11 +584,7 @@ describe(".github/workflows/release.yml: the packed-install gate and the staged 
       "release.yml": ["gates", "ci-passed"],
       "packed-install.yml": ["pack", "install", "node-floor"],
     });
-    for (const [file, text] of files) {
-      for (const { job, step } of checkoutsOf(text)) {
-        expect(step, `the ${file} ${job} checkout keeps no token in .git/config`).toContain("          persist-credentials: false");
-      }
-    }
+    expect(checkoutCredentialProblems(files)).toEqual([]);
     expect(jobBlock(RELEASE, "publish").filter((line) => line.includes("actions/checkout")), "the publish job checks nothing out").toEqual([]);
   });
 
