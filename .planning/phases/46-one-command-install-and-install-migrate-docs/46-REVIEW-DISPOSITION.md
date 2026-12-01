@@ -3,6 +3,10 @@ phase: 46
 review: 46-REVIEW.md
 titles: json
 findings:
+  - id: WR-14
+    severity: warning
+    disposition: open
+    title: "The empty-output sentence says \"the gate would wait\" for an unpushed commit, but tagging that commit fails `gates` and spends the version"
   - id: IN-29
     severity: info
     disposition: fixed
@@ -179,18 +183,19 @@ findings:
     severity: info
     disposition: open
     title: "`packed-install.test.ts` gives ten sequential npx steps a 170-second test timeout"
-open: 12
-total: 44
-recorded: 2026-11-30T21:51:16.897Z
+open: 13
+total: 45
+recorded: 2026-12-01T07:51:49.702Z
 ---
 
 # Phase 46: Code Review Disposition
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
-| IN-29 | info | fixed | plan 46-22 (e3602454) |
-| IN-30 | info | fixed | plan 46-22 (d51ca9fa, e4d774ef) |
-| IN-31 | info | fixed | plan 46-22 (24f51df4) |
+| WR-14 | warning | open | - |
+| IN-29 | info | fixed | plan 46-22 (e3602454) (not in the current review) |
+| IN-30 | info | fixed | plan 46-22 (d51ca9fa, e4d774ef) (not in the current review) |
+| IN-31 | info | fixed | plan 46-22 (24f51df4) (not in the current review) |
 | WR-13 | warning | fixed | plan 46-21 (20f41255, 237dc73a) (not in the current review) |
 | IN-26 | info | fixed | plan 46-21 (0237fdc4, 46368d18) (not in the current review) |
 | IN-27 | info | fixed | plan 46-21 (46213a11, 541327da) (not in the current review) |
