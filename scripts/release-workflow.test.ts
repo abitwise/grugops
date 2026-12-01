@@ -706,3 +706,11 @@ describe("CONTRIBUTING.md step 2 prints each run's own state beside its ubuntu j
     expect(flatOf(CONTRIBUTING)).not.toContain("for every run today");
   });
 });
+
+describe("CONTRIBUTING.md step 2 says what an empty output of the check means (plan 46-22)", () => {
+  it("no output means no ci push run is listed for that commit yet, and the gate would wait", () => {
+    const flat = flatOf(CONTRIBUTING);
+    expect(flat).toContain("if the check prints nothing, no ci push run is listed for that commit yet");
+    expect(flat).toContain("and the gate would wait: push it, or wait for the run to be listed");
+  });
+});
