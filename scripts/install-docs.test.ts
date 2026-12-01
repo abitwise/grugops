@@ -149,6 +149,22 @@ describe("the four command predicates on planted lines", () => {
   }
 });
 
+describe("an npx command pinned to anything but an exact version or <version> is a finding (review IN-07)", () => {
+  const loose = [
+    "npx grugops@next --claude",
+    "npx -y grugops@3 --claude",
+    "npx grugops@^3 --claude",
+    "npx.cmd grugops@3.1 --claude",
+    "npx --yes grugops@next",
+    "npx grugops@<v> --claude",
+  ];
+  for (const line of loose) {
+    it(`${JSON.stringify(line)} is one inexact npx pin finding`, () => {
+      expect(commandFindings(line)).toEqual(["inexact npx pin at line 1"]);
+    });
+  }
+});
+
 describe("the real docs (S-03, INST-09)", () => {
   const docs = shippedDocs(REPO_ROOT);
 

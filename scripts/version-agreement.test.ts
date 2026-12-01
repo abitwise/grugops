@@ -131,6 +131,27 @@ describe("versionAgreementProblems over fixtures", () => {
     }
   });
 
+  const staleWithOptions: Array<[string, string]> = [
+    ["npx grugops@3.1.0-rc.1", "npx -y grugops@3.0.0"],
+    ["npx grugops@3.1.0-rc.1", "npx --yes grugops@3.0.0"],
+    ["npx.cmd grugops@3.1.0-rc.1", "npx.cmd -y grugops@3.0.0"],
+  ];
+  for (const [from, to] of staleWithOptions) {
+    it(`a README line \`${to}\` is compared and gives one problem (review IN-07)`, () => {
+      const s = fixture();
+      const readme = s.readme.replace(from, to);
+      expect(readme, "PREMISE: the fixture really changed").not.toBe(s.readme);
+      expect(versionAgreementProblems({ ...s, readme })).toEqual([
+        'README.md npx grugops@: found "3.0.0", expected "3.1.0-rc.1" (package.json version)',
+      ]);
+    });
+  }
+
+  it("a README whose only npx line is `npx --yes grugops@3.1.0-rc.1 --claude` gives no problem (review IN-07)", () => {
+    const readme = "# grugops\n\n`npx --yes grugops@3.1.0-rc.1 --claude`\n";
+    expect(versionAgreementProblems({ ...fixture(), readme })).toEqual([]);
+  });
+
   it("an install/README.md with no version line is a problem", () => {
     const problems = versionAgreementProblems({ ...fixture(), installReadme: "# Install\n\nVersion 3.1.0-rc.1.\n" });
     expect(problems).toHaveLength(1);
