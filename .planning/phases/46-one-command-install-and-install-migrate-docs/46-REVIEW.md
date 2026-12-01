@@ -1,80 +1,90 @@
 ---
 phase: 46-one-command-install-and-install-migrate-docs
-reviewed: 2026-12-01T07:50:53Z
+reviewed: 2026-12-01T09:55:00Z
 depth: standard
-files_reviewed: 5
+files_reviewed: 2
 files_reviewed_list:
-  - .github/workflows/release.yml
   - CONTRIBUTING.md
-  - scripts/release-ci-gate.js
-  - scripts/release-ci-gate.ts
   - scripts/release-workflow.test.ts
 findings:
   critical: 0
   warning: 1
-  info: 0
-  total: 1
+  info: 2
+  total: 3
 status: issues_found
 ---
 
-# Phase 46: Code Review Report (incremental re-review after gap closure 46-22)
+# Phase 46: Code Review Report (incremental re-review after gap closure 46-23)
 
-**Reviewed:** 2026-12-01T07:50:53Z
+**Reviewed:** 2026-12-01T09:55:00Z
 **Depth:** standard
-**Files Reviewed:** 5
+**Files Reviewed:** 2
 **Status:** issues_found
 
 ## Narrative Findings (AI reviewer)
 
 ## Summary
 
-This is an incremental re-review of `git diff 2967498d..HEAD` on the five files of plan 46-22 (commits e3602454..e4d774ef). The plan set out to close the prior review's IN-29, IN-30 and IN-31 and to add a sentence to CONTRIBUTING.md step 2 on what an empty output of the check means. I read each diff hunk and the code around it: the `ci-passed` comment block and the `gates` job of `.github/workflows/release.yml`, the header of `scripts/release-ci-gate.ts` and `ciGateVerdict` check 3, "Each release" step 2 and "Never re-tag, never reuse a version" in CONTRIBUTING.md, and the 46-19 to 46-22 describes in `scripts/release-workflow.test.ts`.
+This is an incremental re-review of `git diff d8be0a6a..HEAD -- CONTRIBUTING.md scripts/release-workflow.test.ts`, which holds plan 46-23 (commits 298e7b32 and d4e5ce44). The plan set out to fix WR-14 from the prior review. I checked the new paragraph against `.github/workflows/release.yml` (the `gates` job runs `git fetch origin main` and `git merge-base --is-ancestor "$GITHUB_SHA" origin/main` at `:119-120`, and `ci-passed` has `needs: gates` at `:152`) and against "Never re-tag, never reuse a version" (`CONTRIBUTING.md:250-254`, D-07).
 
 What was run:
-- `npx vitest run scripts/release-ci-gate.test.ts scripts/release-workflow.test.ts`: 223 tests pass. The full suite was not run.
-- `npm run freshness`: all 103 committed `.js` files match a rebuild of their sources. The `.js` header diff matches the `.ts` header diff line for line.
-- `gh run list --help` (gh 2.103.3) lists `--commit`, `--event` and `--limit`, the flags the step-2 check uses.
+- `npx vitest run scripts/release-workflow.test.ts`: 97 tests pass. The full suite was not run.
+- Each of the five phrases the new test asserts was counted in the flattened CONTRIBUTING.md (same `joined`/`flatOf` transform): each occurs exactly once, so no assertion can be met by other text.
+- `git rev-list --count origin/main..main` printed `7`, and `git merge-base --is-ancestor HEAD origin/main` failed, in this working copy. This is the state WR-15 below describes.
 
-There are no blockers. All three prior findings are fixed (see below). There is one new warning: the new empty-output sentence in step 2 gives the wrong consequence for its own example. When the commit is not pushed, a tag would not make the gate wait. The `gates` job would fail its on-main check, and under "Never re-tag, never reuse a version" that spends the version. The new test pins the wrong wording.
+There are no blockers. WR-14 is fixed (see below). There is one new warning: the new paragraph's choice between its two cases turns on "on `main`", which it does not define, and the most likely reason the check prints nothing (a commit on the local `main` that is not pushed) lands in the "wait" case. There are two info findings.
 
-### Status of the prior findings
+### Status of the prior finding
 
-- **IN-29, fixed.** `flatOf` is defined once, at module scope next to `joined` (`release-workflow.test.ts:42`). Both local copies are gone. Every describe that flattens text (46-19, 46-20, 46-21 and 46-22) uses that one definition (`:615`, `:635`, `:640`, `:652-662`, `:689-706`, `:712`, `:725-736`). No inline `joined(...).toLowerCase().replaceAll` copy is left.
-- **IN-30, fixed.** The gate header (`release-ci-gate.ts:36-40`, and the same text in `release-ci-gate.js`) and the `ci-passed` comment block (`release.yml:128-131`) now give the lasting reason: a run's own conclusion includes the windows leg, which "failed every run when this gate was written", so a gate on the run's conclusion "would tie every release to that leg". A grep for "today", "fails every" and "every run" in the three files finds no claim tied to the present. The new 46-22 describe asserts that none of the three files contains "every run today" or "failure today", and that the gate header and release.yml both contain the lasting reason. `joined` strips the YAML `#` and the TS `//` markers, so the wrapped phrases match.
-- **IN-31, fixed.** The step-2 meanings test now also asserts "that run is ready, whatever its own conclusion" (bullet 1) and "once the run is completed, re-run it" (bullet 3) (`release-workflow.test.ts:694-695`). Both match the flattened bullets at `CONTRIBUTING.md:169` and `:173`, and each phrase appears only once in the file, so the assertions cannot be met by other text.
+- **WR-14, fixed.** `CONTRIBUTING.md:164-167` now separates the two cases. A commit not on `main` is not tagged, because `gates` fails its on-main check and, under D-07 (`:252-254`, "the release run fails after the tag was pushed"), the version is spent. A commit on `main` waits for its run to be listed. Both consequences match `release.yml`: `ci-passed` and `packed-install` both `needs: gates`, so a failed on-main check stops the run before anything waits or stages. Those `needs:` lines and the `merge-base` line are already pinned elsewhere in the test file (`release-workflow.test.ts:360`, `:384-388`), so the comment at `:713` stays true while those tests pass. The test (`:710-720`) asserts the new wording and that the old clause "and the gate would wait: push it" is gone.
 
 ## Warnings
 
-### WR-14: The empty-output sentence says "the gate would wait" for an unpushed commit, but tagging that commit fails `gates` and spends the version
+### WR-15: "If it is on `main`" does not say which `main`, and a commit on the local `main` that is not pushed falls into the "wait" case, which leads back to the WR-14 failure
 
-**File:** `CONTRIBUTING.md:164-165`; pinned by `scripts/release-workflow.test.ts:710-715`
-**Issue:** The new sentence reads: "If the check prints nothing, no `ci` push run is listed for that commit yet (for example, it is not pushed), and the gate would wait: push it, or wait for the run to be listed." The plan's key link checks "the gate would wait" against `ciGateVerdict` check 3 on its own (no tag-push run listed → wait). In a release run the gate does not run on its own. `ci-passed` has `needs: gates` (`release.yml:152`), and the `gates` job runs `git merge-base --is-ancestor "$GITHUB_SHA" origin/main` (`release.yml:117-118`). For the example the sentence gives, a commit that is not pushed:
+**File:** `CONTRIBUTING.md:164-167`; pinned by `scripts/release-workflow.test.ts:714-718`
+**Issue:** The paragraph chooses between "not on `main` yet, do not tag ... Push `main` first" and "on `main`, wait until its run is listed". The `gates` job tests ancestry against `origin/main` after `git fetch origin main` (`release.yml:119-120`), that is, GitHub's `main`. The paragraph names neither, and it gives no command to tell the two cases apart. The check prints nothing most often when the maintainer has committed on the local `main` and not pushed it, which is the state of this working copy now (`origin/main..main` is 7 commits). A maintainer on the local `main` reads "it is on `main`" and takes the second case:
 
-1. The maintainer reads "the gate would wait" and tags.
-2. Pushing the tag sends the commit to GitHub, but `main` does not contain it, so the on-main check in `gates` fails at once.
-3. `ci-passed` never runs and nothing waits.
-4. "Never re-tag, never reuse a version" (`CONTRIBUTING.md:250-252`) says that when "the release run fails after the tag was pushed, the fix ships as the next version number". So the version is spent.
+1. They wait for a run to be listed. No run is listed, because nothing was pushed, so the wait does not end.
+2. Step 2 already says "The release can start without waiting for the `main` push run to finish" (`CONTRIBUTING.md:148`). A maintainer who gives up waiting can take that as leave to tag.
+3. Pushing the tag sends the commit but not `main`, the on-main check in `gates` fails, and the version is spent. That is the outcome WR-14 set out to prevent.
 
-The advice "push it" is right, but the stated consequence is wrong. It tells the maintainer that tagging too early is harmless, when it is not. The only case where "the gate would wait" holds is a commit already on `main` whose run GitHub has not listed yet. That case is safe to tag, because the tag-push run satisfies check 3 and the `main` push run is counted once it is listed. The sentence does not tell the two cases apart. The test locks in the wrong clause: it asserts "and the gate would wait: push it, or wait for the run to be listed".
+**Fix:** Name GitHub's `main` and give the same check the `gates` job runs, then pin it in the test:
 
-**Fix:** Separate the two cases and give each its real consequence. Then change the test to assert the new wording. For example:
+~~~markdown
+   If the check prints nothing, no `ci` push run is listed for that commit yet. Check whether
+   the commit is on GitHub's `main`, the same test the release run's `gates` job makes:
 
-```markdown
-   If the check prints nothing, no `ci` push run is listed for that commit yet. If the commit
-   is not on `main` yet, do not tag: the release run's `gates` job would fail its on-main check
-   and the version would be spent. Push `main` first. If it is on `main`, wait until its run is
-   listed and run the check again.
-```
+   ```sh
+   git fetch origin main && git merge-base --is-ancestor "$sha" origin/main && echo "on main" || echo "not on main"
+   ```
+
+   If it prints `not on main`, do not tag: the release run's `gates` job would fail its on-main
+   check and the version would be spent. Push `main` first. If it prints `on main`, wait until its
+   run is listed and run the check again.
+~~~
 
 ```ts
-expect(flat).toContain("if the check prints nothing, no ci push run is listed for that commit yet");
-expect(flat).toContain("if the commit is not on main yet, do not tag");
-expect(flat).toContain("would fail its on-main check and the version would be spent");
-expect(flat).not.toContain("and the gate would wait: push it");
+expect(CONTRIBUTING).toContain('git merge-base --is-ancestor "$sha" origin/main');
+expect(flat).toContain("if it prints not on main, do not tag");
 ```
+
+## Info
+
+### IN-32: The on-main condition is stated only for an empty output, but a commit pushed only on a feature branch prints green lines
+
+**File:** `CONTRIBUTING.md:150-151`, `:164-171`
+**Issue:** Step 2 says every `ci` push run on the commit counts, "branch runs included" (`:150`). A commit pushed only on a feature branch therefore has a listed run, the check prints a line, and bullet 1 (`:171`) calls a `completed/success` ubuntu job "ready". The only sentence that says a commit not on `main` must not be tagged is inside the empty-output paragraph, so a reader may take it to apply only when the check prints nothing. Step 2's first words, "Push `main`." (`:134`), still cover this case, so this is not a warning.
+**Fix:** State the on-main condition once, independent of the output. For example, put the WR-15 `merge-base` command before the run check, with a sentence such as "Tag only a commit on GitHub's `main`; the `gates` job fails any other, and the version is spent." The empty-output paragraph can then keep only the wait case.
+
+### IN-33: "Wait until its run is listed" gives no point at which to stop waiting
+
+**File:** `CONTRIBUTING.md:166-167`
+**Issue:** The "on `main`" case says to wait for the run and check again, with no limit and no next step if the run never appears. A push to `main` that starts no `ci` run (for example, Actions disabled for the repository, or a `ci.yml` that no longer matches the push; whether a skip instruction in the commit message also suppresses the tag-push run is `UNKNOWN - verify`) leaves the maintainer waiting with no guidance. The release run would face the same gap and end only at the gate's 90-minute backstop.
+**Fix:** Add one sentence, such as "If no run is listed a few minutes after the push, open the Actions tab for that push and find out why before you tag; a release run on a commit with no `ci` run cannot pass `ci-passed`."
 
 ---
 
-_Reviewed: 2026-12-01T07:50:53Z_
+_Reviewed: 2026-12-01T09:55:00Z_
 _Reviewer: Claude (gsd-code-reviewer)_
 _Depth: standard_
