@@ -23,7 +23,10 @@
 # script only through the environment the runner sets. No setup-node step sets a dependency cache.
 # No package is installed: the jobs run only the tarball this repository packed, with first-party
 # actions/* steps. No checkout keeps its credentials: these jobs also run inside the release run,
-# and none of them pushes or fetches (review WR-16).
+# and none of them pushes or fetches (review WR-16). Every action here is pinned by major tag
+# (`@v4`), not by commit SHA. The release run stages the tarball the `pack` job builds and uploads,
+# so that tarball depends on these tag-pinned actions; pinning them is an open decision (review
+# IN-34).
 #
 # HONESTY CARVE-OUT (no fabrication): a GREEN Windows run proves the round trip and `npx.cmd`
 # on a GitHub-hosted runner. It does NOT prove what a Windows client machine's default execution

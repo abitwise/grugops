@@ -75,7 +75,10 @@
 # publish job may request an OIDC token. No setup-node step sets a dependency cache. Only
 # first-party `actions/*` steps run; the publish job pins each one to a full commit SHA, and no
 # checkout in the run keeps its credentials, the called packed-install.yml's included (review IN-04,
-# IN-05, WR-16).
+# IN-05, WR-16). The SHA pins protect the publish job's OIDC token, not the tarball's bytes: every
+# other job, the `pack` job that builds and uploads the staged tarball included, pins its actions
+# by major tag (`@v4`), and the tests require that. So the staged tarball is only as fixed as those
+# tag-pinned first-party actions. Pinning them too is an open decision (review IN-34).
 
 name: release
 
