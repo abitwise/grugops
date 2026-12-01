@@ -19,7 +19,8 @@
 //   - agent-factory/VERSION, after exactly one trailing LF is removed (a CRLF line ending is a
 //     mismatch, never normalized);
 //   - .claude-plugin/plugin.json `version`;
-//   - README.md: every `npx grugops@<x>` and `npx.cmd grugops@<x>` (at least one is required) and
+//   - README.md: every `npx grugops@<x>` and `npx.cmd grugops@<x>` (at least one is required), with
+//     any npx options between the command and the package (for example `npx -y grugops@<x>`), and
 //     every `abitwise/grugops#v<x>`, where `<x>` runs to the next whitespace, backtick, quote or
 //     closing bracket;
 //   - install/README.md: the `**Version: `<x>`.**` line (required);
@@ -47,8 +48,12 @@ import { isEntrypoint } from "./is-entry.js";
 export const RELEASE_TAG_RE = /^v(\d+\.\d+\.\d+(?:-rc\.\d+)?)$/;
 /** The shape package.json `version` must have before anything is compared with it. */
 const CANONICAL_VERSION_RE = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
-/** Every `npx grugops@<x>` and `npx.cmd grugops@<x>` in README.md. */
-const NPX_RE = /(?<![\w.-])npx(?:\.cmd)? grugops@([^\s`'")\]}]*)/g;
+/**
+ * Every `npx grugops@<x>` and `npx.cmd grugops@<x>` in README.md, with any npx options between the
+ * command and the package (`npx -y grugops@<x>`, `npx --yes grugops@<x>`), so a pin written that way
+ * is compared too.
+ */
+const NPX_RE = /(?<![\w.-])npx(?:\.cmd)?(?:\s+-\S+)*\s+grugops@([^\s`'")\]}]*)/g;
 /** Every `abitwise/grugops#v<x>` ref in README.md (the plugin marketplace pin). */
 const PLUGIN_REF_RE = /abitwise\/grugops#v([^\s`'")\]}]*)/g;
 /** The install/README.md version line: **Version: `<x>`.** */

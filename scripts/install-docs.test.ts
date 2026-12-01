@@ -2,11 +2,13 @@
 // DOC-01, threat T-46-29).
 //
 // Every install command a reader can copy must be pinned to a version, so a published docs page never
-// runs whatever happens to be newest on npm. The guard fails on four shapes:
+// runs whatever happens to be newest on npm. The guard fails on five shapes:
 //   - a global npm install (`npm i -g`, `npm i --global`, `npm install -g`, `npm install --global`);
 //   - the `latest` tag on the package (`grugops` followed by `@latest`);
 //   - an unpinned npx command (`npx grugops` or `npx.cmd grugops` not followed directly by `@`);
-//   - the drifted plugin name: the plugin `grug` at the `grugops` marketplace, written with an `@`.
+//   - the drifted plugin name: the plugin `grug` at the `grugops` marketplace, written with an `@`;
+//   - an inexact npx pin: an npx command for the package whose pin is not an exact version or the
+//     `<version>` placeholder (`npx grugops@next`, `npx grugops@3`, `npx grugops@^3`, `npx grugops@3.1`).
 // It scans README.md, install/README.md, CLAUDE.md, CONTRIBUTING.md and every page shippedDocs()
 // derives from the kit source, so a new shipped page is covered without editing this file.
 //
@@ -66,18 +68,33 @@ export function unpinnedNpxFindings(text: string): number[] {
   return linesMatching(text, /(?<![\w.-])npx(?:\.cmd)?(?:\s+-\S+)*\s+grugops(?![@\w-])/);
 }
 
+/**
+ * Lines with an npx command for the package whose pin is not an exact version (`X.Y.Z` or
+ * `X.Y.Z-<pre-release>`) or the `<version>` placeholder: a tag (`@next`), a range (`@^3`, `@~3.1.0`),
+ * a partial version (`@3`, `@3.1`) or any other placeholder (`@<v>`). Scoped to npx commands, with any
+ * npx options between, like the unpinned rule; a version is exact only when it ends the word, so
+ * `@3.1.0.5` is a finding and a sentence-ending `@3.1.0.` is not.
+ */
+export function inexactPinFindings(text: string): number[] {
+  return linesMatching(
+    text,
+    /(?<![\w.-])npx(?:\.cmd)?(?:\s+-\S+)*\s+grugops@(?!(?:\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?|<version>)(?=$|[\s`'")\]},;:]|\.(?:$|\s)))/,
+  );
+}
+
 /** Lines that name the drifted plugin: `grug` at the `grugops` marketplace, written with an `@`. */
 export function driftedPluginFindings(text: string): number[] {
   return linesMatching(text, new RegExp(`(?<![\\w.-])${DRIFTED_PLUGIN}(?![\\w-])`));
 }
 
-/** Every finding of the four predicates in `text`, one string each naming the rule and the line. */
+/** Every finding of the five predicates in `text`, one string each naming the rule and the line. */
 function commandFindings(text: string): string[] {
   const rules: Array<[string, (t: string) => number[]]> = [
     ["global npm install", globalInstallFindings],
     ["latest tag", latestFindings],
     ["unpinned npx", unpinnedNpxFindings],
     ["drifted plugin name", driftedPluginFindings],
+    ["inexact npx pin", inexactPinFindings],
   ];
   return rules.flatMap(([name, rule]) => rule(text).map((line) => `${name} at line ${line}`));
 }
@@ -106,7 +123,7 @@ function migrateDocsProblems(pages: MigratePages): string[] {
 
 const read = (rel: string): string => readFileSync(join(REPO_ROOT, ...rel.split("/")), "utf8");
 
-describe("the four command predicates on planted lines", () => {
+describe("the five command predicates on planted lines", () => {
   const fires: Array<[string, (t: string) => number[], string]> = [
     ["globalInstallFindings", globalInstallFindings, "npm i -g grugops"],
     ["globalInstallFindings", globalInstallFindings, "npm i --global grugops"],
@@ -121,6 +138,14 @@ describe("the four command predicates on planted lines", () => {
     ["unpinnedNpxFindings", unpinnedNpxFindings, "npx  grugops --claude"],
     ["unpinnedNpxFindings", unpinnedNpxFindings, "then run npx grugops."],
     ["driftedPluginFindings", driftedPluginFindings, `/plugin install ${DRIFTED_PLUGIN}`],
+    ["inexactPinFindings", inexactPinFindings, "npx grugops@next --claude"],
+    ["inexactPinFindings", inexactPinFindings, "npx grugops@3 --claude"],
+    ["inexactPinFindings", inexactPinFindings, "npx grugops@^3 --claude"],
+    ["inexactPinFindings", inexactPinFindings, "npx -y grugops@next"],
+    ["inexactPinFindings", inexactPinFindings, "npx --yes grugops@3.1 --claude"],
+    ["inexactPinFindings", inexactPinFindings, "npx.cmd grugops@~3.1.0 --claude"],
+    ["inexactPinFindings", inexactPinFindings, "npx grugops@<v> --claude"],
+    ["inexactPinFindings", inexactPinFindings, "npx grugops@3.1.0.5 --claude"],
   ];
   for (const [name, rule, line] of fires) {
     it(`${name} fires on ${JSON.stringify(line)}, and names its line`, () => {
@@ -141,6 +166,9 @@ describe("the four command predicates on planted lines", () => {
     "npm install --save-dev typescript",
     "npx -y grugops@3.1.0-rc.1 --claude",
     "npx grugops-other --claude",
+    "npx --yes grugops@3.1.0-rc.1 --claude",
+    "run `npx grugops@3.1.0-rc.1`.",
+    "npm view grugops@3",
   ];
   for (const line of quiet) {
     it(`every predicate stays quiet on ${JSON.stringify(line)}`, () => {
@@ -175,7 +203,7 @@ describe("the real docs (S-03, INST-09)", () => {
     expect(docs).toContain("docs/how-it-works.md");
   });
 
-  it("no scanned page shows a global install, the latest tag, an unpinned npx command or the drifted plugin name", () => {
+  it("no scanned page shows a global install, the latest tag, an unpinned npx command, the drifted plugin name or an inexact npx pin", () => {
     expect(docs, "shippedDocs returned null").not.toBeNull();
     const pages = [...ENTRY_PAGES, ...(docs ?? [])];
     const findings = pages.flatMap((rel) => commandFindings(read(rel)).map((f) => `${rel}: ${f}`));
