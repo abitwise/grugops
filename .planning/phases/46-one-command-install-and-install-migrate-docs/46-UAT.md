@@ -3,7 +3,7 @@ status: partial
 phase: 46-one-command-install-and-install-migrate-docs
 source: [46-VERIFICATION.md]
 started: 2026-11-29T22:29:10Z
-updated: 2026-11-30T20:29:21.627Z
+updated: 2026-12-01T06:27:11.976Z
 ---
 
 ## Current Test
@@ -58,7 +58,7 @@ result: blocked
 blocked_by: release-build
 reason: "Needs the next real release tag; 46-VERIFICATION.md behavior_unverified_items (the gate has only run with injected fetch, sleep and clock)."
 source: 46-VERIFICATION.md re-verification 2026-11-30 behavior_unverified_items
-note: "2026-11-30 12:00Z and again 18:04Z: still no release tag after v3.1.0-rc.1 (git tag; npm dist-tags latest and next both 3.1.0-rc.1). Tests 2 and 3 wait on the same tag."
+note: "2026-11-30 12:00Z and again 18:04Z: still no release tag after v3.1.0-rc.1 (git tag; npm dist-tags latest and next both 3.1.0-rc.1). Tests 2 and 3 wait on the same tag. 2026-11-30 21:55Z: still no tag after v3.1.0-rc.1; npm dist-tags latest and next both 3.1.0-rc.1."
 
 ### 8. Read CONTRIBUTING.md "Each release" steps 2 and 5 and "Never re-tag, never reuse a version"
 expected: Step 2 says the gate checks for the tag-push run and not to cancel a ci run on the tagged commit; step 5 limits the re-run to ci-passed alone, only when it is the only failed job, and sends a red packed-install to the next version
@@ -99,6 +99,7 @@ reported: "12: issue"
 severity: major
 source: 46-VERIFICATION.md re-verification 2026-11-30T20:15Z human_verification item 3 (plan 46-20 coverage item D3)
 note: "Agent ran the command read-only on the rc.1 commit a9de9a47 on 2026-11-30 20:13Z: 'run 46276278011 (v3.1.0-rc.1): test (ubuntu-latest) completed/success' and 'run 46271687399 (main): test (ubuntu-latest) completed/success'. Agent read CONTRIBUTING.md 136-167: the text says both 'Every run must show completed/success' and 'A run still queued or in progress is fine', and 'missing' covers both a run not started yet (gate waits) and a run that completed without the job (gate fails at once), which the text tells the maintainer to re-run (review WR-13, test 13). IN-28: 'failure for every run today' will go stale."
+retest: "2026-11-30 21:58Z: G-46-12 resolved by 46-21 (gap_ids [G-46-12, G-46-13], SUMMARY present, 7 commits claimed and 7 measured in 1619f083..dac3568e); re-verification 21:58Z lists G-46-12 and G-46-13 under gaps_closed. The rewritten step 2 is retested as test 14."
 
 ### 13. Triage the new review findings WR-13 and IN-26 to IN-28 in 46-REVIEW.md
 expected: Each marked fixed, deferred or skipped by a human before the next release tag (all four are open in 46-REVIEW-DISPOSITION.md)
@@ -107,12 +108,29 @@ reported: "13: as suggested"
 severity: major
 source: 46-VERIFICATION.md re-verification 2026-11-30T20:15Z human_verification item 4
 note: "Agent's suggestion the maintainer accepted: fix all four in one gap-closure plan before the next release tag (WR-13 first; IN-26, IN-27, IN-28 as the review describes). Nothing skipped, so no named acceptance is needed. Recorded as an issue so the fixes get a plan, as tests 4, 6, 9 and 11 were. Test 12's wording issue is WR-13 and IN-28, closed by the same plan."
+retest: "2026-11-30 21:58Z: G-46-13 resolved by 46-21 (SUMMARY present, 7 commits claimed and 7 measured); 46-REVIEW-DISPOSITION.md marks WR-13, IN-26, IN-27, IN-28 fixed; agent re-ran release-ci-gate and release-workflow tests 21:55Z, 217 passed; freshness: 103 .js files fresh."
+
+### 14. Run the CONTRIBUTING.md step-2 check before tagging and read step 2 as rewritten by plan 46-21
+expected: One line per ci push run showing the run's status/conclusion and the ubuntu job's state; the four-bullet list of meanings reads correctly for what is printed
+result: pass
+reported: "14: pass"
+source: 46-VERIFICATION.md re-verification 2026-11-30T21:58Z human_verification item 3 (plan 46-21 coverage item D1)
+note: "Agent ran the command read-only 2026-11-30 21:56Z. rc.1 commit a9de9a47: 'run 46276278011 (v3.1.0-rc.1) completed/failure: test (ubuntu-latest) completed/success' and 'run 46271687399 (main) completed/failure: test (ubuntu-latest) completed/success' (bullet 1: ready, whatever the run's own conclusion). origin/main bd8c259a: 'run 46517836773 (main) in_progress/: test (ubuntu-latest) in_progress/' (bullet 2: the gate would wait). Local HEAD a415f1c3 (3 commits not pushed): no output at all; step 2 opens with 'Push main.' but does not say what an empty output means. Agent read CONTRIBUTING.md 130-177: the four bullets match each line printed."
+
+### 15. Triage the new review findings IN-29, IN-30 and IN-31 in 46-REVIEW.md
+expected: Each marked fixed, deferred or skipped by a human (all three are open in 46-REVIEW-DISPOSITION.md)
+result: issue
+reported: "15: as suggested"
+severity: minor
+source: 46-VERIFICATION.md re-verification 2026-11-30T21:58Z human_verification item 4
+note: "Incremental review 2026-11-30T21:50Z. IN-29: second copy of flatOf in release-workflow.test.ts. IN-30: the 'fails every run today' claim IN-28 removed from CONTRIBUTING.md still stands in release-ci-gate.ts header (~36-40) and release.yml (~129). IN-31: the step-2 meanings test pins two of the four bullets (not bullet 1 or bullet 3)."
+note2: "Agent's suggestion the maintainer accepted: fix all three in one gap-closure plan before the next release tag (IN-29 one module-scope flatOf; IN-30 the lasting reason in the gate header and release.yml; IN-31 assert bullets 1 and 3), plus the optional step-2 sentence on what an empty output means (test 14 note). Nothing skipped, so no named acceptance is needed. Recorded as an issue so the fixes get a plan, as tests 4, 6, 9, 11 and 13 were."
 
 ## Summary
 
-total: 13
-passed: 4
-issues: 6
+total: 15
+passed: 5
+issues: 7
 pending: 0
 skipped: 1
 blocked: 2
@@ -256,7 +274,7 @@ blocked: 2
 
 - gap_id: G-46-12
   truth: "CONTRIBUTING.md step 2's check before tagging tells apart a ci push run that has not finished (the gate waits) from one that completed without the test (ubuntu-latest) job (the gate fails at once); the text around it does not contradict itself and does not rest on a claim that holds only today"
-  status: failed
+  status: resolved
   reason: "User reported: 12: issue"
   severity: major
   test: 12
@@ -269,10 +287,14 @@ blocked: 2
   missing:
     - "See G-46-13 (one plan closes both)"
   debug_session: "none: diagnosis taken from 46-REVIEW.md (2026-11-30T19:50Z)"
+  resolved_by: 46-21-PLAN.md
+  resolved_at: 2026-11-30
+  resolution_note: "Closed by plan 46-21 with G-46-13."
+
 
 - gap_id: G-46-13
   truth: "Review findings WR-13, IN-26, IN-27 and IN-28 are fixed: the pre-tag check prints each run's own status/conclusion beside the ubuntu job's and the text says what each combination means; the gate's ci.yml hint appears only for a run that listed other jobs; the agreement test fails on a matrix exclude or include; CONTRIBUTING gives the lasting reason the run conclusion is not enough"
-  status: failed
+  status: resolved
   reason: "User reported: 13: as suggested (fix WR-13, IN-26, IN-27, IN-28)"
   severity: major
   test: 13
@@ -293,3 +315,32 @@ blocked: 2
     - "IN-28: CONTRIBUTING gives the lasting reason: a run's own conclusion includes the test (windows-latest) leg, which the gate ignores, so it does not show whether the ubuntu job passed"
     - "46-REVIEW-DISPOSITION.md marks WR-13, IN-26, IN-27, IN-28 fixed with the plan and commits; release-ci-gate.js rebuilt and fresh; release-ci-gate and release-workflow tests pass"
   debug_session: "none: diagnosis taken from 46-REVIEW.md (2026-11-30T19:50Z) and re-checked against the code 20:20Z (release-ci-gate.ts 278-295 and 445-458, release-workflow.test.ts 88-99, ci.yml 28-34, CONTRIBUTING.md 136-167)"
+  resolved_by: 46-21-PLAN.md
+  resolved_at: 2026-11-30
+  resolution_note: "Closed by plan 46-21 (gap_ids [G-46-12, G-46-13], SUMMARY present, 7 commits claimed and 7 measured in 1619f083..dac3568e). Re-verification 2026-11-30T21:58Z lists both under gaps_closed; the incremental review 21:50Z found WR-13, IN-26 to IN-28 fixed and raised IN-29 to IN-31 (UAT test 15)."
+
+- gap_id: G-46-15
+  truth: "Review findings IN-29, IN-30 and IN-31 are fixed: release-workflow.test.ts has one module-scope flatOf; the gate header and release.yml give the lasting reason the gate ignores the windows leg, not a claim that holds only today; the step-2 meanings test asserts all four bullets; CONTRIBUTING.md step 2 says what an empty output of the check means"
+  status: failed
+  reason: "User reported: 15: as suggested (fix IN-29, IN-30, IN-31; add the step-2 empty-output sentence)"
+  severity: minor
+  test: 15
+  root_cause: "Diagnosed by the incremental phase code review (46-REVIEW.md, 2026-11-30T21:50Z) and the agent's run of the step-2 check (test 14 note); re-checked against the code 2026-12-01"
+  artifacts:
+    - path: "scripts/release-workflow.test.ts"
+      issue: "IN-29: const flatOf defined twice, word for word (643 and 673); joined is module scope at 39"
+    - path: "scripts/release-ci-gate.ts"
+      issue: "IN-30: header 36-38 says every ci run on main concludes failure 'today' and a gate on the run's conclusion 'would refuse every release'"
+    - path: ".github/workflows/release.yml"
+      issue: "IN-30: line 129 says the windows leg 'fails every run today'"
+    - path: "scripts/release-workflow.test.ts"
+      issue: "IN-31: the step-2 meanings test (689-694) asserts bullets 2 and 4 only; bullet 1 ('that run is ready, whatever its own conclusion') and bullet 3 ('Once the run is completed, re-run it') are not asserted; the IN-28 test (704) checks 'for every run today' in CONTRIBUTING.md only"
+    - path: "CONTRIBUTING.md"
+      issue: "test 14 note: the step-2 check prints nothing for a commit with no ci push run (for example one not pushed yet); step 2 (134-177) does not say what an empty output means"
+  missing:
+    - "IN-29: one flatOf at module scope next to joined; delete both local copies; tests still pass"
+    - "IN-30: gate header and release.yml:129 give the lasting reason (a run's own conclusion includes the test (windows-latest) leg, which is outside phase 46's scope (CAP-02, HOST-02) and failed every run when the gate was written; a gate on the run's conclusion would tie every release to that leg); a test asserts none of CONTRIBUTING.md, release-ci-gate.ts and release.yml contains 'every run today'"
+    - "IN-31: the meanings test also asserts 'that run is ready, whatever its own conclusion' and 'once the run is completed, re-run it'"
+    - "Empty output: one CONTRIBUTING.md step-2 sentence: no output means no ci push run is listed for that commit yet (push it, or wait for the run to be listed) and the gate would wait; a release-workflow.test.ts assertion for it"
+    - "46-REVIEW-DISPOSITION.md marks IN-29, IN-30, IN-31 fixed with the plan and commits; release-ci-gate.js rebuilt and fresh; release-ci-gate and release-workflow tests pass"
+  debug_session: "none: diagnosis taken from 46-REVIEW.md (2026-11-30T21:50Z) and re-checked against the code 2026-12-01 (release-workflow.test.ts 39, 643, 673, 689-694, 704; release-ci-gate.ts 36-38; release.yml 129)"
