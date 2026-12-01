@@ -45,7 +45,7 @@ There are no blockers. All three prior findings are fixed (see below). There is 
 
 ## Warnings
 
-### WR-01: The empty-output sentence says "the gate would wait" for an unpushed commit, but tagging that commit fails `gates` and spends the version
+### WR-14: The empty-output sentence says "the gate would wait" for an unpushed commit, but tagging that commit fails `gates` and spends the version
 
 **File:** `CONTRIBUTING.md:164-165`; pinned by `scripts/release-workflow.test.ts:710-715`
 **Issue:** The new sentence reads: "If the check prints nothing, no `ci` push run is listed for that commit yet (for example, it is not pushed), and the gate would wait: push it, or wait for the run to be listed." The plan's key link checks "the gate would wait" against `ciGateVerdict` check 3 on its own (no tag-push run listed → wait). In a release run the gate does not run on its own. `ci-passed` has `needs: gates` (`release.yml:152`), and the `gates` job runs `git merge-base --is-ancestor "$GITHUB_SHA" origin/main` (`release.yml:117-118`). For the example the sentence gives, a commit that is not pushed:

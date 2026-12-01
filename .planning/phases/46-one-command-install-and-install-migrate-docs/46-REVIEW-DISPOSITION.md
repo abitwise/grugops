@@ -3,10 +3,6 @@ phase: 46
 review: 46-REVIEW.md
 titles: json
 findings:
-  - id: WR-01
-    severity: warning
-    disposition: open
-    title: "The empty-output sentence says \"the gate would wait\" for an unpushed commit, but tagging that commit fails `gates` and spends the version"
   - id: IN-29
     severity: info
     disposition: fixed
@@ -119,6 +115,10 @@ findings:
     severity: info
     disposition: fixed
     title: "release.yml says the environment plus the trusted publisher are enough; CONTRIBUTING says the tag ruleset is also required"
+  - id: WR-01
+    severity: warning
+    disposition: fixed
+    title: "A stray `TARGET` environment variable redirects the install, and a nonexistent target inside a repository passes the not-a-repository refusal"
   - id: WR-02
     severity: warning
     disposition: fixed
@@ -179,19 +179,18 @@ findings:
     severity: info
     disposition: open
     title: "`packed-install.test.ts` gives ten sequential npx steps a 170-second test timeout"
-open: 13
+open: 12
 total: 44
-recorded: 2026-12-01T07:51:34.149Z
+recorded: 2026-11-30T21:51:16.897Z
 ---
 
 # Phase 46: Code Review Disposition
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
-| WR-01 | warning | open | - |
-| IN-29 | info | fixed | plan 46-22 (e3602454) (not in the current review) |
-| IN-30 | info | fixed | plan 46-22 (d51ca9fa, e4d774ef) (not in the current review) |
-| IN-31 | info | fixed | plan 46-22 (24f51df4) (not in the current review) |
+| IN-29 | info | fixed | plan 46-22 (e3602454) |
+| IN-30 | info | fixed | plan 46-22 (d51ca9fa, e4d774ef) |
+| IN-31 | info | fixed | plan 46-22 (24f51df4) |
 | WR-13 | warning | fixed | plan 46-21 (20f41255, 237dc73a) (not in the current review) |
 | IN-26 | info | fixed | plan 46-21 (0237fdc4, 46368d18) (not in the current review) |
 | IN-27 | info | fixed | plan 46-21 (46213a11, 541327da) (not in the current review) |
@@ -217,6 +216,7 @@ recorded: 2026-12-01T07:51:34.149Z
 | IN-13 | info | skipped | 46-UAT.md test 4: maintainer accepted "skip IN-13" (2026-11-30); a note, not a refusal, was the maintainer's earlier choice (not in the current review) |
 | IN-14 | info | fixed | plan 46-16 (00558b45, 8d0e70df) (not in the current review) |
 | IN-15 | info | fixed | plan 46-15 (692dbc5b) (not in the current review) |
+| WR-01 | warning | fixed | plan 46-11 (f9b914fe, e86ec035, 92a2b61e, 7a2b5202, bd20c196, 4faf6602) (not in the current review) |
 | WR-02 | warning | fixed | plan 46-12 (684d85e1, de5ee851, 53c9d296, 802c1bf2, 14eff3fd, dec49951) (not in the current review) |
 | WR-03 | warning | fixed | plan 46-13 (54cea3ee, 0d7309b8) (not in the current review) |
 | WR-04 | warning | fixed | plan 46-13 (1713c255, ad5fe7a7, bd63cd8d); the environment and trusted-publisher steps are human steps in CONTRIBUTING.md, their state is in the release record (not in the current review) |
