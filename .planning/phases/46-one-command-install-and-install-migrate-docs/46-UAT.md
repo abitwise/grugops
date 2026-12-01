@@ -3,7 +3,7 @@ status: partial
 phase: 46-one-command-install-and-install-migrate-docs
 source: [46-VERIFICATION.md]
 started: 2026-11-29T22:29:10Z
-updated: 2026-12-01T12:00:07.606Z
+updated: 2026-12-01T20:50:07.452Z
 ---
 
 ## Current Test
@@ -133,6 +133,7 @@ reported: "16: issue"
 severity: major
 source: 46-VERIFICATION.md re-verification 2026-12-01T10:10Z human_verification item 3
 note: "Agent ran the command read-only 2026-12-01 10:30. rc.1 a9de9a47: 'run 46276278011 (v3.1.0-rc.1) completed/failure: test (ubuntu-latest) completed/success' and 'run 46271687399 (main) completed/failure: test (ubuntu-latest) completed/success'. origin/main c17177ca: 'run 46609430620 (main) completed/failure: test (ubuntu-latest) completed/success'. Local HEAD ef06b442 on the local branch main, 10 commits ahead of origin/main: no output, and git merge-base --is-ancestor HEAD origin/main exits 1. That is the WR-15 case: a reader on the local main takes 'If it is on main, wait', no run ever appears, and a tag would fail gates and spend the version. Agent read CONTRIBUTING.md 133-180: the four meanings match the lines printed."
+retest: "2026-12-01 20:35Z: G-46-16 resolved by 46-24 (gap_ids [G-46-16, G-46-17], SUMMARY present, 5 commits claimed and 5 measured in e7b9dd5f..a2e98917); re-verification 18:04Z lists G-46-16 under gaps_closed. Agent ran the step-2 on-main check: local HEAD 5ef909c2 (15 commits not pushed) prints 'not on main', origin/main 20d83fe7 prints 'on main'. The rewritten step 2 is retested as test 22."
 
 ### 17. Triage the open review findings in 46-REVIEW-DISPOSITION.md (15 open: WR-15, IN-32, IN-33 and IN-01 to IN-12)
 expected: Each marked fixed, deferred or skipped by a human
@@ -141,15 +142,49 @@ reported: "17: as suggested, Olger"
 severity: minor
 source: 46-VERIFICATION.md re-verification 2026-12-01T10:10Z human_verification item 4
 note: "Agent re-checked IN-01 to IN-12 against the tree 2026-12-01. IN-01 no longer holds: dist-tag latest is 3.1.0-rc.1, which has bin grugops. IN-04 holds in part: ci-passed's checkout sets persist-credentials: false; gates and publish do not. The other ten still hold as written. Agent's suggestion the maintainer accepted with his typed name ('17: as suggested, Olger', 2026-12-01): skip IN-01 (no longer holds), defer IN-02 (matters only for a patch to an older release line; none planned); fix WR-15, IN-32, IN-33, IN-03 to IN-12 in one gap-closure plan before the next release tag (IN-08 as an accepted-exception note in install/README.md). IN-01 skipped and IN-02 deferred, accepted by Olger, recorded in 46-REVIEW-DISPOSITION.md. Recorded as an issue so the fixes get a plan, as tests 4, 6, 9, 11, 13 and 15 were."
+retest: "2026-12-01 20:35Z: G-46-17 resolved by 46-24, 46-25 and 46-26 (all carry gap_ids [G-46-17] and have SUMMARYs; commit claims 5/5, 6/6, 7/7 measured in e7b9dd5f..a2e98917, df235dd9..5d2f6f2d, 7d601344..c8379f0d); re-verification 18:04Z lists G-46-17 under gaps_closed. 46-REVIEW-DISPOSITION.md (19:15Z): open 0 of 55. Agent re-ran 11 targeted test files 20:34Z (release-workflow, release-ci-gate, install-docs, version-agreement, target-rules, npx-mode, node-floor, launcher, package-manifest, uninstall-removal, packed-install): 520 passed; freshness: 103 .js files fresh. IN-09 shipped in a different shape from the one agreed here; decided in test 21."
+
+### 18. Read the ci run for the push of main that carried plan 46-24
+expected: test (ubuntu-latest) completed/success under the new top-level permissions: contents: read in ci.yml, and every packed-install job green (live proof for review IN-06)
+result: pass
+source: agent-checked; 46-VERIFICATION.md re-verification 2026-12-01T18:04Z human_verification item 3
+note: "2026-12-01 20:35Z agent read run 46710257455 (push of main at 20d83fe7, 18:03Z; the only ci push run on that commit): test (ubuntu-latest) completed/success; packed-install / pack, node-floor, windows-npx-cmd, install (ubuntu-latest), install (windows-latest) all completed/success. test (windows-latest) completed/failure (4 failures in scripts/context-io.test.ts, the known windows leg outside phase 46's scope, CAP-02, HOST-02), so the run's own conclusion is failure. The 15 later local commits (review fixes WR-16, IN-34 to IN-39, including persist-credentials: false in packed-install.yml) are not pushed, so no run has executed them yet."
+
+### 19. On the next release run, the gates job's git fetch origin main works with no kept token, and publish (no checkout, SHA-pinned setup-node and download-artifact) stages the tarball
+expected: gates succeeds; publish stages grugops-<version>.tgz under the right dist-tag
+result: blocked
+blocked_by: release-build
+reason: "Needs a release tag, which an agent must not push (D-03, D-07); 46-VERIFICATION.md re-verification 2026-12-01T18:04Z human_verification item 4 (plan 46-24 coverage item D4, review IN-38, IN-04, IN-05). Waits on the same tag as tests 2, 3 and 7."
+
+### 20. Decide review WR-16 (packed-install.yml checkouts keep credentials while the release.yml header says no checkout does)
+expected: Either packed-install.yml checkouts set persist-credentials: false and the test collects checkouts from that file too, or the header is narrowed; WR-16 marked fixed, deferred or skipped
+result: pass
+source: agent-checked; 46-VERIFICATION.md re-verification 2026-12-01T18:04Z human_verification item 5
+note: "Fixed by the code-review fix run after the re-verification: commit 1311d78a 'WR-16 keep no checkout credentials in packed-install.yml and test the called workflow'. Agent read packed-install.yml 2026-12-01 20:35Z: all three actions/checkout steps (lines 51, 80, 151) set persist-credentials: false. 46-REVIEW-DISPOSITION.md marks WR-16 fixed (46-REVIEW-FIX.md); release-workflow tests pass. Not yet exercised by a live run (see test 18 note)."
+
+### 21. Decide the IN-09 shape that plan 46-26 shipped
+expected: You accept that under npx an unrecorded runnable that is byte-identical to the package's file is reported as "it is byte-identical to its source, but ..." with no source folder named, or you ask for the `<srcRel> in npm:grugops@<v>` form agreed in test 17
+result: pass
+reported: "21: pass, Olger"
+source: 46-VERIFICATION.md re-verification 2026-12-01T18:04Z human_verification item 6
+acceptance: "The shipped IN-09 shape (byte comparison against the package's own file, no source path printed) replaces the 'in npm:grugops@<v>' form agreed in test 17; accepted by Olger with his typed name, 2026-12-01 (earlier reply 'ok, accept and pass, sounds good', confirmed with the name on re-ask)."
+note: "uninstall.ts reportUnrecordedFile (2253-2268) reads the package's own file under GRUGOPS_SRC only to word the line and never prints its path; install/npx-mode.test.ts:231 pins the npx case. Under the agreed form a byte-identical copy would still have been compared against nothing and read as 'differs'."
+
+### 22. Read CONTRIBUTING.md step 2 (lines 151-191 after the IN-35 fix) and confirm the two read-only checks
+expected: The on-main check prints 'on main' for a pushed commit and 'not on main' for an unpushed one; the run check prints one line per ci push run; the text reads correctly
+result: pass
+reported: "pass"
+source: 46-VERIFICATION.md re-verification 2026-12-01T18:04Z human_verification item 7
+note: "Agent ran both checks as printed (with the git fetch) 2026-12-01 20:35Z. Local HEAD 5ef909c2: 'not on main', run check prints nothing. origin/main 20d83fe7: 'on main' and 'run 46710257455 (main) completed/failure: test (ubuntu-latest) completed/success' (bullet 1: ready). The triage half of this item is done: WR-16 and IN-34 to IN-39 are all marked fixed in 46-REVIEW-DISPOSITION.md (open 0 of 55); IN-35's sentence now reads 'whatever stopped that run would also stop the run the tag push starts, which ci-passed waits for until its 90-minute deadline'."
 
 ## Summary
 
-total: 17
-passed: 5
+total: 22
+passed: 9
 issues: 9
 pending: 0
 skipped: 1
-blocked: 2
+blocked: 3
 
 ## Gaps
 
@@ -366,7 +401,7 @@ blocked: 2
 
 - gap_id: G-46-16
   truth: "CONTRIBUTING.md step 2's empty-output paragraph names GitHub's main (origin/main), gives the same on-main check the release run's gates job makes, and a maintainer on an unpushed local main cannot read it as the 'wait' case"
-  status: failed
+  status: resolved
   reason: "User reported: 16: issue"
   severity: major
   test: 16
@@ -379,10 +414,13 @@ blocked: 2
   missing:
     - "See G-46-17 (one plan closes both)"
   debug_session: "none: diagnosis taken from 46-REVIEW.md (2026-12-01T09:55Z) and the agent's run of the step-2 check (test 16 note)"
+  resolved_by: 46-24-PLAN.md
+  resolved_at: 2026-12-01
+  resolution_note: "Closed by plan 46-24 (gap_ids [G-46-16, G-46-17], SUMMARY present, 5 commits claimed and 5 measured). Re-verification 2026-12-01T18:04Z lists G-46-16 under gaps_closed."
 
 - gap_id: G-46-17
   truth: "Review findings WR-15, IN-32, IN-33 and IN-03 to IN-12 are fixed (IN-01 skipped and IN-02 deferred, accepted by Olger): step 2 states once, before the run check, that only a commit on GitHub's main may be tagged, with the gates job's own merge-base check, and says what to do when no run appears; release concurrency is per tag; workflow checkouts keep no credentials and publish has none it does not need; actions in the id-token job are pinned to commit SHAs; ci.yml declares read-only permissions; the version and docs guards catch npx options and non-exact pins; npx failure-message paths are a recorded exception; uninstall names the npx source and the walk-up home refusal as install does; one SemVer shape and one canonical-version statement; the packed-install test timeout covers its step budget"
-  status: failed
+  status: resolved
   reason: "User reported: 17: as suggested, Olger (fix WR-15, IN-32, IN-33, IN-03 to IN-12; skip IN-01; defer IN-02)"
   severity: minor
   test: 17
@@ -423,3 +461,6 @@ blocked: 2
     - "IN-12: raise the packed-install test timeout to cover the step budget (e.g. 600_000)"
     - "46-REVIEW-DISPOSITION.md marks WR-15, IN-32, IN-33, IN-03 to IN-12 fixed with the plan and commits; compiled .js rebuilt and fresh; release-workflow, release-ci-gate, install-docs, version-agreement, uninstall and installer tests pass"
   debug_session: "none: diagnosis taken from 46-REVIEW.md (2026-12-01T09:55Z), the original review at commit 967ed8f2 for IN-01 to IN-12, and re-checked against the tree 2026-12-01 (release.yml 89-91, 99, 162, 207-222; uninstall.ts 2557, 2948; grugops.ts 33; npx-marker.ts 19; version-agreement.ts 55; install-docs.test.ts 58; packed-install.test.ts 59; install/README.md 8)"
+  resolved_by: 46-26-PLAN.md
+  resolved_at: 2026-12-01
+  resolution_note: "Closed by plans 46-24, 46-25 and 46-26 (all carry gap_ids [G-46-17] and have SUMMARYs; commit claims 5/5, 6/6, 7/7 measured); 46-26 is the last of the three. Re-verification 2026-12-01T18:04Z lists G-46-17 under gaps_closed. IN-09 shipped in a different shape from the agreed one (UAT test 21)."
