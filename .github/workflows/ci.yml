@@ -24,6 +24,11 @@ on:
   push:
   pull_request:
 
+# Read-only repository contents for every job. The called packed-install.yml declares the same
+# (review IN-06).
+permissions:
+  contents: read
+
 jobs:
   test:
     name: test (${{ matrix.os }})

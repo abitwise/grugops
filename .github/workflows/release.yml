@@ -73,7 +73,8 @@
 # ci-passed gate reads the tag from GITHUB_REF_NAME, which the runner sets in every step, so no
 # workflow expression carries it there either. Only the
 # publish job may request an OIDC token. No setup-node step sets a dependency cache. Only
-# first-party `actions/*` steps run.
+# first-party `actions/*` steps run; the publish job pins each one to a full commit SHA, and no
+# checkout keeps its credentials (review IN-04, IN-05).
 
 name: release
 
@@ -86,8 +87,12 @@ on:
 permissions:
   contents: read
 
+# One run per tag (review IN-03). GitHub keeps one pending run per concurrency group and cancels
+# the earlier pending one, so a single group for every tag let a third pushed tag cancel the second
+# tag's pending run, which cannot be re-tagged (D-07). Runs for different tags now run side by
+# side, and each stages its own version for a named human to approve.
 concurrency:
-  group: release
+  group: release-${{ github.ref_name }}
   cancel-in-progress: false
 
 jobs:
@@ -101,6 +106,9 @@ jobs:
           # Full history, so the on-main check below can see whether the tagged commit is an
           # ancestor of main.
           fetch-depth: 0
+          # No token is left in .git/config for later steps, npm ci included. The on-main check's
+          # fetch needs none, because the repository is public (review IN-04).
+          persist-credentials: false
 
       - name: Setup Node 22
         uses: actions/setup-node@v4
@@ -194,6 +202,10 @@ jobs:
   # steps, written down in CONTRIBUTING.md, "Protecting the publish job". GitHub
   # creates a missing environment, with no protection rules, the first time a job naming it runs, so
   # a human creates `npm-release` before the next release tag.
+  #
+  # The job has no checkout, because it stages the downloaded tarball and reads no repository file
+  # (review IN-04). Each action it runs is pinned to a full commit SHA, because the job may request
+  # an OIDC token (review IN-05).
   publish:
     name: publish
     needs: [packed-install, ci-passed]
@@ -203,11 +215,8 @@ jobs:
       contents: read
       id-token: write
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
       - name: Setup Node 24
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org
@@ -219,7 +228,7 @@ jobs:
           node -e 'const v = process.argv[1]; const [a, b] = v.split(".").map(Number); if (!(a > 11 || (a === 11 && b >= 15))) { console.error(`npm ${v} is older than 11.15.0, the floor for staged publishing`); process.exit(1); } console.log(`npm ${v} supports staged publishing`);' "$v"
 
       - name: Download the tested tarball
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: grugops-tarball
           path: tarball
