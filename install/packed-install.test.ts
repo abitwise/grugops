@@ -12,13 +12,15 @@
 // Skipped on win32: the windows-latest packed-install job runs this check (plan 46-06).
 
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { REPO_ROOT } from "./installer-paths.test-support.js";
 
 const WIN = process.platform === "win32";
+/** The round-trip test's timeout. */
+const PACKED_TEST_TIMEOUT_MS = 170_000;
 if (WIN) {
   process.stdout.write("SKIP install/packed-install.test.ts: the windows-latest packed-install job runs this check (plan 46-06)\n");
 }
@@ -56,5 +58,18 @@ describe.skipIf(WIN)("packed install (npm pack, then npx through the grugops bin
     // Plan 46-05: the tarball preflight and the nine steps each print one PASS line, in order.
     const steps = out.split("\n").filter((l) => l.startsWith("PASS ")).map((l) => l.slice(5).split(" ")[0]);
     expect(steps).toEqual(["tarball", "dry-run", "install", "reinstall", "check", "update", "migrate", "twin", "uninstall-dry-run", "uninstall"]);
-  }, 170_000);
+  }, PACKED_TEST_TIMEOUT_MS);
+});
+
+describe("the packed test's timeout covers its step budget (review IN-12)", () => {
+  it("PACKED_TEST_TIMEOUT_MS is at least the child runs of scripts/packed-install-check.ts times its STEP_TIMEOUT_MS", () => {
+    const src = readFileSync(join(REPO_ROOT, "scripts", "packed-install-check.ts"), "utf8");
+    const limit = /^const STEP_TIMEOUT_MS = ([0-9_]+);$/m.exec(src);
+    expect(limit, "premise: packed-install-check.ts declares const STEP_TIMEOUT_MS = <n>;").not.toBeNull();
+    const step = Number((limit as RegExpExecArray)[1].replace(/_/g, ""));
+    const runs = (src.match(/\b(?:npx|checkoutRun)\(/g) ?? []).length;
+    expect(step, "premise: STEP_TIMEOUT_MS is positive").toBeGreaterThan(0);
+    expect(runs, "premise: packed-install-check.ts has child-run call sites").toBeGreaterThan(0);
+    expect(PACKED_TEST_TIMEOUT_MS, `${runs} child runs x ${step} ms`).toBeGreaterThanOrEqual(runs * step);
+  });
 });
