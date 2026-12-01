@@ -707,15 +707,40 @@ describe("CONTRIBUTING.md step 2 prints each run's own state beside its ubuntu j
   });
 });
 
-describe("CONTRIBUTING.md step 2 says what an empty output of the check means (plan 46-22; plan 46-23, review WR-14)", () => {
-  it("no output: a commit not on main is not tagged, one on main waits for its run (review WR-14)", () => {
+describe("CONTRIBUTING.md step 2 checks the commit is on GitHub's main before the run check, and says what an empty output means (plan 46-22; plan 46-23, review WR-14; plan 46-24, review WR-15, IN-32, IN-33)", () => {
+  it("the on-main check comes before the run check and is the gates job's own test (review WR-15, IN-32)", () => {
+    const gates = jobBlock(RELEASE, "gates").map((line) => line.trim());
+    const fetch = gates.find((line) => line === "git fetch origin main");
+    const ancestry = gates.find((line) => line.startsWith("git merge-base --is-ancestor"));
+    expect(fetch, "the gates job fetches GitHub's main").toBe("git fetch origin main");
+    expect(ancestry, "the gates job tests ancestry").toBeDefined();
+    expect(ancestry, "the gates job tests the tagged commit").toContain('"$GITHUB_SHA"');
+    const onMain = `${fetch} && ${(ancestry ?? "").replace('"$GITHUB_SHA"', '"$sha"')} && echo "on main" || echo "not on main"`;
+
+    const lines = CONTRIBUTING.split("\n");
+    const matches = lines.flatMap((line, i) => (line.trim() === onMain ? [i] : []));
+    expect(matches, "step 2 gives the gates job's on-main test as one line").toHaveLength(1);
+    const step2 = lines.findIndex((line) => line.startsWith("2. Push `main`."));
+    const runCheck = lines.findIndex((line) => line.includes("gh run list") && line.includes('--commit "$sha"'));
+    const step3 = lines.findIndex((line, i) => i > step2 && line.startsWith("3. "));
+    expect(step2, "step 2 is present").toBeGreaterThanOrEqual(0);
+    expect(matches[0], "the on-main check is inside step 2").toBeGreaterThan(step2);
+    expect(runCheck, "the on-main check comes before the run check").toBeGreaterThan(matches[0]);
+    expect(step3, "the run check is inside step 2").toBeGreaterThan(runCheck);
+
+    const flat = flatOf(CONTRIBUTING);
+    expect(flat).toContain("tag only a commit on github's main; the gates job fails any other, and the version is spent");
+    expect(flat).toContain("if it prints not on main, do not tag: push main first");
+  });
+
+  it("no output: the commit is on main, so wait for its run, and look into a run that never appears before tagging (review WR-14, IN-33)", () => {
     const flat = flatOf(CONTRIBUTING);
     // release.yml: ci-passed needs gates, and gates fails a tag on a commit not on main (review WR-14).
     expect(flat).toContain("if the check prints nothing, no ci push run is listed for that commit yet");
-    expect(flat).toContain("if the commit is not on main yet, do not tag");
-    expect(flat).toContain("the release run's gates job would fail its on-main check and the version would be spent");
-    expect(flat).toContain("push main first");
-    expect(flat).toContain("if it is on main, wait until its run is listed and run the check again");
+    expect(flat).toContain("printed on main, wait until its run is listed and run the check again");
+    expect(flat).toContain("if no run is listed a few minutes after the push, open the actions tab for that push and find out why before you tag");
+    expect(flat).toContain("a release run on a commit with no ci run cannot pass ci-passed");
+    expect(flat).not.toContain("if the commit is not on main yet");
     expect(flat).not.toContain("and the gate would wait: push it");
   });
 });
