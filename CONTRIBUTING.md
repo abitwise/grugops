@@ -161,8 +161,10 @@ deployment", "Creating rulesets for a repository" and "Available rules for rules
    done
    ```
 
-   If the check prints nothing, no `ci` push run is listed for that commit yet (for example, it is
-   not pushed), and the gate would wait: push it, or wait for the run to be listed.
+   If the check prints nothing, no `ci` push run is listed for that commit yet. If the commit
+   is not on `main` yet, do not tag: the release run's `gates` job would fail its on-main check
+   and the version would be spent. Push `main` first. If it is on `main`, wait until its run is
+   listed and run the check again.
 
    Each run must end with `completed/success` for its ubuntu job. What each line means:
 
