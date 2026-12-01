@@ -149,11 +149,11 @@ findings:
     title: "The OIDC publish job is not bound to a protected environment, so the gates can be bypassed by an edited `release.yml`"
   - id: IN-01
     severity: info
-    disposition: open
+    disposition: skipped
     title: "The `latest` dist-tag points at a version that does not install"
   - id: IN-02
     severity: info
-    disposition: open
+    disposition: deferred
     title: "A plain `vX.Y.Z` tag always stages under `latest`, even for an older release line"
   - id: IN-03
     severity: info
@@ -195,7 +195,7 @@ findings:
     severity: info
     disposition: open
     title: "`packed-install.test.ts` gives ten sequential npx steps a 170-second test timeout"
-open: 15
+open: 13
 total: 48
 recorded: 2026-12-01T09:53:59.539Z
 ---
@@ -240,8 +240,8 @@ recorded: 2026-12-01T09:53:59.539Z
 | WR-02 | warning | fixed | plan 46-12 (684d85e1, de5ee851, 53c9d296, 802c1bf2, 14eff3fd, dec49951) (not in the current review) |
 | WR-03 | warning | fixed | plan 46-13 (54cea3ee, 0d7309b8) (not in the current review) |
 | WR-04 | warning | fixed | plan 46-13 (1713c255, ad5fe7a7, bd63cd8d); the environment and trusted-publisher steps are human steps in CONTRIBUTING.md, their state is in the release record (not in the current review) |
-| IN-01 | info | open | - (not in the current review) |
-| IN-02 | info | open | - (not in the current review) |
+| IN-01 | info | skipped | 46-UAT.md test 17: no longer holds (dist-tag latest is 3.1.0-rc.1, which installs); skip accepted by Olger, typed '17: as suggested, Olger' (2026-12-01) |
+| IN-02 | info | deferred | 46-UAT.md test 17: matters only for a patch to an older release line, none planned; deferral accepted by Olger, typed '17: as suggested, Olger' (2026-12-01) |
 | IN-03 | info | open | - (not in the current review) |
 | IN-04 | info | open | - (not in the current review) |
 | IN-05 | info | open | - (not in the current review) |
