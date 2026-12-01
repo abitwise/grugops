@@ -181,11 +181,11 @@ findings:
     title: "Some failure messages under npx still print the npm cache path"
   - id: IN-09
     severity: info
-    disposition: open
+    disposition: fixed
     title: "Uninstall names the npx source as a pseudo-path"
   - id: IN-10
     severity: info
-    disposition: open
+    disposition: fixed
     title: "Uninstall's home refusal does not say when the walk-up found the home directory"
   - id: IN-11
     severity: info
@@ -193,9 +193,9 @@ findings:
     title: "The same SemVer shape is written three times, and install/README.md names a different canonical source from the version check"
   - id: IN-12
     severity: info
-    disposition: open
+    disposition: fixed
     title: "`packed-install.test.ts` gives ten sequential npx steps a 170-second test timeout"
-open: 3
+open: 0
 total: 48
 recorded: 2026-12-01T09:53:59.539Z
 ---
@@ -248,10 +248,10 @@ recorded: 2026-12-01T09:53:59.539Z
 | IN-06 | info | fixed | plan 46-24 (16f6c1e3, 5bc03317) (not in the current review) |
 | IN-07 | info | fixed | plan 46-25 (bd6a89ba, d59126ae) (not in the current review) |
 | IN-08 | info | fixed | plan 46-25 (24e99c88, c8f68afd); accepted exception recorded in install/README.md, no code change, the maintainer's UAT test 17 choice (not in the current review) |
-| IN-09 | info | open | - (not in the current review) |
-| IN-10 | info | open | - (not in the current review) |
+| IN-09 | info | fixed | plan 46-26 (730c58cd, 3159ee3c); the kit file is read from the package and never printed (not in the current review) |
+| IN-10 | info | fixed | plan 46-26 (b57cec26, 5a46ced7) (not in the current review) |
 | IN-11 | info | fixed | plan 46-25 (24e99c88, 8c4c0937, c8f68afd) (not in the current review) |
-| IN-12 | info | open | - (not in the current review) |
+| IN-12 | info | fixed | plan 46-26 (1d6a7994, ba67cc71) (not in the current review) |
 
 Dispositions: `open` (recorded, not yet triaged), `fixed`, `skipped`, `deferred`.
 Set `deferred` by hand and put the reason in the Source cell; both are preserved. A `|` in the reason is kept as prose and escaped on the next run.
