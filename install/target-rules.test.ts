@@ -234,6 +234,26 @@ describe("D-15: install, --migrate, --check, --prune-old-kit and uninstall refus
     expect(existsSync(r.kitHome)).toBe(false);
   });
 
+  it("a dotfiles home: from <home>/Downloads with no target, uninstall is refused and says the top level found is the home directory (review IN-10)", () => {
+    const r = row();
+    makeRepoMarker(r.home);
+    const downloads = join(r.home, "Downloads");
+    mkdirSync(downloads);
+    const before = snapshotTree(r.home);
+    const run = spawnBin(UNINSTALL_JS, [], r.home, r.kitHome, {
+      home: r.home,
+      cwd: downloads,
+      env: { ...hermeticEnv(r.home, r.bin), TARGET: undefined },
+    });
+    expect(run.status, run.stdout + run.stderr).toBe(1);
+    expect(run.stdout).toBe("");
+    expect(run.stderr).toContain("the git top level found from");
+    expect(run.stderr).toContain(HOME_REFUSAL);
+    expect(run.stderr).toContain("uninstall acts on a repository");
+    expect(lineNamesPath(run.stderr.trim(), downloads), run.stderr).toBe(true);
+    expect(snapshotTree(r.home)).toBe(before);
+  });
+
   it("--update started from the home folder with no target is not refused: exit 0, the kit home refreshed (option-a)", () => {
     const r = row();
     const run = spawnBin(INSTALL_JS, ["--update"], r.home, r.kitHome, {
