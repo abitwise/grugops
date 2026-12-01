@@ -204,4 +204,31 @@ describe("uninstall.js under the npx marker (plan 46-05, D-09)", () => {
     expect(u.stderr).toContain('uninstall.js: GRUGOPS_NPX_VERSION is not a version ("garbage")');
     expect(snapshotTree(target)).toBe(before);
   });
+
+  /** Rewrite `target`'s install marker without the one ledger entry at `rel` (an install that never recorded it). */
+  const dropLedgerEntry = (target: string, rel: string): void => {
+    const marker = markerOf(target);
+    const ledger = marker.ledger as { path?: unknown }[];
+    const kept = ledger.filter((e) => e.path !== rel);
+    expect(ledger.length - kept.length, `premise: the ledger records ${rel} exactly once`).toBe(1);
+    writeFileSync(join(target, ".grugops", "install.json"), JSON.stringify({ ...marker, ledger: kept }, null, 2) + "\n");
+  };
+
+  it("an unrecorded runnable byte-identical to its source is reported byte-identical, as from a checkout, and no line names the source folder (review IN-09)", () => {
+    const rel = "tools/grugops/claim.js";
+    const target = repo();
+    const kitHome = join(tmp("grugops-npx-kit-"), "kit");
+    const r = runInstall(target, kitHome, ["--claude"], opts(VERSION));
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    expect(existsSync(join(target, rel)), `premise: the install wrote ${rel}`).toBe(true);
+    dropLedgerEntry(target, rel);
+    const u = runUninstall(target, kitHome, opts(VERSION));
+    expect(u.status, u.stdout + u.stderr).toBe(0);
+    const left = u.stdout.split("\n").filter((l) => l.startsWith(`  ${"left".padEnd(14)} ${rel} `));
+    expect(left.length, u.stdout).toBe(1);
+    expect(left[0]).toContain("(it is byte-identical to its source, but ");
+    const lines = (u.stdout + "\n" + u.stderr).split("\n");
+    expect(lines.filter((l) => l.includes(REPO_ROOT)), "an uninstall line names the source folder").toEqual([]);
+    expect(lines.filter((l) => l.includes(`${SPEC}/`)), "an uninstall line names a path under the package spec").toEqual([]);
+  });
 });
