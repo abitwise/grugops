@@ -125,8 +125,10 @@ jobs:
   # ── The CI gate: ordinary CI passed on the tagged commit (review WR-03; D-04 unchanged) ────────
   # Reads CI's result instead of re-running the suite. It passes only when every
   # `test (ubuntu-latest)` job of a `ci` run (event push) on this commit has finished with
-  # `success`; a queued or running one holds the gate, even next to a success (review WR-05). It
-  # ignores the windows leg, which fails every run today and is outside phase 46 (CAP-02, HOST-02).
+  # `success`; a queued or running one holds the gate, even next to a success (review WR-05).
+  # It ignores the windows leg: a run's own conclusion includes that leg, which is outside phase 46
+  # (CAP-02, HOST-02) and failed every run when this gate was written, so a gate on the run's
+  # conclusion would tie every release to that leg (review IN-30).
   # The tag push starts a ci run alongside this one. The gate checks for it: it waits until a
   # listed ci push run on this commit has a head_branch equal to GITHUB_REF_NAME, and while a
   # listed ci push run that has not completed has no `test (ubuntu-latest)` job yet (review WR-07).

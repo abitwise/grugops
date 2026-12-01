@@ -33,11 +33,11 @@
 // tests must not stage, so the release now reads CI's result. D-04 is unchanged: the release does
 // not re-run the suite, it checks that ordinary CI ran it and that it passed.
 //
-// WHY THE UBUNTU JOB AND NOT THE RUN'S CONCLUSION. Every `ci` run on main concludes `failure`
-// today, because its `test (windows-latest)` leg fails, and that leg is out of phase 46's scope
-// (46-CONTEXT: CAP-02, HOST-02). A gate on the run's conclusion would refuse every release. The
-// gate therefore requires the `test (ubuntu-latest)` job, the one that runs the suite this
-// project's release depends on, and ignores the windows leg.
+// WHY THE UBUNTU JOB AND NOT THE RUN'S CONCLUSION. A `ci` run's own conclusion includes its
+// `test (windows-latest)` leg, which is outside phase 46's scope (46-CONTEXT: CAP-02, HOST-02)
+// and failed every run when this gate was written (review IN-30). A gate on the run's conclusion
+// would tie every release to that leg. The gate therefore requires the `test (ubuntu-latest)`
+// job, the one that runs the suite this project's release depends on, and ignores the windows leg.
 //
 // The gate finds the job by its exact name, REQUIRED_CI_JOB, which ci.yml builds from its test
 // job's name line and its os matrix list. scripts/release-workflow.test.ts fails when the two stop
