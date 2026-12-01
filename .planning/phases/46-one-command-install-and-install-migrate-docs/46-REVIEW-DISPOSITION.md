@@ -5,15 +5,15 @@ titles: json
 findings:
   - id: WR-15
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "\"If it is on `main`\" does not say which `main`, and a commit on the local `main` that is not pushed falls into the \"wait\" case, which leads back to the WR-14 failure"
   - id: IN-32
     severity: info
-    disposition: open
+    disposition: fixed
     title: "The on-main condition is stated only for an empty output, but a commit pushed only on a feature branch prints green lines"
   - id: IN-33
     severity: info
-    disposition: open
+    disposition: fixed
     title: "\"Wait until its run is listed\" gives no point at which to stop waiting"
   - id: WR-14
     severity: warning
@@ -157,19 +157,19 @@ findings:
     title: "A plain `vX.Y.Z` tag always stages under `latest`, even for an older release line"
   - id: IN-03
     severity: info
-    disposition: open
+    disposition: fixed
     title: "`concurrency: group: release` cancels a pending release when a third tag is pushed"
   - id: IN-04
     severity: info
-    disposition: open
+    disposition: fixed
     title: "The publish job checks out the repository for no reason, and checkouts keep credentials"
   - id: IN-05
     severity: info
-    disposition: open
+    disposition: fixed
     title: "Actions are pinned by major tag in the job that holds `id-token: write`"
   - id: IN-06
     severity: info
-    disposition: open
+    disposition: fixed
     title: "`ci.yml` declares no `permissions:`"
   - id: IN-07
     severity: info
@@ -195,7 +195,7 @@ findings:
     severity: info
     disposition: open
     title: "`packed-install.test.ts` gives ten sequential npx steps a 170-second test timeout"
-open: 13
+open: 6
 total: 48
 recorded: 2026-12-01T09:53:59.539Z
 ---
@@ -204,9 +204,9 @@ recorded: 2026-12-01T09:53:59.539Z
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
-| WR-15 | warning | open | - |
-| IN-32 | info | open | - |
-| IN-33 | info | open | - |
+| WR-15 | warning | fixed | plan 46-24 (898d037b, 4012ec31) |
+| IN-32 | info | fixed | plan 46-24 (898d037b, 4012ec31) |
+| IN-33 | info | fixed | plan 46-24 (898d037b, 4012ec31) |
 | WR-14 | warning | fixed | plan 46-23 (298e7b32, d4e5ce44) (not in the current review) |
 | IN-29 | info | fixed | plan 46-22 (e3602454) (not in the current review) |
 | IN-30 | info | fixed | plan 46-22 (d51ca9fa, e4d774ef) (not in the current review) |
@@ -242,10 +242,10 @@ recorded: 2026-12-01T09:53:59.539Z
 | WR-04 | warning | fixed | plan 46-13 (1713c255, ad5fe7a7, bd63cd8d); the environment and trusted-publisher steps are human steps in CONTRIBUTING.md, their state is in the release record (not in the current review) |
 | IN-01 | info | skipped | 46-UAT.md test 17: no longer holds (dist-tag latest is 3.1.0-rc.1, which installs); skip accepted by Olger, typed '17: as suggested, Olger' (2026-12-01) |
 | IN-02 | info | deferred | 46-UAT.md test 17: matters only for a patch to an older release line, none planned; deferral accepted by Olger, typed '17: as suggested, Olger' (2026-12-01) |
-| IN-03 | info | open | - (not in the current review) |
-| IN-04 | info | open | - (not in the current review) |
-| IN-05 | info | open | - (not in the current review) |
-| IN-06 | info | open | - (not in the current review) |
+| IN-03 | info | fixed | plan 46-24 (16f6c1e3, 5bc03317) (not in the current review) |
+| IN-04 | info | fixed | plan 46-24 (16f6c1e3, 5bc03317); the publish job has no checkout (not in the current review) |
+| IN-05 | info | fixed | plan 46-24 (16f6c1e3, 5bc03317); SHAs read from the GitHub API on 2026-12-01 (not in the current review) |
+| IN-06 | info | fixed | plan 46-24 (16f6c1e3, 5bc03317) (not in the current review) |
 | IN-07 | info | open | - (not in the current review) |
 | IN-08 | info | open | - (not in the current review) |
 | IN-09 | info | open | - (not in the current review) |
