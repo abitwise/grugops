@@ -292,7 +292,7 @@ const DRY_RUN = process.env.DRY_RUN === "1" || ARG_DRY_RUN;
 // checkout; any other value must equal the version in <GRUGOPS_SRC>/package.json under the name grugops
 // (npx-marker.ts npxVersionProblem), or the run stops here with exit 2, before anything is read from the target or
 // removed. Under npx mode a printed command is the `npx grugops@<v>` form (host-tools.ts scriptCommand), and the
-// `source:` banner line and the report of unrecorded files name npxSourceSpec(NPX_VERSION), never the npm cache path.
+// `source:` banner line names npxSourceSpec(NPX_VERSION), never the npm cache path.
 const NPX_VERSION: string | null = (() => {
   const marker = process.env[NPX_VERSION_ENV];
   if (marker === undefined || marker === "") return null;
@@ -302,7 +302,7 @@ const NPX_VERSION: string | null = (() => {
   process.stderr.write(`uninstall.js: ${problem}. The grugops npx launcher sets this variable; unset it to run from a checkout.\n`);
   process.exit(2);
 })();
-/** What the `source:` banner line and the report of unrecorded files name: the package spec under npx, else the checkout. */
+/** What the `source:` banner line names: the package spec under npx, else the checkout. */
 const SOURCE_NAME = NPX_VERSION === null ? GRUGOPS_SRC : npxSourceSpec(NPX_VERSION);
 
 // abspath: resolve a (possibly not-yet-existing) path to an absolute one without requiring the
@@ -2944,8 +2944,10 @@ function reportUnrecordedRunnables(): void {
   const reason = unrecordedFileReason();
   for (const [srcRel, destRel] of RUNNABLES_MIRROR) {
     if (entryAt(LEDGER, destRel, "file") !== undefined) continue;
-    // Plan 46-05: under npx the kit source is named by its package spec, never by its npm cache path.
-    reportUnrecordedFile(destRel, `${SOURCE_NAME}/${srcRel}`, reason);
+    // The kit file is read here only to word the line and is never printed, so it is the running package's own file
+    // under GRUGOPS_SRC, in a checkout and under npx alike, as the other callers of reportUnrecordedFile read it
+    // (review IN-09: a path built from the package spec named no file, so a byte-identical copy read as differing).
+    reportUnrecordedFile(destRel, join(GRUGOPS_SRC, ...srcRel.split("/")), reason);
   }
   if (entryAt(LEDGER, "tools", "dir") === undefined && isDir(`${TARGET}/tools`)) report("left", TOOLS_LEFT);
 }
