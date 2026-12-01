@@ -3,10 +3,6 @@ phase: 46
 review: 46-REVIEW.md
 titles: json
 findings:
-  - id: WR-16
-    severity: warning
-    disposition: fixed
-    title: "release.yml says \"no checkout keeps its credentials\", but three checkouts in the release run still do, and the new test cannot see them"
   - id: IN-34
     severity: info
     disposition: open
@@ -21,12 +17,20 @@ findings:
     title: "\"It is written here only\" is not true, and the guard test that backs it catches only one spelling"
   - id: IN-37
     severity: info
-    disposition: open
+    disposition: fixed
     title: "The inexact-pin rule flags exact pins next to markup, and passes a sentence-ending pin that the version check fails"
   - id: IN-38
     severity: info
     disposition: open
     title: "With `persist-credentials: false`, the gates job's `git fetch origin main` needs the repository to be public, and a failure there spends the version"
+  - id: IN-39
+    severity: info
+    disposition: open
+    title: "The new credentials test misses a job whose name line carries a comment, and a `persist-credentials` line outside `with:`"
+  - id: WR-16
+    severity: warning
+    disposition: fixed
+    title: "release.yml says \"no checkout keeps its credentials\", but three checkouts in the release run still do, and the new test cannot see them"
   - id: WR-15
     severity: warning
     disposition: fixed
@@ -220,20 +224,21 @@ findings:
     disposition: fixed
     title: "`packed-install.test.ts` gives ten sequential npx steps a 170-second test timeout"
 open: 5
-total: 54
-recorded: 2026-12-01T18:52:08.382Z
+total: 55
+recorded: 2026-12-01T19:14:51.458Z
 ---
 
 # Phase 46: Code Review Disposition
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
-| WR-16 | warning | fixed | 46-REVIEW-FIX.md |
 | IN-34 | info | open | - |
 | IN-35 | info | open | - |
 | IN-36 | info | open | - |
-| IN-37 | info | open | - |
+| IN-37 | info | fixed | 46-REVIEW-FIX.md |
 | IN-38 | info | open | - |
+| IN-39 | info | open | - |
+| WR-16 | warning | fixed | 46-REVIEW-FIX.md (not in the current review) |
 | WR-15 | warning | fixed | plan 46-24 (898d037b, 4012ec31) (not in the current review) |
 | IN-32 | info | fixed | plan 46-24 (898d037b, 4012ec31) (not in the current review) |
 | IN-33 | info | fixed | plan 46-24 (898d037b, 4012ec31) (not in the current review) |
