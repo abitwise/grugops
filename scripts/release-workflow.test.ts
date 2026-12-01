@@ -472,20 +472,37 @@ describe(".github/workflows/release.yml: the packed-install gate and the staged 
     expect(uses.filter((line) => !/^(- )?uses: actions\/[a-z-]+@v4$/.test(line))).toEqual(["uses: ./.github/workflows/packed-install.yml"]);
   });
 
-  it("every checkout in release.yml sets persist-credentials: false, and the publish job has none (review IN-04)", () => {
-    const checkouts: { job: string; step: string[] }[] = [];
-    for (const name of jobNames(RELEASE)) {
-      const job = jobBlock(RELEASE, name);
-      job.forEach((line, i) => {
-        if (!/^(- )?uses: actions\/checkout@/.test(line.trim())) return;
-        let end = i + 1;
-        while (end < job.length && !/^ {6}- /.test(job[end])) end += 1;
-        checkouts.push({ job: name, step: job.slice(i, end) });
-      });
-    }
-    expect(checkouts.map((c) => c.job)).toEqual(["gates", "ci-passed"]);
-    for (const { job, step } of checkouts) {
-      expect(step, `the ${job} checkout keeps no token in .git/config`).toContain("          persist-credentials: false");
+  it("every checkout in the release run sets persist-credentials: false, including the reusable workflows it calls, and the publish job has none (review IN-04, WR-16)", () => {
+    /** Each checkout step of one workflow file: the job it sits in and the step's lines. */
+    const checkoutsOf = (text: string): { job: string; step: string[] }[] => {
+      const out: { job: string; step: string[] }[] = [];
+      for (const name of jobNames(text)) {
+        const job = jobBlock(text, name);
+        job.forEach((line, i) => {
+          if (!/^(- )?uses: actions\/checkout@/.test(line.trim())) return;
+          let end = i + 1;
+          while (end < job.length && !/^ {6}- /.test(job[end])) end += 1;
+          out.push({ job: name, step: job.slice(i, end) });
+        });
+      }
+      return out;
+    };
+    // The jobs of a reusable workflow run inside the release run, so its checkouts count too.
+    const called = RELEASE.split("\n")
+      .map((line) => /^\s*uses: \.\/\.github\/workflows\/([A-Za-z0-9._-]+)$/.exec(line))
+      .filter((m): m is RegExpExecArray => m !== null)
+      .map((m) => m[1]);
+    expect(called, "the reusable workflows the release run calls").toEqual(["packed-install.yml"]);
+    const files: [string, string][] = [["release.yml", RELEASE], ...called.map((file): [string, string] => [file, workflow(file)])];
+    const jobsWithCheckout = Object.fromEntries(files.map(([file, text]) => [file, checkoutsOf(text).map((c) => c.job)]));
+    expect(jobsWithCheckout).toEqual({
+      "release.yml": ["gates", "ci-passed"],
+      "packed-install.yml": ["pack", "install", "node-floor"],
+    });
+    for (const [file, text] of files) {
+      for (const { job, step } of checkoutsOf(text)) {
+        expect(step, `the ${file} ${job} checkout keeps no token in .git/config`).toContain("          persist-credentials: false");
+      }
     }
     expect(jobBlock(RELEASE, "publish").filter((line) => line.includes("actions/checkout")), "the publish job checks nothing out").toEqual([]);
   });

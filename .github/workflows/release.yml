@@ -74,7 +74,8 @@
 # workflow expression carries it there either. Only the
 # publish job may request an OIDC token. No setup-node step sets a dependency cache. Only
 # first-party `actions/*` steps run; the publish job pins each one to a full commit SHA, and no
-# checkout keeps its credentials (review IN-04, IN-05).
+# checkout in the run keeps its credentials, the called packed-install.yml's included (review IN-04,
+# IN-05, WR-16).
 
 name: release
 
