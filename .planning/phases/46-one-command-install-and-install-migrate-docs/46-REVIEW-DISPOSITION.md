@@ -173,11 +173,11 @@ findings:
     title: "`ci.yml` declares no `permissions:`"
   - id: IN-07
     severity: info
-    disposition: open
+    disposition: fixed
     title: "The version and docs guards miss some pinned or tag forms"
   - id: IN-08
     severity: info
-    disposition: open
+    disposition: fixed
     title: "Some failure messages under npx still print the npm cache path"
   - id: IN-09
     severity: info
@@ -189,13 +189,13 @@ findings:
     title: "Uninstall's home refusal does not say when the walk-up found the home directory"
   - id: IN-11
     severity: info
-    disposition: open
+    disposition: fixed
     title: "The same SemVer shape is written three times, and install/README.md names a different canonical source from the version check"
   - id: IN-12
     severity: info
     disposition: open
     title: "`packed-install.test.ts` gives ten sequential npx steps a 170-second test timeout"
-open: 6
+open: 3
 total: 48
 recorded: 2026-12-01T09:53:59.539Z
 ---
@@ -246,11 +246,11 @@ recorded: 2026-12-01T09:53:59.539Z
 | IN-04 | info | fixed | plan 46-24 (16f6c1e3, 5bc03317); the publish job has no checkout (not in the current review) |
 | IN-05 | info | fixed | plan 46-24 (16f6c1e3, 5bc03317); SHAs read from the GitHub API on 2026-12-01 (not in the current review) |
 | IN-06 | info | fixed | plan 46-24 (16f6c1e3, 5bc03317) (not in the current review) |
-| IN-07 | info | open | - (not in the current review) |
-| IN-08 | info | open | - (not in the current review) |
+| IN-07 | info | fixed | plan 46-25 (bd6a89ba, d59126ae) (not in the current review) |
+| IN-08 | info | fixed | plan 46-25 (24e99c88, c8f68afd); accepted exception recorded in install/README.md, no code change, the maintainer's UAT test 17 choice (not in the current review) |
 | IN-09 | info | open | - (not in the current review) |
 | IN-10 | info | open | - (not in the current review) |
-| IN-11 | info | open | - (not in the current review) |
+| IN-11 | info | fixed | plan 46-25 (24e99c88, 8c4c0937, c8f68afd) (not in the current review) |
 | IN-12 | info | open | - (not in the current review) |
 
 Dispositions: `open` (recorded, not yet triaged), `fixed`, `skipped`, `deferred`.
