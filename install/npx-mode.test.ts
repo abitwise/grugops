@@ -10,10 +10,12 @@
 // work tree. Every kit home and HOME is a scratch folder.
 
 import { describe, it, expect, afterAll } from "vitest";
+import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { NPX_VERSION_ENV, npxSourceSpec, npxVersionProblem } from "./npx-marker.js";
+import * as npxMarker from "./npx-marker.js";
 import { installMarkerProblems } from "./install-marker.js";
 import { REPO_ROOT, makeRepoDir, runInstall, runUninstall, snapshotTree, type RunOptions } from "./installer-paths.test-support.js";
 
@@ -41,6 +43,28 @@ const opts = (marker: string | undefined, extra: RunOptions = {}): RunOptions =>
 const scriptLines = (out: string): string[] => out.split("\n").filter((l) => l.includes("/install/install.js") || l.includes("/install/uninstall.js"));
 const markerKeys = (target: string): string[] => Object.keys(JSON.parse(readFileSync(join(target, ".grugops", "install.json"), "utf8")) as object);
 const markerOf = (target: string): Record<string, unknown> => JSON.parse(readFileSync(join(target, ".grugops", "install.json"), "utf8")) as Record<string, unknown>;
+
+/** The SemVer shape's source text, the one regex the launcher, the marker check and the version check share. */
+const SHAPE = String.raw`\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?`;
+
+describe("the one SemVer shape (review IN-11)", () => {
+  it("npx-marker exports NPX_VERSION_SHAPE, which accepts a release or pre-release and refuses anything else", () => {
+    const shape = (npxMarker as Record<string, unknown>).NPX_VERSION_SHAPE;
+    expect(shape).toBeInstanceOf(RegExp);
+    const re = shape as RegExp;
+    for (const ok of ["3.1.0", "3.1.0-rc.1"]) expect(re.test(ok), ok).toBe(true);
+    for (const bad of ["v3.1.0", "3.1", "3.1.0+build", " 3.1.0", "3.1.0\n"]) expect(re.test(bad), JSON.stringify(bad)).toBe(false);
+  });
+
+  it("the shape's text is written in exactly one tracked non-test .ts file, install/npx-marker.ts", () => {
+    const tracked = execFileSync("git", ["ls-files", "*.ts"], { cwd: REPO_ROOT, encoding: "utf8" })
+      .split("\n")
+      .filter((f) => f !== "" && !/\.(?:test|test-support|testkit|d)\.ts$/.test(f));
+    expect(tracked.length, "PREMISE: git ls-files lists tracked .ts files").toBeGreaterThan(0);
+    const holders = tracked.filter((f) => readFileSync(join(REPO_ROOT, f), "utf8").includes(SHAPE));
+    expect(holders).toEqual(["install/npx-marker.ts"]);
+  });
+});
 
 describe("npxVersionProblem and npxSourceSpec (plan 46-05, D-09, D-10, T-46-11)", () => {
   const pkg = (o: unknown): string => JSON.stringify(o);

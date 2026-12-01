@@ -221,6 +221,25 @@ describe("the real docs (S-03, INST-09)", () => {
   });
 });
 
+describe("install/README.md names one canonical version and records the npx failure-path exception (review IN-11, IN-08)", () => {
+  /** install/README.md lower-cased, backticks removed, whitespace runs collapsed to one space. */
+  const flat = (): string => read("install/README.md").toLowerCase().replace(/`/g, "").replace(/\s+/g, " ");
+
+  it("names the version in package.json as canonical, and not agent-factory/VERSION", () => {
+    const text = flat();
+    expect(text).toContain("the version in package.json (the npm package grugops) is canonical");
+    expect(text).not.toContain("agent-factory/version is canonical");
+  });
+
+  it("records that a failure message about the package's own files may name npm's cache, and no printed command does", () => {
+    const text = flat();
+    expect(text).toContain("which under npx is a folder in npm's cache");
+    expect(text).toContain("this is an accepted exception");
+    expect(text).toContain("no printed command names an npm cache path");
+    expect(text).not.toContain("no npm cache path is printed");
+  });
+});
+
 describe("the upgrade story names install --migrate (D-20, DOC-01)", () => {
   const real = (): MigratePages => ({
     readme: read("README.md"),
