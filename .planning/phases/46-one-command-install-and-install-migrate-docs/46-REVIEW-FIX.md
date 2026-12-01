@@ -1,55 +1,104 @@
 ---
 phase: 46-one-command-install-and-install-migrate-docs
-fixed_at: 2026-12-01T18:52:00Z
+fixed_at: 2026-12-01T19:11:18Z
 review_path: .planning/phases/46-one-command-install-and-install-migrate-docs/46-REVIEW.md
 iteration: 1
-findings_in_scope: 1
-fixed: 1
+findings_in_scope: 6
+fixed: 6
 skipped: 0
 status: all_fixed
 ---
 
 # Phase 46: Code Review Fix Report
 
-**Fixed at:** 2026-12-01T18:52:00Z
+**Fixed at:** 2026-12-01T19:11:18Z
 **Source review:** .planning/phases/46-one-command-install-and-install-migrate-docs/46-REVIEW.md
 **Iteration:** 1
 
 **Summary:**
-- Findings in scope: 1 (WR-16; fix scope critical_warning, so IN-34 to IN-38 were not touched)
-- Fixed: 1
+- Findings in scope: 6 (IN-34 to IN-39, all Info; fix scope `all`)
+- Fixed: 6
 - Skipped: 0
+
+Two fixes, IN-34 and IN-38, correct the text only. Each finding offers a code change that needs a policy decision: whether to SHA-pin the `pack` job's actions, and whether to depend on the repository staying public. The text now states the real constraint and records it as an open decision. The behavior is unchanged, and a human still needs to decide both.
 
 ## Fixed Issues
 
-### WR-16: release.yml says "no checkout keeps its credentials", but three checkouts in the release run still do, and the new test cannot see them
+### IN-34: SHA pinning stops at the publish job, but the staged bytes are built and uploaded by tag-pinned actions
 
-**Files modified:** `.github/workflows/packed-install.yml`, `.github/workflows/release.yml`, `scripts/release-workflow.test.ts`
-**Commit:** 1311d78a
-**Applied fix:** I applied the review's primary fix, not the narrower comment change.
+**Files modified:** `.github/workflows/release.yml`, `.github/workflows/packed-install.yml`
+**Commit:** d2e5397b
+**Applied fix:** Text only. The release.yml SECURITY SHAPE header now says the publish job's SHA pins protect its OIDC token, not the tarball's bytes. Every other job pins its actions by major tag (`@v4`), the `pack` job that builds and uploads the staged tarball included, and the tests require that. The packed-install.yml header says the same about its actions. Pinning them is recorded as an open decision. No action pin and no test changed.
+**Status:** fixed: text only. Pinning the `pack` actions needs a human decision.
 
-- Test first. In `scripts/release-workflow.test.ts`, the credentials test now finds every local reusable workflow that release.yml calls (`uses: ./.github/workflows/<file>`). It asserts that the list is exactly `["packed-install.yml"]`, collects checkouts from release.yml and from each called file, and expects `{"release.yml": ["gates", "ci-passed"], "packed-install.yml": ["pack", "install", "node-floor"]}`. It then requires `persist-credentials: false` on every one of those checkouts. The test still asserts that the publish job has no checkout. Before the workflow change it failed for the expected reason: "the packed-install.yml pack checkout keeps no token in .git/config".
-- Workflow change. The `pack`, `install` and `node-floor` checkouts in `.github/workflows/packed-install.yml` now each have `with: persist-credentials: false`.
-- Headers. The SECURITY SHAPE header in packed-install.yml now says that no checkout keeps its credentials and why (these jobs also run inside the release run, and none of them pushes or fetches). The release.yml header now says the property covers the whole run, the called packed-install.yml included (IN-04, IN-05, WR-16). This keeps the literal `persist-credentials: false` out of the release.yml header, so plan 46-24's count of that key in release.yml (2) is unchanged.
+### IN-35: The IN-33 sentence gives the wrong reason why a commit with no `ci` run fails `ci-passed`
 
-**Why no job needs the token (checked):**
-- `pack`: runs `npm pack` only. `package.json` has no `prepack`, `prepare`, `pack` or `postpack` script, so packing runs no git command. The upload step uses the artifact service, not the git token.
-- `install` (ubuntu and windows): runs `node scripts/packed-install-check.js --tarball tarball --checkout .`. The only git command in `scripts/packed-install-check.ts` is `git init -q` in fresh temp directories (line 209), which has no remote. A grep of `install/*.ts` found no git `fetch`, `pull`, `push`, `ls-remote` or `clone` call. The only `push` is a verb in the ask-rule table in `install/checkpoint-ask-rules.ts:83`, not a command that runs. The download step uses the artifact service.
-- `node-floor`: runs `node <entry> --check` on three local files, with no git command.
-- `windows-npx-cmd` has no checkout and was not changed.
+**Files modified:** `CONTRIBUTING.md`, `scripts/release-workflow.test.ts`
+**Commit:** 9ad6b743
+**Applied fix:** Test first. The IN-33 test now requires the real reason and rejects the old sentence. It failed (1 of 101) before the edit to CONTRIBUTING.md. The sentence now reads: "whatever stopped that run would also stop the run the tag push starts, which `ci-passed` waits for until its 90-minute deadline (review IN-33, IN-35)."
 
-**Verification (all run in the main checkout, because `workflow.use_worktrees` is false, so no worktree was created; TMPDIR was set to a scratchpad directory):**
-- Tier 1: I re-read the three checkout steps and both headers.
-- Tier 2: both workflow files parse as YAML (`python3 yaml.safe_load`).
-- `npx vitest run scripts/release-workflow.test.ts`: 1 failed before the workflow fix (the new assertion), then 101 of 101 passed. No other test file reads `packed-install.yml`. A grep across `scripts/` and `install/` found it only in `release-workflow.test.ts`, `release.yml` and `ci.yml`.
-- `npx tsc --noEmit` and `npx tsc -p tsconfig.tests.json`: clean.
-- `npm run freshness`: all 103 committed `.js` files match a rebuild. The edited `.ts` is a test file, which compiles to no committed `.js`.
-- I did not run the full suite or `install/packed-install.test.ts`, as instructed. The workflows themselves have not run on GitHub. The claim that each job works without the token rests on the reading above and needs one CI run on ci.yml's packed-install leg to confirm.
+### IN-36: "It is written here only" is not true, and the guard test catches only one spelling
 
-**Status note:** this is a configuration and test change, not a logic change, so it is recorded as fixed. A human should still check the next ci.yml run's `pack`, `install (ubuntu-latest)`, `install (windows-latest)` and `node-floor` jobs before treating WR-16 as closed in 46-REVIEW-DISPOSITION.md.
+**Files modified:** `install/npx-marker.ts`, `install/npx-marker.js`, `install/npx-mode.test.ts`, `scripts/packed-install-check.ts`, `scripts/packed-install-check.js`
+**Commit:** 2a75347b
+**Applied fix:** Test first. The guard test now matches the capturing `(` and the non-capturing `(?:` spelling of the pre-release group. It also scans `.testkit.ts` files, and a premise checks that they are in the scan set. A new case checks the pattern itself: both spellings match, and the release-tag shape does not. Before the code change, the guard failed by naming `scripts/packed-install-check.ts`. Then:
+- `packed-install-check.ts` imports `NPX_VERSION_SHAPE` and checks the version it reads from `grugops-<v>.tgz` against it, so it no longer keeps its own copy of the shape. A probe with `grugops-3.1.tgz` still prints `FAIL tarball: ... is not named grugops-<version>.tgz`.
+- The npx-marker doc comment no longer says "written here only". It names every user of the shape. It also names `scripts/check-foundation-guards.ts`, whose `PIN_CONCRETE_VERSION_RE` is the `@playwright/mcp` pin. That is a separate rule with its own reasons, so it keeps its own pattern. The guard test allows exactly that file, with a comment saying why.
+
+One older comment is now out of date. In `scripts/check-foundation-guards.test.ts` (around lines 2516-2517 and 3214-3216), the dated module-count notes still say `packed-install-check.ts` "imports node: builtins only". Those notes describe the module as of 2026-11-28. They were left as they are, the same way the version-agreement.ts notes were left when it gained the same import. The two-reader import test (`-t "LANG-07"`, 17 passed) still agrees on the new import.
+
+### IN-37: The inexact-pin rule flags exact pins next to markup, and passes a sentence-ending pin that the version check fails
+
+**Files modified:** `scripts/install-docs.test.ts`, `scripts/version-agreement.ts`, `scripts/version-agreement.js`, `scripts/version-agreement.test.ts`
+**Commit:** cee9a704
+**Applied fix:** Test first. New quiet docs lines: `<code>npx grugops@3.1.0-rc.1</code>`, `**npx grugops@3.1.0-rc.1**`, `npx grugops@3.1.0-rc.1!` and `run npx grugops@3.1.0-rc.1.`. There is also a new firing line, `npx grugops@3.1.0+build`. New version-agreement cases cover the same four exact pins, a stale `run npx grugops@3.0.0.` (reported as `"3.0.0"`) and a range `npx grugops@^3` (reported as `"^3"`). Five cases failed before the fix. Then:
+- `inexactPinFindings` ends an exact version at any character that cannot continue a version: `(?=$|[^0-9A-Za-z.+-]|\.(?:$|\s))`.
+- `version-agreement.ts` passes each README npx capture through a new `npxPinOf`. It ends the pin at that same place and drops one sentence-ending `.`. When a capture starts with such a character, `npxPinOf` returns it whole, so a range or a placeholder is reported as written. The `abitwise/grugops#v` plugin-ref capture is unchanged, because the finding does not cover it.
+**Status:** fixed: requires human verification (this changes a matching rule).
+
+### IN-38: With `persist-credentials: false`, the gates job's `git fetch origin main` needs the repository to be public
+
+**Files modified:** `.github/workflows/release.yml`
+**Commit:** 05e40d62
+**Applied fix:** Text only. The gates checkout comment used to say the fetch "needs none, because the repository is public". It now says the fetch is anonymous and works only while the repository is public. In a private repository or a mirror, the fetch fails, `gates` fails, and the tag's version is spent (D-07). Nothing checks that the repository is public, and dropping the fetch or giving it a token is recorded as an open decision. Neither of the review's code options was applied:
+- Dropping the fetch depends on `actions/checkout@v4` with `fetch-depth: 0` writing `refs/remotes/origin/main`. That was not confirmed by a GitHub run (`UNKNOWN - verify`), and a wrong guess there would spend a release version.
+- Passing a token to that one command is a credentials policy choice.
+**Status:** fixed: text only. The behavior change needs a human decision.
+
+### IN-39: The credentials test misses a job whose name line carries a comment, and a `persist-credentials` line outside `with:`
+
+**Files modified:** `scripts/release-workflow.test.ts`
+**Commit:** 86e3e120
+**Applied fix:** Test first. The checkout check moved, unchanged, into the module-level `checkoutsOf` and `checkoutCredentialProblems`. Planted cases were added, and four of them passed the old logic, which they should not:
+- a job name line with a trailing comment
+- a job name line with trailing whitespace
+- `persist-credentials` under `env:`
+- `persist-credentials` under `env:` after a `with:` block
+
+The `jobNames`/`jobBlock` case also failed. Then:
+- `jobNames` and `jobBlock` read job lines through `JOB_LINE_RE` (`/^ {2}([A-Za-z0-9_-]+):\s*(?:#.*)?$/`).
+- `checkoutCredentialProblems` counts every checkout `uses:` line in each file against the ones the parser found.
+- It requires a `with:` block, and `persist-credentials: false` must be inside that block.
+- The real-files test now asserts `checkoutCredentialProblems(files)` is empty.
+
+The plain-checkout and `persist-credentials: true` cases already failed under the old logic, and they still do.
+
+## Verification
+
+All gates ran in the main checkout, `/home/olger/projects/public/grugops` on `main`. `workflow.use_worktrees` is `false`, so no worktree was made, and the results can be reproduced from this tree.
+
+- `npx tsc` was run after each `.ts` change. Then `npm run freshness`: "All build outputs fresh: 103 committed .js file(s) match a rebuild of their sources."
+- `npx tsc --noEmit` and `npx tsc --noEmit -p tsconfig.tests.json`: clean.
+- `npx vitest run scripts/release-workflow.test.ts scripts/install-docs.test.ts scripts/version-agreement.test.ts install/npx-mode.test.ts install/packed-install.test.ts`: 5 files, 218 tests passed.
+- `npx vitest run scripts/check-foundation-guards.test.ts -t "LANG-07"`: 17 passed. This includes the test that the two import readers agree.
+- `node scripts/check-foundation-guards.js`: ALL CHECKS PASSED.
+- `node scripts/version-agreement.js`: PASS, 3.1.0-rc.1 in 11 places.
+- Both workflow files parse as YAML (Python `yaml.safe_load`).
+- The full vitest suite was not run (per instructions).
+- No GitHub run has exercised the workflow text changes. They are comments only.
 
 ---
 
-_Fixed: 2026-12-01T18:52:00Z_
+_Fixed: 2026-12-01T19:11:18Z_
 _Fixer: Claude (gsd-code-fixer)_
 _Iteration: 1_
