@@ -5,15 +5,15 @@ titles: json
 findings:
   - id: IN-29
     severity: info
-    disposition: open
+    disposition: fixed
     title: "Plan 46-21 adds a second copy of `flatOf`, which IN-25 had cut down to one"
   - id: IN-30
     severity: info
-    disposition: open
+    disposition: fixed
     title: "The \"fails every run today\" claim that IN-28 removed from CONTRIBUTING.md is still in the gate header and in release.yml"
   - id: IN-31
     severity: info
-    disposition: open
+    disposition: fixed
     title: "The step-2 \"what each line means\" test pins only two of the four meanings"
   - id: WR-13
     severity: warning
@@ -179,7 +179,7 @@ findings:
     severity: info
     disposition: open
     title: "`packed-install.test.ts` gives ten sequential npx steps a 170-second test timeout"
-open: 15
+open: 12
 total: 44
 recorded: 2026-11-30T21:51:16.897Z
 ---
@@ -188,9 +188,9 @@ recorded: 2026-11-30T21:51:16.897Z
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
-| IN-29 | info | open | - |
-| IN-30 | info | open | - |
-| IN-31 | info | open | - |
+| IN-29 | info | fixed | plan 46-22 (e3602454) |
+| IN-30 | info | fixed | plan 46-22 (d51ca9fa, e4d774ef) |
+| IN-31 | info | fixed | plan 46-22 (24f51df4) |
 | WR-13 | warning | fixed | plan 46-21 (20f41255, 237dc73a) (not in the current review) |
 | IN-26 | info | fixed | plan 46-21 (0237fdc4, 46368d18) (not in the current review) |
 | IN-27 | info | fixed | plan 46-21 (46213a11, 541327da) (not in the current review) |
