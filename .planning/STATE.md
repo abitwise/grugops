@@ -4,17 +4,17 @@ milestone: v3.1
 milestone_name: Upstream design, consultation and one-command install
 current_phase: 46
 current_phase_name: One-command install and install --migrate docs
-status: executing
-stopped_at: Completed 46-25-PLAN.md
-last_updated: "2026-12-01T13:43:02.202Z"
+status: verifying
+stopped_at: Completed 46-26-PLAN.md
+last_updated: "2026-12-01T14:24:13.186Z"
 last_activity: 2026-12-01
 last_activity_desc: Phase 46 execution started
-state_head: 5d2f6f2d3e524f79c996ec2bce3ad78b4fc63f92
+state_head: 259cefb9778bd508336e3efc7bf2c7efe67f68a7
 progress:
   total_phases: 6
   completed_phases: 2
   total_plans: 56
-  completed_plans: 55
+  completed_plans: 56
   percent: 33
 ---
 
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-11-27 after Phase 45)
 
 Phase: 46 (One-command install and install --migrate docs) — EXECUTING
 Plan: 26 of 26
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-12-01 — Phase 46 execution started
 
 ## Gap-closure round 7 — PLANNED 2026-08-06, ready to execute
@@ -959,6 +959,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 46 P23 | 4 min | 2 tasks | 3 files |
 | Phase 46 P24 | 9 min | 3 tasks | 5 files |
 | Phase 46 P25 | 8 min | 3 tasks | 11 files |
+| Phase 46 P26 | 39 min | 3 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -2719,6 +2720,8 @@ Recent decisions affecting current work:
 - [Phase 46]: 46-25: NPX_VERSION_SHAPE is exported once from install/npx-marker.ts; the launcher takes it from its post-floor await import and scripts/version-agreement.ts imports it statically (review IN-11)
 - [Phase 46]: 46-25: the docs guard's fifth rule inexactPinFindings refuses npx pins that are not an exact version or <version>; NPX_RE in the version check accepts npx options (review IN-07)
 - [Phase 46]: 46-25: IN-08 recorded as an accepted exception in install/README.md (damaged-package failure messages may name npm's cache folder), no installer code change
+- [Phase 46]: 46-26: under npx, uninstall reads an unrecorded runnable's kit file from GRUGOPS_SRC (never printed), not a package-spec pseudo-path (IN-09)
+- [Phase 46]: 46-26: packed-install test timeout 1_560_000 ms, held by a guard deriving 10 x STEP_TIMEOUT_MS from packed-install-check.ts (IN-12)
 
 ### Pending Todos
 
@@ -3128,8 +3131,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-01T13:43:01.663Z
-Stopped at: Completed 46-25-PLAN.md
+Last session: 2026-12-01T14:24:12.406Z
+Stopped at: Completed 46-26-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
