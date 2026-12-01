@@ -147,6 +147,21 @@ describe("versionAgreementProblems over fixtures", () => {
     });
   }
 
+  it("an exact README pin that ends a sentence or sits next to markup gives no problem, as in the docs rule (review IN-37)", () => {
+    const v = "3.1.0-rc.1";
+    for (const line of [`run npx grugops@${v}.`, `<code>npx grugops@${v}</code>`, `**npx grugops@${v}**`, `npx grugops@${v}!`]) {
+      const readme = `# grugops\n\n${line}\n`;
+      expect(versionAgreementProblems({ ...fixture(), readme }), line).toEqual([]);
+    }
+  });
+
+  it("a stale README pin that ends a sentence is reported without the period, and a range is reported as written (review IN-37)", () => {
+    const stale = versionAgreementProblems({ ...fixture(), readme: "# grugops\n\nrun npx grugops@3.0.0.\n" });
+    expect(stale).toEqual(['README.md npx grugops@: found "3.0.0", expected "3.1.0-rc.1" (package.json version)']);
+    const range = versionAgreementProblems({ ...fixture(), readme: "# grugops\n\nnpx grugops@^3 --claude\n" });
+    expect(range).toEqual(['README.md npx grugops@: found "^3", expected "3.1.0-rc.1" (package.json version)']);
+  });
+
   it("a README whose only npx line is `npx --yes grugops@3.1.0-rc.1 --claude` gives no problem (review IN-07)", () => {
     const readme = "# grugops\n\n`npx --yes grugops@3.1.0-rc.1 --claude`\n";
     expect(versionAgreementProblems({ ...fixture(), readme })).toEqual([]);

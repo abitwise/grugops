@@ -135,6 +135,19 @@ function captures(re: RegExp, text: string): string[] {
 }
 
 /**
+ * The pin an `npx grugops@<x>` capture names, ended where the docs rule (scripts/install-docs.test.ts,
+ * inexactPinFindings) ends an exact version (review IN-37): at the first character that cannot continue
+ * a version (anything but a letter, digit, `.`, `+` or `-`), with one sentence-ending `.` dropped. So
+ * `3.1.0.`, `3.1.0</code>`, `3.1.0**` and `3.1.0!` all name `3.1.0`. A capture that starts with such a
+ * character (`^3`, `<v>`) is returned whole, so the problem shows what was written.
+ */
+function npxPinOf(capture: string): string {
+  const run = /^[0-9A-Za-z.+-]*/.exec(capture)?.[0] ?? "";
+  if (run === "") return capture;
+  return run.endsWith(".") ? run.slice(0, -1) : run;
+}
+
+/**
  * The full comparison: the problems found, the canonical version (null when package.json gives
  * none) and the number of places a version was read, package.json and the tag included.
  */
@@ -178,7 +191,7 @@ export function versionAgreementReport(src: VersionSources, tag?: string): Versi
     compare(".claude-plugin/plugin.json version", field(plugin, "version"));
   }
 
-  const npx = captures(NPX_RE, src.readme);
+  const npx = captures(NPX_RE, src.readme).map(npxPinOf);
   if (npx.length === 0) {
     problems.push(`README.md: found no \`npx grugops@<version>\` line, expected at least one naming ${JSON.stringify(version)} (package.json version)`);
   }

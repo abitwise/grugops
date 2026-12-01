@@ -72,13 +72,15 @@ export function unpinnedNpxFindings(text: string): number[] {
  * Lines with an npx command for the package whose pin is not an exact version (`X.Y.Z` or
  * `X.Y.Z-<pre-release>`) or the `<version>` placeholder: a tag (`@next`), a range (`@^3`, `@~3.1.0`),
  * a partial version (`@3`, `@3.1`) or any other placeholder (`@<v>`). Scoped to npx commands, with any
- * npx options between, like the unpinned rule; a version is exact only when it ends the word, so
- * `@3.1.0.5` is a finding and a sentence-ending `@3.1.0.` is not.
+ * npx options between, like the unpinned rule. A version is exact only when the next character cannot
+ * continue a version (anything but a letter, digit, `.`, `+` or `-`), or is a sentence-ending `.`, so
+ * `@3.1.0.5` and `@3.1.0+build` are findings and `@3.1.0.`, `@3.1.0</code>` and `**@3.1.0**` are not.
+ * scripts/version-agreement.ts ends a README pin at the same place (review IN-37).
  */
 export function inexactPinFindings(text: string): number[] {
   return linesMatching(
     text,
-    /(?<![\w.-])npx(?:\.cmd)?(?:\s+-\S+)*\s+grugops@(?!(?:\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?|<version>)(?=$|[\s`'")\]},;:]|\.(?:$|\s)))/,
+    /(?<![\w.-])npx(?:\.cmd)?(?:\s+-\S+)*\s+grugops@(?!(?:\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?|<version>)(?=$|[^0-9A-Za-z.+-]|\.(?:$|\s)))/,
   );
 }
 
@@ -146,6 +148,7 @@ describe("the five command predicates on planted lines", () => {
     ["inexactPinFindings", inexactPinFindings, "npx.cmd grugops@~3.1.0 --claude"],
     ["inexactPinFindings", inexactPinFindings, "npx grugops@<v> --claude"],
     ["inexactPinFindings", inexactPinFindings, "npx grugops@3.1.0.5 --claude"],
+    ["inexactPinFindings", inexactPinFindings, "npx grugops@3.1.0+build --claude"],
   ];
   for (const [name, rule, line] of fires) {
     it(`${name} fires on ${JSON.stringify(line)}, and names its line`, () => {
@@ -169,6 +172,11 @@ describe("the five command predicates on planted lines", () => {
     "npx --yes grugops@3.1.0-rc.1 --claude",
     "run `npx grugops@3.1.0-rc.1`.",
     "npm view grugops@3",
+    // An exact pin next to markup or punctuation is still exact (review IN-37).
+    "<code>npx grugops@3.1.0-rc.1</code>",
+    "**npx grugops@3.1.0-rc.1**",
+    "npx grugops@3.1.0-rc.1!",
+    "run npx grugops@3.1.0-rc.1.",
   ];
   for (const line of quiet) {
     it(`every predicate stays quiet on ${JSON.stringify(line)}`, () => {
