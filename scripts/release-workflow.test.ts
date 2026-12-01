@@ -796,7 +796,10 @@ describe("CONTRIBUTING.md step 2 checks the commit is on GitHub's main before th
     expect(flat).toContain("if the check prints nothing, no ci push run is listed for that commit yet");
     expect(flat).toContain("printed on main, wait until its run is listed and run the check again");
     expect(flat).toContain("if no run is listed a few minutes after the push, open the actions tab for that push and find out why before you tag");
-    expect(flat).toContain("a release run on a commit with no ci run cannot pass ci-passed");
+    // The tag push starts the ci run the gate waits for, so a commit with no branch-push run can
+    // still pass; the reason to look first is that the same cause would stop that run (review IN-35).
+    expect(flat).toContain("whatever stopped that run would also stop the run the tag push starts, which ci-passed waits for until its 90-minute deadline");
+    expect(flat).not.toContain("a release run on a commit with no ci run cannot pass ci-passed");
     expect(flat).not.toContain("if the commit is not on main yet");
     expect(flat).not.toContain("and the gate would wait: push it");
   });

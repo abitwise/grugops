@@ -177,8 +177,8 @@ deployment", "Creating rulesets for a repository" and "Available rules for rules
    If the check prints nothing, no `ci` push run is listed for that commit yet. If the on-main
    check above printed `on main`, wait until its run is listed and run the check again. If no run
    is listed a few minutes after the push, open the Actions tab for that push and find out why
-   before you tag; a release run on a commit with no `ci` run cannot pass `ci-passed`
-   (review IN-33).
+   before you tag; whatever stopped that run would also stop the run the tag push starts, which
+   `ci-passed` waits for until its 90-minute deadline (review IN-33, IN-35).
 
    Each run must end with `completed/success` for its ubuntu job. What each line means:
 
