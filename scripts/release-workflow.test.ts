@@ -38,6 +38,9 @@ const GATE = readFileSync(join(ROOT, "scripts", "release-ci-gate.ts"), "utf8");
 /** Joins wrapped lines: a newline, optional spaces and an optional `#` or `//` marker become one space. */
 const joined = (text: string): string => text.replace(/[ \t]*\n[ \t]*(?:#|\/\/)?[ \t]*/g, " ");
 
+/** The joined text, lower-cased, with every backtick removed. */
+const flatOf = (text: string): string => joined(text).toLowerCase().replaceAll("`", "");
+
 const indentOf = (line: string): number => line.length - line.trimStart().length;
 
 /**
@@ -609,7 +612,7 @@ describe("the gate script, release.yml and CONTRIBUTING.md state the same run-le
     [".github/workflows/release.yml", RELEASE],
     ["CONTRIBUTING.md", CONTRIBUTING],
   ] as const) {
-    const flat = joined(text).toLowerCase().replaceAll("`", "");
+    const flat = flatOf(text);
 
     it(`${label} gives the one list of conclusions sent to the re-run step (IN-18)`, () => {
       expect(flat).toContain("cancelled, stale, action_required, skipped or any other conclusion that is not red ci");
@@ -629,18 +632,16 @@ describe("the gate script, release.yml and CONTRIBUTING.md state the same run-le
   }
 
   it("CONTRIBUTING.md says every ci push run on the commit counts, branch runs included, and how to check before tagging (IN-21)", () => {
-    expect(joined(CONTRIBUTING).toLowerCase().replaceAll("`", "")).toContain("branch runs included");
+    expect(flatOf(CONTRIBUTING)).toContain("branch runs included");
     expect(CONTRIBUTING).toContain("gh run list --workflow ci.yml --commit");
   });
 
   it("CONTRIBUTING.md no longer pairs the cancelled and skipped conclusions (IN-18)", () => {
-    expect(joined(CONTRIBUTING).toLowerCase().replaceAll("`", "")).not.toContain("cancelled or skipped");
+    expect(flatOf(CONTRIBUTING)).not.toContain("cancelled or skipped");
   });
 });
 
 describe("the gate script, release.yml and CONTRIBUTING.md state the per-run check before tagging, the start-up rule's reason, the cancelled-job rule and a skipped job or run (plan 46-20, WR-12, IN-22, IN-23, IN-24)", () => {
-  /** The joined text, lower-cased, with every backtick removed. */
-  const flatOf = (text: string): string => joined(text).toLowerCase().replaceAll("`", "");
 
   for (const [label, text] of [
     ["scripts/release-ci-gate.ts", GATE],
@@ -669,8 +670,6 @@ describe("the gate script, release.yml and CONTRIBUTING.md state the per-run che
 });
 
 describe("CONTRIBUTING.md step 2 prints each run's own state beside its ubuntu job's, says what each line means and gives the lasting reason (plan 46-21, WR-13, IN-28)", () => {
-  /** The joined text, lower-cased, with every backtick removed. */
-  const flatOf = (text: string): string => joined(text).toLowerCase().replaceAll("`", "");
   const viewLines = CONTRIBUTING.split("\n").filter((line) => line.includes('gh run view "$id"'));
   const occurrences = (text: string, part: string): number => text.split(part).length - 1;
 
