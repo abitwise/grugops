@@ -287,7 +287,7 @@ Plans:
   4. `npm view grugops` shows `3.1.0-rc.0` under dist-tag `next`, published by hand by a named human early in the milestone; after that, releases publish only from CI through trusted publishing, staged until a named human approves, with no long-lived npm token (INST-07)
   5. PROJECT.md records the decision that amends the Out of Scope line (no global binary is documented or required; `npm i -g` is unsupported); the README documents the Claude Code plugin one-liner as a second, Claude-Code-only path with one plugin name everywhere; and README.md, docs/usage.md and docs/how-it-works.md name `install --migrate` and link the pre-v3 page in a form that resolves from the kit home (INST-08, INST-09, DOC-01)
 
-**Plans:** 23/26 plans executed (10 executed; 4 gap-closure plans from the 2026-11-29 UAT, G-46-1 and G-46-6; 3 gap-closure plans from the 2026-11-30 UAT test 4, G-46-4; 1 gap-closure plan from the 2026-11-30 UAT test 6, G-46-6b; 1 gap-closure plan from the 2026-11-30 UAT test 9, G-46-9; 1 gap-closure plan from the 2026-11-30 UAT test 11, G-46-11; 1 gap-closure plan from the 2026-11-30 UAT tests 12 and 13, G-46-12 and G-46-13; 1 gap-closure plan from the 2026-12-01 UAT test 15, G-46-15; 1 gap-closure plan from the 2026-12-01 re-verification, the rest of G-46-15, review WR-14; 3 gap-closure plans planned from the 2026-12-01 UAT tests 16 and 17, G-46-16 and G-46-17)
+**Plans:** 24/26 plans executed (10 executed; 4 gap-closure plans from the 2026-11-29 UAT, G-46-1 and G-46-6; 3 gap-closure plans from the 2026-11-30 UAT test 4, G-46-4; 1 gap-closure plan from the 2026-11-30 UAT test 6, G-46-6b; 1 gap-closure plan from the 2026-11-30 UAT test 9, G-46-9; 1 gap-closure plan from the 2026-11-30 UAT test 11, G-46-11; 1 gap-closure plan from the 2026-11-30 UAT tests 12 and 13, G-46-12 and G-46-13; 1 gap-closure plan from the 2026-12-01 UAT test 15, G-46-15; 1 gap-closure plan from the 2026-12-01 re-verification, the rest of G-46-15, review WR-14; 3 gap-closure plans planned from the 2026-12-01 UAT tests 16 and 17, G-46-16 and G-46-17)
 
 Plans:
 **Wave 1**
@@ -348,7 +348,7 @@ Plans:
 **Gap closure (UAT 2026-12-01, tests 16 and 17; review WR-15, IN-32, IN-33 and IN-03 to IN-12, the maintainer's typed triage; waves serialized: every plan edits 46-REVIEW-DISPOSITION.md, and 46-25 and 46-26 rebuild the tree with `tsc`)**
 
 **Gap wave 1**
-- [ ] 46-24-PLAN.md — G-46-16 and the docs and workflow part of G-46-17: CONTRIBUTING step 2 says, before the run check, to tag only a commit on GitHub's `main` and gives the `gates` job's own on-main command (a test builds it from release.yml), and the empty-output paragraph keeps only the wait case with a stop point (WR-15, IN-32, IN-33); release.yml runs one release per tag, keeps no checkout token, drops the publish checkout and pins the publish job's actions to SHAs read from the GitHub API, and ci.yml grants read-only contents (IN-03 to IN-06; test-first)
+- [x] 46-24-PLAN.md — G-46-16 and the docs and workflow part of G-46-17: CONTRIBUTING step 2 says, before the run check, to tag only a commit on GitHub's `main` and gives the `gates` job's own on-main command (a test builds it from release.yml), and the empty-output paragraph keeps only the wait case with a stop point (WR-15, IN-32, IN-33); release.yml runs one release per tag, keeps no checkout token, drops the publish checkout and pins the publish job's actions to SHAs read from the GitHub API, and ci.yml grants read-only contents (IN-03 to IN-06; test-first)
 
 **Gap wave 2** *(blocked on gap wave 1 completion)*
 - [ ] 46-25-PLAN.md — G-46-17, guards and version shape: the version check compares npx lines with options and the docs guard refuses loose npx pins (IN-07); one SemVer shape exported by npx-marker and used by the launcher after the floor and by the version check, and install/README.md names `package.json` as canonical (IN-11); the npx failure-path exception recorded in install/README.md, no code change (IN-08; test-first)
@@ -406,7 +406,7 @@ Plans:
 |-------|-----------|----------------|--------|-----------|
 | 44. Upstream source declaration and pin check | v3.1 | 14/14 | Complete    | 2026-11-25 |
 | 45. Traceability, build requests and architecture as input | v3.1 | 16/16 | Complete    | 2026-11-27 |
-| 46. One-command install and install --migrate docs | v3.1 | 23/23 | In Progress | - |
+| 46. One-command install and install --migrate docs | v3.1 | 24/26 | In Progress | - |
 | 47. Universal consultant | v3.1 | 0/TBD | Not started | - |
 | 47.1. Configurable fast flow to local main | v3.1 | 0/TBD | Not started | - |
 | 48. Feature docs and the 3.1.0 release | v3.1 | 0/TBD | Not started | - |

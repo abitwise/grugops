@@ -4,17 +4,17 @@ milestone: v3.1
 milestone_name: Upstream design, consultation and one-command install
 current_phase: 46
 current_phase_name: One-command install and install --migrate docs
-status: verifying
-stopped_at: Completed 46-23-PLAN.md
-last_updated: "2026-12-01T09:19:35.242Z"
+status: executing
+stopped_at: Completed 46-24-PLAN.md
+last_updated: "2026-12-01T13:33:11.239Z"
 last_activity: 2026-12-01
 last_activity_desc: Phase 46 execution started
-state_head: b31f523b451a4faca64e6eae4cbd28847fe6391f
+state_head: a2e98917dc2bbb56578f9f0d139aa4dee720c48e
 progress:
   total_phases: 6
   completed_phases: 2
-  total_plans: 53
-  completed_plans: 53
+  total_plans: 56
+  completed_plans: 54
   percent: 33
 ---
 
@@ -29,9 +29,9 @@ See: .planning/PROJECT.md (updated 2026-11-27 after Phase 45)
 
 ## Current Position
 
-Phase: 46 (One-command install and install --migrate docs) — READY TO EXECUTE
-Plan: 22 of 22
-Status: Phase complete — ready for verification
+Phase: 46 (One-command install and install --migrate docs) — EXECUTING
+Plan: 25 of 26
+Status: Ready to execute
 Last activity: 2026-12-01 — Phase 46 execution started
 
 ## Gap-closure round 7 — PLANNED 2026-08-06, ready to execute
@@ -957,6 +957,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 46 P21 | 9 min | 3 tasks | 6 files |
 | Phase 46 P22 | 5min | 3 tasks | 6 files |
 | Phase 46 P23 | 4 min | 2 tasks | 3 files |
+| Phase 46 P24 | 9 min | 3 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -2712,6 +2713,8 @@ Recent decisions affecting current work:
 - [Phase 46]: 46-22: IN-29, IN-30, IN-31 and the step-2 empty-output sentence fixed in one gap-closure plan before the next release tag (UAT test 15: as suggested)
 - [Phase 46]: 46-22: the IN-30 test forbids 'every run today' and 'failure today' in the gate .ts, release.yml and CONTRIBUTING.md, and requires the lasting reason in the gate .ts and release.yml
 - [Phase 46]: 46-23: CONTRIBUTING.md step 2 empty-output paragraph uses review WR-14's wording word for word; a commit not on main is not tagged (gates would fail its on-main check, version spent), a commit on main waits for its run
+- [Phase 46]: 46-24: Publish actions pinned to SHAs read from the GitHub API on 2026-12-01 (setup-node v4.4.0 49933ea5, download-artifact v4.3.0 d3f86a10)
+- [Phase 46]: 46-24: release.yml concurrency is per tag (release-${{ github.ref_name }}); publish job has no checkout; ci.yml top-level contents: read
 
 ### Pending Todos
 
@@ -3121,8 +3124,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-01T09:19:34.938Z
-Stopped at: Completed 46-23-PLAN.md
+Last session: 2026-12-01T13:33:10.709Z
+Stopped at: Completed 46-24-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
