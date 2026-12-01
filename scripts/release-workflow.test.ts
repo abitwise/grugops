@@ -690,6 +690,9 @@ describe("CONTRIBUTING.md step 2 prints each run's own state beside its ubuntu j
     expect(flat).toContain("each run must end with completed/success for its ubuntu job");
     expect(flat).toContain("check again before you tag if you can");
     expect(flat).toContain("the run is completed and its ubuntu job shows missing");
+    // Bullets 1 and 3: a green ubuntu job is ready whatever the run concludes; re-run only a completed run (review IN-31).
+    expect(flat).toContain("that run is ready, whatever its own conclusion");
+    expect(flat).toContain("once the run is completed, re-run it");
   });
 
   it("step 2 gives the lasting reason the run conclusion is not enough (IN-28)", () => {
