@@ -714,3 +714,26 @@ describe("CONTRIBUTING.md step 2 says what an empty output of the check means (p
     expect(flat).toContain("and the gate would wait: push it, or wait for the run to be listed");
   });
 });
+
+describe("the gate header, release.yml and CONTRIBUTING.md give the lasting reason the gate ignores the windows leg (plan 46-22, IN-30)", () => {
+  for (const [label, text] of [
+    ["scripts/release-ci-gate.ts", GATE],
+    [".github/workflows/release.yml", RELEASE],
+    ["CONTRIBUTING.md", CONTRIBUTING],
+  ] as const) {
+    it(`${label} does not rest on a claim that holds only today (IN-30)`, () => {
+      expect(flatOf(text)).not.toContain("every run today");
+      expect(flatOf(text)).not.toContain("failure today");
+    });
+  }
+
+  for (const [label, text] of [
+    ["scripts/release-ci-gate.ts", GATE],
+    [".github/workflows/release.yml", RELEASE],
+  ] as const) {
+    it(`${label} gives the lasting reason the gate ignores the windows leg (IN-30)`, () => {
+      expect(flatOf(text)).toContain("failed every run when this gate was written");
+      expect(flatOf(text)).toContain("would tie every release to that leg");
+    });
+  }
+});
