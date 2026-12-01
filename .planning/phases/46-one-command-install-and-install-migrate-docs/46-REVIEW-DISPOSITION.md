@@ -3,6 +3,30 @@ phase: 46
 review: 46-REVIEW.md
 titles: json
 findings:
+  - id: WR-16
+    severity: warning
+    disposition: open
+    title: "release.yml says \"no checkout keeps its credentials\", but three checkouts in the release run still do, and the new test cannot see them"
+  - id: IN-34
+    severity: info
+    disposition: open
+    title: "SHA pinning stops at the publish job, but the staged bytes are built and uploaded by tag-pinned actions, and a test now forbids pinning them"
+  - id: IN-35
+    severity: info
+    disposition: open
+    title: "The new IN-33 sentence says a commit with no `ci` run cannot pass `ci-passed`, but the tag push creates the run the gate requires"
+  - id: IN-36
+    severity: info
+    disposition: open
+    title: "\"It is written here only\" is not true, and the guard test that backs it catches only one spelling"
+  - id: IN-37
+    severity: info
+    disposition: open
+    title: "The inexact-pin rule flags exact pins next to markup, and passes a sentence-ending pin that the version check fails"
+  - id: IN-38
+    severity: info
+    disposition: open
+    title: "With `persist-credentials: false`, the gates job's `git fetch origin main` needs the repository to be public, and a failure there spends the version"
   - id: WR-15
     severity: warning
     disposition: fixed
@@ -195,18 +219,24 @@ findings:
     severity: info
     disposition: fixed
     title: "`packed-install.test.ts` gives ten sequential npx steps a 170-second test timeout"
-open: 0
-total: 48
-recorded: 2026-12-01T09:53:59.539Z
+open: 6
+total: 54
+recorded: 2026-12-01T17:58:26.592Z
 ---
 
 # Phase 46: Code Review Disposition
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
-| WR-15 | warning | fixed | plan 46-24 (898d037b, 4012ec31) |
-| IN-32 | info | fixed | plan 46-24 (898d037b, 4012ec31) |
-| IN-33 | info | fixed | plan 46-24 (898d037b, 4012ec31) |
+| WR-16 | warning | open | - |
+| IN-34 | info | open | - |
+| IN-35 | info | open | - |
+| IN-36 | info | open | - |
+| IN-37 | info | open | - |
+| IN-38 | info | open | - |
+| WR-15 | warning | fixed | plan 46-24 (898d037b, 4012ec31) (not in the current review) |
+| IN-32 | info | fixed | plan 46-24 (898d037b, 4012ec31) (not in the current review) |
+| IN-33 | info | fixed | plan 46-24 (898d037b, 4012ec31) (not in the current review) |
 | WR-14 | warning | fixed | plan 46-23 (298e7b32, d4e5ce44) (not in the current review) |
 | IN-29 | info | fixed | plan 46-22 (e3602454) (not in the current review) |
 | IN-30 | info | fixed | plan 46-22 (d51ca9fa, e4d774ef) (not in the current review) |
@@ -240,8 +270,8 @@ recorded: 2026-12-01T09:53:59.539Z
 | WR-02 | warning | fixed | plan 46-12 (684d85e1, de5ee851, 53c9d296, 802c1bf2, 14eff3fd, dec49951) (not in the current review) |
 | WR-03 | warning | fixed | plan 46-13 (54cea3ee, 0d7309b8) (not in the current review) |
 | WR-04 | warning | fixed | plan 46-13 (1713c255, ad5fe7a7, bd63cd8d); the environment and trusted-publisher steps are human steps in CONTRIBUTING.md, their state is in the release record (not in the current review) |
-| IN-01 | info | skipped | 46-UAT.md test 17: no longer holds (dist-tag latest is 3.1.0-rc.1, which installs); skip accepted by Olger, typed '17: as suggested, Olger' (2026-12-01) |
-| IN-02 | info | deferred | 46-UAT.md test 17: matters only for a patch to an older release line, none planned; deferral accepted by Olger, typed '17: as suggested, Olger' (2026-12-01) |
+| IN-01 | info | skipped | 46-UAT.md test 17: no longer holds (dist-tag latest is 3.1.0-rc.1, which installs); skip accepted by Olger, typed '17: as suggested, Olger' (2026-12-01) (not in the current review) |
+| IN-02 | info | deferred | 46-UAT.md test 17: matters only for a patch to an older release line, none planned; deferral accepted by Olger, typed '17: as suggested, Olger' (2026-12-01) (not in the current review) |
 | IN-03 | info | fixed | plan 46-24 (16f6c1e3, 5bc03317) (not in the current review) |
 | IN-04 | info | fixed | plan 46-24 (16f6c1e3, 5bc03317); the publish job has no checkout (not in the current review) |
 | IN-05 | info | fixed | plan 46-24 (16f6c1e3, 5bc03317); SHAs read from the GitHub API on 2026-12-01 (not in the current review) |
