@@ -5,7 +5,7 @@ titles: json
 findings:
   - id: WR-16
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "release.yml says \"no checkout keeps its credentials\", but three checkouts in the release run still do, and the new test cannot see them"
   - id: IN-34
     severity: info
@@ -219,16 +219,16 @@ findings:
     severity: info
     disposition: fixed
     title: "`packed-install.test.ts` gives ten sequential npx steps a 170-second test timeout"
-open: 6
+open: 5
 total: 54
-recorded: 2026-12-01T17:58:26.592Z
+recorded: 2026-12-01T18:52:08.382Z
 ---
 
 # Phase 46: Code Review Disposition
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
-| WR-16 | warning | open | - |
+| WR-16 | warning | fixed | 46-REVIEW-FIX.md |
 | IN-34 | info | open | - |
 | IN-35 | info | open | - |
 | IN-36 | info | open | - |
