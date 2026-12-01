@@ -161,6 +161,9 @@ deployment", "Creating rulesets for a repository" and "Available rules for rules
    done
    ```
 
+   If the check prints nothing, no `ci` push run is listed for that commit yet (for example, it is
+   not pushed), and the gate would wait: push it, or wait for the run to be listed.
+
    Each run must end with `completed/success` for its ubuntu job. What each line means:
 
    - The ubuntu job shows `completed/success`: that run is ready, whatever its own conclusion.
