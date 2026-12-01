@@ -2549,12 +2549,18 @@ if (!ALLOW_SELF) {
 // explicit rule install.ts applies. After the self-checkout guard and before the run banner, the marker read and every
 // removal, so a refused run prints nothing on stdout and changes nothing. TARGET and homedir() are compared by real path
 // (realPathThroughExisting), falling back to their spelling when a real path cannot be read. DRY_RUN does not exempt
-// it. ---
+// it. When the walk-up from the current folder chose the home directory (TARGET_FROM_WALK_UP), the sentence says so with
+// install.ts's wording, so the user learns where the target came from (review IN-10); a target the user named keeps the
+// plain sentence. ---
 {
   const home = homedir();
   const realOrSpelling = (p: string): string => realPathThroughExisting(p) ?? canonicalPathSpelling(resolve(p));
   if (realOrSpelling(TARGET) === realOrSpelling(home)) {
-    process.stderr.write(`refusing: the target is your home directory (${home}); uninstall acts on a repository, not the home folder. Pass --target <repo>.\n`);
+    process.stderr.write(
+      TARGET_FROM_WALK_UP
+        ? `refusing: the git top level found from ${process.cwd()} is your home directory (${home}); uninstall acts on a repository, not the home folder. Pass --target <repo>.\n`
+        : `refusing: the target is your home directory (${home}); uninstall acts on a repository, not the home folder. Pass --target <repo>.\n`,
+    );
     process.exit(1);
   }
 }
