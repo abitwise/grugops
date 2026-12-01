@@ -707,11 +707,16 @@ describe("CONTRIBUTING.md step 2 prints each run's own state beside its ubuntu j
   });
 });
 
-describe("CONTRIBUTING.md step 2 says what an empty output of the check means (plan 46-22)", () => {
-  it("no output means no ci push run is listed for that commit yet, and the gate would wait", () => {
+describe("CONTRIBUTING.md step 2 says what an empty output of the check means (plan 46-22; plan 46-23, review WR-14)", () => {
+  it("no output: a commit not on main is not tagged, one on main waits for its run (review WR-14)", () => {
     const flat = flatOf(CONTRIBUTING);
+    // release.yml: ci-passed needs gates, and gates fails a tag on a commit not on main (review WR-14).
     expect(flat).toContain("if the check prints nothing, no ci push run is listed for that commit yet");
-    expect(flat).toContain("and the gate would wait: push it, or wait for the run to be listed");
+    expect(flat).toContain("if the commit is not on main yet, do not tag");
+    expect(flat).toContain("the release run's gates job would fail its on-main check and the version would be spent");
+    expect(flat).toContain("push main first");
+    expect(flat).toContain("if it is on main, wait until its run is listed and run the check again");
+    expect(flat).not.toContain("and the gate would wait: push it");
   });
 });
 
