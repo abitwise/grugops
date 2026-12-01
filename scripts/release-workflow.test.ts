@@ -331,6 +331,11 @@ describe("no npm token is named and ci.yml calls the reusable workflow", () => {
     expect(jobBlock(CI, "packed-install")).toContain("    uses: ./.github/workflows/packed-install.yml");
     expect(CI.split("\n").filter((line) => line.trim() === "uses: ./.github/workflows/packed-install.yml")).toHaveLength(1);
   });
+
+  it("ci.yml grants every job read-only repository contents (review IN-06)", () => {
+    expect(topLevelBlock(CI, "permissions")).toEqual(["  contents: read"]);
+    expect(CI.split("\n").filter((line) => /^\s+permissions:/.test(line)), "no job widens the top-level grant").toEqual([]);
+  });
 });
 
 describe(".github/workflows/release.yml: the trigger and the gates job (plan 46-07)", () => {
@@ -343,9 +348,9 @@ describe(".github/workflows/release.yml: the trigger and the gates job (plan 46-
     ]);
   });
 
-  it("has top-level permissions of contents: read and one release at a time", () => {
+  it("has top-level permissions of contents: read and one run per tag (review IN-03)", () => {
     expect(topLevelBlock(RELEASE, "permissions")).toEqual(["  contents: read"]);
-    expect(topLevelBlock(RELEASE, "concurrency")).toEqual(["  group: release", "  cancel-in-progress: false"]);
+    expect(topLevelBlock(RELEASE, "concurrency")).toEqual(["  group: release-${{ github.ref_name }}", "  cancel-in-progress: false"]);
   });
 
   it("the gates job checks version agreement and the on-main ancestry first, then build freshness", () => {
@@ -368,10 +373,11 @@ describe(".github/workflows/release.yml: the trigger and the gates job (plan 46-
     expect(trimmed.findIndex((line) => line.startsWith("run: npm ci")), "npm ci runs before the checks").toBeLessThan(agreement);
   });
 
-  it("names github.ref_name only on TAG env lines, and no run script interpolates a workflow expression", () => {
+  it("names github.ref_name only on TAG env lines and the per-tag concurrency group, and no run script interpolates a workflow expression", () => {
     const refLines = RELEASE.split("\n").filter((line) => line.includes("github.ref_name"));
     expect(refLines.length, "the tag reaches the workflow somewhere").toBeGreaterThan(0);
-    expect(refLines.filter((line) => line.trim() !== "TAG: ${{ github.ref_name }}")).toEqual([]);
+    // A concurrency group is a key, not a script, so naming the tag there opens no injection path (review IN-03).
+    expect(refLines.filter((line) => line.trim() !== "TAG: ${{ github.ref_name }}")).toEqual(["  group: release-${{ github.ref_name }}"]);
     const scripts = runScriptLines(RELEASE);
     expect(scripts.length, "the workflow has run scripts to check").toBeGreaterThan(1);
     expect(scripts.filter((line) => line.includes("${{"))).toEqual([]);
@@ -433,11 +439,12 @@ describe(".github/workflows/release.yml: the packed-install gate and the staged 
 
   it("stages the downloaded grugops-tarball artifact the packed-install jobs tested, by path", () => {
     const publish = jobBlock(RELEASE, "publish");
-    expect(publish).toContain("        uses: actions/download-artifact@v4");
+    const downloads = publish.filter((line) => line.startsWith("        uses: actions/download-artifact@"));
+    expect(downloads, "the publish job downloads one artifact").toHaveLength(1);
     expect(publish).toContain("          name: grugops-tarball");
     expect(publish).toContain("          path: tarball");
     const script = publish.map((line) => line.trim());
-    const download = script.indexOf("uses: actions/download-artifact@v4");
+    const download = script.indexOf(downloads[0].trim());
     const glob = script.indexOf("files=(tarball/grugops-*.tgz)");
     const one = script.indexOf('if [ "${#files[@]}" -ne 1 ]; then');
     const version = script.indexOf('if [ "${files[0]}" != "tarball/grugops-${TAG#v}.tgz" ]; then');
@@ -455,9 +462,42 @@ describe(".github/workflows/release.yml: the packed-install gate and the staged 
     expect(RELEASE.split("\n").filter((line) => /^\s*cache(-dependency-path)?:/.test(line))).toEqual([]);
   });
 
-  it("uses only first-party actions/* steps on the v4 major, plus the local reusable workflow", () => {
-    const uses = RELEASE.split("\n").filter((line) => /^\s*(- )?uses:/.test(line)).map((line) => line.trim());
+  it("outside the publish job, steps use only first-party actions/* on the v4 major, plus the local reusable workflow", () => {
+    const uses = jobNames(RELEASE)
+      .filter((name) => name !== "publish")
+      .flatMap((name) => jobBlock(RELEASE, name))
+      .filter((line) => /^\s*(- )?uses:/.test(line))
+      .map((line) => line.trim());
+    expect(uses.length, "the other jobs run actions").toBeGreaterThan(1);
     expect(uses.filter((line) => !/^(- )?uses: actions\/[a-z-]+@v4$/.test(line))).toEqual(["uses: ./.github/workflows/packed-install.yml"]);
+  });
+
+  it("every checkout in release.yml sets persist-credentials: false, and the publish job has none (review IN-04)", () => {
+    const checkouts: { job: string; step: string[] }[] = [];
+    for (const name of jobNames(RELEASE)) {
+      const job = jobBlock(RELEASE, name);
+      job.forEach((line, i) => {
+        if (!/^(- )?uses: actions\/checkout@/.test(line.trim())) return;
+        let end = i + 1;
+        while (end < job.length && !/^ {6}- /.test(job[end])) end += 1;
+        checkouts.push({ job: name, step: job.slice(i, end) });
+      });
+    }
+    expect(checkouts.map((c) => c.job)).toEqual(["gates", "ci-passed"]);
+    for (const { job, step } of checkouts) {
+      expect(step, `the ${job} checkout keeps no token in .git/config`).toContain("          persist-credentials: false");
+    }
+    expect(jobBlock(RELEASE, "publish").filter((line) => line.includes("actions/checkout")), "the publish job checks nothing out").toEqual([]);
+  });
+
+  it("the publish job pins each action to a full commit SHA with its v4 release in a comment (review IN-05)", () => {
+    const uses = jobBlock(RELEASE, "publish")
+      .filter((line) => /^\s*(- )?uses:/.test(line))
+      .map((line) => line.trim());
+    expect(uses.map((line) => line.replace(/@.*$/, ""))).toEqual(["uses: actions/setup-node", "uses: actions/download-artifact"]);
+    for (const line of uses) {
+      expect(line, "a full commit SHA and the release it is").toMatch(/^uses: actions\/[a-z-]+@[0-9a-f]{40} # v4\.[0-9]+\.[0-9]+$/);
+    }
   });
 });
 
