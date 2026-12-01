@@ -110,8 +110,11 @@ jobs:
           # Full history, so the on-main check below can see whether the tagged commit is an
           # ancestor of main.
           fetch-depth: 0
-          # No token is left in .git/config for later steps, npm ci included. The on-main check's
-          # fetch needs none, because the repository is public (review IN-04).
+          # No token is left in .git/config for later steps, npm ci included (review IN-04). So the
+          # on-main check's `git fetch origin main` is anonymous, and it works only while the
+          # repository is public. In a private repository or a mirror that fetch fails, `gates`
+          # fails, and the tag's version is spent (D-07). Nothing checks that the repository is
+          # public; whether to drop the fetch or give it a token is an open decision (review IN-38).
           persist-credentials: false
 
       - name: Setup Node 22
