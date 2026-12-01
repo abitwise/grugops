@@ -5,7 +5,7 @@ titles: json
 findings:
   - id: WR-14
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "The empty-output sentence says \"the gate would wait\" for an unpushed commit, but tagging that commit fails `gates` and spends the version"
   - id: IN-29
     severity: info
@@ -183,7 +183,7 @@ findings:
     severity: info
     disposition: open
     title: "`packed-install.test.ts` gives ten sequential npx steps a 170-second test timeout"
-open: 13
+open: 12
 total: 45
 recorded: 2026-12-01T07:51:49.702Z
 ---
@@ -192,7 +192,7 @@ recorded: 2026-12-01T07:51:49.702Z
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
-| WR-14 | warning | open | - |
+| WR-14 | warning | fixed | plan 46-23 (298e7b32, d4e5ce44) |
 | IN-29 | info | fixed | plan 46-22 (e3602454) (not in the current review) |
 | IN-30 | info | fixed | plan 46-22 (d51ca9fa, e4d774ef) (not in the current review) |
 | IN-31 | info | fixed | plan 46-22 (24f51df4) (not in the current review) |
