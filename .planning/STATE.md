@@ -6,10 +6,10 @@ current_phase: 46
 current_phase_name: One-command install and install --migrate docs
 status: verifying
 stopped_at: Completed 46-26-PLAN.md
-last_updated: "2026-12-01T14:24:13.186Z"
+last_updated: "2026-12-01T20:54:42.395Z"
 last_activity: 2026-12-01
 last_activity_desc: Phase 46 execution started
-state_head: 259cefb9778bd508336e3efc7bf2c7efe67f68a7
+state_head: 8c222a02ec2002a81ae4265ddea6a36bdedd346c
 progress:
   total_phases: 6
   completed_phases: 2
@@ -2812,6 +2812,7 @@ Recent decisions affecting current work:
 | 261123-rte | Repoint docs/skills.md links to the archived 42-EVALUATION.md path | 2026-11-23 | e1732cdf | [261123-rte-repoint-docs-skills-md-links-to-the-arch](./quick/261123-rte-repoint-docs-skills-md-links-to-the-arch/) |
 | 261123-te4 | Bump the artifact version to 3.0.0 for the v3.0 release (release tag v3.0.0) | 2026-11-23 | 3b7d09ab | [261123-te4-bump-the-artifact-version-to-3-0-0-for-t](./quick/261123-te4-bump-the-artifact-version-to-3-0-0-for-t/) |
 | 3 | Update CLAUDE.md artifact-version note to 3.0.0 (tag v3.0.0) | 2026-11-23 | 9a1f641f | — |
+| 4 | Bump every version text to 3.1.0-rc.2 for the next release candidate (commit 8c222a02) | 2026-12-01 | 8c222a02 | — |
 
 ## Deferred Items
 
