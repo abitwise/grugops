@@ -3,7 +3,7 @@ status: partial
 phase: 46-one-command-install-and-install-migrate-docs
 source: [46-VERIFICATION.md]
 started: 2026-11-29T22:29:10Z
-updated: 2026-12-01T06:27:11.976Z
+updated: 2026-12-01T12:00:07.606Z
 ---
 
 ## Current Test
@@ -124,12 +124,29 @@ reported: "15: as suggested"
 severity: minor
 source: 46-VERIFICATION.md re-verification 2026-11-30T21:58Z human_verification item 4
 note: "Incremental review 2026-11-30T21:50Z. IN-29: second copy of flatOf in release-workflow.test.ts. IN-30: the 'fails every run today' claim IN-28 removed from CONTRIBUTING.md still stands in release-ci-gate.ts header (~36-40) and release.yml (~129). IN-31: the step-2 meanings test pins two of the four bullets (not bullet 1 or bullet 3). Agent's suggestion the maintainer accepted: fix all three in one gap-closure plan before the next release tag (IN-29 one module-scope flatOf; IN-30 the lasting reason in the gate header and release.yml; IN-31 assert bullets 1 and 3), plus the optional step-2 sentence on what an empty output means (test 14 note). Nothing skipped, so no named acceptance is needed. Recorded as an issue so the fixes get a plan, as tests 4, 6, 9, 11 and 13 were."
+retest: "2026-12-01: G-46-15 resolved by 46-22 and 46-23 (both SUMMARYs present; commit claims 7/7 and 3/3 measured); 46-REVIEW-DISPOSITION.md marks IN-29, IN-30, IN-31 and WR-14 fixed; agent re-ran release-workflow and release-ci-gate tests 10:30, 223 passed; freshness: 103 .js files fresh."
+
+### 16. Run the CONTRIBUTING.md step-2 check before tagging and read step 2 as rewritten by plans 46-22 and 46-23; decide whether WR-15 needs a fix before the first real release
+expected: One line per ci push run showing status/conclusion and the ubuntu job's state; the empty-output paragraph tells a commit not on GitHub's main from one on it, and the maintainer can tell which case they are in without guessing what 'main' means
+result: issue
+reported: "16: issue"
+severity: major
+source: 46-VERIFICATION.md re-verification 2026-12-01T10:10Z human_verification item 3
+note: "Agent ran the command read-only 2026-12-01 10:30. rc.1 a9de9a47: 'run 46276278011 (v3.1.0-rc.1) completed/failure: test (ubuntu-latest) completed/success' and 'run 46271687399 (main) completed/failure: test (ubuntu-latest) completed/success'. origin/main c17177ca: 'run 46609430620 (main) completed/failure: test (ubuntu-latest) completed/success'. Local HEAD ef06b442 on the local branch main, 10 commits ahead of origin/main: no output, and git merge-base --is-ancestor HEAD origin/main exits 1. That is the WR-15 case: a reader on the local main takes 'If it is on main, wait', no run ever appears, and a tag would fail gates and spend the version. Agent read CONTRIBUTING.md 133-180: the four meanings match the lines printed."
+
+### 17. Triage the open review findings in 46-REVIEW-DISPOSITION.md (15 open: WR-15, IN-32, IN-33 and IN-01 to IN-12)
+expected: Each marked fixed, deferred or skipped by a human
+result: issue
+reported: "17: as suggested, Olger"
+severity: minor
+source: 46-VERIFICATION.md re-verification 2026-12-01T10:10Z human_verification item 4
+note: "Agent re-checked IN-01 to IN-12 against the tree 2026-12-01. IN-01 no longer holds: dist-tag latest is 3.1.0-rc.1, which has bin grugops. IN-04 holds in part: ci-passed's checkout sets persist-credentials: false; gates and publish do not. The other ten still hold as written. Agent's suggestion the maintainer accepted with his typed name ('17: as suggested, Olger', 2026-12-01): skip IN-01 (no longer holds), defer IN-02 (matters only for a patch to an older release line; none planned); fix WR-15, IN-32, IN-33, IN-03 to IN-12 in one gap-closure plan before the next release tag (IN-08 as an accepted-exception note in install/README.md). IN-01 skipped and IN-02 deferred, accepted by Olger, recorded in 46-REVIEW-DISPOSITION.md. Recorded as an issue so the fixes get a plan, as tests 4, 6, 9, 11, 13 and 15 were."
 
 ## Summary
 
-total: 15
+total: 17
 passed: 5
-issues: 7
+issues: 9
 pending: 0
 skipped: 1
 blocked: 2
@@ -320,7 +337,7 @@ blocked: 2
 
 - gap_id: G-46-15
   truth: "Review findings IN-29, IN-30 and IN-31 are fixed: release-workflow.test.ts has one module-scope flatOf; the gate header and release.yml give the lasting reason the gate ignores the windows leg, not a claim that holds only today; the step-2 meanings test asserts all four bullets; CONTRIBUTING.md step 2 says what an empty output of the check means"
-  status: failed
+  status: resolved
   reason: "User reported: 15: as suggested (fix IN-29, IN-30, IN-31; add the step-2 empty-output sentence)"
   severity: minor
   test: 15
@@ -343,3 +360,66 @@ blocked: 2
     - "Empty output: one CONTRIBUTING.md step-2 sentence: no output means no ci push run is listed for that commit yet (push it, or wait for the run to be listed) and the gate would wait; a release-workflow.test.ts assertion for it"
     - "46-REVIEW-DISPOSITION.md marks IN-29, IN-30, IN-31 fixed with the plan and commits; release-ci-gate.js rebuilt and fresh; release-ci-gate and release-workflow tests pass"
   debug_session: "none: diagnosis taken from 46-REVIEW.md (2026-11-30T21:50Z) and re-checked against the code 2026-12-01 (release-workflow.test.ts 39, 643, 673, 689-694, 704; release-ci-gate.ts 36-38; release.yml 129)"
+  resolved_by: 46-23-PLAN.md
+  resolved_at: 2026-12-01
+  resolution_note: "Closed by plans 46-22 (IN-29, IN-30, IN-31, empty-output sentence; 7 commits claimed and 7 measured in 95dd537c..bc6cb47a) and 46-23 (WR-14, the corrected empty-output paragraph; 3 commits claimed and 3 measured in 4bdfb317..7ce5f9c7); both carry gap_ids [G-46-15] and have SUMMARYs. Re-verification 2026-12-01T10:10Z lists G-46-15 under gaps_closed; the incremental review 09:55Z found WR-14 fixed and raised WR-15, IN-32 and IN-33 (UAT tests 16 and 17)."
+
+- gap_id: G-46-16
+  truth: "CONTRIBUTING.md step 2's empty-output paragraph names GitHub's main (origin/main), gives the same on-main check the release run's gates job makes, and a maintainer on an unpushed local main cannot read it as the 'wait' case"
+  status: failed
+  reason: "User reported: 16: issue"
+  severity: major
+  test: 16
+  root_cause: "Diagnosed by the incremental phase code review (46-REVIEW.md, 2026-12-01T09:55Z, WR-15) and reproduced by the agent 2026-12-01 10:30: local HEAD ef06b442 on the local branch main, 10 commits ahead of origin/main, prints nothing and git merge-base --is-ancestor HEAD origin/main exits 1, while the paragraph's 'If it is on main, wait' reads as true for the local branch"
+  artifacts:
+    - path: "CONTRIBUTING.md"
+      issue: "WR-15: the empty-output paragraph (~164-167) says 'not on main' / 'on main' without naming GitHub's main and gives no command to tell the two apart; release.yml gates tests ancestry against origin/main after git fetch origin main (~114-120)"
+    - path: "scripts/release-workflow.test.ts"
+      issue: "WR-15: the WR-14 test (~711-719) pins the current wording and no merge-base command"
+  missing:
+    - "See G-46-17 (one plan closes both)"
+  debug_session: "none: diagnosis taken from 46-REVIEW.md (2026-12-01T09:55Z) and the agent's run of the step-2 check (test 16 note)"
+
+- gap_id: G-46-17
+  truth: "Review findings WR-15, IN-32, IN-33 and IN-03 to IN-12 are fixed (IN-01 skipped and IN-02 deferred, accepted by Olger): step 2 states once, before the run check, that only a commit on GitHub's main may be tagged, with the gates job's own merge-base check, and says what to do when no run appears; release concurrency is per tag; workflow checkouts keep no credentials and publish has none it does not need; actions in the id-token job are pinned to commit SHAs; ci.yml declares read-only permissions; the version and docs guards catch npx options and non-exact pins; npx failure-message paths are a recorded exception; uninstall names the npx source and the walk-up home refusal as install does; one SemVer shape and one canonical-version statement; the packed-install test timeout covers its step budget"
+  status: failed
+  reason: "User reported: 17: as suggested, Olger (fix WR-15, IN-32, IN-33, IN-03 to IN-12; skip IN-01; defer IN-02)"
+  severity: minor
+  test: 17
+  root_cause: "Diagnosed by the phase code reviews (46-REVIEW.md 2026-12-01T09:55Z for WR-15, IN-32, IN-33; commit 967ed8f2's 46-REVIEW.md 2026-11-29 for IN-01 to IN-12); re-checked against the tree 2026-12-01"
+  artifacts:
+    - path: "CONTRIBUTING.md"
+      issue: "WR-15 (see G-46-16); IN-32: the on-main condition is stated only inside the empty-output paragraph (~164-167), though a commit pushed only on a feature branch prints green lines (bullet 1 ~171 calls it ready); IN-33: 'wait until its run is listed' (~166-167) has no stop point or next step"
+    - path: ".github/workflows/release.yml"
+      issue: "IN-03: concurrency group 'release' (89-91) lets a third pushed tag cancel the pending middle run; IN-04: checkouts at 99 (gates) and 207 (publish) keep persist-credentials default true; publish may not need its checkout; IN-05: actions/checkout, setup-node, download-artifact pinned @v4 in the publish job that holds id-token: write (207, 210, 222)"
+    - path: ".github/workflows/ci.yml"
+      issue: "IN-06: no permissions: block"
+    - path: "scripts/version-agreement.ts"
+      issue: "IN-07: NPX_RE (55) requires 'npx grugops@' with nothing between, so 'npx -y grugops@3.0.0' is not compared; IN-11: canonical version is package.json here"
+    - path: "scripts/install-docs.test.ts"
+      issue: "IN-07: refuses @latest (58) but not @next or a range (grugops@3, grugops@^3)"
+    - path: "install/install.ts"
+      issue: "IN-08: kit-source error messages name join(GRUGOPS_SRC, ...), the npm cache folder under npx (review lines 1079, 4852, 5189, 9174-9254 at the time)"
+    - path: "install/README.md"
+      issue: "IN-08: ~120 and ~178 say no npm cache path is printed; IN-11: line 8 says agent-factory/VERSION is canonical"
+    - path: "install/uninstall.ts"
+      issue: "IN-09: reportUnrecordedFile names `${SOURCE_NAME}/${srcRel}` (2948), a pseudo-path like npm:grugops@3.1.0-rc.1/tools/grugops/claim.js; IN-10: home refusal (2557) says 'the target is your home directory' even when the walk-up chose it; install.ts has TARGET_FROM_WALK_UP (604-607)"
+    - path: "install/grugops.ts"
+      issue: "IN-11: SEMVER (33) duplicates NPX_VERSION_SHAPE in install/npx-marker.ts (19)"
+    - path: "install/packed-install.test.ts"
+      issue: "IN-12: ten sequential npx steps with per-step limits under a 170_000 ms test timeout (59)"
+  missing:
+    - "WR-15 + IN-32: before the run check, step 2 says 'Tag only a commit on GitHub's main; the gates job fails any other, and the version is spent' and gives `git fetch origin main && git merge-base --is-ancestor \"$sha\" origin/main && echo \"on main\" || echo \"not on main\"`; the empty-output paragraph keeps only the wait case; release-workflow.test.ts pins the command and the sentence, and the WR-14 test is updated to match"
+    - "IN-33: one sentence: if no run is listed a few minutes after the push, open the Actions tab for that push and find out why before tagging; a release run on a commit with no ci run cannot pass ci-passed; a test pins it"
+    - "IN-03: concurrency group release-${{ github.ref_name }} (or documented one-at-a-time), with a release-workflow.test.ts assertion"
+    - "IN-04: drop the publish checkout if publish uses nothing from it, else persist-credentials: false; persist-credentials: false on the gates checkout; test asserts every checkout sets it"
+    - "IN-05: pin checkout, setup-node and download-artifact in the publish job to full commit SHAs with a version comment (SHAs read from the GitHub API, never invented; UNKNOWN - verify if unreadable)"
+    - "IN-06: permissions: { contents: read } at the top of ci.yml; confirm the called packed-install.yml still gets what it needs"
+    - "IN-07: NPX_RE accepts npx options (npx(?:\\.cmd)?(?:\\s+-\\S+)*\\s+grugops@...); the docs guard requires an exact version or the <version> placeholder after grugops@; planted-input tests for -y, --yes, @next, @3, @^3"
+    - "IN-08: install/README.md (and INST-05 wording where it is stated) records that failure-message diagnostic paths may name the npm cache folder, as an accepted exception; no code change"
+    - "IN-09: under npx, uninstall writes `${srcRel} in npm:grugops@<v>`"
+    - "IN-10: uninstall tracks whether the target came from the walk-up and uses install's walk-up sentence"
+    - "IN-11: export the SemVer shape from npx-marker.ts and import it in grugops.ts after the Node floor check; install/README.md names package.json as canonical (or says all version texts are equal), matching version-agreement.ts"
+    - "IN-12: raise the packed-install test timeout to cover the step budget (e.g. 600_000)"
+    - "46-REVIEW-DISPOSITION.md marks WR-15, IN-32, IN-33, IN-03 to IN-12 fixed with the plan and commits; compiled .js rebuilt and fresh; release-workflow, release-ci-gate, install-docs, version-agreement, uninstall and installer tests pass"
+  debug_session: "none: diagnosis taken from 46-REVIEW.md (2026-12-01T09:55Z), the original review at commit 967ed8f2 for IN-01 to IN-12, and re-checked against the tree 2026-12-01 (release.yml 89-91, 99, 162, 207-222; uninstall.ts 2557, 2948; grugops.ts 33; npx-marker.ts 19; version-agreement.ts 55; install-docs.test.ts 58; packed-install.test.ts 59; install/README.md 8)"
