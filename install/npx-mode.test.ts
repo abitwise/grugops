@@ -44,8 +44,12 @@ const scriptLines = (out: string): string[] => out.split("\n").filter((l) => l.i
 const markerKeys = (target: string): string[] => Object.keys(JSON.parse(readFileSync(join(target, ".grugops", "install.json"), "utf8")) as object);
 const markerOf = (target: string): Record<string, unknown> => JSON.parse(readFileSync(join(target, ".grugops", "install.json"), "utf8")) as Record<string, unknown>;
 
-/** The SemVer shape's source text, the one regex the launcher, the marker check and the version check share. */
-const SHAPE = String.raw`\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?`;
+/**
+ * The SemVer shape's source text, the one regex the launcher, the marker check, the version check and the packed-install
+ * check share. It matches the capturing `(` and the non-capturing `(?:` spelling of the pre-release group, so a copy
+ * cannot hide behind the other spelling (review IN-36).
+ */
+const SHAPE = /\\d\+\\\.\\d\+\\\.\\d\+\((?:\?:)?-\[0-9A-Za-z\.-\]\+\)\?/;
 
 describe("the one SemVer shape (review IN-11)", () => {
   it("npx-marker exports NPX_VERSION_SHAPE, which accepts a release or pre-release and refuses anything else", () => {
@@ -56,13 +60,23 @@ describe("the one SemVer shape (review IN-11)", () => {
     for (const bad of ["v3.1.0", "3.1", "3.1.0+build", " 3.1.0", "3.1.0\n"]) expect(re.test(bad), JSON.stringify(bad)).toBe(false);
   });
 
-  it("the shape's text is written in exactly one tracked non-test .ts file, install/npx-marker.ts", () => {
+  it("the shape matches both group spellings and no other version pattern (review IN-36)", () => {
+    expect(SHAPE.test(String.raw`/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/`), "capturing group").toBe(true);
+    expect(SHAPE.test(String.raw`/^grugops-(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)\.tgz$/`), "non-capturing group").toBe(true);
+    expect(SHAPE.test(String.raw`/^v(\d+\.\d+\.\d+(?:-rc\.\d+)?)$/`), "the release tag shape is a different one").toBe(false);
+  });
+
+  it("the shape's text is written in exactly one tracked non-test .ts file, install/npx-marker.ts, apart from one unrelated pin", () => {
     const tracked = execFileSync("git", ["ls-files", "*.ts"], { cwd: REPO_ROOT, encoding: "utf8" })
       .split("\n")
-      .filter((f) => f !== "" && !/\.(?:test|test-support|testkit|d)\.ts$/.test(f));
+      .filter((f) => f !== "" && !/\.(?:test|test-support|d)\.ts$/.test(f));
     expect(tracked.length, "PREMISE: git ls-files lists tracked .ts files").toBeGreaterThan(0);
-    const holders = tracked.filter((f) => readFileSync(join(REPO_ROOT, f), "utf8").includes(SHAPE));
-    expect(holders).toEqual(["install/npx-marker.ts"]);
+    expect(tracked.some((f) => f.endsWith(".testkit.ts")), "PREMISE: .testkit.ts files are scanned too").toBe(true);
+    const holders = tracked.filter((f) => SHAPE.test(readFileSync(join(REPO_ROOT, f), "utf8")));
+    // scripts/check-foundation-guards.ts holds PIN_CONCRETE_VERSION_RE, the shape of the @playwright/mcp pin, not a
+    // grugops version. It reads the same today, but it is a separate rule with its own reasons, so it does not import
+    // NPX_VERSION_SHAPE.
+    expect(holders).toEqual(["install/npx-marker.ts", "scripts/check-foundation-guards.ts"]);
   });
 });
 

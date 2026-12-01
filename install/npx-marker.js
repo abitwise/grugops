@@ -16,10 +16,12 @@
 export const NPX_VERSION_ENV = "GRUGOPS_NPX_VERSION";
 /**
  * NPX_VERSION_SHAPE: the one version shape, SemVer MAJOR.MINOR.PATCH with an optional pre-release and no build part.
- * It is written here only. The launcher (install/grugops.ts) checks its package.json version with it before it sets
- * the marker, npxVersionProblem accepts the marker only in this shape, and the version agreement check
- * (scripts/version-agreement.ts) requires package.json `version` to have it, so the three cannot disagree on what a
- * version looks like.
+ * It is the one shape the grugops version checks share. The launcher (install/grugops.ts) checks its package.json
+ * version with it before it sets the marker, npxVersionProblem accepts the marker only in this shape, the version
+ * agreement check (scripts/version-agreement.ts) requires package.json `version` to have it, and the packed-install
+ * check (scripts/packed-install-check.ts) reads the version from the tarball name with it, so they cannot disagree on
+ * what a version looks like. scripts/check-foundation-guards.ts keeps its own pattern for the @playwright/mcp pin,
+ * which is a separate rule (review IN-36).
  */
 export const NPX_VERSION_SHAPE = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
 /**

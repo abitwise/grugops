@@ -54,6 +54,7 @@ import { createHash } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
+import { NPX_VERSION_SHAPE } from "../install/npx-marker.js";
 
 const USAGE = "usage: node scripts/packed-install-check.js --tarball <file-or-directory> [--checkout <dir>]";
 const AGENT_FLAGS = ["--claude", "--codex", "--antigravity", "--opencode", "--copilot", "--pi"];
@@ -187,9 +188,9 @@ function main(): number {
   try {
     // Preflight: the version comes from the tarball's file name (`grugops-<v>.tgz`, plan 46-05), and the tarball comes
     // from the named checkout.
-    const named = /^grugops-(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)\.tgz$/.exec(basename(tarball));
-    if (named === null) return fail("tarball", `${basename(tarball)} is not named grugops-<version>.tgz`);
-    const version = named[1];
+    const named = /^grugops-(.*)\.tgz$/.exec(basename(tarball));
+    const version = named?.[1] ?? "";
+    if (!NPX_VERSION_SHAPE.test(version)) return fail("tarball", `${basename(tarball)} is not named grugops-<version>.tgz`);
     const pkgText = readFileSync(join(opts.checkout, "package.json"), "utf8");
     const checkoutVersion = String((JSON.parse(pkgText) as { version?: unknown }).version ?? "");
     if (version !== checkoutVersion) {
