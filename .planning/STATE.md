@@ -4,17 +4,17 @@ milestone: v3.1
 milestone_name: Upstream design, consultation and one-command install
 current_phase: 46
 current_phase_name: One-command install and install --migrate docs
-status: executing
-stopped_at: Completed 46-22-PLAN.md
-last_updated: "2026-12-01T08:55:22.333Z"
+status: verifying
+stopped_at: Completed 46-23-PLAN.md
+last_updated: "2026-12-01T09:19:35.242Z"
 last_activity: 2026-12-01
 last_activity_desc: Phase 46 execution started
-state_head: 6cb44b53bb7aade77d8ae1d2a65b5b4b39946ec8
+state_head: b31f523b451a4faca64e6eae4cbd28847fe6391f
 progress:
   total_phases: 6
   completed_phases: 2
   total_plans: 53
-  completed_plans: 52
+  completed_plans: 53
   percent: 33
 ---
 
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-11-27 after Phase 45)
 
 Phase: 46 (One-command install and install --migrate docs) — READY TO EXECUTE
 Plan: 22 of 22
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-12-01 — Phase 46 execution started
 
 ## Gap-closure round 7 — PLANNED 2026-08-06, ready to execute
@@ -956,6 +956,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 46 P20 | 10 min | 3 tasks | 7 files |
 | Phase 46 P21 | 9 min | 3 tasks | 6 files |
 | Phase 46 P22 | 5min | 3 tasks | 6 files |
+| Phase 46 P23 | 4 min | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -2710,6 +2711,7 @@ Recent decisions affecting current work:
 - [Phase 46]: 46-21: the gate's ci.yml hint goes only on a jobless run that listed other jobs (IN-26); ubuntuTestJobName refuses a test-job matrix exclude/include (IN-27)
 - [Phase 46]: 46-22: IN-29, IN-30, IN-31 and the step-2 empty-output sentence fixed in one gap-closure plan before the next release tag (UAT test 15: as suggested)
 - [Phase 46]: 46-22: the IN-30 test forbids 'every run today' and 'failure today' in the gate .ts, release.yml and CONTRIBUTING.md, and requires the lasting reason in the gate .ts and release.yml
+- [Phase 46]: 46-23: CONTRIBUTING.md step 2 empty-output paragraph uses review WR-14's wording word for word; a commit not on main is not tagged (gates would fail its on-main check, version spent), a commit on main waits for its run
 
 ### Pending Todos
 
@@ -3119,8 +3121,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-01T07:16:08.306Z
-Stopped at: Completed 46-22-PLAN.md
+Last session: 2026-12-01T09:19:34.938Z
+Stopped at: Completed 46-23-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
