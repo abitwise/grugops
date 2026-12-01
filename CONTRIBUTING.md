@@ -147,6 +147,19 @@ deployment", "Creating rulesets for a repository" and "Available rules for rules
    also ends a release whose tag-push `ci` run never appears. A GitHub rate limit is waited out as
    GitHub asks. The release can start without waiting for the `main` push run to finish.
    Do not cancel a `ci` run on the tagged commit; a cancelled run fails the gate.
+
+   Tag only a commit on GitHub's `main`; the `gates` job fails any other, and the version is
+   spent (review WR-15, IN-32). Before you tag, run the on-main check the `gates` job makes. It
+   reads GitHub's `main` (`origin/main`), so a commit on your local `main` that is not pushed
+   prints `not on main`:
+
+   ```sh
+   sha=$(git rev-parse HEAD)
+   git fetch origin main && git merge-base --is-ancestor "$sha" origin/main && echo "on main" || echo "not on main"
+   ```
+
+   If it prints `not on main`, do not tag: push `main` first and run it again.
+
    Every `ci` push run on the commit counts, branch runs included: a run of a feature branch that
    was later fast-forwarded to `main` counts too (review IN-21). A run's own conclusion
    includes the `test (windows-latest)` leg, which the gate ignores, so it does not show whether
@@ -161,10 +174,11 @@ deployment", "Creating rulesets for a repository" and "Available rules for rules
    done
    ```
 
-   If the check prints nothing, no `ci` push run is listed for that commit yet. If the commit
-   is not on `main` yet, do not tag: the release run's `gates` job would fail its on-main check
-   and the version would be spent. Push `main` first. If it is on `main`, wait until its run is
-   listed and run the check again.
+   If the check prints nothing, no `ci` push run is listed for that commit yet. If the on-main
+   check above printed `on main`, wait until its run is listed and run the check again. If no run
+   is listed a few minutes after the push, open the Actions tab for that push and find out why
+   before you tag; a release run on a commit with no `ci` run cannot pass `ci-passed`
+   (review IN-33).
 
    Each run must end with `completed/success` for its ubuntu job. What each line means:
 
