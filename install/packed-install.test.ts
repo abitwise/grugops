@@ -19,8 +19,13 @@ import { spawnSync } from "node:child_process";
 import { REPO_ROOT } from "./installer-paths.test-support.js";
 
 const WIN = process.platform === "win32";
-/** The round-trip test's timeout. */
-const PACKED_TEST_TIMEOUT_MS = 170_000;
+/**
+ * The round-trip test's timeout (review IN-12): ten child runs of STEP_TIMEOUT_MS (150_000) in
+ * scripts/packed-install-check.ts, plus one minute. spawnSync blocks the worker, so vitest can report a timeout only
+ * after the child returns; this is a ceiling for a slow but passing run, not a wait. The guard below derives the
+ * budget from the check script, so a new step or a new limit fails there instead of making this test flaky.
+ */
+const PACKED_TEST_TIMEOUT_MS = 1_560_000;
 if (WIN) {
   process.stdout.write("SKIP install/packed-install.test.ts: the windows-latest packed-install job runs this check (plan 46-06)\n");
 }
