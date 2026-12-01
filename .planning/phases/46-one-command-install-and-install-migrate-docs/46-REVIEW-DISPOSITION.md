@@ -5,15 +5,15 @@ titles: json
 findings:
   - id: IN-34
     severity: info
-    disposition: open
+    disposition: fixed
     title: "SHA pinning stops at the publish job, but the staged bytes are built and uploaded by tag-pinned actions, and a test now forbids pinning them"
   - id: IN-35
     severity: info
-    disposition: open
+    disposition: fixed
     title: "The new IN-33 sentence says a commit with no `ci` run cannot pass `ci-passed`, but the tag push creates the run the gate requires"
   - id: IN-36
     severity: info
-    disposition: open
+    disposition: fixed
     title: "\"It is written here only\" is not true, and the guard test that backs it catches only one spelling"
   - id: IN-37
     severity: info
@@ -21,11 +21,11 @@ findings:
     title: "The inexact-pin rule flags exact pins next to markup, and passes a sentence-ending pin that the version check fails"
   - id: IN-38
     severity: info
-    disposition: open
+    disposition: fixed
     title: "With `persist-credentials: false`, the gates job's `git fetch origin main` needs the repository to be public, and a failure there spends the version"
   - id: IN-39
     severity: info
-    disposition: open
+    disposition: fixed
     title: "The new credentials test misses a job whose name line carries a comment, and a `persist-credentials` line outside `with:`"
   - id: WR-16
     severity: warning
@@ -223,21 +223,21 @@ findings:
     severity: info
     disposition: fixed
     title: "`packed-install.test.ts` gives ten sequential npx steps a 170-second test timeout"
-open: 5
+open: 0
 total: 55
-recorded: 2026-12-01T19:14:51.458Z
+recorded: 2026-12-01T19:15:00.670Z
 ---
 
 # Phase 46: Code Review Disposition
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
-| IN-34 | info | open | - |
-| IN-35 | info | open | - |
-| IN-36 | info | open | - |
+| IN-34 | info | fixed | 46-REVIEW-FIX.md |
+| IN-35 | info | fixed | 46-REVIEW-FIX.md |
+| IN-36 | info | fixed | 46-REVIEW-FIX.md |
 | IN-37 | info | fixed | 46-REVIEW-FIX.md |
-| IN-38 | info | open | - |
-| IN-39 | info | open | - |
+| IN-38 | info | fixed | 46-REVIEW-FIX.md |
+| IN-39 | info | fixed | 46-REVIEW-FIX.md |
 | WR-16 | warning | fixed | 46-REVIEW-FIX.md (not in the current review) |
 | WR-15 | warning | fixed | plan 46-24 (898d037b, 4012ec31) (not in the current review) |
 | IN-32 | info | fixed | plan 46-24 (898d037b, 4012ec31) (not in the current review) |
