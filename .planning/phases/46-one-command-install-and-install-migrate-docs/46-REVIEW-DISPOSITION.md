@@ -3,6 +3,18 @@ phase: 46
 review: 46-REVIEW.md
 titles: json
 findings:
+  - id: WR-15
+    severity: warning
+    disposition: open
+    title: "\"If it is on `main`\" does not say which `main`, and a commit on the local `main` that is not pushed falls into the \"wait\" case, which leads back to the WR-14 failure"
+  - id: IN-32
+    severity: info
+    disposition: open
+    title: "The on-main condition is stated only for an empty output, but a commit pushed only on a feature branch prints green lines"
+  - id: IN-33
+    severity: info
+    disposition: open
+    title: "\"Wait until its run is listed\" gives no point at which to stop waiting"
   - id: WR-14
     severity: warning
     disposition: fixed
@@ -183,16 +195,19 @@ findings:
     severity: info
     disposition: open
     title: "`packed-install.test.ts` gives ten sequential npx steps a 170-second test timeout"
-open: 12
-total: 45
-recorded: 2026-12-01T07:51:49.702Z
+open: 15
+total: 48
+recorded: 2026-12-01T09:53:59.539Z
 ---
 
 # Phase 46: Code Review Disposition
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
-| WR-14 | warning | fixed | plan 46-23 (298e7b32, d4e5ce44) |
+| WR-15 | warning | open | - |
+| IN-32 | info | open | - |
+| IN-33 | info | open | - |
+| WR-14 | warning | fixed | plan 46-23 (298e7b32, d4e5ce44) (not in the current review) |
 | IN-29 | info | fixed | plan 46-22 (e3602454) (not in the current review) |
 | IN-30 | info | fixed | plan 46-22 (d51ca9fa, e4d774ef) (not in the current review) |
 | IN-31 | info | fixed | plan 46-22 (24f51df4) (not in the current review) |
