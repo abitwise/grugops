@@ -5,16 +5,16 @@ milestone_name: Upstream design, consultation and one-command install
 current_phase: 46
 current_phase_name: One-command install and install --migrate docs
 status: verifying
-stopped_at: Completed 46-21-PLAN.md
-last_updated: "2026-11-30T21:13:03.342Z"
-last_activity: 2026-11-30
+stopped_at: Completed 46-22-PLAN.md
+last_updated: "2026-12-01T07:16:08.857Z"
+last_activity: 2026-12-01
 last_activity_desc: Phase 46 execution started
-state_head: 32f2fc52f11eb60ce96d84efff9d6614f67a05f2
+state_head: 3180b99a0643c1b6957b8013df69672dc22bf2e3
 progress:
   total_phases: 6
   completed_phases: 2
-  total_plans: 51
-  completed_plans: 51
+  total_plans: 52
+  completed_plans: 52
   percent: 33
 ---
 
@@ -30,9 +30,9 @@ See: .planning/PROJECT.md (updated 2026-11-27 after Phase 45)
 ## Current Position
 
 Phase: 46 (One-command install and install --migrate docs) — EXECUTING
-Plan: 20 of 20
+Plan: 22 of 22
 Status: Phase complete — ready for verification
-Last activity: 2026-11-30 — Phase 46 execution started
+Last activity: 2026-12-01 — Phase 46 execution started
 
 ## Gap-closure round 7 — PLANNED 2026-08-06, ready to execute
 
@@ -955,6 +955,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 46 P19 | 10 min | 3 tasks | 7 files |
 | Phase 46 P20 | 10 min | 3 tasks | 7 files |
 | Phase 46 P21 | 9 min | 3 tasks | 6 files |
+| Phase 46 P22 | 5min | 3 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -2707,6 +2708,8 @@ Recent decisions affecting current work:
 - [Phase 46]: 46-20: IN-22 keeps the start-up rule as a safe default (UAT test 11) and corrects only the header reason
 - [Phase 46]: 46-21: WR-13 supersedes 46-20's CONTRIBUTING.md must-have literal (old --json field list and every-run-must-show truth); step-2 meanings key on the ubuntu job first and send only a completed run to a re-run
 - [Phase 46]: 46-21: the gate's ci.yml hint goes only on a jobless run that listed other jobs (IN-26); ubuntuTestJobName refuses a test-job matrix exclude/include (IN-27)
+- [Phase 46]: 46-22: IN-29, IN-30, IN-31 and the step-2 empty-output sentence fixed in one gap-closure plan before the next release tag (UAT test 15: as suggested)
+- [Phase 46]: 46-22: the IN-30 test forbids 'every run today' and 'failure today' in the gate .ts, release.yml and CONTRIBUTING.md, and requires the lasting reason in the gate .ts and release.yml
 
 ### Pending Todos
 
@@ -3116,8 +3119,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-11-30T21:13:02.835Z
-Stopped at: Completed 46-21-PLAN.md
+Last session: 2026-12-01T07:16:08.306Z
+Stopped at: Completed 46-22-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
