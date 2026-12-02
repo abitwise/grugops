@@ -1,45 +1,24 @@
 Next ideas todo:
 
-1) Update documentation, multi-layered, main documentation has also usage flow or link to
-usage flows and examples. There needs to be also section about how it works, what is the
-main concept and link to all the agents and skills documentation.
+1) Add product roadmap logic.
+  - When epics have been described with features and nfr-s create product roadmap.
+  - When epic is completed then update product roadmap.
+  - More details in grugops-roadmap-proposal.md
 
-2) Change caveman prompts to ordinary wording and remove the need to hold role definitions in caveman
-since other text is not caveman.
+2) More autonomy, when setting up grugops allow to give grugops more autonomy regarding:
+  - should we do main-branch development (directly to main)?
+  - should we merge locally to main or create remote pull requests?
+  - - allow to create (and approve) pull requests?
+  - allow to do pushes to remote?
+  - when are human answers needed, autonomy level setting.
 
-3) Read prompts from ponytail project and make software engineer do less over-engineering,
-this speeds up getting to the results and reduces future development time.
--- Add Tech lead role who adds complexity estimation and pre-plans dev tasks
--- Add 3 levels for software engineer role, think about task complexity measurements, who will
-   get which task?
---- junior level - get's simplest tasks, haiku model
---- mid-level - sonnet model
---- senior-level - opus
+3) Default model families and effort levels for each coding agents
+  - Automated update logic for model selection?
+  - Auto-suggestion of models per matrix?
+  - Model matrix based on engineering performance per each effort level and cost.
+  - Model performance level suggestions for each role.
 
-4) Change grugops name? - try to find better name for this solution.
-
-5) Improve main orchestrator
--- Add "whats in flight" log, which is held clean as well
--- Add logic that monitors input token count, when it reaches 400k then compact the session
--- Add logic to use goal or ping orchestrator to monitor the flow - keep at maximum capacity.
---- Currently often the orchestrator does not spin up new subagents when others stop.
---- Also sometimes agents complete work, but orchestrator doesn't close them.
-
-5) Investigate issues with memory-bank and plans. It seems the contract on how the agents share state and
-  data about epics, tickets and technical info is broken.
--- First of all, plans should be under memory-bank folder
--- Second there are issues with size of the plans, in my example CLI Chess project for example:
---- board.md was over 430000 characters and 5000 lines.
-    How to fix: do not write ticket-related info for example the reason why a ticket is blocked
-    on the board, this info has to be written under each ticket. Keep board as an overview of the progress.
---- nfr-catalog.md has over 120000 characters. Figure out how to split NFR-s and the catalog file can be index.
---- traceability.md has over 300000 characters. Split items, keep traceability as index.
-
-6) graphify or similar graph database to reduce token usage - research this.
-
-7) Incorporate more good and widely used skills like superpowers
--- Figure out how roles can select skills for their tasks
--- Investigate skills: code-simplifier, feature-dev, commit-commands
-- Develop designer role - set design strategy and guidelines
--- Frontend-ui role to use ui-ux-pro-max (https://github.com/nextlevelbuilder/ui-ux-pro-max-skill)
---- Investigate skills: frontend-design, 
+4) Support more coding agents:
+  - Muse Code - https://dev.meta.ai/products/muse-code
+  - Grok Build CLI - https://grok.com/product/build
+  - 
