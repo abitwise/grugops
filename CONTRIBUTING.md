@@ -279,6 +279,48 @@ does not block a release. Do not claim provenance in any document before it has 
 
 ### Release record
 
+#### 3.1.0-rc.2, 2026-12-02
+
+- Commit `d503842af98825f5cba6a4a4085f35b95fa439e0`, tag `v3.1.0-rc.2`. The GitHub account
+  `abitwise` pushed `main` and the tag. Before tagging, the step-2 checks printed `on main` and
+  `run 46750931462 (main) in_progress/: test (ubuntu-latest) in_progress/`.
+- Trusted publisher, replaced before the tag (step 4 of "Protecting the publish job"):
+  `npm trust list grugops` printed type `github`, id `fca762cc-d62b-4b21-8b69-ed244813901d`, file
+  `release.yml`, repository `abitwise/grugops`, environment `npm-release`, permissions
+  `stage publish` (output pasted by Olger on 2026-12-02).
+- CI runs on that commit: https://github.com/abitwise/grugops/actions/runs/46750931462 (push of
+  `main`) and https://github.com/abitwise/grugops/actions/runs/46839014507 (push of the tag). In
+  both, `test (ubuntu-latest)` and the five `packed-install` jobs concluded `success`; the
+  `test (windows-latest)` job concluded `failure`, so each run's own conclusion is `failure`.
+- Release run: https://github.com/abitwise/grugops/actions/runs/46839014514, every job `success`.
+  This was the first release run of the CI gate. At its first poll `ci-passed` listed both runs
+  above, the tag-push run in progress; it waited 63 polls (08:11:55Z to 08:44:59Z) for that run's
+  ubuntu job, then printed `PASS ci-passed: test (ubuntu-latest) on d503842a... concluded success
+  in every counted run: 46839014507, 46750931462; run 46839014507 is from the push of
+  v3.1.0-rc.2`. `publish` started at 08:45:07Z, after `ci-passed` ended at 08:45:02Z. `gates`
+  checked out with `persist-credentials: false`, and its `git fetch origin main` and on-main check
+  passed. `publish`, with no checkout, staged `grugops-3.1.0-rc.2.tgz` under `next`: stage id
+  `c91857e5-90a4-4148-908c-aadcf83c2a9f`, shasum `2f2f01c339697f273b1c694a0aac555ca7162888`.
+- Approval: the registry records `3.1.0-rc.2` published at 2026-12-02T11:50:52Z. Its
+  `dist.shasum` is the staged shasum above.
+- `npm view grugops dist-tags --json` printed `{"latest": "3.1.0-rc.1", "next": "3.1.0-rc.2"}`
+  after the approval. `npm view grugops versions --json` printed
+  `["0.0.0-stage", "3.1.0-rc.0", "3.1.0-rc.1", "3.1.0-rc.2"]`.
+- Provenance: the `dist` block of `npm view grugops@3.1.0-rc.2` has an `attestations` entry,
+  `url` `https://registry.npmjs.org/-/npm/v1/attestations/grugops@3.1.0-rc.2`,
+  `provenance.predicateType` `https://slsa.dev/provenance/v1`. Its SLSA statement names workflow
+  `.github/workflows/release.yml` at `refs/tags/v3.1.0-rc.2` and run 46839014514, attempt 1. The
+  package page is https://www.npmjs.com/package/grugops/v/3.1.0-rc.2; what it shows about
+  provenance was not reported, `UNKNOWN - verify`.
+- Package lockdown: on 2026-12-02 Olger confirmed the publishing-access setting is still "Require
+  two-factor authentication and disallow bypass 2fa tokens (recommended)" and has been since
+  2026-11-29. Trusted publishing staged under it. By its own wording the setting refuses tokens
+  that bypass two-factor authentication, which is narrower than D-05's "refuses tokens"; its exact
+  effect on other tokens is `UNKNOWN - verify`. `gh secret list` printed nothing.
+- Log notices, not failures: npm printed that tokens which bypass 2FA are being restricted, and
+  GitHub warned that the pinned `actions/download-artifact` v4.3.0 targets the deprecated Node.js
+  20 and was run on Node.js 24.
+
 #### 3.1.0-rc.1, 2026-11-29
 
 - Commit `a9de9a47f1cc549653e8ee9807d1e23078415164`, tag `v3.1.0-rc.1`. Olger pushed `main`. The
