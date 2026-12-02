@@ -64,19 +64,19 @@
 ### One-command install
 
 - [x] **INST-01**: A user installs grugops into the current repository with one pinned command copied from the README, `npx grugops@<version> --<agent>`, without cloning.
-- [ ] **INST-02**: The same command runs uninstall, update, `--check`, `--migrate` and `--dry-run`.
-- [ ] **INST-03**: The command refuses Node below 22 with a clear message.
+- [x] **INST-02**: The same command runs uninstall, update, `--check`, `--migrate` and `--dry-run`.
+- [x] **INST-03**: The command refuses Node below 22 with a clear message.
 - [x] **INST-04**: The default target is the git top level; the home directory and folders that are not repositories are refused.
 - [x] **INST-05**: Under npx, every printed follow-up command uses the versioned npx form, never a cache path, and uninstall from a freshly fetched package restores the tree.
 - [x] **INST-06**: The package ships every file the installer reads, with no runtime dependencies and no lifecycle scripts; a packed-tarball install test gates each release.
 - [x] **INST-07**: Releases publish from CI through trusted publishing and staging approved by a named human; a human publishes `3.1.0-rc.0` by hand early in the milestone to claim the name.
-- [ ] **INST-08**: A recorded decision amends the Out of Scope line: no global binary is documented or required, and `npm i -g` is unsupported.
-- [ ] **INST-09**: The README documents the Claude Code plugin one-liner as a second, Claude-Code-only path, and the `grug@grugops` versus `grugops@grugops` drift is fixed.
-- [ ] **INST-10**: A Windows packed-tarball install job is green, and the README shows `npx.cmd` for PowerShell 5.1.
+- [x] **INST-08**: A recorded decision amends the Out of Scope line: no global binary is documented or required, and `npm i -g` is unsupported.
+- [x] **INST-09**: The README documents the Claude Code plugin one-liner as a second, Claude-Code-only path, and the `grug@grugops` versus `grugops@grugops` drift is fixed.
+- [x] **INST-10**: A Windows packed-tarball install job is green, and the README shows `npx.cmd` for PowerShell 5.1.
 
 ### Docs and release
 
-- [ ] **DOC-01**: README.md, docs/usage.md and docs/how-it-works.md name `install --migrate` and link the pre-v3 page in a way that resolves from the kit home.
+- [x] **DOC-01**: README.md, docs/usage.md and docs/how-it-works.md name `install --migrate` and link the pre-v3 page in a way that resolves from the kit home.
 - [ ] **DOC-02**: The public docs explain upstream sources, build requests and the consultant, with claim anchors.
 - [ ] **DOC-03**: The version is bumped to `3.1.0`, with a CHANGELOG `[3.1.0]` entry and tag `v3.1.0`.
 
@@ -139,16 +139,16 @@ Which phases cover which requirements. Updated during roadmap creation.
 | CON-07 | Phase 47 | Pending |
 | CON-08 | Phase 47 | Pending |
 | INST-01 | Phase 46 | Complete |
-| INST-02 | Phase 46 | Gaps Found |
-| INST-03 | Phase 46 | Gaps Found |
+| INST-02 | Phase 46 | Complete |
+| INST-03 | Phase 46 | Complete |
 | INST-04 | Phase 46 | Complete |
 | INST-05 | Phase 46 | Complete |
 | INST-06 | Phase 46 | Complete |
 | INST-07 | Phase 46 | Complete |
-| INST-08 | Phase 46 | Gaps Found |
-| INST-09 | Phase 46 | Gaps Found |
-| INST-10 | Phase 46 | Gaps Found |
-| DOC-01 | Phase 46 | Gaps Found |
+| INST-08 | Phase 46 | Complete |
+| INST-09 | Phase 46 | Complete |
+| INST-10 | Phase 46 | Complete |
+| DOC-01 | Phase 46 | Complete |
 | DOC-02 | Phase 48 | Pending |
 | DOC-03 | Phase 48 | Pending |
 

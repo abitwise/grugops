@@ -136,7 +136,7 @@ Full phase details + milestone summary: `milestones/v3.0-ROADMAP.md` · requirem
 
 - [x] **Phase 44: Upstream source declaration and pin check** - a user declares a read-only upstream design source pinned by commit and entry-file blob; roles read it only at the pin through one reader, the Orchestrator reports pin state at session start, and upstream refs render in the trace's Requirement column (completed 2026-11-25)
 - [x] **Phase 45: Traceability, build requests and architecture as input** - tickets cite upstream IDs that are checked at the pin; a question or change that belongs upstream becomes a build request that blocks its tickets until a human sets a new pin; an upstream architecture is given input and grugops floors never move (completed 2026-11-27)
-- [ ] **Phase 46: One-command install and install --migrate docs** - a user installs, updates, checks, migrates and uninstalls with one pinned `npx grugops@<version>` command from the README, releases publish from CI with human-approved staging, and the public docs name `install --migrate`
+- [x] **Phase 46: One-command install and install --migrate docs** - a user installs, updates, checks, migrates and uninstalls with one pinned `npx grugops@<version>` command from the README, releases publish from CI with human-approved staging, and the public docs name `install --migrate` (completed 2026-12-02)
 - [ ] **Phase 47: Universal consultant** - one parameterized consultant role, dispatched only by the Orchestrator, answers from declared sources first as `claim` or `observation`, sends upstream-scope questions to build requests, and in panel mode ends with where its lenses disagree
 - [ ] **Phase 47.1: Configurable fast flow to local main** (INSERTED) - a human chooses at project start, and can change later, a config setting that lets agents merge straight to local `main` without a protected `main` on the git host; production deploy confirmation is unchanged
 - [ ] **Phase 48: Feature docs and the 3.1.0 release** - the public docs explain upstream sources, build requests and the consultant with claim anchors, and grugops ships as `3.1.0` through the new release path
@@ -287,7 +287,7 @@ Plans:
   4. `npm view grugops` shows `3.1.0-rc.0` under dist-tag `next`, published by hand by a named human early in the milestone; after that, releases publish only from CI through trusted publishing, staged until a named human approves, with no long-lived npm token (INST-07)
   5. PROJECT.md records the decision that amends the Out of Scope line (no global binary is documented or required; `npm i -g` is unsupported); the README documents the Claude Code plugin one-liner as a second, Claude-Code-only path with one plugin name everywhere; and README.md, docs/usage.md and docs/how-it-works.md name `install --migrate` and link the pre-v3 page in a form that resolves from the kit home (INST-08, INST-09, DOC-01)
 
-**Plans:** 26/26 plans executed (10 executed; 4 gap-closure plans from the 2026-11-29 UAT, G-46-1 and G-46-6; 3 gap-closure plans from the 2026-11-30 UAT test 4, G-46-4; 1 gap-closure plan from the 2026-11-30 UAT test 6, G-46-6b; 1 gap-closure plan from the 2026-11-30 UAT test 9, G-46-9; 1 gap-closure plan from the 2026-11-30 UAT test 11, G-46-11; 1 gap-closure plan from the 2026-11-30 UAT tests 12 and 13, G-46-12 and G-46-13; 1 gap-closure plan from the 2026-12-01 UAT test 15, G-46-15; 1 gap-closure plan from the 2026-12-01 re-verification, the rest of G-46-15, review WR-14; 3 gap-closure plans planned from the 2026-12-01 UAT tests 16 and 17, G-46-16 and G-46-17)
+**Plans:** 26/26 plans complete (10 executed; 4 gap-closure plans from the 2026-11-29 UAT, G-46-1 and G-46-6; 3 gap-closure plans from the 2026-11-30 UAT test 4, G-46-4; 1 gap-closure plan from the 2026-11-30 UAT test 6, G-46-6b; 1 gap-closure plan from the 2026-11-30 UAT test 9, G-46-9; 1 gap-closure plan from the 2026-11-30 UAT test 11, G-46-11; 1 gap-closure plan from the 2026-11-30 UAT tests 12 and 13, G-46-12 and G-46-13; 1 gap-closure plan from the 2026-12-01 UAT test 15, G-46-15; 1 gap-closure plan from the 2026-12-01 re-verification, the rest of G-46-15, review WR-14; 3 gap-closure plans planned from the 2026-12-01 UAT tests 16 and 17, G-46-16 and G-46-17)
 
 Plans:
 **Wave 1**
@@ -406,7 +406,7 @@ Plans:
 |-------|-----------|----------------|--------|-----------|
 | 44. Upstream source declaration and pin check | v3.1 | 14/14 | Complete    | 2026-11-25 |
 | 45. Traceability, build requests and architecture as input | v3.1 | 16/16 | Complete    | 2026-11-27 |
-| 46. One-command install and install --migrate docs | v3.1 | 26/26 | In Progress | - |
+| 46. One-command install and install --migrate docs | v3.1 | 26/26 | Complete    | 2026-12-02 |
 | 47. Universal consultant | v3.1 | 0/TBD | Not started | - |
 | 47.1. Configurable fast flow to local main | v3.1 | 0/TBD | Not started | - |
 | 48. Feature docs and the 3.1.0 release | v3.1 | 0/TBD | Not started | - |

@@ -2,20 +2,20 @@
 gsd_state_version: "1.0"
 milestone: v3.1
 milestone_name: Upstream design, consultation and one-command install
-current_phase: 46
-current_phase_name: One-command install and install --migrate docs
-status: verifying
-stopped_at: Completed 46-26-PLAN.md
-last_updated: "2026-12-02T13:06:43.500Z"
+current_phase: 47
+current_phase_name: Universal consultant
+status: planning
+stopped_at: Phase 46 complete, ready to plan Phase 47
+last_updated: "2026-12-02T13:25:10.924Z"
 last_activity: 2026-12-02
-last_activity_desc: Phase 46 execution started
-state_head: 5707bf83d7371a6fa6e0293b5187e5450d16a4db
+last_activity_desc: Phase 46 complete, transitioned to Phase 47
+state_head: c17dac047e26d0b1dbd21eaa2b98bd34eb462150
 progress:
   total_phases: 6
-  completed_phases: 2
+  completed_phases: 3
   total_plans: 56
   completed_plans: 56
-  percent: 33
+  percent: 50
 ---
 
 # Project State
@@ -29,10 +29,10 @@ See: .planning/PROJECT.md (updated 2026-11-27 after Phase 45)
 
 ## Current Position
 
-Phase: 46 (One-command install and install --migrate docs) — EXECUTING
-Plan: 26 of 26
-Status: Phase complete — human verification needed (46-UAT.md tests 23-25)
-Last activity: 2026-12-02 - Completed quick task 261202-hv5: Fix Phase 46 review findings WR-17, WR-18, WR-19
+Phase: 47 — Universal consultant
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-12-02 — Phase 46 complete, transitioned to Phase 47
 
 ## Gap-closure round 7 — PLANNED 2026-08-06, ready to execute
 
@@ -101,7 +101,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 
 **Velocity:**
 
-- Total plans completed: 607
+- Total plans completed: 633
 - Average duration: -
 - Total execution time: 0 hours
 
@@ -153,6 +153,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | 43.1 | 17 | - | - |
 | 44 | 14 | - | - |
 | 45 | 16 | - | - |
+| 46 | 26 | - | - |
 
 **Recent Trend:**
 
@@ -3134,7 +3135,7 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 ## Session Continuity
 
 Last session: 2026-12-01T14:24:12.406Z
-Stopped at: Completed 46-26-PLAN.md
+Stopped at: Phase 46 complete, ready to plan Phase 47
 Resume file: None
 
 ## Operator Next Steps
