@@ -4,12 +4,12 @@ milestone: v3.1
 milestone_name: Upstream design, consultation and one-command install
 current_phase: 46
 current_phase_name: One-command install and install --migrate docs
-status: verifying
+status: executing
 stopped_at: Completed 46-26-PLAN.md
-last_updated: "2026-12-01T20:54:42.395Z"
-last_activity: 2026-12-01
+last_updated: "2026-12-02T12:08:12.241Z"
+last_activity: 2026-12-02
 last_activity_desc: Phase 46 execution started
-state_head: 8c222a02ec2002a81ae4265ddea6a36bdedd346c
+state_head: f3bff170e77128c329950a0215df011a6a4993d8
 progress:
   total_phases: 6
   completed_phases: 2
@@ -30,9 +30,9 @@ See: .planning/PROJECT.md (updated 2026-11-27 after Phase 45)
 ## Current Position
 
 Phase: 46 (One-command install and install --migrate docs) — EXECUTING
-Plan: 26 of 26
-Status: Phase complete — ready for verification
-Last activity: 2026-12-01 — Phase 46 execution started
+Plan: 1 of 26
+Status: Executing Phase 46
+Last activity: 2026-12-02 — Phase 46 execution started
 
 ## Gap-closure round 7 — PLANNED 2026-08-06, ready to execute
 
