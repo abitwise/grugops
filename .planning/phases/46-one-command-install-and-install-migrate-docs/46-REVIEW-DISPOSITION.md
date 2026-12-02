@@ -3,6 +3,38 @@ phase: 46
 review: 46-REVIEW.md
 titles: json
 findings:
+  - id: WR-17
+    severity: warning
+    disposition: open
+    title: "The IN-37 fix claims the docs rule and the version check end a pin at the same place, but they disagree for release versions, and the docs rule treats release and pre-release versions differently"
+  - id: WR-18
+    severity: warning
+    disposition: open
+    title: "Claim registry row C-28-004 says `latest` still points at `3.1.0-rc.0`, and CONTRIBUTING.md contradicts that twice"
+  - id: WR-19
+    severity: warning
+    disposition: open
+    title: "The 3.1.0-rc.2 release record leaves out what \"Protecting the publish job\" step 5 requires, and names no approver"
+  - id: IN-40
+    severity: info
+    disposition: open
+    title: "The version-agreement.ts header still says README pins are compared exactly with no trimming, which npxPinOf now contradicts"
+  - id: IN-41
+    severity: info
+    disposition: open
+    title: "Claim rows C-28-005, C-28-091 and C-28-092 now quote `3.1.0-rc.2`, but their evidence and caveats still name `3.1.0-rc.1`"
+  - id: IN-42
+    severity: info
+    disposition: open
+    title: "The IN-36 guard finds only one spelling of the character class, and a test file still keeps its own copy of the \"one shared\" shape"
+  - id: IN-43
+    severity: info
+    disposition: open
+    title: "NPX_VERSION_SHAPE is called SemVer, but it admits versions SemVer and npm reject"
+  - id: IN-44
+    severity: info
+    disposition: open
+    title: "checkoutCredentialProblems still misses a quoted `uses:` value, and jobNames misses a quoted job key"
   - id: IN-34
     severity: info
     disposition: fixed
@@ -223,21 +255,29 @@ findings:
     severity: info
     disposition: fixed
     title: "`packed-install.test.ts` gives ten sequential npx steps a 170-second test timeout"
-open: 0
-total: 55
-recorded: 2026-12-01T19:15:00.670Z
+open: 8
+total: 63
+recorded: 2026-12-02T12:21:56.127Z
 ---
 
 # Phase 46: Code Review Disposition
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
-| IN-34 | info | fixed | 46-REVIEW-FIX.md |
-| IN-35 | info | fixed | 46-REVIEW-FIX.md |
-| IN-36 | info | fixed | 46-REVIEW-FIX.md |
-| IN-37 | info | fixed | 46-REVIEW-FIX.md |
-| IN-38 | info | fixed | 46-REVIEW-FIX.md |
-| IN-39 | info | fixed | 46-REVIEW-FIX.md |
+| WR-17 | warning | open | - |
+| WR-18 | warning | open | - |
+| WR-19 | warning | open | - |
+| IN-40 | info | open | - |
+| IN-41 | info | open | - |
+| IN-42 | info | open | - |
+| IN-43 | info | open | - |
+| IN-44 | info | open | - |
+| IN-34 | info | fixed | 46-REVIEW-FIX.md (not in the current review) |
+| IN-35 | info | fixed | 46-REVIEW-FIX.md (not in the current review) |
+| IN-36 | info | fixed | 46-REVIEW-FIX.md (not in the current review) |
+| IN-37 | info | fixed | 46-REVIEW-FIX.md (not in the current review) |
+| IN-38 | info | fixed | 46-REVIEW-FIX.md (not in the current review) |
+| IN-39 | info | fixed | 46-REVIEW-FIX.md (not in the current review) |
 | WR-16 | warning | fixed | 46-REVIEW-FIX.md (not in the current review) |
 | WR-15 | warning | fixed | plan 46-24 (898d037b, 4012ec31) (not in the current review) |
 | IN-32 | info | fixed | plan 46-24 (898d037b, 4012ec31) (not in the current review) |
