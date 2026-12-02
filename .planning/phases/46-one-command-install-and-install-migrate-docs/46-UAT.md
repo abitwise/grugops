@@ -1,18 +1,14 @@
 ---
-status: testing
+status: complete
 phase: 46-one-command-install-and-install-migrate-docs
 source: [46-VERIFICATION.md]
 started: 2026-11-29T22:29:10Z
-updated: 2026-12-02T12:49:52Z
+updated: 2026-12-02T13:07:07Z
 ---
 
 ## Current Test
 
-number: 24
-name: Triage the 8 open review findings
-expected: |
-  Each of WR-17, WR-18, WR-19 and IN-40 to IN-44 is fixed, deferred or skipped; WR-19 first
-awaiting: user response
+[testing complete]
 
 ## Tests
 
@@ -192,18 +188,22 @@ acceptance: accepted by Olger (typed name, 2026-12-02). Recorded meaning: D-05 i
 
 ### 24. Triage the 8 open review findings (re-verification 2026-12-02, human item 2)
 expected: Each of WR-17, WR-18, WR-19 and IN-40 to IN-44 in 46-REVIEW-DISPOSITION.md is fixed, deferred or skipped. WR-19 first: the 3.1.0-rc.2 release record names who ran `npm stage approve` (or says UNKNOWN - verify), says publish ran in npm-release, and dates steps 1 to 3 of "Protecting the publish job". WR-18: claim row C-28-004 stops saying latest is 3.1.0-rc.0. WR-17: the docs rule and the version check end a release-version pin at the same place before 3.1.0 is documented
-result: [pending]
+result: pass
+reported: "24. I ran npm stage approve for 3.1.0-rc.2 (Olger), go with recommended plan"
+note: "Maintainer stated he ran `npm stage approve` for 3.1.0-rc.2 and chose the recommended plan. Quick task 261202-hv5 fixed WR-17 (5e26db54, d70861c9), WR-18 (85adba46) and WR-19 (5707bf83; the rc.2 record now names Olger as approver, the npm-release deployment 8220938673 and steps 1 to 4, with the step-4 time UNKNOWN - verify). IN-40 to IN-44 deferred (46-REVIEW-DISPOSITION.md, open 0 of 63). Gates after the fix: check:claim-anchors, freshness, tsc, validator, story-docs, diff-disposition all pass; 4 touched test files 234/234; version-agreement PASS in 12 places."
 
 ### 25. Look at the rendered provenance badge for 3.1.0-rc.2 (optional; re-verification 2026-12-02, human item 3)
 expected: https://www.npmjs.com/package/grugops/v/3.1.0-rc.2 shows a provenance badge linking to release run 46839014514. The registry data it renders from is confirmed (`dist.attestations.provenance.predicateType` = https://slsa.dev/provenance/v1)
-result: [pending]
+result: pass
+reported: "25. I think there is badge, if you mean green check (Built and signed on GitHub Actions)."
+note: "\"Built and signed on GitHub Actions\" is npm's provenance indicator. Recorded in the CONTRIBUTING.md 3.1.0-rc.2 entry (5707bf83)."
 
 ## Summary
 
 total: 25
-passed: 14
+passed: 16
 issues: 9
-pending: 2
+pending: 0
 skipped: 0
 blocked: 0
 
