@@ -22,10 +22,10 @@ progress:
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-11-27 after Phase 45)
+See: .planning/PROJECT.md (updated 2026-12-02 after Phase 46)
 
 **Core value:** A user installs grugops on top of the coding-agent CLI they already run, types `/grugops`, and gets a disciplined delivery team — a visible board, a shared context where nothing is written until it is *verified*, and an auditable requirement→code→test→release trail — entirely as readable markdown, with humans always holding merge and deploy. The v2.0 differentiator: **"verified" means passed the §14 behavior gate**, recorded as a `verified_by` stamp the writing agent cannot forge or self-set.
-**Current focus:** Phase 46 — One-command install and install --migrate docs
+**Current focus:** Phase 47 — Universal consultant
 
 ## Current Position
 
@@ -987,6 +987,8 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 - Phase 43.1 inserted after Phase 43: Close v3.0 P1 debt from the milestone audit (human chose option 1, fix before close) (URGENT)
 
 ### Decisions
+
+- **[Phase 46, 2026-12-02]** Completed: verification passed 14/14 after the rc.2 release (run 46839014514) and UAT (25 tests: 16 pass, 9 issues all resolved). Olger accepted the stricter npm "Publishing access" option as meeting D-05 (UAT test 23) and ran `npm stage approve` for 3.1.0-rc.2. Five minor review findings (WR-20, WR-21, IN-45..IN-47) deferred to a follow-up todo to end the review/verify loop ("close it"); IN-40..IN-44 deferred earlier. Local Node 26 fails `installer-fs-census` on `openAsBlobSync` (environment, not Phase 46).
 
 - **[Phase 44, 2026-11-25]** Completed after gap-closure round 1 (44-09..44-14) and UAT (4 passed, test 5 deferred by Olger). Olger accepted the 44-08 open decisions 1-6 (Option A mixed exit, id grammar and full-hex pins, one owner per area/prefix, pin move as prose rule, `escalation_days` refused until Phase 45, no `cite` line) and risks AR-44-01/02/04/05 with his typed name; 44-SECURITY.md `status: verified`. Phase 45 must add `escalation_days` to `UPSTREAM_KEYS` and own raw-ID detection (TRC-03, AR-44-01).
 
@@ -2726,6 +2728,7 @@ Recent decisions affecting current work:
 
 ### Pending Todos
 
+- [2026-12-02] [release] Fix Phase 46 deferred review findings WR-20, WR-21, IN-45 to IN-47 (+ Node 26 fs census) — [todo file](.planning/todos/pending/2026-12-02-phase-46-deferred-review-findings.md)
 - [2026-11-29] [general] Bound agent probes and clean up after a second OOM kill — [todo file](.planning/todos/pending/2026-11-29-bound-agent-probes-after-second-oom-kill.md) — Needs Suggested approach (TBD in planning):.
 - [2026-11-27] [scripts/upstream-git.ts] Run the 45-06 graft-protection check on Windows git when Windows support is added — [todo file](.planning/todos/pending/windows-graft-check-45-06.md)
 - [2026-11-27] [agent-factory/workflows/00-bootstrap-greenfield.md, agent-factory/workflows/20-upstream-sources.md] Give the bootstrap UNKNOWN - verify stack item … — [todo file](.planning/todos/pending/wr10-bootstrap-unknown-stack-item.md)
@@ -2742,7 +2745,7 @@ Recent decisions affecting current work:
 - **[Phase 44] Reader unrun on other hosts and Windows** — `upstream.js` has no live run on Codex CLI, Antigravity CLI, OpenCode, Copilot CLI, Pi or Windows (44-UAT.md test 5, deferred). It fails closed with `UNKNOWN - verify`.
 - **[Phase 45] Graft protection unrun on Windows** — `upstreamGitDescends` sets `GIT_GRAFT_FILE` to the null device; the case ran on Linux only (45-UAT test 5, deferred with Windows support).
 - **[Phase 44] `InstructionsLoaded` hook silent on Claude Code 2.1.329** — the UP-05 nested-load item was accepted on transcript evidence; later red-team rounds need another instrument.
-- **[v3.1] npm name `grugops` unclaimed** — `npm view grugops` returned E404 on 2026-11-24, so anyone can publish it, and npm's moniker rule would then also block close spellings. A named human publishes `3.1.0-rc.0` by hand under dist-tag `next` early in the milestone (INST-07, S-04); trusted publishing can be configured only after the package exists. Today's `package.json` is the private `grugops-tooling`, so Phase 46's first plan readies a publishable manifest.
+- ~~**[v3.1] npm name `grugops` unclaimed**~~ Resolved in Phase 46: `grugops` is published (3.1.0-rc.0 by hand, then rc.1 and rc.2 through trusted publishing; dist-tags latest 3.1.0-rc.1, next 3.1.0-rc.2 on 2026-12-02).
 
 **Open — carried into the next milestone:**
 
@@ -2804,7 +2807,7 @@ Recent decisions affecting current work:
 - [Phase 33] prod-deploy guard: round-4 review CR-01 and CR-02 are LIVE bypasses accepted open at the Phase 33 close (D-33-R4-08), not fixed; WINDOWS.md rows 301-302; first in the next phase, ahead of every other carried item (D-33-R4-06 redesign is coupled).
 - [Phase 40] Role-safety guard residuals accepted open at the Phase 40 close (2026-11-04): CR-05 and CR-06 (the D-30 stand-in admits a `## Hard limits` sentence moved to an unfrozen section, or a permission under a planted `# ` heading, with no human row); WR-12 (`_role-switch-protocol.md` never inventoried) awaits a named-human ruling; WR-10, WR-11, IN-08..IN-10 open in 40-REVIEW-DISPOSITION.md
 - READ-1 Group B: 12 rows in scripts/runnable-ref/note-read-sites.test.ts stay red; the root ladder fail-open needs a new gap plan, not yet written. CR-01, READ-1 and the fail-open are open.
-- Before the next release tag (46-14 read-back 2026-11-29): the npm-release environment's v* deployment rule is type branch, not tag, and no v* tag ruleset exists; maintainer to fix both (CONTRIBUTING.md, Protecting the publish job, steps 1 and 2)
+- ~~Before the next release tag (46-14 read-back 2026-11-29): npm-release v* rule type branch, no tag ruleset~~ Resolved 2026-11-30 (46-UAT.md test 1: deployment policy 68834987 type tag, ruleset 28377435); exercised by the 3.1.0-rc.2 release.
 
 ### Quick Tasks Completed
 
@@ -3134,8 +3137,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-01T14:24:12.406Z
-Stopped at: Phase 46 complete, ready to plan Phase 47
+Last session: 2026-12-02T13:26:08.000Z
+Stopped at: Phase 46 complete (verified 14/14, UAT complete), ready to plan Phase 47
 Resume file: None
 
 ## Operator Next Steps
