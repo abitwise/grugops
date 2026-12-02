@@ -7,7 +7,7 @@ status: validated
 nyquist_compliant: true
 wave_0_complete: true
 created: "2026-11-28"
-validated: "2026-11-29"
+validated: "2026-12-02"
 ---
 
 # Phase 46 — Validation Strategy
@@ -39,7 +39,7 @@ validated: "2026-11-29"
 
 ## Per-Task Verification Map
 
-Plans and waves are filled in from the executed plans. Status is the result of the validate-phase run on 2026-12-01 at `38eae890`, read from the full-suite run of gap-closure round 46-24 to 46-26 (TMPDIR in the session scratchpad): the 10 mapped test files gave 447/447 passed. Plans 46-11 to 46-26 are gap closures; the plans column names the round-46-24-to-46-26 plans that touched each row.
+Plans and waves are filled in from the executed plans. Status is the result of the validate-phase run on 2026-12-02 at `f3bff170` (after the code-review fixes and the 3.1.0-rc.2 version bump), from a run of the 10 mapped test files with TMPDIR in the session scratchpad: 463/463 passed. The same run passed `npm run check:story-docs`, `npm run check:claim-anchors`, `node scripts/check-diff-disposition.js`, `npm run freshness` and `npx tsc --noEmit`. Plans 46-11 to 46-26 are gap closures; the plans column names the round-46-24-to-46-26 plans that touched each row.
 
 | Task ID | Plan | Wave | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command | File Exists | Status |
 |---------|------|------|-------------|------------|-----------------|-----------|-------------------|-------------|--------|
@@ -47,15 +47,15 @@ Plans and waves are filled in from the executed plans. Status is the result of t
 | 46-04-T3 | 46-04, 46-05 | 3, 4 | INST-02 | — | launcher dispatches uninstall, passes flags and exit code through | unit + integration | `npx vitest run install/launcher.test.ts` | ✅ | ✅ green (13/13) |
 | 46-04-T2, 46-06-T2 | 46-04, 46-06 | 3, 5 | INST-03 | — | Node floor message from all three entries; floor is first import | unit + structural | `npx vitest run install/node-floor.test.ts` | ✅ | ✅ green (15/15) |
 | 46-02-T1..T3, 46-03-T1..T3 | 46-02, 46-03, 46-26 | 1, 2 | INST-04 | wrong blast radius | home refused; non-repo refused for install/migrate; subfolder targets top level | integration | `npx vitest run install/target-rules.test.ts` | ✅ | ✅ green (54/54) |
-| 46-05-T1..T3 | 46-05, 46-25, 46-26 | 4 | INST-05 | spoofed marker / `GRUGOPS_SRC` | printed commands use `npx grugops@<v>`; no cache path; fresh-cache uninstall restores tree | integration | `npx vitest run install/packed-install.test.ts install/host-tools.test.ts install/npx-mode.test.ts` | ✅ | ✅ green (2 + 116 + 17) |
+| 46-05-T1..T3 | 46-05, 46-25, 46-26 | 4 | INST-05 | spoofed marker / `GRUGOPS_SRC` | printed commands use `npx grugops@<v>`; no cache path; fresh-cache uninstall restores tree | integration | `npx vitest run install/packed-install.test.ts install/host-tools.test.ts install/npx-mode.test.ts` | ✅ | ✅ green (2 + 116 + 18) |
 | 46-01-T1..T2, 46-07-T1 | 46-01, 46-07, 46-24, 46-26 | 1, 6 | INST-06 | tarball tampering / malicious code | packed set ⊇ read set; no deps; no lifecycle scripts | unit | `npx vitest run install/package-manifest.test.ts` | ✅ | ✅ green (47/47) |
-| 46-06-T1..T2, 46-07-T1..T2 | 46-06, 46-07, 46-24, 46-25 | 5, 6 | INST-07 | stolen token / malicious tag / workflow injection | no `NPM_TOKEN`; `id-token` only on publish; staged publish; validated tag | unit + manual | `npx vitest run scripts/release-workflow.test.ts` | ✅ | ✅ green (101/101) |
+| 46-06-T1..T2, 46-07-T1..T2 | 46-06, 46-07, 46-24, 46-25 | 5, 6 | INST-07 | stolen token / malicious tag / workflow injection | no `NPM_TOKEN`; `id-token` only on publish; staged publish; validated tag | unit + manual | `npx vitest run scripts/release-workflow.test.ts` | ✅ | ✅ green (109/109) |
 | 46-08-T3 | 46-08 | 5 | INST-08 | — | PROJECT.md Out of Scope amended | grep | `grep -n "npm i -g" .planning/PROJECT.md` | n/a | ✅ green (2 lines) |
-| 46-08-T3, 46-09-T3 | 46-08, 46-09 | 5, 7 | INST-09 | — | one plugin name everywhere; no `grug@grugops` | unit | `npx vitest run scripts/install-docs.test.ts` | ✅ | ✅ green (53/53) |
-| 46-06-T1..T2, 46-09-T1 | 46-06, 46-09 | 5, 7 | INST-10 | — | windows-latest packed job green; README `npx.cmd` line | CI + unit | `npx vitest run scripts/install-docs.test.ts` | ✅ | ✅ green (53/53; CI runs 46250286874, 46271687399, 46276277925) |
+| 46-08-T3, 46-09-T3 | 46-08, 46-09 | 5, 7 | INST-09 | — | one plugin name everywhere; no `grug@grugops` | unit | `npx vitest run scripts/install-docs.test.ts` | ✅ | ✅ green (58/58) |
+| 46-06-T1..T2, 46-09-T1 | 46-06, 46-09 | 5, 7 | INST-10 | — | windows-latest packed job green; README `npx.cmd` line | CI + unit | `npx vitest run scripts/install-docs.test.ts` | ✅ | ✅ green (58/58; CI runs 46250286874, 46271687399, 46276277925) |
 | 46-08-T1, 46-09-T2 | 46-08, 46-09 | 5, 7 | DOC-01 | — | three pages name `install --migrate`; pre-v3 link resolves from kit home | existing gates | `npm run check:story-docs && npm run check:claim-anchors && node scripts/check-diff-disposition.js` | ✅ | ✅ green |
-| 46-07-T1, 46-09-T1 | 46-07, 46-09 | 6, 7 | D-18 | — | README npx line, package.json, VERSION, plugin.json agree | unit | `npx vitest run scripts/version-agreement.test.ts` | ✅ | ✅ green (29/29) |
-| 46-09-T3 | 46-09 | 7 | S-03 | typosquat | docs never show `npm i -g`, `@latest`, unpinned `npx grugops` | unit | `npx vitest run scripts/install-docs.test.ts` | ✅ | ✅ green (53/53) |
+| 46-07-T1, 46-09-T1 | 46-07, 46-09 | 6, 7 | D-18 | — | README npx line, package.json, VERSION, plugin.json agree | unit | `npx vitest run scripts/version-agreement.test.ts` | ✅ | ✅ green (31/31) |
+| 46-09-T3 | 46-09 | 7 | S-03 | typosquat | docs never show `npm i -g`, `@latest`, unpinned `npx grugops` | unit | `npx vitest run scripts/install-docs.test.ts` | ✅ | ✅ green (58/58) |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
@@ -95,7 +95,7 @@ Plans and waves are filled in from the executed plans. Status is the result of t
 - [x] Feedback latency < 180s
 - [x] `nyquist_compliant: true` set in frontmatter
 
-**Approval:** validated by the validate-phase audits on 2026-11-29 and 2026-12-01 (no gaps found either time; the PROJECT.md wording row stays manual)
+**Approval:** validated by the validate-phase audits on 2026-11-29, 2026-12-01 and 2026-12-02 (no gaps found any time; the PROJECT.md wording row stays manual)
 
 ## Validation Audit 2026-11-29
 
