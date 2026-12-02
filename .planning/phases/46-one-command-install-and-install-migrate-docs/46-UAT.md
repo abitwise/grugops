@@ -3,15 +3,15 @@ status: testing
 phase: 46-one-command-install-and-install-migrate-docs
 source: [46-VERIFICATION.md]
 started: 2026-11-29T22:29:10Z
-updated: 2026-12-02T12:32:18Z
+updated: 2026-12-02T12:49:52Z
 ---
 
 ## Current Test
 
-number: 23
-name: Decide npm's 2FA label against D-05
+number: 24
+name: Triage the 8 open review findings
 expected: |
-  Either npm documents, or the maintainer confirms, that the label also refuses every other token that could publish (D-05 met in full), or the maintainer records the narrower guarantee as accepted
+  Each of WR-17, WR-18, WR-19 and IN-40 to IN-44 is fixed, deferred or skipped; WR-19 first
 awaiting: user response
 
 ## Tests
@@ -186,7 +186,9 @@ note: "Agent ran both checks as printed (with the git fetch) 2026-12-01 20:35Z. 
 
 ### 23. Decide npm's 2FA label against D-05 (re-verification 2026-12-02, human item 1)
 expected: Either npm documents, or the maintainer confirms, that "Require two-factor authentication and disallow bypass 2fa tokens (recommended)" also refuses every other token that could publish (D-05 met in full), or the maintainer records the narrower guarantee as accepted. Today neither is recorded (UAT test 3 passed only on "the label is active" plus "OIDC publish works under it"; SECURITY T-46-18)
-result: [pending]
+result: pass
+reported: "23: pass, Olger"
+acceptance: accepted by Olger (typed name, 2026-12-02). Recorded meaning: D-05 is met by the stricter of the two "Publishing access" options npm offers, "Require two-factor authentication and disallow bypass 2fa tokens (recommended)". The maintainer confirmed only two options exist and the other ("... or a granular access token with bypass 2fa enabled") is weaker. A bypass-2FA token is refused; any other token still needs the maintainer's 2FA code to publish; releases use OIDC trusted publishing and no npm token is stored in the repository or its secrets. D-05's aim, that no stored token can publish without the maintainer, holds. The npm setting was not changed.
 
 ### 24. Triage the 8 open review findings (re-verification 2026-12-02, human item 2)
 expected: Each of WR-17, WR-18, WR-19 and IN-40 to IN-44 in 46-REVIEW-DISPOSITION.md is fixed, deferred or skipped. WR-19 first: the 3.1.0-rc.2 release record names who ran `npm stage approve` (or says UNKNOWN - verify), says publish ran in npm-release, and dates steps 1 to 3 of "Protecting the publish job". WR-18: claim row C-28-004 stops saying latest is 3.1.0-rc.0. WR-17: the docs rule and the version check end a release-version pin at the same place before 3.1.0 is documented
@@ -199,9 +201,9 @@ result: [pending]
 ## Summary
 
 total: 25
-passed: 13
+passed: 14
 issues: 9
-pending: 3
+pending: 2
 skipped: 0
 blocked: 0
 
