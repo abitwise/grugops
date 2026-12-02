@@ -109,17 +109,28 @@ function captures(re, text) {
     return [...text.matchAll(re)].map((m) => m[1]);
 }
 /**
- * The pin an `npx grugops@<x>` capture names, ended where the docs rule (scripts/install-docs.test.ts,
- * inexactPinFindings) ends an exact version (review IN-37): at the first character that cannot continue
- * a version (anything but a letter, digit, `.`, `+` or `-`), with one sentence-ending `.` dropped. So
- * `3.1.0.`, `3.1.0</code>`, `3.1.0**` and `3.1.0!` all name `3.1.0`. A capture that starts with such a
- * character (`^3`, `<v>`) is returned whole, so the problem shows what was written.
+ * The pin an `npx grugops@<x>` capture names. This is the one definition of where an npx grugops pin
+ * ends, used by this check and by the docs rule inexactPinFindings in scripts/install-docs.test.ts
+ * (reviews IN-37 and WR-17). The pin ends at the first character that cannot continue a version
+ * (anything but a letter, digit, `.`, `+` or `-`), and one trailing `.` is dropped as sentence
+ * punctuation. A release and a pre-release version end at the same place: `3.1.0.`, `3.1.0.)`,
+ * `3.1.0.</code>`, `3.1.0**` and `3.1.0-rc.1!` name `3.1.0` and `3.1.0-rc.1`. A capture that starts
+ * with such a character (`^3`, `<v>`) is returned whole, so a finding shows what was written.
  */
-function npxPinOf(capture) {
+export function npxPinOf(capture) {
     const run = /^[0-9A-Za-z.+-]*/.exec(capture)?.[0] ?? "";
     if (run === "")
         return capture;
     return run.endsWith(".") ? run.slice(0, -1) : run;
+}
+/**
+ * Every npx grugops pin in `text`, in order: each `npx grugops@<x>` or `npx.cmd grugops@<x>` capture
+ * (any npx options between) passed through npxPinOf. The version check reads README.md with it and the
+ * docs rule inexactPinFindings reads each scanned line with it, so both end a pin in the same place
+ * (review WR-17).
+ */
+export function npxPinsIn(text) {
+    return captures(NPX_RE, text).map(npxPinOf);
 }
 /**
  * The full comparison: the problems found, the canonical version (null when package.json gives
@@ -163,7 +174,7 @@ export function versionAgreementReport(src, tag) {
     else {
         compare(".claude-plugin/plugin.json version", field(plugin, "version"));
     }
-    const npx = captures(NPX_RE, src.readme).map(npxPinOf);
+    const npx = npxPinsIn(src.readme);
     if (npx.length === 0) {
         problems.push(`README.md: found no \`npx grugops@<version>\` line, expected at least one naming ${JSON.stringify(version)} (package.json version)`);
     }
