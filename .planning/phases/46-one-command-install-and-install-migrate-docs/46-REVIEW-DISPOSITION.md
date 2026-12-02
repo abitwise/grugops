@@ -3,6 +3,26 @@ phase: 46
 review: 46-REVIEW.md
 titles: json
 findings:
+  - id: WR-20
+    severity: warning
+    disposition: open
+    title: "The WR-17 rewrite makes the docs rule flag the `<version>` placeholder when punctuation or markup follows it, which the old rule allowed"
+  - id: WR-21
+    severity: warning
+    disposition: open
+    title: "The rc.2 record says the trusted publisher was replaced before the tag, but nothing in the repository shows when it was replaced"
+  - id: IN-45
+    severity: info
+    disposition: open
+    title: "The new WR-17 table test checks the docs rule against a copy of its own logic, and one version-check test title says the docs rule agrees when it does not"
+  - id: IN-46
+    severity: info
+    disposition: open
+    title: "The approval line ties a stage id to a statement that does not name it"
+  - id: IN-47
+    severity: info
+    disposition: open
+    title: "The record dates the steps but does not say they were done out of the stated order"
   - id: WR-17
     severity: warning
     disposition: fixed
@@ -255,23 +275,28 @@ findings:
     severity: info
     disposition: fixed
     title: "`packed-install.test.ts` gives ten sequential npx steps a 170-second test timeout"
-open: 0
-total: 63
-recorded: 2026-12-02T12:21:56.127Z
+open: 5
+total: 68
+recorded: 2026-12-02T13:11:58.402Z
 ---
 
 # Phase 46: Code Review Disposition
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
-| WR-17 | warning | fixed | quick task 261202-hv5 (5e26db54, d70861c9): docs rule and version check share npxPinsIn; IN-43 trailing-dot case stays open |
-| WR-18 | warning | fixed | quick task 261202-hv5 (85adba46): C-28-004 gives the 2026-12-02 reading latest 3.1.0-rc.1, next 3.1.0-rc.2 |
-| WR-19 | warning | fixed | quick task 261202-hv5 (5707bf83): rc.2 record names Olger as approver, the npm-release deployment and steps 1 to 4 |
-| IN-40 | info | deferred | deferred by the maintainer on 2026-12-02 (46-UAT.md test 24, "go with recommended plan"); minor, no effect on the phase goal |
-| IN-41 | info | deferred | deferred by the maintainer on 2026-12-02 (46-UAT.md test 24, "go with recommended plan"); minor, no effect on the phase goal |
-| IN-42 | info | deferred | deferred by the maintainer on 2026-12-02 (46-UAT.md test 24, "go with recommended plan"); minor, no effect on the phase goal |
-| IN-43 | info | deferred | deferred by the maintainer on 2026-12-02 (46-UAT.md test 24, "go with recommended plan"); minor, no effect on the phase goal |
-| IN-44 | info | deferred | deferred by the maintainer on 2026-12-02 (46-UAT.md test 24, "go with recommended plan"); minor, no effect on the phase goal |
+| WR-20 | warning | open | - |
+| WR-21 | warning | open | - |
+| IN-45 | info | open | - |
+| IN-46 | info | open | - |
+| IN-47 | info | open | - |
+| WR-17 | warning | fixed | quick task 261202-hv5 (5e26db54, d70861c9): docs rule and version check share npxPinsIn; IN-43 trailing-dot case stays open (not in the current review) |
+| WR-18 | warning | fixed | quick task 261202-hv5 (85adba46): C-28-004 gives the 2026-12-02 reading latest 3.1.0-rc.1, next 3.1.0-rc.2 (not in the current review) |
+| WR-19 | warning | fixed | quick task 261202-hv5 (5707bf83): rc.2 record names Olger as approver, the npm-release deployment and steps 1 to 4 (not in the current review) |
+| IN-40 | info | deferred | deferred by the maintainer on 2026-12-02 (46-UAT.md test 24, "go with recommended plan"); minor, no effect on the phase goal (not in the current review) |
+| IN-41 | info | deferred | deferred by the maintainer on 2026-12-02 (46-UAT.md test 24, "go with recommended plan"); minor, no effect on the phase goal (not in the current review) |
+| IN-42 | info | deferred | deferred by the maintainer on 2026-12-02 (46-UAT.md test 24, "go with recommended plan"); minor, no effect on the phase goal (not in the current review) |
+| IN-43 | info | deferred | deferred by the maintainer on 2026-12-02 (46-UAT.md test 24, "go with recommended plan"); minor, no effect on the phase goal (not in the current review) |
+| IN-44 | info | deferred | deferred by the maintainer on 2026-12-02 (46-UAT.md test 24, "go with recommended plan"); minor, no effect on the phase goal (not in the current review) |
 | IN-34 | info | fixed | 46-REVIEW-FIX.md (not in the current review) |
 | IN-35 | info | fixed | 46-REVIEW-FIX.md (not in the current review) |
 | IN-36 | info | fixed | 46-REVIEW-FIX.md (not in the current review) |
