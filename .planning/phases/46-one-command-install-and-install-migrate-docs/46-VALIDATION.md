@@ -39,7 +39,7 @@ validated: "2026-12-02"
 
 ## Per-Task Verification Map
 
-Plans and waves are filled in from the executed plans. Status is the result of the validate-phase run on 2026-12-02 at `f3bff170` (after the code-review fixes and the 3.1.0-rc.2 version bump), from a run of the 10 mapped test files with TMPDIR in the session scratchpad: 463/463 passed. The same run passed `npm run check:story-docs`, `npm run check:claim-anchors`, `node scripts/check-diff-disposition.js`, `npm run freshness` and `npx tsc --noEmit`. Plans 46-11 to 46-26 are gap closures; the plans column names the round-46-24-to-46-26 plans that touched each row.
+Plans and waves are filled in from the executed plans. Status is the result of the validate-phase run on 2026-12-02 at `f35c8cdd` (after the code-review fixes, the 3.1.0-rc.2 version bump and quick task 261202-hv5), from a run of the 10 mapped test files with TMPDIR in the session scratchpad: 481/481 passed. The same run passed `npm run check:story-docs`, `npm run check:claim-anchors`, `node scripts/check-diff-disposition.js`, `npm run freshness` and `npx tsc --noEmit`. Plans 46-11 to 46-26 are gap closures; the plans column names the round-46-24-to-46-26 plans that touched each row.
 
 | Task ID | Plan | Wave | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command | File Exists | Status |
 |---------|------|------|-------------|------------|-----------------|-----------|-------------------|-------------|--------|
@@ -51,11 +51,11 @@ Plans and waves are filled in from the executed plans. Status is the result of t
 | 46-01-T1..T2, 46-07-T1 | 46-01, 46-07, 46-24, 46-26 | 1, 6 | INST-06 | tarball tampering / malicious code | packed set ⊇ read set; no deps; no lifecycle scripts | unit | `npx vitest run install/package-manifest.test.ts` | ✅ | ✅ green (47/47) |
 | 46-06-T1..T2, 46-07-T1..T2 | 46-06, 46-07, 46-24, 46-25 | 5, 6 | INST-07 | stolen token / malicious tag / workflow injection | no `NPM_TOKEN`; `id-token` only on publish; staged publish; validated tag | unit + manual | `npx vitest run scripts/release-workflow.test.ts` | ✅ | ✅ green (109/109) |
 | 46-08-T3 | 46-08 | 5 | INST-08 | — | PROJECT.md Out of Scope amended | grep | `grep -n "npm i -g" .planning/PROJECT.md` | n/a | ✅ green (2 lines) |
-| 46-08-T3, 46-09-T3 | 46-08, 46-09 | 5, 7 | INST-09 | — | one plugin name everywhere; no `grug@grugops` | unit | `npx vitest run scripts/install-docs.test.ts` | ✅ | ✅ green (58/58) |
-| 46-06-T1..T2, 46-09-T1 | 46-06, 46-09 | 5, 7 | INST-10 | — | windows-latest packed job green; README `npx.cmd` line | CI + unit | `npx vitest run scripts/install-docs.test.ts` | ✅ | ✅ green (58/58; CI runs 46250286874, 46271687399, 46276277925) |
+| 46-08-T3, 46-09-T3 | 46-08, 46-09 | 5, 7 | INST-09 | — | one plugin name everywhere; no `grug@grugops` | unit | `npx vitest run scripts/install-docs.test.ts` | ✅ | ✅ green (73/73) |
+| 46-06-T1..T2, 46-09-T1 | 46-06, 46-09 | 5, 7 | INST-10 | — | windows-latest packed job green; README `npx.cmd` line | CI + unit | `npx vitest run scripts/install-docs.test.ts` | ✅ | ✅ green (73/73; CI runs 46250286874, 46271687399, 46276277925) |
 | 46-08-T1, 46-09-T2 | 46-08, 46-09 | 5, 7 | DOC-01 | — | three pages name `install --migrate`; pre-v3 link resolves from kit home | existing gates | `npm run check:story-docs && npm run check:claim-anchors && node scripts/check-diff-disposition.js` | ✅ | ✅ green |
-| 46-07-T1, 46-09-T1 | 46-07, 46-09 | 6, 7 | D-18 | — | README npx line, package.json, VERSION, plugin.json agree | unit | `npx vitest run scripts/version-agreement.test.ts` | ✅ | ✅ green (31/31) |
-| 46-09-T3 | 46-09 | 7 | S-03 | typosquat | docs never show `npm i -g`, `@latest`, unpinned `npx grugops` | unit | `npx vitest run scripts/install-docs.test.ts` | ✅ | ✅ green (58/58) |
+| 46-07-T1, 46-09-T1 | 46-07, 46-09 | 6, 7 | D-18 | — | README npx line, package.json, VERSION, plugin.json agree | unit | `npx vitest run scripts/version-agreement.test.ts` | ✅ | ✅ green (34/34) |
+| 46-09-T3 | 46-09 | 7 | S-03 | typosquat | docs never show `npm i -g`, `@latest`, unpinned `npx grugops` | unit | `npx vitest run scripts/install-docs.test.ts` | ✅ | ✅ green (73/73) |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
