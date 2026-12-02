@@ -4,7 +4,7 @@ milestone: v3.1
 milestone_name: Upstream design, consultation and one-command install
 current_phase: 46
 current_phase_name: One-command install and install --migrate docs
-status: executing
+status: verifying
 stopped_at: Completed 46-26-PLAN.md
 last_updated: "2026-12-02T12:08:12.241Z"
 last_activity: 2026-12-02
@@ -30,9 +30,9 @@ See: .planning/PROJECT.md (updated 2026-11-27 after Phase 45)
 ## Current Position
 
 Phase: 46 (One-command install and install --migrate docs) — EXECUTING
-Plan: 1 of 26
-Status: Executing Phase 46
-Last activity: 2026-12-02 — Phase 46 execution started
+Plan: 26 of 26
+Status: Phase complete — human verification needed (46-UAT.md tests 23-25)
+Last activity: 2026-12-02 — Phase 46 re-verified: human_needed, 13/14 must-haves
 
 ## Gap-closure round 7 — PLANNED 2026-08-06, ready to execute
 
