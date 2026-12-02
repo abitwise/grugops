@@ -5,11 +5,11 @@ milestone_name: Upstream design, consultation and one-command install
 current_phase: 47
 current_phase_name: Universal consultant
 status: planning
-stopped_at: Phase 46 complete, ready to plan Phase 47
-last_updated: "2026-12-02T13:25:10.924Z"
+stopped_at: Phase 47 context gathered
+last_updated: "2026-12-02T21:46:52.963Z"
 last_activity: 2026-12-02
 last_activity_desc: Phase 46 complete, transitioned to Phase 47
-state_head: c17dac047e26d0b1dbd21eaa2b98bd34eb462150
+state_head: 06c215bdc6533211ca5aafd8872006253d896c3b
 progress:
   total_phases: 6
   completed_phases: 3
@@ -3137,9 +3137,9 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-02T13:26:08.000Z
-Stopped at: Phase 46 complete (verified 14/14, UAT complete), ready to plan Phase 47
-Resume file: None
+Last session: 2026-12-02T21:46:52.590Z
+Stopped at: Phase 47 context gathered
+Resume file: .planning/phases/47-universal-consultant/47-CONTEXT.md
 
 ## Operator Next Steps
 
