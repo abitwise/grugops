@@ -1,9 +1,9 @@
 ---
-status: partial
+status: complete
 phase: 46-one-command-install-and-install-migrate-docs
 source: [46-VERIFICATION.md]
 started: 2026-11-29T22:29:10Z
-updated: 2026-12-01T20:50:07.452Z
+updated: 2026-12-02T13:07:07Z
 ---
 
 ## Current Test
@@ -20,14 +20,17 @@ note: "Read-back 2026-11-29T22:35Z before the change: {name: v*, type: branch}; 
 
 ### 2. Immediately before the next release tag, bind the npm trusted publisher to the environment npm-release
 expected: npm trust list grugops shows the environment npm-release; the next tag run stages through it (deferred on purpose: a new trusted-publisher configuration expires in 2 days without a publish)
-result: skipped
-reason: "Deferred to the next release tag on purpose (a trusted-publisher configuration expires in 2 days without a publish); maintainer reply: '2: skip'. npm trust list needs the maintainer's 2FA, so the agent could not read it."
+result: pass
+reported: "1. output: type: github / id: fca762cc-d62b-4b21-8b69-ed244813901d / file: release.yml / repository: abitwise/grugops / environment: npm-release / permissions: stage publish"
+source: maintainer's npm trust list output, 2026-12-02; release run 46839014514
+note: "Earlier result (2026-11-29): skipped on purpose until the next tag ('2: skip'). Before tagging v3.1.0-rc.2 the maintainer replaced the trusted publisher; npm trust list now shows environment npm-release and permissions stage publish. The tag run's publish job (environment npm-release) staged 3.1.0-rc.2 under next through it (stage id c91857e5-90a4-4148-908c-aadcf83c2a9f). Recorded in CONTRIBUTING.md release record, 3.1.0-rc.2."
 
 ### 3. Confirm what "Require two-factor authentication and disallow bypass 2fa tokens (recommended)" blocks, and that trusted publishing still works under it
 expected: Either the label refuses every token (D-05 met in full) or only granular bypass-2FA tokens (recorded as a narrower guarantee); the next staged publish proves OIDC publishing still works
-result: blocked
-blocked_by: release-build
-reason: "Maintainer reply: '3: blocked'. Needs the npmjs.com setting read by the maintainer and the next staged publish."
+result: pass
+reported: "2. yes this is the setting, always has been"
+source: maintainer's reply 2026-12-02; release run 46839014514
+note: "Earlier result: blocked (release-build). The maintainer confirmed the active setting is 'Require two-factor authentication and disallow bypass 2fa tokens (recommended)', unchanged since 2026-11-29. OIDC trusted publishing works under it: 3.1.0-rc.2 staged by the release run and published 2026-12-02T11:50:52Z. Which outcome: the second one in 'expected', recorded as a narrower guarantee — by its own wording the setting refuses tokens that bypass 2FA, narrower than D-05's 'refuses tokens'; its exact effect on other tokens stays UNKNOWN - verify (an agent cannot read the setting). gh secret list prints nothing. Recorded in CONTRIBUTING.md release record, 3.1.0-rc.2. Not recorded as an acceptance of a D-05 residual."
 
 ### 4. Triage WR-05 and WR-06 (and IN-13 to IN-15) in 46-REVIEW.md
 expected: Each marked fixed, deferred or skipped by a human, or turned into a follow-up plan; CONTRIBUTING.md and scripts/release-ci-gate.ts say the same thing about the CI gate's pass rule, GitHub rate limits and a slow CI run
@@ -54,9 +57,9 @@ retest: "2026-11-30: G-46-6b resolved by 46-18 (gap_ids [G-46-6b], SUMMARY prese
 
 ### 7. First live run of the release CI gate on the next real release tag
 expected: ci-passed concludes success only after every ci push run's test (ubuntu-latest) job on the tagged commit concluded success; publish does not start before; note whether the tag-push ci run is already listed at the first poll
-result: blocked
-blocked_by: release-build
-reason: "Needs the next real release tag; 46-VERIFICATION.md behavior_unverified_items (the gate has only run with injected fetch, sleep and clock)."
+result: pass
+source: agent-checked, release run https://github.com/abitwise/grugops/actions/runs/46839014514 (tag v3.1.0-rc.2, 2026-12-02)
+note: "Earlier result: blocked (release-build). ci-passed log: at poll 1 (08:11:57Z) the tag-push ci run 46839014507 was already listed, in progress, next to the main push run 46750931462 (completed/success); the gate waited 63 polls for the tag-push run's test (ubuntu-latest) job, then at 08:44:59Z printed 'PASS ci-passed: test (ubuntu-latest) on d503842af98825f5cba6a4a4085f35b95fa439e0 concluded success in every counted run: 46839014507, 46750931462; run 46839014507 is from the push of v3.1.0-rc.2'. ci-passed ended 08:45:02Z, publish started 08:45:07Z. The windows leg of both ci runs concluded failure and was ignored, as designed."
 source: 46-VERIFICATION.md re-verification 2026-11-30 behavior_unverified_items
 note: "2026-11-30 12:00Z and again 18:04Z: still no release tag after v3.1.0-rc.1 (git tag; npm dist-tags latest and next both 3.1.0-rc.1). Tests 2 and 3 wait on the same tag. 2026-11-30 21:55Z: still no tag after v3.1.0-rc.1; npm dist-tags latest and next both 3.1.0-rc.1."
 
@@ -152,9 +155,9 @@ note: "2026-12-01 20:35Z agent read run 46710257455 (push of main at 20d83fe7, 1
 
 ### 19. On the next release run, the gates job's git fetch origin main works with no kept token, and publish (no checkout, SHA-pinned setup-node and download-artifact) stages the tarball
 expected: gates succeeds; publish stages grugops-<version>.tgz under the right dist-tag
-result: blocked
-blocked_by: release-build
-reason: "Needs a release tag, which an agent must not push (D-03, D-07); 46-VERIFICATION.md re-verification 2026-12-01T18:04Z human_verification item 4 (plan 46-24 coverage item D4, review IN-38, IN-04, IN-05). Waits on the same tag as tests 2, 3 and 7."
+result: pass
+source: agent-checked, release run https://github.com/abitwise/grugops/actions/runs/46839014514 (tag v3.1.0-rc.2, 2026-12-02)
+note: "Earlier result: blocked (release-build). gates: checkout with persist-credentials: false; git fetch origin main fetched main and the merge-base on-main check passed; PASS version agreement: 3.1.0-rc.2 in 12 places; freshness passed. publish (no checkout; SHA-pinned setup-node and download-artifact): 'staging tarball/grugops-3.1.0-rc.2.tgz under dist-tag next', staged with id c91857e5-90a4-4148-908c-aadcf83c2a9f, shasum 2f2f01c339697f273b1c694a0aac555ca7162888 (equal to the registry's dist.shasum), provenance statement signed and logged (sigstore logIndex 4212485015). Notice only: GitHub warned the pinned download-artifact v4.3.0 targets the deprecated Node.js 20."
 
 ### 20. Decide review WR-16 (packed-install.yml checkouts keep credentials while the release.yml header says no checkout does)
 expected: Either packed-install.yml checkouts set persist-credentials: false and the test collects checkouts from that file too, or the header is narrowed; WR-16 marked fixed, deferred or skipped
@@ -177,14 +180,32 @@ reported: "pass"
 source: 46-VERIFICATION.md re-verification 2026-12-01T18:04Z human_verification item 7
 note: "Agent ran both checks as printed (with the git fetch) 2026-12-01 20:35Z. Local HEAD 5ef909c2: 'not on main', run check prints nothing. origin/main 20d83fe7: 'on main' and 'run 46710257455 (main) completed/failure: test (ubuntu-latest) completed/success' (bullet 1: ready). The triage half of this item is done: WR-16 and IN-34 to IN-39 are all marked fixed in 46-REVIEW-DISPOSITION.md (open 0 of 55); IN-35's sentence now reads 'whatever stopped that run would also stop the run the tag push starts, which ci-passed waits for until its 90-minute deadline'."
 
+### 23. Decide npm's 2FA label against D-05 (re-verification 2026-12-02, human item 1)
+expected: Either npm documents, or the maintainer confirms, that "Require two-factor authentication and disallow bypass 2fa tokens (recommended)" also refuses every other token that could publish (D-05 met in full), or the maintainer records the narrower guarantee as accepted. Today neither is recorded (UAT test 3 passed only on "the label is active" plus "OIDC publish works under it"; SECURITY T-46-18)
+result: pass
+reported: "23: pass, Olger"
+acceptance: accepted by Olger (typed name, 2026-12-02). Recorded meaning: D-05 is met by the stricter of the two "Publishing access" options npm offers, "Require two-factor authentication and disallow bypass 2fa tokens (recommended)". The maintainer confirmed only two options exist and the other ("... or a granular access token with bypass 2fa enabled") is weaker. A bypass-2FA token is refused; any other token still needs the maintainer's 2FA code to publish; releases use OIDC trusted publishing and no npm token is stored in the repository or its secrets. D-05's aim, that no stored token can publish without the maintainer, holds. The npm setting was not changed.
+
+### 24. Triage the 8 open review findings (re-verification 2026-12-02, human item 2)
+expected: Each of WR-17, WR-18, WR-19 and IN-40 to IN-44 in 46-REVIEW-DISPOSITION.md is fixed, deferred or skipped. WR-19 first: the 3.1.0-rc.2 release record names who ran `npm stage approve` (or says UNKNOWN - verify), says publish ran in npm-release, and dates steps 1 to 3 of "Protecting the publish job". WR-18: claim row C-28-004 stops saying latest is 3.1.0-rc.0. WR-17: the docs rule and the version check end a release-version pin at the same place before 3.1.0 is documented
+result: pass
+reported: "24. I ran npm stage approve for 3.1.0-rc.2 (Olger), go with recommended plan"
+note: "Maintainer stated he ran `npm stage approve` for 3.1.0-rc.2 and chose the recommended plan. Quick task 261202-hv5 fixed WR-17 (5e26db54, d70861c9), WR-18 (85adba46) and WR-19 (5707bf83; the rc.2 record now names Olger as approver, the npm-release deployment 8220938673 and steps 1 to 4, with the step-4 time UNKNOWN - verify). IN-40 to IN-44 deferred (46-REVIEW-DISPOSITION.md, open 0 of 63). Gates after the fix: check:claim-anchors, freshness, tsc, validator, story-docs, diff-disposition all pass; 4 touched test files 234/234; version-agreement PASS in 12 places."
+
+### 25. Look at the rendered provenance badge for 3.1.0-rc.2 (optional; re-verification 2026-12-02, human item 3)
+expected: https://www.npmjs.com/package/grugops/v/3.1.0-rc.2 shows a provenance badge linking to release run 46839014514. The registry data it renders from is confirmed (`dist.attestations.provenance.predicateType` = https://slsa.dev/provenance/v1)
+result: pass
+reported: "25. I think there is badge, if you mean green check (Built and signed on GitHub Actions)."
+note: "\"Built and signed on GitHub Actions\" is npm's provenance indicator. Recorded in the CONTRIBUTING.md 3.1.0-rc.2 entry (5707bf83)."
+
 ## Summary
 
-total: 22
-passed: 9
+total: 25
+passed: 16
 issues: 9
 pending: 0
-skipped: 1
-blocked: 3
+skipped: 0
+blocked: 0
 
 ## Gaps
 

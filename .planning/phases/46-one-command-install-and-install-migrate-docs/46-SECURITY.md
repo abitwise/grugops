@@ -208,11 +208,13 @@ node-floor (401 passed) and target-rules (54 passed). No network call, no write 
 
 ## Residuals on Closed Threats (human-pending, not counted as open)
 
-- T-46-39: CONTRIBUTING.md "Protecting the publish job" step 4 (trusted publisher requires `npm-release`) is not done; deferred to just before the next tag (46-VERIFICATION.md human item 1).
-- T-46-18: the effect of npm's "disallow bypass 2fa tokens" label is `UNKNOWN - verify` (UAT test 3 blocked).
-- T-46-38, T-46-44, T-46-55 to T-46-58, T-46-62 to T-46-64: the CI gate is unit-tested only; it has not run inside a real release (46-VERIFICATION.md behavior_unverified_items).
-- T-46-109: the first release run without a publish checkout is a pending end-of-phase check.
-- 46-VERIFICATION.md covers plans up to 46-23; plans 46-24 to 46-26 were checked in this audit directly.
+Re-checked 2026-12-02 at `001bf5b7`, after the 3.1.0-rc.2 release (release run 46839014514, recorded in CONTRIBUTING.md "Release record" and 46-UAT.md tests 2, 3, 7 and 19):
+
+- T-46-39: closed by evidence. The maintainer's `npm trust list grugops` output names environment `npm-release` with permissions `stage publish` (UAT test 2), and rc.2 was staged through it.
+- T-46-18: closed by the maintainer's typed acceptance (46-UAT.md test 23, "23: pass, Olger", 2026-12-02). npm offers two "Publishing access" options; the package uses the stricter, "Require two-factor authentication and disallow bypass 2fa tokens (recommended)". A bypass-2FA token is refused and any other token still needs the maintainer's 2FA code, so no stored token can publish alone, which is D-05's aim. The setting was not changed.
+- T-46-38, T-46-44, T-46-55 to T-46-58, T-46-62 to T-46-64: the CI gate has now run inside a real release. In run 46839014514 it saw the tag-push ci run at its first poll, waited 63 polls for that run's `test (ubuntu-latest)` job, passed, and publish started after it (UAT test 7).
+- T-46-109: done. In the same run `gates` fetched main without stored credentials and `publish` staged the tarball with no checkout; the staged shasum equals the registry's (UAT test 19).
+- Changes since the 2026-12-01 audit (`8495a88c..001bf5b7`) only add mitigations: every checkout in packed-install.yml now sets `persist-credentials: false` (review WR-16), and the tarball-name check uses the shared `NPX_VERSION_SHAPE` (review IN-36). Grep at L1: no `NPM_TOKEN` in either workflow; `id-token: write` only on the publish job (release.yml:223), which runs in `environment: npm-release`; 5 of 5 checkouts drop credentials; the tag filter is `v[0-9]+.[0-9]+.[0-9]+`.
 
 Threat flags from SUMMARYs: none unregistered (46-02 to 46-05, 46-08, 46-09, 46-11, 46-12, 46-14, 46-19 map to registered IDs; other SUMMARYs have no Threat Flags section).
 
@@ -223,6 +225,7 @@ Threat flags from SUMMARYs: none unregistered (46-02 to 46-05, 46-08, 46-09, 46-
 | Audit Date | Threats Total | Closed | Open | Run By |
 |------------|---------------|--------|------|--------|
 | 2026-12-01 | 125 | 125 | 0 | gsd-security-auditor (L1, block_on high), at 8495a88c |
+| 2026-12-02 | 125 | 125 | 0 | secure-phase L1 re-check (block_on high), at 001bf5b7 |
 
 ---
 
@@ -233,4 +236,12 @@ Threat flags from SUMMARYs: none unregistered (46-02 to 46-05, 46-08, 46-09, 46-
 - [x] `threats_open: 0` confirmed
 - [x] `status: verified` set in frontmatter
 
-**Approval:** verified 2026-12-01 by the secure-phase audit (agent). The human-pending residuals above stay open as end-of-phase checks, not as threats.
+**Approval:** verified 2026-12-01 by the secure-phase audit (agent) and re-checked 2026-12-02 (agent, L1). No human-pending residual remains; T-46-18 was closed by the maintainer's typed acceptance on 2026-12-02.
+
+## Security Audit 2026-12-02
+
+| Metric | Count |
+|---|---|
+| Threats found | 125 |
+| Closed | 125 |
+| Open | 0 |

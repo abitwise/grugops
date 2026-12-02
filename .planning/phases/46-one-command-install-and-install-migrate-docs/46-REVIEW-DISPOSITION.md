@@ -3,6 +3,58 @@ phase: 46
 review: 46-REVIEW.md
 titles: json
 findings:
+  - id: WR-20
+    severity: warning
+    disposition: deferred
+    title: "The WR-17 rewrite makes the docs rule flag the `<version>` placeholder when punctuation or markup follows it, which the old rule allowed"
+  - id: WR-21
+    severity: warning
+    disposition: deferred
+    title: "The rc.2 record says the trusted publisher was replaced before the tag, but nothing in the repository shows when it was replaced"
+  - id: IN-45
+    severity: info
+    disposition: deferred
+    title: "The new WR-17 table test checks the docs rule against a copy of its own logic, and one version-check test title says the docs rule agrees when it does not"
+  - id: IN-46
+    severity: info
+    disposition: deferred
+    title: "The approval line ties a stage id to a statement that does not name it"
+  - id: IN-47
+    severity: info
+    disposition: deferred
+    title: "The record dates the steps but does not say they were done out of the stated order"
+  - id: WR-17
+    severity: warning
+    disposition: fixed
+    title: "The IN-37 fix claims the docs rule and the version check end a pin at the same place, but they disagree for release versions, and the docs rule treats release and pre-release versions differently"
+  - id: WR-18
+    severity: warning
+    disposition: fixed
+    title: "Claim registry row C-28-004 says `latest` still points at `3.1.0-rc.0`, and CONTRIBUTING.md contradicts that twice"
+  - id: WR-19
+    severity: warning
+    disposition: fixed
+    title: "The 3.1.0-rc.2 release record leaves out what \"Protecting the publish job\" step 5 requires, and names no approver"
+  - id: IN-40
+    severity: info
+    disposition: deferred
+    title: "The version-agreement.ts header still says README pins are compared exactly with no trimming, which npxPinOf now contradicts"
+  - id: IN-41
+    severity: info
+    disposition: deferred
+    title: "Claim rows C-28-005, C-28-091 and C-28-092 now quote `3.1.0-rc.2`, but their evidence and caveats still name `3.1.0-rc.1`"
+  - id: IN-42
+    severity: info
+    disposition: deferred
+    title: "The IN-36 guard finds only one spelling of the character class, and a test file still keeps its own copy of the \"one shared\" shape"
+  - id: IN-43
+    severity: info
+    disposition: deferred
+    title: "NPX_VERSION_SHAPE is called SemVer, but it admits versions SemVer and npm reject"
+  - id: IN-44
+    severity: info
+    disposition: deferred
+    title: "checkoutCredentialProblems still misses a quoted `uses:` value, and jobNames misses a quoted job key"
   - id: IN-34
     severity: info
     disposition: fixed
@@ -224,20 +276,33 @@ findings:
     disposition: fixed
     title: "`packed-install.test.ts` gives ten sequential npx steps a 170-second test timeout"
 open: 0
-total: 55
-recorded: 2026-12-01T19:15:00.670Z
+total: 68
+recorded: 2026-12-02T13:11:58.402Z
 ---
 
 # Phase 46: Code Review Disposition
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
-| IN-34 | info | fixed | 46-REVIEW-FIX.md |
-| IN-35 | info | fixed | 46-REVIEW-FIX.md |
-| IN-36 | info | fixed | 46-REVIEW-FIX.md |
-| IN-37 | info | fixed | 46-REVIEW-FIX.md |
-| IN-38 | info | fixed | 46-REVIEW-FIX.md |
-| IN-39 | info | fixed | 46-REVIEW-FIX.md |
+| WR-20 | warning | deferred | deferred by the maintainer on 2026-12-02 ("close it"): minor, fails closed or record wording; follow-up todo .planning/todos/pending/2026-12-02-phase-46-deferred-review-findings.md |
+| WR-21 | warning | deferred | deferred by the maintainer on 2026-12-02 ("close it"): minor, fails closed or record wording; follow-up todo .planning/todos/pending/2026-12-02-phase-46-deferred-review-findings.md |
+| IN-45 | info | deferred | deferred by the maintainer on 2026-12-02 ("close it"): minor, fails closed or record wording; follow-up todo .planning/todos/pending/2026-12-02-phase-46-deferred-review-findings.md |
+| IN-46 | info | deferred | deferred by the maintainer on 2026-12-02 ("close it"): minor, fails closed or record wording; follow-up todo .planning/todos/pending/2026-12-02-phase-46-deferred-review-findings.md |
+| IN-47 | info | deferred | deferred by the maintainer on 2026-12-02 ("close it"): minor, fails closed or record wording; follow-up todo .planning/todos/pending/2026-12-02-phase-46-deferred-review-findings.md |
+| WR-17 | warning | fixed | quick task 261202-hv5 (5e26db54, d70861c9): docs rule and version check share npxPinsIn; IN-43 trailing-dot case stays open (not in the current review) |
+| WR-18 | warning | fixed | quick task 261202-hv5 (85adba46): C-28-004 gives the 2026-12-02 reading latest 3.1.0-rc.1, next 3.1.0-rc.2 (not in the current review) |
+| WR-19 | warning | fixed | quick task 261202-hv5 (5707bf83): rc.2 record names Olger as approver, the npm-release deployment and steps 1 to 4 (not in the current review) |
+| IN-40 | info | deferred | deferred by the maintainer on 2026-12-02 (46-UAT.md test 24, "go with recommended plan"); minor, no effect on the phase goal (not in the current review) |
+| IN-41 | info | deferred | deferred by the maintainer on 2026-12-02 (46-UAT.md test 24, "go with recommended plan"); minor, no effect on the phase goal (not in the current review) |
+| IN-42 | info | deferred | deferred by the maintainer on 2026-12-02 (46-UAT.md test 24, "go with recommended plan"); minor, no effect on the phase goal (not in the current review) |
+| IN-43 | info | deferred | deferred by the maintainer on 2026-12-02 (46-UAT.md test 24, "go with recommended plan"); minor, no effect on the phase goal (not in the current review) |
+| IN-44 | info | deferred | deferred by the maintainer on 2026-12-02 (46-UAT.md test 24, "go with recommended plan"); minor, no effect on the phase goal (not in the current review) |
+| IN-34 | info | fixed | 46-REVIEW-FIX.md (not in the current review) |
+| IN-35 | info | fixed | 46-REVIEW-FIX.md (not in the current review) |
+| IN-36 | info | fixed | 46-REVIEW-FIX.md (not in the current review) |
+| IN-37 | info | fixed | 46-REVIEW-FIX.md (not in the current review) |
+| IN-38 | info | fixed | 46-REVIEW-FIX.md (not in the current review) |
+| IN-39 | info | fixed | 46-REVIEW-FIX.md (not in the current review) |
 | WR-16 | warning | fixed | 46-REVIEW-FIX.md (not in the current review) |
 | WR-15 | warning | fixed | plan 46-24 (898d037b, 4012ec31) (not in the current review) |
 | IN-32 | info | fixed | plan 46-24 (898d037b, 4012ec31) (not in the current review) |

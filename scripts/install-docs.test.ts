@@ -26,6 +26,8 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { shippedDocs } from "../install/kit-source.js";
+import { NPX_VERSION_SHAPE } from "../install/npx-marker.js";
+import { npxPinsIn } from "./version-agreement.js";
 
 const REPO_ROOT = join(import.meta.dirname, "..");
 
@@ -70,18 +72,22 @@ export function unpinnedNpxFindings(text: string): number[] {
 
 /**
  * Lines with an npx command for the package whose pin is not an exact version (`X.Y.Z` or
- * `X.Y.Z-<pre-release>`) or the `<version>` placeholder: a tag (`@next`), a range (`@^3`, `@~3.1.0`),
- * a partial version (`@3`, `@3.1`) or any other placeholder (`@<v>`). Scoped to npx commands, with any
- * npx options between, like the unpinned rule. A version is exact only when the next character cannot
- * continue a version (anything but a letter, digit, `.`, `+` or `-`), or is a sentence-ending `.`, so
- * `@3.1.0.5` and `@3.1.0+build` are findings and `@3.1.0.`, `@3.1.0</code>` and `**@3.1.0**` are not.
- * scripts/version-agreement.ts ends a README pin at the same place (review IN-37).
+ * `X.Y.Z-<pre-release>`, as NPX_VERSION_SHAPE in install/npx-marker.ts defines it) or the `<version>`
+ * placeholder: a tag (`@next`), a range (`@^3`, `@~3.1.0`), a partial version (`@3`, `@3.1`), a build
+ * part (`@3.1.0+build`) or any other placeholder (`@<v>`). Scoped to npx commands, with any npx options
+ * between, like the unpinned rule. The pin is read by npxPinsIn from scripts/version-agreement.ts, the
+ * same function the version check uses, so both end a pin in the same place for release and
+ * pre-release versions (review WR-17): `@3.1.0.)`, `@3.1.0.</code>` and `**@3.1.0**` are exact, and
+ * `@3.1.0.5` is not. The placeholder counts only as exactly `<version>` ending at whitespace, a
+ * backtick, a quote or a closing bracket.
  */
 export function inexactPinFindings(text: string): number[] {
-  return linesMatching(
-    text,
-    /(?<![\w.-])npx(?:\.cmd)?(?:\s+-\S+)*\s+grugops@(?!(?:\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?|<version>)(?=$|[^0-9A-Za-z.+-]|\.(?:$|\s)))/,
-  );
+  const out: number[] = [];
+  text.split("\n").forEach((line, i) => {
+    const inexact = npxPinsIn(line).some((pin) => pin !== "<version>" && !NPX_VERSION_SHAPE.test(pin));
+    if (inexact) out.push(i + 1);
+  });
+  return out;
 }
 
 /** Lines that name the drifted plugin: `grug` at the `grugops` marketplace, written with an `@`. */
@@ -149,6 +155,7 @@ describe("the five command predicates on planted lines", () => {
     ["inexactPinFindings", inexactPinFindings, "npx grugops@<v> --claude"],
     ["inexactPinFindings", inexactPinFindings, "npx grugops@3.1.0.5 --claude"],
     ["inexactPinFindings", inexactPinFindings, "npx grugops@3.1.0+build --claude"],
+    ["inexactPinFindings", inexactPinFindings, "npx grugops@3.1.0-. --claude"],
   ];
   for (const [name, rule, line] of fires) {
     it(`${name} fires on ${JSON.stringify(line)}, and names its line`, () => {
@@ -177,6 +184,13 @@ describe("the five command predicates on planted lines", () => {
     "**npx grugops@3.1.0-rc.1**",
     "npx grugops@3.1.0-rc.1!",
     "run npx grugops@3.1.0-rc.1.",
+    // A release version ends in the same place as a pre-release version (review WR-17).
+    "(run npx grugops@3.1.0.)",
+    "run npx grugops@3.1.0.**",
+    "run npx grugops@3.1.0.,",
+    "<code>npx grugops@3.1.0.</code>",
+    "run npx grugops@3.1.0.",
+    "**npx grugops@3.1.0**",
   ];
   for (const line of quiet) {
     it(`every predicate stays quiet on ${JSON.stringify(line)}`, () => {
@@ -197,6 +211,29 @@ describe("an npx command pinned to anything but an exact version or <version> is
   for (const line of loose) {
     it(`${JSON.stringify(line)} is one inexact npx pin finding`, () => {
       expect(commandFindings(line)).toEqual(["inexact npx pin at line 1"]);
+    });
+  }
+});
+
+describe("the docs rule and the version check end a pin in the same place (review WR-17)", () => {
+  // Each line with the pins npxPinsIn must read from it, written out by hand.
+  const table: Array<[string, string[]]> = [
+    ["(run npx grugops@3.1.0.)", ["3.1.0"]],
+    ["run npx grugops@3.1.0.**", ["3.1.0"]],
+    ["run npx grugops@3.1.0.,", ["3.1.0"]],
+    ["<code>npx grugops@3.1.0.</code>", ["3.1.0"]],
+    ["run npx grugops@3.1.0-rc.1.", ["3.1.0-rc.1"]],
+    // The docs rule is quiet on this line only because NPX_VERSION_SHAPE admits a trailing `.` in a
+    // pre-release; whether it should is review IN-43. The version check reports the pin either way.
+    ["run npx grugops@3.1.0-rc.1..", ["3.1.0-rc.1."]],
+    ["npx grugops@3.1.0-. --claude", ["3.1.0-"]],
+    ["npx grugops@<version> --migrate", ["<version>"]],
+  ];
+  for (const [line, pins] of table) {
+    it(`${JSON.stringify(line)} reads as ${JSON.stringify(pins)}, and the docs rule follows NPX_VERSION_SHAPE on it`, () => {
+      expect(npxPinsIn(line)).toEqual(pins);
+      const exact = pins.every((pin) => pin === "<version>" || NPX_VERSION_SHAPE.test(pin));
+      expect(inexactPinFindings(line)).toEqual(exact ? [] : [1]);
     });
   }
 });

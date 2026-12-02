@@ -17,6 +17,8 @@ import { dirname, join } from "node:path";
 import {
   RELEASE_TAG_RE,
   VERSION_SOURCE_PATHS,
+  npxPinOf,
+  npxPinsIn,
   readVersionSources,
   versionAgreementProblems,
   type VersionSources,
@@ -160,6 +162,24 @@ describe("versionAgreementProblems over fixtures", () => {
     expect(stale).toEqual(['README.md npx grugops@: found "3.0.0", expected "3.1.0-rc.1" (package.json version)']);
     const range = versionAgreementProblems({ ...fixture(), readme: "# grugops\n\nnpx grugops@^3 --claude\n" });
     expect(range).toEqual(['README.md npx grugops@: found "^3", expected "3.1.0-rc.1" (package.json version)']);
+  });
+
+  it("an exact release-version README pin that ends a sentence or sits next to markup gives no problem, as in the docs rule (review WR-17)", () => {
+    for (const line of ["(run npx grugops@3.1.0.)", "run npx grugops@3.1.0.**", "run npx grugops@3.1.0.,", "<code>npx grugops@3.1.0.</code>"]) {
+      const readme = `# grugops\n\n${line}\n`;
+      expect(versionAgreementProblems({ ...fixture("3.1.0"), readme }), line).toEqual([]);
+    }
+  });
+
+  it("a pre-release README pin followed by two periods keeps one of them, as in the docs rule (review WR-17)", () => {
+    const problems = versionAgreementProblems({ ...fixture(), readme: "# grugops\n\nrun npx grugops@3.1.0-rc.1..\n" });
+    expect(problems).toEqual(['README.md npx grugops@: found "3.1.0-rc.1.", expected "3.1.0-rc.1" (package.json version)']);
+  });
+
+  it("npxPinOf and npxPinsIn are exported, the one definition of where a pin ends (review WR-17)", () => {
+    expect(npxPinOf("3.1.0.")).toBe("3.1.0");
+    expect(npxPinOf("<v>")).toBe("<v>");
+    expect(npxPinsIn("(run npx grugops@3.1.0.)")).toEqual(["3.1.0"]);
   });
 
   it("a README whose only npx line is `npx --yes grugops@3.1.0-rc.1 --claude` gives no problem (review IN-07)", () => {

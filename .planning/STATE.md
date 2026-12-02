@@ -6,10 +6,10 @@ current_phase: 46
 current_phase_name: One-command install and install --migrate docs
 status: verifying
 stopped_at: Completed 46-26-PLAN.md
-last_updated: "2026-12-01T20:54:42.395Z"
-last_activity: 2026-12-01
+last_updated: "2026-12-02T13:06:43.500Z"
+last_activity: 2026-12-02
 last_activity_desc: Phase 46 execution started
-state_head: 8c222a02ec2002a81ae4265ddea6a36bdedd346c
+state_head: 5707bf83d7371a6fa6e0293b5187e5450d16a4db
 progress:
   total_phases: 6
   completed_phases: 2
@@ -31,8 +31,8 @@ See: .planning/PROJECT.md (updated 2026-11-27 after Phase 45)
 
 Phase: 46 (One-command install and install --migrate docs) — EXECUTING
 Plan: 26 of 26
-Status: Phase complete — ready for verification
-Last activity: 2026-12-01 — Phase 46 execution started
+Status: Phase complete — human verification needed (46-UAT.md tests 23-25)
+Last activity: 2026-12-02 - Completed quick task 261202-hv5: Fix Phase 46 review findings WR-17, WR-18, WR-19
 
 ## Gap-closure round 7 — PLANNED 2026-08-06, ready to execute
 
@@ -2813,6 +2813,7 @@ Recent decisions affecting current work:
 | 261123-te4 | Bump the artifact version to 3.0.0 for the v3.0 release (release tag v3.0.0) | 2026-11-23 | 3b7d09ab | [261123-te4-bump-the-artifact-version-to-3-0-0-for-t](./quick/261123-te4-bump-the-artifact-version-to-3-0-0-for-t/) |
 | 3 | Update CLAUDE.md artifact-version note to 3.0.0 (tag v3.0.0) | 2026-11-23 | 9a1f641f | — |
 | 4 | Bump every version text to 3.1.0-rc.2 for the next release candidate (commit 8c222a02) | 2026-12-01 | 8c222a02 | — |
+| 261202-hv5 | Fix Phase 46 review findings WR-17, WR-18, WR-19 | 2026-12-02 | 5707bf83 | [261202-hv5-fix-phase-46-review-findings-wr-17-wr-18](./quick/261202-hv5-fix-phase-46-review-findings-wr-17-wr-18/) |
 
 ## Deferred Items
 
