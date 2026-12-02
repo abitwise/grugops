@@ -1,14 +1,18 @@
 ---
-status: complete
+status: testing
 phase: 46-one-command-install-and-install-migrate-docs
 source: [46-VERIFICATION.md]
 started: 2026-11-29T22:29:10Z
-updated: 2026-12-02T11:55:58.785Z
+updated: 2026-12-02T12:32:18Z
 ---
 
 ## Current Test
 
-[testing complete]
+number: 23
+name: Decide npm's 2FA label against D-05
+expected: |
+  Either npm documents, or the maintainer confirms, that the label also refuses every other token that could publish (D-05 met in full), or the maintainer records the narrower guarantee as accepted
+awaiting: user response
 
 ## Tests
 
@@ -180,12 +184,24 @@ reported: "pass"
 source: 46-VERIFICATION.md re-verification 2026-12-01T18:04Z human_verification item 7
 note: "Agent ran both checks as printed (with the git fetch) 2026-12-01 20:35Z. Local HEAD 5ef909c2: 'not on main', run check prints nothing. origin/main 20d83fe7: 'on main' and 'run 46710257455 (main) completed/failure: test (ubuntu-latest) completed/success' (bullet 1: ready). The triage half of this item is done: WR-16 and IN-34 to IN-39 are all marked fixed in 46-REVIEW-DISPOSITION.md (open 0 of 55); IN-35's sentence now reads 'whatever stopped that run would also stop the run the tag push starts, which ci-passed waits for until its 90-minute deadline'."
 
+### 23. Decide npm's 2FA label against D-05 (re-verification 2026-12-02, human item 1)
+expected: Either npm documents, or the maintainer confirms, that "Require two-factor authentication and disallow bypass 2fa tokens (recommended)" also refuses every other token that could publish (D-05 met in full), or the maintainer records the narrower guarantee as accepted. Today neither is recorded (UAT test 3 passed only on "the label is active" plus "OIDC publish works under it"; SECURITY T-46-18)
+result: [pending]
+
+### 24. Triage the 8 open review findings (re-verification 2026-12-02, human item 2)
+expected: Each of WR-17, WR-18, WR-19 and IN-40 to IN-44 in 46-REVIEW-DISPOSITION.md is fixed, deferred or skipped. WR-19 first: the 3.1.0-rc.2 release record names who ran `npm stage approve` (or says UNKNOWN - verify), says publish ran in npm-release, and dates steps 1 to 3 of "Protecting the publish job". WR-18: claim row C-28-004 stops saying latest is 3.1.0-rc.0. WR-17: the docs rule and the version check end a release-version pin at the same place before 3.1.0 is documented
+result: [pending]
+
+### 25. Look at the rendered provenance badge for 3.1.0-rc.2 (optional; re-verification 2026-12-02, human item 3)
+expected: https://www.npmjs.com/package/grugops/v/3.1.0-rc.2 shows a provenance badge linking to release run 46839014514. The registry data it renders from is confirmed (`dist.attestations.provenance.predicateType` = https://slsa.dev/provenance/v1)
+result: [pending]
+
 ## Summary
 
-total: 22
+total: 25
 passed: 13
 issues: 9
-pending: 0
+pending: 3
 skipped: 0
 blocked: 0
 
