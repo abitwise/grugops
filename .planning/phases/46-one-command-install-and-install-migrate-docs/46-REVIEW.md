@@ -1,120 +1,160 @@
 ---
 phase: 46-one-command-install-and-install-migrate-docs
-reviewed: 2026-12-01T19:03:12Z
+reviewed: 2026-12-02T12:14:39Z
 depth: standard
-files_reviewed: 11
+files_reviewed: 19
 files_reviewed_list:
+  - .claude-plugin/plugin.json
   - .github/workflows/packed-install.yml
   - .github/workflows/release.yml
-  - scripts/release-workflow.test.ts
   - CONTRIBUTING.md
+  - README.md
+  - agent-factory/VERSION
+  - docs/audit/28-claim-registry.md
+  - install/README.md
+  - install/npx-marker.js
   - install/npx-marker.ts
   - install/npx-mode.test.ts
+  - package.json
   - scripts/install-docs.test.ts
-  - scripts/version-agreement.ts
+  - scripts/packed-install-check.js
   - scripts/packed-install-check.ts
-  - scripts/check-foundation-guards.ts
-  - scripts/release-ci-gate.ts
+  - scripts/release-workflow.test.ts
+  - scripts/version-agreement.js
+  - scripts/version-agreement.test.ts
+  - scripts/version-agreement.ts
 findings:
   critical: 0
-  warning: 0
-  info: 6
-  total: 6
+  warning: 3
+  info: 5
+  total: 8
 status: issues_found
 ---
 
-# Phase 46: Code Review Report (incremental re-review after the WR-16 fix, commit 1311d78a)
+# Phase 46: Code Review Report (incremental re-review after the IN-34 to IN-39 fixes and the 3.1.0-rc.2 bump)
 
-**Reviewed:** 2026-12-01T19:03:12Z
+**Reviewed:** 2026-12-02T12:14:39Z
 **Depth:** standard
-**Files Reviewed:** 11 (3 changed; 8 re-read only to re-check the findings carried forward)
+**Files Reviewed:** 19
 **Status:** issues_found
 
 ## Narrative Findings (AI reviewer)
 
 ## Summary
 
-This is an incremental re-review of `git diff be02a3d2..HEAD` over `.github/workflows/packed-install.yml`, `.github/workflows/release.yml` and `scripts/release-workflow.test.ts`. Only commit 1311d78a changed source in that range. It is the WR-16 fix. The other files in `files_reviewed_list` were re-read only to re-check IN-34 to IN-38.
+Scope: `git diff d5bdcfba..HEAD` over the 19 listed files. The range holds the six review-fix commits (d2e5397b to 86e3e120), the version bump to `3.1.0-rc.2` (8c222a02) and the `3.1.0-rc.2` release record (6a7da76d).
 
-**WR-16: resolved.** I checked each of the three claims:
+What I checked and what held:
 
-- **No job in packed-install.yml needs git credentials after checkout.** The `pack`, `install` and `node-floor` checkouts now set `persist-credentials: false` (`packed-install.yml:47-50`, `:76-79`, `:147-150`). `windows-npx-cmd` has no checkout. The only git command in `scripts/packed-install-check.ts` is `git init -q` in a fresh temp directory (`:209`). A grep of `install/*.ts` found no git `fetch`, `pull`, `push`, `clone`, `ls-remote` or `remote` call; the `push` hits are comments and the ask-rule table (`install/checkpoint-ask-rules.ts:83`). `package.json` has no `prepack`, `prepare` or `postpack` script, so `npm pack` runs no git command. The `windows-npx-cmd` job runs `git init -q` only.
-- **The test fails when a called workflow's checkout keeps credentials.** `npx vitest run scripts/release-workflow.test.ts` passes 101 of 101. I then copied the workflows and the test to the scratchpad and changed only the copied `packed-install.yml`:
-  - With `persist-credentials` removed from `install`, the test failed: "the packed-install.yml install checkout keeps no token in .git/config".
-  - With `pack` set to `persist-credentials: true`, it failed the same way.
-  - A new plain job with a default checkout failed this test and "has exactly the four planned jobs".
-  - Two less likely shapes still pass; see IN-39.
-- **The header claim is now true.** Every checkout in the release run sets `persist-credentials: false`: `gates` and `ci-passed` in release.yml, and `pack`, `install` and `node-floor` in the called packed-install.yml. `publish` and `windows-npx-cmd` have none. The new header in packed-install.yml ("none of them pushes or fetches") matches the source.
+- **Committed `.js`:** `npm run freshness` prints "All build outputs fresh: 103 committed .js file(s) match a rebuild of their sources". None of `install/npx-marker.js`, `scripts/packed-install-check.js` or `scripts/version-agreement.js` is hand-edited.
+- **Version bump:** `node scripts/version-agreement.js v3.1.0-rc.2` prints `PASS version agreement: 3.1.0-rc.2 in 12 places`. `package-lock.json` moved too (both root fields read `3.1.0-rc.2`). The local tag `v3.1.0-rc.2` points at `d503842af98825f5cba6a4a4085f35b95fa439e0`, the commit the release record names. No `3.1.0-rc.1` is left in a shipped text. The ones that remain are test fixtures and dated comments.
+- **Targeted tests:** `npx vitest run scripts/release-workflow.test.ts scripts/install-docs.test.ts scripts/version-agreement.test.ts install/npx-mode.test.ts` passes 4 files and 216 tests.
+- **IN-34, IN-35, IN-38 (text only):** the new header and comment text matches the source. Every action in `packed-install.yml` is `@v4`. The tests require `@v4$` (`release-workflow.test.ts:413`, `:571`). `ci.yml` runs on every `push`, tags included, so the IN-35 sentence ("whatever stopped that run would also stop the run the tag push starts") holds.
+- **IN-36:** `packed-install-check.ts` now reads the version from the tarball name with `NPX_VERSION_SHAPE`. This accepts the same names as before. The shared import only works from a checkout, which is how `packed-install.yml:96` runs it.
+- **IN-39:** `JOB_LINE_RE` and `checkoutCredentialProblems` close both mutations from the last review. One less likely bypass remains (IN-44).
 
-One limit, which the fix report also states: commit 1311d78a is not on any remote branch yet (`git branch -r --contains 1311d78a` is empty), so no GitHub run has run the credential-free checkouts. The reasoning above is a reading of the code, not a green run. That run will confirm it the first time it happens.
+New findings: three warnings and five info items.
 
-**Carried forward.** I re-checked IN-34, IN-35, IN-36, IN-37 and IN-38 against the current source. All five still hold, so none was dropped. I updated their line numbers to the current files; their substance is unchanged. IN-34's tag-pinned `pack` actions are still there. The WR-16 fix added a `with:` block to the `pack` checkout but did not pin it.
+- **WR-17:** the IN-37 fix says the docs rule and the version check now end a pin at the same place. Probes show they still disagree.
+- **WR-18:** the claim registry row touched by the bump still says `latest` points at `3.1.0-rc.0`. `CONTRIBUTING.md` contradicts that twice.
+- **WR-19:** the `3.1.0-rc.2` record is the first release after the trusted publisher began requiring `npm-release`. It leaves out what "Protecting the publish job" step 5 requires it to record.
 
-**New.** One Info finding, IN-39, on two gaps in the new credentials test. No new warning or critical.
+Not reviewed (outside the file list): `CHANGELOG.md` still has an empty `## [Unreleased]` and no entry for any `3.1.0-rc.*`, although `3.1.0-rc.1` and `3.1.0-rc.2` are published. Whether rc versions get changelog entries is a project choice, `UNKNOWN - verify`.
+
+## Warnings
+
+### WR-17: The IN-37 fix claims the docs rule and the version check end a pin at the same place, but they disagree for release versions, and the docs rule treats release and pre-release versions differently
+
+**File:** `scripts/install-docs.test.ts:72-85`, `scripts/version-agreement.ts:137-148,194`, `scripts/version-agreement.test.ts:150-156`
+**Issue:** The `inexactPinFindings` lookahead accepts a `.` only before end of line or whitespace: `\.(?:$|\s)`. `npxPinOf` drops one trailing `.` whatever follows it. For a pre-release version this difference is hidden. The pre-release class `[0-9A-Za-z.-]+` swallows the sentence-ending dot, and the lookahead then sees the next character. A release version has no pre-release part, so it cannot hide the dot. I ran the two regexes as committed on `(run npx grugops@<v><tail>`:
+
+| line | docs rule | version check |
+|---|---|---|
+| `...@3.1.0.)`, `...@3.1.0.**`, `...@3.1.0.,`, `...@3.1.0.</code>` | **flags it as inexact** | agrees (`3.1.0`) |
+| `...@3.1.0-rc.1.)`, `...@3.1.0-rc.1.**`, `...@3.1.0-rc.1.,` | quiet | agrees |
+| `...@3.1.0-rc.1..` | quiet | **red** (`3.1.0-rc.1.`) |
+| `...@3.1.0-.` | quiet | **red** (`3.1.0-`) |
+
+So the doc comments at `install-docs.test.ts:78` ("scripts/version-agreement.ts ends a README pin at the same place") and `version-agreement.ts:138` are false. The same README line passes or fails the docs rule depending on whether the version has a pre-release part. The first final release (`3.1.0`) is where this first shows up. Every new quiet case uses `3.1.0-rc.1`, so no test covers a release version. That is how the gap passed the fix.
+**Fix:** Keep one definition of where a pin ends. Export `npxPinOf` (and `NPX_RE`'s capture) from `version-agreement.ts`, and build the docs rule from it, so both guards use the same code:
+
+```ts
+// scripts/install-docs.test.ts
+import { npxPinOf } from "./version-agreement.js";
+import { NPX_VERSION_SHAPE } from "../install/npx-marker.js";
+const NPX_PIN_RE = /(?<![\w.-])npx(?:\.cmd)?(?:\s+-\S+)*\s+grugops@([^\s`'")\]}]*)/g;
+export function inexactPinFindings(text: string): number[] {
+  return text.split("\n").flatMap((line, i) =>
+    [...line.matchAll(NPX_PIN_RE)].some((m) => { const pin = npxPinOf(m[1]); return pin !== "<version>" && !NPX_VERSION_SHAPE.test(pin); }) ? [i + 1] : []);
+}
+```
+
+Add release-version quiet cases (`run npx grugops@3.1.0.`, `(npx grugops@3.1.0.)`, `**npx grugops@3.1.0**`) to both test files.
+
+### WR-18: Claim registry row C-28-004 says `latest` still points at `3.1.0-rc.0`, and CONTRIBUTING.md contradicts that twice
+
+**File:** `docs/audit/28-claim-registry.md:183`
+**Issue:** The bump commit (8c222a02) edited this line to add "RE-MEASURED 2026-12-01 for the move to `3.1.0-rc.2`". It kept: "WHAT THIS ROW STILL DOES NOT CLAIM: that `latest` points at `3.1.0-rc.1`; it still points at `3.1.0-rc.0`, which does not install, and moving it is a human decision." The repository says otherwise:
+- `CONTRIBUTING.md:341-343` (the 3.1.0-rc.1 record): "On 2026-11-29, after the approval, the maintainer moved `latest` to `3.1.0-rc.1`".
+- `CONTRIBUTING.md:36-37` (History): "On 2026-11-29 the maintainer moved `latest` to `3.1.0-rc.1`".
+- `CONTRIBUTING.md:306-307` (the new 3.1.0-rc.2 record): `{"latest": "3.1.0-rc.1", "next": "3.1.0-rc.2"}`.
+
+The row is `status: true`, and the registry is the proof trail. A present-tense statement there that the repository itself refutes is the kind of drift the registry exists to stop. The row's "REGISTRY" part also still measures only rc.1.
+**Fix:** Replace the stale sentence with the measured state and its date: "REGISTRY, read 2026-12-02 (CONTRIBUTING.md, 3.1.0-rc.2 record): `npm view grugops dist-tags --json` printed `{"latest": "3.1.0-rc.1", "next": "3.1.0-rc.2"}`. WHAT THIS ROW STILL DOES NOT CLAIM: that `latest` points at the README's version `3.1.0-rc.2`; moving it is a human decision."
+
+### WR-19: The 3.1.0-rc.2 release record leaves out what "Protecting the publish job" step 5 requires, and names no approver
+
+**File:** `CONTRIBUTING.md:282-322` (against `:73-75` and `:127-128`)
+**Issue:** `3.1.0-rc.2` is the first release after step 4: the record says the trusted publisher was replaced to require `npm-release`. Step 5 (`:127-128`) says: "record in the release record that the `publish` job ran in `npm-release`, with the link to the run, and which of steps 1 to 4 were done and when". The section intro (`:73-75`) says "a named human performs them, and the release record says when each was done". The new record:
+- does not say when steps 1 to 3 were done, or by whom. Step 1 limits the environment to `v*` tags. Step 2 is the tag ruleset, which the text calls "required": without it, anyone with write access can start a stage. 46-UAT.md test 1 says the agent applied steps 1 and 2 with `gh api` on 2026-11-30 (deployment policy 68834987, ruleset 28377435). It also says "The CONTRIBUTING.md release record does not yet say when these steps were done." The record still does not. An agent did the steps, while the section says a named human performs them. The record should state that plainly, not leave it out.
+- does not say that `publish` ran in `npm-release`. A successful stage under a publisher that requires the environment implies it, but step 5 asks for it to be recorded.
+- does not name who ran `npm stage approve`. The 3.1.0-rc.1 record does ("Olger approved it with `npm stage approve` and two-factor authentication"). The 3.1.0-rc.2 record has only the registry's publish time. D-03 says a named human approves.
+
+This is the audit trail for the "humans decide" guarantee on publishing. Without it, the record does not show that the protections the release.yml header relies on (`:40-43`) existed when the version was staged.
+**Fix:** Add lines to the 3.1.0-rc.2 record, written only from what the maintainer confirms. Where the record cannot confirm a fact, mark it `UNKNOWN - verify`:
+- "Steps 1 and 2 of 'Protecting the publish job': applied on 2026-11-30 by the agent with `gh api` (deployment policy 68834987 `{v*, tag}`; ruleset 28377435 'release tags v*', active), read back the same day; required reviewers not added. Step 3: <commit/date>. Step 4: <date/time>."
+- "`publish` ran in the environment `npm-release`: <run/job link>."
+- "Approval: <name> ran `npm stage approve c91857e5-...` with two-factor authentication" (or `UNKNOWN - verify`).
 
 ## Info
 
-### IN-34: SHA pinning stops at the publish job, but the staged bytes are built and uploaded by tag-pinned actions, and a test now forbids pinning them
+### IN-40: The version-agreement.ts header still says README pins are compared exactly with no trimming, which npxPinOf now contradicts
 
-**File:** `.github/workflows/release.yml:207-209,258-261`, `.github/workflows/packed-install.yml:43-65`, `scripts/release-workflow.test.ts:311-315,465-473`
-**Issue:** IN-05 pinned `setup-node` and `download-artifact` in `publish` because that job may request an OIDC token. That protects the token. It does not protect the bytes the token signs. `publish` stages `tarball/grugops-<v>.tgz` as downloaded and checks only its file name (`release.yml:258-261`). The `pack` job builds and uploads that file with `actions/checkout@v4`, `actions/setup-node@v4` and `actions/upload-artifact@v4`, each pinned by a moving major tag. A retagged action there could change the tarball. The human approves a staged version, not a diff of its contents, so that tarball would be published with provenance. The plan's own tests also block finishing the job. The release test (`:465-473`) requires `@v4$` for every job outside `publish`, and the packed-install test (`:311-315`) requires `@v4$` for every packed-install step, so pinning the `pack` job fails two tests.
-**Fix:** Pin the `pack` job's three actions to full SHAs with a `# v4.x.y` comment, and preferably every job in the release run. Change both tests to accept `@v4` or `@<40-hex> # v4.x.y`. Or record in the header that the tarball's integrity depends on tag-pinned first-party actions, as an accepted residual risk.
+**File:** `scripts/version-agreement.ts:23-26,36-39`
+**Issue:** The header says `<x>` "runs to the next whitespace, backtick, quote or closing bracket", and "THE COMPARISON IS EXACT. No trimming beyond the one trailing LF of VERSION". Since cee9a704, every README npx capture goes through `npxPinOf`. That cuts the capture at the first character that cannot continue a version and drops one trailing `.`. So `npx grugops@3.1.0-rc.2;x` and `npx grugops@3.1.0-rc.2@beta` now agree, although npm reads neither as that version. The header is the gate's contract, and it no longer describes the gate.
+**Fix:** Update the README bullet: "for `npx` pins, `<x>` is cut at the first character that cannot continue a version, and one sentence-ending `.` is dropped (npxPinOf, review IN-37); the plugin ref runs to the next whitespace, backtick, quote or closing bracket". Narrow "THE COMPARISON IS EXACT" to say that this cut is the only other trimming.
 
-### IN-35: The new IN-33 sentence says a commit with no `ci` run cannot pass `ci-passed`, but the tag push creates the run the gate requires
+### IN-41: Claim rows C-28-005, C-28-091 and C-28-092 now quote `3.1.0-rc.2`, but their evidence and caveats still name `3.1.0-rc.1`
 
-**File:** `CONTRIBUTING.md:177-181`
-**Issue:** The added text ends: "a release run on a commit with no `ci` run cannot pass `ci-passed`". The same step says earlier (`:137-139`): "The tag push starts its own `ci` run". `scripts/release-ci-gate.ts:319` requires exactly that run, a listed run whose `headBranch` equals the tag, not a branch-push run. Take a commit with no branch-push run, for example one that was not the head of its push. It still gets a `ci` run when it is tagged, and it can pass. The advice to look into a missing run before tagging still holds, because a `ci.yml` that never starts would not start for the tag either. But the stated reason is wrong, and a reader may make a needless new commit because of it.
-**Fix:** Give the real reason: "...find out why before you tag; whatever stopped that run would also stop the run the tag push starts, which `ci-passed` waits for until its 90-minute deadline."
+**File:** `docs/audit/28-claim-registry.md:209,1509,1522`
+**Issue:** The bump updated the quoted README blocks, but not the mechanisms that back them:
+- C-28-005 measures the registry copy as `npx --yes grugops@3.1.0-rc.1 ...` and the packed check as "the 3.1.0-rc.1 tree".
+- C-28-091 says `claude plugin validate .` ran "with `version` `3.1.0-rc.1`". Its "WHAT THIS ROW STILL DOES NOT CLAIM" names "the `#v3.1.0-rc.1` marketplace pin", which README.md no longer contains. It proves "the tag itself exists" only for `v3.1.0-rc.1`.
+- C-28-092 cites "(3) `npx grugops@3.1.0-rc.1 --migrate`".
 
-### IN-36: "It is written here only" is not true, and the guard test that backs it catches only one spelling
+Evidence for rc.2 is in the repository: the release record (`CONTRIBUTING.md:291-293`) says the five `packed-install` jobs passed on the rc.2 commit, and the tag `v3.1.0-rc.2` exists. C-28-004 got a "RE-MEASURED" line for rc.2. These three did not.
+**Fix:** Give each row a dated rc.2 line that names what was re-measured, or says plainly that rc.1 evidence is carried forward. Change C-28-091's caveat and its tag proof to `#v3.1.0-rc.2` / `git ls-remote origin refs/tags/v3.1.0-rc.2`. A live `git ls-remote` result was not read in this review, `UNKNOWN - verify`.
 
-**File:** `install/npx-marker.ts:19-26`, `install/npx-mode.test.ts:47-66`
-**Issue:** The doc comment says the SemVer shape "is written here only". The same version shape also appears in `scripts/packed-install-check.ts:190` (`/^grugops-(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)\.tgz$/`, which parses the version from the tarball name) and in `scripts/check-foundation-guards.ts:4258` (`PIN_CONCRETE_VERSION_RE`, for a different pin). Plan 46-25 added another copy in `scripts/install-docs.test.ts:81`. The guard test looks for the literal text `\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?`, which is a capturing group. A copy spelled with `(?:` passes it, and the existing copies are spelled that way. The test also skips `*.testkit.ts` files, which are emitted tooling.
-**Fix:** Import `NPX_VERSION_SHAPE` in `packed-install-check.ts`, for example by checking `basename(tarball).replace(/^grugops-|\.tgz$/g, "")` against it. Or narrow the comment to "the one shape the launcher, the marker check and the version check share". Have the guard test match `\d+\\.\d+\\.\d+\(\?:?-` so it finds both group spellings, and keep scanning `.testkit.ts` files.
+### IN-42: The IN-36 guard finds only one spelling of the character class, and a test file still keeps its own copy of the "one shared" shape
 
-### IN-37: The inexact-pin rule flags exact pins next to markup, and passes a sentence-ending pin that the version check fails
+**File:** `install/npx-mode.test.ts:52,69-79`, `install/npx-marker.ts:19-27`, `scripts/install-docs.test.ts:83`
+**Issue:** `SHAPE` now matches `(` or `(?:`. It still needs the literal class `[0-9A-Za-z.-]`, a `+` and a trailing `?`. A copy written as `[0-9a-zA-Z.-]`, `[\w.-]`, `[0-9A-Za-z-.]` or `(?<pre>-...)` passes the guard. The scan still leaves out `*.test.ts` files, and `scripts/install-docs.test.ts:83` keeps its own `\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?`. That copy is the docs rule for grugops pins. The new npx-marker comment says "the one shape the grugops version checks share" and lists every user except this one. WR-17 is an example of the drift this allows.
+**Fix:** The WR-17 fix removes the copy in install-docs.test.ts. Then either loosen `SHAPE` to `\\d\+\\\.\\d\+\\\.\\d\+\((?:\?:|\?<\w+>)?-\[[^\]]*\]\+\)` or narrow the comment's claim to the files the guard actually checks.
 
-**File:** `scripts/install-docs.test.ts:78-83`, `scripts/version-agreement.ts:59`
-**Issue:** After an exact version, the lookahead allows only whitespace, `` ` ``, `'`, `"`, `)`, `]`, `}`, `,`, `;`, `:` or a sentence-ending `.`. Probes:
-- `<code>npx grugops@3.1.0-rc.1</code>`, `**npx grugops@3.1.0-rc.1**` and `npx grugops@3.1.0-rc.1!` are each reported as an "inexact npx pin", although each pin is exact.
-- The docs rule accepts `run npx grugops@3.1.0-rc.1.` on purpose. In README.md, though, `versionAgreementProblems` reports `found "3.1.0-rc.1.", expected "3.1.0-rc.1"`, because the capture in `NPX_RE`, `[^\s`'")\]}]*`, takes the period.
+### IN-43: NPX_VERSION_SHAPE is called SemVer, but it admits versions SemVer and npm reject
 
-So the two guards that plan 46-25 aligned on npx options still disagree on what ends a pin. No page uses these forms today. The first page that does will get a false positive or a confusing red result.
-**Fix:** End the exact version on any character that cannot continue a version: `(?=$|[^0-9A-Za-z.+-]|\.(?:$|\s))`. In `version-agreement.ts`, drop one trailing `.` from the captured value before comparing (`x.replace(/\.$/, "")`), or narrow the capture to `[0-9A-Za-z.+-]*` and trim a final `.`. Add `npx grugops@<v>.` to the README lines the agreement test accepts.
+**File:** `install/npx-marker.ts:19-28`
+**Issue:** `/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/` accepts `3.1.0-.`, `3.1.0-rc..1`, `3.1.0--` and `3.1.0-01` (I checked each with `node`). SemVer 2.0.0 §9 forbids empty identifiers and leading zeros in numeric identifiers. The rewritten comment presents this as the one shape the launcher, the marker check, the version check and now the packed-install check share. A typo such as `3.1.0-rc.01` in a bump passes `version-agreement`. `RELEASE_TAG_RE` (`-rc\.\d+`) and the workflow tag filter also accept it. npm's own validation of that version is `UNKNOWN - verify` here. Ordinary CI's packed-install run on the `main` push would probably catch it before a tag, but that is not certain.
+**Fix:** Use the SemVer pre-release grammar: `/^\d+\.\d+\.\d+(?:-(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*)?$/`, which still has no build part. Also bring `MAJOR.MINOR.PATCH` in line with SemVer's no-leading-zero rule. Add `3.1.0-rc.01` and `3.1.0-.` to the refused list in `npx-mode.test.ts:60`.
 
-### IN-38: With `persist-credentials: false`, the gates job's `git fetch origin main` needs the repository to be public, and a failure there spends the version
+### IN-44: checkoutCredentialProblems still misses a quoted `uses:` value, and jobNames misses a quoted job key
 
-**File:** `.github/workflows/release.yml:110-112,126-129`
-**Issue:** The comment says the fetch "needs none, because the repository is public". The release path now depends on that. If the repository is made private, or a mirror runs this workflow, the anonymous `git fetch origin main` fails, `bash -e` fails `gates`, and under D-07 that tag's version is spent. Nothing checks the assumption. The fetch is also close to redundant: the `fetch-depth: 0` checkout at `:104-112` already fetched `refs/heads/*` into `refs/remotes/origin/*`, `main` included, seconds earlier.
-**Fix:** One option is to drop the explicit fetch and test against the `origin/main` the checkout wrote, which needs no credentials when the step runs. The CONTRIBUTING test builds the reader's command from the `git fetch origin main` line, so update it at `release-workflow.test.ts:768-791` too. The reader's local command should keep its fetch. The other option is to pass the token to that one command only: `git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" fetch origin main`, with `GH_TOKEN: ${{ github.token }}` on that step's `env:`.
-
-### IN-39: The new credentials test misses a job whose name line carries a comment, and a `persist-credentials` line outside `with:`
-
-**File:** `scripts/release-workflow.test.ts:74-82,476-506`
-**Issue:** The WR-16 test finds checkouts job by job. It uses `jobNames`, which accepts only a line that matches `/^ {2}[A-Za-z0-9_-]+:$/`, and `jobBlock`, which looks for the exact line `  <name>:`. It then requires the line `          persist-credentials: false` somewhere in the step. I ran two mutations on a scratch copy of `packed-install.yml`, and the whole file still passed, 101 of 101:
-- An added job `  extra: # note` with a default `actions/checkout@v4`. The trailing comment hides the job from `jobNames`. So neither this test nor "has exactly the four planned jobs" sees it, and that checkout keeps its token. Trailing whitespace after the colon hides a job the same way.
-- The `install` checkout's `with:` renamed to `env:`. The key then sets an environment variable, not the checkout input, so the checkout keeps its token. The step still contains the exact line the test looks for.
-
-Both shapes are unlikely. The ordinary regressions fail as they should: a dropped key, `true`, or a new plain job (see the Summary). But this test now backs a security claim in two file headers. It should not pass on a shape that breaks that claim.
-**Fix:** Count every checkout in each file independently of the job parser, and require the key under `with:`:
-```ts
-for (const [file, text] of files) {
-  const all = text.split("\n").filter((line) => /^\s*(- )?uses:\s*actions\/checkout@/.test(line)).length;
-  expect(checkoutsOf(text).length, `${file}: every checkout sits in a job the parser reads`).toBe(all);
-  for (const { job, step } of checkoutsOf(text)) {
-    const w = step.indexOf("        with:");
-    expect(w, `${file} ${job}: the checkout has a with: block`).toBeGreaterThan(0);
-    const rest = step.slice(w + 1);
-    const end = rest.findIndex((l) => l.trim() !== "" && indentOf(l) <= 8);
-    const inputs = end < 0 ? rest : rest.slice(0, end);
-    expect(inputs, `${file} ${job}: persist-credentials is a checkout input`).toContain("          persist-credentials: false");
-  }
-}
-```
-Also make `jobNames` and `jobBlock` accept an optional trailing comment and whitespace (`/^ {2}([A-Za-z0-9_-]+):\s*(#.*)?$/`), so the "exactly N jobs" tests cannot be bypassed either.
+**File:** `scripts/release-workflow.test.ts:50,116,141-160`
+**Issue:** `CHECKOUT_USES_RE` (`/^\s*(?:- )?uses:\s*actions\/checkout@/`) needs the value to be unquoted. YAML and GitHub accept `uses: "actions/checkout@v4"` or `uses: 'actions/checkout@v4'`. Such a step is left out of both the independent count and the parser, so a default checkout that keeps its token passes `checkoutCredentialProblems`. Likewise `JOB_LINE_RE` reads `  extra:` but not `  "extra":`, so a quoted job key also slips past the "exactly N jobs" tests. Both shapes are unusual. But this test backs the credential claim in two file headers, and IN-39 was fixed to close this kind of bypass.
+**Fix:** Allow optional quotes in both patterns: `/^\s*(?:- )?uses:\s*["']?actions\/checkout@/` and `/^ {2}["']?([A-Za-z0-9_-]+)["']?:\s*(?:#.*)?$/`. Add one planted leak case for each.
 
 ---
 
-_Reviewed: 2026-12-01T19:03:12Z_
+_Reviewed: 2026-12-02T12:14:39Z_
 _Reviewer: Claude (gsd-code-reviewer)_
 _Depth: standard_
