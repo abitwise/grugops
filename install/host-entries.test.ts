@@ -25,7 +25,7 @@ import { spawnSync } from "node:child_process";
 import { HOST_TOOLS, HOST_TOOL_COUNT, ROUTE_POINTERS, KIT_ROUTE, AGENT_SKILL_REL, ANTIGRAVITY_AGENT_REL, agentFlag, launchSession, type HostTool } from "./host-tools.js";
 import { renderedEntryRels } from "../scripts/generate-host-entries.js";
 import { LEGACY_ADAPTER_KINDS, contentRecord, fileRecord } from "./install-marker.js";
-import { INSTALL_JS, MARKER_REL, REPO_ROOT, hostSetSource, pathText, runInstall, runUninstall, spawnBin, type Run } from "./installer-paths.test-support.js";
+import { INSTALL_JS, MARKER_REL, PI_SUBAGENTS_DECLARATION, REPO_ROOT, hostSetSource, pathText, runInstall, runUninstall, snapshotTree, spawnBin, type Run } from "./installer-paths.test-support.js";
 import { srcHostSubagentFiles } from "./kit-source.js";
 import { fileRecords, markerLedger, readMarkerObject, withLedger, withoutAgentsField } from "./ledger.test-support.js";
 import { BOARD_REL } from "./state-layout.js";
@@ -716,5 +716,189 @@ describe("host sub-agent sets (47-11)", () => {
     expect(r.stdout + r.stderr).toContain("gemini");
     expect(r.stdout).toContain("== install INCOMPLETE");
     for (const rel of setOf(src, "opencode")) expect(existsSync(at(target, rel)), rel).toBe(false);
+  }, 240_000);
+});
+
+// ── Pi requires the pi-subagents package (phase 47, plan 47-11, D-25) ───────────────────────────────────────────────
+// install reads two files for the declaration, never runs `pi`, and never installs the package. Every case here opts
+// out of the harness's seeded Pi agent directory (`piSubagents: false`), runs with its own scratch HOME, and deletes
+// PI_CODING_AGENT_DIR unless the case sets it, so no case reads the developer's real ~/.pi.
+describe("pi-subagents check (47-11)", () => {
+  const pi = (): HostTool => rowOf("pi");
+  const REMEDY = "pi install npm:pi-subagents";
+  const SET_VERIFY = ".pi/agents/ (Pi sub-agents)";
+  /** Write `text` at `<root>/<rel>`, making the folders. */
+  const plant = (root: string, rel: string, text: string): void => {
+    mkdirSync(dirname(at(root, rel)), { recursive: true });
+    writeFileSync(at(root, rel), text);
+  };
+  /** Install with `--pi` (and `extra`), with no seeded Pi directory; `env` is applied last. */
+  const installPi = (
+    row: { target: string; kitHome: string; home: string },
+    env: Readonly<Record<string, string | undefined>> = {},
+    extra: { dryRun?: boolean; src?: string } = {},
+  ): Run =>
+    runInstall(row.target, row.kitHome, [agentFlag(pi())], {
+      home: row.home,
+      piSubagents: false,
+      dryRun: extra.dryRun,
+      src: extra.src,
+      env: { PI_CODING_AGENT_DIR: undefined, ...env },
+    });
+  /** The refusal of a run that named Pi: exit 1, the remedy on its own line, and nothing written. */
+  const expectRefused = (r: Run, before: string, target: string): void => {
+    expect(r.status, r.stdout + r.stderr).toBe(1);
+    const out = r.stdout + r.stderr;
+    expect(out.split("\n").map((l) => l.trim()), out).toContain(REMEDY);
+    expect(out).toContain("https://pi.dev/packages/pi-subagents");
+    expect(out).toContain("grugops never installs it");
+    expect(out).toContain("Pi 1.2.0 or later");
+    expect(out).toContain("project trust is declined");
+    expect(snapshotTree(target), "the refused run changed the target").toBe(before);
+  };
+
+  it("47-11: --pi with nothing declared refuses with exit 1, prints the remedy and leaves the target byte-identical", () => {
+    const row = hostSetRow();
+    const before = snapshotTree(row.target);
+    const r = installPi(row);
+    expectRefused(r, before, row.target);
+    expect(existsSync(row.kitHome), "the refused run made the kit home").toBe(false);
+    expect(r.stderr).toContain(join(row.home, ".pi", "agent", "settings.json"));
+  });
+
+  it("47-11: the string form in <HOME>/.pi/agent/settings.json passes", () => {
+    const row = hostSetRow();
+    plant(row.home, ".pi/agent/settings.json", PI_SUBAGENTS_DECLARATION);
+    const r = installPi(row);
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    expect(r.stdout + r.stderr).not.toContain(REMEDY);
+  });
+
+  it("47-11: the object form with a version in the target's .pi/settings.json passes", () => {
+    const row = hostSetRow();
+    plant(row.target, ".pi/settings.json", '{"packages":[{"source":"npm:pi-subagents@0.90.0"}]}\n');
+    const r = installPi(row);
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    expect(r.stdout + r.stderr).not.toContain(REMEDY);
+  });
+
+  it("47-11: PI_CODING_AGENT_DIR naming a directory that declares the package passes with no home file", () => {
+    const row = hostSetRow();
+    const agentDir = mkdtempSync(join(dirname(row.target), "pi-agent-"));
+    plant(agentDir, "settings.json", PI_SUBAGENTS_DECLARATION);
+    expect(existsSync(at(row.home, ".pi")), "premise: no home file").toBe(false);
+    const r = installPi(row, { PI_CODING_AGENT_DIR: agentDir });
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+  });
+
+  it("47-11: PI_CODING_AGENT_DIR naming an empty directory refuses even when the home file declares the package", () => {
+    const row = hostSetRow();
+    const agentDir = mkdtempSync(join(dirname(row.target), "pi-agent-"));
+    plant(row.home, ".pi/agent/settings.json", PI_SUBAGENTS_DECLARATION);
+    const before = snapshotTree(row.target);
+    const r = installPi(row, { PI_CODING_AGENT_DIR: agentDir });
+    expectRefused(r, before, row.target);
+    expect(r.stderr).toContain(join(agentDir, "settings.json"));
+  });
+
+  for (const entry of ['"npm:pi-subagents-fork"', '"npm:other"', '{"source":"npm:pi-subagents-fork@1.0.0"}']) {
+    it(`47-11: a packages entry ${entry} does not declare the package, so --pi refuses`, () => {
+      const row = hostSetRow();
+      plant(row.home, ".pi/agent/settings.json", `{"packages":[${entry}]}\n`);
+      const before = snapshotTree(row.target);
+      expectRefused(installPi(row), before, row.target);
+    });
+  }
+
+  it("47-11: a malformed home settings.json refuses and names the parse problem", () => {
+    const row = hostSetRow();
+    plant(row.home, ".pi/agent/settings.json", '{"packages":["npm:pi-subagents"\n');
+    const before = snapshotTree(row.target);
+    const r = installPi(row);
+    expectRefused(r, before, row.target);
+    expect(r.stderr).toMatch(/Problem: .*settings\.json is not valid JSON/);
+  });
+
+  it("47-11: --dry-run --pi with nothing declared refuses the same way", () => {
+    const row = hostSetRow();
+    const before = snapshotTree(row.target);
+    const r = installPi(row, {}, { dryRun: true });
+    expectRefused(r, before, row.target);
+  });
+
+  it("47-11: --claude alone never reads either Pi file (a FIFO at the home path reports no problem)", () => {
+    const row = hostSetRow();
+    mkdirSync(at(row.home, ".pi/agent"), { recursive: true });
+    const fifo = spawnSync("mkfifo", [at(row.home, ".pi/agent/settings.json")], { encoding: "utf8" });
+    expect(fifo.status, `premise: mkfifo ran: ${fifo.stderr}`).toBe(0);
+    const r = runInstall(row.target, row.kitHome, [agentFlag(rowOf("claude"))], {
+      home: row.home,
+      piSubagents: false,
+      env: { PI_CODING_AGENT_DIR: undefined },
+    });
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    expect(r.stdout + r.stderr).not.toContain(join(row.home, ".pi"));
+    expect(r.stdout + r.stderr).not.toContain(REMEDY);
+  });
+
+  /** A target with `.pi/` and `.claude/`, so detection selects Pi and Claude Code; installs from the temporary source. */
+  const detectedRow = (): { target: string; kitHome: string; home: string } => {
+    const row = hostSetRow();
+    mkdirSync(at(row.target, ".pi"), { recursive: true });
+    mkdirSync(at(row.target, ".claude"), { recursive: true });
+    return row;
+  };
+  const runDetected = (row: { target: string; kitHome: string; home: string }, src: string, dryRun = false): Run =>
+    // agent-flag-census: the detected and recorded Pi cases run install.js with no agent flag on purpose, so Pi is selected without being named (D-25)
+    spawnBin(INSTALL_JS, ["--yes"], row.target, row.kitHome, {
+      src,
+      home: row.home,
+      dryRun,
+      piSubagents: false,
+      env: { PI_CODING_AGENT_DIR: undefined },
+    });
+  /** The detected or recorded skip: exit 3, the verify line with the remedy, and INCOMPLETE. */
+  const expectSkipped = (r: Run): void => {
+    expect(r.status, r.stdout + r.stderr).toBe(3);
+    const verifyLines = linesUnder(r.stdout, "verify").join("\n");
+    expect(verifyLines, r.stdout).toContain(SET_VERIFY);
+    expect(r.stdout.split("\n").map((l) => l.trim()), r.stdout).toContain(REMEDY);
+    expect(r.stdout).toContain("== install INCOMPLETE");
+  };
+
+  it("47-11: Pi detected with nothing declared skips only Pi's sub-agent set, exits 3 and ends INCOMPLETE", () => {
+    const src = hostSetSource();
+    expect(setOf(src, "pi").length, "premise: the temporary source carries a Pi set").toBeGreaterThan(0);
+    const row = detectedRow();
+    const r = runDetected(row, src);
+    expectSkipped(r);
+    expect(existsSync(at(row.target, ".pi/agents")), "a Pi sub-agent file was written").toBe(false);
+    expect(lstatSync(at(row.target, ".pi/prompts/grugops.md")).isFile(), "Pi's prompt template is written").toBe(true);
+    expect(lstatSync(at(row.target, pi().launchAgent!)).isFile(), "Pi's launch file is written").toBe(true);
+    expect(lstatSync(at(row.target, ".claude/agents/grugops-orchestrator.md")).isFile(), "Claude Code's files are written").toBe(true);
+  }, 240_000);
+
+  it("47-11: the same detected run under --dry-run prints the same verify and leaves the target byte-identical", () => {
+    const src = hostSetSource();
+    const row = detectedRow();
+    const before = snapshotTree(row.target);
+    const r = runDetected(row, src, true);
+    expectSkipped(r);
+    expect(snapshotTree(row.target), "the DRY_RUN changed the target").toBe(before);
+  }, 240_000);
+
+  it("47-11: Pi recorded by an earlier --pi install, re-run with no flag after the declaration is removed, leaves every .pi/agents/ file byte-identical", () => {
+    const src = hostSetSource();
+    const row = hostSetRow();
+    plant(row.home, ".pi/agent/settings.json", PI_SUBAGENTS_DECLARATION);
+    const first = installPi(row, {}, { src });
+    expect(first.status, first.stdout + first.stderr).toBe(0);
+    const set = setOf(src, "pi");
+    for (const rel of set) expect(existsSync(at(row.target, rel)), `${rel} not installed`).toBe(true);
+    const agentsBefore = snapshotTree(at(row.target, ".pi/agents"));
+    rmSync(at(row.home, ".pi"), { recursive: true, force: true });
+    const r = runDetected(row, src);
+    expectSkipped(r);
+    expect(snapshotTree(at(row.target, ".pi/agents")), "the skipped run changed a Pi sub-agent file").toBe(agentsBefore);
   }, 240_000);
 });

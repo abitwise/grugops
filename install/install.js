@@ -2468,7 +2468,8 @@ function skillFileIn(folder, skill) {
  * CLAUDE_CODE_PLUGIN_CACHE_DIR moves Claude Code's plugins root; the others are the HOST_SKILL_DIRS `userOverrides`
  * names (install/agents-record.test.ts pins this set to theirs). `read` is every name read; `set` holds the ones with a
  * value, a blank value counting as unset. The doctor only looks where they point, or says it did not look; they decide
- * no kit home, mode, checkout or target.
+ * no kit home, mode, checkout or target. A second consumer (plan 47-11, D-25): piSubagentsDeclared takes
+ * PI_CODING_AGENT_DIR from `set` to find Pi's agent directory, so install keeps this one reader of the variables.
  */
 function hostSkillEnv() {
     const values = {
@@ -2484,6 +2485,49 @@ function hostSkillEnv() {
         read: new Set(Object.keys(values)),
         set: new Map(Object.entries(values).filter((e) => e[1] !== undefined && e[1] !== "")),
     };
+}
+/**
+ * Whether the `pi-subagents` package is declared where Pi reads package declarations (plan 47-11, D-25). Pi's
+ * sub-agent files under `.pi/agents/` work only through that third-party package, and grugops never installs it.
+ * Two files are read, read-only and bounded, through readUserFile: `settings.json` in Pi's agent directory (personal
+ * installs; the directory is PI_CODING_AGENT_DIR when set and not blank, else `~/.pi/agent`: Pi
+ * docs/environment-variables.md, retrieved 2026-12-03, and 34-RESEARCH from Pi source), and the target's
+ * `.pi/settings.json` (`pi install --local`). A file declares the package when its top-level `packages` array holds a
+ * string `npm:pi-subagents` or `npm:pi-subagents@<version>`, or an object whose `source` string matches the same rule
+ * (both forms, 47-RESEARCH Assumption A1). An absent file is no problem; a file that is not a regular file, cannot be
+ * read or does not parse is a named problem, and nothing is printed from any file beyond its path and the problem
+ * (T-47-29). No subprocess runs (`pi list` may be absent from PATH) and nothing is written. Called only when the
+ * selection includes Pi.
+ */
+function piSubagentsDeclared(target) {
+    const override = hostSkillEnv().set.get("PI_CODING_AGENT_DIR");
+    const agentDir = override !== undefined && override.trim() !== "" ? override : join(homedir(), ".pi", "agent");
+    const files = [join(agentDir, "settings.json"), join(target, ".pi", "settings.json")];
+    const piSubagentsSource = (v) => typeof v === "string" && (v === "npm:pi-subagents" || v.startsWith("npm:pi-subagents@"));
+    const problems = [];
+    let declared = false;
+    for (const file of files) {
+        const r = readUserFile(file);
+        if (r.state === "absent")
+            continue;
+        if (r.state !== "ok") {
+            problems.push(`${file} ${unreadState(r)}`);
+            continue;
+        }
+        const parsed = readJsonText(r.bytes);
+        if (!parsed.ok) {
+            problems.push(`${file} ${parsed.why}`);
+            continue;
+        }
+        const doc = documentValue(parsed);
+        const packages = doc !== null && typeof doc === "object" && !Array.isArray(doc) ? doc.packages : undefined;
+        if (!Array.isArray(packages))
+            continue;
+        if (packages.some((p) => piSubagentsSource(p) || (p !== null && typeof p === "object" && piSubagentsSource(p.source)))) {
+            declared = true;
+        }
+    }
+    return { declared, read: files, problems };
 }
 /**
  * Read `<plugins root>/installed_plugins.json` and each plugin's manifest through readUserFile. The plugins root is
@@ -7160,6 +7204,40 @@ function refuseOverMarker(read, remedy, named) {
 }
 if (INSTALL_REFUSAL !== null)
     refuseOverMarker(PREVIOUS_MARKER_READ, INSTALL_REFUSAL, SELECTION_NAMED_BY_USER ? SELECTION : []);
+// ── PI REQUIRES pi-subagents (phase 47, plan 47-11, D-25) ────────────────────────────────────────────────────────────
+// Pi's role sub-agent files under `.pi/agents/` work only through the third-party `pi-subagents` package, which grugops
+// never installs. When this run's selection includes Pi, piSubagentsDeclared reads the two files Pi reads package
+// declarations from (read-only; no subprocess). When the package is not declared:
+//   - the user named Pi (by `--pi` or at the agent list, SELECTION_NAMED_BY_USER): the whole run is refused here, before
+//     any write, with exit 1 and the remedy (refusePiWithoutPackage), the same under DRY_RUN;
+//   - Pi was selected without being named (detected, or recorded by an earlier run): the run goes on, because install is
+//     additive and the user did not ask for Pi in this run, but no file of Pi's sub-agent set is written, refreshed or
+//     retired (writeHostSubagentSets skips Pi), and one counted verify (PI_SET_VERIFY) says why, so the run ends
+//     INCOMPLETE with exit 3. Pi's prompt template and launch file are still written.
+const PI_CHECK = SELECTION.some((h) => h.id === "pi") ? piSubagentsDeclared(TARGET) : null;
+const PI_SET_UNDECLARED = PI_CHECK !== null && !PI_CHECK.declared;
+/** The remedy and notes both arms print: the install command on its own line, the review note, the floor and trust. */
+function piSubagentsRemedy(check, indent) {
+    const lines = [
+        `Install the package yourself with:`,
+        `    pi install npm:pi-subagents`,
+        `Pi packages run code on your machine, so review the package source first ` +
+            `(https://pi.dev/packages/pi-subagents, https://github.com/nicobailon/pi-subagents). grugops never installs it.`,
+        `pi-subagents needs Pi 1.2.0 or later. Pi ignores project agents when project trust is declined.`,
+        `Files read: ${check.read.join(", ")}.`,
+        ...check.problems.map((p) => `Problem: ${p}.`),
+    ];
+    return lines.map((l) => `${indent}${l}`).join("\n");
+}
+// The refusal of a run that named Pi without the package (D-25). A MID-SCRIPT EXIT, like refuseSelection: nothing is
+// written in the target or the kit home before it, and nothing runs after it.
+function refusePiWithoutPackage(check) {
+    process.stderr.write(`install.js: the Pi sub-agents need the pi-subagents package, and it is not declared in the files install read, ` +
+        `so nothing was installed.\n${piSubagentsRemedy(check, "  ")}\n`);
+    process.exit(1);
+}
+if (PI_CHECK !== null && PI_SET_UNDECLARED && SELECTION_NAMED_BY_USER)
+    refusePiWithoutPackage(PI_CHECK);
 /**
  * The context archive alone (plan 38-10): planned by the --migrate pre-check on a state already on the v3 layout with a
  * valid marker, run in the state migrate section (runContextArchive). CONTEXT_MOVED counts the folders it moved.
@@ -8975,7 +9053,19 @@ for (const rel of wholeFileEntryRels(SELECTION))
     writeWholeFileEntry(PREVIOUS_LEDGER, rel);
 // Every chosen host's role sub-agent set but Claude Code's (phase 47, plan 47-11, D-20, D-22): the committed set, with
 // this run's rendered bytes. Claude Code's adapters are the kit step's above.
-writeHostSubagentSets(PREVIOUS_LEDGER, new Set());
+writeHostSubagentSets(PREVIOUS_LEDGER, PI_SET_UNDECLARED ? new Set(["pi"]) : new Set());
+// PI_SET_VERIFY (plan 47-11, D-25): Pi selected without being named, and pi-subagents not declared (see PI REQUIRES
+// pi-subagents above). Pi's set was skipped; this counted verify says why and ends with the install command with no
+// agent flag, because the user did not name this run's agents.
+if (PI_CHECK !== null && PI_SET_UNDECLARED) {
+    const pi = SELECTION.find((h) => h.id === "pi");
+    if (pi !== undefined) {
+        verify(`${pi.subagents.adapterDir} (${hostSetLabel(pi)}s): not written, because the pi-subagents package is not declared ` +
+            `in the files install read; every file already under ${pi.subagents.adapterDir} was left as it was.\n` +
+            `${piSubagentsRemedy(PI_CHECK, "                 ")}\n` +
+            `                 Then run \`${agentCommand("install.js", TARGET, [], COMMAND_CONTEXT)}\`.`);
+    }
+}
 // The route-note pass, once, after every carrier write (plan 34-33): it only reads and reports.
 noteStrandingCarriers();
 // ── The RETIRED `autonomy` scalar: REPORT, never rewrite (Phase 30, D-05 / T-30-22) ─────────────
