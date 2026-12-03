@@ -115,7 +115,14 @@ export const PHASE_40_START_COMMIT = "e8d7802ccf8ebf428a47703f6001327325e3aea3";
 // names the plan and decision that added the role. The list is checked two-sided against listRoles and
 // the baseline (postBaselineFindings), and `--write-baseline` never reads it. Empty until the first
 // post-baseline role lands.
-export const POST_BASELINE_ROLES = [];
+// MOVED [] -> [consultant.md] ON 2026-12-03 BY PLAN 47-14 (D-27): `npm run check:role-rules` printed
+// "post-baseline roles: 1 finding(s)" for agent-factory/roles/consultant.md before this row was added.
+export const POST_BASELINE_ROLES = [
+    {
+        name: "consultant.md",
+        why: "Phase 47 (CON-01, D-02, D-32): born after PHASE_40_START_COMMIT; every end-state check still applies",
+    },
+];
 /**
  * The two-sided check of a post-baseline list (plan 47-03). `roles` is listRoles; `baselineNames` is the
  * baseline's file names. A listed name must be a role file and must not be in the baseline; a row needs a

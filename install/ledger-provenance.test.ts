@@ -131,11 +131,17 @@ describe("the derived sets (counts pinned so a derivation that shrinks fails her
   // Re-pinned 2026-11-25 (plan 44-03, UP-02, D-08): install materializes the host upstream reader, so
   // `tools/grugops/upstream.js` entered CREATED (21 -> 22; measured by this test's failing run). REMOVED_DIRS is
   // unchanged: `tools/grugops` was already there.
-  it("install creates 22 files in an empty target (2 pointer files, 3 whole-file host entries, 4 launch agents, AGENTS.md, 10 runnables, tools/grugops/LICENSE, tools/grugops/package.json), and the round trip removes 22 directories", () => {
-    expect(CREATED.length, CREATED.join(", ")).toBe(22);
+  // MOVED 22 -> 153 (CREATED) and 22 -> 51 (REMOVED_DIRS) ON 2026-12-03 BY PLAN 47-14 (D-27), measured by this test's
+  // failing runs. CREATED gains `.gitignore` (plan 47-09's threads rule block, which install creates in an empty
+  // target) and the 130 committed host role sub-agent files (26 under each of `.codex/agents/`, `.agents/agents/`,
+  // `.opencode/agents/`, `.github/agents/` and `.pi/agents/`, which install copies for every chosen agent); the six
+  // Consultant adapters are kit files, not created files. REMOVED_DIRS gains `.codex`, `.codex/agents`, `.pi/agents` and
+  // the 26 `.agents/agents/grugops-*` directories.
+  it("install creates 153 files in an empty target (2 pointer files, .gitignore, 3 whole-file host entries, 4 launch agents, AGENTS.md, 10 runnables, tools/grugops/LICENSE, tools/grugops/package.json, 130 host role sub-agent files), and the round trip removes 51 directories", () => {
+    expect(CREATED.length, CREATED.join(", ")).toBe(153);
     expect(CREATED.filter((r) => POINTER.has(r)).length).toBe(2);
     expect(CREATED, "the Pi prompt template is not among the files install created").toContain(PI_PROMPT_REL);
-    expect(REMOVED_DIRS.length, REMOVED_DIRS.join(", ")).toBe(22);
+    expect(REMOVED_DIRS.length, REMOVED_DIRS.join(", ")).toBe(51);
     expect(REMOVED_DIRS, "the round trip removed a .gemini/ install no longer creates (D-12)").not.toContain(".gemini");
     for (const rel of CREATED) expect(existsSync(abs(DERIVE.target, rel)), `${rel} survived the round trip`).toBe(false);
   });

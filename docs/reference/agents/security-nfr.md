@@ -16,11 +16,11 @@ Review a change for security and non-functional risk, and return a result with r
 | Host | Adapter |
 | --- | --- |
 | Claude Code | `grugops-security-nfr` |
-| Codex CLI | Loaded by the Orchestrator in turn; no per-role adapter. |
-| Antigravity CLI | Loaded by the Orchestrator in turn; no per-role adapter. |
-| OpenCode | Loaded by the Orchestrator in turn; no per-role adapter. |
-| GitHub Copilot CLI | Loaded by the Orchestrator in turn; no per-role adapter. |
-| Pi | Loaded by the Orchestrator in turn; no per-role adapter. |
+| Codex CLI | `.codex/agents/grugops-security-nfr.toml` (live-run status: `install/README.md`) |
+| Antigravity CLI | `.agents/agents/grugops-security-nfr/agent.md` (live-run status: `install/README.md`) |
+| OpenCode | `.opencode/agents/grugops-security-nfr.md` (live-run status: `install/README.md`) |
+| GitHub Copilot CLI | `.github/agents/grugops-security-nfr.agent.md` (live-run status: `install/README.md`) |
+| Pi | `.pi/agents/grugops-security-nfr.md` (live-run status: `install/README.md`) |
 
 ## One job
 Review a change for security and non-functional risk, and return a result with required fixes and accepted risks.

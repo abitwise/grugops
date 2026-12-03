@@ -390,6 +390,11 @@ const COMMAND_TABLE: readonly Row[] = [
   ["install.ts", "install.js", "builder argument", "the stderr warning for an install in a folder inside the walk-up target: the command that updates that install, with no agent flag (plan 46-12, review WR-02)"],
   ["install.ts", "uninstall.js", "builder argument", "the stderr warning for an install in a folder inside the walk-up target: the command that removes that install, with no agent flag (plan 46-12, review WR-02)"],
   ["install.ts", "install.js", "builder argument", "the install INCOMPLETE banner's same-run command (D-26)"],
+  // 2026-12-03, plan 47-14 (D-27): the rows plans 47-09 and 47-11 left for the single registration (measured: three
+  // unclassified fragments at install.ts doctorThreadsIgnore, refusePiWithoutPackage and the PI_SET_VERIFY verify).
+  ["install.ts", "re-run install.js, `", "builder in the same expression", "doctorThreadsIgnore's re-run remedy for the missing or older `.gitignore` threads rule block: doctorInstallCommand() (plan 47-09)"],
+  ["install.ts", "install.js: the Pi sub-agents need the pi-subagents package, and it is not declared in the files install read,", "message prefix", "the install.js: prefix of the refusal of a run that named Pi without the pi-subagents package (exit 1, before anything is written); it prints no command (plan 47-11, D-25)"],
+  ["install.ts", "install.js", "builder argument", "PI_SET_VERIFY: the counted verify for Pi selected without being named and pi-subagents not declared ends with the install command with no agent flag (plan 47-11, D-25)"],
   ["kit-source.ts", "install/install.js", "path", "a path (SOURCE_MARKERS, the files that mark a kit checkout), not a command"],
   ["grugops.ts", "install/uninstall.js", "path", "the npm bin's child script, joined to its package root into the path it spawns (plan 46-04, D-08), not a command"],
   ["grugops.ts", "install/install.js", "path", "the npm bin's child script, joined to its package root into the path it spawns (plan 46-04, D-08), not a command"],
@@ -442,6 +447,10 @@ const RERUN_TABLE: readonly RerunRow[] = [
   ["install.ts", "was produced. Re-run the installer from", "agent-independent: shared footprint", "the kit checkout the render runs from, which no agent flag changes (fragment re-cut 2026-11-29 by plan 46-05: the source is named by SOURCE_NAME / COMPLETE_SOURCE, so the checkout wording is no longer literal here)", null],
   ["install.ts", "file, or remove it, and re-run.", "agent-independent: shared footprint", "the temporary directory the render runs in, which no agent flag changes", null],
   ["install.ts", "was installed. Check that the system temporary directory is writable and re-run.", "agent-independent: shared footprint", "the temporary directory the render runs in, which no agent flag changes", null],
+  // 2026-12-03, plan 47-14 (D-27): the rows plans 47-09 and 47-11 left for the single registration (measured: two
+  // unclassified re-run remedies, at doctorThreadsIgnore and at writeHostSubagentSets' missing-member verify).
+  ["install.ts", "re-run install.js, `", "builder in the same expression", "doctorThreadsIgnore's re-run remedy for the missing or older `.gitignore` threads rule block: doctorInstallCommand() (plan 47-09)", null],
+  ["install.ts", "this set was written. Re-run the installer from", "agent-independent: shared footprint", "the kit checkout the render runs from, which no agent flag changes: writeHostSubagentSets' verify when the render did not produce every member of a committed host set (plan 47-11)", null],
   ["install.ts", "installed. Re-run the installer from", "agent-independent: shared footprint", "the kit checkout the render runs from, which no agent flag changes (fragment re-cut 2026-11-29 by plan 46-05: the source is named by SOURCE_NAME / COMPLETE_SOURCE, so the checkout wording is no longer literal here)", null],
   ["install.ts", "and not unlinked, and nothing was written. Replace it with a regular file (or remove it) and re-run.", "same-run command", "a counted verify of the install mode about Claude Code's kit, adapters or ask rules; the install INCOMPLETE banner prints agentCommand(\"install.js\", TARGET, SELECTION, COMMAND_CONTEXT)", "kitDestDecision"],
   ["install.ts", "re-run with --backup-edited-kit to back them up and refresh the whole kit, or restore them first", "same-run command", "a counted verify of the install mode about Claude Code's kit, adapters or ask rules; the install INCOMPLETE banner prints agentCommand(\"install.js\", TARGET, SELECTION, COMMAND_CONTEXT); the verify names --backup-edited-kit itself", "kitWriteDecision"],
@@ -552,7 +561,10 @@ describe("MSG-1 census over the product modules' string fragments (D-26)", () =>
     // Plan 46-12 (2026-11-29, review WR-02): uninstall's command for an install in a folder inside its walk-up target, an
     // agentCommand argument (uninstall.ts 9 -> 10), and install's stderr warning for it, whose update and remove commands
     // are two agentCommand arguments (install.ts 47 -> 49); "builder argument" 31 -> 34.
-    expect(countBy(found, (f) => f.module)).toEqual({ "grugops.ts": 2, "host-tools.ts": 7, "install.ts": 49, "kit-source.ts": 1, "uninstall.ts": 10 });
+    // MOVED install.ts 49 -> 52 ON 2026-12-03 BY PLAN 47-14 (D-27): plan 47-09's doctorThreadsIgnore re-run remedy
+    // ("builder in the same expression" 16 -> 17), and plan 47-11's Pi package refusal prefix ("message prefix" 11 -> 12)
+    // and PI_SET_VERIFY's flag-less install command ("builder argument" 34 -> 35).
+    expect(countBy(found, (f) => f.module)).toEqual({ "grugops.ts": 2, "host-tools.ts": 7, "install.ts": 52, "kit-source.ts": 1, "uninstall.ts": 10 });
     // THE CLASSES (plan 34.1-28, D-33, brief §4): a fragment that names a binary is a builder argument (or the builder's
     // own signature), sits in an expression that prints a built command, or is one of the non-command classes, each
     // held by its own rule below. Plan 34.1-28 split the former "names no agent flag" (12, of which the --update hint
@@ -566,10 +578,10 @@ describe("MSG-1 census over the product modules' string fragments (D-26)", () =>
     // which prints migrateCommand() in the same expression, 15 -> 16, and its cannot-be-asked refusal's install.js:
     // prefix, "message prefix" 7 -> 8.
     expect(countBy(COMMAND_TABLE, (r) => r[2])).toEqual({
-      "builder argument": 34,
-      "builder in the same expression": 16,
+      "builder argument": 35,
+      "builder in the same expression": 17,
       "file text": 1,
-      "message prefix": 11,
+      "message prefix": 12,
       "note naming a mode": 1,
       path: 3,
       "section heading": 1,
@@ -583,7 +595,7 @@ describe("MSG-1 census over the product modules' string fragments (D-26)", () =>
   it("(c) a \"builder argument\" row's fragment is an argument of an agentCommand or scriptCommand call (or inside the builder)", () => {
     const rows = new Set(COMMAND_TABLE.filter((r) => r[2] === "builder argument").map((r) => `${r[0]} :: ${norm(r[1])}`));
     const found = all.filter((f) => COMMAND.test(f.text) && rows.has(`${f.module} :: ${norm(f.text)}`));
-    expect(found.length, "premise: the builder-argument rows are found (28 since plan 34.1-28's mode banners; 30 since plan 34.1-29's Recorded-as-chosen line; 31 since plan 46-05's npx form; 34 since plan 46-12's subfolder-install verify and warning)").toBe(34);
+    expect(found.length, "premise: the builder-argument rows are found (28 since plan 34.1-28's mode banners; 30 since plan 34.1-29's Recorded-as-chosen line; 31 since plan 46-05's npx form; 34 since plan 46-12's subfolder-install verify and warning; 35 since plan 47-11's Pi set verify, moved by plan 47-14 on 2026-12-03)").toBe(35);
     const builder = new Set(BUILDERS);
     for (const f of found) {
       const call = nearestCall(f.node);
@@ -643,7 +655,8 @@ describe("MSG-1 census over the product modules' string fragments (D-26)", () =>
     // 14 -> 16 on 2026-11-28 (plan 46-04, D-08): the npm bin's two child script paths, class path.
     // 16 -> 18 on 2026-11-29 (plan 46-05, D-09): the two binaries' npx-marker refusal prefixes ("message prefix").
     // 18 -> 19 on 2026-11-29 (plan 46-05, D-11): install.js's npx symlink refusal prefix ("message prefix").
-    expect(rowCount, "premise: the non-command rows").toBe(19);
+    // MOVED 19 -> 20 ON 2026-12-03 BY PLAN 47-14 (D-27): plan 47-11's Pi package refusal prefix ("message prefix").
+    expect(rowCount, "premise: the non-command rows").toBe(20);
     expect(read.size, "premise: one fragment was read for each non-command row").toBe(rowCount);
     expect(off, "a row classed as a non-command class that is not what its class says").toEqual([]);
   });
@@ -710,7 +723,10 @@ describe("MSG-1 census over the product modules' string fragments (D-26)", () =>
     // Plan 38-03 (2026-10-28, D-11): the --migrate pre-check report's v3 state arm reading, 65 + 1 = 66.
     // Plan 38-07 (2026-10-28, MIGRATE-04): the report's state-layout-refusal reading, 66 + 1 = 67.
     // Plan 46-04 (2026-11-28): the npm bin's start failure names the installer and asks for nothing, grugops.ts 1.
-    expect(countBy(found, (f) => f.module)).toEqual({ "grugops.ts": 1, "install.ts": 67, "user-file.ts": 2 });
+    // MOVED install.ts 67 -> 69 ON 2026-12-03 BY PLAN 47-14 (D-27): plan 47-09's doctorThreadsIgnore re-run remedy
+    // ("builder in the same expression" 19 -> 20) and plan 47-11's writeHostSubagentSets missing-member verify
+    // ("agent-independent: shared footprint" 11 -> 12).
+    expect(countBy(found, (f) => f.module)).toEqual({ "grugops.ts": 1, "install.ts": 69, "user-file.ts": 2 });
     // Plan 34.1-27 (DI-08): the stale-adapter WARN's re-run fragment moves from "agent-independent: doctor, recorded
     // agents" (12 -> 11) to "builder in the same expression" (1): the WARN prints doctorInstallCommand().
     // Plan 34.1-27 task 2 (D-33): every other doctor remedy (D1-D14, D16, D17) prints its command in the same expression,
@@ -732,12 +748,14 @@ describe("MSG-1 census over the product modules' string fragments (D-26)", () =>
     expect(countBy(RERUN_TABLE, (r) => r[2])).toEqual({
       // Plan 34.1-44 (2026-10-13, D-37): 19 - 1 = 18, markerUnreadable prints no install command.
       // Quick task 261018-hs8 fix pass (2026-10-18, D-06): 18 + 1 = 19, the launch-file WARN's by-hand remedy.
-      "builder in the same expression": 19,
+      // Plan 47-14 (2026-12-03, D-27): 19 + 1 = 20, plan 47-09's doctorThreadsIgnore re-run remedy.
+      "builder in the same expression": 20,
       // Plan 34.1-33 (D-35): 9 - 2 + 4 = 11, the two marker remedies' may-remove and never-remove fragments.
       // Plan 34.1-43 (2026-10-13, D-37): 11 + 1 = 12, writeMarker's malformed-ledger re-run (I3).
       // Plan 34.1-44 (2026-10-13, D-37, 34.1 review CR-05): 12 - 2 = 10, the two may-remove fragments (I5, I6) deleted.
       // Plan 34.1-59 (2026-10-14, D-45, DI-25): 10 + 1 = 11, refuseOverMarker's re-run argument.
-      "agent-independent: shared footprint": 11,
+      // Plan 47-14 (2026-12-03, D-27): 11 + 1 = 12, plan 47-11's writeHostSubagentSets missing-member verify.
+      "agent-independent: shared footprint": 12,
       "no command: names another checkout (DI-12)": 2,
       "same-run command (install or update banner)": 1,
       "file text": 4,

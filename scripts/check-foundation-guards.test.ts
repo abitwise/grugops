@@ -372,6 +372,9 @@ const GUARD_INPUTS = [
   "agent-factory/workflows/16-context-read-write.md",
   "agent-factory/workflows/17-task-claim.md",
   "agent-factory/workflows/18-context-compaction.md",
+  // (Plan 47-14, 2026-12-03, D-27) Workflow 19, consult, joins the mirror: WORKFLOW_COUNT moved 20 -> 21,
+  // and the count guard requires exactly WORKFLOW_COUNT workflows here.
+  "agent-factory/workflows/19-consult.md",
   // (Plan 44-07, 2026-11-25) Workflow 20, upstream sources, joins the mirror: WORKFLOW_COUNT moved
   // 19 -> 20, and the count guard requires exactly WORKFLOW_COUNT workflows here, or every plant case
   // trips it on a 19-workflow mirror instead of the violation it planted.
@@ -8596,7 +8599,13 @@ describe("check-foundation-guards.js (SDLC-02 / SC2 fail-proof harness)", () => 
   // Plan 47-03, 2026-12-03: the human raised the lines to WARN 68,000 B and FAIL 71,600 B (Phase 47
   // D-01), so the protocol's remainder grows by 4,000 B against the WARN line and by 4,217 B against
   // the FAIL line. 0.04 is kept; both cases still assert a remainder of at least the pad overhead.
-  const ROLE_GROWTH = 0.04;
+  //
+  // Plan 47-14, 2026-12-03: plan 47-13 grew orchestrator.md to 6,384 B against its per-file FAIL of 6,546 B
+  // (2.5% headroom), and the 20th role, consultant.md, joined the corpus (63,808 B in all). At 0.04 the
+  // Orchestrator crossed its own FAIL, so the "no role fails on its own" claim broke. 0.02 keeps every role
+  // under its per-file FAIL (the Orchestrator at about 6,511 B) and leaves the protocol about 3,000 B of
+  // remainder against the WARN line, so both cases keep their claim.
+  const ROLE_GROWTH = 0.02;
 
   it("corpus total: every role under its per-file FAIL and the protocol (total-only) carrying the rest WARNs (PLAIN-04, D-04)", () => {
     const m = consistentMirror();
@@ -15555,12 +15564,14 @@ describe("engineer levels at the gate (plan 39-02, D-13, D-14, D-15)", () => {
     // derivation the gate reads agrees.
     for (const level of LEVEL_NAMES) expect(existsSync(adapterPath(m, levelAdapter(level)))).toBe(true);
     expect(existsSync(adapterPath(m, "grugops-software-engineer"))).toBe(false);
-    expect(listAgentAdapterNames(m)).toHaveLength(ROLE_COUNT - 1 + LEVEL_NAMES.length);
+    // (Plan 47-14, 2026-12-03, D-08) plus the consultant's LENS_ADAPTER_COUNT lens adapters, which the mirror carries.
+    expect(listAgentAdapterNames(m)).toHaveLength(ROLE_COUNT - 1 + LEVEL_NAMES.length + LENS_ADAPTER_COUNT);
 
     const r = runScratch(levelsGuardBuild(), m);
     const o = out(r);
+    const kit03 = ROLE_COUNT + 2 + LENS_ADAPTER_COUNT;
     expect(kit03Section(o)).toContain(
-      `PASS  KIT-03: ${ROLE_COUNT + 2} derived adapter names == ${ROLE_COUNT + 2} adapters == ${ROLE_COUNT + 2} grant-closure names`,
+      `PASS  KIT-03: ${kit03} derived adapter names == ${kit03} adapters == ${kit03} grant-closure names`,
     );
     expect(modelSection(o)).toContain("PASS  model assignment:");
     expect(modelSection(o)).not.toContain("FAIL");
@@ -15743,68 +15754,81 @@ describe("guard_kit_counts lenses (47-02)", () => {
     writeFileSync(p, next, "utf8");
   }
 
+  /** Replace the `lenses:` line of one mirrored role. */
+  function replaceLenses(root: string, roleFile: string, value: string): void {
+    const p = rolePath(root, roleFile);
+    const text = readFileSync(p, "utf8");
+    const next = text.replace(/^lenses: .*$/m, `lenses: ${value}`);
+    if (next === text) throw new Error(`PREMISE: ${roleFile} carries a \`lenses:\` line that differs from the replacement`);
+    writeFileSync(p, next, "utf8");
+  }
+
   /** A scratch guard build whose kit-model.js declares the given lens constants. */
+  // (Plan 47-14, 2026-12-03, D-27) The committed constants are now 1 and 5, so the mutation replaces those.
   function lensConstantsBuild(roles: number, adapters: number): string {
     return scratchGuardFiles({
       "kit-model.js": (src) =>
         src
-          .replace("export const LENS_ROLE_COUNT = 0;", `export const LENS_ROLE_COUNT = ${String(roles)};`)
-          .replace("export const LENS_ADAPTER_COUNT = 0;", `export const LENS_ADAPTER_COUNT = ${String(adapters)};`),
+          .replace("export const LENS_ROLE_COUNT = 1;", `export const LENS_ROLE_COUNT = ${String(roles)};`)
+          .replace("export const LENS_ADAPTER_COUNT = 5;", `export const LENS_ADAPTER_COUNT = ${String(adapters)};`),
     });
   }
 
-  it("PREMISE: the committed constants are 0 and 0, and the live tree declares no lens", () => {
-    expect(LENS_ROLE_COUNT).toBe(0);
-    expect(LENS_ADAPTER_COUNT).toBe(0);
-    expect(listAgentAdapterSpecs(ROOT).filter((s) => s.lens !== null)).toEqual([]);
+  // (Plan 47-14, 2026-12-03, D-27, D-08) MOVED: consultant.md declares every lens slot and the committed constants
+  // are 1 and 5, so the cases below read the live declaration. The second-role and token cases plant on a mirror.
+  it("PREMISE: the committed constants are 1 and 5, and only consultant.md declares lenses on the live tree", () => {
+    expect(LENS_ROLE_COUNT).toBe(1);
+    expect(LENS_ADAPTER_COUNT).toBe(5);
+    const lensSpecs = listAgentAdapterSpecs(ROOT).filter((s) => s.lens !== null);
+    expect([...new Set(lensSpecs.map((s) => s.roleFile))]).toEqual(["consultant.md"]);
+    expect(lensSpecs).toHaveLength(5);
   });
 
-  it("CONTROL: the live tree prints `0 role file(s) declare lenses (expected 0)` and no slot clause", () => {
+  it("CONTROL: the live tree prints `1 role file(s) declare lenses (expected 1)` and the slot clause", () => {
     const r = spawnSync("node", [GUARD_JS], { encoding: "utf8", cwd: ROOT });
     const section = kitCounts(out(r));
     expect(section).toContain("PASS  kit counts:");
-    expect(section).toContain("0 role file(s) declare lenses (expected 0)");
-    expect(section).not.toContain("the declared lens tokens equal the lens slots");
+    expect(section).toContain(
+      `1 role file(s) declare lenses (expected 1) and the declared lens tokens equal the lens slots (${SLOTS}) both ways`,
+    );
     expect(section).not.toContain("FAIL");
   });
 
-  it("RED: a mirrored role planted with `lenses:` while LENS_ROLE_COUNT is 0 fails the count, naming the file", () => {
+  it("RED: a second mirrored role planted with `lenses:` while LENS_ROLE_COUNT is 1 fails the count, naming both files", () => {
     const m = mirror();
     plantLenses(m, LENS_ROLE, "customer finance regulator risk dynamic");
     const r = runIn(m);
     expect(r.status).not.toBe(0);
     const section = kitCounts(out(r));
     expect(section).toContain(
-      `derived 1 role file(s) declaring \`lenses\` [${LENS_ROLE}], expected exactly LENS_ROLE_COUNT of 0`,
+      `derived 2 role file(s) declaring \`lenses\` [consultant.md, ${LENS_ROLE}], expected exactly LENS_ROLE_COUNT of 1`,
     );
-    expect(section).toContain("derived 5 lens adapter(s), expected exactly LENS_ADAPTER_COUNT of 0");
+    expect(section).toContain("derived 10 lens adapter(s), expected exactly LENS_ADAPTER_COUNT of 5");
     expect(section).not.toContain("PASS  kit counts:");
   });
 
   it("RED: LENS_ADAPTER_COUNT moved without LENS_ROLE_COUNT is named with all three numbers", () => {
-    const r = runScratch(lensConstantsBuild(0, 5), mirror());
+    const r = runScratch(lensConstantsBuild(1, 10), mirror());
     expect(r.status).not.toBe(0);
     const section = kitCounts(out(r));
     expect(section).toContain(
-      `LENS_ADAPTER_COUNT is 5, but LENS_ROLE_COUNT of 0 times the 5 lens slot(s) (${SLOTS}) is 0`,
+      `LENS_ADAPTER_COUNT is 10, but LENS_ROLE_COUNT of 1 times the 5 lens slot(s) (${SLOTS}) is 5`,
     );
     expect(section).not.toContain("PASS  kit counts:");
   });
 
-  it("GREEN: with the constants at 1 and 5, a role declaring every slot passes and the PASS line names the slots", () => {
-    const m = mirror();
-    plantLenses(m, LENS_ROLE, "customer finance regulator risk dynamic");
-    const section = kitCounts(out(runScratch(lensConstantsBuild(1, 5), m)));
+  it("GREEN: with the committed constants at 1 and 5, the mirror whose consultant.md declares every slot passes and the PASS line names the slots", () => {
+    const section = kitCounts(out(runIn(mirror())));
     expect(section).toContain("PASS  kit counts:");
     expect(section).toContain(
       `1 role file(s) declare lenses (expected 1) and the declared lens tokens equal the lens slots (${SLOTS}) both ways`,
     );
   });
 
-  it("RED: with the constants at 1 and 5, a role declaring `wizard` in place of `dynamic` is named both ways", () => {
+  it("RED: with the constants at 1 and 5, consultant.md declaring `wizard` in place of `dynamic` is named both ways", () => {
     const m = mirror();
-    plantLenses(m, LENS_ROLE, "customer finance regulator risk wizard");
-    const r = runScratch(lensConstantsBuild(1, 5), m);
+    replaceLenses(m, "consultant.md", "customer finance regulator risk wizard");
+    const r = runIn(m);
     expect(r.status).not.toBe(0);
     const section = kitCounts(out(r));
     expect(section).toContain("declares the lens token(s) [wizard] that are not lens slots");
@@ -15849,11 +15873,15 @@ describe("guard_host_spawn (47-10)", () => {
     expect(text).toContain(`permissions:\n${DENY_ALL}${ALLOW_GRUGOPS}`);
   });
 
-  it("CONTROL: the live tree passes, lists zero role files per host and states the Codex limit", () => {
+  // (Plan 47-14, 2026-12-03, D-27) The host sets are committed: each host carries one role file per adapter other
+  // than the coordinator, derived from the adapter set rather than typed.
+  it("CONTROL: the live tree passes, lists one role file per non-coordinator adapter per host and states the Codex limit", () => {
     const r = spawnSync("node", [GUARD_JS], { encoding: "utf8", cwd: ROOT });
     const section = spawnSection(out(r));
+    const n = listAgentAdapterNames(ROOT).length - 1;
+    expect(n).toBe(26);
     expect(section).toContain(`${LAUNCH_PASS} ${LAUNCH_REL} denies the \`subagent\` action on every agent, then allows it on \`grugops-*\` only`);
-    expect(section).toContain(`${ROLE_PASS}; role file(s) per host: codex 0, antigravity 0, opencode 0, copilot 0, pi 0.`);
+    expect(section).toContain(`${ROLE_PASS}; role file(s) per host: codex ${n}, antigravity ${n}, opencode ${n}, copilot ${n}, pi ${n}.`);
     expect(section).toContain(CODEX_LIMIT);
     expect(section).not.toContain("FAIL");
   });

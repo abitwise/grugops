@@ -1111,9 +1111,9 @@ function claudeAdapterMarkdown() {
 // agent (a generated host entry this gate excludes) and a user's own agent file. A listing that cannot be read is a
 // named refusal, because an unreadable set is not an empty one.
 //
-// ZERO MEMBERS UNTIL PLAN 47-14. The host sets are committed by the single regeneration of plan 47-14 (D-27), so on
-// 2026-12-03 this part has no member and the per-part vacuity floor is waived for it by name (`emptyAllowed`). Plan
-// 47-14 moves BANNED_CLAIM_SCAN_COUNT by the part's members and removes the waiver.
+// ZERO MEMBERS UNTIL PLAN 47-14. The host sets were committed by the single regeneration of plan 47-14 (D-27). Until
+// then this part had no member and the per-part vacuity floor was waived for it by name (`emptyAllowed`). Plan 47-14
+// moved BANNED_CLAIM_SCAN_COUNT by the part's 130 members and removed the waiver, so the part is held non-empty.
 function hostAdapterMembers() {
     const acc = [];
     for (const h of HOST_TOOLS) {
@@ -1306,11 +1306,7 @@ export const BANNED_CLAIM_SCAN_PARTS = [
     { name: "installReadme", members: installReadmeMembers() },
     { name: "skillSources", members: skillSourceMarkdown() },
     { name: "claudeAdapters", members: claudeAdapterMarkdown() },
-    {
-        name: "hostAdapters",
-        members: hostAdapterMembers(),
-        emptyAllowed: "the host role sub-agent sets are committed by plan 47-14 (D-27); until then no host directory holds one",
-    },
+    { name: "hostAdapters", members: hostAdapterMembers() },
     { name: "pluginManifests", members: pluginManifestMembers() },
     { name: "guarantees", members: guaranteesMembers() },
     { name: "skills", members: skillsDocMembers() },
@@ -1620,8 +1616,20 @@ export function bannedClaimScanOverlap(parts = BANNED_CLAIM_SCAN_PARTS) {
  * `claudeAdapters`. It has 0 members today, because plan 47-14 commits the host sets in its single regeneration
  * (D-27), so the deduped total stays 164 and the PASS line reads `claudeAdapters 28, hostAdapters 0`. Plan 47-14 moves
  * this pin by the part's members and removes the part's `emptyAllowed` waiver of the per-part vacuity floor.
+ *
+ * MOVED 164 → 303 ON 2026-12-03 BY PLAN 47-14 (D-27), AND THE ENTRANTS ARE NAMED. `kit` 82 → 84 with
+ * `agent-factory/roles/consultant.md` and `agent-factory/workflows/19-consult.md`; `publicDocs` 45 → 46 with
+ * the generated catalog page `docs/reference/agents/consultant.md`; `claudeAdapters` 28 → 34 with the six
+ * generated consultant adapters; `hostAdapters` 0 → 130 with the five committed host role sub-agent sets
+ * (26 files each for Codex, Antigravity, OpenCode, Copilot and Pi). The overlap stays at 3. The part's
+ * `emptyAllowed` waiver is removed in the same edit, so a host set that vanishes is refused by the per-part
+ * vacuity floor. Read off this gate's own refusal with every file in place and the pin not yet moved, verbatim:
+ *
+ *   FAIL  the banned-claim scan set derived 303 document(s), expected exactly 164 (kit 84,
+ *         publicDocs 46, installReadme 1, skillSources 7, claudeAdapters 34, hostAdapters 130,
+ *         pluginManifests 2, guarantees 1, skills 1, overlap 3)
  */
-export const BANNED_CLAIM_SCAN_COUNT = 164;
+export const BANNED_CLAIM_SCAN_COUNT = 303;
 /**
  * Locate the region and report every way it can be wrong. Returns the region when exactly one
  * well-formed region exists, and null otherwise — the caller then scans the file WHOLE, which is
@@ -2401,8 +2409,9 @@ function runAll() {
     // reached by one part while the other emptied out entirely, and the gate would report a verdict
     // over a corpus half of which it never opened.
     for (const part of BANNED_CLAIM_SCAN_PARTS) {
-        // (Plan 47-10) A part that names why it may be empty is not held to the floor; its count still prints below.
-        if (part.members.length === 0 && part.emptyAllowed === undefined) {
+        // (Plan 47-14, D-27) Every part is held to the floor: the `hostAdapters` waiver plan 47-10 added was removed when the
+        // host sets were committed.
+        if (part.members.length === 0) {
             fail(`the "${part.name}" part of the banned-claim scan set derived ZERO members — refusing to ` +
                 `report a verdict over a part that contributes nothing, because a vacuous scan set ` +
                 `passes every guard. This floor is per-part on purpose: any one part could empty out ` +

@@ -150,7 +150,9 @@ const READ_PATHS: readonly string[] = [...new Set([...SET.files, ...READ_ONLY_IN
 // 85 on 2026-11-26, plan 45-05 (BR-07): `memory-bank/plans/build-requests/.gitkeep` entered as a seeded file (83 files
 // and links written, plus the two read-only inputs), because the seed now carries the build-request folder's keeper and
 // install asks its destination through readForWrite. Measured by this test's failing run (expected 85). 84 -> 85.
-const READ_PATH_COUNT = 85;
+// MOVED 85 -> 222 ON 2026-12-03 BY PLAN 47-14 (D-27): 137 written files entered, the six Consultant adapters under .claude/agents/ (the base adapter and five lens adapters), the 130 committed host role sub-agent files (26 under each of .codex/agents/, .agents/agents/, .opencode/agents/, .github/agents/ and .pi/agents/), and .gitignore (plan 47-09's threads rule block, which install creates in an empty target), each asked
+// through readForWrite. Measured by this test's failing run (expected 222).
+const READ_PATH_COUNT = 222;
 
 // A path that carries the run's timestamp names a rename or backup destination that does not exist
 // before the run, so nothing can be planted at it; the special file at its SOURCE (the in-repo

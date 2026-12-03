@@ -115,8 +115,17 @@ import { parseFrontmatter } from "./frontmatter.js";
 // contract agent-factory/contracts/upstream.md. guard_kit_counts printed "derived 20 workflow files, expected
 // exactly 19" before this number moved, and every consumer it names was walked first (catalog row 20,
 // register row, safety-surface exclusions, lexicon and banned-claim counts, the kit mirror).
-export const ROLE_COUNT = 19;
-export const WORKFLOW_COUNT = 20;
+// MOVED 19 -> 20 ON 2026-12-03 BY PLAN 47-14 (D-27, CON-01): the entrant is agent-factory/roles/consultant.md.
+// guard_kit_counts printed "derived 20 role files, expected exactly 19" before this number moved, and
+// every consumer it names was walked first (ROLE_CEILINGS row from plan 47-13, TIERED rows, register
+// row, POST_BASELINE_ROLES row, the six generated consultant adapters and the coordinator grant).
+// WORKFLOW_COUNT MOVED 20 -> 21 ON 2026-12-03 BY PLAN 47-14 (D-27, CON-01): the entrant is
+// agent-factory/workflows/19-consult.md (Workflow 19, `consult`). guard_kit_counts printed "derived 21
+// workflow files, expected exactly 20" before this number moved, and every consumer it names was walked
+// first (catalog, register row, safety-surface exclusions, lexicon and banned-claim counts, the kit
+// mirror, the workflow stop-bullet count).
+export const ROLE_COUNT = 20;
+export const WORKFLOW_COUNT = 21;
 // ── THE RULE THAT DECIDES THE WORKFLOW CORPUS (round 6, IN-01 — plan 29-54) ────────────────────
 //
 // This is the rule that decides which files in agent-factory/workflows are part of the corpus: a
@@ -199,7 +208,13 @@ export const PLUGIN_SKILL_ADAPTER_COUNT = 7;
 //
 // MOVED 35 -> 37 ON 2026-10-29 BY PLAN 39-07 (TIER-02, D-13): the agent part moved 19 -> 21, because
 // software-engineer.md now yields three level adapters in place of its one base adapter.
-export const SPAWN_GRANT_SCAN_COUNT = 37;
+//
+// MOVED 37 -> 43 ON 2026-12-03 BY PLAN 47-14 (D-27, D-08): the agent part moved 21 -> 27 with the six
+// generated consultant adapters (grugops-consultant and its customer, finance, regulator, risk and
+// dynamic lens adapters). guard_kit_counts printed "the spawn-grant scan composition derived 43 members,
+// expected exactly 37 (derived breakdown: agent 27 + skill 7 + plugin-skill 7 + packaging 2)" before this
+// number moved.
+export const SPAWN_GRANT_SCAN_COUNT = 43;
 // MAX_WALK_ENTRIES — the recursive walk's WORK bound (D-35, closing WR-01).
 //
 // A SECOND MECHANISM, DELIBERATELY SEPARATE FROM THE CYCLE ANSWER. The `ancestors` stack in
@@ -859,8 +874,14 @@ export const LEVELED_ROLE_COUNT = 1;
 // count, so model-tiers needs no import of consult-model and the generator's import closure does not
 // grow. MODEL_TIERS_COUNT (scripts/model-tiers.ts) adds LENS_ADAPTER_COUNT, because each lens adapter
 // is preset-governed under its own adapter stem.
-export const LENS_ROLE_COUNT = 0;
-export const LENS_ADAPTER_COUNT = 0;
+//
+// MOVED 0 -> 1 (LENS_ROLE_COUNT) and 0 -> 5 (LENS_ADAPTER_COUNT) ON 2026-12-03 BY PLAN 47-14 (D-27, D-08):
+// consultant.md declares `lenses: customer finance regulator risk dynamic`. guard_kit_counts printed
+// "derived 1 role file(s) declaring `lenses` [consultant.md], expected exactly LENS_ROLE_COUNT of 0" and
+// "derived 5 lens adapter(s), expected exactly LENS_ADAPTER_COUNT of 0" before these numbers moved; the
+// six TIERED rows and MODEL_TIERS_COUNT were walked first.
+export const LENS_ROLE_COUNT = 1;
+export const LENS_ADAPTER_COUNT = 5;
 // One or more groups of a-z and 0-9 joined by single hyphens. Nothing else can reach an adapter name,
 // so no path separator, quote, colon or upper-case byte can arrive in a file name or a YAML value.
 function isLowerKebab(token) {

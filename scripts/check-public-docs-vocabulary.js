@@ -686,7 +686,15 @@ export function publicDocsScan() {
 // The corpus is additionally pinned from the other side by BANNED_CLAIM_SCAN_COUNT, which is
 // two-sided over a union this corpus is half of. A third pin would be a number to maintain, not a
 // question nobody is asking.
-export const PUBLIC_DOCS_SCAN_COUNT = 44;
+//
+// MOVED 44 -> 45 ON 2026-12-03 BY PLAN 47-14 (D-27), AND THE ENTRANT IS NAMED. One generated page enters:
+// docs/reference/agents/consultant.md, the catalog page of the 20th role, written by
+// `npm run generate:catalog`. It moves through the `docs` part only (32 -> 33). Read off this gate's own
+// refusal with the page generated and the pin not yet moved, verbatim:
+//
+//   FAIL  the public-docs scan set derived 45 document(s), expected exactly 44
+//         (root 4, examples 5, kitReadme 1, guarantees 1, skills 1, docs 33)
+export const PUBLIC_DOCS_SCAN_COUNT = 45;
 // ---------------------------------------------------------------------------
 // The check.
 // ---------------------------------------------------------------------------

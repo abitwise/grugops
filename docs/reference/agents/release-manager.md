@@ -16,11 +16,11 @@ Cut a release and hand it to a named human for approval.
 | Host | Adapter |
 | --- | --- |
 | Claude Code | `grugops-release-manager` |
-| Codex CLI | Loaded by the Orchestrator in turn; no per-role adapter. |
-| Antigravity CLI | Loaded by the Orchestrator in turn; no per-role adapter. |
-| OpenCode | Loaded by the Orchestrator in turn; no per-role adapter. |
-| GitHub Copilot CLI | Loaded by the Orchestrator in turn; no per-role adapter. |
-| Pi | Loaded by the Orchestrator in turn; no per-role adapter. |
+| Codex CLI | `.codex/agents/grugops-release-manager.toml` (live-run status: `install/README.md`) |
+| Antigravity CLI | `.agents/agents/grugops-release-manager/agent.md` (live-run status: `install/README.md`) |
+| OpenCode | `.opencode/agents/grugops-release-manager.md` (live-run status: `install/README.md`) |
+| GitHub Copilot CLI | `.github/agents/grugops-release-manager.agent.md` (live-run status: `install/README.md`) |
+| Pi | `.pi/agents/grugops-release-manager.md` (live-run status: `install/README.md`) |
 
 ## One job
 Cut a release and hand it to a named human for approval.

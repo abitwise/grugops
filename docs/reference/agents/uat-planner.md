@@ -16,11 +16,11 @@ Plan business acceptance so a named human can accept the work.
 | Host | Adapter |
 | --- | --- |
 | Claude Code | `grugops-uat-planner` |
-| Codex CLI | Loaded by the Orchestrator in turn; no per-role adapter. |
-| Antigravity CLI | Loaded by the Orchestrator in turn; no per-role adapter. |
-| OpenCode | Loaded by the Orchestrator in turn; no per-role adapter. |
-| GitHub Copilot CLI | Loaded by the Orchestrator in turn; no per-role adapter. |
-| Pi | Loaded by the Orchestrator in turn; no per-role adapter. |
+| Codex CLI | `.codex/agents/grugops-uat-planner.toml` (live-run status: `install/README.md`) |
+| Antigravity CLI | `.agents/agents/grugops-uat-planner/agent.md` (live-run status: `install/README.md`) |
+| OpenCode | `.opencode/agents/grugops-uat-planner.md` (live-run status: `install/README.md`) |
+| GitHub Copilot CLI | `.github/agents/grugops-uat-planner.agent.md` (live-run status: `install/README.md`) |
+| Pi | `.pi/agents/grugops-uat-planner.md` (live-run status: `install/README.md`) |
 
 ## One job
 Plan business acceptance so a named human can accept the work.

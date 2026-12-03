@@ -127,7 +127,14 @@ export interface PostBaselineRole {
 // names the plan and decision that added the role. The list is checked two-sided against listRoles and
 // the baseline (postBaselineFindings), and `--write-baseline` never reads it. Empty until the first
 // post-baseline role lands.
-export const POST_BASELINE_ROLES: readonly PostBaselineRole[] = [];
+// MOVED [] -> [consultant.md] ON 2026-12-03 BY PLAN 47-14 (D-27): `npm run check:role-rules` printed
+// "post-baseline roles: 1 finding(s)" for agent-factory/roles/consultant.md before this row was added.
+export const POST_BASELINE_ROLES: readonly PostBaselineRole[] = [
+  {
+    name: "consultant.md",
+    why: "Phase 47 (CON-01, D-02, D-32): born after PHASE_40_START_COMMIT; every end-state check still applies",
+  },
+];
 
 /**
  * The two-sided check of a post-baseline list (plan 47-03). `roles` is listRoles; `baselineNames` is the

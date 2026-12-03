@@ -187,7 +187,10 @@ const INSTALL_TEST_FILE_COUNT = 54;
 // SCRIPTS_TEST_FILE_COUNT 92 -> 93 (2026-11-29, plan 46-13, re-derived by listing scripts/, not incremented) for
 // release-ci-gate.test.ts, which has no chmod call and reads no `.mode` (it drives the release CI gate with a fake
 // fetch, sleep and clock, in memory).
-const SCRIPTS_TEST_FILE_COUNT = 93;
+// MOVED 93 -> 94 ON 2026-12-03 BY PLAN 47-14 (D-27), re-derived by listing scripts/ (the census printed "94 files"): plan
+// 47-05 added host-subagents.test.ts (the per-host role sub-agent renderer's test), which has no chmod call and reads
+// no `.mode` (grep for both prints 0).
+const SCRIPTS_TEST_FILE_COUNT = 94;
 // SOURCE_FILE_COUNT 11 -> 14 (2026-11-28, plan 46-04, re-derived by listing install/, not incremented) for
 // node-floor.ts, npx-marker.ts and grugops.ts, none of which renders a mode or compares a recorded mode (the floor
 // prints one sentence, the marker is one constant, and the launcher spawns its child with the caller's stdio).
@@ -253,8 +256,15 @@ const USER_MODE_EDIT_CHMOD_COUNT = 1;
  * at mode 000, a directory at mode 0444 twice, a notes directory at mode 000), so the entry's lstat or the notes read
  * fails EACCES; all are skipped with a printed reason on win32 and as root. None sets a mode as evidence. Per file
  * now: board-read 10, context-io 22, generate-skill-twins 2, kit-model 3, skill-twins-freshness 6, trace-freshness 2,
- * validate 2. */
-const SCRIPTS_CHMOD_COUNT = 47;
+ * validate 2.
+ * MOVED 47 -> 51 ON 2026-12-03 BY PLAN 47-14 (D-27), measured per file by this census's own failure message: plan 47-07
+ * added two to adapters-freshness.test.ts (a committed `.codex/agents/` at mode 000 so the freshness gate's read fails
+ * closed, and its restore in a `finally`) and plan 47-10 added two to check-foundation-guards.test.ts (a planted
+ * `.pi/agents/` at mode 000 so the host spawn guard's read fails closed, and its restore in a `finally`). Each pair is an
+ * access denial and a restore, skipped with a printed reason when the mode does not stop the user (root); neither sets a
+ * mode as evidence. Per file now: adapters-freshness 2, board-read 10, check-foundation-guards 2, context-io 22,
+ * generate-skill-twins 2, kit-model 3, skill-twins-freshness 6, trace-freshness 2, validate 2. */
+const SCRIPTS_CHMOD_COUNT = 51;
 
 /** Rule (d): the expected-mode literals allowed on a `mode-census: row-315` line. */
 const ROW_315_LITERAL_EXPECTATION_COUNT = 2;

@@ -364,6 +364,14 @@ const CLASSIFIED_SITES: readonly ClassifiedSite[] = [
     gate: "dry-run-return-above",
     why: "install.ts:1495-1498 returns before unlinkSync at :1505 (anything that is not a directory, a link included, removed as a name; red-team of plan 33.1-27). A throw is a counted verify and `removed` needs gone()",
   },
+  // 2026-12-03, plan 47-14 (D-27): the row plan 47-11 left for the single registration (measured: "UNCLASSIFIED
+  // install.ts:retireStaleHostSubagents:unlinkSync x1").
+  {
+    site: "install.ts:retireStaleHostSubagents:unlinkSync",
+    count: 1,
+    gate: "dry-run-return-above",
+    why: "install.ts retireStaleHostSubagents: `if (DRY_RUN)` reports would-remove and continues before unlinkSync (plan 47-11, D-20). Reached only for a kit-false file entry of an `ok` previous ledger under a host's role sub-agent folder (`<subagents.adapterDir>grugops-`) that the committed set, the host's launch agent and every whole-file entry do not name, and only while owns(ledger, TARGET, rel, \"file\") answers owned, asked just before the call. A throw is a counted verify and `removed` needs gone()",
+  },
   {
     site: "install.ts:retireStaleRunnables:unlinkSync",
     count: 1,

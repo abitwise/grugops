@@ -16,11 +16,11 @@ Set the product-wide design strategy and guidelines every UI ticket builds on.
 | Host | Adapter |
 | --- | --- |
 | Claude Code | `grugops-designer` |
-| Codex CLI | Loaded by the Orchestrator in turn; no per-role adapter. |
-| Antigravity CLI | Loaded by the Orchestrator in turn; no per-role adapter. |
-| OpenCode | Loaded by the Orchestrator in turn; no per-role adapter. |
-| GitHub Copilot CLI | Loaded by the Orchestrator in turn; no per-role adapter. |
-| Pi | Loaded by the Orchestrator in turn; no per-role adapter. |
+| Codex CLI | `.codex/agents/grugops-designer.toml` (live-run status: `install/README.md`) |
+| Antigravity CLI | `.agents/agents/grugops-designer/agent.md` (live-run status: `install/README.md`) |
+| OpenCode | `.opencode/agents/grugops-designer.md` (live-run status: `install/README.md`) |
+| GitHub Copilot CLI | `.github/agents/grugops-designer.agent.md` (live-run status: `install/README.md`) |
+| Pi | `.pi/agents/grugops-designer.md` (live-run status: `install/README.md`) |
 
 ## One job
 Set the product-wide design strategy and guidelines every UI ticket builds on.

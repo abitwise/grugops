@@ -32,11 +32,11 @@ At any level you may deviate from the plan to fit the real code; record what cha
 | Host | Adapter |
 | --- | --- |
 | Claude Code | `grugops-software-engineer-junior`, `grugops-software-engineer-mid`, `grugops-software-engineer-senior` |
-| Codex CLI | Loaded by the Orchestrator in turn; no per-role adapter. |
-| Antigravity CLI | Loaded by the Orchestrator in turn; no per-role adapter. |
-| OpenCode | Loaded by the Orchestrator in turn; no per-role adapter. |
-| GitHub Copilot CLI | Loaded by the Orchestrator in turn; no per-role adapter. |
-| Pi | Loaded by the Orchestrator in turn; no per-role adapter. |
+| Codex CLI | `.codex/agents/grugops-software-engineer-junior.toml`, `.codex/agents/grugops-software-engineer-mid.toml`, `.codex/agents/grugops-software-engineer-senior.toml` (live-run status: `install/README.md`) |
+| Antigravity CLI | `.agents/agents/grugops-software-engineer-junior/agent.md`, `.agents/agents/grugops-software-engineer-mid/agent.md`, `.agents/agents/grugops-software-engineer-senior/agent.md` (live-run status: `install/README.md`) |
+| OpenCode | `.opencode/agents/grugops-software-engineer-junior.md`, `.opencode/agents/grugops-software-engineer-mid.md`, `.opencode/agents/grugops-software-engineer-senior.md` (live-run status: `install/README.md`) |
+| GitHub Copilot CLI | `.github/agents/grugops-software-engineer-junior.agent.md`, `.github/agents/grugops-software-engineer-mid.agent.md`, `.github/agents/grugops-software-engineer-senior.agent.md` (live-run status: `install/README.md`) |
+| Pi | `.pi/agents/grugops-software-engineer-junior.md`, `.pi/agents/grugops-software-engineer-mid.md`, `.pi/agents/grugops-software-engineer-senior.md` (live-run status: `install/README.md`) |
 
 ## One job
 Implement one ticket end to end.

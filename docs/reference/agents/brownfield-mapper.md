@@ -16,11 +16,11 @@ Inspect an existing repo and produce a read-only map of it.
 | Host | Adapter |
 | --- | --- |
 | Claude Code | `grugops-brownfield-mapper` |
-| Codex CLI | Loaded by the Orchestrator in turn; no per-role adapter. |
-| Antigravity CLI | Loaded by the Orchestrator in turn; no per-role adapter. |
-| OpenCode | Loaded by the Orchestrator in turn; no per-role adapter. |
-| GitHub Copilot CLI | Loaded by the Orchestrator in turn; no per-role adapter. |
-| Pi | Loaded by the Orchestrator in turn; no per-role adapter. |
+| Codex CLI | `.codex/agents/grugops-brownfield-mapper.toml` (live-run status: `install/README.md`) |
+| Antigravity CLI | `.agents/agents/grugops-brownfield-mapper/agent.md` (live-run status: `install/README.md`) |
+| OpenCode | `.opencode/agents/grugops-brownfield-mapper.md` (live-run status: `install/README.md`) |
+| GitHub Copilot CLI | `.github/agents/grugops-brownfield-mapper.agent.md` (live-run status: `install/README.md`) |
+| Pi | `.pi/agents/grugops-brownfield-mapper.md` (live-run status: `install/README.md`) |
 
 ## One job
 Inspect an existing repo and produce a read-only map of it.

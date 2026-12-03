@@ -983,7 +983,8 @@ describe("adapters-freshness.js — engineer levels are fresh at their zero-conf
     const r = runMirroredGate(m);
     expect(r.status, r.stdout + r.stderr).toBe(0);
     expect(r.stdout).toContain(FRESH_MARKER);
-    expect(r.stdout).toContain(`${listRoles(ROOT).length - 1 + 3} adapter(s) compared`);
+    // (Plan 47-14, 2026-12-03, D-08) plus the consultant's five lens adapters, which the mirror's consultant.md declares.
+    expect(r.stdout).toContain(`${listRoles(ROOT).length - 1 + 3 + 5} adapter(s) compared`);
     expect(r.stdout).toContain("0 byte difference(s)");
   });
 

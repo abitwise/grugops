@@ -155,8 +155,11 @@ const WRITE_PATHS: readonly string[] = [...SET.files, ...SET.dirs];
  * 83 files and links + 41 directories on 2026-11-26, plan 45-05 (BR-07): `memory-bank/plans/build-requests/.gitkeep`
  * entered as a seeded file and `memory-bank/plans/build-requests` as a directory, in every variant, because the seed
  * now carries the build-request folder's keeper. Measured by this test's failing run (expected 124). 122 -> 124.
+ * MOVED 124 -> 290 ON 2026-12-03 BY PLAN 47-14 (D-27): 137 files entered (the six Consultant adapters under .claude/agents/ (the base adapter and five lens adapters), the 130 committed host role sub-agent files (26 under each of .codex/agents/, .agents/agents/, .opencode/agents/, .github/agents/ and .pi/agents/), and .gitignore (plan 47-09's threads rule block, which install creates in an empty target)) and 29 directories
+ * (`.codex`, `.codex/agents`, `.pi/agents` and the 26 `.agents/agents/grugops-*` directories). Measured by this test's
+ * failing run (expected 290).
  */
-const WRITE_PATH_COUNT = 124;
+const WRITE_PATH_COUNT = 290;
 
 // A stamp for the `<ISO>` segments: a planted path must be a real name.
 const STAMP = "2026-01-01T00-00-00.000Z";
@@ -444,7 +447,9 @@ const KIT_PATHS: readonly string[] = Object.keys(fileRecords(readMarkerObject(SE
 // entered; measured by this test's failing run (expected 26).
 // 26 -> 28 on 2026-10-29, plan 39-07 (TIER-02, D-13): the three engineer level adapters replaced the base
 // engineer adapter; measured by this test's failing run (expected 28).
-const KIT_PATH_COUNT = 28;
+// MOVED 28 -> 34 ON 2026-12-03 BY PLAN 47-14 (D-27): the six Consultant adapters (the base adapter and five lens
+// adapters) entered; measured by this test's failing run (expected 34).
+const KIT_PATH_COUNT = 34;
 
 describe("an identical copy install did not write is never recorded, and uninstall leaves it (red-team of 33.1-36)", () => {
   it("KIT_PATHS: every kit-true file entry of the default install, count pinned", () => {

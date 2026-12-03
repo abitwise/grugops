@@ -110,6 +110,8 @@ const AGENTS = "AGENTS.md";
 // `.claude/agents/grugops-designer.md` entered the derived set (measured: the assertion printed 26).
 // KIT_PATH_COUNT 26 -> 28 on 2026-10-29 (plan 39-07, TIER-02, D-13): the three engineer level adapters replaced the
 // base engineer adapter in the derived set (measured: the assertion printed 28).
+// MOVED 28 -> 34 ON 2026-12-03 BY PLAN 47-14 (D-27): the six Consultant adapters (the base adapter and five lens
+// adapters) entered the derived set (measured: the assertion printed 34).
 // RUNNABLE_PATH_COUNT 4 -> 7 on 2026-10-22 (plan 37-13, SPLIT-05): the three state runnables state-check.js,
 // trace-render.js and state-roll.js entered the derived set (measured: the assertion printed 7).
 // RUNNABLE_PATH_COUNT 7 -> 8 on 2026-11-04 (plan 41-03, RUN-05): the host queue tool tools/grugops/claim.js entered
@@ -118,7 +120,7 @@ const AGENTS = "AGENTS.md";
 // the derived set (measured: the assertion printed 9).
 // RUNNABLE_PATH_COUNT 9 -> 10 on 2026-11-25 (plan 44-03, UP-02, D-08): the host upstream reader tools/grugops/upstream.js
 // entered the derived set (measured: the assertion printed 10).
-const KIT_PATH_COUNT = 28;
+const KIT_PATH_COUNT = 34;
 const RUNNABLE_PATH_COUNT = 10;
 const REMOVED_BY_NAME = [...KIT_PATHS, ...RUNNABLE_PATHS, AGENTS];
 
@@ -867,7 +869,15 @@ describe("per-agent uninstall (D-05)", () => {
   // and the loop passed by construction. rowData reads the row's ADAPTER_FOOTPRINT entry directly from the table and adds
   // its launchAgent; it never calls hostFootprint or entryOwners. heldBy is the path rule spelled here: p is one of the
   // paths, or is under one that ends in "/", or is a directory on the way to one.
-  const rowData = (h: HostTool): readonly string[] => [...ADAPTER_FOOTPRINT[h.adapter], ...(h.launchAgent === null ? [] : [h.launchAgent])];
+  // 2026-12-03, plan 47-14 (D-27): the row's data also holds its role sub-agent directory (`subagents.adapterDir`, a
+  // prefix ending in "/") for every row but Claude Code, read from the row itself; the committed host sets made install
+  // write there, and `uninstall --<id>` removes it (measured: "--antigravity removed .agents/agents/grugops-agents-md-scribe,
+  // which Antigravity CLI's registry data does not hold").
+  const rowData = (h: HostTool): readonly string[] => [
+    ...ADAPTER_FOOTPRINT[h.adapter],
+    ...(h.launchAgent === null ? [] : [h.launchAgent]),
+    ...(h.id === "claude" ? [] : [h.subagents.adapterDir]),
+  ];
   const heldBy = (paths: readonly string[], p: string, isDir: boolean): boolean =>
     paths.some((x) => x === p || (x.endsWith("/") && p.startsWith(x)) || (isDir && x.startsWith(p + "/")));
   const claudeRow = HOST_TOOLS.find((h) => h.id === "claude");

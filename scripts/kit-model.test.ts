@@ -270,12 +270,13 @@ describe("kit-model (KIT-01 kit-set derivation authority)", () => {
   });
 
   // ── exported constants + the live tree ────────────────────────────────────────────────────────
-  it("exports the exact expected cardinalities (ROLE_COUNT 19 / WORKFLOW_COUNT 20)", () => {
+  it("exports the exact expected cardinalities (ROLE_COUNT 20 / WORKFLOW_COUNT 21)", () => {
     // (Plan 39-05, 2026-10-29) 17 -> 18: the Tech Lead role (TIER-01).
     // (Plan 39-06, 2026-10-29) 18 -> 19: the Designer role (TIER-05).
     // (Plan 44-07, 2026-11-25) WORKFLOW_COUNT 19 -> 20: Workflow 20, upstream sources (UP-02 to UP-05).
-    expect(ROLE_COUNT).toBe(19);
-    expect(WORKFLOW_COUNT).toBe(20);
+    // (Plan 47-14, 2026-12-03, D-27) 19 -> 20: the Consultant role; WORKFLOW_COUNT 20 -> 21: Workflow 19, consult.
+    expect(ROLE_COUNT).toBe(20);
+    expect(WORKFLOW_COUNT).toBe(21);
   });
 
   it("the live kit derives exactly ROLE_COUNT roles and WORKFLOW_COUNT workflows", () => {
@@ -473,12 +474,15 @@ describe("kit-model display-name derivations (D-40)", () => {
     const lower = listWorkflowDisplayNames().filter(
       (w) => w[0] === w[0].toLowerCase() && w[0] !== w[0].toUpperCase(),
     );
+    // (Plan 47-14, 2026-12-03, D-27) Five of twenty-one: Workflow 19's display name `consult` is
+    // lowercase in the same style, so the observation grows by one.
     // In listWorkflows() order — 16-context-read-write, 17-task-claim, 18-context-compaction,
-    // 20-upstream-sources.
+    // 19-consult, 20-upstream-sources.
     expect(lower).toEqual([
       "context read/write",
       "task claim + schedule",
       "context compaction",
+      "consult",
       "upstream sources",
     ]);
   });
@@ -1915,7 +1919,10 @@ describe("kit-model spawnGrantScan (the ONE spawn-grant scan composition)", () =
     //
     // (Plan 39-07, 2026-10-29) RAISED 35 -> 37: software-engineer.md declares three levels, so the
     // agent part trades its one base engineer adapter for three level adapters (TIER-02, D-13).
-    expect(SPAWN_GRANT_SCAN_COUNT).toBe(37);
+    //
+    // (Plan 47-14, 2026-12-03, D-27) RAISED 37 -> 43: the agent part gains the six generated consultant
+    // adapters, the base adapter and its five lens adapters (D-08).
+    expect(SPAWN_GRANT_SCAN_COUNT).toBe(43);
     const live = spawnGrantScan();
     expect(live.length).toBe(SPAWN_GRANT_SCAN_COUNT);
     expect(live.length).not.toBe(SPAWN_GRANT_SCAN_COUNT - 1);
@@ -2212,13 +2219,16 @@ function levelsMirror(
 describe("kit-model: agent adapter identity (plan 39-01, TIER-02)", () => {
   it("the live tree derives exactly today's adapter names: listAgentAdapters minus `.md`, the engineer's three levels and no base engineer adapter", () => {
     const names = listAgentAdapterNames();
-    const files = listAgentAdapters().map((f) => f.replace(/\.md$/, ""));
+    // (Plan 47-14, 2026-12-03) Sorted after the `.md` is stripped: `grugops-consultant-customer.md` sorts
+    // before `grugops-consultant.md` (`-` before `.`), while the names sort the other way. Same members.
+    const files = listAgentAdapters().map((f) => f.replace(/\.md$/, "")).sort();
     expect(names).toEqual(files);
     // (Plan 39-07, TIER-02, D-13) software-engineer.md declares `levels: junior mid senior`: one role
     // yields three adapters and its base adapter is gone, so the count is ROLE_COUNT less the one
     // leveled role plus its three levels, two-sided through ROLE_COUNT and LEVELED_ROLE_COUNT.
     expect(LEVELED_ROLE_COUNT).toBe(1);
-    expect(names.length).toBe(ROLE_COUNT - LEVELED_ROLE_COUNT + 3);
+    // (Plan 47-14, 2026-12-03, D-08) plus the consultant's five lens adapters, through LENS_ADAPTER_COUNT.
+    expect(names.length).toBe(ROLE_COUNT - LEVELED_ROLE_COUNT + 3 + LENS_ADAPTER_COUNT);
     expect(names).not.toContain(`${AGENT_ADAPTER_PREFIX}software-engineer`);
     const specs = listAgentAdapterSpecs();
     expect(specs.filter((s) => s.level !== null).map((s) => s.name)).toEqual([
@@ -2228,7 +2238,9 @@ describe("kit-model: agent adapter identity (plan 39-01, TIER-02)", () => {
     ]);
     for (const s of specs) {
       expect(s.name).toBe(`${AGENT_ADAPTER_PREFIX}${s.adapterStem}`);
-      expect(s.adapterStem).toBe(s.level === null ? s.roleStem : `${s.roleStem}-${s.level}`);
+      // (Plan 47-14, 2026-12-03, D-08) a lens adapter's stem is `<role>-<lens>`, like a level's `<role>-<level>`.
+      const suffix = s.level ?? s.lens;
+      expect(s.adapterStem).toBe(suffix === null ? s.roleStem : `${s.roleStem}-${suffix}`);
       expect(s.roleFile).toBe(`${s.roleStem}.md`);
     }
   });
@@ -2241,7 +2253,8 @@ describe("kit-model: agent adapter identity (plan 39-01, TIER-02)", () => {
     expect(names).toContain("grugops-software-engineer-senior");
     expect(names).not.toContain("grugops-software-engineer");
     // (Plan 39-05, TIER-06) the mirror copies the live role corpus, so its role count is ROLE_COUNT, never a typed number.
-    expect(names.length).toBe(ROLE_COUNT - 1 + 3);
+    // (Plan 47-14, 2026-12-03, D-08) The mirror keeps consultant.md's `lenses:` line, so it adds LENS_ADAPTER_COUNT.
+    expect(names.length).toBe(ROLE_COUNT - 1 + 3 + LENS_ADAPTER_COUNT);
     const levelSpecs = listAgentAdapterSpecs(root).filter((s) => s.level !== null);
     expect(levelSpecs).toEqual([
       {
@@ -2355,11 +2368,20 @@ describe("kit-model: lenses (47-02)", () => {
   const saPath = (root: string): string => join(root, "agent-factory/roles", SA);
   const LENSES = ["customer", "finance", "regulator", "risk", "dynamic"] as const;
 
-  it("lenses: the committed constants are 0 and 0 and no live role declares lenses", () => {
-    expect(LENS_ROLE_COUNT).toBe(0);
-    expect(LENS_ADAPTER_COUNT).toBe(0);
-    expect(listAgentAdapterSpecs().filter((s) => s.lens !== null)).toEqual([]);
-    expect(listAgentAdapterSpecs().every((s) => s.lens === null)).toBe(true);
+  // (Plan 47-14, 2026-12-03, D-27, D-08) MOVED 0 and 0 -> 1 and 5: consultant.md declares
+  // `lenses: customer finance regulator risk dynamic`, and it is the only live role that declares lenses.
+  it("lenses: the committed constants are 1 and 5 and only consultant.md declares lenses on the live tree", () => {
+    expect(LENS_ROLE_COUNT).toBe(1);
+    expect(LENS_ADAPTER_COUNT).toBe(5);
+    const lensSpecs = listAgentAdapterSpecs().filter((s) => s.lens !== null);
+    expect(lensSpecs.map((s) => s.name)).toEqual([
+      "grugops-consultant-customer",
+      "grugops-consultant-dynamic",
+      "grugops-consultant-finance",
+      "grugops-consultant-regulator",
+      "grugops-consultant-risk",
+    ]);
+    expect(lensSpecs.every((s) => s.roleFile === "consultant.md" && s.level === null)).toBe(true);
   });
 
   it("lenses: the base adapter is kept and sorts first, followed by one spec per lens with `lens` set and `level` null", () => {
@@ -2388,10 +2410,11 @@ describe("kit-model: lenses (47-02)", () => {
         lens: s.lens,
       });
     }
-    // Every other role still yields one spec with level and lens null.
-    const others = listAgentAdapterSpecs(root).filter((s) => s.roleStem !== "system-analyst");
+    // Every other role still yields one spec with level and lens null. (Plan 47-14, 2026-12-03) The live
+    // consultant.md keeps its own `lenses:` line in the mirror, so it is left out here with the planted role.
+    const others = listAgentAdapterSpecs(root).filter((s) => s.roleStem !== "system-analyst" && s.roleStem !== "consultant");
     expect(others.every((s) => s.level === null && s.lens === null)).toBe(true);
-    expect(others).toHaveLength(ROLE_COUNT - 1);
+    expect(others).toHaveLength(ROLE_COUNT - 2);
   });
 
   it("lenses: declaration order does not matter — two orders give byte-identical specs", () => {

@@ -3000,7 +3000,9 @@ describe("install.js / uninstall.js — single-installer contract (folds install
     // ...consumed by THREE sites, which is what makes it an authority rather than a lone constant:
     // the doctor's NO VERDICT arm, the install-side render refusal, and the success-path relay.
     const refs = (src.match(/\$\{TEMP_MIRROR_DISCLAIMER\}/g) ?? []).length;
-    expect(`interpolating consumers: ${refs}`).toBe("interpolating consumers: 3");
+    // MOVED 3 -> 4 ON 2026-12-03 BY PLAN 47-14 (D-27): the fourth consumer is plan 47-11's failed-render verify in
+    // writeHostSubagentSets (measured: "expected 'interpolating consumers: 4' to be 'interpolating consumers: 3'").
+    expect(`interpolating consumers: ${refs}`).toBe("interpolating consumers: 4");
 
     // (iii) + (iv) THE GUARDED CLEANUP. Bound the `finally` first and assert the bound, so a
     // renamed helper fails here instead of scanning an empty string and passing vacuously.
@@ -8285,7 +8287,11 @@ describe("file ownership (Gap B, WR-05, plan 33.1-28)", () => {
     // list; the plant takes its bytes too. Measured by this test's failing run (expected 21).
     // 21 -> 22 on 2026-11-25, plan 44-03 (UP-02, D-08): the host upstream reader `tools/grugops/upstream.js` entered the
     // derived list; the plant takes its bytes too. Measured by this test's failing run (expected 22).
-    expect(rec.files.length, JSON.stringify(rec.files)).toBe(22);
+    // MOVED 22 -> 153 ON 2026-12-03 BY PLAN 47-14 (D-27): `.gitignore` (plan 47-09's threads rule block, which install
+    // creates in an empty target) and the 130 committed host role sub-agent files (26 under each of `.codex/agents/`,
+    // `.agents/agents/`, `.opencode/agents/`, `.github/agents/` and `.pi/agents/`) entered the derived list; the plant
+    // takes their bytes too. Measured by this test's failing run (expected 153).
+    expect(rec.files.length, JSON.stringify(rec.files)).toBe(153);
     const grugopsNamedDirs = rec.dirs.filter((d) => d.split("/").pop()!.startsWith("grugops"));
     expect(grugopsNamedDirs.length).toBeGreaterThan(1); // tools/grugops and the skill directories
     const plant = (): string => {
@@ -11706,6 +11712,14 @@ describe("Pi prompt template (plan 34-04)", () => {
     .filter((rel) => rel.startsWith(".pi/"))
     .map((rel) => rel.slice(".pi/".length))
     .sort();
+  // 2026-12-03, plan 47-14 (D-27): this repository now commits Pi's role sub-agent set under `.pi/agents/` (the row's
+  // `subagents.adapterDir`), and install copies it for Pi, so `.pi/` also holds those files and `.pi/agents` is a
+  // directory install made (measured: "expected [ …(28) ] to deeply equal [ 'grugops-orchestrator.md', …(1) ]"). The
+  // set is read from the committed folder, not listed.
+  const PI_AGENTS_DIR = PI_ROW.subagents.adapterDir.replace(/\/$/, "");
+  const PI_AGENT_RELS: readonly string[] = readdirSync(join(REPO_ROOT, ...PI_AGENTS_DIR.split("/")))
+    .map((name) => `${PI_AGENTS_DIR.slice(".pi/".length)}/${name}`)
+    .sort();
 
   // filesUnder — every regular file below `dir`, as POSIX paths relative to it, sorted.
   const filesUnder = (dir: string): string[] => {
@@ -11759,7 +11773,8 @@ describe("Pi prompt template (plan 34-04)", () => {
     // launch file): no SYSTEM.md, APPEND_SYSTEM.md, settings.json, mcp.json, skill or extension (D-10; 261018-hs8 D-02).
     expect(PI_RELS, "premise: the Pi row's pointers are the template and the launch file").toHaveLength(2);
     expect(PI_RELS).toContain(PI_PROMPT_REL.slice(".pi/".length));
-    expect(filesUnder(join(target, ".pi"))).toEqual([...PI_RELS]);
+    expect(PI_AGENT_RELS.length, "premise: the committed Pi sub-agent set is not empty").toBeGreaterThan(0);
+    expect(filesUnder(join(target, ".pi"))).toEqual([...PI_RELS, ...PI_AGENT_RELS].sort());
     for (const name of ["SYSTEM.md", "APPEND_SYSTEM.md", "settings.json"]) {
       expect(existsSync(join(target, ".pi", name)), `.pi/${name} was written (D-02)`).toBe(false);
     }
@@ -11810,7 +11825,8 @@ describe("Pi prompt template (plan 34-04)", () => {
     expect(reportedPaths(r.stdout, "created"), r.stdout).not.toContain(PI_PROMPT_REL);
     expect(bytesOf(piFile(target))).toBe(before);
     expect(piFileEntries(target), "the user's template was claimed in the ledger").toEqual([]);
-    expect(piDirEntries(target), "the user's .pi directories were claimed in the ledger").toEqual([]);
+    // Plan 47-14 (D-27): `.pi/agents` is a directory install made for Pi's sub-agent set, not one of the user's.
+    expect(piDirEntries(target), "the user's .pi directories were claimed in the ledger").toEqual([PI_AGENTS_DIR]);
 
     const u = runUninstall(target, home);
     expect(u.status, u.stdout + u.stderr).toBe(0);
@@ -11843,7 +11859,7 @@ describe("Pi prompt template (plan 34-04)", () => {
     expect(reportedPaths(again.stdout, "skipped"), again.stdout).toContain(PI_PROMPT_REL);
     expect(bytesOf(piFile(target))).toBe(bytes);
     expect(piFileEntries(target), "the re-install dropped or changed the ledger claim on an unchanged template").toEqual(entry);
-    expect(piDirEntries(target)).toEqual([".pi", ".pi/prompts"]);
+    expect(piDirEntries(target)).toEqual([".pi", PI_AGENTS_DIR, ".pi/prompts"].sort());
 
     const u = runUninstall(target, home);
     expect(u.status, u.stdout + u.stderr).toBe(0);
@@ -11893,9 +11909,9 @@ describe("Pi prompt template (plan 34-04)", () => {
     const r = runInstall(target, home);
     expect(r.status, r.stdout + r.stderr).toBe(0);
     // The Pi row's hostPointers files (the template and the launch file, quick task 261018-hs8) beside the user's own.
-    expect(filesUnder(join(target, ".pi"))).toEqual([...PI_RELS, "settings.json"].sort());
+    expect(filesUnder(join(target, ".pi"))).toEqual([...PI_RELS, ...PI_AGENT_RELS, "settings.json"].sort());
     expect(readFileSync(join(target, ".pi", "settings.json"), "utf8")).toBe(settings);
-    expect(piDirEntries(target), "the user's .pi was claimed, or .pi/prompts was not recorded").toEqual([".pi/prompts"]);
+    expect(piDirEntries(target), "the user's .pi was claimed, or .pi/prompts was not recorded").toEqual([PI_AGENTS_DIR, ".pi/prompts"].sort());
     expect(piFileEntries(target).length).toBe(1);
 
     const u = runUninstall(target, home);
@@ -12480,6 +12496,10 @@ describe("agent picker at a terminal (D-02)", () => {
     writeFileSync(markerAt, text.slice(0, last + 1) + "," + text.slice(last + 1));
     const read = readInstallMarker(target);
     expect(read.state === "unreadable" ? read.defect : read.state, "PREMISE: one trailing comma inside agents reads unreadable, not-json").toBe("not-json");
+    // 2026-12-03, plan 47-14 (D-27): an install for Codex CLI now writes its role sub-agent set under `.codex/agents/`,
+    // and `.codex` is its detect path (measured: "PREMISE: Codex CLI is detected, so the list would pre-check it"). The
+    // folder is taken away here, as a user deleting it would, so nothing is pre-checked on the list.
+    rmSync(join(target, ...second.detect.split("/")), { recursive: true, force: true });
     for (const h of HOST_TOOLS) expect(existsSync(join(target, ...h.detect.split("/"))), `PREMISE: ${h.name} is detected, so the list would pre-check it`).toBe(false);
     const markerBytes = readFileSync(markerAt);
     const before = snapshot(target);

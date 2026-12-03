@@ -867,6 +867,64 @@ export const TIERED = [
             "the role room to work through the rule, the field and the edge case before it answers, " +
             "because a wrong answer here reaches the user rather than a reviewer.",
     },
+    // (Plan 47-14, 2026-12-03, D-27, CON-08) The consultant base adapter and its five lens adapters, one
+    // row each, because each lens adapter is preset-governed under its own adapter stem (plan 47-02). All
+    // six run on `inherit` at zero config; these rows answer only under the `tiered` preset. The tier
+    // choice is the planner's discretion: one row to change if the human prefers another alias.
+    {
+        stem: "consultant",
+        alias: "sonnet",
+        rationale: "Routes a consult to its lenses and writes the synthesis. Routing and synthesis only summarize " +
+            "and route what the lenses argued from their sources, so the middle tier suffices, and the " +
+            "requesting role still reads the synthesis before it acts on it.",
+        effortRationale: "Routes a consult and summarizes what the lenses argued, without deciding the question itself. " +
+            "Moderate reasoning depth suits work that restates sourced positions for the role that asked.",
+    },
+    {
+        stem: "consultant-customer",
+        alias: "sonnet",
+        rationale: "Argues one stated position, the customer's, from the sources the consult names. The position " +
+            "is bounded by those sources, and the synthesis and the requesting role weigh it against the " +
+            "other lenses before anything changes.",
+        effortRationale: "Argues one stated position from named sources, and other lenses and the requesting role weigh " +
+            "it. Moderate reasoning depth suits a bounded argument that later readers check.",
+    },
+    {
+        stem: "consultant-dynamic",
+        alias: "sonnet",
+        rationale: "Argues one stated position, the one the consult names for it, from the sources the consult " +
+            "names. The position is bounded by those sources, and the synthesis and the requesting role " +
+            "weigh it against the other lenses before anything changes.",
+        effortRationale: "Argues one named position from named sources, and other lenses and the requesting role weigh " +
+            "it. Moderate reasoning depth suits a bounded argument that later readers check.",
+    },
+    {
+        stem: "consultant-finance",
+        alias: "sonnet",
+        rationale: "Argues one stated position, the financial one, from the sources the consult names. The " +
+            "position is bounded by those sources, and the synthesis and the requesting role weigh it " +
+            "against the other lenses before anything changes.",
+        effortRationale: "Argues one stated position from named sources, and other lenses and the requesting role weigh " +
+            "it. Moderate reasoning depth suits a bounded argument that later readers check.",
+    },
+    {
+        stem: "consultant-regulator",
+        alias: "opus",
+        rationale: "Names the legal and regulatory duties a proposal touches. A missed legal duty is real-world " +
+            "harm that is hard to reverse, and no gate in this kit asks whether a duty applies, so nothing " +
+            "downstream asks the question this lens failed to ask.",
+        effortRationale: "Whether a duty applies is a judgment no gate in this kit repeats. Deeper reasoning gives the " +
+            "lens room to work through the rule, the facts and the exception before it answers.",
+    },
+    {
+        stem: "consultant-risk",
+        alias: "opus",
+        rationale: "Names what could go wrong with a proposal and how badly. A missed critical risk is real-world " +
+            "harm that is hard to reverse, and the behavior gate catches a broken test and never an absent " +
+            "risk, so nothing downstream asks the question this lens failed to ask.",
+        effortRationale: "Finding the risk nobody named is a judgment no later gate repeats. Deeper reasoning helps the " +
+            "lens follow a failure path to its end instead of stopping at the first plausible answer.",
+    },
     {
         // (Plan 39-06, RESEARCH Assumption A7) The Designer runs on `inherit` at zero config like every
         // judgment role (D-27); this row only answers for it under the `tiered` preset. One row to change
@@ -1019,6 +1077,10 @@ export const TIERED = [
 // adapters would share one tier and a panel could not put its lenses on different models (CON-08).
 // LENS_ADAPTER_COUNT is 0 until plan 47-14 registers the consultant, so this evaluates to 18 until
 // then and the TIERED table is unchanged by plan 47-02 (D-27).
+// MOVED 18 -> 24 ON 2026-12-03 BY PLAN 47-14 (D-27, CON-08), through its inputs: ROLE_COUNT 19 -> 20 and
+// LENS_ADAPTER_COUNT 0 -> 5. guard_model_assignment printed "the TIERED preset table holds 18 row(s)
+// against the 24 role stem(s) derived from the role-set authority" and named the six consultant stems,
+// so the table gained the six consultant rows above.
 //
 // PROMOTE TRIGGERS: A NEW ROLE FILE ARRIVING under agent-factory/roles/, or A ROLE STARTING OR
 // STOPPING TO DECLARE `levels` (which moves LEVELED_ROLE_COUNT), or A ROLE STARTING OR STOPPING TO

@@ -893,8 +893,10 @@ describe("check-imperative-lexicon — exported pins and cost", () => {
     // (3 → 4); both are hand-authored and enter by existing (UP-02 to UP-05).
     // (Plan 45-09, 2026-11-26) 71 → 72: agent-factory/contracts/build-request.md, the build-request
     // contract, is hand-authored and enters the contracts part by existing (4 → 5) (BR-01).
-    expect(GOVERNED_CORPUS_COUNT).toBe(72);
-    expect(ROLE_PART_COUNT).toBe(20);
+    // (Plan 47-14, 2026-12-03, D-27) 72 → 74: agent-factory/workflows/19-consult.md enters the workflows part
+    // (20 → 21) and agent-factory/roles/consultant.md enters the roles part (20 → 21) (CON-01).
+    expect(GOVERNED_CORPUS_COUNT).toBe(74);
+    expect(ROLE_PART_COUNT).toBe(21);
     expect(ROLE_CORPUS_N).toBe(ROLE_PART_COUNT);
     expect(GOVERNED_CORPUS_PARTS.map((p) => p.name)).toEqual([
       "workflows",

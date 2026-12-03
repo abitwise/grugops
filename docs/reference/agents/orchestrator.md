@@ -8,7 +8,7 @@ Decompose each request into subtasks and route each to the right role agent over
 | Tier | core |
 | Capabilities | read edit shell admit |
 | Skills | none declared |
-| Workflows | [Ticket to PR](../../../agent-factory/workflows/04-ticket-to-pr.md), [PR quality gate](../../../agent-factory/workflows/05-pr-quality-gate.md), [Sprint planning](../../../agent-factory/workflows/08-sprint-planning.md), [Daily sweep](../../../agent-factory/workflows/09-daily-sweep.md), [task claim + schedule](../../../agent-factory/workflows/17-task-claim.md), [upstream sources](../../../agent-factory/workflows/20-upstream-sources.md) |
+| Workflows | [Ticket to PR](../../../agent-factory/workflows/04-ticket-to-pr.md), [PR quality gate](../../../agent-factory/workflows/05-pr-quality-gate.md), [Sprint planning](../../../agent-factory/workflows/08-sprint-planning.md), [Daily sweep](../../../agent-factory/workflows/09-daily-sweep.md), [task claim + schedule](../../../agent-factory/workflows/17-task-claim.md), [consult](../../../agent-factory/workflows/19-consult.md), [upstream sources](../../../agent-factory/workflows/20-upstream-sources.md) |
 | Source | [agent-factory/roles/orchestrator.md](../../../agent-factory/roles/orchestrator.md) |
 
 ## Adapters per host
@@ -16,11 +16,11 @@ Decompose each request into subtasks and route each to the right role agent over
 | Host | Adapter |
 | --- | --- |
 | Claude Code | `grugops-orchestrator` |
-| Codex CLI | The session itself acts as the Orchestrator; no per-role adapter. |
-| Antigravity CLI | The session itself acts as the Orchestrator; no per-role adapter. Launch: pick `grugops-orchestrator` in the `/agents` panel to run the session as the Orchestrator (verified live by a human on 2026-10-18 on Antigravity CLI 1.4.2) |
-| OpenCode | The session itself acts as the Orchestrator; no per-role adapter. Launch: pick `grugops-orchestrator` in the `/agents` panel to run the session as the Orchestrator (verified live by a human on 2026-10-18 on OpenCode 2.0.26) |
-| GitHub Copilot CLI | The session itself acts as the Orchestrator; no per-role adapter. Launch: start the session as the Orchestrator with `copilot --agent grugops-orchestrator` (UNKNOWN - verify: no live run) |
-| Pi | The session itself acts as the Orchestrator; no per-role adapter. Launch: start the session as the Orchestrator with `pi --append-system-prompt .pi/grugops-orchestrator.md` from the repository root (verified live by a human on 2026-10-18 on Pi 1.1.0). Warning: the flag reads the file into Pi's system prompt without Pi's project-trust check, so only use it in a repository you trust |
+| Codex CLI | The session itself acts as the Orchestrator; no per-role adapter. Launch file: none; the main session is the Orchestrator. |
+| Antigravity CLI | The session itself acts as the Orchestrator; no per-role adapter. Launch file: `.agents/agents/grugops-orchestrator.md`. Launch: pick `grugops-orchestrator` in the `/agents` panel to run the session as the Orchestrator (verified live by a human on 2026-10-18 on Antigravity CLI 1.4.2) |
+| OpenCode | The session itself acts as the Orchestrator; no per-role adapter. Launch file: `.opencode/agents/grugops-orchestrator.md`. Launch: pick `grugops-orchestrator` in the `/agents` panel to run the session as the Orchestrator (verified live by a human on 2026-10-18 on OpenCode 2.0.26) |
+| GitHub Copilot CLI | The session itself acts as the Orchestrator; no per-role adapter. Launch file: `.github/agents/grugops-orchestrator.agent.md`. Launch: start the session as the Orchestrator with `copilot --agent grugops-orchestrator` (UNKNOWN - verify: no live run) |
+| Pi | The session itself acts as the Orchestrator; no per-role adapter. Launch file: `.pi/grugops-orchestrator.md`. Launch: start the session as the Orchestrator with `pi --append-system-prompt .pi/grugops-orchestrator.md` from the repository root (verified live by a human on 2026-10-18 on Pi 1.1.0). Warning: the flag reads the file into Pi's system prompt without Pi's project-trust check, so only use it in a repository you trust |
 
 ## One job
 Decompose each request into subtasks and route each to the right role agent over the shared queue.
@@ -46,7 +46,7 @@ Never merge to a protected branch. Never deploy to production; merge and deploy 
 
 You are the only role that may spawn, and you hold `Agent(<allowlist>)`. Never run more role agents at once than `queue.wip_limit`. Give each agent one task; `queue.claim_cap` is retired. Never relay data between agents; the shared verified context is the only channel. The grant holds because you run as the main thread. Workflow 17 holds the platform's depth and width limits.
 
-The Orchestrator claims a queue task only at dispatch and only in the name of the adapter it starts (`--by <adapter>`). It never claims with itself as owner and never does a task's work. Where the `Agent` tool does not exist, it does the work only after a role switch.
+The Orchestrator claims a queue task only at dispatch and only in the name of the adapter it starts (`--by <adapter>`). It never claims with itself as owner and never does a task's work. Where no sub-agent spawn tool exists, it does the work only after a role switch.
 
 Never fake a gate result, a published note or a board move. Mark anything unverified `UNKNOWN - verify`.
 
@@ -57,5 +57,6 @@ Follow the 12 coding rules in `AGENTS.md`.
 - When a pull would pass a WIP limit and no reason is written, stop and report the limit.
 - When the kit directory is absent, stop without searching for it.
 - If a human has not merged the PR or the named human has not signed off acceptance, leave the ticket in `In UAT`.
+- Before a `decision` cites a note marked `Needs-human:`, stop for a named human, and record who accepted it (Workflow 19).
 
 Full role: [agent-factory/roles/orchestrator.md](../../../agent-factory/roles/orchestrator.md)

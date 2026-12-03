@@ -18,6 +18,7 @@ import { dirname, join, posix, win32 } from "node:path";
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import ts from "typescript";
+import { srcHostSubagentFiles } from "./kit-source.js";
 import {
   HOST_SKILL_DIRS,
   HOST_TOOLS,
@@ -352,7 +353,12 @@ describe("HOST_TOOLS integrity (plan 34-02)", () => {
       expect(mine, `closing lines for ${t.name}`).toHaveLength(t === codex ? 1 : 0);
     }
     const line = notes.filter((l) => l.startsWith(`  ${codex.name}: `))[0];
-    expect(line).toBe(`  ${codex.name}: ${AGENT_SKILL_REL} — ${codex.invoke}`);
+    // 2026-12-03, plan 47-14 (D-27): this repository now commits Codex CLI's role sub-agent set, so the install records
+    // it and the line names its folder with the recorded count after the skill (measured: "  Codex CLI:
+    // .agents/skills/grugops/SKILL.md, .codex/agents/ (26 recorded) — ..."). The count is the committed set's size.
+    const codexSet = srcHostSubagentFiles(join(import.meta.dirname, ".."), codex.id);
+    expect(codexSet !== null && codexSet.length > 0, "premise: this repository commits Codex CLI's role sub-agent set").toBe(true);
+    expect(line).toBe(`  ${codex.name}: ${AGENT_SKILL_REL}, ${codex.subagents.adapterDir} (${codexSet!.length} recorded) — ${codex.invoke}`);
     expect(line).toContain("$grugops");
   });
 });
@@ -1096,6 +1102,9 @@ const WRITE_OWNER_CALLS: Readonly<Record<string, number>> = {
   "linkOwnership@blockedWriteText": 1,
   "linkOwnership@kitRouteFindings": 1,
   "linkOwnership@noteStrandingCarriers": 1,
+  // 2026-12-03, plan 47-14 (D-27): plan 47-09's doctorThreadsIgnore asks refreshable whether the `.gitignore` threads
+  // rule block is install's to refresh (measured: 12 call sites derived against 11).
+  "refreshable@doctorThreadsIgnore": 1,
 };
 
 describe("census: install.ts asks one owner of what install would write into a carrier, and one of whose link it is (phase 34.1, D-15, D-16)", () => {

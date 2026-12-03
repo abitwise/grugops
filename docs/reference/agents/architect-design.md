@@ -16,11 +16,11 @@ Make the structure and boundaries the work is built on.
 | Host | Adapter |
 | --- | --- |
 | Claude Code | `grugops-architect-design` |
-| Codex CLI | Loaded by the Orchestrator in turn; no per-role adapter. |
-| Antigravity CLI | Loaded by the Orchestrator in turn; no per-role adapter. |
-| OpenCode | Loaded by the Orchestrator in turn; no per-role adapter. |
-| GitHub Copilot CLI | Loaded by the Orchestrator in turn; no per-role adapter. |
-| Pi | Loaded by the Orchestrator in turn; no per-role adapter. |
+| Codex CLI | `.codex/agents/grugops-architect-design.toml` (live-run status: `install/README.md`) |
+| Antigravity CLI | `.agents/agents/grugops-architect-design/agent.md` (live-run status: `install/README.md`) |
+| OpenCode | `.opencode/agents/grugops-architect-design.md` (live-run status: `install/README.md`) |
+| GitHub Copilot CLI | `.github/agents/grugops-architect-design.agent.md` (live-run status: `install/README.md`) |
+| Pi | `.pi/agents/grugops-architect-design.md` (live-run status: `install/README.md`) |
 
 ## One job
 Make the structure and boundaries the work is built on.

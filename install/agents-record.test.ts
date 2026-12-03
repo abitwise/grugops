@@ -970,6 +970,11 @@ describe("REC-1: the `agents` field means chosen and not yet removed (D-26, IN-2
     // This is an ownership premise, not a route one (D-06 took launch files out of the route verdicts only).
     expect(row("pi").launchAgent, "premise: Pi has a launch file").not.toBeNull();
     mkdirSync(at(w.target, row("pi").launchAgent!), { recursive: true });
+    // 2026-12-03, plan 47-14 (D-27): Pi's role sub-agent set (`subagents.adapterDir`, `.pi/agents/`) is written and
+    // recorded for Pi too, now that this repository commits it; a regular file planted at its folder refuses those
+    // writes as well, so the premise that every write of Pi's is refused still holds (measured: "premise: Pi owns no
+    // holding entry: expected [ ... (26) ]").
+    writeFileSync(at(w.target, row("pi").subagents.adapterDir.replace(/\/$/, "")), "not a directory\n");
     const first = runInstall(w.target, w.grugopsHome, [flag("pi")], { home: w.home, timeoutMs: 180_000 });
     finished(first, "install --pi");
     expect(first.status, first.stdout).toBe(3);
@@ -1111,6 +1116,9 @@ describe("D-31 (IN-26): install's derivation reads the ledger it writes", () => 
     // owns no holding entry (an ownership premise; D-06 changed the route verdicts only).
     expect(row("pi").launchAgent, "premise: Pi has a launch file").not.toBeNull();
     rmSync(at(w.target, row("pi").launchAgent!));
+    // 2026-12-03, plan 47-14 (D-27): Pi's role sub-agent files (`.pi/agents/`, its `subagents.adapterDir`) are file
+    // entries of Pi's too, now that this repository commits the set: deleted with the folder, so Pi owns no holding entry.
+    rmSync(at(w.target, row("pi").subagents.adapterDir), { recursive: true, force: true });
     writeFileSync(at(w.target, ".pi/prompts/mine.md"), "a prompt the user made\n");
     handEditAgents(w, ids("claude"));
 
@@ -3625,6 +3633,10 @@ describe("D-37 (34.1 review CR-05): no printed text offers deleting the marker, 
   it("R57 (WR-42, D-47): install --codex, one trailing comma in the marker, no agent detected; a flag-less `--yes` exits 3 and writes nothing, prints the never-remove verify and the marker's skipped line, no selection-refusal sentence, and exactly the install command with no agent flag, which run as printed after the comma is fixed by hand exits 0 with agents ['codex']. Arm (b): a user's own JSON object in a fresh repository: exit 3, the foreign verify, no printed command, no kit home", () => {
     const w = world("r57");
     install(w, [flag("codex")]);
+    // 2026-12-03, plan 47-14 (D-27): install --codex now writes Codex CLI's role sub-agent set under `.codex/agents/`,
+    // and `.codex` is Codex CLI's detect path (measured: "PREMISE: Codex CLI's detect path .codex exists"). The folder is
+    // taken away here, as a user deleting it would, so no agent is detected and the run still has no agent to choose.
+    rmSync(at(w.target, row("codex").detect), { recursive: true, force: true });
     for (const h of HOST_TOOLS) {
       expect(existsSync(at(w.target, h.detect)), `PREMISE: ${h.name}'s detect path ${h.detect} exists, so the run would choose by detection`).toBe(false);
     }
@@ -4807,6 +4819,9 @@ const REMOVAL_EXEMPT: readonly ExemptRow[] = [
   ["install.ts", "unrecordedStaleRunnableText", "delete it if you do not use it", 1, "a .js file in tools/grugops/ the install ledger has no record of, removed by the user by hand (plan 43.1-02, D66)"],
   ["install.ts", "unrecordedStaleRunnableText", "deletes it", 1, "the same file, negated: install never deletes it (plan 43.1-02, D66)"],
   ["install.ts", "retireStaleRunnables", "remove", 1, "the `would-remove` dry-run label of a held stale runnable (a status word: the run changes nothing)"],
+  // 2026-12-03, plan 47-14 (D-27): plan 47-11's retireStaleHostSubagents prints the same dry-run label for a held role
+  // sub-agent file the kit no longer ships (measured: "a removal sentence is not classed with the object it removes").
+  ["install.ts", "retireStaleHostSubagents", "remove", 1, "the `would-remove` dry-run label of a held host role sub-agent file this kit version no longer ships (a status word: the run changes nothing)"],
   ["uninstall.ts", "unlinkPath", "remove it by hand if it is grugops's", 2, "a path still present after its removal"],
   ["uninstall.ts", "<module>", "remove", 3, "the agents this run removes (the `agents to remove` heading)"],
   ["uninstall.ts", "removalDecision", "remove it by hand if it is grugops's", 3, "a path the uninstaller left (a link that is not install's, or a path it could not examine)"],
@@ -4934,12 +4949,14 @@ describe("D-37: the widened removal-matcher census, by search over every printed
     // 150 -> 153, table 103 -> 105, install.ts 63 -> 64, uninstall.ts 82 -> 84 (plan 46-12, 2026-11-29, review WR-02):
     // uninstall's verify and stderr warning, and install's stderr warning, for an install in a folder inside the walk-up
     // target each name the command that removes that install (measured).
-    expect(hits.length, "the hit count moved").toBe(153);
-    expect(REMOVAL_EXEMPT.length, "the exempt table size moved").toBe(105);
+    // MOVED 153 -> 154, table 105 -> 106, install.ts 64 -> 65 ON 2026-12-03 BY PLAN 47-14 (D-27): plan 47-11's
+    // retireStaleHostSubagents `would-remove` label of a held host role sub-agent file (measured: "expected 154 to be 153").
+    expect(hits.length, "the hit count moved").toBe(154);
+    expect(REMOVAL_EXEMPT.length, "the exempt table size moved").toBe(106);
     expect(countBy(hits, (h) => h.module), "per-module hits").toEqual({
       "checkpoint-ask-rules.ts": 1,
       "install-marker.ts": 2,
-      "install.ts": 64,
+      "install.ts": 65,
       "state-migrate.ts": 2,
       "uninstall.ts": 84,
     });
@@ -5317,6 +5334,9 @@ const CHOKEPOINT_TABLE: Readonly<Record<string, { readonly cls: WriterClass; rea
   "install.ts:materializeRunnable:writeTargetFile": { cls: "never the marker", count: 1, what: "a tools/grugops runnable" },
   "install.ts:writeAskRules:writeTargetFile": { cls: "never the marker", count: 1, what: ".claude/settings.json" },
   "install.ts:writeOpenCodePermission:writeTargetFile": { cls: "never the marker", count: 2, what: "opencode.json" },
+  // 2026-12-03, plan 47-14 (D-27): plan 47-11's host set writer, a refresh and a create (measured: 25 classed keys
+  // derived against 24).
+  "install.ts:writeHostSubagentFile:writeTargetFile": { cls: "never the marker", count: 2, what: "a host role sub-agent file" },
   "uninstall.ts:updateKeptMarker:rewritePath": { cls: "writes the marker", count: 1, what: "the kept marker, `agents` from agentsAfter → agentsToRecord" },
   "uninstall.ts:removeMarker:unlinkPath": { cls: "removes the marker", count: 1, what: "the marker, once its record is discharged" },
   "uninstall.ts:removeFile:unlinkPath": { cls: "never the marker", count: 1, what: "a recorded file" },
@@ -5334,8 +5354,11 @@ const CHOKEPOINTS: Readonly<Record<string, readonly string[]>> = {
   "install.ts": ["writeTargetFile"],
   "uninstall.ts": ["rewritePath", "unlinkPath"],
 };
-/** Pinned call counts per chokepoint (measured 2026-10-12, plan 34.1-14): install.ts 15 writeTargetFile calls; uninstall.ts 5 rewritePath and 7 unlinkPath calls. */
-const CHOKEPOINT_CALLS: Readonly<Record<string, number>> = { writeTargetFile: 15, rewritePath: 5, unlinkPath: 7 };
+/**
+ * Pinned call counts per chokepoint (measured 2026-10-12, plan 34.1-14): install.ts 15 writeTargetFile calls; uninstall.ts 5 rewritePath and 7 unlinkPath calls.
+ * MOVED writeTargetFile 15 -> 17 ON 2026-12-03 BY PLAN 47-14 (D-27): the two calls of plan 47-11's writeHostSubagentFile.
+ */
+const CHOKEPOINT_CALLS: Readonly<Record<string, number>> = { writeTargetFile: 17, rewritePath: 5, unlinkPath: 7 };
 
 describe("the marker-writer census (REC-1, derived over every chokepoint call)", () => {
   const found = new Map<string, number>();
@@ -5522,7 +5545,10 @@ describe("the marker-writer census (REC-1, derived over every chokepoint call)",
 // 43-06 moved that walker out as treeFiles (shippedSameContent shares it), so `rel` is no longer a function name and
 // left the set. The doctor never called that walker: the functions it reaches are unchanged, and the DI-19 rows below
 // still hold.
-const DOCTOR_REACH_SIZE = 79;
+// MOVED 79 -> 81 ON 2026-12-03 BY PLAN 47-14 (D-27), measured by this census: plan 47-09's doctorThreadsIgnore (it
+// reads TARGET/.gitignore through readForWrite) and the pure userIgnoresThreads joined. Neither reads the marker; the
+// DI-19 rows below still hold.
+const DOCTOR_REACH_SIZE = 81;
 
 /** Every install.ts function by name: a function declaration, or a function or arrow expression bound to a const. */
 function functionsByName(sf: ts.SourceFile): Map<string, ts.Node[]> {
@@ -5847,8 +5873,10 @@ const RERUN_FRAGMENT_COUNT = 0;
 //                 WR-02: the uninstall command for an install in a folder inside the walk-up target, 1 -> 6),
 //                 0 scriptCommand.
 // A later plan that adds a call re-pins its count here with the reason.
+// MOVED install.ts agentCommand 19 -> 20 ON 2026-12-03 BY PLAN 47-14 (D-27): plan 47-11's flag-less command in the Pi
+// set verify (measured: "install/install.ts: agentCommand calls: expected 20 to be 19").
 const CONTEXT_CALLS: Readonly<Record<string, { readonly agentCommand: number; readonly scriptCommand: number }>> = {
-  "install/install.ts": { agentCommand: 19, scriptCommand: 2 },
+  "install/install.ts": { agentCommand: 20, scriptCommand: 2 },
   "install/uninstall.ts": { agentCommand: 6, scriptCommand: 0 },
 };
 /** The builder module, whose own scriptCommand call passes agentCommand's context parameter. */
@@ -6106,6 +6134,9 @@ const ENV_READ_TABLE: Readonly<Record<string, { readonly count: number; readonly
   // Plan 42-02 (2026-11-16, SKILL-05): the doctor's declared-skills section looks for user skills under the user's own
   // home (HOST_SKILL_DIRS user folders). It decides no kit home, mode, checkout or target.
   "install.ts :: HOME :: doctor": { count: 1, cls: "home" },
+  // 2026-12-03, plan 47-14 (D-27): plan 47-11's piSubagentsDeclared reads homedir() for Pi's default `~/.pi/agent` when
+  // PI_CODING_AGENT_DIR is unset (that name is read through hostSkillEnv, so it adds no row here).
+  "install.ts :: HOME :: piSubagentsDeclared": { count: 1, cls: "home" },
   // Plan 42-08 (2026-11-16, SKILL-05, D-24): the Claude Code plugins root the declared-skills section reads the plugin
   // record from.
   "install.ts :: CLAUDE_CODE_PLUGIN_CACHE_DIR :: hostSkillEnv": { count: 1, cls: "host location" },
@@ -6412,7 +6443,10 @@ const WR24_REACH_MEMBERS = ["doctor", "kitRouteFindings", "notInstalled", "marke
 // Re-pinned 2026-11-17 by the phase 42 review fix CR-02: 69, measured by this walk. The doctor gains printableLine, which
 // takes control and bidi format characters out of a line before it is printed; it reads no kit home and calls no
 // homedir(), so C3's table gains no row.
-const WR24_REACH_SIZE = 69;
+// MOVED 69 -> 71 ON 2026-12-03 BY PLAN 47-14 (D-27), measured by this walk: plan 47-09's doctorThreadsIgnore and
+// userIgnoresThreads joined. doctorThreadsIgnore reads only TARGET/.gitignore through readForWrite and userIgnoresThreads
+// is pure; neither reads GRUGOPS_HOME, GIVEN_KIT_HOME or KIT_ROOT or calls homedir(), so C3's table gains no row.
+const WR24_REACH_SIZE = 71;
 /**
  * C2: the module-level names holding this run's kit home (plan 34.1-50, 2026-10-13, D-38; DEFAULT_KIT_HOME was removed
  * by plan 34.1-47). Re-pinned 2026-10-14 by plan 34.1-56 (D-42, review WR-37): GIVEN_KIT_HOME is the kit home this run

@@ -29,7 +29,8 @@
 // the generator does not produce is EXTRA, a rendered entry the tree does not carry is MISSING, and each is named
 // by relative path. Separately, anything under `.gemini/skills/grugops` is refuted (D-20: Antigravity reads the
 // shared `.agents/skills/` entry). BYTES: every rendered entry against the committed file at the same path.
-// There is no exemption list.
+// There is no exemption list. The one derived carve-out is ownership: a host role sub-agent file is judged by
+// `npm run freshness:adapters`, not here (plan 47-14, see the SET half below).
 //
 // THE POINTER FILE PATH AND THE OVERWRITE FLAG ARE THE GENERATOR'S OWN EXPORTS (TEMPLATE_REL, OVERWRITE_FLAG),
 // imported here rather than spelled again, so a rename of either moves this gate with it (34.1 DI-02: the file
@@ -58,6 +59,8 @@ import { cpSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, r
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { OVERWRITE_FLAG, TEMPLATE_REL } from "./generate-host-entries.js";
+import { HOST_TOOLS } from "../install/host-tools.js";
+import { srcHostSubagentFiles } from "../install/kit-source.js";
 // TWO ROOTS, inherited from skill-twins-freshness.ts. SCRIPT_ROOT is where the committed compiled generator
 // and the modules it imports live; those are always the ones mirrored. KIT_ROOT is the tree being judged (its
 // pointer file is fed to the mirrored generator, and its committed entries are read back for comparison); it
@@ -164,7 +167,25 @@ if (rendered.length === 0) {
 // against it), so both are named here by relative path.
 const entryDirs = [...new Set(rendered.map((rel) => dirname(rel).split("\\").join("/")))].sort();
 const committedSet = [...new Set(entryDirs.flatMap((d) => walk(KIT_ROOT, d)))].sort();
-const extra = committedSet.filter((rel) => !rendered.includes(rel));
+// (Plan 47-14, 2026-12-03, D-27) THE OTHER OWNER IN THE SAME DIRECTORIES. Since plan 47-14 commits the host role
+// sub-agent sets, `.agents/agents/`, `.opencode/agents/`, `.github/agents/` and `.pi/agents/` (under the `.pi` entry
+// directory) hold both a launch agent this generator renders and the role files `npm run generate:adapters` renders.
+// The role files are taken from the same lister the installer and `npm run freshness:adapters` read
+// (install/kit-source.ts srcHostSubagentFiles), and that gate judges them by set and by bytes, so they are left out
+// of this gate's EXTRA half. A file in an entry directory that neither generator owns is still EXTRA here. An
+// unreadable host set is a named failure, never an empty one.
+const subagentOwned = new Set();
+for (const h of HOST_TOOLS) {
+    if (h.id === "claude")
+        continue;
+    const files = srcHostSubagentFiles(KIT_ROOT, h.id);
+    if (files === null) {
+        die(`Host-entry freshness check FAILED: cannot list the ${h.id} role sub-agent set under ${h.subagents.adapterDir} — refusing to judge the entry directories without it.`);
+    }
+    for (const rel of files)
+        subagentOwned.add(rel);
+}
+const extra = committedSet.filter((rel) => !rendered.includes(rel) && !subagentOwned.has(rel));
 const missing = rendered.filter((rel) => !committedSet.includes(rel));
 // D-20: Antigravity reads the shared .agents/skills/ entry; .gemini/skills/ is refuted as an entry path
 // (antigravity.google/docs/cli/gcli-migration/, retrieved 2026-10-11; install/host-tools.ts AGENT_SKILL_REL). The

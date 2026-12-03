@@ -8,7 +8,7 @@ Cut a product idea down to a defensible MVP of testable, measurable tickets.
 | Tier | core |
 | Capabilities | read edit shell |
 | Skills | none declared |
-| Workflows | [Bootstrap greenfield](../../../agent-factory/workflows/00-bootstrap-greenfield.md), [Idea to epics](../../../agent-factory/workflows/02-idea-to-epics.md), [Epic to tickets](../../../agent-factory/workflows/03-epic-to-tickets.md), [UAT pack](../../../agent-factory/workflows/06-uat-pack.md), [Backlog refinement](../../../agent-factory/workflows/07-backlog-refinement.md), [Sprint planning](../../../agent-factory/workflows/08-sprint-planning.md), [Sprint review](../../../agent-factory/workflows/10-sprint-review.md), [upstream sources](../../../agent-factory/workflows/20-upstream-sources.md) |
+| Workflows | [Bootstrap greenfield](../../../agent-factory/workflows/00-bootstrap-greenfield.md), [Idea to epics](../../../agent-factory/workflows/02-idea-to-epics.md), [Epic to tickets](../../../agent-factory/workflows/03-epic-to-tickets.md), [UAT pack](../../../agent-factory/workflows/06-uat-pack.md), [Backlog refinement](../../../agent-factory/workflows/07-backlog-refinement.md), [Sprint planning](../../../agent-factory/workflows/08-sprint-planning.md), [Sprint review](../../../agent-factory/workflows/10-sprint-review.md), [consult](../../../agent-factory/workflows/19-consult.md), [upstream sources](../../../agent-factory/workflows/20-upstream-sources.md) |
 | Source | [agent-factory/roles/ba-pm.md](../../../agent-factory/roles/ba-pm.md) |
 
 ## Adapters per host
@@ -16,11 +16,11 @@ Cut a product idea down to a defensible MVP of testable, measurable tickets.
 | Host | Adapter |
 | --- | --- |
 | Claude Code | `grugops-ba-pm` |
-| Codex CLI | Loaded by the Orchestrator in turn; no per-role adapter. |
-| Antigravity CLI | Loaded by the Orchestrator in turn; no per-role adapter. |
-| OpenCode | Loaded by the Orchestrator in turn; no per-role adapter. |
-| GitHub Copilot CLI | Loaded by the Orchestrator in turn; no per-role adapter. |
-| Pi | Loaded by the Orchestrator in turn; no per-role adapter. |
+| Codex CLI | `.codex/agents/grugops-ba-pm.toml` (live-run status: `install/README.md`) |
+| Antigravity CLI | `.agents/agents/grugops-ba-pm/agent.md` (live-run status: `install/README.md`) |
+| OpenCode | `.opencode/agents/grugops-ba-pm.md` (live-run status: `install/README.md`) |
+| GitHub Copilot CLI | `.github/agents/grugops-ba-pm.agent.md` (live-run status: `install/README.md`) |
+| Pi | `.pi/agents/grugops-ba-pm.md` (live-run status: `install/README.md`) |
 
 ## One job
 Cut a product idea down to a defensible MVP of testable, measurable tickets.

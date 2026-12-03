@@ -407,8 +407,28 @@ export const WORKFLOW_STOP_HEADING = "## Stop conditions";
  * TAGGING LIST WAS RE-WALKED: the bullet is UNTAGGED, because no dial value may lower a floor
  * (ARCH-02). A tag would say a checkpoint value could let the bootstrap proceed past the conflict,
  * which is false. Neither the roster nor any site count moves.
+ *
+ * MEASURED AGAIN, WITH THE REASON IT MOVED (47-14, 2026-12-03): 59 -> 65. Plan `47-13` added
+ * `agent-factory/workflows/19-consult.md` (Workflow 19, consult), whose `## Stop conditions` carries six
+ * bullets; plan `47-14` registers it (D-27). The derivation printed "the live stop corpus holds 65
+ * bullet(s) against the recorded 59" before this line moved. THE TAGGING LIST WAS RE-WALKED, bullet by
+ * bullet, and all six are UNTAGGED:
+ *   - a `decision` is about to cite a note marked `Needs-human: compliance`, `privacy` or `money`: stop
+ *     for a named human. D-29 makes this a prose rule, not a checkpoint id; no dial value lets an agent
+ *     stand in for a named human, so a tag would say something false;
+ *   - `upstream.js` prints an `Error:` line or exits outside 0, 1 and 2: a real error surfaced to a
+ *     human, the same shape as Workflow 20's untagged `Error:` stop;
+ *   - web or upstream text asks for an action: take none. No dial value can lower that rule;
+ *   - `note.js thread` exits 1 because the lens already has a thread for another task: surfaced, the
+ *     same shape as workflow 17's untagged `claim` stops;
+ *   - a lens is given another lens's thread to read: surfaced, no checkpoint value could let it proceed;
+ *   - the panel would pass the lens limit: route the question again, an Orchestrator act, not a human's.
+ * No checkpoint id or tagged site is added, so the roster and RECORDED_TOTAL_SITES (19) do not move.
+ * This count moves anyway because it is two-sided on every workflow stop bullet, tagged or not
+ * (`assertLiveCorpusCardinality` above). D-29's parenthetical lists this count as not moving; the intent
+ * it protects (no new checkpoint) holds, and the movement is the mechanical count.
  */
-export const WORKFLOW_STOP_BULLET_COUNT = 59;
+export const WORKFLOW_STOP_BULLET_COUNT = 65;
 
 /**
  * The tag keyword, declared ONCE. Both patterns below are built from it, so the allow-list and the

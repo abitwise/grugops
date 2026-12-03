@@ -374,8 +374,10 @@ const REMOVABLE: readonly string[] = BASE_RUN.status === 0 ? removableFiles(mark
  * host note writer (one more RUNNABLES row) and records it; measured by this test's failing run (expected 51).
  * 51 -> 52 on 2026-11-25, plan 44-03 (UP-02, D-08): `tools/grugops/upstream.js` entered, because install materializes
  * the host upstream reader (one more RUNNABLES row) and records it; measured by this test's failing run (expected 52).
+ * MOVED 52 -> 189 ON 2026-12-03 BY PLAN 47-14 (D-27): 137 files entered, the six Consultant adapters under .claude/agents/ (the base adapter and five lens adapters), the 130 committed host role sub-agent files (26 under each of .codex/agents/, .agents/agents/, .opencode/agents/, .github/agents/ and .pi/agents/), and .gitignore (plan 47-09's threads rule block, which install creates in an empty target); install records
+ * each; measured by this test's failing run (expected 189).
  */
-const REMOVABLE_COUNT = 52;
+const REMOVABLE_COUNT = 189;
 
 /**
  * The pointer files install created (plan 34-22, D-23, WR-10): the paths that hold both a `block` entry and a
@@ -390,8 +392,13 @@ function createdPointerFiles(m: Record<string, unknown>): string[] {
     .sort();
 }
 const CREATED_POINTERS: readonly string[] = BASE_RUN.status === 0 ? createdPointerFiles(markerOf(BASE)) : [];
-/** CLAUDE.md and .github/copilot-instructions.md when this was written (plan 34-22). */
-const CREATED_POINTER_COUNT = 2;
+/**
+ * CLAUDE.md and .github/copilot-instructions.md when this was written (plan 34-22).
+ * MOVED 2 -> 3 ON 2026-12-03 BY PLAN 47-14 (D-27): `.gitignore` joined, because install creates it in an empty target
+ * to hold plan 47-09's threads rule block (a block entry and a file entry at one path); measured by this test's failing
+ * run (".github/copilot-instructions.md .gitignore CLAUDE.md: expected 3 to be 2").
+ */
+const CREATED_POINTER_COUNT = 3;
 
 describe("L1: a mode change or a whitespace edit is a user edit, and the file is left (brief DC-2)", () => {
   it("REMOVABLE is taken from the marker, has REMOVABLE_COUNT files, and an untouched copy's uninstall removes every one", () => {

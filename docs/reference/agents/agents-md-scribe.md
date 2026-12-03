@@ -16,11 +16,11 @@ Author and maintain the root `AGENTS.md` substrate, including the 12 coding rule
 | Host | Adapter |
 | --- | --- |
 | Claude Code | `grugops-agents-md-scribe` |
-| Codex CLI | Loaded by the Orchestrator in turn; no per-role adapter. |
-| Antigravity CLI | Loaded by the Orchestrator in turn; no per-role adapter. |
-| OpenCode | Loaded by the Orchestrator in turn; no per-role adapter. |
-| GitHub Copilot CLI | Loaded by the Orchestrator in turn; no per-role adapter. |
-| Pi | Loaded by the Orchestrator in turn; no per-role adapter. |
+| Codex CLI | `.codex/agents/grugops-agents-md-scribe.toml` (live-run status: `install/README.md`) |
+| Antigravity CLI | `.agents/agents/grugops-agents-md-scribe/agent.md` (live-run status: `install/README.md`) |
+| OpenCode | `.opencode/agents/grugops-agents-md-scribe.md` (live-run status: `install/README.md`) |
+| GitHub Copilot CLI | `.github/agents/grugops-agents-md-scribe.agent.md` (live-run status: `install/README.md`) |
+| Pi | `.pi/agents/grugops-agents-md-scribe.md` (live-run status: `install/README.md`) |
 
 ## One job
 Author and maintain the root `AGENTS.md` substrate, including the 12 coding rules it carries.

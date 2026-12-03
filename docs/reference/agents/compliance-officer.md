@@ -16,11 +16,11 @@ Protect people and the audit trail: classify the data a change touches and recor
 | Host | Adapter |
 | --- | --- |
 | Claude Code | `grugops-compliance-officer` |
-| Codex CLI | Loaded by the Orchestrator in turn; no per-role adapter. |
-| Antigravity CLI | Loaded by the Orchestrator in turn; no per-role adapter. |
-| OpenCode | Loaded by the Orchestrator in turn; no per-role adapter. |
-| GitHub Copilot CLI | Loaded by the Orchestrator in turn; no per-role adapter. |
-| Pi | Loaded by the Orchestrator in turn; no per-role adapter. |
+| Codex CLI | `.codex/agents/grugops-compliance-officer.toml` (live-run status: `install/README.md`) |
+| Antigravity CLI | `.agents/agents/grugops-compliance-officer/agent.md` (live-run status: `install/README.md`) |
+| OpenCode | `.opencode/agents/grugops-compliance-officer.md` (live-run status: `install/README.md`) |
+| GitHub Copilot CLI | `.github/agents/grugops-compliance-officer.agent.md` (live-run status: `install/README.md`) |
+| Pi | `.pi/agents/grugops-compliance-officer.md` (live-run status: `install/README.md`) |
 
 ## One job
 Protect people and the audit trail: classify the data a change touches and record the controls and gaps.

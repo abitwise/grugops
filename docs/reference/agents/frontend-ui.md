@@ -16,11 +16,11 @@ Author the UI/design contract the engineer builds against and QE verifies.
 | Host | Adapter |
 | --- | --- |
 | Claude Code | `grugops-frontend-ui` |
-| Codex CLI | Loaded by the Orchestrator in turn; no per-role adapter. |
-| Antigravity CLI | Loaded by the Orchestrator in turn; no per-role adapter. |
-| OpenCode | Loaded by the Orchestrator in turn; no per-role adapter. |
-| GitHub Copilot CLI | Loaded by the Orchestrator in turn; no per-role adapter. |
-| Pi | Loaded by the Orchestrator in turn; no per-role adapter. |
+| Codex CLI | `.codex/agents/grugops-frontend-ui.toml` (live-run status: `install/README.md`) |
+| Antigravity CLI | `.agents/agents/grugops-frontend-ui/agent.md` (live-run status: `install/README.md`) |
+| OpenCode | `.opencode/agents/grugops-frontend-ui.md` (live-run status: `install/README.md`) |
+| GitHub Copilot CLI | `.github/agents/grugops-frontend-ui.agent.md` (live-run status: `install/README.md`) |
+| Pi | `.pi/agents/grugops-frontend-ui.md` (live-run status: `install/README.md`) |
 
 ## One job
 Author the UI/design contract the engineer builds against and QE verifies.

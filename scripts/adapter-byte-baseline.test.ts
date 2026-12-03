@@ -105,7 +105,10 @@ type RecordedAdded =
       readonly effort: string;
       readonly reason: string;
     }
-  | { readonly name: string; readonly kind: "new-role"; readonly reason: string };
+  | { readonly name: string; readonly kind: "new-role"; readonly reason: string }
+  // (Plan 47-14, D-08) A lens adapter of a role that declares `lenses`: the base adapter is kept and recorded as a
+  // new role, and each lens adapter is recorded with its role and lens. At zero config it runs like a new role.
+  | { readonly name: string; readonly kind: "lens"; readonly role: string; readonly lens: string; readonly reason: string };
 
 // ── WHERE PLANS 39-05, 39-06 AND 39-07 ADD THEIR RECORDS. ─────────────────────────────────────────
 //
@@ -181,6 +184,29 @@ const RECORDED_ADDED: readonly RecordedAdded[] = [
       "senior level pins `opus` at effort `medium` at zero config (D-3); efforts re-decided by the " +
       "human on 2026-10-30 (Phase 39 UAT, G-39-5; plan 39-14).",
   },
+  // (Plan 47-14, 2026-12-03, D-27, D-08, CON-01) The Consultant: its base adapter and its five lens adapters, generated
+  // and committed in the single D-27 regeneration. All six run on `model: inherit` with no effort line at zero config
+  // (D-08, D-22); the coordinator's grant names all six.
+  {
+    name: "grugops-consultant",
+    kind: "new-role",
+    reason:
+      "Plan 47-14 (CON-01, D-27): the Consultant role, agent-factory/roles/consultant.md (plan 47-13), is new in " +
+      "Phase 47. Its base adapter routes and synthesizes, runs on `model: inherit` with no effort line at zero " +
+      "config, and the coordinator's grant names it.",
+  },
+  ...(["customer", "dynamic", "finance", "regulator", "risk"] as const).map(
+    (lens): RecordedAdded => ({
+      name: `grugops-consultant-${lens}`,
+      kind: "lens",
+      role: "consultant",
+      lens,
+      reason:
+        `Plan 47-14 (CON-08, D-08, D-27): consultant.md declares \`lenses: customer finance regulator risk dynamic\`, ` +
+        `so the \`${lens}\` lens adapter is generated beside the base adapter. It runs on \`model: inherit\` with no ` +
+        "effort line at zero config, and the coordinator's grant names it.",
+    }),
+  ),
 ];
 const RECORDED_REMOVED: readonly string[] = [
   "grugops-software-engineer", // Plan 39-07 (TIER-02, D-13): replaced by its three level adapters; no base adapter is kept.
@@ -216,6 +242,22 @@ const RECORDED_CHANGED: readonly RecordedChanged[] = [
     reason:
       "Plan 40-10 (PLAIN-07, D-32): the 34-word `## Activates when` first sentence of security-nfr.md broke " +
       "WP-03 once roles joined the governed corpus; it was reworded, and the adapter description follows it.",
+  },
+];
+
+/**
+ * (Plan 47-14, 2026-12-03, D-27) A recorded change to the coordinator's BODY, beside its grant. One literal substring
+ * `from` -> `to`, asserted to occur exactly once in the baseline coordinator before it applies, so a stale record fails
+ * loudly. Every other byte stays the baseline's.
+ */
+const RECORDED_COORDINATOR_BODY: readonly { readonly from: string; readonly to: string; readonly reason: string }[] = [
+  {
+    from: "(the non-Claude-Code host CLIs, or a sub-agent at the\n  nesting limit)",
+    to: "(a session with no sub-agent tool, the minimal markdown\n  install, or a sub-agent at the nesting limit)",
+    reason:
+      "Plan 47-07 (D-24) changed the generator's coordinator body and plan 47-14 regenerated it (D-27): every host " +
+      "now has a role sub-agent set and its own spawn tool, so the Degraded tier no longer names the other host CLIs. " +
+      "The six WR-05 tier beats are unchanged; only the parenthetical moved.",
   },
 ];
 
@@ -431,7 +473,18 @@ describe("MODEL-01: the adapters are byte-identical to the Phase 39 start baseli
         // trailing newline, is the baseline's.
         const lines = [...baselineCoord];
         lines[bAt] = (lines[bAt] as string).replace(GRANT_RE, `Agent(${fromRecords.join(", ")})`);
-        expected = Buffer.from(lines.join("\n"), "utf8");
+        // (Plan 47-14) The second admitted edit: each recorded body change, applied only where its `from` occurs
+        // exactly once.
+        let text = lines.join("\n");
+        for (const change of RECORDED_COORDINATOR_BODY) {
+          const hits = text.split(change.from).length - 1;
+          if (hits !== 1) {
+            differing.push(`${name} — RECORDED_COORDINATOR_BODY \`from\` occurs ${String(hits)} time(s) in the baseline coordinator, expected exactly 1`);
+            continue;
+          }
+          text = text.replace(change.from, change.to);
+        }
+        expected = Buffer.from(text, "utf8");
       }
       const change = RECORDED_CHANGED.find((r) => r.name === name);
       if (change !== undefined) {
@@ -517,7 +570,8 @@ describe("MODEL-01: the adapters are byte-identical to the Phase 39 start baseli
   });
 
   it("a new-role adapter runs on `model: inherit` with no `effort:` line at zero config (D-03)", () => {
-    const newRoles = RECORDED_ADDED.filter((r) => r.kind === "new-role").map((r) => r.name);
+    // (Plan 47-14) A lens adapter runs like a new-role adapter at zero config (D-08, D-22).
+    const newRoles = RECORDED_ADDED.filter((r) => r.kind === "new-role" || r.kind === "lens").map((r) => r.name);
     expect(newRoles.length, "PREMISE: at least one new-role record, or this case holds over nothing").toBeGreaterThan(0);
     const working = workingAdapterNames();
     const findings: string[] = [];

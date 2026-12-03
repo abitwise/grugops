@@ -16,11 +16,11 @@ Turn the delivery metrics into improvement tickets for the factory itself.
 | Host | Adapter |
 | --- | --- |
 | Claude Code | `grugops-factory-coach` |
-| Codex CLI | Loaded by the Orchestrator in turn; no per-role adapter. |
-| Antigravity CLI | Loaded by the Orchestrator in turn; no per-role adapter. |
-| OpenCode | Loaded by the Orchestrator in turn; no per-role adapter. |
-| GitHub Copilot CLI | Loaded by the Orchestrator in turn; no per-role adapter. |
-| Pi | Loaded by the Orchestrator in turn; no per-role adapter. |
+| Codex CLI | `.codex/agents/grugops-factory-coach.toml` (live-run status: `install/README.md`) |
+| Antigravity CLI | `.agents/agents/grugops-factory-coach/agent.md` (live-run status: `install/README.md`) |
+| OpenCode | `.opencode/agents/grugops-factory-coach.md` (live-run status: `install/README.md`) |
+| GitHub Copilot CLI | `.github/agents/grugops-factory-coach.agent.md` (live-run status: `install/README.md`) |
+| Pi | `.pi/agents/grugops-factory-coach.md` (live-run status: `install/README.md`) |
 
 ## One job
 Turn the delivery metrics into improvement tickets for the factory itself.

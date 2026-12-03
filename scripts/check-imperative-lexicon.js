@@ -479,8 +479,14 @@ export function governedCorpus() {
  * checklists 15, seedTemplates 12, contracts 5, roles 20)", zero findings over 72/72 elements for
  * guard_sentence_form and zero over 20/20 for guard_imperative_lexicon, because the contract carries no
  * `## Steps` section.
+ *
+ * MOVED 72 → 74 ON 2026-12-03 BY PLAN 47-14 (D-27), AND THE TWO ENTRANTS ARE NAMED:
+ * `agent-factory/workflows/19-consult.md` (Workflow 19, `consult`) enters the workflows part (20 → 21),
+ * and `agent-factory/roles/consultant.md` enters the roles part (20 → 21, ROLE_PART_COUNT derives from
+ * ROLE_COUNT). Both are hand-authored and SCANNED by existing. The run that moved it reported "derived 74
+ * document(s), expected exactly 72 (workflows 21, checklists 15, seedTemplates 12, contracts 5, roles 21)".
  */
-export const GOVERNED_CORPUS_COUNT = 72;
+export const GOVERNED_CORPUS_COUNT = 74;
 // ---------------------------------------------------------------------------
 // APPROVED_STEP_VERBS — the CLOSED verb set (WP-01).
 //
@@ -901,8 +907,15 @@ export const TECHNICAL_NAMES = technicalNames();
  * configKeys 21, noteKinds 6, boardColumns 13, deduped)" before this number moved, and
  * guard_sentence_form reported 0 findings over 71/71 elements on the same run. configKeys stays 21:
  * the derivation reads the kit's factory.config.json, which carries no `upstream` key.
+ *
+ * MOVED 79 -> 81 ON 2026-12-03 BY PLAN 47-14 (D-27), AND THE TWO NEW MEMBERS ARE NAMED: the role display
+ * name `Consultant` (from `# Role: Consultant` in agent-factory/roles/consultant.md, roleDisplayNames
+ * 19 -> 20) and the workflow display name `consult` (from `# Workflow: consult` in
+ * agent-factory/workflows/19-consult.md, workflowDisplayNames 20 -> 21). The gate printed "derived 81
+ * member(s), expected exactly 79 (roleDisplayNames 20, workflowDisplayNames 21, configKeys 21, noteKinds
+ * 6, boardColumns 13, deduped)" before this number moved. configKeys stays 21.
  */
-export const TECHNICAL_NAMES_COUNT = 79;
+export const TECHNICAL_NAMES_COUNT = 81;
 /**
  * THE WORD COUNT, DECIDED ONCE AND USED EVERYWHERE.
  *

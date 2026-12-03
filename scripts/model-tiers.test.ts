@@ -107,6 +107,11 @@ const ROOT = join(import.meta.dirname, "..");
  * knows the difference.
  */
 const roleStems = (): string[] => listRoles(ROOT).map((f) => f.slice(0, -".md".length));
+// (Plan 47-14, 2026-12-03, D-08) The live lens adapter stems (`consultant-<lens>`), derived, never typed.
+const liveLensStems = (): string[] =>
+  listAgentAdapterSpecs(ROOT)
+    .filter((s) => s.lens !== null)
+    .map((s) => s.adapterStem);
 
 /**
  * (Plan 39-07, D-16) The stems the TIERED preset governs on the live tree: every role stem but a
@@ -338,7 +343,8 @@ describe("model-tiers: the TIERED preset table (plan 29.1-02, MODEL-03)", () => 
   it("pins its cardinality TWO-SIDED against the derived corpus and against MODEL_TIERS_COUNT", () => {
     const stems = kitStems();
     expect(TIERED.length).toBe(stems.length);
-    expect(MODEL_TIERS_COUNT).toBe(ROLE_COUNT - LEVELED_ROLE_COUNT);
+    // (Plan 47-14, 2026-12-03, D-08) plus LENS_ADAPTER_COUNT: each lens adapter is preset-governed under its own stem.
+    expect(MODEL_TIERS_COUNT).toBe(ROLE_COUNT - LEVELED_ROLE_COUNT + LENS_ADAPTER_COUNT);
     expect(TIERED.length).toBe(MODEL_TIERS_COUNT);
     // Distinctness beside the count: seventeen rows over sixteen stems would otherwise pass a count.
     expect(new Set(TIERED.map((r) => r.stem)).size).toBe(TIERED.length);
@@ -444,16 +450,30 @@ describe("model-tiers: the TIERED preset table (plan 29.1-02, MODEL-03)", () => 
     // (Plan 39-06, 2026-10-29, RESEARCH Assumption A7) `designer` joins the opus bucket: its one design
     // direction is inherited by every UI ticket and no later gate re-asks it. D-27 fixes only the
     // zero-config `inherit`; this flagged assumption is one row to change if `sonnet` is preferred.
+    // (Plan 47-14, 2026-12-03, CON-08) `consultant-regulator` and `consultant-risk` join the opus bucket: a missed
+    // legal duty or a missed critical risk is real-world harm no later gate asks about. The tier choice is one row to
+    // change if the human prefers another alias.
     expect(stemsWithAlias("opus")).toEqual(
-      ["architect-design", "compliance-officer", "designer", "orchestrator", "security-nfr", "tech-lead"].sort(),
+      [
+        "architect-design",
+        "compliance-officer",
+        "consultant-regulator",
+        "consultant-risk",
+        "designer",
+        "orchestrator",
+        "security-nfr",
+        "tech-lead",
+      ].sort(),
     );
     expect(stemsWithAlias("haiku"), "no role is assigned the thinnest tier under this preset").toEqual([]);
     // (Plan 39-01) The sonnet bucket is the PRESET-GOVERNED rows less the opus bucket, so dropping a
     // leveled role's row moves this through MODEL_TIERS_COUNT rather than through a hand edit.
     // (Plan 39-07, 2026-10-29) The software-engineer row is gone, so the bucket is 18 less the six
     // opus stems: MODEL_TIERS_COUNT moved 19 -> 18 with LEVELED_ROLE_COUNT 0 -> 1.
-    expect(MODEL_TIERS_COUNT).toBe(18);
-    expect(stemsWithAlias("opus").length).toBe(6);
+    // (Plan 47-14, 2026-12-03, D-27, CON-08) MODEL_TIERS_COUNT 18 -> 24 with the six consultant rows, and the
+    // opus bucket 6 -> 8 with `consultant-regulator` and `consultant-risk`.
+    expect(MODEL_TIERS_COUNT).toBe(24);
+    expect(stemsWithAlias("opus").length).toBe(8);
     expect(stemsWithAlias("sonnet").length).toBe(MODEL_TIERS_COUNT - stemsWithAlias("opus").length);
     // The three buckets partition the table — no row claimed twice, no row claimed by none.
     expect(
@@ -3016,17 +3036,19 @@ describe("per-adapter resolution and the level pins (plan 39-01, D-14)", () => {
     }
     expect(Object.keys(D14_MODELS).every((k) => z.models.has(k)), "all three level adapters are derived").toBe(true);
     expect(z.models.has("software-engineer"), "no base engineer adapter on the live tree (D-13)").toBe(false);
-    expect(presetGovernedStems(specs)).toEqual(roleStems().filter((s) => s !== "software-engineer"));
+    // (Plan 47-14, 2026-12-03, D-08) plus the consultant's five lens stems, each preset-governed and a config key.
+    expect(presetGovernedStems(specs)).toEqual([...roleStems().filter((s) => s !== "software-engineer"), ...liveLensStems()].sort());
     expect(configKeyStems(specs)).toEqual(
-      [...roleStems(), "software-engineer-junior", "software-engineer-mid", "software-engineer-senior"].sort(),
+      [...roleStems(), ...liveLensStems(), "software-engineer-junior", "software-engineer-mid", "software-engineer-senior"].sort(),
     );
   });
 
   it("configKeyStems and presetGovernedStems on the levels mirror", () => {
     const specs = listAgentAdapterSpecs(levelsMirrorRoot());
-    expect(presetGovernedStems(specs)).toEqual(roleStems().filter((s) => s !== "software-engineer"));
+    // (Plan 47-14, 2026-12-03, D-08) plus the consultant's five lens stems, each preset-governed and a config key.
+    expect(presetGovernedStems(specs)).toEqual([...roleStems().filter((s) => s !== "software-engineer"), ...liveLensStems()].sort());
     expect(configKeyStems(specs)).toEqual(
-      [...roleStems(), "software-engineer-junior", "software-engineer-mid", "software-engineer-senior"].sort(),
+      [...roleStems(), ...liveLensStems(), "software-engineer-junior", "software-engineer-mid", "software-engineer-senior"].sort(),
     );
     expect(resolveAdapterAssignments(specs, {
       preset: "none",
@@ -3334,7 +3356,8 @@ describe("TIERED coverage follows the preset-governed stems (plan 39-01, D-16)",
 
   it("preset-governed: on the live tree the preset-governed stems are the role stems less the leveled engineer, MODEL_TIERS_COUNT of them, and TIERED covers them exactly", () => {
     const governed = presetGovernedStems(listAgentAdapterSpecs(ROOT));
-    expect(governed).toEqual(roleStems().filter((s) => s !== "software-engineer"));
+    // (Plan 47-14, 2026-12-03, D-08) plus the consultant's five lens stems.
+    expect(governed).toEqual([...roleStems().filter((s) => s !== "software-engineer"), ...liveLensStems()].sort());
     expect(governed.length).toBe(MODEL_TIERS_COUNT);
     expect(tieredCorpusRefusals(governed)).toEqual([]);
   });
@@ -3372,10 +3395,11 @@ describe("lens stems (47-02)", () => {
     expect(governed.length).toBe(MODEL_TIERS_COUNT);
   });
 
-  it("MODEL_TIERS_COUNT is ROLE_COUNT - LEVELED_ROLE_COUNT + LENS_ADAPTER_COUNT, and still 18 on the live tree", () => {
-    expect(LENS_ADAPTER_COUNT).toBe(0);
+  // (Plan 47-14, 2026-12-03, D-27) MOVED 18 -> 24: ROLE_COUNT 19 -> 20 and LENS_ADAPTER_COUNT 0 -> 5 (the consultant).
+  it("MODEL_TIERS_COUNT is ROLE_COUNT - LEVELED_ROLE_COUNT + LENS_ADAPTER_COUNT, and 24 on the live tree", () => {
+    expect(LENS_ADAPTER_COUNT).toBe(5);
     expect(MODEL_TIERS_COUNT).toBe(ROLE_COUNT - LEVELED_ROLE_COUNT + LENS_ADAPTER_COUNT);
-    expect(MODEL_TIERS_COUNT).toBe(18);
+    expect(MODEL_TIERS_COUNT).toBe(24);
   });
 
   it("presetGovernedStems governs every lens adapter under its own adapter stem", () => {

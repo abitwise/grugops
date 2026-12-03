@@ -120,7 +120,8 @@ describe("check-role-rules: the derived role-rule inventory (D-27)", () => {
     const m = makeMirror("rr-green-");
     const r = runGate(m);
     expect(r.status, r.stdout).toBe(0);
-    expect(r.stdout).toContain("role-rule inventory: 0 findings over 20/20");
+    // (Plan 47-14, 2026-12-03, D-27) moved by one: consultant.md joins the role corpus (20 roles + the protocol).
+    expect(r.stdout).toContain("role-rule inventory: 0 findings over 21/21");
     expect(r.stdout).toMatch(/orchestrator\.md: facts before \d+ \/ after \d+/);
     expect(r.stdout).toMatch(/_role-switch-protocol\.md: facts before \d+ \/ after \d+/);
   });
@@ -265,7 +266,8 @@ describe("check-role-rules: the board-move partition (D-29, D-33)", () => {
     expect(r.stdout).toMatch(
       /board-move partition: 18 claimed pair\(s\) over 12 flow column\(s\), terminal Done, 4 declared exception\(s\), 2 approved non-forward pair\(s\)/,
     );
-    expect(r.stdout).toContain("board-move partition: 0 findings over 19/19");
+    // (Plan 47-14, 2026-12-03, D-27) moved by one: consultant.md joins the role corpus (20 roles + the protocol).
+    expect(r.stdout).toContain("board-move partition: 0 findings over 20/20");
   });
 
   it("partition model: flow, owners and terminal are derived from the seed board table", () => {
@@ -492,7 +494,8 @@ describe("check-role-rules: the board-move partition (D-29, D-33)", () => {
     const r = runGate(m);
     expect(r.status, r.stdout).toBe(0);
     expect(r.stdout).not.toContain("rule 6");
-    expect(r.stdout).toContain("board-move partition: 0 findings over 19/19");
+    // (Plan 47-14, 2026-12-03, D-27) moved by one: consultant.md joins the role corpus (20 roles + the protocol).
+    expect(r.stdout).toContain("board-move partition: 0 findings over 20/20");
     const model = partitionModel(ROOT);
     for (const f of listRoles(ROOT)) {
       expect(moveSpanFindings(readFileSync(role(ROOT, f), "utf8"), model.columns, f)).toEqual([]);
@@ -550,7 +553,8 @@ describe("check-role-rules: the board-move partition (D-29, D-33)", () => {
     const r = runGate(m);
     expect(r.status, r.stdout).toBe(0);
     expect(r.stdout).not.toContain("rule 6");
-    expect(r.stdout).toContain("board-move partition: 0 findings over 19/19");
+    // (Plan 47-14, 2026-12-03, D-27) moved by one: consultant.md joins the role corpus (20 roles + the protocol).
+    expect(r.stdout).toContain("board-move partition: 0 findings over 20/20");
   });
 
   it("partition rule 6 (WR-02): column names are matched whole and longest first", () => {
@@ -648,11 +652,13 @@ describe("check-role-rules: the board-move partition (D-29, D-33)", () => {
 const CODING_LINE = "Follow the 12 coding rules in `AGENTS.md`.";
 
 describe("check-role-rules: the end-state role checks (D-08, D-10, D-35, D-36)", () => {
-  it("end state green control: the live mirror passes over 19/19, protocol and optional sections included", () => {
+  // (Plan 47-14, 2026-12-03, D-27) moved by one: consultant.md joins the role corpus (20 roles + the protocol).
+  it("end state green control: the live mirror passes over 20/20, protocol and optional sections included", () => {
     const m = makeMirror("rr-end-green-");
     const r = runGate(m);
     expect(r.status, r.stdout).toBe(0);
-    expect(r.stdout).toContain("role end state: 0 findings over 19/19");
+    // (Plan 47-14, 2026-12-03, D-27) moved by one: consultant.md joins the role corpus (20 roles + the protocol).
+    expect(r.stdout).toContain("role end state: 0 findings over 20/20");
     // software-engineer.md carries `## Levels` and `## Do less` between Responsibilities and Output.
     const se = readFileSync(role(m, "software-engineer.md"), "utf8");
     expect(se.indexOf("## Levels")).toBeGreaterThan(se.indexOf("## Responsibilities"));
@@ -1056,7 +1062,8 @@ describe("CR-01 round 2: one safety predicate sees the gate's clauses", () => {
 
   it("parity at HEAD: every derived safety fact is visible on a gate clause of the same lines", () => {
     const r = clauseParityMisses(ROOT);
-    expect(r.files).toBe(20);
+    // (Plan 47-14, 2026-12-03, D-27) moved by one: consultant.md joins the role corpus (20 roles + the protocol).
+    expect(r.files).toBe(21);
     expect(r.misses).toEqual([]);
   });
 
@@ -1246,7 +1253,8 @@ describe("IN-03: deriveAllAt from a subdirectory and a non-ASCII path", () => {
     execFileSync("git", ["-C", repo, ...id, "commit", "-q", "-m", "kit in a subdirectory"], { encoding: "utf8" });
     const sha = execFileSync("git", ["-C", repo, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
     const fromTree = deriveAll(kit);
-    expect(Object.keys(fromTree).length).toBe(20);
+    // (Plan 47-14, 2026-12-03, D-27) moved by one: consultant.md joins the role corpus (20 roles + the protocol).
+    expect(Object.keys(fromTree).length).toBe(21);
     expect(deriveAllAt(kit, sha)).toEqual(fromTree);
   });
 });
@@ -1256,14 +1264,15 @@ describe("IN-03: deriveAllAt from a subdirectory and a non-ASCII path", () => {
 // be in the baseline, so POST_BASELINE_ROLES admits it by a reasoned row. The row spares only the
 // fact-loss comparison; every end-state check still runs on the role, and the list is checked two-sided.
 //
-// THE SWAP. ROLE_COUNT is a pinned constant (19), so a mirror holding a 20th role fails the corpus count
-// for a reason this plan does not test. Each planted mirror therefore removes factory-coach.md (not a
+// THE SWAP. ROLE_COUNT is a pinned constant (20 since plan 47-14), so a mirror holding a 21st role fails the
+// corpus count for a reason this plan does not test. Each planted mirror therefore removes factory-coach.md (not a
 // D13_CODING_ROLES member, owns no board move, is no column's Exit owner) from disk and from the mirror's
-// baseline JSON, then plants the probe: the corpus stays at ROLE_COUNT + 1 and the probe is the one file
-// the baseline does not hold. The mirror has no git history, so the baseline is read as written (NOTE).
+// baseline JSON, then plants the probe: the corpus stays at ROLE_COUNT + 1, and the probe and consultant.md
+// (admitted by its committed row since plan 47-14) are the files the baseline does not hold. The mirror has
+// no git history, so the baseline is read as written (NOTE).
 //
-// THE SEAM. The committed list is empty, so a listed probe goes through runCheckForTest, which runs the
-// CLI's own inventory and end-state code in process with a supplied list. Case (f) proves the seam and
+// THE SEAM. The committed list holds only the consultant row, so a listed probe goes through runCheckForTest,
+// which runs the CLI's own inventory and end-state code in process with the committed rows plus the probe's. Case (f) proves the seam and
 // the CLI print the same lines.
 // ---------------------------------------------------------------------------
 
@@ -1321,8 +1330,11 @@ function probeMirror(prefix: string, text: string = PROBE_TEXT): string {
 }
 
 describe("post-baseline roles (47-03)", () => {
-  it("the committed list is empty at this commit", () => {
-    expect(POST_BASELINE_ROLES).toEqual([]);
+  // (Plan 47-14, 2026-12-03, D-27) MOVED: the committed list holds the consultant's row, so every seam case below
+  // passes the committed rows with its own, and the committed CLI's probe case reads one row short of the corpus.
+  it("the committed list holds exactly the consultant row at this commit", () => {
+    expect(POST_BASELINE_ROLES.map((r) => r.name)).toEqual(["consultant.md"]);
+    expect(POST_BASELINE_ROLES[0]?.why).toMatch(/Phase 47/);
   });
 
   it("(a) the planted role unlisted is red with the add-a-row finding (committed CLI)", () => {
@@ -1334,32 +1346,38 @@ describe("post-baseline roles (47-03)", () => {
         "add a POST_BASELINE_ROLES row with its why",
     );
     // The Pitfall 2 refusal: the unlisted probe is not visited, so the scan set is short.
-    expect(r.stdout).toContain("role-rule inventory: visited 19 of 20 elements — the scan set is short");
+    // (Plan 47-14, 2026-12-03, D-27) moved by one: consultant.md is visited through its committed row.
+    expect(r.stdout).toContain("role-rule inventory: visited 20 of 21 elements — the scan set is short");
   });
 
   it("(b) the planted role listed passes the inventory with visited equal to expected, and its end state", () => {
     const m = probeMirror("rr-pb-listed-");
-    const r = runCheckForTest(m, [PROBE_ROW]);
+    const r = runCheckForTest(m, [...POST_BASELINE_ROLES, PROBE_ROW]);
     expect(r.fails, r.output).toBe(0);
-    expect(r.output).toContain("post-baseline roles: 1 declared row(s), every role file is in the baseline or declared (47-03)");
+    // (Plan 47-14, 2026-12-03, D-27) the consultant's committed row plus the probe's.
+    expect(r.output).toContain("post-baseline roles: 2 declared row(s), every role file is in the baseline or declared (47-03)");
     expect(r.output).toContain(`${PROBE}: post-baseline role (POST_BASELINE_ROLES), no fact-loss comparison`);
-    expect(r.output).toContain("role-rule inventory: 0 findings over 20/20 elements");
-    expect(r.output).toContain("role end state: 0 findings over 19/19 elements");
+    // (Plan 47-14, 2026-12-03, D-27) moved by one: consultant.md joins the role corpus (20 roles + the protocol).
+    expect(r.output).toContain("role-rule inventory: 0 findings over 21/21 elements");
+    // (Plan 47-14, 2026-12-03, D-27) moved by one: consultant.md joins the role corpus (20 roles + the protocol).
+    expect(r.output).toContain("role end state: 0 findings over 20/20 elements");
   });
 
   it("(c) the planted role listed but missing `## Board moves` still fails the D-08 heading order", () => {
     const m = probeMirror("rr-pb-d08-", PROBE_TEXT.replace("## Board moves\nYou own no board move.\n\n", ""));
-    const r = runCheckForTest(m, [PROBE_ROW]);
+    const r = runCheckForTest(m, [...POST_BASELINE_ROLES, PROBE_ROW]);
     expect(r.fails, r.output).toBeGreaterThan(0);
-    expect(r.output).toContain("role-rule inventory: 0 findings over 20/20 elements");
+    // (Plan 47-14, 2026-12-03, D-27) moved by one: consultant.md joins the role corpus (20 roles + the protocol).
+    expect(r.output).toContain("role-rule inventory: 0 findings over 21/21 elements");
     expect(r.output).toContain(`${PROBE}: required headings out of order (D-08)`);
   });
 
   it("(d) the planted role listed but missing the no-fabrication fact still fails the D-36 fact check", () => {
     const m = probeMirror("rr-pb-d36-", PROBE_TEXT.replace("- Never fabricate a source or a result.", "- Cite every source."));
-    const r = runCheckForTest(m, [PROBE_ROW]);
+    const r = runCheckForTest(m, [...POST_BASELINE_ROLES, PROBE_ROW]);
     expect(r.fails, r.output).toBeGreaterThan(0);
-    expect(r.output).toContain("role-rule inventory: 0 findings over 20/20 elements");
+    // (Plan 47-14, 2026-12-03, D-27) moved by one: consultant.md joins the role corpus (20 roles + the protocol).
+    expect(r.output).toContain("role-rule inventory: 0 findings over 21/21 elements");
     expect(r.output).toContain(`${PROBE}: missing fact no-fabrication — every role must carry it (D-36)`);
   });
 
@@ -1373,7 +1391,7 @@ describe("post-baseline roles (47-03)", () => {
   it("a listed name the baseline holds is red, and its fact loss is still named", () => {
     const m = makeMirror("rr-pb-held-");
     edit(role(m, "qe-e2e.md"), (s) => s.split("UNKNOWN - verify").join("unknown"));
-    const r = runCheckForTest(m, [{ name: "qe-e2e.md", why: "an attempt to spare an existing role" }]);
+    const r = runCheckForTest(m, [...POST_BASELINE_ROLES, { name: "qe-e2e.md", why: "an attempt to spare an existing role" }]);
     expect(r.fails, r.output).toBeGreaterThan(0);
     expect(r.output).toContain("POST_BASELINE_ROLES lists qe-e2e.md, which the baseline at PHASE_40_START_COMMIT already holds");
     expect(r.output).toContain("qe-e2e.md: lost fact unknown-verify");
@@ -1392,12 +1410,15 @@ describe("post-baseline roles (47-03)", () => {
     expect(postBaselineFindings(POST_BASELINE_ROLES, listRoles(ROOT), Object.keys(b.files))).toEqual([]);
   });
 
-  it("(f) the live tree with the empty list prints the same PASS verdict, and the seam prints the CLI's lines", () => {
+  it("(f) the live tree with the committed list prints the same PASS verdict, and the seam prints the CLI's lines", () => {
     const live = runGate(ROOT);
     expect(live.status, live.stdout).toBe(0);
-    expect(live.stdout).toContain("post-baseline roles: 0 declared row(s), every role file is in the baseline or declared (47-03)");
-    expect(live.stdout).toContain("role-rule inventory: 0 findings over 20/20 elements");
-    expect(live.stdout).toContain("role end state: 0 findings over 19/19 elements");
+    // (Plan 47-14, 2026-12-03, D-27) 0 -> 1 declared row: the consultant.
+    expect(live.stdout).toContain("post-baseline roles: 1 declared row(s), every role file is in the baseline or declared (47-03)");
+    // (Plan 47-14, 2026-12-03, D-27) moved by one: consultant.md joins the role corpus (20 roles + the protocol).
+    expect(live.stdout).toContain("role-rule inventory: 0 findings over 21/21 elements");
+    // (Plan 47-14, 2026-12-03, D-27) moved by one: consultant.md joins the role corpus (20 roles + the protocol).
+    expect(live.stdout).toContain("role end state: 0 findings over 20/20 elements");
     expect(live.stdout).toContain("ALL CHECKS PASSED");
     const m = makeMirror("rr-pb-parity-");
     const seam = runCheckForTest(m, POST_BASELINE_ROLES);

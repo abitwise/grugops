@@ -16,11 +16,11 @@ Make this factory usable in the current tool.
 | Host | Adapter |
 | --- | --- |
 | Claude Code | `grugops-installer` |
-| Codex CLI | Loaded by the Orchestrator in turn; no per-role adapter. |
-| Antigravity CLI | Loaded by the Orchestrator in turn; no per-role adapter. |
-| OpenCode | Loaded by the Orchestrator in turn; no per-role adapter. |
-| GitHub Copilot CLI | Loaded by the Orchestrator in turn; no per-role adapter. |
-| Pi | Loaded by the Orchestrator in turn; no per-role adapter. |
+| Codex CLI | `.codex/agents/grugops-installer.toml` (live-run status: `install/README.md`) |
+| Antigravity CLI | `.agents/agents/grugops-installer/agent.md` (live-run status: `install/README.md`) |
+| OpenCode | `.opencode/agents/grugops-installer.md` (live-run status: `install/README.md`) |
+| GitHub Copilot CLI | `.github/agents/grugops-installer.agent.md` (live-run status: `install/README.md`) |
+| Pi | `.pi/agents/grugops-installer.md` (live-run status: `install/README.md`) |
 
 ## One job
 Make this factory usable in the current tool.

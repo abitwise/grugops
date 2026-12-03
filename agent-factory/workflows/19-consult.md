@@ -92,10 +92,10 @@ Panel mode runs one routing task, then one task per lens, then one synthesis tas
 
 Where no sub-agent spawn tool exists, run the lenses one after another in one context, per `agent-factory/roles/_role-switch-protocol.md`. Write each lens thread before you read the next lens's task. The synthesis then carries the line `Lenses ran in one context on one model.`
 
-The thread tier `.grugops/context/<folder>/threads/` is local and is never committed. The scripted install adds its ignore rule to `.gitignore`. On the minimal markdown install, add `**/.grugops/context/*/threads/` to `.gitignore` yourself.
+The thread tier `.grugops/context/{folder}/threads/` is local and is never committed. The scripted install adds its ignore rule to `.gitignore`. On the minimal markdown install, add `**/.grugops/context/*/threads/` to `.gitignore` yourself.
 
 ## Synthesis
-The synthesis task runs on the base adapter, `grugops-consultant`. It reads every lens thread in `.grugops/context/<folder>/threads/` and publishes one `observation` to the shared context.
+The synthesis task runs on the base adapter, `grugops-consultant`. It reads every lens thread in `.grugops/context/{folder}/threads/` and publishes one `observation` to the shared context.
 
 - The observation holds the sections `Question`, `Answer`, `Unknowns` and `Where they disagree`, in that order.
 - It ends with this caveat, word for word:

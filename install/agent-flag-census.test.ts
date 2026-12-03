@@ -72,8 +72,11 @@ const SITE_FLOOR = 64;
  * One more since plan 34.1-61 (2026-10-17, D-47, WR-41, WR-42, WR-43; 8 -> 9): install/agents-record.test.ts
  * installFlagless, the one flag-less install spawn of that file, because the pre-write refusal's closing for a selection
  * no agent flag named (exit 3, the install or --migrate command with no agent flag) is what its rows test.
+ * MOVED 9 -> 10 ON 2026-12-03 BY PLAN 47-14 (D-27), argued in plan 47-11 (D-25): install/host-entries.test.ts runDetected,
+ * the spawn whose detected and recorded Pi cases run with no agent flag on purpose, so Pi is selected without being
+ * named (measured: "exempt sites: 10").
  */
-const EXEMPT_COUNT = 9;
+const EXEMPT_COUNT = 10;
 
 /** Every tracked TypeScript module directly under install/ or scripts/ (no declaration files), from git. */
 function modules(): string[] {

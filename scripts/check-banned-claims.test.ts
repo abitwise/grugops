@@ -501,6 +501,10 @@ const DEFAULT_CLAUDE_ADAPTERS = [
   ".claude/agents/grugops-alpha.md",
   ".claude/skills/grugops-alpha/SKILL.md",
 ];
+// (Plan 47-14, 2026-12-03, D-27) The `hostAdapters` part: one clean Copilot role file. Plan 47-14 removed the part's
+// `emptyAllowed` waiver when the host sets were committed, so the mirror needs a member or the per-part vacuity floor
+// fires on every case. The planted cases below add their own files beside it.
+const DEFAULT_HOST_ADAPTERS = [".github/agents/grugops-alpha.agent.md"];
 // (Round 7, CR-02) The sixth part: the kit's SHIPPED JSON manifests. Written as JSON because the
 // gate now parses each member for the canonical-form assertion, and a mirror carrying the markdown
 // filler here would refuse for a parse reason that has nothing to do with the case.
@@ -833,6 +837,8 @@ type MirrorSpec = {
   skillSources?: string[];
   /** (Round 6) Override the .claude/ part's members. `[]` empties the part. */
   claudeAdapters?: string[];
+  /** (Plan 47-14) Override the hostAdapters part's members. `[]` empties the part. */
+  hostAdapters?: string[];
   /** (Round 7, CR-02) Override the .claude-plugin/ part's members. `[]` empties the part. */
   pluginManifests?: string[];
   /**
@@ -878,6 +884,7 @@ const PUBLIC_DOCS =
 const INSTALL_README_COUNT = 1;
 const SKILL_SOURCES = DEFAULT_SKILL_SOURCES.length;
 const CLAUDE_ADAPTERS = DEFAULT_CLAUDE_ADAPTERS.length;
+const HOST_ADAPTERS = DEFAULT_HOST_ADAPTERS.length; // (plan 47-14)
 const PLUGIN_MANIFEST_COUNT = PLUGIN_MANIFESTS.length;
 const GUARANTEES_COUNT = 1; // (plan 30-07) docs/GUARANTEES.md, this gate's own named part
 const SKILLS_COUNT = 1; // (plan 42-07) docs/skills.md, this gate's own named part
@@ -895,6 +902,7 @@ const FILLER_COUNT =
     INSTALL_README_COUNT +
     SKILL_SOURCES +
     CLAUDE_ADAPTERS +
+    HOST_ADAPTERS +
     PLUGIN_MANIFEST_COUNT +
     GUARANTEES_COUNT +
     SKILLS_COUNT -
@@ -952,6 +960,8 @@ function makeMirror(prefix: string, spec: MirrorSpec = {}): string {
   if (spec.omitInstallReadme !== true) write(INSTALL_README);
   for (const f of spec.skillSources ?? DEFAULT_SKILL_SOURCES) write(f);
   for (const f of spec.claudeAdapters ?? DEFAULT_CLAUDE_ADAPTERS) write(f);
+  // (Plan 47-14, D-27) The hostAdapters part, now held to the floor like every other part.
+  for (const f of spec.hostAdapters ?? DEFAULT_HOST_ADAPTERS) write(f);
   // (Round 7, CR-02) The sixth part. `[]` empties it — and an EMPTY list leaves the DIRECTORY
   // absent too, which is the shape the gate's own named refusal is about.
   for (const f of spec.pluginManifests ?? PLUGIN_MANIFESTS)
@@ -3683,9 +3693,9 @@ describe("check-banned-claims — the derived pin against the live tree", () => 
       "guarantees",
       "skills",
     ]);
-    expect(BANNED_CLAIM_SCAN_PARTS.filter((p) => p.emptyAllowed !== undefined).map((p) => p.name)).toEqual(["hostAdapters"]);
+    // (Plan 47-14, 2026-12-03, D-27) The `hostAdapters` waiver is gone with the committed host sets: every part,
+    // hostAdapters included, derives at least one member.
     for (const part of BANNED_CLAIM_SCAN_PARTS) {
-      if (part.emptyAllowed !== undefined) continue;
       expect(part.members.length, part.name).toBeGreaterThan(0);
     }
     const summed = BANNED_CLAIM_SCAN_PARTS.reduce(
@@ -4923,17 +4933,25 @@ describe("hostAdapters part (47-10)", () => {
     return m;
   }
 
-  it("the live tree reports `hostAdapters 0` and passes", () => {
+  // (Plan 47-14, 2026-12-03, D-27) MOVED: the host sets are committed, 26 role files for each host other than Claude Code.
+  it("the live tree reports `hostAdapters 130` and passes", () => {
     const { status, stdout } = runGate(ROOT);
     expect(status, stdout).toBe(0);
-    expect(stdout).toContain("claudeAdapters 28, hostAdapters 0,");
-    expect(BANNED_CLAIM_SCAN_PARTS.find((p) => p.name === "hostAdapters")!.members).toEqual([]);
+    expect(stdout).toContain("claudeAdapters 34, hostAdapters 130,");
+    expect(BANNED_CLAIM_SCAN_PARTS.find((p) => p.name === "hostAdapters")!.members).toHaveLength(130);
   });
 
-  it("CONTROL: a mirror with one clean planted Copilot role file passes and counts it (`hostAdapters 1`)", () => {
+  it("RED (plan 47-14): with the waiver gone, an empty hostAdapters part is refused by the per-part vacuity floor", () => {
+    const { status, stdout } = runGate(makeMirror("gops-banned-host-empty-", { hostAdapters: [] }));
+    expect(status).toBe(1);
+    expect(stdout).toContain('the "hostAdapters" part of the banned-claim scan set derived ZERO members');
+  });
+
+  it("CONTROL: a mirror with one more clean planted Copilot role file passes and counts it (`hostAdapters 2`)", () => {
     const { status, stdout } = runGate(mirrorWithCopilotRole("gops-banned-host-clean-", "Read the role file now and act as that role."));
     expect(status, stdout).toBe(0);
-    expect(stdout).toContain("hostAdapters 1,");
+    // (Plan 47-14) the mirror's default member plus the planted file.
+    expect(stdout).toContain("hostAdapters 2,");
     expect(stdout).toContain("ALL CHECKS PASSED");
   });
 
@@ -4955,6 +4973,7 @@ describe("hostAdapters part (47-10)", () => {
     writeFileSync(join(m, ".github", "agents", "my-own.agent.md"), copilotRole(NAME_PLANT), "utf8");
     const { status, stdout } = runGate(m);
     expect(status, stdout).toBe(0);
-    expect(stdout).toContain("hostAdapters 0,");
+    // (Plan 47-14) the mirror's one default member; the user's own file is not counted.
+    expect(stdout).toContain("hostAdapters 1,");
   });
 });

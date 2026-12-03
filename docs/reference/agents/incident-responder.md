@@ -16,11 +16,11 @@ Stop the bleeding first, then write a blameless postmortem.
 | Host | Adapter |
 | --- | --- |
 | Claude Code | `grugops-incident-responder` |
-| Codex CLI | Loaded by the Orchestrator in turn; no per-role adapter. |
-| Antigravity CLI | Loaded by the Orchestrator in turn; no per-role adapter. |
-| OpenCode | Loaded by the Orchestrator in turn; no per-role adapter. |
-| GitHub Copilot CLI | Loaded by the Orchestrator in turn; no per-role adapter. |
-| Pi | Loaded by the Orchestrator in turn; no per-role adapter. |
+| Codex CLI | `.codex/agents/grugops-incident-responder.toml` (live-run status: `install/README.md`) |
+| Antigravity CLI | `.agents/agents/grugops-incident-responder/agent.md` (live-run status: `install/README.md`) |
+| OpenCode | `.opencode/agents/grugops-incident-responder.md` (live-run status: `install/README.md`) |
+| GitHub Copilot CLI | `.github/agents/grugops-incident-responder.agent.md` (live-run status: `install/README.md`) |
+| Pi | `.pi/agents/grugops-incident-responder.md` (live-run status: `install/README.md`) |
 
 ## One job
 Stop the bleeding first, then write a blameless postmortem.

@@ -3121,7 +3121,11 @@ describe("30-10 R4 — a line that CLOSES a frozen region while rendering as not
       const strict = blockContextFlags(t);
       for (let i = 0; i < lax.length; i += 1) if (lax[i] !== strict[i]) differing += 1;
     }
-    expect(differing, "the governed corpus delta grew").toBeLessThanOrEqual(3);
+    // (Plan 47-14, 2026-12-03, D-27) MEASURED AGAIN, 3 -> 20: Workflow 19 (registered here) carries two fenced examples
+    // indented two spaces under list items (`## Inputs required` lines 22-27, `## Synthesis` lines 103-105). The strict
+    // view reads an indented fence as CommonMark does; the lax toggle reads only an unindented one, so those 9 lines
+    // differ, and the loop above walks each workflow twice (once per section), so 9 x 2 = 18 join the earlier 2. Neither block holds a heading, so no `## Stop conditions` or `## Commit` extent moves.
+    expect(differing, "the governed corpus delta grew").toBeLessThanOrEqual(20);
     expect(files.length).toBeGreaterThan(50);
   });
 

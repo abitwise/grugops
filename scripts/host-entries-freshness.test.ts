@@ -215,7 +215,9 @@ describe("host-entries-freshness.js — set half, refuted path, fail-closed, wir
     // gate itself still loads (the second name exists beside it), so the only thing that can fail is the child,
     // which is the loud failure direction the closure's recorded trade-off relies on.
     const fake = scratch("grugops-host-entries-fakeroot-");
-    for (const rel of ["scripts/host-entries-freshness.js", "scripts/generate-host-entries.js", "scripts/is-entry.js", "install/host-tools.js"]) {
+    // (Plan 47-14, 2026-12-03) install/kit-source.js joins the list: the gate now reads the host role sub-agent sets
+    // through srcHostSubagentFiles, so its own import closure holds that module (the generator's does not).
+    for (const rel of ["scripts/host-entries-freshness.js", "scripts/generate-host-entries.js", "scripts/is-entry.js", "install/host-tools.js", "install/kit-source.js"]) {
       mkdirSync(dirname(at(fake, rel)), { recursive: true });
       cpSync(at(ROOT, rel), at(fake, rel));
     }
