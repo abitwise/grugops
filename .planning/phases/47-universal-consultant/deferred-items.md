@@ -39,3 +39,13 @@ Out-of-scope findings logged by executors. Not fixed by the plan that found them
 - 47-06 item 2 (the stale R3 residual in `agent-factory/packaging/subagent.frontmatter.md`) is resolved: R3 keeps its
   anchor and marker and now records the settled scope and the run-time unknown; its Rule B exemption in
   `install/host-tools-prose.test.ts` is removed (EXEMPTION_COUNT 1 -> 0).
+
+## Found by 47-10
+
+1. **install/README.md describes the OpenCode launch agent's frontmatter as "a `description` and `mode: primary`".**
+   Since 47-10 the committed launch agent also carries a `permissions` block (deny `subagent` on every agent, then
+   allow it on `grugops-*`). The sentence is now incomplete. Plan 47-12 rewrites the OpenCode section of
+   install/README.md and states the spawn restriction (its action step 1), so the fix belongs there.
+2. **The `hostAdapters` part of check-banned-claims waives the per-part vacuity floor (`emptyAllowed`).** Plan 47-14
+   commits the host sets (D-27), moves BANNED_CLAIM_SCAN_COUNT by the part's members and should remove the waiver in
+   the same commit, so the part is held non-empty from then on.
