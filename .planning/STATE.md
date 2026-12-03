@@ -5,16 +5,16 @@ milestone_name: Upstream design, consultation and one-command install
 current_phase: 47
 current_phase_name: Universal consultant
 status: executing
-stopped_at: Completed 47-04-PLAN.md
-last_updated: "2026-12-03T11:06:59.278Z"
+stopped_at: Completed 47-05-PLAN.md
+last_updated: "2026-12-03T11:26:25.761Z"
 last_activity: 2026-12-03
 last_activity_desc: Phase 47 execution started
-state_head: e793e0eab90444b5acaa715f57db741ee0e24a88
+state_head: a4343b49d47703d5f7435bee8d99014211cbd5a0
 progress:
   total_phases: 6
   completed_phases: 3
   total_plans: 74
-  completed_plans: 60
+  completed_plans: 61
   percent: 50
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-02 after Phase 46)
 ## Current Position
 
 Phase: 47 (Universal consultant) — EXECUTING
-Plan: 5 of 18
+Plan: 6 of 18
 Status: Ready to execute
 Last activity: 2026-12-03 — Phase 47 execution started
 
@@ -965,6 +965,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 47 P03 | 5 min | 2 tasks | 6 files |
 | Phase 47 P02 | 12min | 2 tasks | 16 files |
 | Phase 47 P04 | 31 min | 2 tasks | 27 files |
+| Phase 47 P05 | 16min | 2 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -2737,6 +2738,9 @@ Recent decisions affecting current work:
 - [Phase 47]: 47-04: a lens thread counts only when its file name matches its lens line, for every lens adapter including dynamic
 - [Phase 47]: 47-04: note.js thread refuses a thread above NOTE_FILE_MAX_BYTES, the ceiling claim.js done reads at
 - [Phase 47]: 47-04: the lens done rule is keyed on the claim record agent line; a record without it keeps the sealed-note rule
+- [Phase 47]: 47-05: host role sub-agent description and model go through yamlString (escaped), not frontmatterProblem, because every real description holds 'Use when: '
+- [Phase 47]: 47-05: a model string holding @ followed by a character is refused at render (OpenCode expansion rule kept on escaped values); 47-06 should set the models.hosts alphabet with this in mind
+- [Phase 47]: 47-05: renderSubagent and subagentFileRel refuse the coordinator name grugops-orchestrator (D-21 held mechanically)
 
 ### Pending Todos
 
@@ -3149,8 +3153,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-03T11:06:58.758Z
-Stopped at: Completed 47-04-PLAN.md
+Last session: 2026-12-03T11:26:25.240Z
+Stopped at: Completed 47-05-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
