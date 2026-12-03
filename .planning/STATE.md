@@ -5,16 +5,16 @@ milestone_name: Upstream design, consultation and one-command install
 current_phase: 47
 current_phase_name: Universal consultant
 status: executing
-stopped_at: Completed 47-16-PLAN.md
-last_updated: "2026-12-03T20:43:52.865Z"
+stopped_at: Completed 47-17-PLAN.md
+last_updated: "2026-12-03T21:36:46.711Z"
 last_activity: 2026-12-03
 last_activity_desc: Phase 47 execution started
-state_head: 8e0c4472469e96192f58d6948da88b44635e0bed
+state_head: a774ab25b6f9e60f48ee7e2bf3f767d7b5b46f6b
 progress:
   total_phases: 6
   completed_phases: 3
   total_plans: 74
-  completed_plans: 72
+  completed_plans: 73
   percent: 50
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-02 after Phase 46)
 ## Current Position
 
 Phase: 47 (Universal consultant) — EXECUTING
-Plan: 17 of 18
+Plan: 18 of 18
 Status: Ready to execute
 Last activity: 2026-12-03 — Phase 47 execution started
 
@@ -977,6 +977,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 47 P14 | 106 min | 2 tasks | 214 files |
 | Phase 47 P15 | 164 min | 2 tasks | 1 files |
 | Phase 47 P16 | 78 min | 3 tasks | 1 files |
+| Phase 47 P17 | 5 min | 3 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -2772,6 +2773,8 @@ Recent decisions affecting current work:
 - [Phase 47]: 47-14: install census files remove each case's scratch directory when the case ends, so the host-set case counts fit /tmp
 - [Phase 47]: 47-15 red-team ruling (Olger, 2026-12-03): accept R-01, R-03, R-04, R-05, R-06; fix R-02, R-07, R-08, R-09, R-10 (five open gaps for /gsd-plan-phase 47 --gaps); defer R-11 to the host live runs in 47-16 to 47-18. Lines composed by the orchestrator at the human's instruction, confirmed by the typed reply.
 - [Phase 47]: Live runs (Olger, 2026-12-03, confirmed "confirm, Olger"): Codex CLI passed on 0.173.0; Antigravity CLI failed on 1.5.23 (the Orchestrator had no sub-agent, write or shell tool; nothing written). Diagnosis is a hypothesis only (launch agent has no tools: list); fix deferred to GAP-47-16-AG
+- [Phase 47]: Live runs (Olger, 2026-12-03, confirmed "confirm, Olger"): OpenCode passed on v2.4.4 (general agent denied); GitHub Copilot CLI passed on v1.0.120 (/agent picker offered only Default and grugops-orchestrator)
+- [Phase 47]: pi-subagents 0.90.0 approved and installed by the human (Olger, 2026-12-03) after the orchestrator showed npm, repo, tag and provenance evidence; load-time behaviour not checked; an unchecked @tintinweb/pi-subagents 0.26.3 was installed first and flagged
 
 ### Pending Todos
 
@@ -3185,8 +3188,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-03T20:43:51.989Z
-Stopped at: Completed 47-16-PLAN.md
+Last session: 2026-12-03T21:36:45.850Z
+Stopped at: Completed 47-17-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
