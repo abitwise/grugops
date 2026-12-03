@@ -374,7 +374,7 @@ Plans:
   8. The installer writes and removes each host's sub-agent set per host flag by the installer contract, and `install --pi` refuses with `pi install npm:pi-subagents` when that package is not declared, never installing it (HOST-04)
   9. Workflow 17 spawns with each host's own tool and falls back to the role switch, the docs and gates read the registry's separate `subagents` fact, and every non-Claude sub-agent path stays `UNKNOWN - verify` until a named human runs it live, one live-run check per host (HOST-05, HOST-06)
 
-**Plans:** 14/18 plans executed
+**Plans:** 15/18 plans executed
 
 Plans:
 **Wave 1**
@@ -410,7 +410,7 @@ Plans:
 - [x] 47-14-PLAN.md — the single D-27 registration task: every pin moves once (wave 9)
 
 **Wave 10** *(blocked on Wave 9 completion)*
-- [ ] 47-15-PLAN.md — the D-19 red-team round and the human's ruling on residuals (wave 10)
+- [x] 47-15-PLAN.md — the D-19 red-team round and the human's ruling on residuals (wave 10)
 
 **Wave 11** *(blocked on Wave 10 completion)*
 - [ ] 47-16-PLAN.md — live-run kit; Codex CLI and Antigravity CLI live runs (wave 11)
@@ -457,7 +457,7 @@ Plans:
 | 44. Upstream source declaration and pin check | v3.1 | 14/14 | Complete    | 2026-11-25 |
 | 45. Traceability, build requests and architecture as input | v3.1 | 16/16 | Complete    | 2026-11-27 |
 | 46. One-command install and install --migrate docs | v3.1 | 26/26 | Complete    | 2026-12-02 |
-| 47. Universal consultant | v3.1 | 14/18 | In Progress | - |
+| 47. Universal consultant | v3.1 | 15/18 | In Progress | - |
 | 47.1. Configurable fast flow to local main | v3.1 | 0/TBD | Not started | - |
 | 48. Feature docs and the 3.1.0 release | v3.1 | 0/TBD | Not started | - |
 
