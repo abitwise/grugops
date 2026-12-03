@@ -1329,3 +1329,42 @@ describe("a claim directory with no usable record shows in the log and frees its
     expect(run(root, "free").stdout).toBe("free 3\n");
   });
 });
+
+// ── the lens thread (plan 47-04, CON-06, D-16, D-28) ────────────────────────────────────────────────
+
+/** The committed note.js, copied beside the host claim.js copy so both run as a host runs them. */
+const NOTE_HOST_JS = ((): string => {
+  const js = join(HOST_JS, "..", "note.js");
+  copyFileSync(join(import.meta.dirname, "note.js"), js);
+  return js;
+})();
+
+/** The host note.js run with its working directory in `cwd`. */
+function runNote(cwd: string, ...args: string[]): Ran {
+  const r = spawnSync(process.execPath, [NOTE_HOST_JS, ...args], { encoding: "utf8", cwd, timeout: 15_000 });
+  expect(r.error, "the program did not finish in bounded time").toBeUndefined();
+  return { status: r.status, stdout: r.stdout ?? "", stderr: r.stderr ?? "" };
+}
+
+/** A repository with pending `task` whose `ref:` line names `folder`. */
+function lensRepo(task: string, folder: string): string {
+  const root = repo();
+  writeFileSync(join(root, QUEUE_PENDING_REL, `${task}.md`), `# subtask ${task}\nref: .grugops/context/${folder}/\n`);
+  return root;
+}
+
+describe("lens thread completion (47-04)", () => {
+  it("a lens task claimed by a lens adapter writes its thread through note.js and finishes through done", () => {
+    const root = lensRepo("t-1", "c-1");
+    const claimed = run(root, "claim", "t-1", "--by", "grugops-consultant-risk");
+    expect(claimed.status, claimed.stderr).toBe(0);
+    const threaded = runNote(root, "thread", "c-1", "--lens", "risk", "--task", "t-1", "--body", "x");
+    expect(threaded.status, threaded.stderr).toBe(0);
+    expect(threaded.stdout).toBe("threaded c-1 risk\n");
+    const done = run(root, "done", "t-1");
+    expect(done.stderr).toBe("");
+    expect(done.stdout).toBe("done t-1\n");
+    expect(done.status).toBe(0);
+    expect(existsSync(join(root, QUEUE_DONE_REL, "t-1.md"))).toBe(true);
+  });
+});

@@ -15,12 +15,13 @@
 //     tests state one number; no config value sets it.
 //
 // WHO USES IT. The structure validator imports parseConsultConfig for its `consult` config arm and restates no rule.
-// The lens adapters (plan 47-02) and the lens thread (plan 47-04) import the lens vocabulary from here.
+// The lens adapters (plan 47-02) and the lens thread (plan 47-04) import the lens vocabulary from here, and the lens
+// thread format (plan 47-04) is defined at the end of this module: claim.js and note.js embed it.
 //
 // NO I/O AND NO IMPORTS. This module reads no file, runs no process, writes nothing and imports nothing, so any
 // generator can embed it unchanged.
 //
-// ONE NAME SPACE. Every top-level name here starts with `consult`, `Consult` or `CONSULT_`.
+// ONE NAME SPACE. Every top-level name here starts with `consult`, `Consult`, `CONSULT_`, `lens`, `Lens` or `LENS_`.
 //
 // Voice: clear professional voice (CLAUDE.md hard rule): these findings tell a human why a `consult` value is refused.
 
@@ -218,4 +219,86 @@ export function parseConsultConfig(config: unknown): ConsultConfigResult {
 
   if (findings.length > 0) return { kind: "invalid", findings };
   return { kind: "ok", mode, allow: Object.freeze([...allow]), pin: Object.freeze([...pin]) };
+}
+
+// ── The lens adapters and the lens thread (plan 47-04, CON-06, D-16, D-28) ──────────────────────────────
+//
+// A lens answer is an audit trail, never memory (D-16). It lives in one file of the context folder's local tier,
+// `.grugops/context/<folder>/threads/consultant-<lens>.md`, written once by `node tools/grugops/note.js thread` and
+// read by `claim.js done` as the completion of a task a lens adapter claimed (D-28). It is never a sealed note.
+//
+// The file holds exactly three header lines in this order, `task: TASK`, `lens: LENS`, `at: AT`, then one blank line,
+// then the body with one trailing newline. `at` is stamped by the writer, never given on the command line.
+
+/** The role stem of the consultant role file and of every consultant adapter name. */
+export const CONSULT_ROLE_STEM = "consultant" as const;
+
+/** The prefix of every adapter name. A test binds it to kit-model's AGENT_ADAPTER_PREFIX, which a host cannot import. */
+export const CONSULT_ADAPTER_PREFIX = "grugops-" as const;
+
+/** The prefix of a lens thread file name: `consultant-<lens>.md`. */
+export const CONSULT_THREAD_PREFIX = `${CONSULT_ROLE_STEM}-` as const;
+
+/** A lens name: lower-kebab, 1 to 40 characters, starting with a letter. Fixed and dynamic lenses both match it. */
+export const LENS_NAME_RE = /^(?=.{1,40}$)[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
+
+/** The file name of the thread of `lens`, under the context folder's threads/ directory. */
+export function lensThreadFileName(lens: string): string {
+  return `${CONSULT_THREAD_PREFIX}${lens}.md`;
+}
+
+/** The lens a thread file name names, or null when the name is not `consultant-<lens>.md` with a valid lens name. */
+export function lensThreadNameLens(name: string): string | null {
+  if (!name.startsWith(CONSULT_THREAD_PREFIX) || !name.endsWith(".md")) return null;
+  const lens = name.slice(CONSULT_THREAD_PREFIX.length, -".md".length);
+  return LENS_NAME_RE.test(lens) ? lens : null;
+}
+
+/**
+ * The lens slot of a lens adapter, or null for every other agent. Exactly five names are lens adapters:
+ * `grugops-consultant-` followed by one of CONSULT_LENS_SLOTS. The base `grugops-consultant` adapter is not one.
+ */
+export function lensAdapterSlot(agent: string): ConsultLensSlot | null {
+  for (const slot of CONSULT_LENS_SLOTS) {
+    if (agent === `${CONSULT_ADAPTER_PREFIX}${CONSULT_ROLE_STEM}-${slot}`) return slot;
+  }
+  return null;
+}
+
+/** One lens thread as the writer stamps it. */
+export type LensThread = { readonly task: string; readonly lens: string; readonly at: string; readonly body: string };
+
+/** The text of a lens thread file: the three header lines, one blank line, the body with one trailing newline. */
+export function renderLensThread(thread: LensThread): string {
+  const body = thread.body.replace(/(?:\r?\n)+$/, "");
+  return `task: ${thread.task}\nlens: ${thread.lens}\nat: ${thread.at}\n\n${body}\n`;
+}
+
+/** What parseLensThread read. */
+export type LensThreadParse =
+  | { readonly kind: "ok"; readonly task: string; readonly lens: string; readonly at: string; readonly body: string }
+  | { readonly kind: "refused"; readonly reason: string };
+
+/**
+ * The reading of a lens thread file. The first three lines must be exactly `task: `, `lens: ` and `at: ` in that
+ * order, each once, each with a value that holds no white space; the fourth line must be empty. `at` must parse as a
+ * timestamp and `lens` must match LENS_NAME_RE. Anything else is refused with a reason, never guessed.
+ */
+export function parseLensThread(text: string): LensThreadParse {
+  const lines = text.split("\n");
+  if (lines.length < 5) return { kind: "refused", reason: "the thread has fewer lines than its three headers and a body" };
+  const values: string[] = [];
+  for (const [i, key] of (["task", "lens", "at"] as const).entries()) {
+    const value = new RegExp(`^${key}: (\\S+)$`).exec(lines[i] as string)?.[1];
+    if (value === undefined) {
+      return { kind: "refused", reason: `line ${i + 1} of the thread is not a "${key}: VALUE" header` };
+    }
+    values.push(value);
+  }
+  if (lines[3] !== "") return { kind: "refused", reason: "line 4 of the thread is not the blank line after the headers" };
+  const [task, lens, at] = values as [string, string, string];
+  if (!LENS_NAME_RE.test(lens)) return { kind: "refused", reason: `the lens ${JSON.stringify(lens)} is not a lens name` };
+  if (Number.isNaN(Date.parse(at))) return { kind: "refused", reason: `the at value ${JSON.stringify(at)} is not a timestamp` };
+  const body = lines.slice(4).join("\n").replace(/\n$/, "");
+  return { kind: "ok", task, lens, at, body };
 }

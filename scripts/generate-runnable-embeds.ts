@@ -243,6 +243,12 @@ export function runnableSpecs(set: readonly EmbedSpec[]): readonly EmbedSpec[] {
  * Plan 45-07 Task 2 (2026-11-26, BR-05, D-10, D-11) adds upstreamIdFacts and upstreamChangedIds to the
  * scripts/upstream-model.ts roots and upstreamGitManifestAt, upstreamGitListedBlobs and upstreamGitDescends to the
  * scripts/upstream-git.ts roots: the answer proposal after a pin move and its ancestry warning. EMBED_SPEC_COUNT stays 7.
+ * Plan 47-04 (2026-12-03, CON-06, D-16, D-28) adds CONTEXT_THREADS_SUBDIR to the install/state-layout.ts roots of the
+ * claim.ts and note.ts rows, and a scripts/consult-model.ts authority to both: the lens adapter predicate and the lens
+ * thread format. The claim.ts row lists it before scripts/claim.ts, whose lensThreadSinceClaim imports from it (the
+ * earlier-sibling shape), and gains lensThreadSinceClaim and NOTE_FILE_MAX_BYTES: `done` completes a task a lens
+ * adapter claimed on its lens thread, read at the note ceiling. The note.ts row's consult-model roots serve the `thread`
+ * verb. EMBED_SPEC_COUNT stays 7.
  */
 export const EMBED_SPECS: readonly EmbedSpec[] = Object.freeze([
   {
@@ -426,9 +432,32 @@ export const EMBED_SPECS: readonly EmbedSpec[] = Object.freeze([
     authorities: [
       {
         module: "install/state-layout.ts",
-        roots: ["GRUGOPS_DIR_REL", "CONTEXT_REL", "QUEUE_REL", "QUEUE_PENDING_REL", "QUEUE_CLAIMED_REL", "QUEUE_DONE_REL"],
+        roots: [
+          "GRUGOPS_DIR_REL",
+          "CONTEXT_REL",
+          "CONTEXT_THREADS_SUBDIR",
+          "QUEUE_REL",
+          "QUEUE_PENDING_REL",
+          "QUEUE_CLAIMED_REL",
+          "QUEUE_DONE_REL",
+        ],
       },
       { module: "scripts/state-rules.ts", roots: ["stripControlChars"] },
+      {
+        module: "scripts/consult-model.ts",
+        roots: [
+          "CONSULT_LENS_SLOTS",
+          "CONSULT_DYNAMIC_SLOT",
+          "CONSULT_ADAPTER_PREFIX",
+          "CONSULT_ROLE_STEM",
+          "CONSULT_THREAD_PREFIX",
+          "LENS_NAME_RE",
+          "lensAdapterSlot",
+          "lensThreadFileName",
+          "lensThreadNameLens",
+          "parseLensThread",
+        ],
+      },
       {
         module: "scripts/claim.ts",
         roots: [
@@ -438,6 +467,7 @@ export const EMBED_SPECS: readonly EmbedSpec[] = Object.freeze([
           "claimRecordFields",
           "subtaskRefFolder",
           "noteSinceClaim",
+          "lensThreadSinceClaim",
           "claimedCount",
           "freeSlots",
           "parseQueueConfig",
@@ -453,6 +483,7 @@ export const EMBED_SPECS: readonly EmbedSpec[] = Object.freeze([
           "readRegularFileOrNull",
           "readRawNotesWithSkips",
           "recordFromParsed",
+          "NOTE_FILE_MAX_BYTES",
         ],
       },
     ],
@@ -460,8 +491,12 @@ export const EMBED_SPECS: readonly EmbedSpec[] = Object.freeze([
   {
     target: "scripts/runnable-ref/note.ts",
     authorities: [
-      { module: "install/state-layout.ts", roots: ["GRUGOPS_DIR_REL", "CONTEXT_REL"] },
+      { module: "install/state-layout.ts", roots: ["GRUGOPS_DIR_REL", "CONTEXT_REL", "CONTEXT_THREADS_SUBDIR"] },
       { module: "scripts/state-rules.ts", roots: ["stripControlChars"] },
+      {
+        module: "scripts/consult-model.ts",
+        roots: ["CONSULT_THREAD_PREFIX", "CONSULT_ROLE_STEM", "LENS_NAME_RE", "lensThreadFileName", "renderLensThread", "parseLensThread"],
+      },
       {
         module: "scripts/checkpoints.ts",
         roots: ["CHECKPOINTS", "CHECKPOINT_DEFAULTS", "STRICTEST_MATRIX", "canonicalizeDisposition"],

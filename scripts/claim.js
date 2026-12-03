@@ -65,6 +65,7 @@ import { mkdirSync, writeFileSync, readFileSync, readdirSync, renameSync, unlink
 import { join } from "node:path";
 import { isEntrypoint } from "./is-entry.js";
 import { randomUUID } from "node:crypto";
+import { CONSULT_DYNAMIC_SLOT, lensThreadFileName, lensThreadNameLens, parseLensThread, } from "./consult-model.js";
 // ── Fixed queue root (production). Tests pass an explicit root. ──────────────────────────────────
 const ROOT = join(import.meta.dirname, "..");
 const DEFAULT_QUEUE_ROOT = join(ROOT, ".grugops", "queue");
@@ -477,6 +478,30 @@ export function noteSinceClaim(claimAt, noteAts) {
     if (Number.isNaN(claimed))
         return false;
     return noteAts.some((noteAt) => Date.parse(noteAt) >= claimed);
+}
+// ── lensThreadSinceClaim: was a lens answer written for this task since the claim (47 D-28)? ────
+// The completion rule of a task a lens adapter claimed. A lens answer never becomes a sealed note
+// (47 D-16), so such a task completes on its thread in the folder's local tier instead. A thread
+// counts only when its file name is `consultant-<lens>.md` for the lens it carries, it parses, its
+// `task` is this task, and its `at` is at or after the claim's `at` (inclusive, as noteSinceClaim).
+// A fixed-lens adapter (`slot` not `dynamic`) needs its own lens's thread; the dynamic adapter
+// accepts any lens. An unparseable claim `at` gives false. Pure: the caller reads the files.
+export function lensThreadSinceClaim(args) {
+    const claimed = Date.parse(args.claimAt);
+    if (Number.isNaN(claimed))
+        return false;
+    return args.threads.some((thread) => {
+        if (lensThreadNameLens(thread.name) === null)
+            return false;
+        const parsed = parseLensThread(thread.text);
+        if (parsed.kind !== "ok" || parsed.task !== args.task)
+            return false;
+        if (thread.name !== lensThreadFileName(parsed.lens))
+            return false;
+        if (!(Date.parse(parsed.at) >= claimed))
+            return false;
+        return args.slot === CONSULT_DYNAMIC_SLOT || parsed.lens === args.slot;
+    });
 }
 // ── atomicWrite: write a unique temp sibling, then rename onto the final path. ──────────────────
 // Cloned from context-io.ts atomicWrite (l.622-647). POSIX renameSync atomically replaces; Windows

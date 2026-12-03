@@ -123,6 +123,10 @@ export const DECISIONS_ARCHIVE_REL = `${ARCHIVE_REL}/decisions`;
 export const GRUGOPS_DIR_REL = ".grugops";
 /** The live shared-context root. */
 export const CONTEXT_REL = `${GRUGOPS_DIR_REL}/context`;
+/** The local tier of one context folder, never committed: per-agent scratch and lens answers (Phase 47 D-28). */
+export const CONTEXT_THREADS_SUBDIR = "threads";
+/** The `.gitignore` line that keeps every context folder's local tier out of git (Phase 47 D-28). */
+export const CONTEXT_THREADS_IGNORE_RULE = `**/${CONTEXT_REL}/*/${CONTEXT_THREADS_SUBDIR}/`;
 /** The task queue root. */
 export const QUEUE_REL = `${GRUGOPS_DIR_REL}/queue`;
 /** The finished-task queue directory (move-only). */
