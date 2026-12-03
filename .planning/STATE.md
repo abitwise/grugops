@@ -5,16 +5,16 @@ milestone_name: Upstream design, consultation and one-command install
 current_phase: 47
 current_phase_name: Universal consultant
 status: executing
-stopped_at: Phase 47 context gathered
-last_updated: "2026-12-03T09:40:07.948Z"
-last_activity: 2026-12-02
-last_activity_desc: Phase 46 complete, transitioned to Phase 47
-state_head: 8b4fde2e0d6ebe4fc880d419b26732189dbcb59e
+stopped_at: Completed 47-01-PLAN.md
+last_updated: "2026-12-03T10:09:17.400Z"
+last_activity: 2026-12-03
+last_activity_desc: Phase 47 execution started
+state_head: 3da1b3dd90e9c785cf5bdb557f8ff4c9bf795a80
 progress:
   total_phases: 6
   completed_phases: 3
   total_plans: 74
-  completed_plans: 56
+  completed_plans: 57
   percent: 50
 ---
 
@@ -29,10 +29,10 @@ See: .planning/PROJECT.md (updated 2026-12-02 after Phase 46)
 
 ## Current Position
 
-Phase: 47 (Universal consultant) — READY TO EXECUTE
-Plan: Not started
+Phase: 47 (Universal consultant) — EXECUTING
+Plan: 2 of 18
 Status: Ready to execute
-Last activity: 2026-12-02 — Phase 46 complete, transitioned to Phase 47
+Last activity: 2026-12-03 — Phase 47 execution started
 
 ## Gap-closure round 7 — PLANNED 2026-08-06, ready to execute
 
@@ -961,6 +961,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 46 P24 | 9 min | 3 tasks | 5 files |
 | Phase 46 P25 | 8 min | 3 tasks | 11 files |
 | Phase 46 P26 | 39 min | 3 tasks | 6 files |
+| Phase 47 P01 | 19min | 2 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -2725,6 +2726,7 @@ Recent decisions affecting current work:
 - [Phase 46]: 46-25: IN-08 recorded as an accepted exception in install/README.md (damaged-package failure messages may name npm's cache folder), no installer code change
 - [Phase 46]: 46-26: under npx, uninstall reads an unrecorded runnable's kit file from GRUGOPS_SRC (never printed), not a package-spec pseudo-path (IN-09)
 - [Phase 46]: 46-26: packed-install test timeout 1_560_000 ms, held by a guard deriving 10 x STEP_TIMEOUT_MS from packed-install-check.ts (IN-12)
+- [Phase 47]: 47-01: consult.lenses = {allow, pin}; pin at most 3, each in allow, never risk (CON-07, S-08); dynamic lenses never configured; scripts/consult-model.ts is the one home of the lens vocabulary
 
 ### Pending Todos
 
@@ -3137,9 +3139,9 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-02T21:46:52.590Z
-Stopped at: Phase 47 context gathered
-Resume file: .planning/phases/47-universal-consultant/47-CONTEXT.md
+Last session: 2026-12-03T10:09:16.887Z
+Stopped at: Completed 47-01-PLAN.md
+Resume file: None
 
 ## Operator Next Steps
 
