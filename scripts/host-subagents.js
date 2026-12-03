@@ -10,9 +10,9 @@
 // lens line. No role text is copied into any host's file.
 //
 // NO SPAWN GRANT (D-21, HOST-02). Only the Orchestrator spawns. No role file rendered here grants its host's spawn
-// tool: no Copilot `agent` tool or its aliases, no Antigravity `invoke_subagent`, an OpenCode permission rule that
-// denies `subagent`, and no Pi `subagent` tool or nesting key. The coordinator is never rendered here: on each host it
-// is the launch agent or the main session.
+// tool: a tool allowlist never names the host's spawn tool or a nesting key, the OpenCode render's first permission
+// rule denies `subagent`, and the Codex render writes no tool key at all (each render function below says how). The
+// coordinator is never rendered here: on each host it is the launch agent or the main session.
 //
 // PURE. No fs, no argv, no environment. Output paths come only from the registry (HOST_TOOLS[].subagents.adapterDir)
 // and an adapter name held to a fixed alphabet (ASVS V12). Values that other tools parse reach a file only through one
@@ -40,12 +40,33 @@ export const SUBAGENT_CAPABILITIES = ["read", "edit", "shell", "web", "plan", "a
  *                (docs.github.com/en/copilot/reference/custom-agents-configuration, retrieved 2026-12-03).
  *   pi:          `.pi/agents/<name>.md` (github.com/nicobailon/pi-subagents docs/agents.md, retrieved 2026-12-03).
  */
+//
+// TOOL NAMES (only documented ones; a wrong name can hang an Antigravity sub-agent, 47-RESEARCH.md Pitfall 9):
+//   antigravity: `read_file`, `edit_file`, `write_file`, `run_command`, the examples antigravity.google/docs/subagents
+//                gives (retrieved 2026-12-02). Its web and search tool names are not documented there, so `web` gives
+//                nothing (`UNKNOWN - verify`). Never `invoke_subagent`, its spawn tool.
+//   copilot:     `read`, `search`, `edit`, `execute`, `web` (docs.github.com/en/copilot/reference/
+//                custom-agents-configuration, retrieved 2026-12-03). Never `agent` or its aliases, which let a custom
+//                agent invoke another.
+//   pi:          `read`, `grep`, `find`, `ls`, `edit`, `write`, `bash` (github.com/nicobailon/pi-subagents
+//                docs/agents.md, retrieved 2026-12-03). Pi's web tools come from a separate package, so `web` gives
+//                nothing (`UNKNOWN - verify`). Never `subagent`, its spawn tool.
+// `plan` (Claude Code's TodoWrite) and `admit` (the Claude plugin's MCP admission tool) give nothing on any of them.
 export const SUBAGENT_SHAPES = {
-    codex: { file: "<name>.toml" },
-    antigravity: { file: "<name>/agent.md" },
-    opencode: { file: "<name>.md" },
-    copilot: { file: "<name>.agent.md" },
-    pi: { file: "<name>.md" },
+    codex: { file: "<name>.toml", tools: null },
+    antigravity: {
+        file: "<name>/agent.md",
+        tools: { read: ["read_file"], edit: ["edit_file", "write_file"], shell: ["run_command"], web: [], plan: [], admit: [] },
+    },
+    opencode: { file: "<name>.md", tools: null },
+    copilot: {
+        file: "<name>.agent.md",
+        tools: { read: ["read", "search"], edit: ["edit"], shell: ["execute"], web: ["web"], plan: [], admit: [] },
+    },
+    pi: {
+        file: "<name>.md",
+        tools: { read: ["read", "grep", "find", "ls"], edit: ["edit", "write"], shell: ["bash"], web: [], plan: [], admit: [] },
+    },
 };
 /**
  * Why `shapes` does not match the registry `hosts`, or null when its keys are exactly the ids of the rows whose id is
@@ -159,6 +180,29 @@ export function yamlString(s) {
     return `"${out}"`;
 }
 /**
+ * tomlString (T-47-11): `s` as a double-quoted TOML basic string on one line. It escapes the backslash, the double
+ * quote and every control character (U+0000 to U+001F and U+007F), with the TOML short escapes where one exists and
+ * `\uXXXX` otherwise, so it never emits a raw line break and a hostile value cannot end its string or add a key.
+ * Refuses a lone surrogate, which no TOML string can hold. Every TOML value this module writes goes through it. Pure.
+ */
+export function tomlString(s) {
+    if (/\p{Cs}/u.test(s))
+        throw new Error("host-subagents: a value holds a lone UTF-16 surrogate, which no TOML string can hold");
+    const short = { "\\": "\\\\", '"': '\\"', "\b": "\\b", "\t": "\\t", "\n": "\\n", "\f": "\\f", "\r": "\\r" };
+    let out = "";
+    for (const ch of s) {
+        const c = ch.codePointAt(0);
+        const esc = short[ch];
+        if (esc !== undefined)
+            out += esc;
+        else if (c < 0x20 || c === 0x7f)
+            out += `\\u${c.toString(16).toUpperCase().padStart(4, "0")}`;
+        else
+            out += ch;
+    }
+    return `"${out}"`;
+}
+/**
  * The two sequences OpenCode expands (34.1-RESEARCH.md Pitfall 8), refused in an escaped value as frontmatterProblem
  * refuses them in a plain one: escaping makes a value safe YAML, not safe OpenCode text.
  */
@@ -181,6 +225,20 @@ function renderFrontmatter(hostId, name, lines) {
             const why = frontmatterProblem({ frontmatter: [[l.key, l.value]], argumentsLine: false });
             if (why !== null)
                 refuse(line, why);
+            out.push(line);
+        }
+        else if (l.kind === "list") {
+            const line = `${l.key}: [${l.items.join(", ")}]`;
+            const keyWhy = frontmatterProblem({ frontmatter: [[l.key, "x"]], argumentsLine: false });
+            if (keyWhy !== null)
+                refuse(line, keyWhy);
+            for (const item of l.items) {
+                const why = frontmatterProblem({ frontmatter: [[l.key, item]], argumentsLine: false });
+                if (why !== null)
+                    refuse(line, why);
+                if (item.includes(",") || item.includes("[") || item.includes("]"))
+                    refuse(line, `the list item "${item}" holds a flow-list indicator`);
+            }
             out.push(line);
         }
         else if (l.kind === "text") {
@@ -254,8 +312,91 @@ function renderOpencode(input, model) {
     ];
     if (model !== null)
         fm.push({ kind: "text", key: "model", value: model });
-    const lines = ["---", ...renderFrontmatter("opencode", input.name, fm), "---", GENERATED_COMMENT, "", subagentBody(input)];
+    return markdown("opencode", input, fm);
+}
+/** The host tool names for `caps` on a host with a tool map, in SUBAGENT_CAPABILITIES order, each once. */
+function hostTools(map, caps) {
+    const out = [];
+    for (const cap of SUBAGENT_CAPABILITIES) {
+        if (!caps.includes(cap))
+            continue;
+        for (const t of map[cap])
+            if (!out.includes(t))
+                out.push(t);
+    }
+    return out;
+}
+/** A markdown render: the checked frontmatter between fences, the generated-file line, a blank line, the body. */
+function markdown(hostId, input, fm) {
+    const lines = ["---", ...renderFrontmatter(hostId, input.name, fm), "---", GENERATED_COMMENT, "", subagentBody(input)];
     return lines.join("\n") + "\n";
+}
+/**
+ * Codex CLI (learn.chatgpt.com/docs/agent-configuration/subagents, retrieved 2026-12-02): a TOML file with `name`,
+ * `description` and `developer_instructions` (the pointer body), and `model` only when the caller gives one. Every
+ * value goes through tomlString. No tool, sandbox, approval, effort or features key (D-23, D-33): Codex agent files
+ * cannot restrict tools or override the sandbox, and whether `features.multi_agent` can be set per agent is
+ * `UNKNOWN - verify`, so nothing is written for it.
+ */
+function renderCodex(input, model) {
+    const lines = [
+        "# GENERATED — do not hand-edit. Re-run: node scripts/generate-role-adapters.js",
+        `name = ${tomlString(input.name)}`,
+        `description = ${tomlString(input.description)}`,
+        `developer_instructions = ${tomlString(subagentBody(input))}`,
+    ];
+    if (model !== null)
+        lines.push(`model = ${tomlString(model)}`);
+    return lines.join("\n") + "\n";
+}
+/**
+ * Antigravity CLI (antigravity.google/docs/subagents, retrieved 2026-12-02): `name`, `description`, `tools` (an explicit
+ * allowlist that defaults to none), `mainAgent: false` so a user cannot pick the role as the primary agent,
+ * `subagent: true` so the Orchestrator can delegate to it, and `model` only when given.
+ */
+function renderAntigravity(input, model) {
+    const fm = [
+        { kind: "plain", key: "name", value: input.name },
+        { kind: "text", key: "description", value: input.description },
+        { kind: "list", key: "tools", items: hostTools(SUBAGENT_SHAPES.antigravity.tools, input.capabilities) },
+        { kind: "plain", key: "mainAgent", value: "false" },
+        { kind: "plain", key: "subagent", value: "true" },
+    ];
+    if (model !== null)
+        fm.push({ kind: "text", key: "model", value: model });
+    return markdown("antigravity", input, fm);
+}
+/**
+ * GitHub Copilot CLI (docs.github.com/en/copilot/reference/custom-agents-configuration, retrieved 2026-12-03): `name`,
+ * `description`, `tools`, `user-invocable: false` so a user does not pick the role directly, and `model` only when
+ * given. The switch that stops the main agent invoking a custom agent on its own is never written: the Orchestrator
+ * must be able to delegate.
+ */
+function renderCopilot(input, model) {
+    const fm = [
+        { kind: "plain", key: "name", value: input.name },
+        { kind: "text", key: "description", value: input.description },
+        { kind: "list", key: "tools", items: hostTools(SUBAGENT_SHAPES.copilot.tools, input.capabilities) },
+        { kind: "plain", key: "user-invocable", value: "false" },
+    ];
+    if (model !== null)
+        fm.push({ kind: "text", key: "model", value: model });
+    return markdown("copilot", input, fm);
+}
+/**
+ * Pi with the `pi-subagents` package (github.com/nicobailon/pi-subagents docs/agents.md, retrieved 2026-12-03): `name`,
+ * `description`, `tools` (a strict allowlist), and `model` only when given. Never a nesting or allowed-agents key, and
+ * never Pi's thinking-level key (D-33).
+ */
+function renderPi(input, model) {
+    const fm = [
+        { kind: "plain", key: "name", value: input.name },
+        { kind: "text", key: "description", value: input.description },
+        { kind: "list", key: "tools", items: hostTools(SUBAGENT_SHAPES.pi.tools, input.capabilities) },
+    ];
+    if (model !== null)
+        fm.push({ kind: "text", key: "model", value: model });
+    return markdown("pi", input, fm);
 }
 /**
  * The role sub-agent file for `input` on `hostId`, with `model` written only when it is non-null (the `models.hosts`
@@ -272,8 +413,16 @@ export function renderSubagent(hostId, input, model) {
     if (capWhy !== null)
         throw new Error(`host-subagents: ${hostId} sub-agent ${input.name}: ${capWhy}`);
     switch (hostId) {
+        case "codex":
+            return renderCodex(input, model);
+        case "antigravity":
+            return renderAntigravity(input, model);
         case "opencode":
             return renderOpencode(input, model);
+        case "copilot":
+            return renderCopilot(input, model);
+        case "pi":
+            return renderPi(input, model);
         default:
             throw new Error(`host-subagents: host shape not implemented for "${hostId}"`);
     }

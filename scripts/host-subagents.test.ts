@@ -7,7 +7,10 @@
 // Vitest `globals: false` (the repo default) → the test functions are imported explicitly.
 
 import { describe, it, expect } from "vitest";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { HOST_TOOLS, KIT_ROUTE } from "../install/host-tools.js";
+import { CONSULT_DYNAMIC_SLOT } from "./consult-model.js";
 import {
   GENERATED_COMMENT,
   SUBAGENT_SHAPES,
@@ -15,8 +18,12 @@ import {
   subagentBody,
   subagentFileRel,
   subagentShapeProblem,
+  tomlString,
+  yamlString,
   type SubagentInput,
 } from "./host-subagents.js";
+
+const ROOT = join(import.meta.dirname, "..");
 
 /** A planted read-only role: it can read and run shell, never edit or reach the web. */
 const READ_ONLY: SubagentInput = {
@@ -114,6 +121,293 @@ describe("host-subagents: paths and shapes (47-05 task 1)", () => {
     const { pi: _pi, ...missingPi } = SUBAGENT_SHAPES;
     expect(_pi).toBeDefined();
     expect(subagentShapeProblem(missingPi, HOST_TOOLS)).toMatch(/\bpi\b.*missing/);
-    expect(subagentShapeProblem({ ...SUBAGENT_SHAPES, claude: { file: "<name>.md" } }, HOST_TOOLS)).toMatch(/claude.*extra/);
+    expect(subagentShapeProblem({ ...SUBAGENT_SHAPES, claude: { file: "<name>.md", tools: null } }, HOST_TOOLS)).toMatch(/claude.*extra/);
+  });
+});
+
+// ── THE FIVE HOST SHAPES (Task 2) ─────────────────────────────────────────────────────────────────────────────────────
+
+const HOSTS = ["codex", "antigravity", "opencode", "copilot", "pi"] as const;
+
+/** A planted role with capabilities `read edit shell`, the set 16 of the 19 live roles declare. */
+const ROLE: SubagentInput = {
+  name: "grugops-probe",
+  description: "Probe a planted role. Use when: a test needs one.",
+  roleFile: "probe.md",
+  lens: null,
+  capabilities: ["read", "edit", "shell"],
+};
+
+/** A planted lens adapter with capabilities `read shell web`, the consultant's set (D-14). */
+const LENS: SubagentInput = {
+  name: "grugops-probe-risk",
+  description: "Probe a planted role. Use when: a test needs one. Lens: risk.",
+  roleFile: "probe.md",
+  lens: "risk",
+  capabilities: ["read", "shell", "web"],
+};
+
+const LENS_BODY = POINTER + "\n\nAnswer as the risk lens: read `## Lenses` in `agent-factory/workflows/19-consult.md`.";
+
+/**
+ * A minimal TOML reader for this module's output only: comment lines, and `key = "basic string"` lines. It decodes the
+ * TOML basic-string escapes and fails on anything else, so a value that escaped its string shows up as a bad line or
+ * an extra key.
+ */
+function readToml(text: string): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const line of text.split("\n")) {
+    if (line === "" || line.startsWith("#")) continue;
+    const m = /^([A-Za-z0-9_-]+) = "((?:[^"\\\u0000-\u001f\u007f]|\\.)*)"$/u.exec(line);
+    if (m === null) throw new Error(`not a key = "string" line: ${JSON.stringify(line)}`);
+    if (out.has(m[1]!)) throw new Error(`duplicate key ${m[1]}`);
+    out.set(m[1]!, readBasic(m[2]!));
+  }
+  return out;
+}
+
+function readBasic(body: string): string {
+  const short: Record<string, string> = { b: "\b", t: "\t", n: "\n", f: "\f", r: "\r", '"': '"', "\\": "\\" };
+  let out = "";
+  for (let i = 0; i < body.length; i++) {
+    const ch = body[i]!;
+    if (ch !== "\\") {
+      out += ch;
+      continue;
+    }
+    const e = body[++i]!;
+    if (e in short) out += short[e];
+    else if (e === "u") {
+      out += String.fromCodePoint(parseInt(body.slice(i + 1, i + 5), 16));
+      i += 4;
+    } else throw new Error(`unknown escape \\${e}`);
+  }
+  return out;
+}
+
+/** The items of a markdown render's `tools: [..]` line, or null when it has none. */
+function toolItems(text: string): string[] | null {
+  const line = splitRender(text).fm.find((l) => l.startsWith("tools: "));
+  if (line === undefined) return null;
+  const inner = /^tools: \[(.*)\]$/.exec(line);
+  expect(inner, `a flow list: ${line}`).not.toBeNull();
+  return inner![1] === "" ? [] : inner![1]!.split(", ");
+}
+
+describe("host shapes (47-05)", () => {
+  it("codex: the golden render for a role and for a lens adapter", () => {
+    expect(renderSubagent("codex", ROLE, null)).toBe(
+      [
+        "# GENERATED — do not hand-edit. Re-run: node scripts/generate-role-adapters.js",
+        'name = "grugops-probe"',
+        'description = "Probe a planted role. Use when: a test needs one."',
+        `developer_instructions = ${tomlString(POINTER)}`,
+        "",
+      ].join("\n"),
+    );
+    const lens = readToml(renderSubagent("codex", LENS, null));
+    expect([...lens.keys()]).toEqual(["name", "description", "developer_instructions"]);
+    expect(lens.get("developer_instructions")).toBe(LENS_BODY);
+  });
+
+  it("codex: no tool, sandbox, approval, effort or features key; model only when given", () => {
+    for (const input of [ROLE, LENS]) {
+      const keys = [...readToml(renderSubagent("codex", input, null)).keys()];
+      expect(keys).toEqual(["name", "description", "developer_instructions"]);
+      const withModel = readToml(renderSubagent("codex", input, "gpt-x"));
+      expect([...withModel.keys()]).toEqual(["name", "description", "developer_instructions", "model"]);
+      expect(withModel.get("model")).toBe("gpt-x");
+    }
+  });
+
+  it("antigravity: the golden render for a role and for a lens adapter", () => {
+    expect(renderSubagent("antigravity", ROLE, null)).toBe(
+      [
+        "---",
+        "name: grugops-probe",
+        'description: "Probe a planted role. Use when: a test needs one."',
+        "tools: [read_file, edit_file, write_file, run_command]",
+        "mainAgent: false",
+        "subagent: true",
+        "---",
+        GENERATED_COMMENT,
+        "",
+        POINTER,
+        "",
+      ].join("\n"),
+    );
+    const lens = renderSubagent("antigravity", LENS, null);
+    expect(toolItems(lens)).toEqual(["read_file", "run_command"]);
+    expect(splitRender(lens).rest).toBe(`${GENERATED_COMMENT}\n\n${LENS_BODY}\n`);
+  });
+
+  it("opencode: the golden render for a role and for a lens adapter", () => {
+    expect(renderSubagent("opencode", ROLE, null)).toBe(
+      [
+        "---",
+        'description: "Probe a planted role. Use when: a test needs one."',
+        "mode: subagent",
+        "permissions:",
+        "  - action: subagent",
+        '    resource: "*"',
+        "    effect: deny",
+        "  - action: webfetch",
+        '    resource: "*"',
+        "    effect: deny",
+        "  - action: websearch",
+        '    resource: "*"',
+        "    effect: deny",
+        "---",
+        GENERATED_COMMENT,
+        "",
+        POINTER,
+        "",
+      ].join("\n"),
+    );
+    const lens = splitRender(renderSubagent("opencode", LENS, null));
+    expect(lens.fm.filter((l) => l.startsWith("  - action: "))).toEqual(["  - action: subagent", "  - action: edit"]);
+    expect(lens.rest).toBe(`${GENERATED_COMMENT}\n\n${LENS_BODY}\n`);
+  });
+
+  it("copilot: the golden render for a role and for a lens adapter", () => {
+    expect(renderSubagent("copilot", ROLE, null)).toBe(
+      [
+        "---",
+        "name: grugops-probe",
+        'description: "Probe a planted role. Use when: a test needs one."',
+        "tools: [read, search, edit, execute]",
+        "user-invocable: false",
+        "---",
+        GENERATED_COMMENT,
+        "",
+        POINTER,
+        "",
+      ].join("\n"),
+    );
+    const lens = renderSubagent("copilot", LENS, null);
+    expect(toolItems(lens)).toEqual(["read", "search", "execute", "web"]);
+    expect(splitRender(lens).rest).toBe(`${GENERATED_COMMENT}\n\n${LENS_BODY}\n`);
+  });
+
+  it("pi: the golden render for a role and for a lens adapter", () => {
+    expect(renderSubagent("pi", ROLE, null)).toBe(
+      [
+        "---",
+        "name: grugops-probe",
+        'description: "Probe a planted role. Use when: a test needs one."',
+        "tools: [read, grep, find, ls, edit, write, bash]",
+        "---",
+        GENERATED_COMMENT,
+        "",
+        POINTER,
+        "",
+      ].join("\n"),
+    );
+    const lens = renderSubagent("pi", LENS, null);
+    expect(toolItems(lens)).toEqual(["read", "grep", "find", "ls", "bash"]);
+    expect(splitRender(lens).rest).toBe(`${GENERATED_COMMENT}\n\n${LENS_BODY}\n`);
+  });
+
+  it("no host's render grants a spawn: no spawn tool in any tool list, no nesting key, and OpenCode denies subagent", () => {
+    const spawnTools = ["agent", "custom-agent", "Task", "subagent", "invoke_subagent", "spawn_agent", "Agent"];
+    for (const h of HOSTS) {
+      for (const input of [ROLE, LENS]) {
+        for (const model of [null, "m-1"]) {
+          const text = renderSubagent(h, input, model);
+          for (const word of ["invoke_subagent", "allowNestedSubagents", "allowedAgents", "maxSubagentDepth", "custom-agent", "spawn_agent", "multi_agent"]) {
+            expect(text.includes(word), `${h} ${input.name}: ${word}`).toBe(false);
+          }
+          if (h === "codex") continue;
+          const items = toolItems(text);
+          if (h === "opencode") {
+            expect(items, "opencode carries permissions, not a tool list").toBeNull();
+            const fm = splitRender(text).fm;
+            expect(fm.slice(fm.indexOf("permissions:") + 1, fm.indexOf("permissions:") + 4)).toEqual(["  - action: subagent", '    resource: "*"', "    effect: deny"]);
+            expect(fm.filter((l) => l.trim() === "effect: allow"), "no allow rule at all").toEqual([]);
+            continue;
+          }
+          expect(items, `${h} has a tool list`).not.toBeNull();
+          for (const t of items!) expect(spawnTools, `${h} ${input.name}: tool ${t}`).not.toContain(t);
+        }
+      }
+    }
+  });
+
+  it("every host tool map is documented names only and holds no spawn tool", () => {
+    const documented: Record<string, readonly string[]> = {
+      antigravity: ["read_file", "edit_file", "write_file", "run_command"],
+      copilot: ["read", "search", "edit", "execute", "web"],
+      pi: ["read", "grep", "find", "ls", "edit", "write", "bash"],
+    };
+    for (const [h, shape] of Object.entries(SUBAGENT_SHAPES)) {
+      if (shape.tools === null) {
+        expect(["codex", "opencode"], `${h} has no tool map`).toContain(h);
+        continue;
+      }
+      const all = Object.values(shape.tools).flat();
+      expect([...new Set(all)].sort(), h).toEqual([...documented[h]!].sort());
+    }
+  });
+
+  it("tomlString round-trips quote, backslash, line break, U+0000 and U+007F, and never emits a raw line break", () => {
+    for (const v of ['say "hi"', "a\\b", "one\ntwo\r\n", "nul\u0000", "del\u007f", "tab\tff\fbs\b", "\u0001\u001f", 'x"\ndeveloper_instructions = "pwn', "— plain unicode é"]) {
+      const t = tomlString(v);
+      expect(/[\u0000-\u001f\u007f]/.test(t), `raw control in ${JSON.stringify(t)}`).toBe(false);
+      expect(readToml(`k = ${t}`).get("k")).toBe(v);
+    }
+    expect(() => tomlString("lone \ud800")).toThrow(/surrogate/);
+  });
+
+  it("a Codex render given an injection model value still holds exactly four keys", () => {
+    const hostile = 'x"\ndeveloper_instructions = "pwn';
+    const text = renderSubagent("codex", ROLE, hostile);
+    const keys = readToml(text);
+    expect([...keys.keys()]).toEqual(["name", "description", "developer_instructions", "model"]);
+    expect(keys.get("model")).toBe(hostile);
+    expect(keys.get("developer_instructions")).toBe(POINTER);
+    expect(text.split("\n").filter((l) => l !== "")).toHaveLength(5);
+  });
+
+  it("a hostile description or model stays one YAML line and adds no key", () => {
+    const hostile = 'a"\nname: evil\\';
+    for (const h of HOSTS) {
+      if (h === "codex") continue;
+      const fm = splitRender(renderSubagent(h, { ...ROLE, description: hostile }, hostile)).fm;
+      expect(fm.filter((l) => l.startsWith("name:")).length, h).toBe(h === "opencode" ? 0 : 1);
+      expect(fm.filter((l) => l.startsWith("description:")), h).toEqual([`description: ${yamlString(hostile)}`]);
+      expect(fm.filter((l) => l.startsWith("model:")), h).toEqual([`model: ${yamlString(hostile)}`]);
+    }
+    expect(yamlString('q"b\\n\n\u0000\u2028')).toBe('"q\\"b\\\\n\\n\\u0000\\u2028"');
+  });
+
+  it("antigravity gives a web-only role no tools", () => {
+    expect(toolItems(renderSubagent("antigravity", { ...ROLE, capabilities: ["web"] }, null))).toEqual([]);
+    expect(toolItems(renderSubagent("pi", { ...ROLE, capabilities: ["web", "admit", "plan"] }, null))).toEqual([]);
+  });
+
+  it("no render for any host contains effort, thinking or reasoning", () => {
+    for (const h of HOSTS) {
+      for (const input of [ROLE, LENS]) {
+        for (const model of [null, "m-1"]) {
+          const text = renderSubagent(h, input, model).toLowerCase();
+          for (const word of ["effort", "thinking", "reasoning"]) expect(text.includes(word), `${h} ${input.name} ${word}`).toBe(false);
+        }
+      }
+    }
+  });
+
+  it("every host renders and refuses the coordinator by name", () => {
+    for (const h of HOSTS) {
+      expect(typeof renderSubagent(h, ROLE, null)).toBe("string");
+      expect(() => renderSubagent(h, { ...ROLE, name: "grugops-orchestrator" }, null), h).toThrow(/coordinator/);
+    }
+  });
+
+  it("the lens line is the Claude adapter's own, and `dynamic` is the consult dynamic slot", () => {
+    const gen = readFileSync(join(ROOT, "scripts", "generate-role-adapters.ts"), "utf8");
+    const dyn = subagentBody({ ...LENS, lens: CONSULT_DYNAMIC_SLOT }).split("\n\n")[1]!;
+    expect(gen.includes(JSON.stringify(dyn)), "the dynamic lens line is word for word the generator's").toBe(true);
+    expect(gen.includes("Answer as the ${a.lens} lens: read \\`## Lenses\\` in \\`agent-factory/workflows/19-consult.md\\`."), "the fixed lens line template").toBe(true);
+    expect(subagentBody(LENS)).toBe(LENS_BODY);
   });
 });
