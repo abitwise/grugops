@@ -705,7 +705,7 @@ describe("install guide covers Pi (plan 34-08)", () => {
     const sequential = HOST_TOOLS.filter((t) => t.dispatch === "sequential");
     expect(sequential.length).toBe(HOST_TOOL_COUNT - 1);
     const lead = flat(section(GUIDE, "Other tools (documentation only)").split(/\n\n/).find((p) => p.trim() !== "")!);
-    const degraded = flat(section(GUIDE, "Degraded — no `Agent` tool at all"));
+    const degraded = flat(section(GUIDE, "Degraded — no sub-agent spawn tool"));
     for (const t of sequential) {
       expect(lead, `the § 5 lead sentence does not name ${t.name}`).toContain(t.name);
       expect(degraded, `the § 6 Degraded paragraph does not name ${t.name}`).toContain(t.name);

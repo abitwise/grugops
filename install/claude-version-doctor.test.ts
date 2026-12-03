@@ -86,7 +86,7 @@ const versionLines = (out: string): string[] =>
 const below = (v: string): RegExp =>
   new RegExp(
     `^ {2}advisory\\s+Claude Code ${v.replace(/\./g, "\\.")} is below v2\\.1\\.293, the version the junior engineer level needs; ` +
-      `see install/README\\.md "The engineer level adapters \\(Claude Code only\\)"$`,
+      `see install/README\\.md "The engineer level adapters"$`,
   );
 const notChecked = (reason: string): string => `the Claude Code version was not checked: ${reason}`;
 const meets = (v: string): RegExp =>

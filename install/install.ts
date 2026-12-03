@@ -3245,7 +3245,7 @@ function doctorClaudeVersion(home: string): void {
     docReport(
       "advisory",
       `Claude Code ${version} is below v${CLAUDE_CODE_LEVEL_FLOOR}, the version the junior engineer level needs; ` +
-        `see install/README.md "The engineer level adapters (Claude Code only)"`,
+        `see install/README.md "The engineer level adapters"`,
     );
     return;
   }

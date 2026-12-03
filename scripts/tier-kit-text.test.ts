@@ -868,8 +868,13 @@ describe("the level dial documentation (TIER-03; D-2, D-5, D-15, D-16, D-17, D-2
     expect(TIERS).toContain("THE D-2 AMENDMENT RECORD");
   });
 
-  it("D-5 / D-17: the level is guidance on every other host, with no model advice", () => {
-    expect(CONFIG).toContain("**The level is guidance on the other hosts.**");
+  // Plan 47-12 (2026-12-03): every host's role sub-agent set carries the level adapters; off Claude Code the model
+  // comes only from `models.hosts`, so the D-5 "Claude Code only" scope is retired and D-17's no-advice rule stays.
+  it("D-5 / D-17 (as amended by 47-12): the level adapters exist on every host's set, their model off Claude Code comes only from models.hosts, with no model advice", () => {
+    expect(CONFIG).toContain("**The level adapters on the other hosts.**");
+    expect(CONFIG).toContain("The level adapters exist in every host's role sub-agent set");
+    expect(CONFIG).toContain("Off Claude Code a level adapter's model comes only from `models.hosts`");
+    expect(CONFIG).not.toContain("The level adapters exist on Claude Code only.");
     expect(CONFIG).toContain("grugops gives no model advice for those hosts.");
   });
 
@@ -1325,8 +1330,12 @@ describe("install/README.md documents the engineer level adapters and the stale-
     expect(README).toContain("| `grugops-software-engineer-senior` | `opus` | `medium` |");
   });
 
-  it("D-5 / D-17: the level adapters are Claude Code only, and the level is scope guidance with no model advice elsewhere", () => {
-    expect(README).toContain("### The engineer level adapters (Claude Code only)");
+  // Plan 47-12 (2026-12-03): the heading drops "(Claude Code only)"; each host's set carries the level adapters.
+  it("D-5 / D-17 (as amended by 47-12): every host's set carries the level adapters, the model off Claude Code comes from models.hosts, and the level is scope guidance with no model advice elsewhere", () => {
+    expect(README).toContain("### The engineer level adapters\n");
+    expect(README).not.toContain("### The engineer level adapters (Claude Code only)");
+    expect(README).toContain("Each host's role sub-agent set carries the three level adapters too");
+    expect(README.replace(/\s+/g, " ")).toContain("Off Claude Code a level adapter carries a model only where `models.hosts` maps that level's alias for the host");
     expect(README).toContain("the level in the ticket is scope guidance");
     expect(README).toContain("grugops gives no model advice for those hosts");
   });

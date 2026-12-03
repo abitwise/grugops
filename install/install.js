@@ -2836,7 +2836,7 @@ function doctorClaudeVersion(home) {
     const version = `${String(found[1])}.${String(found[2])}.${String(found[3])}`;
     if (cmp < 0) {
         docReport("advisory", `Claude Code ${version} is below v${CLAUDE_CODE_LEVEL_FLOOR}, the version the junior engineer level needs; ` +
-            `see install/README.md "The engineer level adapters (Claude Code only)"`);
+            `see install/README.md "The engineer level adapters"`);
         return;
     }
     docReport("ok", `Claude Code ${version} meets the v${CLAUDE_CODE_LEVEL_FLOOR} floor for the junior engineer level`);

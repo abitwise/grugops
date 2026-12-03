@@ -381,9 +381,9 @@ step, a Makefile), read the exit code. Both `install.js` and `uninstall.js` use 
 | Code | Meaning |
 |------|---------|
 | `0` | **complete** — every class installed (or removed); the run printed `== install complete ==` (or `== uninstall complete ==`). The **non-install modes** exit `0` too, and each prints its **own** closing line rather than the install banner — `--check` on a clean doctor prints `ALL CHECKS PASSED`, `--update` prints `== update complete ==` only when the kit was copied, `--prune-old-kit` prints `== prune complete ==`, and a `--migrate` on an already-migrated repo says what it changed (the legacy handoffs backup it made, named, and whether it was recorded in `.grugops/install.json`; [docs/pre-v3-state-layout.md](../docs/pre-v3-state-layout.md) describes that backup) or that nothing was changed. All four are **`install.js` only**. `uninstall.js` also exits `0` when it left a recorded file you edited: it then prints `== uninstall complete — N recorded item(s) left in place; .grugops/install.json kept to record them ==` (see Undo). An uninstall that removes some agents (`--codex`, …) adds which agents it removed and which stay installed to its closing line (see "Removing one agent" under Undo). So do not test for the install banner to decide a run succeeded; test the exit code. |
-| `1` | **refused or aborted** — the run changed nothing. The self-checkout guard (the target looks like the grugops source checkout) is the usual cause, and **both binaries implement it**: each writes a refusal to stderr naming `--allow-self`, and neither writes nor removes anything. `install.js` also refuses a kit home that overlaps the target (see the kit-home paragraph below), refuses when no agent was named, none is recorded and none was detected (see "Which agents an unattended install is for"), and refuses when the agent list at a terminal is cancelled with Ctrl-C or confirmed with no agent checked (see "The agent list at a terminal"); each of these selection refusals names every agent flag. When `.grugops/install.json` is a file install cannot use, these selection refusals exit `3` instead, with the `verify` line about the file (row `3`). `install.js` also refuses a plain install on a repository whose planning state is still in the pre-v3 layout, and names the `--migrate` command; [docs/pre-v3-state-layout.md](../docs/pre-v3-state-layout.md) describes that refusal. `--check` also reports `1` on a doctor FAIL — that half is **`install.js` only**, because `uninstall.js` has no doctor mode. These refusals exit `1` too, each before anything is written: Node.js older than 22, in the npx launcher, `install.js` and `uninstall.js` (`grugops needs Node.js 22 or later; this is Node.js <version>. Install Node.js 22 or later and run the command again. Nothing was written.`); the home directory as the target, in install, `--migrate`, `--check`, `--prune-old-kit` and `uninstall.js` (`refusing: the target is your home directory (<home>). grugops installs into a repository, not the home folder; pass --target <repo>.`, or `refusing: the git top level found from <folder> is your home directory (<home>). …` when the walk up from the current folder found it, and from `uninstall.js` `refusing: the target is your home directory (<home>); uninstall acts on a repository, not the home folder. Pass --target <repo>.`); a target that is not an existing folder, in install, `--migrate` and `uninstall.js` (`refusing: <target> is not an existing folder (it came from the TARGET environment variable). grugops does not create the target folder; create it, or pass --target <repo>.`, without the part in brackets when the target came from `--target`, and from `uninstall.js` `refusing: <target> is not an existing folder, so there is nothing to uninstall there. Pass --target <repo>.`, with the same part in brackets after the folder when the target came from `TARGET=`); a target that is not inside a git repository, in install and `--migrate` (``refusing: <target> is not inside a git repository. Run `git init` there first, then run the install again.``); and a package version the npx launcher cannot read (`grugops: cannot read the package version from <file> (<reason>); the package is incomplete. Nothing was written.`). |
+| `1` | **refused or aborted** — the run changed nothing. The self-checkout guard (the target looks like the grugops source checkout) is the usual cause, and **both binaries implement it**: each writes a refusal to stderr naming `--allow-self`, and neither writes nor removes anything. `install.js` also refuses a kit home that overlaps the target (see the kit-home paragraph below), refuses when no agent was named, none is recorded and none was detected (see "Which agents an unattended install is for"), and refuses when the agent list at a terminal is cancelled with Ctrl-C or confirmed with no agent checked (see "The agent list at a terminal"); each of these selection refusals names every agent flag. When `.grugops/install.json` is a file install cannot use, these selection refusals exit `3` instead, with the `verify` line about the file (row `3`). `install.js` also refuses a plain install on a repository whose planning state is still in the pre-v3 layout, and names the `--migrate` command; [docs/pre-v3-state-layout.md](../docs/pre-v3-state-layout.md) describes that refusal. `--check` also reports `1` on a doctor FAIL — that half is **`install.js` only**, because `uninstall.js` has no doctor mode. These refusals exit `1` too, each before anything is written: Node.js older than 22, in the npx launcher, `install.js` and `uninstall.js` (`grugops needs Node.js 22 or later; this is Node.js <version>. Install Node.js 22 or later and run the command again. Nothing was written.`); the home directory as the target, in install, `--migrate`, `--check`, `--prune-old-kit` and `uninstall.js` (`refusing: the target is your home directory (<home>). grugops installs into a repository, not the home folder; pass --target <repo>.`, or `refusing: the git top level found from <folder> is your home directory (<home>). …` when the walk up from the current folder found it, and from `uninstall.js` `refusing: the target is your home directory (<home>); uninstall acts on a repository, not the home folder. Pass --target <repo>.`); a target that is not an existing folder, in install, `--migrate` and `uninstall.js` (`refusing: <target> is not an existing folder (it came from the TARGET environment variable). grugops does not create the target folder; create it, or pass --target <repo>.`, without the part in brackets when the target came from `--target`, and from `uninstall.js` `refusing: <target> is not an existing folder, so there is nothing to uninstall there. Pass --target <repo>.`, with the same part in brackets after the folder when the target came from `TARGET=`); a target that is not inside a git repository, in install and `--migrate` (``refusing: <target> is not inside a git repository. Run `git init` there first, then run the install again.``); a package version the npx launcher cannot read (`grugops: cannot read the package version from <file> (<reason>); the package is incomplete. Nothing was written.`); and a run that names Pi (`--pi`, or Pi checked at the agent list) when the `pi-subagents` package is not declared (`install.js: the Pi sub-agents need the pi-subagents package, and it is not declared in the files install read, so nothing was installed.`, followed by the remedy `pi install npm:pi-subagents`; see "Using grugops on Pi"). |
 | `2` | **bad usage** — an unknown argument, `--target` with no value, or (`install.js` only) an agent flag (`--claude`, `--codex`, …) combined with `--check`, `--update` or `--prune-old-kit`. Nothing was read or written. Under npx, `install.js` also exits `2` on `--symlink` or `INSTALL_MODE=symlink` (symlink mode needs a checkout; see "One command with npx"), and both binaries exit `2` when `GRUGOPS_NPX_VERSION` holds a value the running package does not match. The npx launcher sets that variable, so unset it to run from a checkout. |
-| `3` | **incomplete** — the run went ahead but could not finish a whole class, and printed `== install INCOMPLETE — N item(s) need verification ==` (`uninstall.js` prints the same line with `uninstall` in place of `install`, `--update` with `update`, `--migrate` with `migrate`, and `--prune-old-kit` with `prune`). Every `verify` line in the output names what was left undone and the remedy for it. `install.js` also exits `3`, and stops before it writes anything in the repository or the kit home, when `.grugops/install.json` is a file it cannot use, whether or not an agent was named or could be chosen: a file install never wrote, one it cannot read, or one whose install ledger is malformed (see the paragraph under Undo that opens "The marker is install's record for one directory"). `uninstall.js` also exits `3` when its target is the git top level of the current folder (no `--target`, no `TARGET=`), that top level holds no install marker, and a folder between the current folder and the top level holds one: a `verify` line names that folder and the uninstall command for it, and the install there is left untouched. |
+| `3` | **incomplete** — the run went ahead but could not finish a whole class, and printed `== install INCOMPLETE — N item(s) need verification ==` (`uninstall.js` prints the same line with `uninstall` in place of `install`, `--update` with `update`, `--migrate` with `migrate`, and `--prune-old-kit` with `prune`). Every `verify` line in the output names what was left undone and the remedy for it. `install.js` also exits `3`, and stops before it writes anything in the repository or the kit home, when `.grugops/install.json` is a file it cannot use, whether or not an agent was named or could be chosen: a file install never wrote, one it cannot read, or one whose install ledger is malformed (see the paragraph under Undo that opens "The marker is install's record for one directory"). `uninstall.js` also exits `3` when its target is the git top level of the current folder (no `--target`, no `TARGET=`), that top level holds no install marker, and a folder between the current folder and the top level holds one: a `verify` line names that folder and the uninstall command for it, and the install there is left untouched. `install.js` also exits `3` when Pi was detected or recorded but not named and the `pi-subagents` package is not declared: it writes everything else, writes no file of Pi's role sub-agent set, and prints the remedy `pi install npm:pi-subagents` on a `verify` line (see "Using grugops on Pi"). |
 
 Code `3` is the important one: grug not lie about finish. A run that could not read a source
 directory, that refused an adapter (a `models` block the resolver refuses is one way), or that could
@@ -667,6 +667,21 @@ are written only when that agent is chosen.
   re-install carries that record unchanged, and the uninstaller reverses the recorded change from the
   ledger, only while the file still holds what install recorded (see the paragraph on the Gemini
   settings file below)
+- `.gitignore` — one block that keeps the local context threads out of your commits, shared by
+  every agent. Install appends these three lines, creating the file when there is none:
+
+  ```text
+  # grugops: begin — local context threads stay out of git
+  **/.grugops/context/*/threads/
+  # grugops: end
+  ```
+
+  When a line of your own outside the block already holds the rule, install adds nothing and says
+  so. No other byte of the file is rewritten, install's own unedited block is refreshed, and a block
+  you edited is left. The block is recorded in the install ledger in `.grugops/install.json`, and
+  `DRY_RUN=1` lists it as `would-add`. Uninstall removes exactly those bytes, and the file too when
+  install created it and it still holds only the block. A per-agent uninstall keeps the block while
+  another agent stays installed. `install.js --check` warns when the rule is missing
 
 **Claude Code** (`--claude`), only when Claude Code is chosen. An install that does not choose it
 writes no path under `.claude/` and no `CLAUDE.md`:
@@ -720,6 +735,17 @@ writes no path under `.claude/` and no `CLAUDE.md`:
   untouched and not recorded, so the uninstaller leaves it too. Install records it in the install
   ledger in `.grugops/install.json`, with only the directories this install created, and
   `DRY_RUN=1` lists it as `would-add`. Nothing makes it the session default
+- `.codex/agents/` — Codex CLI's role sub-agent set, one `grugops-<role>.toml` per role adapter
+  (see "Using grugops on Codex CLI"), written only when Codex CLI is chosen
+- `.agents/agents/grugops-<role>/agent.md` — Antigravity CLI's role sub-agent set, one folder per
+  role adapter (see "Using grugops on Antigravity CLI"), written only when Antigravity CLI is chosen
+
+Each file of a host's role sub-agent set is written from the kit's generated set, with your
+`models.hosts` map applied. Install records each file it creates in the install ledger in
+`.grugops/install.json`, refreshes its own unedited copy, leaves a file you wrote or edited untouched
+and unrecorded, and removes a file it recorded that this kit no longer ships only while it still
+holds what install wrote. `DRY_RUN=1` lists each one as `would-add`. The same rules hold for the
+OpenCode, Copilot and Pi sets below.
 
 **OpenCode** (`--opencode`), only when OpenCode is chosen:
 
@@ -757,6 +783,8 @@ writes no path under `.claude/` and no `CLAUDE.md`:
   `opencode.jsonc` exists (install does not create a second config file). OpenCode still reaches the
   kit then; it asks before each tool call on the kit path. How this project rule combines with an `external_directory`
   rule in your global OpenCode config is `UNKNOWN - verify`
+- `.opencode/agents/grugops-<role>.md` — OpenCode's role sub-agent set, one file per role adapter
+  (see "Using grugops on OpenCode")
 
 **GitHub Copilot CLI** (`--copilot`), only when Copilot is chosen:
 
@@ -771,6 +799,8 @@ writes no path under `.claude/` and no `CLAUDE.md`:
   untouched and not recorded, so the uninstaller leaves it too. Install records it in the install
   ledger in `.grugops/install.json`, with only the directories this install created, and
   `DRY_RUN=1` lists it as `would-add`. Nothing makes it the session default
+- `.github/agents/grugops-<role>.agent.md` — Copilot CLI's role sub-agent set, one file per role
+  adapter (see "Using grugops on GitHub Copilot CLI")
 
 **Pi** (`--pi`), only when Pi is chosen:
 
@@ -795,6 +825,8 @@ writes no path under `.claude/` and no `CLAUDE.md`:
   ledger in `.grugops/install.json`, with only the directories this install created, and
   `DRY_RUN=1` lists it as `would-add`. Nothing makes it the session default: Pi reads it only when
   the flag names it, and install never writes `.pi/SYSTEM.md` or `.pi/APPEND_SYSTEM.md`
+- `.pi/agents/grugops-<role>.md` — Pi's role sub-agent set, one file per role adapter, written only
+  when the `pi-subagents` package is declared (see "Using grugops on Pi")
 
 Whether Codex CLI, Antigravity CLI, OpenCode, GitHub Copilot CLI or Pi loads its entry in a live
 session is `UNKNOWN - verify` until a live run shows it. A launch form a human ran on the live host
@@ -1048,6 +1080,26 @@ The skill is a pointer, with no role text: it sends Codex to `AGENTS.md` and the
 `.grugops/install.json` (see "How a host finds the kit after a scripted install" above). Codex CLI also
 reads `AGENTS.md` itself, and the kit's `AGENTS.md` carries the same route.
 
+**Role sub-agents.** The same install writes Codex CLI's role sub-agent set: one
+`.codex/agents/grugops-<role>.toml` file per role adapter, the three engineer level adapters included,
+each recorded in the install ledger in `.grugops/install.json`. Codex CLI reads project agent files
+from `.codex/agents/`, and the Orchestrator spawns them with Codex's `spawn_agent` tool, which Codex
+enables by default through `features.multi_agent` (learn.chatgpt.com/docs/agent-configuration/subagents
+and learn.chatgpt.com/docs/config-file/config-reference, retrieved 2026-12-02). Where sub-agents are
+switched off, the session has no spawn tool, and the Orchestrator switches roles in one window per
+`agent-factory/roles/_role-switch-protocol.md`. grugops's design notes name that switch
+`agents.enabled`, while the config reference read on 2026-12-02 names `features.multi_agent`, so
+which key turns sub-agents off on your Codex version is `UNKNOWN - verify`. Whether a live Codex
+session spawns the role agents is `UNKNOWN - verify: no live run`.
+
+**Codex agent files cannot restrict tools.** A Codex agent file has no tool field, and it cannot
+override the session's sandbox or approval policy, so a role agent inherits both
+(learn.chatgpt.com/docs/agent-configuration/subagents, retrieved 2026-12-02). Each role's tool limits
+are prose only on Codex CLI: the role text states them, and nothing on Codex enforces them. A Codex
+role agent can therefore run any tool the session can, and the rule that only the Orchestrator
+spawns is prose there too. The git host's branch protection and deployment reviewers stay the hard
+floor for merge and deploy (§5).
+
 - **What is not known.** Whether Codex CLI asks for project trust before it loads a repository skill
   is `UNKNOWN - verify`: its skills documentation says nothing about it. Whether Codex follows the
   route to the Orchestrator on a live run is `UNKNOWN - verify` until the live run queued as a human
@@ -1085,10 +1137,20 @@ that way then follows the kit route to the role files is `UNKNOWN - verify`.
 `subagent: false` keeps it from being called through the `invoke_subagent` tool. agy 1.3.5 `--help` also
 lists `agy --agent grugops-orchestrator` ("Agent for the current CLI session"), but whether that flag
 resolves a workspace agent file is `UNKNOWN - verify`, so this guide leads with the panel. The
-session still loads roles one at a time (the sequential role-load model, §6 "Degraded"): a launch
-agent does not give it the spawning of Claude Code's Full tier. The launch agent is Antigravity
-CLI's only: an install for Codex CLI alone does not write it, and uninstalling Codex CLI keeps it
-(see "Removing one agent" under Undo).
+launch agent is Antigravity CLI's only: an install for Codex CLI alone does not write it, and
+uninstalling Codex CLI keeps it (see "Removing one agent" under Undo).
+
+**Role sub-agents.** The same install writes Antigravity CLI's role sub-agent set in the folder
+layout, one `.agents/agents/grugops-<role>/agent.md` per role adapter, the three engineer level
+adapters included, beside the flat launch agent file. Each role file carries `mainAgent: false`, so
+it is not offered as a primary agent, and a `tools` allowlist of the tool names Antigravity
+documents. The Orchestrator spawns them with the `invoke_subagent` tool (antigravity.google/docs/subagents
+and antigravity.google/docs/cli/commands/agents, retrieved 2026-12-02). Where sub-agents are switched
+off, the Orchestrator switches roles in one window per `agent-factory/roles/_role-switch-protocol.md`.
+Antigravity documents no tool names for web search or web fetch, so a role file gets no web tool
+there, and the consultant's web reading on Antigravity CLI is `UNKNOWN - verify`. Whether a live
+session spawns the role agents is `UNKNOWN - verify: no live run`. Like the launch agent, the set is
+Antigravity CLI's alone: an install for Codex CLI does not write it.
 
 - **What is not known.** Whether Antigravity CLI reads the kit outside the workspace, and whether it
   asks permission before each such read, is `UNKNOWN - verify`. The detect signal install uses for
@@ -1110,8 +1172,8 @@ pointer, with no role text: it sends OpenCode to `AGENTS.md` and then
 `.grugops/install.json`.
 
 **Starting the session as the Orchestrator.** The same install also writes the launch agent
-`.opencode/agents/grugops-orchestrator.md`, a primary agent: its frontmatter is a `description` and
-`mode: primary`, and its body is the same pointer, with no role text. OpenCode reads per-project
+`.opencode/agents/grugops-orchestrator.md`, a primary agent: its frontmatter is a `description`,
+`mode: primary` and a `permissions` block, and its body is the same pointer, with no role text. OpenCode reads per-project
 agents from `.opencode/agents/` and names each after its file (opencode.ai/docs/agents/, retrieved
 2026-10-18). Start OpenCode at the repository root and pick `grugops-orchestrator` in the `/agents`
 panel. This was verified live by a human on 2026-10-18 on OpenCode 2.0.26: the panel lists
@@ -1120,9 +1182,19 @@ panel. This was verified live by a human on 2026-10-18 on OpenCode 2.0.26: the p
 OpenCode did not start a session with it, so this guide gives no command-line form. In a running session, Tab also cycles through primary
 agents (opencode.ai/docs/agents/, retrieved 2026-10-18), so you can Tab to `grugops-orchestrator`
 too. Whether a session started that way then follows the kit route to the role files is
-`UNKNOWN - verify`. Install leaves OpenCode's default agent as it is: it writes no `default_agent` into `opencode.json`. The session still loads roles one at a time (the
-sequential role-load model, §6 "Degraded"): a launch agent does not give it the spawning of Claude
-Code's Full tier.
+`UNKNOWN - verify`. Install leaves OpenCode's default agent as it is: it writes no `default_agent` into `opencode.json`.
+
+**Role sub-agents.** The same install writes OpenCode's role sub-agent set, one
+`.opencode/agents/grugops-<role>.md` per role adapter, the three engineer level adapters included.
+Each role file carries `mode: subagent` and `permissions` rules: the first denies the `subagent`
+action, so a role agent cannot spawn, and the rest deny each action the role lacks. The Orchestrator
+spawns them with OpenCode's `subagent` tool, and OpenCode runs every sub-agent in the background and
+reports when it is idle (opencode.ai/docs/agents/ and opencode.ai/docs/permissions/, retrieved
+2026-12-02). The launch agent's `permissions` block denies the `subagent` action on every agent and
+then allows it on `grugops-*`. OpenCode applies the last matching rule, so the Orchestrator can spawn
+only grugops adapters. Where sub-agents are switched off, the Orchestrator switches roles in one
+window per `agent-factory/roles/_role-switch-protocol.md`. Whether a live session applies these rules
+and spawns the role agents is `UNKNOWN - verify: no live run`.
 
 - **The OpenCode `external_directory` rule.** The kit is outside the repository, and OpenCode asks before a tool call
   touches a path outside its working directory. So install also adds one rule to the project
@@ -1168,8 +1240,17 @@ docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/create-custom-a
 retrieved 2026-10-18.) The file sets no `tools`, and an agent with `tools` unset gets all tools; it
 sets no `target` either, so Copilot's cloud agent and VS Code see the same file (Source:
 docs.github.com/en/copilot/reference/custom-agents-configuration, retrieved 2026-10-18). An agent
-file is not a command. The session still loads roles one at a time (the sequential role-load model,
-§6 "Degraded"): a launch agent does not give it the spawning of Claude Code's Full tier.
+file is not a command.
+
+**Role sub-agents.** The same install writes Copilot CLI's role sub-agent set, one
+`.github/agents/grugops-<role>.agent.md` per role adapter, the three engineer level adapters
+included. Each role file carries a `tools` list without the `agent` tool, so a role agent cannot
+invoke another, and `user-invocable: false`, so you do not pick a role agent directly. The
+Orchestrator, whose launch agent sets no `tools`, delegates to them through the `agent` tool
+(docs.github.com/en/copilot/reference/custom-agents-configuration, retrieved 2026-12-03). Where
+sub-agents are switched off, the Orchestrator switches roles in one window per
+`agent-factory/roles/_role-switch-protocol.md`. Whether a live session delegates to the role agents
+is `UNKNOWN - verify: no live run`.
 
 - **A skill when the shared skill is installed.** Copilot CLI also reads project skills from
   `.agents/skills/`, and a skill is used by its name preceded by a forward slash
@@ -1224,28 +1305,75 @@ follows the route on a live run is `UNKNOWN - verify` until the re-run recorded 
   **Warning: the flag reads the file into Pi's system prompt without Pi's project-trust check, so
   only use it in a repository you trust.** In a repository someone
   else can change, read `.pi/grugops-orchestrator.md` before you start Pi this way. `install.js --check`
-  gives that file `ok` only while it is install's own copy; any other file there gets a WARN. The session still loads roles one at a time (the sequential
-  role-load model, §6 "Degraded"): a launch file does not give Pi the spawning of Claude Code's
-  Full tier. Starting Pi this way was verified live by a human on 2026-10-18 on Pi 1.1.0: Pi's
+  gives that file `ok` only while it is install's own copy; any other file there gets a WARN. Starting Pi this way was verified live by a human on 2026-10-18 on Pi 1.1.0: Pi's
   `[Context]` list named `.pi/grugops-orchestrator.md`, `~/AGENTS.md` and `AGENTS.md`. That shows Pi loaded the file;
   whether the session then follows the kit route to the Orchestrator is `UNKNOWN - verify`.
 - **What grugops does not write for Pi.** grugops never writes `.pi/SYSTEM.md`,
   `.pi/APPEND_SYSTEM.md` or `.pi/settings.json`, and writes no Pi-specific skill and no Pi
-  extension. It adds two files under `.pi/`: the template `.pi/prompts/grugops.md` and the launch
-  file `.pi/grugops-orchestrator.md`, which Pi reads only when `--append-system-prompt` names it, so
+  extension. Besides the role sub-agent set below, it adds two files under `.pi/`: the template
+  `.pi/prompts/grugops.md` and the launch file `.pi/grugops-orchestrator.md`, which Pi reads only when `--append-system-prompt` names it, so
   no Pi session becomes the Orchestrator unless you start it that way. When the same install also
   chooses
   `--codex` or `--antigravity`, the shared `.agents/skills/grugops/SKILL.md` is in the repository,
   and Pi loads skills from `.agents/skills/` too and offers that one as `/skill:grugops`
   (`github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/skills.md`, retrieved
   2026-10-11). It does not collide with the template's `/grugops`.
-- **The model and effort dials do not reach Pi.** The scope of both dials is stated once, in
-  `agent-factory/packaging/subagent.frontmatter.md`, section "Host-CLI scope of the model and
-  effort dials". Read it there.
+- **Role sub-agents need the `pi-subagents` package.** Core Pi has no sub-agents. The third-party
+  `pi-subagents` package adds the `subagent` tool and reads project agents from `.pi/agents/`
+  (pi.dev/packages/pi-subagents and github.com/nicobailon/pi-subagents `docs/agents.md`, retrieved
+  2026-12-03). With it declared, the install writes Pi's role sub-agent set, one
+  `.pi/agents/grugops-<role>.md` per role adapter, the three engineer level adapters included, each
+  with a `tools` allowlist that never names `subagent`. The Orchestrator spawns them with the
+  `subagent` tool, and pi-subagents runs them in the background by default. Where the package is
+  missing or sub-agents are off, the Orchestrator switches roles in one window per
+  `agent-factory/roles/_role-switch-protocol.md`. Whether a live Pi session spawns the role agents is
+  `UNKNOWN - verify: no live run`.
+- **Where install looks for the package.** Install reads two files, read-only, and runs no Pi
+  command: `settings.json` in Pi's agent directory, which is `~/.pi/agent` unless
+  `PI_CODING_AGENT_DIR` names another, and the repository's `.pi/settings.json`. The package counts as
+  declared when a file's `packages` list holds an entry whose `source` is `npm:pi-subagents`, with or
+  without a version (docs.pi.dev/latest/packages, retrieved 2026-12-02). Install also accepts the
+  same value as a plain string, a form that page does not document.
+- **What install does without it.** A run that names Pi (`--pi`, or Pi checked at the agent list)
+  refuses with exit `1` and writes nothing. Its message opens `install.js: the Pi sub-agents need the
+  pi-subagents package, and it is not declared in the files install read, so nothing was installed.`
+  and prints the remedy on its own line:
+
+  ```sh
+  pi install npm:pi-subagents
+  ```
+
+  A run where Pi was detected or recorded, but not named, writes everything else, including Pi's
+  prompt template and launch file. It writes no file of Pi's sub-agent set, prints the same remedy on
+  a `verify` line, and exits `3` (see "Exit codes"). Run the install again once the package is
+  declared.
+- **Review the package before you install it.** Pi packages run code on your machine, so read the
+  source first (pi.dev/packages/pi-subagents, github.com/nicobailon/pi-subagents). grugops never
+  installs the package; it only names it. pi-subagents needs Pi 1.2.0 or later, and the 2026-10-18
+  launch run above was on Pi 1.1.0. Pi ignores project agents when you decline project trust, so the
+  role sub-agents load only in a repository you trust.
+- **What is not known about the set on Pi.** pi-subagents also reads `.agents/**/*.md`, so whether
+  the shared `.agents/skills/grugops/SKILL.md` registers as a Pi agent is `UNKNOWN - verify`. Pi's web
+  tools come from a separate package, so a role file gets no web tool there, and the consultant's web
+  reading on Pi is `UNKNOWN - verify`.
+- **The model dial reaches Pi's set only through `models.hosts`.** The scope of the model and effort
+  dials is stated once, in `agent-factory/packaging/subagent.frontmatter.md`, section "Host-CLI scope
+  of the model and effort dials". Read it there.
 - **Safety on Pi** is in §5, "Other tools": the git host is the only hard control there.
 
 Pi's own conventions, with their sources, are recorded in `agent-factory/packaging/adapters.md`,
 section "Pi (pi.dev) conventions".
+
+### The model dial on the other hosts
+
+`models.hosts` in `.grugops/factory.config.json` maps the dial's aliases (`opus`, `sonnet`, `haiku`)
+to the model strings you choose, one map per host other than Claude Code. Install writes a mapped
+string into that host's role sub-agent files. With no map for a host, nothing is written, and the
+role agents run on the session's model. No reasoning effort or thinking level is written on a host
+other than Claude Code in this release, whatever `models.effort` says. The keys and the refusals are
+in `agent-factory/config/factory.config.md` § `models.hosts` sub-fields, and the scope is stated once
+in `agent-factory/packaging/subagent.frontmatter.md`, section "Host-CLI scope of the model and effort
+dials".
 
 ### Undo
 
@@ -1305,6 +1433,12 @@ record first, as described below.
   `.agents/agents/grugops-orchestrator.md`, and the `.agents/agents` directory when install created
   it, even while Codex CLI stays installed; `--codex` leaves it. `--opencode`, `--copilot` and `--pi`
   each remove only their own launch file.
+- **A role sub-agent set belongs to its host alone.** A per-agent uninstall removes the files of
+  that host's set the install ledger records, each only while it still holds what install wrote, and
+  the directories install created for them once they are empty. `--codex` removes the
+  `.codex/agents/` set and leaves Antigravity CLI's `.agents/agents/` set. A file of your own in a
+  sub-agent directory is never removed, and a recorded file you edited is left and named on a `left`
+  line.
 - **The shared files go only with a flag-less uninstall, or when you remove the last installed
   agent.** These are the kit's `AGENTS.md` copy, the runnables under `tools/grugops/`,
   `tools/grugops/LICENSE` and `tools/grugops/package.json`, the install marker, and the Gemini settings change an install made
@@ -2297,18 +2431,23 @@ specialist names the grant lists. The coordinator says exactly that when it anno
 inside the grant by instruction rather than by enforcement. That is a weaker guarantee than the
 full tier, and it is stated plainly rather than softened — you should know which one you have.
 
-### Degraded — no `Agent` tool at all
+### Degraded — no sub-agent spawn tool
 
-Codex CLI, Antigravity CLI, OpenCode, GitHub Copilot CLI and Pi have no host spawn mechanism that
-this kit uses. The launch agents install writes for Antigravity CLI, OpenCode and GitHub Copilot CLI
-are meant to start the session with the Orchestrator pointer as its main agent, and Pi's launch file
-is appended to Pi's system prompt; none of them gives the session an `Agent` tool this kit uses, and
-Codex CLI gets no launch agent. Which launch forms a human verified live is stated in the "Using
-grugops on" sections. A
-Claude Code sub-agent already at the nesting limit has `Agent` withheld from it rather than
-erroring. In either case the coordinator drains the same queue at concurrency one, activating
-each role in a single window through `agent-factory/roles/_role-switch-protocol.md` — and says
-so out loud.
+Codex CLI, Antigravity CLI, OpenCode, GitHub Copilot CLI and Pi each get a generated role sub-agent
+set and spawn through their own tool, which the "Using grugops on" sections name; every such path is
+`UNKNOWN - verify` until a named human runs it live. The session falls back to this tier when it has
+no sub-agent spawn tool, in three cases:
+
+- **Sub-agents switched off.** A host whose sub-agent feature is turned off offers no spawn tool. Pi
+  without the `pi-subagents` package is in this case too.
+- **The minimal install.** The markdown-only copy of §1 writes no role sub-agent set, so there is
+  nothing to spawn.
+- **An older host version.** A host version from before its sub-agent tool has none.
+
+A Claude Code sub-agent already at the nesting limit has `Agent` withheld from it rather than
+erroring. In every case the coordinator drains the same queue at concurrency one, activating each
+role in a single window through `agent-factory/roles/_role-switch-protocol.md` — and says so out
+loud.
 
 ### What the installer deliberately does not write
 
@@ -2344,7 +2483,7 @@ Every grugops adapter carries the `grugops-` prefix, which keeps the names uniqu
 Verify this resolution behavior against current tool docs
 (`code.claude.com/docs/en/sub-agents`) before you depend on the details.
 
-### The engineer level adapters (Claude Code only)
+### The engineer level adapters
 
 `agent-factory/roles/software-engineer.md` declares three levels, so on Claude Code install writes
 three engineer adapters and no single software engineer adapter. At zero config each one pins its
@@ -2361,9 +2500,14 @@ At zero config these are the only adapters with an `effort:` line; every other a
 adapter by name. The keys that change a level, and why a preset never moves one, are in
 `agent-factory/config/factory.config.md` § `models` sub-fields.
 
-The level adapters are generated for Claude Code only. On Codex CLI, Antigravity CLI, OpenCode, GitHub
-Copilot CLI and Pi there is one software engineer role: the level in the ticket is scope guidance, the
-model does not change, and grugops gives no model advice for those hosts.
+Each host's role sub-agent set carries the three level adapters too, for example
+`.codex/agents/grugops-software-engineer-junior.toml`, so the Orchestrator spawns the level the Tech
+Lead names on every host with a sub-agent spawn tool. Off Claude Code a level adapter carries a model
+only where `models.hosts` maps that level's alias for the host (see "The model dial on the other
+hosts"). With no map it runs on the session's model, the level in the ticket is scope guidance, and no
+effort is written. grugops gives no model advice for those hosts: every model string there is one
+you choose. Where the role switch runs instead, there is one software engineer role, and it keeps to
+the level's scope.
 
 **The Claude Code v2.1.293 floor.** On the Anthropic API the junior adapter's `haiku` alias resolves to
 Haiku 5.5, and Haiku 5.5 needs Claude Code v2.1.293 or later (`code.claude.com/docs/en/model-config`,
