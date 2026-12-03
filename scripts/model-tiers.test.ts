@@ -40,7 +40,15 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { LEVELED_ROLE_COUNT, listAgentAdapterNames, listAgentAdapterSpecs, listRoles, ROLE_COUNT } from "./kit-model.js";
+import {
+  LENS_ADAPTER_COUNT,
+  LEVELED_ROLE_COUNT,
+  listAgentAdapterNames,
+  listAgentAdapterSpecs,
+  listRoles,
+  ROLE_COUNT,
+  type AgentAdapterSpec,
+} from "./kit-model.js";
 import {
   EFFORT_KEYS,
   EFFORT_LEVELS,
@@ -3324,5 +3332,90 @@ describe("TIERED coverage follows the preset-governed stems (plan 39-01, D-16)",
     expect(governed).toEqual(roleStems().filter((s) => s !== "software-engineer"));
     expect(governed.length).toBe(MODEL_TIERS_COUNT);
     expect(tieredCorpusRefusals(governed)).toEqual([]);
+  });
+});
+
+// ── Lens stems (plan 47-02, D-08, D-09, CON-08) ─────────────────────────────────────────────────
+//
+// A lens adapter is preset-governed under its OWN adapter stem, so each lens carries its own tier.
+// `models.roles["<role>-<lens>"]` moves only that lens; `models.roles["<role>"]` moves only the base
+// adapter and never cascades to a lens (the base writes the panel synthesis, D-09).
+describe("lens stems (47-02)", () => {
+  const ROLE = "planted-panel";
+  const LENSES = ["customer", "finance", "regulator", "risk", "dynamic"] as const;
+  const spec = (lens: string | null): AgentAdapterSpec => {
+    const adapterStem = lens === null ? ROLE : `${ROLE}-${lens}`;
+    return { name: `grugops-${adapterStem}`, adapterStem, roleStem: ROLE, roleFile: `${ROLE}.md`, level: null, lens };
+  };
+  const plantedSpecs: AgentAdapterSpec[] = [
+    spec(null),
+    ...LENSES.map((l) => spec(l)),
+    { name: "grugops-qe-e2e", adapterStem: "qe-e2e", roleStem: "qe-e2e", roleFile: "qe-e2e.md", level: null, lens: null },
+  ];
+  const sixStems = [ROLE, ...LENSES.map((l) => `${ROLE}-${l}`)];
+  const config = (roles: Record<string, string>, effortRoles: Record<string, string> = {}) => ({
+    preset: "none" as const,
+    overrides: new Map(Object.entries(roles)) as Map<string, never>,
+    effort: { preset: "none" as const, overrides: new Map(Object.entries(effortRoles)) as Map<string, never> },
+    source: null,
+  });
+
+  it("invariant: on the live tree every spec with no level has its adapter stem in presetGovernedStems, which holds MODEL_TIERS_COUNT stems", () => {
+    const specs = listAgentAdapterSpecs(ROOT);
+    const governed = presetGovernedStems(specs);
+    for (const s of specs.filter((x) => x.level === null)) expect(governed, s.adapterStem).toContain(s.adapterStem);
+    expect(governed.length).toBe(MODEL_TIERS_COUNT);
+  });
+
+  it("MODEL_TIERS_COUNT is ROLE_COUNT - LEVELED_ROLE_COUNT + LENS_ADAPTER_COUNT, and still 18 on the live tree", () => {
+    expect(LENS_ADAPTER_COUNT).toBe(0);
+    expect(MODEL_TIERS_COUNT).toBe(ROLE_COUNT - LEVELED_ROLE_COUNT + LENS_ADAPTER_COUNT);
+    expect(MODEL_TIERS_COUNT).toBe(18);
+  });
+
+  it("presetGovernedStems governs every lens adapter under its own adapter stem", () => {
+    expect(presetGovernedStems(plantedSpecs)).toEqual([...sixStems, "qe-e2e"].sort());
+  });
+
+  it("configKeyStems admits the role stem and every lens adapter stem as `models.roles` keys", () => {
+    const keys = configKeyStems(plantedSpecs);
+    for (const stem of sixStems) expect(keys, stem).toContain(stem);
+    expect(keys).toEqual([...sixStems, "qe-e2e"].sort());
+  });
+
+  it("preset none at zero config gives `inherit` model and effort to all six adapters", () => {
+    const r = resolveAdapterAssignments(plantedSpecs, config({}));
+    expect(r.ok, r.ok ? "" : r.reason).toBe(true);
+    if (!r.ok) return;
+    for (const stem of sixStems) {
+      expect(r.value.models.get(stem), stem).toBe("inherit");
+      expect(r.value.efforts.get(stem), stem).toBe("inherit");
+    }
+  });
+
+  it("`models.roles` with a lens key resolves only that lens", () => {
+    const r = resolveAdapterAssignments(plantedSpecs, config({ [`${ROLE}-risk`]: "opus" }, { [`${ROLE}-risk`]: "high" }));
+    expect(r.ok, r.ok ? "" : r.reason).toBe(true);
+    if (!r.ok) return;
+    for (const stem of sixStems) {
+      const moved = stem === `${ROLE}-risk`;
+      expect(r.value.models.get(stem), stem).toBe(moved ? "opus" : "inherit");
+      expect(r.value.efforts.get(stem), stem).toBe(moved ? "high" : "inherit");
+    }
+    expect(r.value.models.get("qe-e2e")).toBe("inherit");
+  });
+
+  it("`models.roles` with the base key resolves only the base adapter and never cascades to a lens (D-09)", () => {
+    const r = resolveAdapterAssignments(plantedSpecs, config({ [ROLE]: "opus" }));
+    expect(r.ok, r.ok ? "" : r.reason).toBe(true);
+    if (!r.ok) return;
+    for (const stem of sixStems) expect(r.value.models.get(stem), stem).toBe(stem === ROLE ? "opus" : "inherit");
+  });
+
+  it("under preset `tiered`, a lens stem with no TIERED row is refused by name (its row lands with the role, plan 47-14)", () => {
+    const r = resolveAdapterAssignments(plantedSpecs, { ...config({}), preset: "tiered" });
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(r.reason).toContain(`${ROLE}-risk`);
   });
 });

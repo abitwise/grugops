@@ -90,6 +90,8 @@ import {
   SPAWN_GRANT_SCAN_PARTS,
   ROLE_COUNT,
   LEVELED_ROLE_COUNT,
+  LENS_ROLE_COUNT,
+  LENS_ADAPTER_COUNT,
   PLUGIN_SKILL_ADAPTER_COUNT,
   PLUGIN_MANIFEST_COMPONENT_COUNT,
   listAgentAdapterSpecs,
@@ -11924,7 +11926,7 @@ describe("guard_model_assignment (Phase 29.1, MODEL-03/MODEL-05)", () => {
     const r = runScratch(guardJs, mirror());
     expect(r.status).not.toBe(0);
     expect(modelSection(out(r))).toContain(
-      `the TIERED preset table holds ${ROLE_COUNT - LEVELED_ROLE_COUNT - 1} row(s) against MODEL_TIERS_COUNT of ${ROLE_COUNT - LEVELED_ROLE_COUNT} (the kit authority's ROLE_COUNT of ${ROLE_COUNT} less its LEVELED_ROLE_COUNT of ${LEVELED_ROLE_COUNT})`,
+      `the TIERED preset table holds ${MODEL_TIERS_COUNT - 1} row(s) against MODEL_TIERS_COUNT of ${MODEL_TIERS_COUNT} (the kit authority's ROLE_COUNT of ${ROLE_COUNT} less its LEVELED_ROLE_COUNT of ${LEVELED_ROLE_COUNT}, plus its LENS_ADAPTER_COUNT of ${LENS_ADAPTER_COUNT})`,
     );
   });
 
@@ -11933,7 +11935,7 @@ describe("guard_model_assignment (Phase 29.1, MODEL-03/MODEL-05)", () => {
     const r = runScratch(guardJs, mirror());
     expect(r.status).not.toBe(0);
     expect(modelSection(out(r))).toContain(
-      `the TIERED preset table holds ${ROLE_COUNT - LEVELED_ROLE_COUNT + 1} row(s) against MODEL_TIERS_COUNT of ${ROLE_COUNT - LEVELED_ROLE_COUNT} (the kit authority's ROLE_COUNT of ${ROLE_COUNT} less its LEVELED_ROLE_COUNT of ${LEVELED_ROLE_COUNT})`,
+      `the TIERED preset table holds ${MODEL_TIERS_COUNT + 1} row(s) against MODEL_TIERS_COUNT of ${MODEL_TIERS_COUNT} (the kit authority's ROLE_COUNT of ${ROLE_COUNT} less its LEVELED_ROLE_COUNT of ${LEVELED_ROLE_COUNT}, plus its LENS_ADAPTER_COUNT of ${LENS_ADAPTER_COUNT})`,
     );
   });
 
@@ -15665,5 +15667,103 @@ describe("engineer levels at the gate (plan 39-02, D-13, D-14, D-15)", () => {
     expect(readFileSync(join(ROOT, "scripts", "kit-model.ts"), "utf8")).toContain(
       'export const AGENT_ADAPTER_PREFIX = "grugops-";',
     );
+  });
+});
+
+// ═══════════════════════════════════════════════════════════════════════════════════════════════
+// THE LENS DECLARATIONS AT THE GATE (plan 47-02, D-08, CON-08)
+//
+// guard_kit_counts pins the number of roles declaring `lenses` to LENS_ROLE_COUNT, LENS_ADAPTER_COUNT
+// to LENS_ROLE_COUNT times the lens slots, the derived lens adapters to LENS_ADAPTER_COUNT, and (once
+// a role declares lenses) the declared tokens to CONSULT_LENS_SLOTS both ways. No shipped role
+// declares lenses until plan 47-14, so the committed build is judged on a planted mirror, and the
+// non-zero shape on a scratch build whose two constants are moved to 1 and 5.
+// ═══════════════════════════════════════════════════════════════════════════════════════════════
+
+describe("guard_kit_counts lenses (47-02)", () => {
+  const kitCounts = (o: string): string => guardSection(o, "guard_kit_counts").join("\n");
+  const LENS_ROLE = "qe-e2e.md";
+  const SLOTS = "customer, finance, regulator, risk, dynamic";
+
+  /** Add a `lenses: <value>` line after the `capabilities:` line of one mirrored role. */
+  function plantLenses(root: string, roleFile: string, value: string): void {
+    const p = rolePath(root, roleFile);
+    const text = readFileSync(p, "utf8");
+    const next = text.replace(/^capabilities: .*$/m, (line) => `${line}\nlenses: ${value}`);
+    if (next === text) throw new Error(`PREMISE: ${roleFile} carries a \`capabilities:\` line`);
+    writeFileSync(p, next, "utf8");
+  }
+
+  /** A scratch guard build whose kit-model.js declares the given lens constants. */
+  function lensConstantsBuild(roles: number, adapters: number): string {
+    return scratchGuardFiles({
+      "kit-model.js": (src) =>
+        src
+          .replace("export const LENS_ROLE_COUNT = 0;", `export const LENS_ROLE_COUNT = ${String(roles)};`)
+          .replace("export const LENS_ADAPTER_COUNT = 0;", `export const LENS_ADAPTER_COUNT = ${String(adapters)};`),
+    });
+  }
+
+  it("PREMISE: the committed constants are 0 and 0, and the live tree declares no lens", () => {
+    expect(LENS_ROLE_COUNT).toBe(0);
+    expect(LENS_ADAPTER_COUNT).toBe(0);
+    expect(listAgentAdapterSpecs(ROOT).filter((s) => s.lens !== null)).toEqual([]);
+  });
+
+  it("CONTROL: the live tree prints `0 role file(s) declare lenses (expected 0)` and no slot clause", () => {
+    const r = spawnSync("node", [GUARD_JS], { encoding: "utf8", cwd: ROOT });
+    const section = kitCounts(out(r));
+    expect(section).toContain("PASS  kit counts:");
+    expect(section).toContain("0 role file(s) declare lenses (expected 0)");
+    expect(section).not.toContain("the declared lens tokens equal the lens slots");
+    expect(section).not.toContain("FAIL");
+  });
+
+  it("RED: a mirrored role planted with `lenses:` while LENS_ROLE_COUNT is 0 fails the count, naming the file", () => {
+    const m = mirror();
+    plantLenses(m, LENS_ROLE, "customer finance regulator risk dynamic");
+    const r = runIn(m);
+    expect(r.status).not.toBe(0);
+    const section = kitCounts(out(r));
+    expect(section).toContain(
+      `derived 1 role file(s) declaring \`lenses\` [${LENS_ROLE}], expected exactly LENS_ROLE_COUNT of 0`,
+    );
+    expect(section).toContain("derived 5 lens adapter(s), expected exactly LENS_ADAPTER_COUNT of 0");
+    expect(section).not.toContain("PASS  kit counts:");
+  });
+
+  it("RED: LENS_ADAPTER_COUNT moved without LENS_ROLE_COUNT is named with all three numbers", () => {
+    const r = runScratch(lensConstantsBuild(0, 5), mirror());
+    expect(r.status).not.toBe(0);
+    const section = kitCounts(out(r));
+    expect(section).toContain(
+      `LENS_ADAPTER_COUNT is 5, but LENS_ROLE_COUNT of 0 times the 5 lens slot(s) (${SLOTS}) is 0`,
+    );
+    expect(section).not.toContain("PASS  kit counts:");
+  });
+
+  it("GREEN: with the constants at 1 and 5, a role declaring every slot passes and the PASS line names the slots", () => {
+    const m = mirror();
+    plantLenses(m, LENS_ROLE, "customer finance regulator risk dynamic");
+    const section = kitCounts(out(runScratch(lensConstantsBuild(1, 5), m)));
+    expect(section).toContain("PASS  kit counts:");
+    expect(section).toContain(
+      `1 role file(s) declare lenses (expected 1) and the declared lens tokens equal the lens slots (${SLOTS}) both ways`,
+    );
+  });
+
+  it("RED: with the constants at 1 and 5, a role declaring `wizard` in place of `dynamic` is named both ways", () => {
+    const m = mirror();
+    plantLenses(m, LENS_ROLE, "customer finance regulator risk wizard");
+    const r = runScratch(lensConstantsBuild(1, 5), m);
+    expect(r.status).not.toBe(0);
+    const section = kitCounts(out(r));
+    expect(section).toContain("declares the lens token(s) [wizard] that are not lens slots");
+    expect(section).toContain("direction ROLES → SLOTS");
+    expect(section).toContain("the lens slot(s) [dynamic] in scripts/consult-model.ts are declared by NO role file");
+    expect(section).toContain("direction SLOTS → ROLES");
+    // The role count and the adapter count agree, so only the token set is wrong.
+    expect(section).not.toContain("role file(s) declaring `lenses`");
+    expect(section).not.toContain("lens adapter(s), expected exactly");
   });
 });

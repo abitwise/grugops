@@ -299,6 +299,9 @@ import {
   listAgentAdapterNames,
   AGENT_ADAPTER_PREFIX,
   LEVELED_ROLE_COUNT,
+  // (Plan 47-02, D-08) The lens declarations' two pins, checked in guard_kit_counts.
+  LENS_ROLE_COUNT,
+  LENS_ADAPTER_COUNT,
   type AgentAdapterSpec,
   listRoleDisplayNames,
   listWorkflowDisplayNames,
@@ -328,6 +331,10 @@ import {
 // below takes the PROSE forms; check-kit-refs Assertion 2 takes the PATH form. Two genuinely
 // different predicates over different inputs — one list, never two.
 import { RETIRED_PROSE_FORMS } from "./dead-vocabulary.js";
+// (Plan 47-02, D-08) The lens slots a role's `lenses` line is compared with, both ways, in
+// guard_kit_counts. Imported here rather than in kit-model or model-tiers, so the adapter generator's
+// import closure does not grow (install.ts GENERATOR_TWINS mirrors it by a hand-kept list).
+import { CONSULT_LENS_SLOTS } from "./consult-model.js";
 // Phase 27 (D-64 Part A, plan 27-65): stripFencedBlocks is the ONE fence authority and travels with
 // every consumer, so the tree keeps exactly one definition of where a frontmatter region begins.
 //
@@ -1684,6 +1691,42 @@ function guardKitCounts(): void {
   if (undeclaredByRoles.length > 0) {
     countFail += `\nkit count: the LEVELS table carries the level(s) [${undeclaredByRoles.join(", ")}] that NO role file declares in its \`levels\` line — direction TABLE → ROLES; a row with no adapter pins nothing and reads as a level the kit ships`;
   }
+  // (Plan 47-02, D-08) THE LENS DECLARATIONS, PINNED THREE WAYS.
+  //
+  // The number of role files declaring `lenses` must equal LENS_ROLE_COUNT; LENS_ADAPTER_COUNT must
+  // equal LENS_ROLE_COUNT times the number of lens slots, and the derived lens adapters must number
+  // LENS_ADAPTER_COUNT; and once a role declares lenses, the union of the declared lens tokens must
+  // equal CONSULT_LENS_SLOTS in BOTH directions. Each lens adapter is a grant entry and a TIERED row
+  // (MODEL_TIERS_COUNT adds LENS_ADAPTER_COUNT), so an unexpected lens cannot appear unnoticed. Both
+  // sides are derived: the roles and tokens from AGENT_ADAPTER_SPECS (kit-model's one reader), the
+  // slots from scripts/consult-model.ts.
+  const lensRoles = [
+    ...new Set(AGENT_ADAPTER_SPECS.filter((s) => s.lens !== null).map((s) => s.roleFile)),
+  ].sort();
+  const lensSpecCount = AGENT_ADAPTER_SPECS.filter((s) => s.lens !== null).length;
+  if (lensRoles.length !== LENS_ROLE_COUNT) {
+    countFail += `\nkit count: derived ${lensRoles.length} role file(s) declaring \`lenses\` [${lensRoles.join(", ")}], expected exactly LENS_ROLE_COUNT of ${LENS_ROLE_COUNT} — a lens adapter set appears or vanishes with this declaration, so walk the generator, the TIERED table, MODEL_TIERS_COUNT (ROLE_COUNT - LEVELED_ROLE_COUNT + LENS_ADAPTER_COUNT) and the consultant registration BEFORE updating LENS_ROLE_COUNT in scripts/kit-model.ts`;
+  }
+  if (LENS_ADAPTER_COUNT !== LENS_ROLE_COUNT * CONSULT_LENS_SLOTS.length) {
+    countFail += `\nkit count: LENS_ADAPTER_COUNT is ${LENS_ADAPTER_COUNT}, but LENS_ROLE_COUNT of ${LENS_ROLE_COUNT} times the ${CONSULT_LENS_SLOTS.length} lens slot(s) (${CONSULT_LENS_SLOTS.join(", ")}) is ${LENS_ROLE_COUNT * CONSULT_LENS_SLOTS.length} — every role with lenses declares every slot, so the two constants in scripts/kit-model.ts move together`;
+  }
+  if (lensSpecCount !== LENS_ADAPTER_COUNT) {
+    countFail += `\nkit count: derived ${lensSpecCount} lens adapter(s), expected exactly LENS_ADAPTER_COUNT of ${LENS_ADAPTER_COUNT} — walk the TIERED table and MODEL_TIERS_COUNT BEFORE updating LENS_ADAPTER_COUNT in scripts/kit-model.ts`;
+  }
+  const lensSlots = new Set<string>(CONSULT_LENS_SLOTS);
+  const declaredLensTokens = new Set(
+    AGENT_ADAPTER_SPECS.flatMap((s) => (s.lens === null ? [] : [s.lens])),
+  );
+  if (LENS_ROLE_COUNT > 0) {
+    const extraLenses = [...declaredLensTokens].filter((l) => !lensSlots.has(l)).sort();
+    const missingLenses = [...lensSlots].filter((l) => !declaredLensTokens.has(l)).sort();
+    if (extraLenses.length > 0) {
+      countFail += `\nkit count: the role corpus declares the lens token(s) [${extraLenses.join(", ")}] that are not lens slots in scripts/consult-model.ts (${CONSULT_LENS_SLOTS.join(", ")}) — direction ROLES → SLOTS; a lens adapter with no slot has no stance in Workflow 19`;
+    }
+    if (missingLenses.length > 0) {
+      countFail += `\nkit count: the lens slot(s) [${missingLenses.join(", ")}] in scripts/consult-model.ts are declared by NO role file's \`lenses\` line — direction SLOTS → ROLES; a slot with no adapter cannot be put on its own model tier`;
+    }
+  }
   // (Plan 29-03, D-40) THE TWO DISPLAY-NAME DERIVATIONS, PINNED HERE AND NOT IN THE LISTER.
   //
   // Same split every sibling count in this guard uses, and for the reason kit-model.ts records at
@@ -1962,7 +2005,7 @@ function guardKitCounts(): void {
     // structural (the falsifying state routes to the failure channel) rather than a hedge in the
     // wording. A PASS line must never state a check that was not performed.
     pass(
-      `kit counts: derived ${ROLE_FILES.length} roles, ${WORKFLOW_FILES.length} workflows, ${SKILL_ADAPTERS.length} skill adapters and ${PLUGIN_SKILL_RELS.length} plugin-form skill adapters (expected ${ROLE_COUNT} / ${WORKFLOW_COUNT} / ${SKILL_ADAPTER_COUNT} / ${PLUGIN_SKILL_ADAPTER_COUNT}); ${roleDisplayNames === null ? 0 : roleDisplayNames.length} role and ${workflowDisplayNames === null ? 0 : workflowDisplayNames.length} workflow DISPLAY names derived from their headings (expected ${ROLE_COUNT} / ${WORKFLOW_COUNT}); the spawn-grant scan composition holds exactly ${SPAWN_GRANT_SCAN.length} members (${partBreakdown}), each part set-equal to its own lister; the plugin-manifest component schema carries ${schemaKeys.length} entries partitioned into ${pluginForbiddenComponentKeys().length} forbidden + ${coveredKeys.length} covered-elsewhere (${coveredLabels.join(", ")}) + ${exemptKeys.length} exempt by name (${exemptKeys.join(", ")}); ${leveledRoles.length} role file(s) declare levels (expected ${LEVELED_ROLE_COUNT}), and the declared level tokens equal the LEVELS levels (${[...tableLevelTokens].join(", ")}) both ways`,
+      `kit counts: derived ${ROLE_FILES.length} roles, ${WORKFLOW_FILES.length} workflows, ${SKILL_ADAPTERS.length} skill adapters and ${PLUGIN_SKILL_RELS.length} plugin-form skill adapters (expected ${ROLE_COUNT} / ${WORKFLOW_COUNT} / ${SKILL_ADAPTER_COUNT} / ${PLUGIN_SKILL_ADAPTER_COUNT}); ${roleDisplayNames === null ? 0 : roleDisplayNames.length} role and ${workflowDisplayNames === null ? 0 : workflowDisplayNames.length} workflow DISPLAY names derived from their headings (expected ${ROLE_COUNT} / ${WORKFLOW_COUNT}); the spawn-grant scan composition holds exactly ${SPAWN_GRANT_SCAN.length} members (${partBreakdown}), each part set-equal to its own lister; the plugin-manifest component schema carries ${schemaKeys.length} entries partitioned into ${pluginForbiddenComponentKeys().length} forbidden + ${coveredKeys.length} covered-elsewhere (${coveredLabels.join(", ")}) + ${exemptKeys.length} exempt by name (${exemptKeys.join(", ")}); ${leveledRoles.length} role file(s) declare levels (expected ${LEVELED_ROLE_COUNT}), and the declared level tokens equal the LEVELS levels (${[...tableLevelTokens].join(", ")}) both ways; ${lensRoles.length} role file(s) declare lenses (expected ${LENS_ROLE_COUNT})${LENS_ROLE_COUNT > 0 ? ` and the declared lens tokens equal the lens slots (${CONSULT_LENS_SLOTS.join(", ")}) both ways` : ""}`,
     );
   } else {
     fail(`kit-count violation:${countFail}`);
@@ -2156,14 +2199,15 @@ function guardModelAssignment(): void {
   // seventeen passes.
   //
   // ONE ARM, FOUR NUMBERS, AND THE REASON IT IS NOT TWO ARMS. `MODEL_TIERS_COUNT` is declared as
-  // `export const MODEL_TIERS_COUNT = ROLE_COUNT - LEVELED_ROLE_COUNT` (scripts/model-tiers.ts, plan
-  // 39-01): a leveled role resolves through the LEVELS table and has no TIERED row (D-16). A second
+  // `export const MODEL_TIERS_COUNT = ROLE_COUNT - LEVELED_ROLE_COUNT + LENS_ADAPTER_COUNT`
+  // (scripts/model-tiers.ts, plans 39-01 and 47-02): a leveled role resolves through the LEVELS table
+  // and has no TIERED row (D-16), and each lens adapter has its own row (D-08). A second
   // arm comparing `MODEL_TIERS_COUNT` against that difference would be a branch no input can reach,
   // and a gate that prints two sentences for one fact is a gate whose reader cannot tell how many
   // things went wrong. So the relationship is asserted ONCE and the message names every number,
   // which keeps the assertion honest on the day that constant becomes an independent literal.
   if (TIERED.length !== MODEL_TIERS_COUNT) {
-    modelFail += `\nmodel assignment: the TIERED preset table holds ${TIERED.length} row(s) against MODEL_TIERS_COUNT of ${MODEL_TIERS_COUNT} (the kit authority's ROLE_COUNT of ${ROLE_COUNT} less its LEVELED_ROLE_COUNT of ${LEVELED_ROLE_COUNT}). The pin is TWO-SIDED — a shorter table leaves a role with no tier and a longer one assigns a tier to something that is not a role — and it is adjudicated here rather than in the library because continuing is safe there while a wrong number must stop a release. Walk every consumer before changing either constant: the TIERED table itself, resolveModels' per-stem coverage check, tieredCorpusRefusals, listRoles and this guard.`;
+    modelFail += `\nmodel assignment: the TIERED preset table holds ${TIERED.length} row(s) against MODEL_TIERS_COUNT of ${MODEL_TIERS_COUNT} (the kit authority's ROLE_COUNT of ${ROLE_COUNT} less its LEVELED_ROLE_COUNT of ${LEVELED_ROLE_COUNT}, plus its LENS_ADAPTER_COUNT of ${LENS_ADAPTER_COUNT}). The pin is TWO-SIDED — a shorter table leaves a role with no tier and a longer one assigns a tier to something that is not a role — and it is adjudicated here rather than in the library because continuing is safe there while a wrong number must stop a release. Walk every consumer before changing either constant: the TIERED table itself, resolveModels' per-stem coverage check, tieredCorpusRefusals, listRoles and this guard.`;
   }
 
   // ── The EXPECTATION, recomputed on every run from the configuration and the derived stems. ──

@@ -66,6 +66,8 @@ import {
   INVARIANT,
   AGENT_ADAPTER_PREFIX,
   LEVELED_ROLE_COUNT,
+  LENS_ROLE_COUNT,
+  LENS_ADAPTER_COUNT,
   listAgentAdapterSpecs,
   listAgentAdapterNames,
 } from "./kit-model.js";
@@ -2341,5 +2343,109 @@ describe("kit-model: every refusal of the levels derivation (plan 39-01, TIER-02
         lens: null,
       },
     ]);
+  });
+});
+
+// ── Lenses: one role, its base adapter plus one adapter per lens (plan 47-02, D-08, D-09) ────────
+//
+// A role whose frontmatter declares `lenses:` keeps its base adapter and gains one lens adapter per
+// token, each with `lens` set and `level` null. Each malformed declaration is refused naming the file.
+describe("kit-model: lenses (47-02)", () => {
+  const SA = "system-analyst.md";
+  const saPath = (root: string): string => join(root, "agent-factory/roles", SA);
+  const LENSES = ["customer", "finance", "regulator", "risk", "dynamic"] as const;
+
+  it("lenses: the committed constants are 0 and 0 and no live role declares lenses", () => {
+    expect(LENS_ROLE_COUNT).toBe(0);
+    expect(LENS_ADAPTER_COUNT).toBe(0);
+    expect(listAgentAdapterSpecs().filter((s) => s.lens !== null)).toEqual([]);
+    expect(listAgentAdapterSpecs().every((s) => s.lens === null)).toBe(true);
+  });
+
+  it("lenses: the base adapter is kept and sorts first, followed by one spec per lens with `lens` set and `level` null", () => {
+    const root = levelsMirror({ [SA]: [`lenses: ${LENSES.join(" ")}`] });
+    const specs = listAgentAdapterSpecs(root).filter((s) => s.roleStem === "system-analyst");
+    expect(specs[0]).toEqual({
+      name: "grugops-system-analyst",
+      adapterStem: "system-analyst",
+      roleStem: "system-analyst",
+      roleFile: SA,
+      level: null,
+      lens: null,
+    });
+    const lensSpecs = specs.slice(1);
+    expect(lensSpecs).toHaveLength(LENSES.length);
+    // The returned list is sorted by name in byte order (the module's contract), so the lens specs
+    // arrive in sorted token order; declaration order cannot change any byte.
+    expect(lensSpecs.map((s) => s.lens)).toEqual([...LENSES].sort());
+    for (const s of lensSpecs) {
+      expect(s).toEqual({
+        name: `grugops-system-analyst-${s.lens}`,
+        adapterStem: `system-analyst-${s.lens}`,
+        roleStem: "system-analyst",
+        roleFile: SA,
+        level: null,
+        lens: s.lens,
+      });
+    }
+    // Every other role still yields one spec with level and lens null.
+    const others = listAgentAdapterSpecs(root).filter((s) => s.roleStem !== "system-analyst");
+    expect(others.every((s) => s.level === null && s.lens === null)).toBe(true);
+    expect(others).toHaveLength(ROLE_COUNT - 1);
+  });
+
+  it("lenses: declaration order does not matter — two orders give byte-identical specs", () => {
+    const a = listAgentAdapterSpecs(levelsMirror({ [SA]: ["lenses: risk customer dynamic"] }));
+    const b = listAgentAdapterSpecs(levelsMirror({ [SA]: ["lenses: customer dynamic risk"] }));
+    expect(JSON.stringify(a)).toBe(JSON.stringify(b));
+  });
+
+  it("lenses: a role declaring both `levels` and `lenses` THROWS naming the file and both keys", () => {
+    const root = levelsMirror({ [SA]: ["levels: junior", "lenses: risk"] });
+    expect(() => listAgentAdapterSpecs(root)).toThrow(saPath(root));
+    expect(() => listAgentAdapterSpecs(root)).toThrow(/declares both `levels` and `lenses`/);
+    expect(() => listAgentAdapterSpecs(root)).toThrow(/Remedy: keep one of the two keys/);
+  });
+
+  it("lenses: an EMPTY `lenses` value THROWS naming the file", () => {
+    const root = levelsMirror({ [SA]: ["lenses:"] });
+    expect(() => listAgentAdapterSpecs(root)).toThrow(saPath(root));
+    expect(() => listAgentAdapterSpecs(root)).toThrow(/declares `lenses` with an EMPTY value/);
+    expect(() => listAgentAdapterSpecs(root)).toThrow(/Remedy:/);
+  });
+
+  it("lenses: a lens that is not lower-case kebab THROWS naming the file and the lens (upper case, underscore)", () => {
+    for (const bad of ["Risk", "risk_lens"]) {
+      const root = levelsMirror({ [SA]: [`lenses: customer ${bad}`] });
+      expect(() => listAgentAdapterSpecs(root), bad).toThrow(saPath(root));
+      expect(() => listAgentAdapterSpecs(root), bad).toThrow(`the lens "${bad}", which is not lower-case kebab`);
+      expect(() => listAgentAdapterSpecs(root), bad).toThrow(/Remedy: correct the lens/);
+    }
+  });
+
+  it("lenses: a lens repeated inside one value THROWS naming the file and the lens", () => {
+    const root = levelsMirror({ [SA]: ["lenses: risk customer risk"] });
+    expect(() => listAgentAdapterSpecs(root)).toThrow(saPath(root));
+    expect(() => listAgentAdapterSpecs(root)).toThrow(/the lens "risk" more than once/);
+    expect(() => listAgentAdapterSpecs(root)).toThrow(/Remedy: list each lens once/);
+  });
+
+  it("lenses: two `lenses:` lines THROW naming the file and the count", () => {
+    const root = levelsMirror({ [SA]: ["lenses: risk", "lenses: customer"] });
+    expect(() => listAgentAdapterSpecs(root)).toThrow(saPath(root));
+    expect(() => listAgentAdapterSpecs(root)).toThrow(/declares `lenses` 2 times/);
+    expect(() => listAgentAdapterSpecs(root)).toThrow(/Remedy: keep exactly one `lenses` line/);
+  });
+
+  it("lenses: a lens adapter name equal to another role's adapter name THROWS naming BOTH files", () => {
+    const root = levelsMirror(
+      { [SA]: ["lenses: risk"] },
+      { "system-analyst-risk.md": "---\nkind: role\n---\n# Role: collision fixture\n" },
+    );
+    const dir = join(root, "agent-factory/roles");
+    expect(() => listAgentAdapterSpecs(root)).toThrow(join(dir, SA));
+    expect(() => listAgentAdapterSpecs(root)).toThrow(join(dir, "system-analyst-risk.md"));
+    expect(() => listAgentAdapterSpecs(root)).toThrow(/"grugops-system-analyst-risk"/);
+    expect(() => listAgentAdapterSpecs(root)).toThrow(/rename a level, a lens or a role/);
   });
 });
