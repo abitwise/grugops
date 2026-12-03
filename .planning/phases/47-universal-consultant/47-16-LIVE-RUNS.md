@@ -149,6 +149,17 @@ typed name, and `passed` only from such a reply.
     `grugops-*`. Say in your reply whether it was denied.
 - **Version:** `opencode --version`.
 
+### Live run, 2026-12-03 (OpenCode v2.4.4, run by Olger): passed
+
+- **Result.** Passed on OpenCode v2.4.4. The human's words: "OpenCode: passed v2.4.4".
+- **Step 4, the spawn restriction (D-21).** Asking the Orchestrator to start OpenCode's built-in
+  general agent was denied. The human's words: "OpenCode general denied: yes".
+- **The `/agents` picker.** It listed `build`, `plan` and `grugops-orchestrator`, and no role agent.
+  The human's words: "OpenCode has /agents command for picker, lists build, plan and
+  grugops-orchestrator". The 26 role files in `.opencode/agents/` are `mode: subagent` (read by the
+  orchestrator in the scratch repository), which is why the picker does not offer them.
+- **Approval prompts:** none reported.
+
 ## GitHub Copilot CLI
 
 - **Scratch repository:** `/home/olger/grugops-live-runs/47-16/copilot`.
@@ -203,10 +214,15 @@ or in its help, and say where you read it.
 |------|--------|---------|------|-------|
 | Codex CLI | passed | 0.173.0 | 2026-12-03 | Olger |
 | Antigravity CLI | failed | 1.5.23 | 2026-12-03 | Olger |
-| OpenCode | pending | | | |
+| OpenCode | passed | v2.4.4 | 2026-12-03 | Olger |
 | GitHub Copilot CLI | pending | | | |
 | Pi | pending | | | |
 
 Rows are filled only from a named human's reply. The Codex CLI and Antigravity CLI rows come from
 Olger's reply of 2026-12-03, confirmed with "confirm, Olger". Open gap from these runs:
 `GAP-47-16-AG` (see the Antigravity CLI section).
+
+The OpenCode row (plan 47-17) comes from Olger's short replies of 2026-12-03, quoted in its
+section. The orchestrator assembled the row from those replies and asked for confirmation, and Olger
+confirmed with the typed reply "confirm, Olger". The assembled wording is the orchestrator's, not
+typed by the human.
