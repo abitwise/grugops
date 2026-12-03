@@ -4607,14 +4607,15 @@ function writeHostSubagentSets(ledger, skipSet) {
             continue;
         const dir = h.subagents.adapterDir;
         const label = hostSetLabel(h);
-        const srcDir = join(GRUGOPS_SRC, ...dir.split("/").filter((s) => s !== ""));
+        // INST-05 (plan 46-05): no line names the kit source's absolute path, which under npx is the npm cache that npm may
+        // delete; the set is named by its target-relative folder "in the kit source" instead.
         const set = srcHostSubagentFiles(GRUGOPS_SRC, h.id);
         if (set === null) {
-            verify(`${dir} (${label}s): cannot read ${srcDir}, so the set to install is unknown. No file of this set was written.`);
+            verify(`${dir} (${label}s): cannot read ${dir} in the kit source, so the set to install is unknown. No file of this set was written.`);
             continue;
         }
         if (set.length === 0) {
-            report("skipped", `${dir} (${label}s: the kit source has no role sub-agent file under ${srcDir} — nothing was written)`);
+            report("skipped", `${dir} (${label}s: the kit source has no role sub-agent file under ${dir} — nothing was written)`);
             continue;
         }
         if (HOST_SET_RENDER === null)
