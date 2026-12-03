@@ -5,16 +5,16 @@ milestone_name: Upstream design, consultation and one-command install
 current_phase: 47
 current_phase_name: Universal consultant
 status: executing
-stopped_at: Completed 47-07-PLAN.md
-last_updated: "2026-12-03T12:51:53.901Z"
+stopped_at: Completed 47-10-PLAN.md
+last_updated: "2026-12-03T13:16:03.827Z"
 last_activity: 2026-12-03
 last_activity_desc: Phase 47 execution started
-state_head: eb6c6ef7f8e5273628dc4f71bcc5669d70fbee16
+state_head: dff28670e28b1d2fe5660f4ebe416b9da896b0cd
 progress:
   total_phases: 6
   completed_phases: 3
   total_plans: 74
-  completed_plans: 65
+  completed_plans: 66
   percent: 50
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-02 after Phase 46)
 ## Current Position
 
 Phase: 47 (Universal consultant) — EXECUTING
-Plan: 10 of 18
+Plan: 11 of 18
 Status: Ready to execute
 Last activity: 2026-12-03 — Phase 47 execution started
 
@@ -970,6 +970,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 47 P06 | 13 min | 2 tasks | 12 files |
 | Phase 47 P08 | 15 min | 3 tasks | 12 files |
 | Phase 47 P07 | 26 min | 3 tasks | 19 files |
+| Phase 47 P10 | 18 min | 3 tasks | 12 files |
 
 ## Accumulated Context
 
@@ -2752,6 +2753,8 @@ Recent decisions affecting current work:
 - [Phase 47]: Catalog role pages point at install/README.md for live-run status instead of stating one, so a recorded run never leaves a generated page stale (47-08, D-26)
 - [Phase 47]: 47-07: one generator run writes every non-Claude host's role sub-agent set; adapters-freshness compares each set by set and bytes through install/kit-source.ts srcHostSubagentFiles; GENERATOR_TWINS and the freshness twin list hold 8 modules
 - [Phase 47]: 47-07: the coordinator Degraded beat names a session with no sub-agent tool, the minimal install or the nesting limit; R3 rewritten and its Rule B exemption removed; committed coordinator and host sets wait for 47-14 (D-27)
+- [Phase 47]: 47-10: the per-host spawn-grant readers live in scripts/host-subagents.ts and read keys through parseFrontmatter; check-foundation-guards.ts keeps only stripFencedBlocks from the parser (D-64) and calls them from guard_host_spawn
+- [Phase 47]: 47-10: the OpenCode launch agent carries permissions deny subagent on "*" then allow on "grugops-*"; the hostAdapters banned-claims part waives the per-part floor (emptyAllowed) until 47-14 commits the host sets
 
 ### Pending Todos
 
@@ -3164,8 +3167,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-03T12:51:45.887Z
-Stopped at: Completed 47-07-PLAN.md
+Last session: 2026-12-03T13:16:02.935Z
+Stopped at: Completed 47-10-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
