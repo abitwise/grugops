@@ -125,7 +125,7 @@ import { allAskRules, createdSettingsText } from "./checkpoint-ask-rules.js";
 // D-33 (b), plan 33.1-36: the ONE reader of the install marker and of the one install ledger
 // (readLedger), its one serializer (ledgerJson) and the one ownership authority (owns), shared with
 // install.ts (WR-05).
-import { MARKER_REL, readInstallMarker, readLedger, ledgerJson, entryAt, entriesOfKind, owns, notRecordedReason, geminiEntry, askRulesEntry, GEMINI_SETTINGS_REL, createdGeminiText, createdOpenCodeText, ASK_RULES_REL, BLOCK_RELS, blockLineSpans, markerUnusableText, markerRemedy, markerFixText, markerDefectText, noMarkerRemedy, contentRecord, recordMatches, NO_MODE_NOTE, modeText, modeMatches, recordedModeOf, checkRecord, jsonValueRecord, installedAgents, AGENTS_FIELD, entryHolds, agentsToRecord, wholeFileEntryRels, } from "./install-marker.js";
+import { MARKER_REL, readInstallMarker, readLedger, ledgerJson, entryAt, entriesOfKind, owns, notRecordedReason, geminiEntry, askRulesEntry, GEMINI_SETTINGS_REL, createdGeminiText, createdOpenCodeText, ASK_RULES_REL, BLOCK_RELS, IGNORE_BLOCK_RELS, IGNORE_OPEN, IGNORE_CLOSE, blockLineSpans, markerUnusableText, markerRemedy, markerFixText, markerDefectText, noMarkerRemedy, contentRecord, recordMatches, NO_MODE_NOTE, modeText, modeMatches, recordedModeOf, checkRecord, jsonValueRecord, installedAgents, AGENTS_FIELD, entryHolds, agentsToRecord, wholeFileEntryRels, } from "./install-marker.js";
 // Red-team B3 of plan 33.1-29 (D-18): the ONE way a JSON file the user owns is edited, as text. A
 // removal deletes exactly the span install's insertion added; see the module header. No I/O.
 import { readJsonText, keyCount, memberNamed, valueOf, documentValue, removeItems, replaceWithText, sameJsonValue, firstDuplicateKey } from "./json-text.js";
@@ -734,11 +734,17 @@ function noBlockRecordReason() {
     return `there is no record that install appended this block — it is not in the install ledger; left in place; ${remedy}`;
 }
 const isBlankByte = (b) => b === 0x20 || b === 0x09 || b === 0x0d || b === 0x0a;
-// The two pointer files install appends its block to, with their sentinels and labels. WR-05: the Copilot
-// block has its own sentinel, so a change to one cannot stop the other from being removed.
+// The files install appends a sentinel block to, with their sentinels and labels: the two pointer files, and (phase 47,
+// plan 47-09, D-28) `.gitignore`, whose block holds the local context threads rule and whose sentinels are
+// install-marker.ts IGNORE_OPEN / IGNORE_CLOSE, the ones install writes. A `block` entry for any of them is reversed by
+// the same removeSentinelBlock (hash-matched spans through blockLineSpans) and removeOwnedEmptyFile (a file install
+// created is deleted only while it held exactly what install wrote). `.gitignore` is in no adapter kind's footprint,
+// so its entries are shared: a per-agent uninstall keeps them while another agent stays installed (inScope). WR-05:
+// the Copilot block has its own sentinel, so a change to one cannot stop the other from being removed.
 const POINTER_FILES = {
     "CLAUDE.md": { open: CLAUDE_OPEN, close: CLAUDE_CLOSE, label: "CLAUDE.md start-here pointer" },
     [COPILOT_REL]: { open: COPILOT_OPEN, close: COPILOT_CLOSE, label: `${COPILOT_REL} pointer` },
+    ...Object.fromEntries(IGNORE_BLOCK_RELS.map((rel) => [rel, { open: IGNORE_OPEN, close: IGNORE_CLOSE, label: `${rel} local context threads rule` }])),
 };
 // removeSentinelBlock: the reversal of a `block` entry (reached from reverseBlock). It asks the one
 // authority, owns(LEDGER, TARGET, rel, "block"), for the entry, and removes only the one span whose bytes
@@ -1969,8 +1975,9 @@ function walkLedger() {
     for (const e of inScopeOf(entriesOfKind(LEDGER, "block")))
         reverseBlock(e);
     for (const e of inScopeOf(entriesOfKind(LEDGER, "file"))) {
-        if (BLOCK_RELS.includes(e.path)) {
-            // The pointer file install created: reverseBlock decided it with its block; without a block entry it is kept.
+        if (BLOCK_RELS.includes(e.path) || IGNORE_BLOCK_RELS.includes(e.path)) {
+            // The pointer file (or `.gitignore`, plan 47-09) install created: reverseBlock decided it with its block; without
+            // a block entry it is kept.
             if (entryAt(LEDGER, e.path, "block") === undefined)
                 reversePointerFileWithoutBlock(e);
             continue;

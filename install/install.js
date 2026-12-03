@@ -90,7 +90,7 @@ import { ASK_RULE_CHECKPOINTS, askRulesFor, checkpointsToWrite, createdSettingsT
 // (readLedger), and the one serializer of that ledger (ledgerJson), shared with uninstall.ts so the two
 // binaries cannot read one malformed record two ways again (WR-05). Node stdlib only, read-only, sibling
 // module inside install/.
-import { readInstallMarker, readLedger, ledgerJson, entryAt, entriesOfKind, geminiEntry, askRulesEntry, opencodePermissionEntry, createdOpenCodeText, GEMINI_SETTINGS_REL, ASK_RULES_REL, markerUnusableText, markerRemedy, markerFixText, markerDefectText, noMarkerRemedy, installRefusal, contentRecord, fileRecord, modeText, linkRecord, recordHolds, checkRecord, readOwnedContent, jsonValueRecord, owns, LEDGER_UNUSABLE_CAUSE, carriedKitRecord, readKitHomeRecord, KIT_ENTRY_PATH, KIT_ENTRY_PATHS, KIT_HOME_RECORD_REL, MARKER_REL, isLedgerPath, blockLineSpans, backupContentRecord, outermostBackups, carriedBackups, installedAgents, agentsToRecord, entryHolds, wholeFileEntryRels, } from "./install-marker.js";
+import { readInstallMarker, readLedger, ledgerJson, entryAt, entriesOfKind, geminiEntry, askRulesEntry, opencodePermissionEntry, createdOpenCodeText, GEMINI_SETTINGS_REL, ASK_RULES_REL, markerUnusableText, markerRemedy, markerFixText, markerDefectText, noMarkerRemedy, installRefusal, contentRecord, fileRecord, modeText, linkRecord, recordHolds, checkRecord, readOwnedContent, jsonValueRecord, owns, LEDGER_UNUSABLE_CAUSE, carriedKitRecord, readKitHomeRecord, KIT_ENTRY_PATH, KIT_ENTRY_PATHS, KIT_HOME_RECORD_REL, MARKER_REL, isLedgerPath, blockLineSpans, IGNORE_BLOCK_RELS, IGNORE_OPEN, IGNORE_CLOSE, backupContentRecord, outermostBackups, carriedBackups, installedAgents, agentsToRecord, entryHolds, wholeFileEntryRels, } from "./install-marker.js";
 // Red-team B3 of plan 33.1-29 (D-18): the ONE way a JSON file the user owns is edited, as text. Only
 // the value that changes is spliced into the original bytes; see the module header. No I/O.
 import { readJsonText, keyCount, memberNamed, documentValue, appendElements, addMember, sameJsonValue, firstDuplicateKey, valueOf, } from "./json-text.js";
@@ -99,7 +99,7 @@ import { readJsonText, keyCount, memberNamed, documentValue, appendElements, add
 import { CLAUDE_CODE_LEVEL_FLOOR, HOST_SKILL_DIRS, HOST_TOOLS, KIT_ROUTE, OPENCODE_CONFIG_REL, OPENCODE_RULE_SCOPE, POINTER_LINE, agentCommand, agentFlag, carriesKitRoute, commandContextFromRecord, entryOwners, findClaudeOnPath, hostFootprint, hostForFlag, hostPointers, launchInvoke, launchLiveNote, launchSession, routeCarriers, reachVia, scriptCommand, strandedBy, } from "./host-tools.js";
 // Phase 36 D-13: the one state path authority. Constants only, imports nothing, so this edge keeps install/
 // free of scripts/ imports. STATE_ROOTS is the one protected root list isPruneProtected reads.
-import { BOARD_DONE_ARCHIVE_REL, BOARD_REL, CONTEXT_ARCHIVE_REL, LAYOUT_MARKER_CONTENT, LAYOUT_MARKER_REL, LEGACY_BOARD_REL, LEGACY_HANDOFFS_REL, LEGACY_STATE_ROOT_REL, MEMORY_BANK_REL, CONTEXT_REL, MIGRATE_STAGING_REL, NFR_CATALOG_REL, PROGRESS_REL, QUEUE_CLAIMED_REL, QUEUE_PENDING_REL, STATE_ROOT_REL, STATE_ROOTS, TICKETS_REL, TRACEABILITY_REL, TRACE_DIR_REL, BUDGETS, } from "./state-layout.js";
+import { BOARD_DONE_ARCHIVE_REL, BOARD_REL, CONTEXT_ARCHIVE_REL, LAYOUT_MARKER_CONTENT, LAYOUT_MARKER_REL, LEGACY_BOARD_REL, LEGACY_HANDOFFS_REL, LEGACY_STATE_ROOT_REL, MEMORY_BANK_REL, CONTEXT_REL, CONTEXT_THREADS_IGNORE_RULE, MIGRATE_STAGING_REL, NFR_CATALOG_REL, PROGRESS_REL, QUEUE_CLAIMED_REL, QUEUE_PENDING_REL, STATE_ROOT_REL, STATE_ROOTS, TICKETS_REL, TRACEABILITY_REL, TRACE_DIR_REL, BUDGETS, } from "./state-layout.js";
 // Phase 38 (plan 38-03, D-09, D-10, D-17): the v3 state migrate's planner and its proof. Pure functions over bytes the
 // installer reads; the module imports nothing outside install/ and node:, so this edge keeps install/ free of scripts/.
 import { budgetEntryNames, contextArchiveListing, contextFolderRel, contextTicketIds, fileBytesFinding, formatFinding, markerState, migrateListing, migratedContextTicketIds, movedRel, planContextArchive, planStateMigrate, proveStateMigrate, stripControlChars, } from "./state-migrate.js";
@@ -1669,22 +1669,16 @@ const COPILOT_OPEN = "<!-- GSD:grugops-copilot-start-here -->";
 // value enters it.
 const COPILOT_PTR = POINTER_LINE;
 const COPILOT_CLOSE = "<!-- GSD:grugops-copilot-start-here-end -->";
-// The whole-file entries (the agent skill, the OpenCode command, the Pi prompt template; phase 34.1, plan 34.1-01, D-11)
-// are not built here. Each is a committed generated file in the kit (scripts/generate-host-entries.ts renders it from
-// agent-factory/packaging/host-entry.pointer.md, whose body is POINTER_LINE), and install copies those bytes from the
-// kit source (carrierSource, writeWholeFileEntry). The Pi template's bytes did not move: it is the text install built
-// here before phase 34.1 (PI_PROMPT_TEXT, plan 34-04, D-10, D-16), now rendered by the generator. No entry carries a
-// kit-root variable or a resolver slot (check-kit-refs Assertion 3), and no config, argv or environment value reaches
-// one (T-34-13 holds; POINTER_LINE is fixed literal text).
-// ROUTE_BLOCKS (plan 34-29, D-26 point 4): the route carriers install writes as a sentinel block appended to a
-// file, with their sentinels. Its keys are the same two paths as BLOCK_RELS in install-marker.ts (CLAUDE.md and the
-// Copilot pointer), the list wholeFileEntryRels leaves out. A carrier not
-// listed here is a whole file install writes (AGENTS.md, and every whole-file entry wholeFileEntryRels names),
-// owned through its `file` entry.
 const ROUTE_BLOCKS = new Map([
     ["CLAUDE.md", { open: CLAUDE_OPEN, close: CLAUDE_CLOSE }],
     [COPILOT_REL, { open: COPILOT_OPEN, close: COPILOT_CLOSE }],
 ]);
+// IGNORE_BLOCKS (phase 47, plan 47-09, D-28): the `.gitignore` block install appends, holding the local context threads
+// rule (state-layout.ts CONTEXT_THREADS_IGNORE_RULE), with its sentinels from install-marker.ts (IGNORE_BLOCK_RELS,
+// IGNORE_OPEN, IGNORE_CLOSE), the ones uninstall removes it by. It is NOT a route carrier, so it is kept out of
+// ROUTE_BLOCKS: the route-note pass (noteStrandingCarriers), installWouldWrite's default and the doctor's KIT_ROUTE checks
+// never see it. ensureBlock, refreshable and installWouldWrite take it as their sentinel map only for `.gitignore`.
+const IGNORE_BLOCKS = new Map(IGNORE_BLOCK_RELS.map((rel) => [rel, { open: IGNORE_OPEN, close: IGNORE_CLOSE }]));
 // wholeFileEntryRels, the one derivation of the whole-file entries install writes for a set of hosts, lives in
 // install-marker.ts (plan 34.1-25, D-33), so install writes them (writeWholeFileEntry) and uninstall reports an
 // unrecorded one (reportUnrecordedHostEntries) from the same list.
@@ -1837,14 +1831,14 @@ function launchOwned(ledger, rel) {
 // are made on one read); without it the predicate reads through readForWrite itself. It never writes and never reports
 // (DC-2: a write follows only on install's own record, whose content must still match). A function declaration over
 // imports and consts declared above the doctor (ROUTE_BLOCKS, GRUGOPS_SRC, blockedAt, isSymlink).
-function refreshable(ledger, rel, cur) {
+function refreshable(ledger, rel, cur, blocks = ROUTE_BLOCKS) {
     const file = join(TARGET, ...rel.split("/"));
     const no = (why) => ({ ok: false, why, link: isSymlink(file) });
     const readNow = () => {
         const r = cur ?? readForWrite(TARGET, file);
         return r.state === "ok" ? r : r.state === "create" ? "is not present" : blockedAt(r, file);
     };
-    const sentinels = ROUTE_BLOCKS.get(rel);
+    const sentinels = blocks.get(rel);
     if (sentinels === undefined) {
         // A link a --symlink install made is never refreshed; linkOwnership is the one answer to whose link it is.
         const link = linkOwnership(ledger, rel);
@@ -1897,12 +1891,12 @@ function refreshable(ledger, rel, cur) {
 // `cur` is the readForWrite answer the caller already holds (ensureBlock and writeWholeFileEntry pass their own, so
 // the decision and the write are made on one read); without it this reads through readForWrite itself. It never
 // writes and never reports. A function declaration over consts declared above the doctor, so the doctor can ask it.
-function installWouldWrite(ledger, rel, cur) {
+function installWouldWrite(ledger, rel, cur, blocks = ROUTE_BLOCKS) {
     const now = cur ?? readForWrite(TARGET, join(TARGET, ...rel.split("/")));
-    const r = refreshable(ledger, rel, now);
+    const r = refreshable(ledger, rel, now, blocks);
     if (r.ok)
         return { act: "refresh", how: r };
-    const sentinels = ROUTE_BLOCKS.get(rel);
+    const sentinels = blocks.get(rel);
     if (now.state === "ok" && sentinels !== undefined && !now.text.includes(sentinels.open))
         return { act: "append" };
     if (now.state === "create") {
@@ -4275,18 +4269,19 @@ function migratePreSteps() {
 //             skipped, nothing written. When the file then carries no kit route and that leaves a host without one,
 //             install's route-note pass (noteStrandingCarriers, after every carrier write) names it and those hosts
 //             (D-26 point 3, D-27 point 2).
-// `ledger` is the install ledger as this run found it (PREVIOUS_LEDGER); `rel` is a ROUTE_BLOCKS carrier, whose
-// sentinels are ROUTE_BLOCKS' (one source for the writer and the owner). Under DRY_RUN, each would-add and
-// would-refresh records the bytes the real run would leave (setPlanned), so the route-note pass judges the state the
-// real run would leave.
-function ensureBlock(ledger, rel, body, label) {
-    const sentinels = ROUTE_BLOCKS.get(rel);
+// `ledger` is the install ledger as this run found it (PREVIOUS_LEDGER); `rel` is a key of `blocks`, the sentinel map
+// (plan 47-09: ROUTE_BLOCKS for the two route carriers, IGNORE_BLOCKS for `.gitignore`), whose sentinels are the map's
+// (one source for the writer and the owner; the same map is handed to installWouldWrite and refreshable). Under
+// DRY_RUN, each would-add and would-refresh records the bytes the real run would leave (setPlanned), so the route-note
+// pass judges the state the real run would leave (it reads only route carriers, so a `.gitignore` plan is never judged).
+function ensureBlock(ledger, rel, body, label, blocks) {
+    const sentinels = blocks.get(rel);
     if (sentinels === undefined)
-        throw new Error(`ensureBlock: ${rel} is not a ROUTE_BLOCKS carrier`);
+        throw new Error(`ensureBlock: ${rel} is not a key of the sentinel map it was given`);
     const { open, close } = sentinels;
     const file = join(TARGET, ...rel.split("/"));
     const cur = readForWrite(TARGET, file);
-    const w = installWouldWrite(ledger, rel, cur);
+    const w = installWouldWrite(ledger, rel, cur, blocks);
     const newLines = `${open}\n${body}\n${close}\n`;
     if (w.act === "none") {
         if (cur.state === "blocked") {
@@ -4359,6 +4354,45 @@ function ensureBlock(ledger, rel, body, label) {
         recordAppendedBlock(file, newLines, separator);
     }
     report("created", label);
+}
+/** The label install's lines give the `.gitignore` block (plan 47-09). */
+const THREADS_IGNORE_LABEL = ".gitignore (local context threads rule)";
+// userIgnoresThreads (phase 47, plan 47-09, D-28): true when `text` (a `.gitignore`) holds a line, outside every
+// grugops `.gitignore` block, that equals CONTEXT_THREADS_IGNORE_RULE once trailing spaces (and a CR) are trimmed: the
+// user already ignores the local context threads, so install adds no block. A line inside a block is install's, never
+// the user's, so it does not count; a block is an IGNORE_OPEN line through the next IGNORE_CLOSE line. Pure.
+function userIgnoresThreads(text) {
+    let inBlock = false;
+    for (const raw of text.split("\n")) {
+        const line = raw.trimEnd();
+        if (!inBlock && line === IGNORE_OPEN)
+            inBlock = true;
+        else if (inBlock && line === IGNORE_CLOSE)
+            inBlock = false;
+        else if (!inBlock && line === CONTEXT_THREADS_IGNORE_RULE)
+            return true;
+    }
+    return false;
+}
+// ensureThreadsIgnore (phase 47, plan 47-09, D-28; RESEARCH Pitfall 8): keep lens answers, the local context threads
+// tier, out of the host repository's commits by adding CONTEXT_THREADS_IGNORE_RULE to the target's `.gitignore`. It is
+// ensureBlock with the IGNORE_BLOCKS sentinel map, so the write follows the same rule as the route carriers': an absent
+// `.gitignore` is created with an exclusive create that already holds the block (recorded as a file install created);
+// a present one gets the block appended once, after a line end, and no user byte is rewritten, reordered or deleted;
+// install's own unedited block is refreshed and an edited one is left; under DRY_RUN a `would-add` line and no write.
+// The block is recorded in the install ledger (a `block` entry, install-marker.ts IGNORE_BLOCK_RELS), so uninstall
+// removes exactly those bytes. One check comes first: when the user's own lines already hold the rule
+// (userIgnoresThreads), nothing is written and the line says so. The read for that check is readForWrite, as
+// ensureBlock's is (DC-3), so a link, a FIFO or a directory at `.gitignore` is never read here; ensureBlock then
+// reports it as a counted verify. --update writes no target (it is kit-home-only, D-25), so it never reaches this.
+function ensureThreadsIgnore(ledger) {
+    const rel = IGNORE_BLOCK_RELS[0];
+    const cur = readForWrite(TARGET, join(TARGET, rel));
+    if (cur.state === "ok" && userIgnoresThreads(cur.text)) {
+        report("skipped", `${THREADS_IGNORE_LABEL} (already ignores the local context threads — nothing was added)`);
+        return;
+    }
+    ensureBlock(ledger, rel, CONTEXT_THREADS_IGNORE_RULE, THREADS_IGNORE_LABEL, IGNORE_BLOCKS);
 }
 // writeWholeFileEntry (phase 34.1, plan 34.1-01, D-08, D-09, D-11; it replaces writePiPromptTemplate, plan 34-04,
 // D-10, D-13, D-16, D-17, and keeps its arms; the refresh, plan 34-28, D-26 point 2): create the whole-file entry
@@ -8676,11 +8710,15 @@ for (const rel of SELECTED_KINDS.has("claude-kit") ? SRC_NESTED_ADAPTERS : []) {
             recordCreatedFile(agentsDest, created);
     }
 }
+// The local context threads rule in `.gitignore` (phase 47, plan 47-09, D-28): once per scripted install, whatever
+// agents were chosen, because `.gitignore` is a shared path (no adapter kind's footprint claims it). It is written
+// whether or not the target is a git repository: an ignore file outside one is harmless. ensureThreadsIgnore says how.
+ensureThreadsIgnore(PREVIOUS_LEDGER);
 // The block carriers, each only for its own agent (plan 34.1-08, D-06): CLAUDE.md's start-here block for Claude Code,
 // the Copilot pointer block for Copilot. A carrier of an agent not chosen is neither read nor written here (D-04); an
 // earlier install's block entry for it is carried by nextLedgerEntries.
 if (SELECTED_KINDS.has("claude-kit")) {
-    ensureBlock(PREVIOUS_LEDGER, "CLAUDE.md", CLAUDE_PTR, "CLAUDE.md start-here pointer");
+    ensureBlock(PREVIOUS_LEDGER, "CLAUDE.md", CLAUDE_PTR, "CLAUDE.md start-here pointer", ROUTE_BLOCKS);
 }
 else {
     report("skipped", "CLAUDE.md start-here pointer (Claude Code is not chosen in this run; CLAUDE.md is left as it is)");
@@ -8688,7 +8726,7 @@ else {
 // Phase 34.1, D-12: install no longer reads, creates or edits .gemini/settings.json (Gemini CLI is discontinued). An
 // earlier install's gemini ledger entry is carried verbatim by nextLedgerEntries, and only uninstall acts on it.
 if (SELECTED_KINDS.has("copilot-pointer")) {
-    ensureBlock(PREVIOUS_LEDGER, COPILOT_REL, COPILOT_PTR, `${COPILOT_REL} (optional Copilot pointer)`);
+    ensureBlock(PREVIOUS_LEDGER, COPILOT_REL, COPILOT_PTR, `${COPILOT_REL} (optional Copilot pointer)`, ROUTE_BLOCKS);
 }
 // Every whole-file entry of the chosen agents (phase 34.1, plans 34.1-01 and 34.1-08): the derived set, in registry
 // order. An entry two chosen agents share is written once.

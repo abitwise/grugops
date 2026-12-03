@@ -962,8 +962,21 @@ export function createdGeminiText(): string {
 export function createdOpenCodeText(pattern: string): string {
   return JSON.stringify({ permission: { external_directory: { [pattern]: "allow" } } }, null, 2) + "\n";
 }
-/** The only paths a `block` entry may name: the two pointer files install appends its block to. */
+/** The route carriers a `block` entry may name: the two pointer files install appends its block to. */
 export const BLOCK_RELS: readonly string[] = ["CLAUDE.md", ".github/copilot-instructions.md"];
+
+/**
+ * IGNORE_BLOCK_RELS (phase 47, plan 47-09, D-28): the other path a `block` entry may name, the target's `.gitignore`,
+ * to which install appends one sentinel block holding the local context threads rule (state-layout.ts
+ * CONTEXT_THREADS_IGNORE_RULE), so lens answers stay out of the host repository's commits. It is not a route carrier:
+ * it is kept apart from BLOCK_RELS, so wholeFileEntryRels, install's route-note pass and the doctor's kit route checks
+ * never see it. No adapter kind's footprint claims it, so it is a shared path (host-tools.ts ADAPTER_FOOTPRINT): a
+ * per-agent uninstall keeps it while another agent stays installed.
+ */
+export const IGNORE_BLOCK_RELS: readonly string[] = [".gitignore"];
+/** The open and close lines of the `.gitignore` block (D-28). Both are `#` comments, so git reads them as comments. */
+export const IGNORE_OPEN = "# grugops: begin — local context threads stay out of git (D-28)";
+export const IGNORE_CLOSE = "# grugops: end";
 
 /**
  * wholeFileEntryRels (phase 34.1, plan 34.1-01, D-08, D-11; moved here by plan 34.1-25, D-33): THE ONE DERIVATION of
@@ -1154,7 +1167,9 @@ function entryProblem(e: unknown, scope: LedgerScope): string | null {
       return null;
     }
     case "block": {
-      if (!BLOCK_RELS.includes(e.path as string)) return `a block entry may name only ${BLOCK_RELS.join(" or ")}`;
+      if (!BLOCK_RELS.includes(e.path as string) && !IGNORE_BLOCK_RELS.includes(e.path as string)) {
+        return `a block entry may name only a route carrier (${BLOCK_RELS.join(" or ")}) or ${IGNORE_BLOCK_RELS.join(" or ")}`;
+      }
       const keys = keyProblem(e, ["path", "kind", "block", "separator"]);
       if (keys !== null) return keys;
       if (!isSha256Record(e.block)) return "its block is not a sha256 record";

@@ -33,8 +33,10 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { makeRepoMarker, MARKER_REL, type Run, runInstall, runUninstall, snapshotTree } from "./installer-paths.test-support.js";
+import { hermeticEnv, makeRepoMarker, MARKER_REL, type Run, runInstall, runUninstall, snapshotTree } from "./installer-paths.test-support.js";
 import { blockRecords, withLedger } from "./ledger.test-support.js";
+import { CONTEXT_THREADS_IGNORE_RULE } from "./state-layout.js";
+import { IGNORE_CLOSE, IGNORE_OPEN } from "./install-marker.js";
 
 // 2026-11-28, plan 46-03 (D-14): the scratch root is a repository (makeRepoMarker), so install and --migrate do not refuse the targets below it.
 const SCRATCH = makeRepoMarker(realpathSync(mkdtempSync(join(tmpdir(), "grugops-blocks-"))));
@@ -96,7 +98,8 @@ describe("sentinel blocks are removed by install's block entry (plan 33.1-33, ca
     install(b);
     const m = marker(b);
     const blocks = blockRecords(m) as Record<string, { block: string; separator: string }>;
-    expect(Object.keys(blocks).sort()).toEqual([COPILOT, "CLAUDE.md"].sort());
+    // Plan 47-09 (D-28): every scripted install also appends the local context threads rule block to `.gitignore`.
+    expect(Object.keys(blocks).sort()).toEqual([COPILOT, "CLAUDE.md", ".gitignore"].sort());
     const appended = appendedBlock(b, "CLAUDE.md", claude);
     expect(appended[0], "install wrote one separator newline before the block lines").toBe(0x0a);
     expect(blocks["CLAUDE.md"]).toEqual({ block: sha(appended.subarray(1)), separator: "blank-line" });
@@ -401,4 +404,121 @@ describe("the separator newline is removed only when it is provably install's (r
       expect(line).not.toMatch(/without a matching close marker/);
     });
   }
+});
+
+// ── The local context threads rule in `.gitignore` (phase 47, plan 47-09, D-28; RESEARCH Pitfall 8) ─────────────────
+// Every scripted install adds CONTEXT_THREADS_IGNORE_RULE to the target's `.gitignore` inside one grugops sentinel block,
+// through the same ensureBlock machinery as the CLAUDE.md block (a separate sentinel map, IGNORE_BLOCKS), recorded in
+// the install ledger as a `block` entry. Uninstall removes only the recorded block and deletes `.gitignore` only when
+// install created it and it still holds exactly what install wrote. `.gitignore` is a shared path: a per-agent
+// uninstall keeps it while another agent stays installed.
+describe(".gitignore threads rule (47-09)", () => {
+  const GI = ".gitignore";
+  const LABEL = ".gitignore (local context threads rule)";
+  const LINES = `${IGNORE_OPEN}\n${CONTEXT_THREADS_IGNORE_RULE}\n${IGNORE_CLOSE}\n`;
+  const lineOf = (out: string, status: string): string | undefined =>
+    out.split("\n").find((l) => new RegExp(`^ {2}${status}\\s+\\.gitignore \\(local context threads rule\\)`).test(l));
+  const installFor = (b: Box, flags: readonly string[], dryRun = false): Run => {
+    const r = runInstall(b.t, join(b.home, ".grugops"), flags, { home: b.home, dryRun, timeoutMs: 180_000 });
+    expect(r.stderr).not.toMatch(NO_STACK);
+    expect(r.status, r.stdout).toBe(0);
+    return r;
+  };
+
+  it("the rule line is the state-layout constant (premise)", () => {
+    expect(CONTEXT_THREADS_IGNORE_RULE).toBe("**/.grugops/context/*/threads/");
+    expect(IGNORE_OPEN.startsWith("#") && IGNORE_CLOSE.startsWith("#"), "both sentinels are git comments").toBe(true);
+  });
+
+  it("(a) no .gitignore: install creates it holding only the block (its separator newline, then the open, rule and close lines) and records the block and the created file", () => {
+    const b = box("gi-create");
+    const r = install(b);
+    expect(lineOf(r.stdout, "created"), r.stdout).toBeDefined();
+    expect(bytes(b, GI).toString("utf8")).toBe(`\n${LINES}`);
+    const rec = blockRecords(marker(b))[GI];
+    expect(rec, JSON.stringify(blockRecords(marker(b)))).toEqual({ block: sha(LINES), separator: "blank-line" });
+  });
+
+  it("(b) a user .gitignore with no final newline: the block is appended after a line end and the user's line is kept byte for byte", () => {
+    const b = box("gi-append");
+    put(b, GI, "node_modules/");
+    install(b);
+    expect(bytes(b, GI).toString("utf8")).toBe(`node_modules/\n${LINES}`);
+    expect(blockRecords(marker(b))[GI]).toEqual({ block: sha(LINES), separator: "line-end" });
+  });
+
+  it("(c) a second install changes no byte of .gitignore and reports the block as present", () => {
+    const b = box("gi-rerun");
+    put(b, GI, "node_modules/\n");
+    install(b);
+    const first = bytes(b, GI);
+    const r = install(b);
+    expect(bytes(b, GI).equals(first), r.stdout).toBe(true);
+    expect(lineOf(r.stdout, "skipped"), r.stdout).toMatch(/sentinel already present/);
+    expect(bytes(b, GI).toString("utf8").split(IGNORE_OPEN).length - 1, "exactly one block").toBe(1);
+  });
+
+  it("(d) a user .gitignore that already holds the rule line: install writes nothing there, says so, and records no block", () => {
+    const b = box("gi-user-rule");
+    const body = `dist/\n${CONTEXT_THREADS_IGNORE_RULE}   \nnode_modules/\n`;
+    put(b, GI, body);
+    const r = install(b);
+    expect(bytes(b, GI).toString("utf8")).toBe(body);
+    expect(lineOf(r.stdout, "skipped"), r.stdout).toMatch(/already ignores the local context threads/);
+    expect(blockRecords(marker(b))[GI]).toBeUndefined();
+  });
+
+  it("(e) --dry-run reports would-add for .gitignore and writes nothing", () => {
+    const b = box("gi-dry");
+    put(b, GI, "node_modules/\n");
+    const before = snapshotTree(b.t);
+    const r = installFor(b, ["--claude", "--dry-run"]);
+    expect(lineOf(r.stdout, "would-add"), r.stdout).toBeDefined();
+    expect(snapshotTree(b.t), r.stdout).toBe(before);
+    expect(bytes(b, GI).toString("utf8")).toBe("node_modules/\n");
+  });
+
+  it("(f) uninstall after (b) gives the user's .gitignore back byte for byte", () => {
+    const b = box("gi-undo-append");
+    put(b, GI, "node_modules/");
+    install(b);
+    const r = uninstall(b);
+    expect(r.status, r.stdout).toBe(0);
+    expect(JSON.stringify(bytes(b, GI).toString("utf8")), r.stdout).toBe(JSON.stringify("node_modules/"));
+  });
+
+  it("(g) uninstall after (a) deletes the .gitignore install created", () => {
+    const b = box("gi-undo-create");
+    install(b);
+    const r = uninstall(b);
+    expect(r.status, r.stdout).toBe(0);
+    expect(existsSync(at(b, GI)), r.stdout).toBe(false);
+  });
+
+  it("(h) uninstall after (a), when the user appended a line, keeps .gitignore with that line and removes only the block", () => {
+    const b = box("gi-undo-user-line");
+    install(b);
+    writeFileSync(at(b, GI), Buffer.concat([bytes(b, GI), Buffer.from("dist/\n")]));
+    const r = uninstall(b);
+    expect(r.status, r.stdout).toBe(0);
+    expect(existsSync(at(b, GI)), r.stdout).toBe(true);
+    const now = bytes(b, GI).toString("utf8");
+    expect(now, r.stdout).toContain("dist/\n");
+    expect(now).not.toContain(IGNORE_OPEN);
+    expect(now).not.toContain(CONTEXT_THREADS_IGNORE_RULE);
+  });
+
+  it("(i) .gitignore is shared: `uninstall --codex` while Claude Code stays keeps the block; removing the last agent takes it out", () => {
+    const b = box("gi-shared");
+    put(b, GI, "node_modules/\n");
+    installFor(b, ["--claude", "--codex"]);
+    const installed = bytes(b, GI);
+    const partial = runUninstall(b.t, join(b.home, ".grugops"), { home: b.home, timeoutMs: 120_000 }, ["--codex"]);
+    expect(partial.stderr).not.toMatch(NO_STACK);
+    expect(bytes(b, GI).equals(installed), partial.stdout).toBe(true);
+    expect(blockRecords(marker(b))[GI], "the kept marker still records the block").toBeDefined();
+    const last = runUninstall(b.t, join(b.home, ".grugops"), { home: b.home, timeoutMs: 120_000 }, ["--claude"]);
+    expect(last.status, last.stdout).toBe(0);
+    expect(bytes(b, GI).toString("utf8"), last.stdout).toBe("node_modules/\n");
+  });
 });
