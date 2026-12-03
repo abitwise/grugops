@@ -61,6 +61,17 @@
 - [ ] **CON-07**: A panel can include a risk lens that maps critical and major risks when the question calls for it.
 - [ ] **CON-08**: Panel lenses can run on different model tiers through the `models` dial.
 
+### Native sub-agents on every host
+
+Added 2026-12-03 by the Phase 47 planner, as the human directed in 47-CONTEXT.md (scope widened 2026-12-02; decisions D-20 to D-27, D-30, D-33).
+
+- [ ] **HOST-01**: Every role, the consultant base and lens adapters included, has a generated thin-pointer native sub-agent adapter for Codex CLI, Antigravity CLI, OpenCode, GitHub Copilot CLI and Pi (through `pi-subagents`), rendered from the single-source role text by the one adapter generator and freshness-checked; the Orchestrator stays each host's launch agent (D-20, D-27).
+- [ ] **HOST-02**: The Orchestrator is the only spawner on every host: no role adapter carries a spawn grant in its host's syntax, OpenCode's launch agent may spawn only `grugops-*` agents, Copilot role agents are not user-selectable, and where a host cannot restrict tools (Codex CLI) the gap is stated (D-21, D-23).
+- [ ] **HOST-03**: At zero config no non-Claude adapter writes a model; an optional closed `models.hosts.<host>` map translates each resolved alias to a user-chosen host model string, unknown hosts, aliases and unsafe values are refused by name, and no reasoning effort is written on a non-Claude host (D-22, D-33).
+- [ ] **HOST-04**: The installer writes each chosen host's sub-agent set and removes only what it wrote (idempotent, additive, dry-run, reversible), and `install --pi` refuses with the remedy `pi install npm:pi-subagents` when the package is not declared; grugops never installs it (D-20, D-25).
+- [ ] **HOST-05**: Workflow 17 spawns through a host's sub-agent tool where it exists and falls back to the sequential role switch otherwise; the host registry carries the sub-agent fact apart from `dispatch`, and the dispatch tables, the catalog and the WR-05 oracle read it (D-24, D-30).
+- [ ] **HOST-06**: Every non-Claude sub-agent path stays `UNKNOWN - verify` in the docs until a named human runs it live on that host, and the phase runs one live-run check per host (D-26).
+
 ### One-command install
 
 - [x] **INST-01**: A user installs grugops into the current repository with one pinned command copied from the README, `npx grugops@<version> --<agent>`, without cloning.
@@ -138,6 +149,12 @@ Which phases cover which requirements. Updated during roadmap creation.
 | CON-06 | Phase 47 | Pending |
 | CON-07 | Phase 47 | Pending |
 | CON-08 | Phase 47 | Pending |
+| HOST-01 | Phase 47 | Pending |
+| HOST-02 | Phase 47 | Pending |
+| HOST-03 | Phase 47 | Pending |
+| HOST-04 | Phase 47 | Pending |
+| HOST-05 | Phase 47 | Pending |
+| HOST-06 | Phase 47 | Pending |
 | INST-01 | Phase 46 | Complete |
 | INST-02 | Phase 46 | Complete |
 | INST-03 | Phase 46 | Complete |
@@ -153,11 +170,11 @@ Which phases cover which requirements. Updated during roadmap creation.
 | DOC-03 | Phase 48 | Pending |
 
 **Coverage:**
-- v1 requirements: 39 total
-- Mapped to phases: 39
+- v1 requirements: 45 total
+- Mapped to phases: 45
 - Unmapped: 0 ✓
-- By phase: 44 (7), 45 (11), 46 (11), 47 (8), 48 (2)
+- By phase: 44 (7), 45 (11), 46 (11), 47 (14), 48 (2)
 
 ---
 *Requirements defined: 2026-11-24*
-*Last updated: 2026-11-24 after roadmap creation (Phases 44–48)*
+*Last updated: 2026-12-03 — HOST-01 to HOST-06 added for the widened Phase 47 scope (47-CONTEXT.md, D-20 to D-27)*

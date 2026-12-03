@@ -137,7 +137,7 @@ Full phase details + milestone summary: `milestones/v3.0-ROADMAP.md` · requirem
 - [x] **Phase 44: Upstream source declaration and pin check** - a user declares a read-only upstream design source pinned by commit and entry-file blob; roles read it only at the pin through one reader, the Orchestrator reports pin state at session start, and upstream refs render in the trace's Requirement column (completed 2026-11-25)
 - [x] **Phase 45: Traceability, build requests and architecture as input** - tickets cite upstream IDs that are checked at the pin; a question or change that belongs upstream becomes a build request that blocks its tickets until a human sets a new pin; an upstream architecture is given input and grugops floors never move (completed 2026-11-27)
 - [x] **Phase 46: One-command install and install --migrate docs** - a user installs, updates, checks, migrates and uninstalls with one pinned `npx grugops@<version>` command from the README, releases publish from CI with human-approved staging, and the public docs name `install --migrate` (completed 2026-12-02)
-- [ ] **Phase 47: Universal consultant** - one parameterized consultant role, dispatched only by the Orchestrator, answers from declared sources first as `claim` or `observation`, sends upstream-scope questions to build requests, and in panel mode ends with where its lenses disagree
+- [ ] **Phase 47: Universal consultant** - one parameterized consultant role, dispatched only by the Orchestrator, answers from declared sources first as `claim` or `observation`, sends upstream-scope questions to build requests, and in panel mode ends with where its lenses disagree; every role also gets a generated native sub-agent on Codex CLI, Antigravity CLI, OpenCode, GitHub Copilot CLI and Pi (scope widened 2026-12-02)
 - [ ] **Phase 47.1: Configurable fast flow to local main** (INSERTED) - a human chooses at project start, and can change later, a config setting that lets agents merge straight to local `main` without a protected `main` on the git host; production deploy confirmation is unchanged
 - [ ] **Phase 48: Feature docs and the 3.1.0 release** - the public docs explain upstream sources, build requests and the consultant with claim anchors, and grugops ships as `3.1.0` through the new release path
 
@@ -360,18 +360,43 @@ Plans:
 
 ### Phase 47: Universal consultant
 
-**Goal**: A role or a human can get a sourced second opinion on a question outside the upstream owner's scope, from one consultant or a panel whose deliverable is where the lenses disagree, and the opinion never becomes verified memory on its own
+**Goal**: A role or a human can get a sourced second opinion on a question outside the upstream owner's scope, from one consultant or a panel whose deliverable is where the lenses disagree, and the opinion never becomes verified memory on its own; and on every supported host the Orchestrator can start each role, the consultant lenses included, as a native sub-agent generated from the same role text, with the sequential role switch kept as the fallback
 **Depends on**: Phase 44 (declared sources first) and Phase 45 (upstream-scope questions become build requests; the role byte budget left after its pointer lines)
-**Requirements**: CON-01, CON-02, CON-03, CON-04, CON-05, CON-06, CON-07, CON-08
+**Requirements**: CON-01, CON-02, CON-03, CON-04, CON-05, CON-06, CON-07, CON-08, HOST-01, HOST-02, HOST-03, HOST-04, HOST-05, HOST-06
 **Success Criteria** (what must be TRUE):
   1. One parameterized consultant role (topic and lens) exists with its procedure in a new workflow; its byte allocation is written before the role, and the role corpus stays within its budget (CON-01)
   2. Only the Orchestrator dispatches the consultant, on a `CONSULT` request from BA/PM, the System Analyst, the Architect or the Designer, or on a human's request; with no config it runs only on request (CON-02)
   3. The consultant answers from declared sources first and cites them; beyond them it answers only questions outside the upstream owner's scope, with sources or `UNKNOWN - verify`, and a question in the upstream owner's scope becomes a build request, never an answer (CON-03, CON-05)
   4. Consultant output enters the shared context only as `claim` or `observation`; a decision that rests on it cites it, and a compliance, privacy or money claim goes to a named human (CON-04)
   5. With the dial at panel (enterprise; single is the lean default) the lenses answer independently, can run on different model tiers through the `models` dial, can include a risk lens that maps critical and major risks when the question calls for it, and one synthesis ends with where they disagree and why, with no vote (CON-06, CON-07, CON-08)
+  6. Every role, the consultant base and lens adapters included, has a generated, freshness-checked sub-agent file for Codex CLI, Antigravity CLI, OpenCode, GitHub Copilot CLI and Pi; the Orchestrator stays the launch agent and the only spawner, and no role file can spawn where the host lets grugops say so (HOST-01, HOST-02)
+  7. At zero config no non-Claude adapter writes a model; a closed `models.hosts` map translates the dial's aliases to user-chosen host model strings, and no reasoning effort is written off Claude Code (HOST-03)
+  8. The installer writes and removes each host's sub-agent set per host flag by the installer contract, and `install --pi` refuses with `pi install npm:pi-subagents` when that package is not declared, never installing it (HOST-04)
+  9. Workflow 17 spawns with each host's own tool and falls back to the role switch, the docs and gates read the registry's separate `subagents` fact, and every non-Claude sub-agent path stays `UNKNOWN - verify` until a named human runs it live, one live-run check per host (HOST-05, HOST-06)
 
-**Plans**: TBD
-**Notes**: The last kit change: its byte budget depends on what Phases 44 and 45 spent (the role corpus is near 61 KB against a 64,000 B warning). Registering a 20th role and a new workflow moves many pins (role and workflow counts, ceilings, model tiers, generated adapters, hook manifest, catalog, install census tests); plan one task that regenerates everything. S-08: no always-on skeptic lens. Out of scope: multi-round debate, a judge that picks a winner, one role per domain. Research flag: CON-08 reverses the research default of one consultant adapter, so how lenses reach different model tiers (role schema tier values in `scripts/canonical-frontmatter.ts` are `UNKNOWN - verify`), and panel isolation (one context folder per lens, then one synthesis task). Budget one adversarial red-team round on the new advisory output. Domain packs stay in backlog 999.13. Names settled in Phase 44 (S-06, 44-CONTEXT.md), to build here: the dial is `consult.mode` with values `single` and `panel`, lean `single` and enterprise `panel`, an object so `consult.lenses` can join; with no config a consult runs only on request (D-03); a role asks with an `observation` whose body opens with `Consult:` (D-05).
+**Plans:** 18 plans
+
+Plans:
+- [ ] 47-01-PLAN.md — `consult` config grammar and validator arm; the lens vocabulary authority (wave 1)
+- [ ] 47-02-PLAN.md — `lenses:` role key: base plus lens adapters, tiered per adapter stem through the `models` dial (wave 2)
+- [ ] 47-03-PLAN.md — check-role-rules admits post-baseline roles; role corpus cap 68,000 / 71,600 B (D-01) (wave 1)
+- [ ] 47-04-PLAN.md — `note.js thread` verb and the `claim.js done` lens rule for the local threads tier (D-28) (wave 2)
+- [ ] 47-05-PLAN.md — host registry `subagents` field and the per-host sub-agent renderer (wave 3)
+- [ ] 47-06-PLAN.md — `models.hosts` map, its validator arm and the host-scope docs (wave 4)
+- [ ] 47-07-PLAN.md — the one generator writes every host set; freshness covers them; installer mirror twins; Degraded wording (wave 5)
+- [ ] 47-08-PLAN.md — WR-05 oracle, dispatch tables, how-it-works anchor and catalog read `subagents` (D-30) (wave 4)
+- [ ] 47-09-PLAN.md — installer `.gitignore` threads block, additive and reversible (D-28) (wave 3)
+- [ ] 47-10-PLAN.md — host spawn guard, OpenCode launch-agent spawn restriction, banned-claims host part (wave 6)
+- [ ] 47-11-PLAN.md — installer writes and removes host sub-agent sets; `install --pi` requires pi-subagents (wave 6)
+- [ ] 47-12-PLAN.md — Workflow 17 spawn-or-switch, role-switch protocol scope, install guide host sections, CLAUDE.md (wave 7)
+- [ ] 47-13-PLAN.md — consultant role, Workflow 19, four pointer lines and the Orchestrator's consult lines (wave 8)
+- [ ] 47-14-PLAN.md — the single D-27 registration task: every pin moves once (wave 9)
+- [ ] 47-15-PLAN.md — the D-19 red-team round and the human's ruling on residuals (wave 10)
+- [ ] 47-16-PLAN.md — live-run kit; Codex CLI and Antigravity CLI live runs (wave 11)
+- [ ] 47-17-PLAN.md — OpenCode and Copilot CLI live runs; pi-subagents legitimacy check (wave 12)
+- [ ] 47-18-PLAN.md — Pi live run, live results into the docs, full-suite comparison (wave 13)
+
+**Notes**: Scope widened by the human on 2026-12-02 (47-CONTEXT.md D-20 to D-27): native sub-agents on every host, requirements HOST-01 to HOST-06 added 2026-12-03. Plan-time decisions D-28 to D-33 (2026-12-03): lens answers in the local threads tier, a prose human stop, a separate `subagents` registry field, one phase in two waves meeting in one registration task, nine role headings, no effort off Claude Code. The last kit change: its byte budget depends on what Phases 44 and 45 spent (the role corpus is near 61 KB against a 64,000 B warning). Registering a 20th role and a new workflow moves many pins (role and workflow counts, ceilings, model tiers, generated adapters, hook manifest, catalog, install census tests); plan one task that regenerates everything. S-08: no always-on skeptic lens. Out of scope: multi-round debate, a judge that picks a winner, one role per domain. Research flag: CON-08 reverses the research default of one consultant adapter, so how lenses reach different model tiers (role schema tier values in `scripts/canonical-frontmatter.ts` are `UNKNOWN - verify`), and panel isolation (one context folder per lens, then one synthesis task). Budget one adversarial red-team round on the new advisory output. Domain packs stay in backlog 999.13. Names settled in Phase 44 (S-06, 44-CONTEXT.md), to build here: the dial is `consult.mode` with values `single` and `panel`, lean `single` and enterprise `panel`, an object so `consult.lenses` can join; with no config a consult runs only on request (D-03); a role asks with an `observation` whose body opens with `Consult:` (D-05).
 
 ### Phase 47.1: Configurable fast flow to local main (INSERTED)
 
@@ -407,7 +432,7 @@ Plans:
 | 44. Upstream source declaration and pin check | v3.1 | 14/14 | Complete    | 2026-11-25 |
 | 45. Traceability, build requests and architecture as input | v3.1 | 16/16 | Complete    | 2026-11-27 |
 | 46. One-command install and install --migrate docs | v3.1 | 26/26 | Complete    | 2026-12-02 |
-| 47. Universal consultant | v3.1 | 0/TBD | Not started | - |
+| 47. Universal consultant | v3.1 | 0/18 | Planned | - |
 | 47.1. Configurable fast flow to local main | v3.1 | 0/TBD | Not started | - |
 | 48. Feature docs and the 3.1.0 release | v3.1 | 0/TBD | Not started | - |
 

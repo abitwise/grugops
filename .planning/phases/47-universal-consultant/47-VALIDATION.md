@@ -53,6 +53,52 @@ The planner fills this table with one row per task. Requirement coverage from 47
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
+### Per-task rows (filled by the planner, 2026-12-03)
+
+| Plan-Task | Req | Primary automated check | Test file exists at HEAD | Status |
+|-----------|-----|-------------------------|--------------------------|--------|
+| 47-01-T1 | CON-02, CON-06, CON-07 | `npx vitest run scripts/validate.test.ts` (describe `consult config arm (47-01)`) | ✅ (new cases) | ⬜ |
+| 47-01-T2 | CON-02 | `npx vitest run scripts/config-governance-consistency.test.ts scripts/model-dial-consistency.test.ts` | ✅ | ⬜ |
+| 47-02-T1 | CON-08 | `npx vitest run scripts/generate-role-adapters.test.ts` (`lens adapters (47-02)`) | ✅ (new cases) | ⬜ |
+| 47-02-T2 | CON-08, CON-01 | `npx vitest run scripts/kit-model.test.ts scripts/model-tiers.test.ts scripts/canonical-frontmatter.test.ts` | ✅ (new cases) | ⬜ |
+| 47-03-T1 | CON-01 | `npx vitest run scripts/check-role-rules.test.ts` (`post-baseline roles (47-03)`) | ✅ (new cases) | ⬜ |
+| 47-03-T2 | CON-01 | `node scripts/check-foundation-guards.js` (D-01 line) | ✅ | ⬜ |
+| 47-04-T1 | CON-06 | `npx vitest run scripts/runnable-ref/claim.test.ts -t "lens thread completion"` | ✅ (new cases) | ⬜ |
+| 47-04-T2 | CON-06 | `npx vitest run scripts/runnable-ref/note.test.ts scripts/runnable-ref/claim.test.ts` | ✅ (new cases) | ⬜ |
+| 47-05-T1 | HOST-01, HOST-02 | `npx vitest run install/host-tools.test.ts scripts/host-subagents.test.ts` | ❌ W0: scripts/host-subagents.test.ts created here | ⬜ |
+| 47-05-T2 | HOST-01, HOST-02 | `npx vitest run scripts/host-subagents.test.ts` (`host shapes (47-05)`) | created in T1 | ⬜ |
+| 47-06-T1 | HOST-03 | `npx vitest run scripts/host-subagents.test.ts scripts/validate.test.ts` | ✅ | ⬜ |
+| 47-06-T2 | HOST-03 | `npx vitest run scripts/model-dial-consistency.test.ts` | ✅ | ⬜ |
+| 47-07-T1 | HOST-01 | `npx vitest run scripts/generate-role-adapters.test.ts install/install.test.ts` | ✅ (new cases) | ⬜ |
+| 47-07-T2 | HOST-01 | `npx vitest run scripts/adapters-freshness.test.ts` (`host sets (47-07)`) | ✅ (new cases) | ⬜ |
+| 47-07-T3 | HOST-05 | `node scripts/check-foundation-guards.js` (TIER_BEATS) | ✅ | ⬜ |
+| 47-08-T1 | HOST-05, HOST-06 | `npx vitest run scripts/check-uat-oracles.test.ts`; `node scripts/check-foundation-guards.js` | ✅ (new cases) | ⬜ |
+| 47-08-T2 | HOST-05 | `npm run check:claim-anchors && npm run check:story-docs` | ✅ | ⬜ |
+| 47-08-T3 | HOST-05 | `npx vitest run scripts/generate-catalog.test.ts` | ✅ (new cases) | ⬜ |
+| 47-09-T1 | CON-06 | `npx vitest run install/sentinel-block-record.test.ts -t "gitignore threads rule"` | ✅ (new cases) | ⬜ |
+| 47-09-T2 | CON-06 | same, `--check`/`--update` cases | ✅ (new cases) | ⬜ |
+| 47-10-T1 | HOST-02 | `npm run freshness:host-entries && node scripts/check-foundation-guards.js` (`guard_host_spawn`) | ✅ | ⬜ |
+| 47-10-T2 | HOST-02 | `npx vitest run scripts/check-foundation-guards.test.ts -t "guard_host_spawn"` | ✅ (new cases) | ⬜ |
+| 47-10-T3 | HOST-02 | `npm run check:banned-claims` (`hostAdapters 0`) | ✅ | ⬜ |
+| 47-11-T1 | HOST-04 | `npx vitest run install/host-tools.test.ts install/host-entries.test.ts -t "47-11"` | ✅ (new cases) | ⬜ |
+| 47-11-T2 | HOST-04 | `npx vitest run install/host-entries.test.ts install/uninstall-removal.test.ts -t "47-11"` | ✅ (new cases) | ⬜ |
+| 47-11-T3 | HOST-04 | `npx vitest run install/host-entries.test.ts -t "pi-subagents check"` | ✅ (new cases) | ⬜ |
+| 47-12-T1 | HOST-05 | `npm run check:imperative-lexicon && node scripts/check-diff-disposition.js` | ✅ | ⬜ |
+| 47-12-T2 | HOST-06, HOST-02, HOST-04 | `npx vitest run scripts/tier-kit-text.test.ts install/host-tools-prose.test.ts` | ✅ | ⬜ |
+| 47-12-T3 | HOST-05 | `grep -c "spawnable-subagent model" CLAUDE.md` is 0 | — | ⬜ |
+| 47-13-T1 | CON-01 | `npx vitest run scripts/flow-guidance-text.test.ts -t "consultant role"` | ✅ (new cases) | ⬜ |
+| 47-13-T2 | CON-02 to CON-07 | `npx vitest run scripts/flow-guidance-text.test.ts -t "47-13"` | ✅ (new cases) | ⬜ |
+| 47-13-T3 | CON-02, CON-04 | same, `consult pointer lines (47-13)` | ✅ (new cases) | ⬜ |
+| 47-14-T1 | CON-01, CON-08, HOST-01 | every gate and `npm run freshness:*` (D-27 single task) | ✅ | ⬜ |
+| 47-14-T2 | CON-01, CON-08, HOST-01 | targeted scripts suites and `npx vitest run install/` | ✅ | ⬜ |
+| 47-15-T1 | CON-03 to CON-06 | 47-15-RED-TEAM.md has four attack sections (manual-only behavior) | — | ⬜ |
+| 47-15-T2 | CON-04 | human ruling recorded (checkpoint) | — | ⬜ |
+| 47-16-T1 | HOST-06 | 47-16-LIVE-RUNS.md results table with five `pending` rows | — | ⬜ |
+| 47-16-T2/T3, 47-17-T1/T2, 47-18-T1 | HOST-06 | one human live run per host (manual-only, D-26) | — | ⬜ |
+| 47-17-T3 | HOST-04 | blocking human legitimacy check for `pi-subagents` | — | ⬜ |
+| 47-18-T2 | HOST-06 | `node scripts/check-foundation-guards.js && npm run check:claim-anchors` | ✅ | ⬜ |
+| 47-18-T3 | all | full suite at HEAD vs the pre-phase commit, compared by test name | ✅ | ⬜ |
+
 ---
 
 ## Wave 0 Requirements
