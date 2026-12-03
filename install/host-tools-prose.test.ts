@@ -253,18 +253,11 @@ interface Exemption {
 // Plan 34.1-04 removed two entries that went stale with the Antigravity CLI rename (phase 34.1, D-12): the R2 block
 // and the oracle's SCOPE_SENTENCE pin now name the hosts that accept a per-agent `model` field without Antigravity CLI
 // (whose support is `UNKNOWN - verify`) and without Pi, so neither omits exactly one host and neither is a finding.
-const EXEMPTIONS: readonly Exemption[] = [
-  {
-    file: "agent-factory/packaging/subagent.frontmatter.md",
-    rule: "B",
-    needle: "R3, whether grugops should emit for the other host CLIs",
-    reason:
-      "The list names the hosts grugops could generate agent definitions for. The registry host it " +
-      "leaves out has no per-agent definition format, so it is not a candidate (plan 34-07, D-12).",
-  },
-];
+// Plan 47-07 (2026-12-03) removed the last entry, the R3 residual in subagent.frontmatter.md: that block now names
+// every host that gets a generated role sub-agent set, Pi included, so it omits no host and is not a finding.
+const EXEMPTIONS: readonly Exemption[] = [];
 /** Pinned: moves only in the commit that adds or removes an exemption. */
-const EXEMPTION_COUNT = 1;
+const EXEMPTION_COUNT = 0;
 /** Pinned: Rule A exemptions are allowed only for a phrase that is not about host CLIs; none today. */
 const RULE_A_EXEMPTION_COUNT = 0;
 

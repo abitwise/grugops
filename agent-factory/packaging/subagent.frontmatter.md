@@ -141,8 +141,8 @@ runtime ignores, and never claim an enforcement you lack.
 - **Reduced** — `Agent` is available but the session is a default main thread, what `/grugops`
   gets. Schedule in parallel to the same cap. The grant is **not** runtime-enforced here —
   this session's agent declares no allowlist. Say so, and stay inside it by instruction.
-- **Degraded** — `Agent` is absent (the non-Claude-Code host CLIs, or a sub-agent at the
-  nesting limit). Drain the same queue at concurrency one via
+- **Degraded** — `Agent` is absent (a session with no sub-agent tool, the minimal markdown
+  install, or a sub-agent at the nesting limit). Drain the same queue at concurrency one via
   `agent-factory/roles/_role-switch-protocol.md` — one window, prior context dropped between
   roles — and announce it.
 
@@ -264,8 +264,8 @@ failure lands in CI rather than on a user's machine.
   shapes above are the thing checked and a documentation line like this one can never stand in for
   them. It bans the retired relay vocabulary on both. Note what is **not** banned: the
   execution-topology phrasing about one window with prior context dropped between roles is
-  deliberately kept — it is the degraded tier's own wording above and describes how roles activate on
-  the host CLIs that cannot spawn sub-agents.
+  deliberately kept — it is the degraded tier's own wording above and describes how roles activate in
+  a session that has no sub-agent tool.
 - **`coordinator: true`** — grugops's own greppable marker, which the foundation guard keys on
   to decide which adapter MUST hold the spawn grant and which MUST NOT. It is not a documented
   platform field; the Claude Code loader ignores unknown frontmatter keys, so the marker is
@@ -277,12 +277,15 @@ failure lands in CI rather than on a user's machine.
   to spawn nested agents up to the depth cap — so do not rely on a nested allowlist to scope a
   spawned role's further spawns. grugops writes no `.claude/settings.json` agent entry into a
   user's repository, so the flag is the full-capability path this kit documents.
-- **The other host CLIs** — Codex, Antigravity, OpenCode, Copilot and Pi have no host spawn mechanism
-  that this kit uses (the launch agents install writes for Antigravity, OpenCode and Copilot are meant to
-  start the session with the Orchestrator pointer as its main agent, and Pi's launch file is appended to
-  Pi's system prompt; none of them gives the session an `Agent` tool this kit uses, and Codex gets
-  none), so the coordinator there is always in the degraded tier: it drains the same queue at
-  concurrency one via `agent-factory/roles/_role-switch-protocol.md`. The grant is a
+- **The other host CLIs** — Codex, Antigravity, OpenCode, Copilot and Pi (Pi with the `pi-subagents`
+  package) each get a generated role sub-agent set in their own format; the files and fields are listed
+  in `agent-factory/packaging/adapters.md`. The Orchestrator stays each host's launch agent or main
+  session and is the only spawner: no role file grants its host's spawn tool. The launch agents install
+  writes for Antigravity, OpenCode and Copilot start the session with the Orchestrator pointer as its
+  main agent, Pi's launch file is appended to Pi's system prompt, and Codex has no launch file. Where a
+  session has no sub-agent tool, the role switch stays the fallback: the coordinator drains the same
+  queue at concurrency one via `agent-factory/roles/_role-switch-protocol.md`. Every spawn path off
+  Claude Code is `UNKNOWN - verify` until a named human runs it live. The enumerated grant is a
   Claude-Code-only capability, and the on-disk result is the same either way. Which launch forms a
   human verified live is stated in the "Using grugops on" sections of `install/README.md`.
 
@@ -324,11 +327,12 @@ established. Direction of the unknown: the scope sentence above says only that t
 per-agent `model` field in their own agent-definition formats, which the reference page states
 directly, and the same point is carried independently by Codex CLI and OpenCode.
 
-**`UNKNOWN - verify` — R3, whether grugops should emit for the other host CLIs.** Whether this kit
-should generate per-role agent definitions for Codex CLI, Antigravity CLI, OpenCode and GitHub Copilot CLI —
-which would give either dial somewhere to write on those hosts — was deliberately not researched. It
-is a scope question for a later phase, not a fact this section establishes. Direction of the
-unknown: the scope sentence above describes what this kit emits today and is not a decision that it
-never will emit more.
+**`UNKNOWN - verify` — R3, whether grugops should emit for the other host CLIs.** The scope question
+is settled: this kit now generates a per-role sub-agent set for Codex CLI, Antigravity CLI, OpenCode,
+GitHub Copilot CLI and Pi (with the `pi-subagents` package), and the model dial reaches those files only
+through `models.hosts`. What stays unknown is whether each host loads those files and honours their
+fields at run time. Direction of the unknown: the sections above describe what this kit writes, which
+the generator and its freshness gate establish; that a host acts on it is not established until a named
+human runs it live.
 
 Reference: `code.claude.com/docs/en/sub-agents`.

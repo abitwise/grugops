@@ -396,9 +396,17 @@ const RESIDUAL_ANCHORS = [
 ] as const;
 
 /**
+ * THE SPAWN-PATH CLAUSE (plan 47-07, D-26), verbatim, in "The other host CLIs" bullet of the authority: every other
+ * host now gets a generated role sub-agent set, and whether a spawn off Claude Code works is `UNKNOWN - verify` until
+ * a named human runs it live. It carries one marker, counted below.
+ */
+const SPAWN_PATH_CLAUSE = "Every spawn path off\n  Claude Code is `UNKNOWN - verify` until a named human runs it live.";
+
+/**
  * Every `UNKNOWN - verify` marker in the authority document, pinned as a NUMBER.
  *
- * Four today: assumption A1, plus residuals R1, R2 and R3. This number exists so a fifth marker
+ * Four until plan 47-07: assumption A1, plus residuals R1, R2 and R3; the unknown clause and (plan 47-07) the
+ * spawn-path clause each add their own. This number exists so a fifth marker
  * cannot arrive silently — the previous shape of the A1 case measured "whichever marker comes
  * first", so a new one landing above A1 would have changed what an existing case measured without
  * changing any assertion. Now the count moves in the commit that adds the marker, and the reader of
@@ -406,7 +414,11 @@ const RESIDUAL_ANCHORS = [
  *
  * PROMOTE TRIGGER: a new `UNKNOWN - verify` in agent-factory/packaging/subagent.frontmatter.md.
  */
-const UNKNOWN_VERIFY_MARKER_COUNT = 1 + RESIDUAL_ANCHORS.length + occurrences(UNKNOWN_CLAUSE, "UNKNOWN - verify");
+const UNKNOWN_VERIFY_MARKER_COUNT =
+  1 +
+  RESIDUAL_ANCHORS.length +
+  occurrences(UNKNOWN_CLAUSE, "UNKNOWN - verify") +
+  occurrences(SPAWN_PATH_CLAUSE, "UNKNOWN - verify");
 
 /**
  * The host CLIs the scope paragraph names OTHER THAN Claude Code, DERIVED FROM THE DOCUMENT'S OWN
@@ -968,6 +980,11 @@ describe("model dial — one authority for the Claude-Code-only scope statement 
     const line = readSurface("hostGuidance").split("\n")[Number(cited![1]) - 1] ?? "";
     expect(line, `CLAUDE.md line ${cited![1]} is the \`model\` field row the aliases are sourced from`).toContain("**`model`**");
     for (const alias of MODEL_ALIASES) expect(line, `CLAUDE.md line ${cited![1]} does not carry ${alias}`).toContain(`\`${alias}\``);
+  });
+
+  it("the authority's spawn-path clause is present exactly once and carries one marker (plan 47-07, D-26)", () => {
+    expect(occurrences(readSurface("authority"), SPAWN_PATH_CLAUSE)).toBe(1);
+    expect(occurrences(SPAWN_PATH_CLAUSE, "UNKNOWN - verify")).toBe(1);
   });
 
   it("the authority's `UNKNOWN - verify` markers are pinned at the disclosed count", () => {
