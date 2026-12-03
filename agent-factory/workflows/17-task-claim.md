@@ -20,7 +20,7 @@ It builds directly on `agent-factory/workflows/16-context-read-write.md` (the re
 - The queue root and the subtask id under `pending/`.
 - The subtask's existing shared verified context, read per Workflow 16 before the work starts.
 - `queue.wip_limit` and `queue.stale_ttl_minutes` from `.grugops/factory.config.json`, read by `tools/grugops/claim.js`. A missing or malformed value falls back to its documented default, and the command says so.
-- The adapter name (`--by`), and the level (`--level`) for a level adapter. Where the `Agent` tool does not exist, use the adapter name all the same: `grugops-<role-stem>`, or `grugops-software-engineer-<level>` for the engineer.
+- The adapter name (`--by`), and the level (`--level`) for a level adapter. Where no sub-agent spawn tool exists, use the adapter name all the same: `grugops-<role-stem>`, or `grugops-software-engineer-<level>` for the engineer.
 
 ## The claim/note seam
 Two distinct things, never blurred:
@@ -43,6 +43,7 @@ Width is how many role agents run at once. Depth is how many layers a spawned ag
 - On those versions the host version is the cause, not grugops.
 - At the depth limit the platform withholds `Agent` rather than raising an error. A role agent at that depth does the work itself, a correct silent degrade.
 - Depth and width bound nested spawning; no nested allowlist does.
+- On the other hosts grugops relies on no nesting and no synchronous return. Only the Orchestrator spawns. OpenCode and Pi run sub-agents in the background. The Orchestrator reads each result from `done/` and the shared context.
 
 ## Steps
 Run these in order, from the repository root. `<task>` is the subtask id. If `tools/grugops/claim.js` or `tools/grugops/note.js` is absent, stop and name the scripted install.
@@ -55,22 +56,22 @@ Run these in order, from the repository root. `<task>` is the subtask id. If `to
 
 3. Claim each subtask just before its dispatch (Orchestrator). Run `node tools/grugops/claim.js claim <task> --by <adapter>`. Add `--level <level>` for a level adapter. The command makes `claimed/<task>/` atomically, writes `claim.md`, moves the subtask in and re-renders `now-running.md`. Exit 0 prints `claimed <task> by <adapter>`. Exit 1 with the line `lost <task>` on stdout is a lost claim, NOT an error. Take the next pending task. Never put two agents on one task. Any other exit, or exit 1 without that line, is a genuine failure: stop and surface it.
 
-4. Hand the subtask to the adapter named in `--by` (Orchestrator). Where the `Agent` spawn tool exists, spawn that adapter with the task reference and nothing else. Start a tiered engineer by adapter name, as a non-fork sub-agent. Pass no `model` or `effort` parameter on the spawn call. Where the tool does not exist, switch role per `agent-factory/roles/_role-switch-protocol.md`.
+4. Hand the subtask to the adapter named in `--by` (Orchestrator). Where the host has a sub-agent spawn tool, spawn that adapter with the task reference and nothing else. On Claude Code the tool is `Agent`, and `install/README.md` names each other host's tool. Start a tiered engineer by adapter name, on Claude Code as a non-fork sub-agent. Pass no `model` or `effort` parameter on the spawn call. Where no sub-agent spawn tool exists, switch role per `agent-factory/roles/_role-switch-protocol.md`.
 
 5. Read the subtask's shared context per step 1 of WF16 (`node tools/grugops/note.js read <folder>`) before the work starts (role). Start from the verified findings, decisions, and recorded failed attempts, not a blank slate. Do not re-derive what the context already holds; do not retry a recorded failed attempt.
 
 6. Implement the subtask (role). Write only after you verify. Record results into the shared verified context ONLY via WF16, under the honest note kind. The writer is `node tools/grugops/note.js add`, the host copy of `context-io.ts` `appendNote`. A `finding` needs a real stamp; soft results go in as `claim` / `observation`. Evidence pointing at a committed UAT spec goes in as an `artifact-ref`. It carries `sha`, `gate_run` and `content_hash`. `appendNote` consults the admission authority for EVERY note it takes, whatever its kind. A `finding` stamped `§14-gate#<id>` is admitted only against a live green verdict with that per-run id. An `artifact-ref` is admitted only against a live green verdict for its `gate_run`. A host repository with only a scripted install has no gate stamp, so there both are refused. A plugin install counts as a host too, and it carries the verdict verb. So a gate stamp there is no proof that a gate ran. WF16 step 3 names the record to write instead (residual R-41-10). Anything the authority refuses is refused here, and nothing is written. When the governance root cannot be named, every note is refused. WF16 names the stop. The admission rules live in WF16; this workflow references them and does not restate them. Coordination is ONLY through the on-disk substrate — never relay data agent-to-agent.
 
-7. Run `node tools/grugops/claim.js done <task>` as the role's last act, once its notes are published (role). It moves the subtask to `done/`, releases the claim directory and re-renders `now-running.md`. It refuses with exit 1 when the task's context folder holds no sealed note since the claim's `at`. Its `not-done <task>:` line names any unsealed notes it found. Publish what is missing with `node tools/grugops/note.js add` per WF16, then run it again. Any other exit, or exit 1 without that line, is a genuine failure. Stop, surface it and leave the claim in place. Never move a subtask by hand.
+7. Run `node tools/grugops/claim.js done <task>` as the role's last act, once its notes are published (role). It moves the subtask to `done/`, releases the claim directory and re-renders `now-running.md`. It refuses with exit 1 when the task's context folder holds no sealed note since the claim's `at`. Its `not-done <task>:` line names any unsealed notes it found. Publish what is missing with `node tools/grugops/note.js add` per WF16, then run it again. Any other exit, or exit 1 without that line, is a genuine failure. Stop, surface it and leave the claim in place. Never move a subtask by hand. A consultant lens task, claimed `--by grugops-consultant-<lens>`, completes on its lens thread per Workflow 19, not on a sealed note.
 
 8. Verify each close when the agent returns (Orchestrator). Confirm `done/<task>.md` exists and the notes are published. A task still in `claimed/` follows `## Keep capacity full`.
 
 ## Keep capacity full
-A refill runs on every agent return or completion notice and on every user turn. No timer and no polling drives it. The same text holds on every host: the rules turn on whether the `Agent` spawn tool exists, never on a host name.
+A refill runs on every agent return or completion notice and on every user turn. No timer and no polling drives it. The same text holds on every host: the rules turn on whether a sub-agent spawn tool exists, never on a host name.
 
 - Read `free`, then claim and dispatch up to that many subtasks per steps 3 and 4. End the turn only after that.
 - Take ready work by board priority. A started ticket outranks a new one, each pull passes the Definition of Ready, and ties keep board order.
-- Where the `Agent` tool does not exist, a refill means taking the next ready task.
+- Where no sub-agent spawn tool exists, a refill means taking the next ready task.
 - With no ready work, claim nothing and end the turn.
 - Close a finished agent by never reusing it. New work always goes to a fresh spawn of the named adapter.
 - When an agent returned and its task is still in `claimed/`, leave the claim alone. Resume or re-spawn the same adapter to publish what is missing and run `done`. The slot stays busy until then.
@@ -83,7 +84,7 @@ Run the stale sweep only at session start, including the fresh-session fallback.
 
 1. Read `now-running.md` and `memory-bank/plans/board.md`.
 2. Run `node tools/grugops/claim.js sweep`.
-3. Stop and name each entry `sweep` prints on a `kept` or `left` line, so a human resolves it. Never re-spawn a task named on such a line. Finish each other claim still in `now-running.md`. No agent runs it now. Re-spawn the adapter named in `by`, to finish the task and run `done`. Where the `Agent` tool does not exist, switch to that role instead. The re-spawn fills the slot the claim already holds. A row with an empty `by` names no adapter. A sweep after the TTL reclaims one whose directory holds no usable record.
+3. Stop and name each entry `sweep` prints on a `kept` or `left` line, so a human resolves it. Never re-spawn a task named on such a line. Finish each other claim still in `now-running.md`. No agent runs it now. Re-spawn the adapter named in `by`, to finish the task and run `done`. Where no sub-agent spawn tool exists, switch to that role instead. The re-spawn fills the slot the claim already holds. A row with an empty `by` names no adapter. A sweep after the TTL reclaims one whose directory holds no usable record.
 4. If `.grugops/factory.config.json` declares `upstream`, run `node tools/grugops/upstream.js check` and report each printed line. On `head-moved`, keep working at the pin, and never edit a pin. On `blob-mismatch` or `UNKNOWN - verify`, report each subtask reading that source as `BLOCKED` with the reason Workflow 20 names. Then run `node tools/grugops/upstream.js requests` and report each printed line per Workflow 20.
 5. Refill per `## Keep capacity full`.
 

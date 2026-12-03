@@ -6,7 +6,7 @@ tier: core
 
 This file is the single source for how a role activates. Every entry point names it by path; nobody else copies the steps.
 
-The default is one context window with sequential role-load: the Orchestrator loads each role's file into the same window in turn. On the non-spawning host CLIs (Codex, Antigravity, OpenCode, Copilot, Pi) it is the only mode. On Claude Code the coordinator (the orchestrator adapter, which carries `coordinator: true`) may spawn role agents instead. They get the same roles, the same shared context and the same gates; only the dispatch differs. The steps below are the same in both modes.
+The default is one context window with sequential role-load: the Orchestrator loads each role's file into the same window in turn. Where no sub-agent spawn tool exists (sub-agents switched off, the minimal markdown install, an older host version), it is the only mode. Where a spawn tool exists, the Orchestrator spawns role agents instead (Workflow 17 step 4). On Claude Code it is the coordinator, the orchestrator adapter with `coordinator: true`. They get the same roles, the same shared context and the same gates; only the dispatch differs. The steps below are the same in both modes.
 
 ## The 5 steps
 

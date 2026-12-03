@@ -130,6 +130,16 @@ describe("Workflow 17 reads as one command per step (plan 41-04; RUN-05, D-01, D
     expect(hand).toContain("`agent-factory/roles/_role-switch-protocol.md`");
   });
 
+  it("spawns with the host's tool or switches role, relies on no nesting off Claude Code, and ends a lens task on its thread (plan 47-12; D-21, D-24, D-28)", () => {
+    const hand = step(WF17, 4);
+    expect(hand).toContain("Where the host has a sub-agent spawn tool, spawn that adapter with the task reference and nothing else.");
+    expect(hand).toContain("Where no sub-agent spawn tool exists, switch role per");
+    const platform = section(WF17, "Platform depth and width");
+    expect(platform).toContain("On the other hosts grugops relies on no nesting and no synchronous return.");
+    expect(platform).toContain("The Orchestrator reads each result from `done/` and the shared context.");
+    expect(step(WF17, 7)).toContain("completes on its lens thread per Workflow 19, not on a sealed note.");
+  });
+
   it("makes `done` the role's last act in step 7, with its refusal and no hand move", () => {
     const done = step(WF17, 7);
     expect(done).toContain("as the role's last act");
@@ -410,9 +420,11 @@ describe("Workflow 17 keeps capacity full (plan 41-04; RUN-02, D-06, D-09, D-10,
   });
 
   it("states a refill on a host with no spawn tool without naming a host", () => {
-    expect(section(WF17, "Keep capacity full")).toContain(
-      "Where the `Agent` tool does not exist, a refill means taking the next ready task.",
-    );
+    // Plan 47-12 (D-24): the rule turns on any sub-agent spawn tool, no longer on Claude Code's `Agent` tool.
+    const keep = section(WF17, "Keep capacity full");
+    expect(keep).toContain("Where no sub-agent spawn tool exists, a refill means taking the next ready task.");
+    expect(keep).toContain("the rules turn on whether a sub-agent spawn tool exists, never on a host name.");
+    expect(keep).not.toContain("`Agent`");
   });
 });
 
@@ -497,9 +509,10 @@ describe("Workflow 17 sweeps only at session start (plan 41-04; RUN-02, D-11, D-
     expect(step3).toContain("Re-spawn the adapter named in `by`, to finish the task and run `done`.");
   });
 
-  it("keys the re-spawn on the `Agent` tool, and fills the slot the claim already holds (WR-03, RUN-04)", () => {
+  it("keys the re-spawn on a sub-agent spawn tool, and fills the slot the claim already holds (WR-03, RUN-04)", () => {
+    // Plan 47-12 (D-24): any host's sub-agent spawn tool, no longer Claude Code's `Agent` tool alone.
     const step3 = respawn();
-    expect(step3).toContain("Where the `Agent` tool does not exist, switch to that role instead.");
+    expect(step3).toContain("Where no sub-agent spawn tool exists, switch to that role instead.");
     expect(step3).toContain("The re-spawn fills the slot the claim already holds.");
     expect(step3).not.toMatch(HOST_NAME);
   });
@@ -653,7 +666,13 @@ describe("Workflow 17 holds session compaction (plan 41-04; RUN-03, RUN-04, D-14
   });
 
   it("names a host only in the Platform section and the operator tips, across the whole file", () => {
-    const lines = WF17.split("\n");
+    // Plan 47-12 (D-24) admits one exception: step 4 names Claude Code, to name its `Agent` tool and its non-fork
+    // sub-agent, and sends every other host's tool to the install guide. No other host is named there, and no other
+    // step names a host, so no rule turns on a host name.
+    const hand = step(WF17, 4);
+    expect(hand).toContain("On Claude Code the tool is `Agent`, and `install/README.md` names each other host's tool.");
+    expect(hand.replaceAll("Claude Code", "")).not.toMatch(HOST_NAME);
+    const lines = WF17.replace(hand, "").split("\n");
     const heads = lines.flatMap((l, i) => (/^#{2,3} /.test(l) ? [i] : []));
     expect(heads.length).toBeGreaterThan(10);
     const allowed = new Set(["## Platform depth and width", "### Operator tips (optional)"]);
