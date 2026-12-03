@@ -4395,7 +4395,8 @@ function doctorThreadsIgnore(ledger) {
     const file = join(TARGET, rel);
     const rule = CONTEXT_THREADS_IGNORE_RULE;
     const what = `the local context threads rule (${rule})`;
-    const rerun = `re-run install.js, \`${doctorInstallCommand()}\`, which appends it in a grugops block and changes no line of yours`;
+    // The one re-run remedy (the missing and the older-block arms): install appends, or refreshes, its own block only.
+    const rerun = `re-run install.js, \`${doctorInstallCommand()}\`, which writes it in install's grugops block and changes no line of yours`;
     const cur = readForWrite(TARGET, file);
     if (cur.state === "blocked") {
         docWarn(`${rel}: ${blockedAt(cur, file)}, so it was not read and NO VERDICT was reached on ${what}`);
@@ -4416,7 +4417,7 @@ function doctorThreadsIgnore(ledger) {
     }
     if (cur.text.includes(IGNORE_OPEN)) {
         if (refreshable(ledger, rel, cur, IGNORE_BLOCKS).ok) {
-            docWarn(`${rel} holds install's grugops block from an earlier install, which is not the current text of ${what}; re-run install.js, \`${doctorInstallCommand()}\`, which refreshes that block and changes no line of yours`);
+            docWarn(`${rel} holds install's grugops block from an earlier install, which is not the current text of ${what}; ${rerun}`);
             return;
         }
         const stillHolds = cur.text.split("\n").some((l) => l.trimEnd() === rule);
@@ -4425,7 +4426,7 @@ function doctorThreadsIgnore(ledger) {
         }
         else {
             docWarn(`${rel}: the grugops block was edited by hand and no longer holds ${what}; install leaves an edited block as it is, ` +
-                `so add the line ${rule} back, or delete the block and ${rerun}`);
+                `so add the line ${rule} back to it`);
         }
         return;
     }

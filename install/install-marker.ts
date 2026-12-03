@@ -975,7 +975,7 @@ export const BLOCK_RELS: readonly string[] = ["CLAUDE.md", ".github/copilot-inst
  */
 export const IGNORE_BLOCK_RELS: readonly string[] = [".gitignore"];
 /** The open and close lines of the `.gitignore` block (D-28). Both are `#` comments, so git reads them as comments. */
-export const IGNORE_OPEN = "# grugops: begin — local context threads stay out of git (D-28)";
+export const IGNORE_OPEN = "# grugops: begin — local context threads stay out of git";
 export const IGNORE_CLOSE = "# grugops: end";
 
 /**

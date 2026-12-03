@@ -770,7 +770,7 @@ export const BLOCK_RELS = ["CLAUDE.md", ".github/copilot-instructions.md"];
  */
 export const IGNORE_BLOCK_RELS = [".gitignore"];
 /** The open and close lines of the `.gitignore` block (D-28). Both are `#` comments, so git reads them as comments. */
-export const IGNORE_OPEN = "# grugops: begin — local context threads stay out of git (D-28)";
+export const IGNORE_OPEN = "# grugops: begin — local context threads stay out of git";
 export const IGNORE_CLOSE = "# grugops: end";
 /**
  * wholeFileEntryRels (phase 34.1, plan 34.1-01, D-08, D-11; moved here by plan 34.1-25, D-33): THE ONE DERIVATION of
