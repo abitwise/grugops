@@ -82,7 +82,8 @@ The planner fills this table with one row per task. Requirement coverage from 47
 | 47-10-T3 | HOST-02 | `npm run check:banned-claims` (`hostAdapters 0`) | ✅ | ⬜ |
 | 47-11-T1 | HOST-04 | `npx vitest run install/host-tools.test.ts install/host-entries.test.ts -t "47-11"` | ✅ (new cases) | ⬜ |
 | 47-11-T2 | HOST-04 | `npx vitest run install/host-entries.test.ts install/uninstall-removal.test.ts -t "47-11"` | ✅ (new cases) | ⬜ |
-| 47-11-T3 | HOST-04 | `npx vitest run install/host-entries.test.ts -t "pi-subagents check"` | ✅ (new cases) | ⬜ |
+| 47-11-T3 | HOST-04 | `npx vitest run install/skills-doctor.test.ts install/agent-flag-census.test.ts` (harness seeding, no installer change; own commit) | ✅ | ⬜ |
+| 47-11-T4 | HOST-04 | `npx vitest run install/host-entries.test.ts -t "pi-subagents check"` | ✅ (new cases) | ⬜ |
 | 47-12-T1 | HOST-05 | `npm run check:imperative-lexicon && node scripts/check-diff-disposition.js` | ✅ | ⬜ |
 | 47-12-T2 | HOST-06, HOST-02, HOST-04 | `npx vitest run scripts/tier-kit-text.test.ts install/host-tools-prose.test.ts` | ✅ | ⬜ |
 | 47-12-T3 | HOST-05 | `grep -c "spawnable-subagent model" CLAUDE.md` is 0 | — | ⬜ |
