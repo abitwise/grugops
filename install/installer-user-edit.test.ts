@@ -85,7 +85,7 @@ import {
   storedMode,
   makeRepoMarker,
 } from "./installer-paths.test-support.js";
-import { KINDS_BY_SCOPE, LEDGER_KINDS, fileRecord } from "./install-marker.js";
+import { IGNORE_OPEN, KINDS_BY_SCOPE, LEDGER_KINDS, fileRecord } from "./install-marker.js";
 import { askRecord, blockRecords, fileRecords, ledgerOf, readMarkerObject, withLedger, type RawEntry } from "./ledger.test-support.js";
 
 // 2026-11-28, plan 46-03 (D-14): the scratch root is a repository (makeRepoMarker), so install and --migrate do not refuse the targets below it.
@@ -406,7 +406,8 @@ describe("every edit to every installed file survives uninstall (brief DC-2 user
       const t = copyOf(v, "inside-block");
       const p = at(t, rel);
       const lines = readFileSync(p, "utf8").split("\n");
-      const open = lines.findIndex((l) => /^<!-- GSD:grugops-.*start-here -->$/.test(l));
+      // The route carriers' HTML-comment open lines, and (plan 47-09, D-28) the `.gitignore` block's `#` open line.
+      const open = lines.findIndex((l) => /^<!-- GSD:grugops-.*start-here -->$/.test(l) || l === IGNORE_OPEN);
       expect(open, `${rel} has no grugops open marker line`).toBeGreaterThanOrEqual(0);
       const userLine = `user edit inside the block of ${rel}`;
       lines.splice(open + 1, 0, userLine);
