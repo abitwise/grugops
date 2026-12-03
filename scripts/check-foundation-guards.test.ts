@@ -29,10 +29,12 @@ import {
   readFileSync,
   readdirSync,
   existsSync,
+  chmodSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname, basename, posix } from "node:path";
 import { HOST_TOOLS } from "../install/host-tools.js";
+import { renderSubagent, subagentFileRel, type SubagentInput } from "./host-subagents.js";
 import ts from "typescript";
 
 // (27-65 task 3) The gate-level sweep plants rows from plan 27-63's corpus BY ID, and adjudicates
@@ -15894,5 +15896,158 @@ describe("guard_host_spawn (47-10)", () => {
     const r = runIn(m);
     expect(r.status).not.toBe(0);
     expect(spawnSection(out(r))).toContain(`FAIL  host spawn: the OpenCode launch agent ${LAUNCH_REL} does not exist`);
+  });
+
+  // ── Task 2: each host's spawn spelling on a planted grugops role file ────────────────────────────────────────────
+  //
+  // A correct role file is rendered by the one renderer (scripts/host-subagents.ts renderSubagent) at the path the
+  // renderer names (subagentFileRel), then mutated by one spawn grant. The GREEN case proves the plant itself passes
+  // and is counted, so each RED case is red for its mutation alone.
+  const ROLE_INPUT: SubagentInput = {
+    name: "grugops-qe-e2e",
+    description: "Use when the Orchestrator dispatches an end-to-end test task.",
+    roleFile: "qe-e2e.md",
+    lens: null,
+    capabilities: ["read", "edit", "shell"],
+  };
+  const NON_CLAUDE_HOSTS = HOST_TOOLS.filter((h) => h.id !== "claude").map((h) => h.id);
+
+  /** A mirror holding one correct role file for `hostId`, optionally mutated; returns the mirror and the file's path. */
+  function plantRole(hostId: string, mutate?: (text: string) => string): { readonly m: string; readonly rel: string } {
+    const m = mirror();
+    const rel = subagentFileRel(hostId, ROLE_INPUT.name);
+    const correct = renderSubagent(hostId, ROLE_INPUT, null);
+    const text = mutate === undefined ? correct : mutate(correct);
+    if (mutate !== undefined && text === correct) throw new Error(`PREMISE: the ${hostId} mutation matched nothing`);
+    mkdirSync(dirname(join(m, rel)), { recursive: true });
+    writeFileSync(join(m, rel), text, "utf8");
+    return { m, rel };
+  }
+
+  /** Run the guard over a planted mirror and return its section, asserting the run failed and named the file. */
+  function expectRoleRed(planted: { readonly m: string; readonly rel: string }, says: string): void {
+    const r = runIn(planted.m);
+    expect(r.status, out(r)).not.toBe(0);
+    const section = spawnSection(out(r));
+    expect(section).toContain(`FAIL  host spawn: ${planted.rel} (`);
+    expect(section).toContain(says);
+    expect(section).not.toContain(ROLE_PASS);
+  }
+
+  it("PREMISE: the non-Claude hosts are codex, antigravity, opencode, copilot and pi", () => {
+    expect(NON_CLAUDE_HOSTS).toEqual(["codex", "antigravity", "opencode", "copilot", "pi"]);
+  });
+
+  for (const hostId of ["codex", "antigravity", "opencode", "copilot", "pi"]) {
+    it(`GREEN: a correct ${hostId} role file passes and is counted (${hostId} 1)`, () => {
+      const { m, rel } = plantRole(hostId);
+      const r = runIn(m);
+      expect(r.status, out(r)).toBe(0);
+      const section = spawnSection(out(r));
+      expect(section).toContain(ROLE_PASS);
+      expect(section).toContain(`${hostId} 1`);
+      expect(section).not.toContain(rel);
+    });
+  }
+
+  for (const tool of ["agent", "custom-agent", "Task"]) {
+    it(`RED: a Copilot role file whose tools gain \`${tool}\` fails, naming the file and the tool`, () => {
+      expectRoleRed(
+        plantRole("copilot", (t) => t.replace("tools: [", `tools: [${tool}, `)),
+        `its \`tools\` list grants \`${tool}\`, the host's spawn tool`,
+      );
+    });
+  }
+
+  it("RED: a Copilot role file with no tools key fails (no tools means every tool)", () => {
+    expectRoleRed(
+      plantRole("copilot", (t) => t.replace(/^tools: .*\n/m, "")),
+      "it has no `tools` key, and Copilot CLI gives an agent with no `tools` every tool",
+    );
+  });
+
+  it("RED: an Antigravity role file whose tools gain `invoke_subagent` fails, naming the file and the tool", () => {
+    expectRoleRed(
+      plantRole("antigravity", (t) => t.replace("tools: [", "tools: [invoke_subagent, ")),
+      "its `tools` list grants `invoke_subagent`, the host's spawn tool",
+    );
+  });
+
+  it("RED: an Antigravity role file set to `mainAgent: true` fails, naming the file and the key", () => {
+    expectRoleRed(plantRole("antigravity", (t) => t.replace("mainAgent: false", "mainAgent: true")), "it sets `mainAgent: true`");
+  });
+
+  it("RED: a Pi role file whose tools gain `subagent` fails, naming the file and the tool", () => {
+    expectRoleRed(
+      plantRole("pi", (t) => t.replace("tools: [", "tools: [subagent, ")),
+      "its `tools` list grants `subagent`, the host's spawn tool",
+    );
+  });
+
+  it("RED: a Pi role file given `allowNestedSubagents: true` fails, naming the file and the key", () => {
+    expectRoleRed(
+      plantRole("pi", (t) => t.replace(/^(tools: .*)$/m, "$1\nallowNestedSubagents: true")),
+      "it sets `allowNestedSubagents: true`",
+    );
+  });
+
+  it("RED: an OpenCode role file without the subagent deny rule fails, naming the file", () => {
+    expectRoleRed(
+      plantRole("opencode", (t) => t.replace(DENY_ALL, "")),
+      "it has no `permissions` rule denying the `subagent` action on every agent",
+    );
+  });
+
+  it("RED: an OpenCode role file whose rules gain an allow on `subagent` fails, naming the effect", () => {
+    expectRoleRed(
+      plantRole("opencode", (t) => t.replace(DENY_ALL, `${DENY_ALL}${ALLOW_GRUGOPS}`)),
+      "its `permissions` rule `subagent` on `grugops-*` has effect `allow`, which lets it spawn",
+    );
+  });
+
+  it("GREEN: a Codex role file with an extra key passes the spawn guard (it has no field to check) and the PASS line states the Codex limit", () => {
+    const { m } = plantRole("codex", (t) => `${t}sandbox_mode = "danger-full-access"\n`);
+    const r = runIn(m);
+    expect(r.status, out(r)).toBe(0);
+    const section = spawnSection(out(r));
+    expect(section).toContain(ROLE_PASS);
+    expect(section).toContain("codex 1");
+    expect(section).toContain(CODEX_LIMIT);
+  });
+
+  it("a user's own file in a host directory that is not `grugops-*` is ignored, even when it grants the spawn tool", () => {
+    const m = mirror();
+    const own = ".github/agents/my-own.agent.md";
+    mkdirSync(dirname(join(m, own)), { recursive: true });
+    writeFileSync(join(m, own), ["---", "name: my-own", 'description: "Mine."', "tools: [agent, read]", "---", "My own agent.", ""].join("\n"), "utf8");
+    const r = runIn(m);
+    expect(r.status, out(r)).toBe(0);
+    const section = spawnSection(out(r));
+    expect(section).toContain(ROLE_PASS);
+    expect(section).toContain("copilot 0");
+    expect(section).not.toContain(own);
+  });
+
+  it("RED: a host role directory that cannot be read fails closed, naming the directory", () => {
+    const m = mirror();
+    const dir = join(m, ".pi", "agents");
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, "grugops-qe-e2e.md"), renderSubagent("pi", ROLE_INPUT, null), "utf8");
+    chmodSync(dir, 0o000);
+    try {
+      // A process that can read the directory anyway (root) cannot see this refusal; say so rather than pass.
+      let readable = true;
+      try {
+        readdirSync(dir);
+      } catch {
+        readable = false;
+      }
+      if (readable) return;
+      const r = runIn(m);
+      expect(r.status).not.toBe(0);
+      expect(spawnSection(out(r))).toContain("FAIL  host spawn: the Pi role sub-agent directory .pi/agents/ cannot be read");
+    } finally {
+      chmodSync(dir, 0o755);
+    }
   });
 });
