@@ -3670,18 +3670,23 @@ describe("check-banned-claims — the derived pin against the live tree", () => 
     // (Round 6, WR-02) Two parts became five. The names are pinned as an ARRAY IN ORDER rather than
     // counted, because the PASS line prints this breakdown in this order and a reader checking the
     // arithmetic is checking these labels. A part renamed, reordered or dropped reds here.
+    // (Plan 47-10, 2026-12-03) `hostAdapters` joins after `claudeAdapters`. It is the one part allowed to be empty, and
+    // only until plan 47-14 commits the host sets (D-27); every other part is still held non-empty.
     expect(BANNED_CLAIM_SCAN_PARTS.map((p) => p.name)).toEqual([
       "kit",
       "publicDocs",
       "installReadme",
       "skillSources",
       "claudeAdapters",
+      "hostAdapters",
       "pluginManifests",
       "guarantees",
       "skills",
     ]);
+    expect(BANNED_CLAIM_SCAN_PARTS.filter((p) => p.emptyAllowed !== undefined).map((p) => p.name)).toEqual(["hostAdapters"]);
     for (const part of BANNED_CLAIM_SCAN_PARTS) {
-      expect(part.members.length).toBeGreaterThan(0);
+      if (part.emptyAllowed !== undefined) continue;
+      expect(part.members.length, part.name).toBeGreaterThan(0);
     }
     const summed = BANNED_CLAIM_SCAN_PARTS.reduce(
       (n, p) => n + p.members.length,
@@ -4897,5 +4902,59 @@ describe("check-banned-claims — the in-source residual record names the actual
     const self = readFileSync(new URL(import.meta.url), "utf8");
     expect(lineIndexesOf(self, `"${SUPERSEDED_WRAP_SHAPE}"`).length).toBe(1);
     expect(lineIndexesOf(self, `"${HARD_WRAP_RESIDUAL_ID}"`).length).toBe(1);
+  });
+});
+
+// ── The host adapter trees (plan 47-10, HOST-02) ──────────────────────────────────────────────────────────────────────
+//
+// Every committed role sub-agent file of the five hosts other than Claude Code is scanned through the derived
+// `hostAdapters` part. The live tree commits no host set until plan 47-14 (D-27), so the part has 0 members there; the
+// planted case writes one Copilot role file into a mirror and drops one kit filler, so the union still meets the pin
+// and the run is red for the planted claim alone.
+describe("hostAdapters part (47-10)", () => {
+  const COPILOT_ROLE = ".github/agents/grugops-qe-e2e.agent.md";
+  const copilotRole = (body: string): string =>
+    ["---", "name: grugops-qe-e2e", 'description: "Use when the Orchestrator dispatches an end-to-end test task."', "tools: [read, search]", "user-invocable: false", "---", body, ""].join("\n");
+  /** A default mirror with one kit filler fewer and one planted Copilot role file. */
+  function mirrorWithCopilotRole(prefix: string, body: string): string {
+    const m = makeMirror(prefix, { kitFillers: defaultFillers().slice(1) });
+    mkdirSync(join(m, ".github", "agents"), { recursive: true });
+    writeFileSync(join(m, COPILOT_ROLE), copilotRole(body), "utf8");
+    return m;
+  }
+
+  it("the live tree reports `hostAdapters 0` and passes", () => {
+    const { status, stdout } = runGate(ROOT);
+    expect(status, stdout).toBe(0);
+    expect(stdout).toContain("claudeAdapters 28, hostAdapters 0,");
+    expect(BANNED_CLAIM_SCAN_PARTS.find((p) => p.name === "hostAdapters")!.members).toEqual([]);
+  });
+
+  it("CONTROL: a mirror with one clean planted Copilot role file passes and counts it (`hostAdapters 1`)", () => {
+    const { status, stdout } = runGate(mirrorWithCopilotRole("gops-banned-host-clean-", "Read the role file now and act as that role."));
+    expect(status, stdout).toBe(0);
+    expect(stdout).toContain("hostAdapters 1,");
+    expect(stdout).toContain("ALL CHECKS PASSED");
+  });
+
+  it("RED: a planted Copilot role file holding a banned claim fails, naming the file", () => {
+    const { status, stdout } = runGate(mirrorWithCopilotRole("gops-banned-host-planted-", NAME_PLANT));
+    expect(status).toBe(1);
+    expect(stdout).toMatch(/\.github\/agents\/grugops-qe-e2e\.agent\.md:\d+:\d+/);
+    expect(stdout).toContain(UNCONDITIONAL_NAME.literal);
+    // One finding over the full union: the planted file was scanned and the pin still holds, so the claim is the
+    // only reason for the red.
+    expect(stdout).toContain(`banned claims: 1 finding(s) over ${BANNED_CLAIM_SCAN_COUNT} elements`);
+    expect(stdout).not.toContain("the banned-claim scan set derived");
+    expect(stdout).not.toContain("ALL CHECKS PASSED");
+  });
+
+  it("a user's own agent file in a host directory is not a member", () => {
+    const m = makeMirror("gops-banned-host-user-");
+    mkdirSync(join(m, ".github", "agents"), { recursive: true });
+    writeFileSync(join(m, ".github", "agents", "my-own.agent.md"), copilotRole(NAME_PLANT), "utf8");
+    const { status, stdout } = runGate(m);
+    expect(status, stdout).toBe(0);
+    expect(stdout).toContain("hostAdapters 0,");
   });
 });

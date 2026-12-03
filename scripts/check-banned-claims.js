@@ -144,6 +144,10 @@ import { isEntrypoint } from "./is-entry.js";
 // The generator's rendered list: the generated host entries this gate excludes are derived from it (quick task
 // 261018-hs8), never typed here.
 import { renderedEntryRels } from "./generate-host-entries.js";
+// (Plan 47-10) The host registry and the one lister of a host's committed role sub-agent files, for the
+// `hostAdapters` part. kit-source.js is already in this gate's closure through check-public-docs-vocabulary.js.
+import { HOST_TOOLS } from "../install/host-tools.js";
+import { srcHostSubagentFiles } from "../install/kit-source.js";
 import { join, sep } from "node:path";
 // Phase 33 (CAP-02 / D-15): the one published-path normalizer. Every value that becomes a scan-set
 // KEY passes through it once, at the point the key is formed (`scanKey` below).
@@ -1093,6 +1097,39 @@ function claudeAdapterMarkdown() {
         DERIVATION_REFUSALS.push(refusal);
     return acc.filter((f) => f.endsWith(MARKDOWN_EXT)).sort();
 }
+// Part `hostAdapters` (plan 47-10, 2026-12-03, HOST-02): every committed role sub-agent file of the five hosts other
+// than Claude Code, from install/kit-source.ts srcHostSubagentFiles for each HOST_TOOLS row other than `claude`.
+//
+// WHY. Phase 47 ships one role sub-agent set per other host (Codex `.codex/agents/*.toml`, Antigravity
+// `.agents/agents/*/agent.md`, OpenCode `.opencode/agents/*.md`, Copilot `.github/agents/*.agent.md`, Pi
+// `.pi/agents/*.md`). Their text comes from the same generator as the `.claude/` adapters, so the argument recorded
+// at `claudeAdapters` above holds here too: a claim typed into the generator would reach these files without passing
+// any other scan. Five shipped adapter trees outside the gate is the "shipped surface outside the set that claims to
+// cover it" class (47-RESEARCH.md, scan coverage decision). Each member is scanned as text, the Codex TOML included.
+//
+// DERIVED, NOT WALKED HERE. The lister lists `grugops-*` files in each host's own file form and leaves out the launch
+// agent (a generated host entry this gate excludes) and a user's own agent file. A listing that cannot be read is a
+// named refusal, because an unreadable set is not an empty one.
+//
+// ZERO MEMBERS UNTIL PLAN 47-14. The host sets are committed by the single regeneration of plan 47-14 (D-27), so on
+// 2026-12-03 this part has no member and the per-part vacuity floor is waived for it by name (`emptyAllowed`). Plan
+// 47-14 moves BANNED_CLAIM_SCAN_COUNT by the part's members and removes the waiver.
+function hostAdapterMembers() {
+    const acc = [];
+    for (const h of HOST_TOOLS) {
+        if (h.id === "claude")
+            continue;
+        const files = srcHostSubagentFiles(ROOT, h.id);
+        if (files === null) {
+            DERIVATION_REFUSALS.push(`${h.subagents.adapterDir} holds the ${h.name} role sub-agent files and cannot be read — refusing to ` +
+                `report a verdict over a part whose members could not be derived. An unreadable set is not an empty one`);
+            continue;
+        }
+        for (const rel of files)
+            acc.push(scanKey(rel));
+    }
+    return acc.sort();
+}
 // Part `pluginManifests`: the kit's SHIPPED JSON MANIFESTS under .claude-plugin/, walked.
 //
 // ── WHAT THESE FILES ARE, WHICH IS THE WHOLE ARGUMENT FOR ADMITTING THEM (round 7, CR-02) ──────
@@ -1269,6 +1306,11 @@ export const BANNED_CLAIM_SCAN_PARTS = [
     { name: "installReadme", members: installReadmeMembers() },
     { name: "skillSources", members: skillSourceMarkdown() },
     { name: "claudeAdapters", members: claudeAdapterMarkdown() },
+    {
+        name: "hostAdapters",
+        members: hostAdapterMembers(),
+        emptyAllowed: "the host role sub-agent sets are committed by plan 47-14 (D-27); until then no host directory holds one",
+    },
     { name: "pluginManifests", members: pluginManifestMembers() },
     { name: "guarantees", members: guaranteesMembers() },
     { name: "skills", members: skillsDocMembers() },
@@ -1572,6 +1614,12 @@ export function bannedClaimScanOverlap(parts = BANNED_CLAIM_SCAN_PARTS) {
  *         guarantees 1, skills 1, overlap 3)
  *
  * The same run reported 0 findings over 164/164 elements.
+ *
+ * NOT MOVED ON 2026-12-03 IN PLAN 47-10, AND THE NEW PART IS NAMED: `hostAdapters`, every committed role sub-agent
+ * file of the five hosts other than Claude Code (install/kit-source.ts srcHostSubagentFiles), placed after
+ * `claudeAdapters`. It has 0 members today, because plan 47-14 commits the host sets in its single regeneration
+ * (D-27), so the deduped total stays 164 and the PASS line reads `claudeAdapters 28, hostAdapters 0`. Plan 47-14 moves
+ * this pin by the part's members and removes the part's `emptyAllowed` waiver of the per-part vacuity floor.
  */
 export const BANNED_CLAIM_SCAN_COUNT = 164;
 /**
@@ -2353,7 +2401,8 @@ function runAll() {
     // reached by one part while the other emptied out entirely, and the gate would report a verdict
     // over a corpus half of which it never opened.
     for (const part of BANNED_CLAIM_SCAN_PARTS) {
-        if (part.members.length === 0) {
+        // (Plan 47-10) A part that names why it may be empty is not held to the floor; its count still prints below.
+        if (part.members.length === 0 && part.emptyAllowed === undefined) {
             fail(`the "${part.name}" part of the banned-claim scan set derived ZERO members — refusing to ` +
                 `report a verdict over a part that contributes nothing, because a vacuous scan set ` +
                 `passes every guard. This floor is per-part on purpose: any one part could empty out ` +
