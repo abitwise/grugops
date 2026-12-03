@@ -31,6 +31,7 @@ This document is the human-readable twin of the JSON. Each top-level field has o
 | `production_requires_human_confirmation` | boolean | `true` | Must stay `true`: agents never deploy to production alone; a named human always confirms. |
 | `blocked_escalation_days` | integer | `2` | Days a work item may stay blocked before it is escalated. A `## Blocked` bullet that names an open or carried build request waits on `upstream.escalation_days` instead (Workflow 20). |
 | `upstream` | object (keys: `sources`, `escalation_days`) | absent (no upstream source) | Read-only upstream design sources outside this repository, each pinned by a commit and by the blob of its entry manifest, and read only through `node tools/grugops/upstream.js`. See *`upstream` sub-fields* below. |
+| `consult` | object (keys: `mode`, `lenses`); `consult.mode` is `single` or `panel` | absent (`single`, on request only) | How a consult runs. A consult runs only when a role or a human asks for one with a `Consult:` observation (CON-02). `single` (the lean default) seats one consultant. `panel` (the enterprise setting) runs one routing pass, independent lenses and one synthesis, as Workflow 19 (`agent-factory/workflows/19-consult.md`) describes (CON-06). See *`consult` sub-fields* below. |
 
 ### `default_stack` sub-fields
 
@@ -281,6 +282,20 @@ The manifest, the refs, the reads and host access are specified in `agent-factor
 
 Only a named human edits a pin, in a commit. The runnable never moves one, and the git history of the configuration file is the record of every pin move.
 
+### `consult` sub-fields
+
+The `consult` object sets how a consult runs. It takes `mode` and, optionally, `lenses`; any other key is refused by name, with the allowed set quoted back. The shipped configuration file carries no `consult` key, so absence is the default: a consult runs in `single` mode, and only when a role or a human asks for one with a `Consult:` observation (CON-02). A present `consult` object with no `mode` is also `single`.
+
+| Key | Form | Default | Meaning |
+|-----|------|---------|---------|
+| `mode` | `single` or `panel` | `single` | `single` seats one consultant. `panel` runs one routing pass, then independent lenses, then one synthesis, as Workflow 19 describes (CON-06). |
+| `lenses.allow` | non-empty array of fixed lenses | all four: `customer`, `finance`, `regulator`, `risk` | Restricts which fixed lenses the routing pass may pick for a panel. |
+| `lenses.pin` | array of fixed lenses | empty | Fixed lenses every panel includes. Each must be in the allow set, it holds at most 3, and it never holds `risk`: the risk lens joins only when the routing pass says the question calls for it, so no configuration makes it an always-on skeptic (CON-07, S-08). |
+
+`lenses` takes only `allow` and `pin`, and a lens is one of the four fixed lenses, named once per array. Dynamic lenses are named by the routing pass for each question and never by configuration (D-05). The panel cap of 4 lenses is a Workflow 19 rule, not a configuration key (D-06). `lenses` has no effect in `single` mode.
+
+The structure validator checks this shape through `scripts/consult-model.ts`, the one module that defines the `consult` grammar and the lens names, and refuses an unknown sub-key or value by name with the allowed set quoted back. The file's top-level key set is open (see *What is closed, and what is not* above), so a misspelled top-level key such as `consul` is not refused: its effect is the absent default, `single` on request only.
+
 ## Config-dial contract (lean → enterprise)
 
 This is the escalation contract for the gate / test-first / security dials. Each row states the key, its allowed values, the **lean default** (what zero-config gives you), and the **Enterprise escalation** (the direction a regulated team turns the dial). Phase 10 documents this contract; the behaviour behind each key is wired in later milestones (BDD/TDD, UI/E2E, ASVS) — turning a dial up does not, by itself, change behaviour until that capability ships.
@@ -299,6 +314,7 @@ This is the escalation contract for the gate / test-first / security dials. Each
 | `context.human_admission` | `off`, `high-severity`, `all` | `off` | `high-severity`, then `all` — a named human must dispose ever-more entries before admission (GOV-01). This dial only ever **tightens** admission: each step up *adds* the named-human stop to more entries; it never subtracts a safety floor. The verified-context integrity floor (a note still cannot enter without passing structural validation and provenance) holds at every value — un-dialable, the same trace-integrity reason `quality.test_integrity` has no `off` (SC3 / D-12). |
 | `checkpoints.<id>` | `block`, `notify`, `off` | every id at its documented default | `block` on every id — the strictest matrix. This dial only ever **tightens** when turned up. Turning an id down is a configuration decision recorded in git history; no hook reads the cell (see *Where each cell is enforced* above), and the merge and deploy stops still meet the git host. `checkpoints.test_integrity` has no `off` value in any mode (TINT-03). |
 | `context.audit_retention` | `git`, `retained` | `git` | `retained` — keep a durable append-only governance audit ledger an auditor can read end-to-end (GOV-02). This dial only ever **tightens** record durability (more is kept, never less); it never removes the audit floor that already exists in git history. |
+| `consult.mode` | `single`, `panel` | `single`, on request only | `panel` — a consult runs one routing pass, independent lenses and one synthesis (Workflow 19). The panel cap of 4 stays in Workflow 19 and `risk` is never pinned, so turning the dial up never seats an always-on skeptic (CON-07). |
 
 ## Zero-config defaults
 
@@ -309,6 +325,8 @@ grugops runs with zero configuration. When no `factory.config.json` is present, 
 - every `checkpoints` cell at its documented default (see the roster above)
 
 The same holds for the gate / test-first / security / memory dials documented above: every one of the keys enumerated here — `bdd`, `quality.tdd`, `quality.lint`, `quality.ui_e2e`, `quality.test_integrity`, `quality.gate_enforcement`, `security.asvs_level`, `security.block_on`, `context.compaction`, and every cell of the `checkpoints` object — degrades to its documented lean default when the key, its enclosing object, or the whole file is absent. The enumeration is the inventory; no separate count is kept beside it, because a hand-maintained numeral drifts the moment a key is added and this sentence had already drifted once. A missing key is never an error; it is read as its lean default. So a missing `context.compaction` reads as `aggressive`, exactly the read-at-use, default-on-absent precedent the compactor relies on (D-06). (The safety floors are not one key. The canonical floor list is `SAFETY_FLOORS` in `scripts/audit-model.ts`, and the roster table in *`checkpoints` sub-fields* above marks each floor-tier member; each defaults to `block`, so none of them is lowered by an absent configuration. Two values are refused outright rather than dialled: `quality.test_integrity` has no `off` in any mode, and `checkpoints.test_integrity` refuses `off` for the same TINT-03 reason. The carve-out behind `context.compaction` is un-dialable on that same trace-integrity argument — D-05.)
+
+A missing `consult` object means a consult runs in `single` mode, and only when a role or a human asks for one. A missing `consult` key is never an error.
 
 A missing `upstream` object means grugops reads no upstream source, which is the behavior of a repository that declares none. With no `upstream` key, `node tools/grugops/upstream.js requests` uses the default of 10 days, and prints an `UNKNOWN - verify` line for any build request on file, because its source is not declared.
 
