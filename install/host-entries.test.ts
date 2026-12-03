@@ -27,6 +27,7 @@ import { renderedEntryRels } from "../scripts/generate-host-entries.js";
 import { LEGACY_ADAPTER_KINDS, contentRecord, fileRecord } from "./install-marker.js";
 import { INSTALL_JS, MARKER_REL, PI_SUBAGENTS_DECLARATION, REPO_ROOT, hostSetSource, pathText, runInstall, runUninstall, snapshotTree, spawnBin, type Run } from "./installer-paths.test-support.js";
 import { srcHostSubagentFiles } from "./kit-source.js";
+import { stageShapeOrSkip, skipLine } from "../scripts/check-platform-shapes.js";
 import { fileRecords, markerLedger, readMarkerObject, withLedger, withoutAgentsField } from "./ledger.test-support.js";
 import { BOARD_REL } from "./state-layout.js";
 
@@ -829,8 +830,14 @@ describe("pi-subagents check (47-11)", () => {
   it("47-11: --claude alone never reads either Pi file (a FIFO at the home path reports no problem)", () => {
     const row = hostSetRow();
     mkdirSync(at(row.home, ".pi/agent"), { recursive: true });
-    const fifo = spawnSync("mkfifo", [at(row.home, ".pi/agent/settings.json")], { encoding: "utf8" });
-    expect(fifo.status, `premise: mkfifo ran: ${fifo.stderr}`).toBe(0);
+    // The FIFO is staged through the platform-shape corpus (scripts/check-platform-shapes.ts), which prints a named
+    // skip where a FIFO cannot be made, instead of spawning mkfifo directly (scripts/uat-gate-exit-contract.test.ts).
+    const fifoAt = at(row.home, ".pi/agent/settings.json");
+    const skipped = stageShapeOrSkip("FIFO", fifoAt, `the Pi settings file under the scratch home ${fifoAt}`);
+    if (skipped !== null) {
+      console.log(skipLine(skipped, "the other Pi declaration cases in this block"));
+      return;
+    }
     const r = runInstall(row.target, row.kitHome, [agentFlag(rowOf("claude"))], {
       home: row.home,
       piSubagents: false,
