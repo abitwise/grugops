@@ -2275,3 +2275,178 @@ describe("consultant role (47-13)", () => {
     expect(section(CONSULTANT, "Stop when")).toContain("`Needs-human:`");
   });
 });
+
+// Plan 47-13 (CON-02 to CON-07, D-04 to D-17, D-24, D-28, D-29): Workflow 19 holds the whole consult
+// procedure. The role file points here; these cases pin the routing, the source order, the lens
+// vocabulary and cap, the panel's enqueue order, the synthesis shape and the human stop.
+describe("Workflow 19 (47-13)", () => {
+  const WF19 = readFileSync(join(ROOT, "agent-factory/workflows/19-consult.md"), "utf8");
+  const flat = (s: string): string => s.replace(/\s+/g, " ");
+  /** The numbered line of `## Panel` that opens with `n. `. */
+  const panelStep = (n: number): string => {
+    const line = section(WF19, "Panel")
+      .split("\n")
+      .find((l) => l.startsWith(`${n}. `));
+    expect(line, `no panel step ${n}`).toBeDefined();
+    return line as string;
+  };
+  /** The number of the first `## Panel` step that holds `needle`. */
+  const panelStepOf = (needle: string): number => {
+    const line = section(WF19, "Panel")
+      .split("\n")
+      .find((l) => /^\d+\. /.test(l) && l.includes(needle));
+    expect(line, `no panel step holds "${needle}"`).toBeDefined();
+    return Number((line as string).slice(0, (line as string).indexOf(".")));
+  };
+
+  it("(a) has the workflow frontmatter, the heading and the twelve sections in order", () => {
+    expect(WF19.startsWith("---\nkind: workflow\norder: 19\ncadence: both\n---\n# Workflow: consult\n")).toBe(true);
+    expect(WF19.split("\n").filter((l) => l.startsWith("## "))).toEqual([
+      "## When to use",
+      "## Agents involved",
+      "## Inputs required",
+      "## Steps",
+      "## Lenses",
+      "## Panel",
+      "## Synthesis",
+      "## Stop conditions",
+      "## Board moves",
+      "## Trace updates",
+      "## Done condition",
+      "## Commit",
+    ]);
+  });
+
+  it("(b) gives the `Consult:` body lines, the Orchestrator as the only dispatcher, and the requesters", () => {
+    const inputs = section(WF19, "Inputs required");
+    for (const line of [
+      "Consult: <question>",
+      "Area: <owns.areas value or none>",
+      "Lenses: <requested lens names or none>",
+      "Informs: <the decision or ticket it informs>",
+    ]) {
+      expect(inputs.split("\n").map((l) => l.trim()), line).toContain(line);
+    }
+    const agents = section(WF19, "Agents involved");
+    expect(agents).toContain("The Orchestrator: the only dispatcher of a consult.");
+    expect(agents).toContain("from BA/PM, the System Analyst, the Architect, the Designer or a human");
+  });
+
+  it("(c) an absent `consult` means `single`, on request only, and an absent `upstream` skips the upstream step", () => {
+    const inputs = section(WF19, "Inputs required");
+    expect(inputs).toContain("With no `consult` key the mode is `single`, and a consult runs only on request.");
+    expect(inputs).toContain("With no `upstream` key nothing is upstream-owned");
+    expect(step(WF19, 5)).toContain("With no `upstream` declared, skip this step.");
+  });
+
+  it("(d) reads upstream first, then ADRs and notes, then outside sources with URL and date (D-13)", () => {
+    expect(step(WF19, 5)).toContain("Read upstream first, with `node tools/grugops/upstream.js read <source> <ID>` at the pin");
+    expect(step(WF19, 5)).toContain("`upstream:<source>:<ID>@<commit>`");
+    expect(step(WF19, 6)).toContain("Read the ADRs, the `decision` notes and the other notes next");
+    expect(step(WF19, 7)).toContain("Read outside sources last");
+    expect(step(WF19, 7)).toContain("URL and the retrieval date");
+    expect(step(WF19, 13)).toContain("Mark anything unsourced `UNKNOWN - verify`");
+  });
+
+  it("(e) routes an upstream-owned or unplaceable part to a `Build-request:` and splits a mixed question (D-10, D-11)", () => {
+    expect(step(WF19, 8)).toContain("`owns.areas`");
+    expect(step(WF19, 9)).toContain("Record each upstream-owned or unplaceable part as a `Build-request:` observation");
+    expect(step(WF19, 9)).toContain("Give that part no answer.");
+    expect(step(WF19, 10)).toContain("Split a mixed question");
+    expect(step(WF19, 10)).toContain("name the build request in the answer");
+    expect(step(WF19, 16)).toContain("Workflow 20 `## Build requests` step 1");
+  });
+
+  it("(f) gives each accepted request its own consult folder and claims it on the base adapter (CON-02)", () => {
+    expect(step(WF19, 3)).toContain("`<ticket>-consult-<n>`");
+    expect(step(WF19, 3)).toContain("its own folder and its own subtasks");
+    expect(step(WF19, 4)).toContain("node tools/grugops/claim.js claim <task> --by grugops-consultant");
+  });
+
+  it("(g) lists the four fixed lenses with one position each, `risk` for critical and major risks only (D-04, CON-07)", () => {
+    const lenses = section(WF19, "Lenses");
+    for (const lens of ["customer", "finance", "regulator"]) {
+      expect(bullets(lenses).filter((b) => b.startsWith(`- \`${lens}\` speaks for `)), lens).toHaveLength(1);
+    }
+    expect(bullets(lenses).filter((b) => b.startsWith("- `risk` maps critical and major risks only"))).toHaveLength(1);
+    expect(lenses).toContain("Adding a fixed lens is a recorded decision.");
+    expect(lenses).toContain("Every dynamic lens runs on `grugops-consultant-dynamic`.");
+  });
+
+  it("(h) picks up to 3 lenses, adds `risk` only when called for, caps the panel at 4 and seats no skeptic (D-05..D-07, S-08)", () => {
+    const lenses = flat(section(WF19, "Lenses"));
+    expect(lenses).toContain("the routing pass picks up to 3 lenses");
+    expect(lenses).toContain("`risk` joins only when the routing pass says the question calls for it.");
+    expect(lenses).toContain("A panel holds at most 4 lenses, with `risk` and dynamic lenses included.");
+    expect(lenses).toContain("No lens is an always-on skeptic.");
+    expect(lenses).toContain("`consult.lenses.pin` adds fixed lenses to every panel, and it never holds `risk`.");
+    expect(lenses).toContain("`models.roles` key `consultant-<lens>`");
+  });
+
+  it("(i) a lens writes only through `note.js thread` and never reads another lens's thread (D-16, D-28)", () => {
+    expect(panelStep(10)).toContain(
+      "Write the answer only with `node tools/grugops/note.js thread <folder> --lens <lens> --task <task> --body-file <path>` (lens).",
+    );
+    expect(panelStep(11)).toContain("Never read another lens's thread.");
+    expect(panelStep(8)).toContain("`--by grugops-consultant-<slot>`");
+  });
+
+  it("(j) enqueues lens tasks only after routing is done, and the synthesis only after every lens is done (D-12, CON-05)", () => {
+    const routing = panelStepOf("Write the routing subtask");
+    const lens = panelStepOf("Write one subtask per lens only after the routing task is in `done/`");
+    const synthesis = panelStepOf("Write the synthesis subtask only after every lens task is in `done/`");
+    expect(routing).toBeLessThan(lens);
+    expect(lens).toBeLessThan(synthesis);
+    expect(panelStep(routing)).toContain("`--by grugops-consultant`");
+    expect(panelStep(synthesis)).toContain("`--by grugops-consultant`");
+    expect(panelStepOf("Write no lens or synthesis subtask when the routing pass finds nothing answerable")).toBeLessThan(lens);
+  });
+
+  it("(k) fixes the synthesis sections and the caveat word for word, and takes no vote (D-09, D-15, CON-06)", () => {
+    const synthesis = section(WF19, "Synthesis");
+    expect(synthesis).toContain("`Question`, `Answer`, `Unknowns` and `Where they disagree`, in that order");
+    expect(synthesis).toContain(
+      "These lenses are prompts on models that can share training data and blind spots, so their agreement is weak evidence. This summary is not a vote.",
+    );
+    expect(synthesis).toContain("in the routing observation's order");
+    expect(synthesis).toContain("Two lenses that agree are reported as agreeing.");
+    expect(synthesis).toContain("It adds no view of its own. It takes no vote");
+    expect(synthesis).toContain("A one-lens panel says there is no disagreement to report.");
+  });
+
+  it("(l) the role-switch fallback runs lenses one after another and records it (D-24)", () => {
+    const panel = flat(section(WF19, "Panel"));
+    expect(panel).toContain("Where no sub-agent spawn tool exists, run the lenses one after another in one context");
+    expect(panel).toContain("Write each lens thread before you read the next lens's task.");
+    expect(panel).toContain("`Lenses ran in one context on one model.`");
+    expect(section(WF19, "Synthesis")).toContain("`Lenses ran in one context on one model.`");
+    expect(panel).toContain("add `**/.grugops/context/*/threads/` to `.gitignore` yourself");
+  });
+
+  it("(m) one untagged stop bullet holds the `Needs-human:` stop for a named human, Compliance Officer first (D-17, D-29)", () => {
+    const stops = bullets(section(WF19, "Stop conditions"));
+    const human = stops.filter((b) => b.includes("Needs-human:"));
+    expect(human).toHaveLength(1);
+    for (const needle of [
+      "`Needs-human: compliance`",
+      "`Needs-human: privacy`",
+      "`Needs-human: money`",
+      "stop for a named human",
+      "records who accepted it",
+      "When `compliance_regime` is set, the Compliance Officer reviews the note first.",
+    ]) {
+      expect(human[0], needle).toContain(needle);
+    }
+    expect(human[0]).not.toMatch(/checkpoint:/);
+    expect(WF19).not.toMatch(/`checkpoint: [a-z_]+`/);
+    expect(step(WF19, 14)).toContain("Write one `Needs-human:` line for each category the answer touches");
+  });
+
+  it("(n) a later `decision` cites the consult note id, and the consultant writes only `claim` and `observation` (D-15, CON-04)", () => {
+    expect(section(WF19, "Trace updates")).toContain(
+      "A later `decision` that rests on consultant output cites the consult note id in its refs.",
+    );
+    expect(section(WF19, "Done condition")).toContain("Every consult note is a `claim` or an `observation`.");
+    expect(section(WF19, "Commit")).toContain("Never commit `threads/`.");
+  });
+});
