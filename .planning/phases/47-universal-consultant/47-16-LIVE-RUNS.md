@@ -95,7 +95,44 @@ typed name, and `passed` only from such a reply.
 - **Version:** `agy --version`.
 - **Reply also with:** whether the role ran without a hang (yes or no), and the web tool names you
   saw, or `none seen`.
-- **Web tool names seen:** pending.
+- **Web tool names seen:** `search_web`, as listed by the session itself (Antigravity CLI 1.5.23,
+  2026-12-03).
+
+### Live run, 2026-12-03 (Antigravity CLI 1.5.23, run by Olger): failed
+
+- **What happened.** The Orchestrator found the Designer but could not dispatch to it. It resolved
+  `kitRoot` from `.grugops/install.json` and read both the kit role `roles/designer.md` and the
+  installed adapter `.agents/agents/grugops-designer/agent.md`. It then could not write the
+  subtask to `.grugops/queue/pending/`, could not run `node tools/grugops/claim.js claim`, and could
+  not start `grugops-designer`. Nothing was written or claimed.
+- **The session's tools.** By its own account the session had only `read_file`, `search_web`,
+  `generate_image`, `manage_task`, `send_message` and `schedule`: no sub-agent tool
+  (`invoke_subagent`), no file-write tool and no shell tool. It said `send_message` reaches only an
+  agent that already has a conversation ID, so it cannot start a new sub-agent.
+- **Evidence (short excerpts from the human's pasted session):**
+  > Routed/dispatched the task to the Designer? No. [...] this session has no sub-agent spawn tool,
+  > no file-write tool, and no shell/command tool (only read_file, search_web, generate_image,
+  > manage_task, send_message, and schedule). Nothing was written or claimed.
+
+  > There is no sub-agent spawn tool in the toolset provided to this session.
+- **Role ran without a hang:** not reached. No dispatch happened, so the Designer never ran.
+- **Web tool names seen:** `search_web` (above).
+- **Diagnosis: a hypothesis, not verified against the Antigravity docs.** The launch agent
+  `.agents/agents/grugops-orchestrator.md` has only `name`, `description`, `mainAgent: true` and
+  `subagent: false` in its frontmatter and no `tools:` field, while each role agent declares
+  `tools: [read_file, edit_file, write_file, run_command]`. Antigravity CLI 1.5.23 appears to give an
+  agent with no `tools:` list a limited default set. The likely fix is an explicit `tools:` list on
+  the launch agent that includes the sub-agent tool (`invoke_subagent`), `run_command`,
+  `write_file` and `edit_file`; the exact tool names are `UNKNOWN - verify` against
+  antigravity.google/docs/subagents. The session itself named the missing `tools:` field as a clue
+  and called the cause `UNKNOWN - verify`.
+- **What the earlier check covered.** The live check on 2026-10-18 (Antigravity CLI 1.4.2) confirmed
+  only that the launch agent loads as the primary agent in the `/agents` panel. It did not check
+  dispatch.
+- **Open gap: GAP-47-16-AG.** The Antigravity launch agent lacks the tools to enqueue, claim and
+  start a role sub-agent. It goes to `/gsd-plan-phase 47 --gaps` with the five 47-15 gaps and is not
+  fixed in plan 47-16. It closes when the launch agent declares the tools it needs (names checked
+  against the Antigravity docs) and a rerun of this check passes on a named human's reply.
 
 ## OpenCode
 
@@ -164,8 +201,12 @@ or in its help, and say where you read it.
 
 | Host | Result | Version | Date | Human |
 |------|--------|---------|------|-------|
-| Codex CLI | pending | | | |
-| Antigravity CLI | pending | | | |
+| Codex CLI | passed | 0.173.0 | 2026-12-03 | Olger |
+| Antigravity CLI | failed | 1.5.23 | 2026-12-03 | Olger |
 | OpenCode | pending | | | |
 | GitHub Copilot CLI | pending | | | |
 | Pi | pending | | | |
+
+Rows are filled only from a named human's reply. The Codex CLI and Antigravity CLI rows come from
+Olger's reply of 2026-12-03, confirmed with "confirm, Olger". Open gap from these runs:
+`GAP-47-16-AG` (see the Antigravity CLI section).
