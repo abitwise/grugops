@@ -1000,6 +1000,22 @@ function corpusCountFinding(corpus: readonly string[]): string | null {
   );
 }
 
+/**
+ * The same count for the corpus at PHASE_40_START_COMMIT (plan 47-14, completing the D-27 registration). The roles
+ * POST_BASELINE_ROLES names were born after that commit, so the corpus there holds ROLE_COUNT + 1 minus those rows;
+ * asking ROLE_COUNT + 1 of it refused every `--write-baseline` once ROLE_COUNT counted the consultant (20 files at the
+ * start commit against 21).
+ */
+function baselineCorpusCountFinding(corpus: readonly string[]): string | null {
+  const want = ROLE_COUNT + 1 - POST_BASELINE_ROLES.length;
+  if (corpus.length === want) return null;
+  return (
+    `role corpus at PHASE_40_START_COMMIT has ${corpus.length} file(s), expected ROLE_COUNT + 1 - ` +
+    `POST_BASELINE_ROLES (${POST_BASELINE_ROLES.length}) = ${want}: ` +
+    corpus.join(", ")
+  );
+}
+
 function writeBaseline(): void {
   process.stdout.write(
     `\n[check-role-rules --write-baseline] deriving the role-rule inventory from git objects at ${PHASE_40_START_COMMIT} (D-27, WR-05)\n`,
@@ -1008,7 +1024,7 @@ function writeBaseline(): void {
   let count: number;
   try {
     const files = deriveAllAt(ROOT, PHASE_40_START_COMMIT);
-    const bad = corpusCountFinding(Object.keys(files).sort());
+    const bad = baselineCorpusCountFinding(Object.keys(files).sort());
     if (bad !== null) throw new Error(bad);
     count = Object.keys(files).length;
     out = serializeBaseline({ generated_by: GENERATED_BY, source_commit: PHASE_40_START_COMMIT, files });

@@ -3127,7 +3127,10 @@ describe("check-banned-claims — every tracked text path is scanned or excluded
     // through — an untracked worktree checkout contributed two members and this file's guards were
     // silent, because one asserted a prefix relationship that is TRUE for a nested path and the
     // other only ever subtracted the scan FROM the tracked set.
-    const tracked = execFileSync("git", ["ls-files", "*.md", "*.json"], {
+    // 2026-12-03, plan 47-14 (completes the D-27 registration): the `hostAdapters` part scans the committed Codex
+    // CLI role files, which are `.toml`, so the tracked set reads `*.toml` too (measured: the 26
+    // `.codex/agents/grugops-*.toml` members were named as intruders although they are tracked).
+    const tracked = execFileSync("git", ["ls-files", "*.md", "*.json", "*.toml"], {
       encoding: "utf8",
       cwd: ROOT,
     })

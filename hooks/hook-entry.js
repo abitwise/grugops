@@ -233,7 +233,7 @@ const DECIDER_MANIFEST = {
         "scripts/audit-model.js": "35e78bedf8d17156b6cc374bcd131cffaba0417e7409191652b3e69252bdf790",
         "scripts/audit-prepass.js": "4a6906e19cfdc885f838ef429854d09cd5786b4a78d490e3ccc38dd9491c98d2",
         "scripts/check-diff-disposition.js": "2f9362840df4b4810c2af8293ef91cb3ce25a547d8387f3aa1dfae83dc04804d",
-        "scripts/check-role-rules.js": "7214b2b571fceb3b31bfae7f61986a80ecf9fb6c93b34a612abe61a0833cbd7d",
+        "scripts/check-role-rules.js": "3aa61f4e6372581c5ca1ff08758f01fd9b0c4e09428d610a6fe8407c8f78d22a",
         "scripts/checkpoints.js": "411070c14dcbc4f8afdbd892e2f965b9d0d83d5ce1000a45d98d5f77ad84e655",
         "scripts/context-io.js": "ffe36789b74664086a43dc81d256daa9c2fd6100dfa60fe61dcaf8c4a1e87fe3",
         "scripts/dead-vocabulary.js": "30bcf47c67b0713c3d1fd42aff76cf60cd74ece10b6cd2c7490602ce7eaf37bc",
