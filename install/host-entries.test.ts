@@ -580,4 +580,141 @@ describe("host sub-agent sets (47-11)", () => {
     for (const rel of set) expect(existsSync(at(target, rel)), `${rel} left after uninstall`).toBe(false);
     expect(existsSync(at(target, ".opencode")), "the .opencode tree install made is gone, as before the install").toBe(false);
   }, 240_000);
+
+  // Each other host's set lands at its documented paths (scripts/host-subagents.ts subagentFileRel; HOST_TOOLS
+  // subagents.adapterDir), with the zero-config bytes the temporary source's generator wrote.
+  const FORMS: ReadonlyArray<readonly [string, RegExp]> = [
+    ["codex", /^\.codex\/agents\/grugops-[a-z0-9-]+\.toml$/],
+    ["antigravity", /^\.agents\/agents\/grugops-[a-z0-9-]+\/agent\.md$/],
+    ["copilot", /^\.github\/agents\/grugops-[a-z0-9-]+\.agent\.md$/],
+    ["pi", /^\.pi\/agents\/grugops-[a-z0-9-]+\.md$/],
+  ];
+  for (const [id, form] of FORMS) {
+    it(`47-11: install --${id} writes ${id}'s whole set at its documented paths with the generator's zero-config bytes`, () => {
+      const src = hostSetSource();
+      const { target, kitHome, home } = hostSetRow();
+      const h = rowOf(id);
+      const set = setOf(src, id);
+      expect(set.length, `premise: the temporary source carries a ${id} set`).toBeGreaterThan(0);
+      expect(set.length, `${id}'s set is not the same size as OpenCode's`).toBe(setOf(src, "opencode").length);
+      const r = runInstall(target, kitHome, [agentFlag(h)], { src, home });
+      expect(r.status, r.stdout + r.stderr).toBe(0);
+      const marker = readMarkerObject(target);
+      for (const rel of set) {
+        expect(rel, `${rel} is not ${id}'s documented form`).toMatch(form);
+        expect(rel.startsWith(h.subagents.adapterDir), rel).toBe(true);
+        const written = readFileSync(at(target, rel));
+        expect(written.equals(readFileSync(at(src, rel))), `${rel}: the installed bytes are not the generator's`).toBe(true);
+        expect(fileRecords(marker, false)[rel], `${rel} is not a kit-false ledger file entry`).toBe(fileRecord(written, lstatSync(at(target, rel)).mode));
+      }
+    }, 240_000);
+  }
+
+  it("47-11: install --dry-run --opencode prints would-add for each OpenCode role file and writes none", () => {
+    const src = hostSetSource();
+    const { target, kitHome, home } = hostSetRow();
+    const set = setOf(src, "opencode");
+    const r = runInstall(target, kitHome, [agentFlag(rowOf("opencode"))], { src, home, dryRun: true });
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    for (const rel of set) {
+      expect(reports(r.stdout, "would-add", rel), `${rel}\n${r.stdout}`).toBe(true);
+      expect(existsSync(at(target, rel)), rel).toBe(false);
+    }
+    expect(existsSync(at(target, ".opencode")), "DRY_RUN wrote under .opencode").toBe(false);
+  }, 240_000);
+
+  it("47-11: a second install --opencode writes nothing in the set and reports each file present", () => {
+    const src = hostSetSource();
+    const { target, kitHome, home } = hostSetRow();
+    const set = setOf(src, "opencode");
+    const first = runInstall(target, kitHome, [agentFlag(rowOf("opencode"))], { src, home });
+    expect(first.status, first.stdout + first.stderr).toBe(0);
+    const before = set.map((rel) => [rel, readFileSync(at(target, rel)), lstatSync(at(target, rel)).mtimeMs] as const);
+    const again = runInstall(target, kitHome, [agentFlag(rowOf("opencode"))], { src, home });
+    expect(again.status, again.stdout + again.stderr).toBe(0);
+    for (const [rel, bytes, mtime] of before) {
+      expect(readFileSync(at(target, rel)).equals(bytes), rel).toBe(true);
+      expect(lstatSync(at(target, rel)).mtimeMs, `${rel} was rewritten`).toBe(mtime);
+      const line = linesUnder(again.stdout, "skipped").find((l) => l.trim().split(/\s+/)[1] === rel);
+      expect(line, `${rel}\n${again.stdout}`).toBeDefined();
+      expect(line).toContain("install's own, already current");
+      expect(reports(again.stdout, "created", rel), rel).toBe(false);
+    }
+    expect(Object.keys(fileRecords(readMarkerObject(target), false)).filter((p) => set.includes(p)).length, "a record was dropped").toBe(set.length);
+  }, 240_000);
+
+  it("47-11: a user's own file at .opencode/agents/grugops-designer.md is left byte for byte and reported; the rest of the set lands", () => {
+    const src = hostSetSource();
+    const { target, kitHome, home } = hostSetRow();
+    const set = setOf(src, "opencode");
+    const mine = ".opencode/agents/grugops-designer.md";
+    expect(set, "premise: the set has the designer").toContain(mine);
+    const own = "---\ndescription: my own designer\n---\nMy own instructions.\n";
+    mkdirSync(dirname(at(target, mine)), { recursive: true });
+    writeFileSync(at(target, mine), own);
+    const r = runInstall(target, kitHome, [agentFlag(rowOf("opencode"))], { src, home });
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    expect(readFileSync(at(target, mine), "utf8")).toBe(own);
+    expect(reports(r.stdout, "skipped", mine), r.stdout).toBe(true);
+    expect(ledgerEntriesFor(target, mine), "the user's file was recorded").toEqual([]);
+    for (const rel of set.filter((x) => x !== mine)) expect(readFileSync(at(target, rel)).equals(readFileSync(at(src, rel))), rel).toBe(true);
+    const u = runUninstall(target, kitHome, { src, home }, [agentFlag(rowOf("opencode"))]);
+    expect(u.status, u.stdout + u.stderr).toBe(0);
+    expect(readFileSync(at(target, mine), "utf8"), "uninstall changed the user's file").toBe(own);
+  }, 240_000);
+
+  it("47-11: a user's own .github/agents/my-own.agent.md survives install --copilot and uninstall --copilot", () => {
+    const src = hostSetSource();
+    const { target, kitHome, home } = hostSetRow();
+    const mine = ".github/agents/my-own.agent.md";
+    const own = "---\ndescription: mine\n---\nMine.\n";
+    mkdirSync(dirname(at(target, mine)), { recursive: true });
+    writeFileSync(at(target, mine), own);
+    const copilot = rowOf("copilot");
+    const r = runInstall(target, kitHome, [agentFlag(copilot)], { src, home });
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    expect(readFileSync(at(target, mine), "utf8")).toBe(own);
+    expect(setOf(src, "copilot").every((rel) => existsSync(at(target, rel))), "the Copilot set did not land").toBe(true);
+    const u = runUninstall(target, kitHome, { src, home }, [agentFlag(copilot)]);
+    expect(u.status, u.stdout + u.stderr).toBe(0);
+    expect(readFileSync(at(target, mine), "utf8"), "uninstall changed the user's own agent").toBe(own);
+    for (const rel of setOf(src, "copilot")) expect(existsSync(at(target, rel)), `${rel} left after uninstall`).toBe(false);
+  }, 240_000);
+
+  it("47-11: models.hosts reaches the installed files: under tiered, the OpenCode files of opus adapters carry the mapped model, the others none", () => {
+    const src = hostSetSource();
+    const { target, kitHome, home } = hostSetRow();
+    mkdirSync(at(target, ".grugops"), { recursive: true });
+    writeFileSync(at(target, ".grugops/factory.config.json"), JSON.stringify({ models: { preset: "tiered", hosts: { opencode: { opus: "p/m-x" } } } }) + "\n");
+    const r = runInstall(target, kitHome, [agentFlag(rowOf("claude")), agentFlag(rowOf("opencode"))], { src, home });
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    let opus = 0;
+    let other = 0;
+    for (const rel of setOf(src, "opencode")) {
+      const name = rel.slice(".opencode/agents/".length);
+      const claude = readFileSync(at(target, `.claude/agents/${name}`), "utf8");
+      const text = readFileSync(at(target, rel), "utf8");
+      if (/^model: opus$/m.test(claude)) {
+        opus++;
+        expect(text, `${rel} (opus under tiered)`).toMatch(/^model: "p\/m-x"$/m);
+      } else {
+        other++;
+        expect(text, `${rel} (not opus under tiered)`).not.toMatch(/^model:/m);
+      }
+    }
+    expect(opus, "no adapter resolved to opus under tiered: the case is vacuous").toBeGreaterThan(0);
+    expect(other, "every adapter resolved to opus: the case is vacuous").toBeGreaterThan(0);
+  }, 240_000);
+
+  it("47-11: a refused models.hosts map (an unknown host) writes no host set and the run ends INCOMPLETE with exit 3, naming the host", () => {
+    const src = hostSetSource();
+    const { target, kitHome, home } = hostSetRow();
+    mkdirSync(at(target, ".grugops"), { recursive: true });
+    writeFileSync(at(target, ".grugops/factory.config.json"), JSON.stringify({ models: { hosts: { gemini: {} } } }) + "\n");
+    const r = runInstall(target, kitHome, [agentFlag(rowOf("opencode"))], { src, home });
+    expect(r.status, r.stdout + r.stderr).toBe(3);
+    expect(r.stdout + r.stderr).toContain("gemini");
+    expect(r.stdout).toContain("== install INCOMPLETE");
+    for (const rel of setOf(src, "opencode")) expect(existsSync(at(target, rel)), rel).toBe(false);
+  }, 240_000);
 });

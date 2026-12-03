@@ -77,7 +77,9 @@ import {
   statedSpelling,
   statedWords,
   makeRepoMarker,
+  hostSetSource,
 } from "./installer-paths.test-support.js";
+import { srcHostSubagentFiles } from "./kit-source.js";
 
 // 2026-11-28, plan 46-03 (D-14): the scratch root is a repository (makeRepoMarker), so install and --migrate do not refuse the targets below it.
 const SCRATCH = makeRepoMarker(realpathSync(mkdtempSync(join(tmpdir(), "grugops-removal-"))));
@@ -1142,4 +1144,77 @@ describe("per-agent uninstall (D-05)", () => {
     expect(rows).toBe(HOST_TOOL_COUNT);
     expect(removedTotal, "no row removed anything: the class test is vacuous").toBeGreaterThan(0);
   });
+});
+
+// ── HOST ROLE SUB-AGENT SETS (phase 47, plan 47-11, D-05, D-20) ──────────────────────────────────────────────────────
+// A per-agent uninstall removes only the removed agent's own set (entryOwners over hostFootprint, which adds each
+// non-Claude row's `subagents.adapterDir`), and only the recorded files that still hold their recorded bytes. Codex CLI
+// and Antigravity CLI share an adapter kind, not a set. Installed from hostSetSource(), a temporary kit source that
+// carries the sets until plan 47-14 commits them.
+describe("host sub-agent sets (47-11)", () => {
+  const row = (id: string): HostTool => {
+    const h = HOST_TOOLS.find((x) => x.id === id);
+    if (h === undefined) throw new Error(`no registry row ${id}`);
+    return h;
+  };
+  const at = (target: string, rel: string): string => join(target, ...rel.split("/"));
+  const setOf = (src: string, id: string): string[] => {
+    const set = srcHostSubagentFiles(src, id);
+    if (set === null || set.length === 0) throw new Error(`premise: the temporary source carries a ${id} set`);
+    return set;
+  };
+  function installedFrom(src: string, tag: string, ids: readonly string[]): { target: string; home: string; grugopsHome: string } {
+    const root = fresh(tag);
+    const target = join(root, "target");
+    const home = join(root, "home");
+    mkdirSync(target);
+    mkdirSync(home);
+    const grugopsHome = join(home, ".grugops");
+    const r = runInstall(target, grugopsHome, ids.map((id) => agentFlag(row(id))), { home, src, timeoutMs: 120_000 });
+    expect(r.status, `the baseline install failed\n${r.stdout}\n${r.stderr}`).toBe(0);
+    return { target, home, grugopsHome };
+  }
+
+  it("47-11: install --codex --antigravity, then uninstall --codex removes .codex/agents/*.toml and keeps Antigravity's set; uninstall --antigravity then removes Antigravity's set and its launch agent", () => {
+    const src = hostSetSource();
+    const t = installedFrom(src, "hostset-codex-agy", ["codex", "antigravity"]);
+    const codexSet = setOf(src, "codex");
+    const agySet = setOf(src, "antigravity");
+    for (const rel of [...codexSet, ...agySet]) expect(existsSync(at(t.target, rel)), `premise: ${rel} was installed`).toBe(true);
+    const agyBytes = new Map(agySet.map((rel) => [rel, readFileSync(at(t.target, rel))]));
+
+    const codex = runUninstall(t.target, t.grugopsHome, { home: t.home, src, timeoutMs: 60_000 }, [agentFlag(row("codex"))]);
+    expectFinished(codex, "uninstall --codex");
+    expect(codex.status, `uninstall --codex: exit ${codex.status}\n${codex.stdout}`).toBe(0);
+    for (const rel of codexSet) expect(existsSync(at(t.target, rel)), `${rel} left after uninstall --codex\n${codex.stdout}`).toBe(false);
+    expect(existsSync(at(t.target, ".codex")), "the .codex directories install made are left").toBe(false);
+    for (const [rel, bytes] of agyBytes) {
+      expect(existsSync(at(t.target, rel)) && readFileSync(at(t.target, rel)).equals(bytes), `${rel} changed or went while Antigravity CLI stays\n${codex.stdout}`).toBe(true);
+    }
+    expect(readMarkerObject(t.target).agents).toEqual(["antigravity"]);
+
+    const agy = runUninstall(t.target, t.grugopsHome, { home: t.home, src, timeoutMs: 60_000 }, [agentFlag(row("antigravity"))]);
+    expectFinished(agy, "uninstall --antigravity");
+    expect(agy.status, `uninstall --antigravity: exit ${agy.status}\n${agy.stdout}`).toBe(0);
+    for (const rel of [...agySet, row("antigravity").launchAgent!]) {
+      expect(existsSync(at(t.target, rel)), `${rel} left after uninstall --antigravity\n${agy.stdout}`).toBe(false);
+    }
+    expect(existsSync(at(t.target, ".agents")), "the .agents directories install made are left").toBe(false);
+  }, 300_000);
+
+  it("47-11: an edited Copilot role file is kept and reported by uninstall --copilot; the unedited ones are removed", () => {
+    const src = hostSetSource();
+    const t = installedFrom(src, "hostset-copilot-edit", ["copilot"]);
+    const set = setOf(src, "copilot");
+    const edited = set[0];
+    const text = readFileSync(at(t.target, edited), "utf8") + "\nMy own note.\n";
+    writeFileSync(at(t.target, edited), text);
+    const u = runUninstall(t.target, t.grugopsHome, { home: t.home, src, timeoutMs: 60_000 }, [agentFlag(row("copilot"))]);
+    expectFinished(u, "uninstall --copilot");
+    expect(readFileSync(at(t.target, edited), "utf8"), "the edited file changed").toBe(text);
+    const named = u.stdout.split("\n").filter((l) => l.includes(edited));
+    expect(named.length, `the edited file is not reported\n${u.stdout}`).toBeGreaterThan(0);
+    expect(named.some((l) => /^\s+(left|verify)\s/.test(l)), `the edited file is not reported as left\n${u.stdout}`).toBe(true);
+    for (const rel of set.filter((x) => x !== edited)) expect(existsSync(at(t.target, rel)), `${rel} left after uninstall --copilot`).toBe(false);
+  }, 300_000);
 });
