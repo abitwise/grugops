@@ -5,16 +5,16 @@ milestone_name: Upstream design, consultation and one-command install
 current_phase: 47
 current_phase_name: Universal consultant
 status: executing
-stopped_at: Completed 47-13-PLAN.md
-last_updated: "2026-12-03T14:50:46.937Z"
+stopped_at: Completed 47-14-PLAN.md
+last_updated: "2026-12-03T16:40:23.100Z"
 last_activity: 2026-12-03
 last_activity_desc: Phase 47 execution started
-state_head: 8e93a5a119fae67f7dbdaccedc2e2916243adc9f
+state_head: 4ed24c8088dde111c8001f43e74f1fcb8cf10fa9
 progress:
   total_phases: 6
   completed_phases: 3
   total_plans: 74
-  completed_plans: 69
+  completed_plans: 70
   percent: 50
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-02 after Phase 46)
 ## Current Position
 
 Phase: 47 (Universal consultant) — EXECUTING
-Plan: 14 of 18
+Plan: 15 of 18
 Status: Ready to execute
 Last activity: 2026-12-03 — Phase 47 execution started
 
@@ -974,6 +974,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 47 P11 | 30min | 4 tasks | 18 files |
 | Phase 47 P12 | 20min | 3 tasks | 12 files |
 | Phase 47 P13 | 38 min | 3 tasks | 10 files |
+| Phase 47 P14 | 106 min | 2 tasks | 214 files |
 
 ## Accumulated Context
 
@@ -2764,6 +2765,9 @@ Recent decisions affecting current work:
 - [Phase 47]: 47-12: Codex's sub-agent off-switch key (agents.enabled vs features.multi_agent) is UNKNOWN - verify in install/README.md until the Codex live run
 - [Phase 47]: 47-13: a dynamic lens writes its thread under its own lower-kebab name and is claimed --by grugops-consultant-dynamic; the requester learns of a consult through an Orchestrator observation in its next subtask folder naming the consult note id
 - [Phase 47]: 47-13: WORKFLOW_STOP_BULLET_COUNT (59 -> 65 derived) and the disposition-register rows for consultant.md and 19-consult.md are left for 47-14 with the other D-27 pins; the checkpoint roster (19 sites) does not move (D-29)
+- [Phase 47]: 47-14: host-entries freshness leaves the host role sub-agent files to freshness:adapters, which judges them by set and bytes
+- [Phase 47]: 47-14: check-role-rules --write-baseline expects ROLE_COUNT + 1 - POST_BASELINE_ROLES at PHASE_40_START_COMMIT
+- [Phase 47]: 47-14: install census files remove each case's scratch directory when the case ends, so the host-set case counts fit /tmp
 
 ### Pending Todos
 
@@ -3176,8 +3180,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-03T14:50:46.059Z
-Stopped at: Completed 47-13-PLAN.md
+Last session: 2026-12-03T16:40:22.240Z
+Stopped at: Completed 47-14-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
