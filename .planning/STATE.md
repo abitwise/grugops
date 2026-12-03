@@ -5,16 +5,16 @@ milestone_name: Upstream design, consultation and one-command install
 current_phase: 47
 current_phase_name: Universal consultant
 status: executing
-stopped_at: Completed 47-12-PLAN.md
-last_updated: "2026-12-03T14:09:19.483Z"
+stopped_at: Completed 47-13-PLAN.md
+last_updated: "2026-12-03T14:50:46.937Z"
 last_activity: 2026-12-03
 last_activity_desc: Phase 47 execution started
-state_head: e99a1ea16127ebfa26778a93c5c6f177f59281a0
+state_head: 8e93a5a119fae67f7dbdaccedc2e2916243adc9f
 progress:
   total_phases: 6
   completed_phases: 3
   total_plans: 74
-  completed_plans: 68
+  completed_plans: 69
   percent: 50
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-02 after Phase 46)
 ## Current Position
 
 Phase: 47 (Universal consultant) — EXECUTING
-Plan: 13 of 18
+Plan: 14 of 18
 Status: Ready to execute
 Last activity: 2026-12-03 — Phase 47 execution started
 
@@ -973,6 +973,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 47 P10 | 18 min | 3 tasks | 12 files |
 | Phase 47 P11 | 30min | 4 tasks | 18 files |
 | Phase 47 P12 | 20min | 3 tasks | 12 files |
+| Phase 47 P13 | 38 min | 3 tasks | 10 files |
 
 ## Accumulated Context
 
@@ -2761,6 +2762,8 @@ Recent decisions affecting current work:
 - [Phase 47]: 47-11: Pi named without pi-subagents refuses before any write (exit 1); Pi detected or recorded without it skips only Pi's set and ends INCOMPLETE (exit 3); the check reads two settings files and runs no subprocess
 - [Phase 47]: 47-12: Workflow 17 rules turn on whether a sub-agent spawn tool exists; step 4 names only Claude Code's Agent and points to install/README.md for the other hosts' tools
 - [Phase 47]: 47-12: Codex's sub-agent off-switch key (agents.enabled vs features.multi_agent) is UNKNOWN - verify in install/README.md until the Codex live run
+- [Phase 47]: 47-13: a dynamic lens writes its thread under its own lower-kebab name and is claimed --by grugops-consultant-dynamic; the requester learns of a consult through an Orchestrator observation in its next subtask folder naming the consult note id
+- [Phase 47]: 47-13: WORKFLOW_STOP_BULLET_COUNT (59 -> 65 derived) and the disposition-register rows for consultant.md and 19-consult.md are left for 47-14 with the other D-27 pins; the checkpoint roster (19 sites) does not move (D-29)
 
 ### Pending Todos
 
@@ -3173,8 +3176,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-03T14:09:18.604Z
-Stopped at: Completed 47-12-PLAN.md
+Last session: 2026-12-03T14:50:46.059Z
+Stopped at: Completed 47-13-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
