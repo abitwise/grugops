@@ -49,3 +49,36 @@ Out-of-scope findings logged by executors. Not fixed by the plan that found them
 2. **The `hostAdapters` part of check-banned-claims waives the per-part vacuity floor (`emptyAllowed`).** Plan 47-14
    commits the host sets (D-27), moves BANNED_CLAIM_SCAN_COUNT by the part's members and should remove the waiver in
    the same commit, so the part is held non-empty from then on.
+
+## Found by 47-12
+
+1. **`install/host-tools-prose.test.ts` TypeScript arm red, pre-existing from 47-10.** Six findings outside the declared
+   exemptions: `scripts/check-banned-claims.ts:1234` and `:1792` and `scripts/check-banned-claims.test.ts:4910`
+   ([Rule A] "five hosts"), and `scripts/check-foundation-guards.ts:4389`, `scripts/generate-host-entries.ts:148` and
+   `scripts/generate-host-entries.test.ts:442` ([Rule B] omits Codex). All six lines came in with plan 47-10's commits;
+   47-12 touches none of these files. The fix is a reword of each comment (derive the host list, or name every host),
+   or a reasoned exemption row; the TS arm's EXEMPTION_COUNT then moves. Probably with 47-14's census pass.
+2. **Codex's sub-agent switch is named two ways.** 47-CONTEXT D-24 says Codex sub-agents are off when `agents.enabled`
+   is false; 47-RESEARCH and `install/host-tools.ts` cite the config reference's `features.multi_agent` (default true).
+   install/README.md now names both and marks which key turns sub-agents off as `UNKNOWN - verify`. The Codex live
+   run (47-16..47-18) should settle it and correct the README sentence.
+3. **47-08 item 1 is still open.** 47-12 did not edit `agent-factory/packaging/adapters.md` or `docs/usage.md` (outside
+   its file list; usage.md paragraphs are claim-anchored). Their "non-spawning host CLIs" paragraphs still need the
+   rewrite 47-08 logged.
+4. **The §6 lead in install/README.md still says the tier is picked by sensing the `Agent` tool.** That matches the
+   coordinator's tier text in `agent-factory/packaging/subagent.frontmatter.md` ("Degraded — `Agent` is absent"),
+   which 47-12 does not own. If the tier vocabulary is widened to "a sub-agent spawn tool", both change together.
+
+## Resolved by 47-12
+
+- 47-10 item 1 (the OpenCode launch agent's frontmatter described as only "a `description` and `mode: primary`") is
+  resolved: install/README.md now says "a `description`, `mode: primary` and a `permissions` block", and its new
+  OpenCode role sub-agent paragraph states the deny-then-allow `subagent` rules.
+
+## Also red before 47-12 (measured at 47-12's plan_head_before in a scratch worktree; identical after)
+
+- `install/installer-special-files.test.ts` READ_PATHS count pin: 85 -> 86 (a read path added by 47-09 or 47-11).
+- `scripts/uat-gate-exit-contract.test.ts`, four cases: `install/host-entries.test.ts:832` spawns `mkfifo` itself
+  instead of staging through `stageShapeOrSkip` (47-11), which also moves the measured skip list.
+- `scripts/context-io.test.ts` "31-37 WR-36 route 0": the admission hook blocks fail-closed (hook-manifest-driven;
+  expected red until 47-14 regenerates the manifest).
