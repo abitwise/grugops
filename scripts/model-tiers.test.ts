@@ -3176,6 +3176,7 @@ describe("the level precedence matrix (plan 39-01, D-14, D-15, D-16)", () => {
         roleStem: "software-engineer",
         roleFile: "software-engineer.md",
         level: "intern",
+        lens: null,
       },
     ];
     const r = resolveAdapterAssignments(specs, {

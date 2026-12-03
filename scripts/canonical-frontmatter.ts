@@ -226,11 +226,17 @@ export const CANONICAL_SCHEMA: readonly string[] = [
 // after its evaluation; widening the alphabet per key would be a safety-authority change. No shipped
 // role declares a value yet (D-29); `scripts/fixtures/role-skills.md` is the measured example.
 //
+// `lenses` (plan 47-02, D-08) has the same list form: one plain scalar of lower-case kebab lens names,
+// read by kit-model's adapter derivation, which keeps the base adapter and adds one adapter per lens.
+// No shipped role declares it until plan 47-14; `scripts/fixtures/role-lenses.md` is the measured
+// example until then.
+//
 // Sorted and frozen. Its two-sided measurement is the role key-union case in
-// `scripts/canonical-frontmatter.test.ts`: the live role-directory corpus plus that fixture.
+// `scripts/canonical-frontmatter.test.ts`: the live role-directory corpus plus those fixtures.
 export const ROLE_SCHEMA: readonly string[] = Object.freeze([
   "capabilities",
   "kind",
+  "lenses",
   "levels",
   "skills",
   "tier",

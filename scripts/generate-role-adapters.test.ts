@@ -69,6 +69,8 @@ import {
 } from "./canonical-frontmatter.js";
 import { deriveGrant } from "./capture-live.js";
 import { listAgentAdapterNames, listAgentAdapterSpecs, ROLE_COUNT } from "./kit-model.js";
+// (Plan 47-02) The lens vocabulary, read from its one home so the planted lenses below are the real slots.
+import { CONSULT_DYNAMIC_SLOT, CONSULT_LENS_SLOTS } from "./consult-model.js";
 // Phase 34.1 D-01: the scratch install below names every registry agent, spelled by the registry (agent-flag census).
 import { HOST_TOOLS, agentFlag } from "../install/host-tools.js";
 import { makeRepoDir } from "../install/installer-paths.test-support.js";
@@ -2354,5 +2356,146 @@ describe("generate-role-adapters.js — a role's skills declaration never reache
       const ad = admit(adapter);
       expect(ad.ok, ad.ok ? "" : `${f}: [${ad.code}] ${ad.reason}`).toBe(true);
     }
+  });
+});
+
+// ── Lens adapters: one role, a base adapter plus one adapter per lens (plan 47-02, D-08, D-09) ───
+//
+// A mirror carrying a planted role whose frontmatter declares `lenses:` must regenerate the base
+// adapter AND one adapter per lens, each at `model: inherit` with no `effort:` line at zero config,
+// each lens adapter pointing at its lens, and all of them in the coordinator's grant. The lens tokens
+// are the real slots (CONSULT_LENS_SLOTS), so this case is the consultant's shape without the
+// consultant (which registers in plan 47-14).
+
+const PLANTED_LENS_ROLE = "planted-panel.md";
+const PLANTED_LENS_STEM = "planted-panel";
+
+/** The sample mirror plus a planted role copied from system-analyst.md with lens frontmatter. */
+function lensScratch(): string {
+  const m = scratch(SAMPLE_ROLES);
+  const source = readFileSync(join(LIVE_ROLES, "system-analyst.md"), "utf8");
+  const body = source.replace(/^---\n[\s\S]*?\n---\n/, "");
+  if (body === source) throw new Error("PREMISE: system-analyst.md opens with a frontmatter block");
+  // PREMISE: the copied body carries the role headings the generator and the role grammar read.
+  for (const heading of ["## One job", "## Activates when"]) {
+    if (!body.split("\n").includes(heading)) throw new Error(`PREMISE: system-analyst.md carries ${heading}`);
+  }
+  const fm = [
+    "---",
+    "kind: role",
+    "tier: core",
+    "capabilities: read shell web",
+    `lenses: ${CONSULT_LENS_SLOTS.join(" ")}`,
+    "---",
+    "",
+  ].join("\n");
+  writeFileSync(join(m, "agent-factory", "roles", PLANTED_LENS_ROLE), fm + body, "utf8");
+  return m;
+}
+
+const lensAdapterNames = (): string[] => [
+  `grugops-${PLANTED_LENS_STEM}`,
+  ...CONSULT_LENS_SLOTS.map((lens) => `grugops-${PLANTED_LENS_STEM}-${lens}`),
+];
+
+describe("generate-role-adapters.js — lens adapters (47-02)", () => {
+  it("PREMISE: the planted lens slots are the five the plan names, and the dynamic slot is the generator's literal", () => {
+    expect([...CONSULT_LENS_SLOTS]).toEqual(["customer", "finance", "regulator", "risk", "dynamic"]);
+    // The generator spells `dynamic` as a literal (its import closure cannot grow in this plan); this
+    // ties that literal to the vocabulary's one home.
+    expect(CONSULT_DYNAMIC_SLOT).toBe("dynamic");
+    expect(readFileSync(GEN_JS, "utf8")).toContain(`const DYNAMIC_LENS = "${CONSULT_DYNAMIC_SLOT}";`);
+  });
+
+  it("lenses: a planted lens role emits its base adapter plus one adapter per lens, each at inherit, pointed and granted", () => {
+    const m = lensScratch();
+    const r = runIn(m);
+    expect(r.status, out(r)).toBe(0);
+    const files = readdirSync(agentsDir(m)).sort();
+    for (const name of lensAdapterNames()) expect(files).toContain(`${name}.md`);
+    expect(files, "the base adapter is kept beside the lens adapters (D-09)").toContain(`grugops-${PLANTED_LENS_STEM}.md`);
+    expect(files).toHaveLength(SAMPLE_ROLES.length + 1 + CONSULT_LENS_SLOTS.length);
+
+    const base = readFileSync(join(agentsDir(m), `grugops-${PLANTED_LENS_STEM}.md`), "utf8");
+    const baseDescription = fmValue(base, "description") ?? "";
+    expect(baseDescription.startsWith('"') && baseDescription.endsWith('"'), baseDescription).toBe(true);
+    expect(base, "the base adapter carries no lens line").not.toContain("Answer as the");
+
+    for (const name of lensAdapterNames()) {
+      const text = readFileSync(join(agentsDir(m), `${name}.md`), "utf8");
+      expect(modelLines(text), name).toEqual(["model: inherit"]);
+      expect(effortLines(text), `${name}: inherit is written as no effort line (D-06)`).toEqual([]);
+      expect(fmValue(text, "coordinator")).toBeUndefined();
+      expect(text).toContain(
+        `Read \`agent-factory/roles/${PLANTED_LENS_ROLE}\` now and act as that role. The role file does the\n` +
+          "thinking; this adapter only points at it.\n",
+      );
+    }
+
+    for (const lens of CONSULT_LENS_SLOTS) {
+      const name = `grugops-${PLANTED_LENS_STEM}-${lens}`;
+      const text = readFileSync(join(agentsDir(m), `${name}.md`), "utf8");
+      // Typed here as a second opinion, never imported from the generator.
+      const line =
+        lens === "dynamic"
+          ? "Answer as the dynamic lens your task names: read `## Lenses` in `agent-factory/workflows/19-consult.md`."
+          : `Answer as the ${lens} lens: read \`## Lenses\` in \`agent-factory/workflows/19-consult.md\`.`;
+      expect(text, name).toContain(`thinking; this adapter only points at it.\n\n${line}\n\n`);
+      expect(text.split("Answer as the").length - 1, `${name} carries exactly one lens line`).toBe(1);
+      // The description is the base description with the lens named at the end.
+      expect(fmValue(text, "description")).toBe(`${baseDescription.slice(0, -1)} Lens: ${lens}."`);
+      expect(fmValue(text, "tools"), "a lens adapter carries the role's tools").toBe(fmValue(base, "tools"));
+    }
+
+    // Every lens adapter's routing text differs from every other and from the base.
+    const descriptions = lensAdapterNames().map(
+      (n) => fmValue(readFileSync(join(agentsDir(m), `${n}.md`), "utf8"), "description") ?? "",
+    );
+    expect(new Set(descriptions).size).toBe(descriptions.length);
+
+    // The grant is derived from the emitted adapters minus the coordinator; it names all six.
+    const granted = grantNames(readFileSync(join(agentsDir(m), "grugops-orchestrator.md"), "utf8"));
+    for (const name of lensAdapterNames()) expect(granted).toContain(name);
+    expect(granted).toEqual(
+      files.map((f) => f.slice(0, -".md".length)).filter((n) => n !== "grugops-orchestrator").sort(),
+    );
+
+    // The announcement carries every one of the six at inherit.
+    const a = announcedAssignment(r);
+    for (const name of lensAdapterNames()) expect(a.byAdapter[name], name).toBe("inherit");
+  });
+
+  it("lenses: `models.roles[\"<stem>-risk\"]` moves ONLY the risk lens adapter (CON-08)", () => {
+    const m = lensScratch();
+    writeModelsConfig(m, { roles: { [`${PLANTED_LENS_STEM}-risk`]: "opus" } });
+    const r = runIn(m);
+    expect(r.status, out(r)).toBe(0);
+    for (const name of lensAdapterNames()) {
+      const text = readFileSync(join(agentsDir(m), `${name}.md`), "utf8");
+      const want = name === `grugops-${PLANTED_LENS_STEM}-risk` ? "opus" : "inherit";
+      expect(modelLines(text), name).toEqual([`model: ${want}`]);
+    }
+  });
+
+  it("lenses: `models.roles[\"<stem>\"]` moves ONLY the base adapter and never cascades to a lens (D-09)", () => {
+    const m = lensScratch();
+    writeModelsConfig(m, { roles: { [PLANTED_LENS_STEM]: "opus" } });
+    const r = runIn(m);
+    expect(r.status, out(r)).toBe(0);
+    for (const name of lensAdapterNames()) {
+      const text = readFileSync(join(agentsDir(m), `${name}.md`), "utf8");
+      const want = name === `grugops-${PLANTED_LENS_STEM}` ? "opus" : "inherit";
+      expect(modelLines(text), name).toEqual([`model: ${want}`]);
+    }
+  });
+
+  it("lenses: a coordinator role that declares `lenses` is refused naming the file, and nothing is written", () => {
+    const m = scratch(SAMPLE_ROLES);
+    const p = join(m, "agent-factory", "roles", "orchestrator.md");
+    const text = readFileSync(p, "utf8");
+    const next = text.replace(/^capabilities: .*$/m, (line) => `${line}\nlenses: risk`);
+    expect(next, "PREMISE: orchestrator.md carries a `capabilities:` line").not.toBe(text);
+    writeFileSync(p, next, "utf8");
+    expectRefusal(m, "orchestrator.md: the coordinator role declares `lenses`");
   });
 });

@@ -143,7 +143,12 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { LEVELED_ROLE_COUNT, ROLE_COUNT, type AgentAdapterSpec } from "./kit-model.js";
+import {
+  LENS_ADAPTER_COUNT,
+  LEVELED_ROLE_COUNT,
+  ROLE_COUNT,
+  type AgentAdapterSpec,
+} from "./kit-model.js";
 
 // ── The closed alias vocabulary ───────────────────────────────────────────────────────────────
 //
@@ -1253,8 +1258,16 @@ export const TIERED: readonly RoleTier[] = [
 // tieredCorpusRefusals compares it against presetGovernedStems(specs). Dropping a leveled role's row
 // is then a derivation change rather than a hand edit of this number.
 //
+// PLUS LENS_ADAPTER_COUNT (plan 47-02, D-08). A role that declares `lenses` keeps its base adapter
+// (counted in ROLE_COUNT) and adds one lens adapter per lens. Each lens adapter is preset-governed
+// under its OWN adapter stem (`<role>-<lens>`), so each needs its own TIERED row, or six consultant
+// adapters would share one tier and a panel could not put its lenses on different models (CON-08).
+// LENS_ADAPTER_COUNT is 0 until plan 47-14 registers the consultant, so this evaluates to 18 until
+// then and the TIERED table is unchanged by plan 47-02 (D-27).
+//
 // PROMOTE TRIGGERS: A NEW ROLE FILE ARRIVING under agent-factory/roles/, or A ROLE STARTING OR
-// STOPPING TO DECLARE `levels` (which moves LEVELED_ROLE_COUNT). Either obliges the author to add or
+// STOPPING TO DECLARE `levels` (which moves LEVELED_ROLE_COUNT), or A ROLE STARTING OR STOPPING TO
+// DECLARE `lenses` (which moves LENS_ADAPTER_COUNT). Each obliges the author to add or
 // remove the TIERED row in the same change — the whole point of MODEL-03 is that a preset-governed
 // role cannot arrive unassigned.
 //
@@ -1273,7 +1286,7 @@ export const TIERED: readonly RoleTier[] = [
 // two counts should still derive the sets. What this library enforces instead is the strictly
 // STRONGER per-stem check: every stem handed to the resolver has a row, and an unassigned stem is
 // NAMED rather than reported as a number that disagrees.
-export const MODEL_TIERS_COUNT = ROLE_COUNT - LEVELED_ROLE_COUNT;
+export const MODEL_TIERS_COUNT = ROLE_COUNT - LEVELED_ROLE_COUNT + LENS_ADAPTER_COUNT;
 
 // The ONE vacuity sentence, declared once and returned by both table predicates below. An empty
 // table and a SHORT table are different facts and must not share a sentence; an empty table and an
@@ -1408,7 +1421,8 @@ export function tieredTableRefusals(table: readonly RoleTier[] = TIERED): string
  * narrow that call to the tiered path; the reasoning is recorded at the call site.
  *
  * THE CORPUS IT JUDGES IS THE PRESET-GOVERNED STEM LIST (plan 39-01). `stems` is
- * `presetGovernedStems(specs)` — the role stems that declare no `levels` — because a level adapter
+ * `presetGovernedStems(specs)` — the adapter stems of every spec with no level (plan 47-02: a lens
+ * adapter is governed under its own adapter stem) — because a level adapter
  * never reads a preset (D-16), so a TIERED row for a leveled role would be a second answer to one
  * fact. Since plan 39-02 the guard's call site passes `presetGovernedStems(listAgentAdapterSpecs())`
  * (through the guard's derived adapter specs), so a leveled role is never judged by this corpus.
@@ -2245,22 +2259,36 @@ function zeroConfigEffort(): EffortConfig {
 //   models.roles["<role>-<level>"]  else  models.roles["<role>"]  else  the LEVELS row's alias
 //
 // and the same chain through models.effort.roles for effort (D-15, D-16).
+//
+// A lens adapter (plan 47-02, D-08) is NOT a level adapter: it reads the preset like any non-level
+// adapter, under its own adapter stem `<role>-<lens>`, so it resolves through resolveModels and
+// resolveEfforts with the base adapter and every ordinary role.
 
-/** Unique role stems of the specs that declare no level, sorted: the stems a preset governs. */
+/**
+ * Unique adapter stems of the specs that declare no level, sorted: the stems a preset governs. For
+ * an ordinary role the adapter stem equals the role stem; for a lens adapter it is `<role>-<lens>`
+ * (plan 47-02), so each lens carries its own tier rather than collapsing onto its role's.
+ */
 export function presetGovernedStems(specs: readonly AgentAdapterSpec[]): string[] {
-  return [...new Set(specs.filter((s) => s.level === null).map((s) => s.roleStem))].sort();
+  return [...new Set(specs.filter((s) => s.level === null).map((s) => s.adapterStem))].sort();
 }
 
 /**
  * The legal `models.roles` / `models.effort.roles` key set (D-15): every role stem plus the adapter
- * stem of every level spec, unique, sorted. Derived from the specs, so it is never typed by hand;
- * this is the stem list a caller hands to readModelsConfig.
+ * stem of every level spec and every lens spec, unique, sorted. Derived from the specs, so it is
+ * never typed by hand; this is the stem list a caller hands to readModelsConfig.
+ *
+ * PRECEDENCE FOR A ROLE WITH LENSES (plan 47-02, D-08, D-09, CON-08). `models.roles["<role>"]`
+ * governs ONLY the base adapter, and never cascades to the lens adapters: the base adapter writes
+ * the panel synthesis (D-09), and a synthesis tier must not silently become every lens's tier. Each
+ * lens is set by its own key, `models.roles["<role>-<lens>"]`. This differs on purpose from a level
+ * adapter, which has no base adapter and falls back to its role's key (D-16).
  */
 export function configKeyStems(specs: readonly AgentAdapterSpec[]): string[] {
   const keys = new Set<string>();
   for (const s of specs) {
     keys.add(s.roleStem);
-    if (s.level !== null) keys.add(s.adapterStem);
+    if (s.level !== null || s.lens !== null) keys.add(s.adapterStem);
   }
   return [...keys].sort();
 }
@@ -2358,8 +2386,8 @@ export function resolveAdapterAssignments(
       return {
         ok: false,
         reason:
-          `model-tiers: \`${dial}\` names ${quoteValue(key)}, which is not a role stem or a level ` +
-          `adapter stem of this corpus. The legal set is exactly: ` +
+          `model-tiers: \`${dial}\` names ${quoteValue(key)}, which is not a role stem, a level ` +
+          `adapter stem or a lens adapter stem of this corpus. The legal set is exactly: ` +
           `${legalKeys.map((k) => quoteValue(k)).join(", ")}. An override this resolver drops is a ` +
           "setting the caller believes they made and did not, so it is refused rather than skipped.",
       };

@@ -269,18 +269,28 @@ function yamlQuote(s: string): string {
 const HARD_LIMIT =
   "Never merge to a protected branch. Never deploy to prod. Humans always hold merge and deploy.";
 
+// The lens slot whose lens the routing pass names at run time (D-05). A literal rather than an import
+// of scripts/consult-model.js, because that module is outside this generator's import closure, which
+// install.ts GENERATOR_TWINS mirrors by a hand-kept list. guard_kit_counts compares every declared lens
+// token with CONSULT_LENS_SLOTS both ways, and the 47-02 generator case ties this literal to
+// CONSULT_DYNAMIC_SLOT.
+const DYNAMIC_LENS = "dynamic";
+
 const PROVENANCE =
   "<!-- GENERATED — do not hand-edit. Re-run: node scripts/generate-role-adapters.js -->";
 
 // ── A resolved adapter, ready to emit ─────────────────────────────────────────────────────────
 // One entry per AgentAdapterSpec (plan 39-02, D-13): a role with no `levels` key yields one entry,
-// a role declaring levels yields one entry per level and no base entry.
+// a role declaring levels yields one entry per level and no base entry, and a role declaring lenses
+// yields its base entry plus one entry per lens (plan 47-02, D-08, D-09).
 interface Adapter {
   file: string; // role filename, e.g. orchestrator.md
   stem: string; // the ADAPTER stem, e.g. orchestrator or software-engineer-junior
   name: string; // grugops-orchestrator, as listAgentAdapterSpecs built it
   // The level this adapter works at, or null for a role that declares no levels (plan 39-02).
   readonly level: string | null;
+  // The lens this adapter answers as, or null for every adapter that is not a lens adapter (plan 47-02).
+  readonly lens: string | null;
   description: string;
   tools: string[];
   isCoordinator: boolean;
@@ -440,6 +450,12 @@ for (const file of roleFiles) {
         `${file}: the coordinator role declares \`levels\` — refusing, because the enumerated spawn grant and \`coordinator: true\` belong to exactly one adapter, and a leveled coordinator would emit one per level. Remedy: remove the \`levels\` key from ${file}.`,
       );
     }
+    // The same reason for lenses (plan 47-02): each lens adapter would hold the grant too.
+    if (isCoordinator && spec.lens !== null) {
+      fail(
+        `${file}: the coordinator role declares \`lenses\` — refusing, because the enumerated spawn grant and \`coordinator: true\` belong to exactly one adapter, and a coordinator with lenses would emit one per lens. Remedy: remove the \`lenses\` key from ${file}.`,
+      );
+    }
 
     const folded = spec.name.toLowerCase();
     const claimed = seenNames.get(folded);
@@ -472,16 +488,22 @@ for (const file of roleFiles) {
       stem: spec.adapterStem,
       name: spec.name,
       level: spec.level,
+      lens: spec.lens,
       // A level adapter says its level in the routing text, so the coordinator and a reader can tell
       // the three engineer adapters apart from the description alone. Its use-when clause names the
       // adapter itself in place of the role's `## Activates when` line (WR-03, gap plan 39-11):
       // `description` drives Claude Code's auto-delegation, and the role's own trigger let a main
       // thread route unscored code work to the haiku adapter. A level adapter is used only when the
       // Tech Lead's plan names it; a role with no levels keeps `baseDescription` exactly.
+      //
+      // A lens adapter (plan 47-02) keeps the role's description and names its lens at the end, so each
+      // lens adapter's routing text differs from its base adapter's and from every other lens's.
       description:
-        spec.level === null
-          ? baseDescription
-          : `${firstSentence(job!)} Use when: the Tech Lead's plan names ${spec.name}; never for unscored work. Level: ${spec.level}.`,
+        spec.level !== null
+          ? `${firstSentence(job!)} Use when: the Tech Lead's plan names ${spec.name}; never for unscored work. Level: ${spec.level}.`
+          : spec.lens !== null
+            ? `${baseDescription} Lens: ${spec.lens}.`
+            : baseDescription,
       tools,
       isCoordinator,
       model,
@@ -530,6 +552,16 @@ function specialistBody(a: Adapter): string[] {
       : [
           "",
           "Work at senior level: read the `## Levels` section of that role file.",
+        ]),
+    // A lens adapter carries one lens line and nothing else (plan 47-02, D-08). The lens's stance lives
+    // in `## Lenses` of Workflow 19, so the adapter stays a pointer.
+    ...(a.lens === null
+      ? []
+      : [
+          "",
+          a.lens === DYNAMIC_LENS
+            ? "Answer as the dynamic lens your task names: read `## Lenses` in `agent-factory/workflows/19-consult.md`."
+            : `Answer as the ${a.lens} lens: read \`## Lenses\` in \`agent-factory/workflows/19-consult.md\`.`,
         ]),
     "",
     "Publish your typed notes per `agent-factory/workflows/16-context-read-write.md`. The shared verified context is the only memory — read what earlier roles published, publish your own, and expect nothing to have been passed to you by whoever activated you.",

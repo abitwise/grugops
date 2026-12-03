@@ -812,10 +812,14 @@ export function listAgentAdapters(kitRoot = DEFAULT_KIT_ROOT) {
 // ---------------------------------------------------------------------------
 //
 // WHAT THIS ANSWERS. Which agent adapters the role corpus implies, and for each one its name, its
-// adapter stem, the role stem it groups under, the role file it comes from and its level. A role
-// that declares no `levels` key implies ONE adapter, `grugops-<stem>`, with level null. A role whose
-// frontmatter carries `levels: junior mid senior` implies one adapter PER LEVEL,
-// `grugops-<stem>-<level>`, and NO base adapter (D-13: the level adapters replace it).
+// adapter stem, the role stem it groups under, the role file it comes from, its level and its lens.
+// A role that declares neither `levels` nor `lenses` implies ONE adapter, `grugops-<stem>`, with level
+// and lens null. A role whose frontmatter carries `levels: junior mid senior` implies one adapter PER
+// LEVEL, `grugops-<stem>-<level>`, and NO base adapter (D-13: the level adapters replace it). A role
+// whose frontmatter carries `lenses: customer risk` implies its base adapter `grugops-<stem>` PLUS one
+// adapter per lens, `grugops-<stem>-<lens>` (plan 47-02, D-08, D-09: the base adapter is kept, because
+// it routes the question and writes the panel synthesis). A role may declare one of the two keys,
+// never both.
 //
 // WHY IT IS DERIVED FROM THE ROLE FILES AND NOT FROM `.claude/agents`. The adapter tree is generated
 // output; the role corpus is the source. listAgentAdapters above answers "which adapter files exist
@@ -828,9 +832,9 @@ export function listAgentAdapters(kitRoot = DEFAULT_KIT_ROOT) {
 // YAML value: lower-case kebab.
 //
 // FAIL CLOSED (D-21 tier 1, this module's floor). Every malformed declaration THROWS naming the role
-// file: an unreadable frontmatter, `levels` present more than once, an empty value, a repeated token,
-// a token outside lower-case kebab, and an expanded name that equals — after lower-casing — a name
-// another role already produced (both files are named). Names are compared by exact string equality
+// file: an unreadable frontmatter, `levels` or `lenses` present more than once, an empty value, a
+// repeated token, a token outside lower-case kebab, a role declaring both keys, and an expanded name
+// that equals — after lower-casing — a name another role already produced (both files are named). Names are compared by exact string equality
 // and collisions case-folded, so two roles cannot claim one adapter file on a case-insensitive
 // filesystem (TIER-06).
 // The one declaration of the agent adapter namespace. Plan 39-02 deletes the two private copies in
@@ -838,6 +842,8 @@ export function listAgentAdapters(kitRoot = DEFAULT_KIT_ROOT) {
 export const AGENT_ADAPTER_PREFIX = "grugops-";
 // The role frontmatter key that expands one role into level adapters.
 const LEVELS_KEY = "levels";
+// The role frontmatter key that adds one lens adapter per token beside the base adapter (plan 47-02).
+const LENSES_KEY = "lenses";
 // The exact number of roles that declare `levels`. Two-sided like ROLE_COUNT: it moves only by a
 // deliberate edit that walks every consumer of the adapter derivation first.
 //
@@ -845,46 +851,73 @@ const LEVELS_KEY = "levels";
 // `levels: junior mid senior`, so it yields grugops-software-engineer-junior, -mid and -senior and no
 // base adapter (D-13). guard_kit_counts checks this number against the derived declarations.
 export const LEVELED_ROLE_COUNT = 1;
+// The exact number of roles that declare `lenses`, and the exact number of lens adapters they yield.
+// Two-sided like LEVELED_ROLE_COUNT, and moved only by a deliberate edit that walks every consumer.
+//
+// Plan 47-02, 2026-12-03, D-08: no role declares `lenses` yet; plan 47-14 moves these to 1 and 5 when
+// consultant.md registers. guard_kit_counts checks both, and LENS_ADAPTER_COUNT against the lens slot
+// count, so model-tiers needs no import of consult-model and the generator's import closure does not
+// grow. MODEL_TIERS_COUNT (scripts/model-tiers.ts) adds LENS_ADAPTER_COUNT, because each lens adapter
+// is preset-governed under its own adapter stem.
+export const LENS_ROLE_COUNT = 0;
+export const LENS_ADAPTER_COUNT = 0;
 // One or more groups of a-z and 0-9 joined by single hyphens. Nothing else can reach an adapter name,
 // so no path separator, quote, colon or upper-case byte can arrive in a file name or a YAML value.
 function isLowerKebab(token) {
     return /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(token);
 }
-// The declared levels of one role: null when the key is absent, otherwise the validated tokens.
-function declaredLevels(path, text) {
+// The parsed frontmatter of one role file, or a throw naming the file. Read once per role, so the
+// `levels` and `lenses` readers below see the same map.
+function roleFrontmatter(path, text) {
     const parsed = parseFrontmatter(text);
     if (!parsed.ok) {
         throw new Error(`kit-model: cannot read the frontmatter of role file ${path}: ${parsed.reason}`);
     }
-    const occurrences = parsed.value.get(LEVELS_KEY);
+    return parsed.value;
+}
+// The declared tokens of one expanding key (`levels` or `lenses`): null when the key is absent,
+// otherwise the validated tokens in declaration order. `noun` is the singular word a refusal uses
+// ("level", "lens") and `plural` its plural. Every refusal names the file and gives a remedy.
+function declaredTokens(path, fm, key, noun, plural) {
+    const occurrences = fm.get(key);
     if (occurrences === undefined)
         return null;
     if (occurrences.length !== 1) {
-        throw new Error(`kit-model: role file ${path} declares \`${LEVELS_KEY}\` ${String(occurrences.length)} times — ` +
+        throw new Error(`kit-model: role file ${path} declares \`${key}\` ${String(occurrences.length)} times — ` +
             "refusing to pick one, because the discarded declaration's adapters would vanish with no error. " +
-            "Remedy: keep exactly one `levels` line.");
+            `Remedy: keep exactly one \`${key}\` line.`);
     }
     const tokens = occurrences[0].split(/\s+/).filter((t) => t.length > 0);
     if (tokens.length === 0) {
-        throw new Error(`kit-model: role file ${path} declares \`${LEVELS_KEY}\` with an EMPTY value — refusing, because ` +
-            "a role with no levels and a role with zero levels are different statements and only the " +
-            "first one means one adapter. Remedy: list the levels, or remove the key.");
+        throw new Error(`kit-model: role file ${path} declares \`${key}\` with an EMPTY value — refusing, because ` +
+            `a role with no ${plural} and a role with zero ${plural} are different statements and only the ` +
+            `first one has a meaning. Remedy: list the ${plural}, or remove the key.`);
     }
     const seen = new Set();
     for (const token of tokens) {
         if (!isLowerKebab(token)) {
-            throw new Error(`kit-model: role file ${path} declares the level ${JSON.stringify(token)}, which is not ` +
-                "lower-case kebab (one or more groups of a-z and 0-9 joined by single hyphens). A level " +
-                "becomes part of an adapter file name and a YAML value, so its shape is closed. Remedy: " +
-                "correct the level.");
+            throw new Error(`kit-model: role file ${path} declares the ${noun} ${JSON.stringify(token)}, which is not ` +
+                "lower-case kebab (one or more groups of a-z and 0-9 joined by single hyphens). A " +
+                `${noun} becomes part of an adapter file name and a YAML value, so its shape is closed. ` +
+                `Remedy: correct the ${noun}.`);
         }
         if (seen.has(token)) {
-            throw new Error(`kit-model: role file ${path} declares the level ${JSON.stringify(token)} more than once — ` +
-                "refusing a repeated level rather than collapsing it. Remedy: list each level once.");
+            throw new Error(`kit-model: role file ${path} declares the ${noun} ${JSON.stringify(token)} more than once — ` +
+                `refusing a repeated ${noun} rather than collapsing it. Remedy: list each ${noun} once.`);
         }
         seen.add(token);
     }
     return tokens;
+}
+// The declared levels of one role: null when the key is absent, otherwise the validated tokens.
+function declaredLevels(path, fm) {
+    return declaredTokens(path, fm, LEVELS_KEY, "level", "levels");
+}
+// The declared lenses of one role: null when the key is absent, otherwise the validated tokens in
+// declaration order (plan 47-02). Whether a token names a lens slot is checked by guard_kit_counts
+// against CONSULT_LENS_SLOTS, for the same cycle reason the LEVELS rows are checked outside this module.
+function declaredLenses(path, fm) {
+    return declaredTokens(path, fm, LENSES_KEY, "lens", "lenses");
 }
 // Byte order, never locale order, so the sorted list is identical on every host.
 function byName(a, b) {
@@ -906,19 +939,32 @@ export function listAgentAdapterSpecs(kitRoot = DEFAULT_KIT_ROOT) {
             throw new Error(`kit-model: cannot read role file ${path}`);
         }
         const roleStem = roleFile.slice(0, -MARKDOWN_EXT.length);
-        const levels = declaredLevels(path, text);
-        for (const level of levels ?? [null]) {
-            const adapterStem = level === null ? roleStem : `${roleStem}-${level}`;
+        const fm = roleFrontmatter(path, text);
+        const levels = declaredLevels(path, fm);
+        const lenses = declaredLenses(path, fm);
+        if (levels !== null && lenses !== null) {
+            throw new Error(`kit-model: role file ${path} declares both \`${LEVELS_KEY}\` and \`${LENSES_KEY}\` — refusing, ` +
+                "because level adapters replace the base adapter (D-13) while lens adapters keep it (D-09), " +
+                "and no rule says which adapters the two together would mean. Remedy: keep one of the two keys.");
+        }
+        // One entry per adapter: the levels with no base, or the base followed by the lenses, or the base
+        // alone. Each entry is [level, lens]; at most one is non-null.
+        const variants = levels !== null
+            ? levels.map((level) => [level, null])
+            : [[null, null], ...(lenses ?? []).map((lens) => [null, lens])];
+        for (const [level, lens] of variants) {
+            const suffix = level ?? lens;
+            const adapterStem = suffix === null ? roleStem : `${roleStem}-${suffix}`;
             const name = `${AGENT_ADAPTER_PREFIX}${adapterStem}`;
             const folded = name.toLowerCase();
             const other = claimedBy.get(folded);
             if (other !== undefined) {
                 throw new Error(`kit-model: the adapter name "${name}" from role file ${path} collides with an adapter name ` +
                     `from role file ${join(dir, other)} (compared after lower-casing, because a ` +
-                    "case-insensitive filesystem holds one file for both). Remedy: rename a level or a role.");
+                    "case-insensitive filesystem holds one file for both). Remedy: rename a level, a lens or a role.");
             }
             claimedBy.set(folded, roleFile);
-            specs.push({ name, adapterStem, roleStem, roleFile, level });
+            specs.push({ name, adapterStem, roleStem, roleFile, level, lens });
         }
     }
     return specs.sort(byName);

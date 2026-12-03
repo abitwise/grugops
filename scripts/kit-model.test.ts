@@ -2248,6 +2248,7 @@ describe("kit-model: agent adapter identity (plan 39-01, TIER-02)", () => {
         roleStem: "software-engineer",
         roleFile: "software-engineer.md",
         level: "junior",
+        lens: null,
       },
       {
         name: "grugops-software-engineer-mid",
@@ -2255,6 +2256,7 @@ describe("kit-model: agent adapter identity (plan 39-01, TIER-02)", () => {
         roleStem: "software-engineer",
         roleFile: "software-engineer.md",
         level: "mid",
+        lens: null,
       },
       {
         name: "grugops-software-engineer-senior",
@@ -2262,6 +2264,7 @@ describe("kit-model: agent adapter identity (plan 39-01, TIER-02)", () => {
         roleStem: "software-engineer",
         roleFile: "software-engineer.md",
         level: "senior",
+        lens: null,
       },
     ]);
     // Sorted by name, in byte order.
@@ -2335,6 +2338,7 @@ describe("kit-model: every refusal of the levels derivation (plan 39-01, TIER-02
         roleStem: "orchestrator",
         roleFile: "orchestrator.md",
         level: null,
+        lens: null,
       },
     ]);
   });

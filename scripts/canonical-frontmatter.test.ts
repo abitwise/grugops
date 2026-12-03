@@ -935,6 +935,8 @@ describe("33-28 K1/K2 — the plain-scalar alphabet admits `_` and nothing else 
 // declared form is measured on scripts/fixtures/role-skills.md, which is a fixture, not a role.
 
 const ROLE_SKILLS_FIXTURE = "scripts/fixtures/role-skills.md";
+// (Plan 47-02, D-08) The `lenses` key's measured example until a shipped role declares it (plan 47-14).
+const ROLE_LENSES_FIXTURE = "scripts/fixtures/role-lenses.md";
 
 // The live roles-directory corpus: every entry listRoleDirEntries returns that ends with `.md`, the
 // same set guard_role_frontmatter admits.
@@ -982,6 +984,10 @@ describe("canonical-frontmatter: role frontmatter and the skills key (TIER-07)",
       {
         rel: ROLE_SKILLS_FIXTURE,
         text: readFileSync(join(ROOT, ROLE_SKILLS_FIXTURE), "utf8"),
+      },
+      {
+        rel: ROLE_LENSES_FIXTURE,
+        text: readFileSync(join(ROOT, ROLE_LENSES_FIXTURE), "utf8"),
       },
     ];
     const used = new Set<string>();
