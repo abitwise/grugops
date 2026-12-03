@@ -17,8 +17,15 @@
 // PURE. No fs, no argv, no environment. Output paths come only from the registry (HOST_TOOLS[].subagents.adapterDir)
 // and an adapter name held to a fixed alphabet (ASVS V12). Values that other tools parse reach a file only through one
 // escaping function per format (tomlString, yamlString) or through frontmatterProblem.
+//
+// THE SPAWN GRANT OF A COMMITTED FILE (plan 47-10). hostSpawnFindings and openCodeLaunchFindings read a committed host
+// file's spawn grant back, in each host's own syntax, for scripts/check-foundation-guards.ts guard_host_spawn. They
+// read keys through parseFrontmatter (scripts/frontmatter.ts), the transformation every generator uses. They do not
+// use the canonical admission (scripts/canonical-frontmatter.ts admit): its schema is the Claude Code adapter key set,
+// and it refuses the host keys these files carry (`mainAgent`, `user-invocable`, `mode`, `permissions`).
 import { HOST_TOOLS, KIT_ROUTE, LAUNCH_AGENT_NAME } from "../install/host-tools.js";
 import { frontmatterProblem, pathProblem } from "./generate-host-entries.js";
+import { parseFrontmatter } from "./frontmatter.js";
 /** The generated-file line every markdown render carries after its frontmatter (the Claude adapters' own line). */
 export const GENERATED_COMMENT = "<!-- GENERATED — do not hand-edit. Re-run: node scripts/generate-role-adapters.js -->";
 /**
@@ -530,4 +537,198 @@ export function resolveHostModel(hostId, alias, hosts) {
     if (map === undefined)
         return null;
     return map.get(alias) ?? null;
+}
+// ── The spawn grant of a committed host file (plan 47-10, HOST-02, D-21, D-23) ───────────────────────────────────────
+//
+// Only the Orchestrator spawns. These two readers answer, for one committed file, whether it grants its host's spawn
+// path, in that host's own syntax. They fail closed: a file whose frontmatter cannot be read, or whose grant is written
+// in a form they do not read, is a finding, never a pass.
+/**
+ * HOST_SPAWN_TOOLS: the tool names that let an agent spawn another, per host whose role file carries a tool list,
+ * compared in lower case.
+ *   antigravity: `invoke_subagent` (antigravity.google/docs/subagents, retrieved 2026-12-02).
+ *   copilot:     `agent`, with its aliases `custom-agent` and `Task`, "allows a different custom agent to be invoked"
+ *                (docs.github.com/en/copilot/reference/custom-agents-configuration, retrieved 2026-12-03).
+ *   pi:          `subagent`, the pi-subagents package's spawn tool (github.com/nicobailon/pi-subagents docs/agents.md,
+ *                retrieved 2026-12-03).
+ * Codex agent files have no tool field (D-23), and OpenCode's spawn path is the `subagent` permission action.
+ */
+export const HOST_SPAWN_TOOLS = {
+    antigravity: ["invoke_subagent"],
+    copilot: ["agent", "custom-agent", "task"],
+    pi: ["subagent"],
+};
+/** The keys of `text`'s frontmatter, or why they cannot be read. */
+function frontmatterKeys(text) {
+    const parsed = parseFrontmatter(text);
+    if (!parsed.ok)
+        return { problem: `its frontmatter cannot be read (${parsed.reason}), so its spawn grant cannot be read` };
+    if (parsed.value.size === 0)
+        return { problem: "it carries no frontmatter, so its spawn grant cannot be read" };
+    return { keys: parsed.value };
+}
+/** The single value of `key`, null when the key is absent, or a finding when it is written more than once. */
+function singleValue(keys, key) {
+    const values = keys.get(key);
+    if (values === undefined || values.length === 0)
+        return { value: null };
+    if (values.length > 1)
+        return { problem: `it writes \`${key}\` ${values.length} times, so which value the host reads is not known` };
+    return { value: values[0] };
+}
+/** The tool names in a `tools` value written as a flow list, a block list or a comma string. */
+function toolNames(value) {
+    return value.split(/[\s,[\]"']+/).filter((t) => t !== "");
+}
+/** True when an OpenCode permission `action` pattern (`*` matches any run of characters) matches `subagent`. */
+function actionMatchesSubagent(action) {
+    const re = new RegExp(`^${action.split("*").map((part) => part.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join(".*")}$`);
+    return re.test("subagent");
+}
+/** One rule as parseFrontmatter flattens it: `action: <a> resource: <r> effect: <e>`. */
+const FLATTENED_RULE = /^action: ([A-Za-z0-9_*-]+) resource: ("[^"]*"|[^\s",]+) effect: ([a-z]+)$/;
+/**
+ * The OpenCode `permissions` rules of `keys`, in order; null when the key is absent; or a finding. The value is read
+ * as parseFrontmatter flattens a block list of one-line mappings (rules joined by `, `); a rule in any other key order
+ * or form is refused by name rather than guessed at.
+ */
+export function openCodePermissionRules(keys) {
+    const one = singleValue(keys, "permissions");
+    if ("problem" in one)
+        return one;
+    if (one.value === null)
+        return { rules: null };
+    const rules = [];
+    for (const part of one.value.split(", ")) {
+        const m = FLATTENED_RULE.exec(part);
+        if (m === null) {
+            return { problem: `its \`permissions\` value holds the rule ${JSON.stringify(part)}, which is not \`action\`, \`resource\` and \`effect\` in that order, so its rules cannot be read` };
+        }
+        rules.push({ action: m[1], resource: m[2].replace(/^"(.*)"$/, "$1"), effect: m[3] });
+    }
+    return { rules };
+}
+const isDenyAll = (r) => r.action === "subagent" && r.resource === "*" && r.effect === "deny";
+/**
+ * The spawn grants a committed role sub-agent file on `hostId` carries, as findings; `[]` when it carries none
+ * (D-21). Per host:
+ *   copilot:     a `tools` entry in HOST_SPAWN_TOOLS.copilot, or no `tools` key at all (Copilot CLI gives an agent with
+ *                no `tools` every tool).
+ *   antigravity: a `tools` entry `invoke_subagent`, or `mainAgent` other than `false` (it defaults to true, which
+ *                lets a user start the role as the primary agent).
+ *   pi:          a `tools` entry `subagent`, or `allowNestedSubagents` other than `false`.
+ *   opencode:    no rule denying the `subagent` action on every agent, any rule matching that action whose effect is
+ *                not `deny`, or a legacy `permission` or `tools` key whose effect this reader does not read.
+ *   codex:       none: Codex agent files have no tool or spawn field (D-23), so there is nothing to read.
+ * Throws for a host that is not a registry row other than `claude`. Pure.
+ */
+export function hostSpawnFindings(hostId, text) {
+    rowFor(hostId);
+    shapeFor(hostId);
+    if (hostId === "codex")
+        return [];
+    const read = frontmatterKeys(text);
+    if ("problem" in read)
+        return [read.problem];
+    const { keys } = read;
+    const findings = [];
+    const toolsGranting = (spawnTools) => {
+        const tools = singleValue(keys, "tools");
+        if ("problem" in tools) {
+            findings.push(tools.problem);
+            return;
+        }
+        if (tools.value === null)
+            return;
+        for (const t of toolNames(tools.value)) {
+            if (spawnTools.includes(t.toLowerCase()))
+                findings.push(`its \`tools\` list grants \`${t}\`, the host's spawn tool`);
+        }
+    };
+    const mustBeFalse = (key, why) => {
+        const v = singleValue(keys, key);
+        if ("problem" in v)
+            findings.push(v.problem);
+        else if (v.value === null) {
+            if (key === "mainAgent")
+                findings.push(`it has no \`mainAgent\` key, which defaults to true; ${why}`);
+        }
+        else if (v.value.toLowerCase() !== "false")
+            findings.push(`it sets \`${key}: ${v.value}\`; ${why}`);
+    };
+    switch (hostId) {
+        case "copilot":
+            if (!keys.has("tools"))
+                findings.push("it has no `tools` key, and Copilot CLI gives an agent with no `tools` every tool, the `agent` tool among them");
+            toolsGranting(HOST_SPAWN_TOOLS.copilot);
+            break;
+        case "antigravity":
+            toolsGranting(HOST_SPAWN_TOOLS.antigravity);
+            mustBeFalse("mainAgent", "a role must set `mainAgent: false`, so it is never started as the primary agent");
+            break;
+        case "pi":
+            toolsGranting(HOST_SPAWN_TOOLS.pi);
+            mustBeFalse("allowNestedSubagents", "a role must not be allowed to spawn nested sub-agents");
+            break;
+        case "opencode": {
+            for (const legacy of ["permission", "tools"]) {
+                if (keys.has(legacy))
+                    findings.push(`it carries the legacy \`${legacy}\` key, whose effect on the \`subagent\` action this guard does not read`);
+            }
+            const perms = openCodePermissionRules(keys);
+            if ("problem" in perms) {
+                findings.push(perms.problem);
+                break;
+            }
+            if (perms.rules === null || !perms.rules.some(isDenyAll)) {
+                findings.push('it has no `permissions` rule denying the `subagent` action on every agent (`action: subagent`, `resource: "*"`, `effect: deny`)');
+            }
+            for (const r of perms.rules ?? []) {
+                if (actionMatchesSubagent(r.action) && r.effect !== "deny")
+                    findings.push(`its \`permissions\` rule \`${r.action}\` on \`${r.resource}\` has effect \`${r.effect}\`, which lets it spawn`);
+            }
+            break;
+        }
+        default:
+            throw new Error(`host-subagents: host spawn rule not implemented for "${hostId}"`);
+    }
+    return findings;
+}
+/** The resource the OpenCode launch agent may spawn: every grugops adapter and nothing else (D-21). */
+export const OPENCODE_SPAWN_RESOURCE = "grugops-*";
+/**
+ * Why the committed OpenCode launch agent does not limit its spawn set to grugops adapters, as findings; `[]` when it
+ * does (D-21). It must hold a rule denying the `subagent` action on every agent, then, later, the rule allowing it on
+ * OPENCODE_SPAWN_RESOURCE; no other rule matching that action may have an effect other than `deny`, and no rule
+ * matching it may follow the allow rule, because the last matching rule wins (opencode.ai/docs/permissions/,
+ * retrieved 2026-12-02). Pure.
+ */
+export function openCodeLaunchFindings(text) {
+    const read = frontmatterKeys(text);
+    if ("problem" in read)
+        return [read.problem];
+    const rules = openCodePermissionRules(read.keys);
+    if ("problem" in rules)
+        return [rules.problem];
+    if (rules.rules === null)
+        return ["it has no `permissions` key, so nothing limits which agents it can spawn"];
+    const findings = [];
+    const deny = rules.rules.findIndex(isDenyAll);
+    const allow = rules.rules.findIndex((r) => r.action === "subagent" && r.resource === OPENCODE_SPAWN_RESOURCE && r.effect === "allow");
+    if (deny === -1)
+        findings.push('it has no rule denying the `subagent` action on every agent (`resource: "*"`, `effect: deny`)');
+    if (allow === -1)
+        findings.push(`it has no rule allowing the \`subagent\` action on \`${OPENCODE_SPAWN_RESOURCE}\``);
+    if (deny !== -1 && allow !== -1 && deny > allow) {
+        findings.push(`its rule denying the \`subagent\` action on every agent comes after the \`${OPENCODE_SPAWN_RESOURCE}\` allow rule, and the last matching rule wins, so it spawns nothing`);
+    }
+    rules.rules.forEach((r, i) => {
+        if (!actionMatchesSubagent(r.action) || i === allow)
+            return;
+        if (r.effect !== "deny")
+            findings.push(`its rule \`${r.action}\` on \`${r.resource}\` has effect \`${r.effect}\`, which widens the spawn set beyond \`${OPENCODE_SPAWN_RESOURCE}\``);
+        else if (allow !== -1 && i > allow)
+            findings.push(`its rule \`${r.action}\` on \`${r.resource}\` follows the \`${OPENCODE_SPAWN_RESOURCE}\` allow rule, so the last matching rule is not the allow rule`);
+    });
+    return findings;
 }

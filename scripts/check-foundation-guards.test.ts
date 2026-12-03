@@ -32,6 +32,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname, basename, posix } from "node:path";
+import { HOST_TOOLS } from "../install/host-tools.js";
 import ts from "typescript";
 
 // (27-65 task 3) The gate-level sweep plants rows from plan 27-63's corpus BY ID, and adjudicates
@@ -384,6 +385,9 @@ const GUARD_INPUTS = [
   // unrelated plant case on a missing authority instead of on the violation it planted — and the
   // `(pin-no-authority)` case below, which deletes it deliberately, would then prove nothing.
   "agent-factory/checklists/browser-uat-recipe.md",
+  // (Plan 47-10, HOST-02) guard_host_spawn reads the committed OpenCode launch agent and FAILS CLOSED when it is
+  // absent, so every mirror carries it or each plant case would red on a missing launch agent instead of its plant.
+  ".opencode/agents/grugops-orchestrator.md",
 ];
 
 const tmpDirs: string[] = [];
@@ -837,6 +841,15 @@ describe("D-64 cutover: the spawn verdict is rendered by the canonical admission
     // read a ticket's `## Upstream` statement. No verdict-bearing symbol, no private fence state and no
     // heading grammar of its own. Re-derived rather than incremented: the same `git ls-files … | xargs grep -l
     // 'from "./frontmatter.js"'` minus test files reports seventeen with this import (2026-11-26).
+    //
+    // (Plan 47-10, HOST-02, D-21) AND FROM SEVENTEEN TO EIGHTEEN. `host-subagents.ts` imports exactly ONE symbol,
+    // `parseFrontmatter`, the transformation that is deliberately outside GRANT_PREDICATES, to read a committed
+    // non-Claude host file's keys (`tools`, `mainAgent`, `allowNestedSubagents`, `permissions`) for guard_host_spawn.
+    // The canonical admission cannot read those files: its schema is the Claude Code adapter key set and it refuses
+    // the host keys. What a value MEANS for each host's spawn path is decided in that module, per host, and
+    // check-foundation-guards.ts still takes nothing from the parser beyond `stripFencedBlocks`. Re-derived rather
+    // than incremented: the same `git ls-files … | xargs grep -l 'from "./frontmatter.js"'` minus test files reports
+    // eighteen with this import (2026-12-03).
     expect(consumers).toEqual([
       "audit-model.ts",
       "build-request-model.ts",
@@ -852,10 +865,15 @@ describe("D-64 cutover: the spawn verdict is rendered by the canonical admission
       "generate-catalog.ts",
       "generate-role-adapters.ts",
       "generate-skill-twins.ts",
+      "host-subagents.ts",
       "kit-model.ts",
       "upstream-model.ts",
       "voice-model.ts",
     ]);
+    expect(
+      importedSymbols("host-subagents.ts", "frontmatter"),
+      "host-subagents.ts takes the transformation only — never a grant predicate (plan 47-10)",
+    ).toEqual(["parseFrontmatter"]);
     expect(
       importedSymbols("kit-model.ts", "frontmatter"),
       "kit-model.ts takes the transformation only — never a grant predicate (plan 39-01)",
@@ -4295,6 +4313,9 @@ function scratchGuardFiles(
   // (Plan 40-21, CR-01) The copied check-diff-disposition.js imports ./check-role-rules.js, which
   // imports `../install/state-layout.js` (constants only). Only that pure-data module is copied.
   cpSync(join(ROOT, "install", "state-layout.js"), join(dir, "install", "state-layout.js"));
+  // (Plan 47-10, HOST-02) The copied guard imports `../install/kit-source.js` (srcHostSubagentFiles) for
+  // guard_host_spawn. That module imports node:fs, node:path and ./host-tools.js, copied above.
+  cpSync(join(ROOT, "install", "kit-source.js"), join(dir, "install", "kit-source.js"));
   for (const [name, mutate] of Object.entries(mutations)) {
     const path = join(scriptsDir, name);
     const before = readFileSync(path, "utf8");
@@ -15791,5 +15812,87 @@ describe("guard_kit_counts lenses (47-02)", () => {
     // The role count and the adapter count agree, so only the token set is wrong.
     expect(section).not.toContain("role file(s) declaring `lenses`");
     expect(section).not.toContain("lens adapter(s), expected exactly");
+  });
+});
+
+// ═══════════════════════════════════════════════════════════════════════════════════════════════
+// guard_host_spawn (plan 47-10, HOST-02, D-21, D-23)
+//
+// Only the Orchestrator spawns. The committed OpenCode launch agent must deny the `subagent` action on every agent
+// before it allows it on `grugops-*`, and no committed role sub-agent file of a host other than Claude Code may grant
+// its host's spawn path. The host sets are committed in plan 47-14 (D-27), so the live tree lists zero role files per
+// host; the role-file cases plant a correct render from scripts/host-subagents.ts into a mirror and then mutate it.
+// ═══════════════════════════════════════════════════════════════════════════════════════════════
+
+describe("guard_host_spawn (47-10)", () => {
+  const spawnSection = (o: string): string => guardSection(o, "guard_host_spawn").join("\n");
+  const LAUNCH_REL = HOST_TOOLS.find((h) => h.id === "opencode")!.launchAgent!;
+  const LAUNCH_PASS = "PASS  host spawn: the OpenCode launch agent";
+  const ROLE_PASS = "PASS  host spawn: no committed host role sub-agent file grants its host's spawn path";
+  const CODEX_LIMIT = "Codex agent files have no tool or spawn field, so the Codex no-spawn rule is prose only (D-23)";
+  const DENY_ALL = ["  - action: subagent", '    resource: "*"', "    effect: deny", ""].join("\n");
+  const ALLOW_GRUGOPS = ["  - action: subagent", '    resource: "grugops-*"', "    effect: allow", ""].join("\n");
+
+  /** Rewrite the mirrored OpenCode launch agent, asserting the rewrite applied. */
+  function rewriteLaunch(m: string, edit: (text: string) => string): void {
+    const p = join(m, LAUNCH_REL);
+    const before = readFileSync(p, "utf8");
+    const after = edit(before);
+    if (after === before) throw new Error("PREMISE: the launch agent rewrite matched nothing");
+    writeFileSync(p, after, "utf8");
+  }
+
+  it("PREMISE: the committed OpenCode launch agent holds the deny-all rule and then the grugops-* allow rule", () => {
+    const text = readFileSync(join(ROOT, LAUNCH_REL), "utf8");
+    expect(text).toContain(`permissions:\n${DENY_ALL}${ALLOW_GRUGOPS}`);
+  });
+
+  it("CONTROL: the live tree passes, lists zero role files per host and states the Codex limit", () => {
+    const r = spawnSync("node", [GUARD_JS], { encoding: "utf8", cwd: ROOT });
+    const section = spawnSection(out(r));
+    expect(section).toContain(`${LAUNCH_PASS} ${LAUNCH_REL} denies the \`subagent\` action on every agent, then allows it on \`grugops-*\` only`);
+    expect(section).toContain(`${ROLE_PASS}; role file(s) per host: codex 0, antigravity 0, opencode 0, copilot 0, pi 0.`);
+    expect(section).toContain(CODEX_LIMIT);
+    expect(section).not.toContain("FAIL");
+  });
+
+  it("CONTROL: an unplanted mirror passes the whole gate", () => {
+    const r = runIn(mirror());
+    expect(out(r)).toContain("ALL CHECKS PASSED");
+    expect(r.status).toBe(0);
+  });
+
+  it("RED: the two OpenCode launch rules swapped (allow first, deny-all last) fail, naming the order", () => {
+    const m = mirror();
+    rewriteLaunch(m, (t) => t.replace(`${DENY_ALL}${ALLOW_GRUGOPS}`, `${ALLOW_GRUGOPS}${DENY_ALL}`));
+    const r = runIn(m);
+    expect(r.status).not.toBe(0);
+    const section = spawnSection(out(r));
+    expect(section).toContain(`FAIL  host spawn: the OpenCode launch agent ${LAUNCH_REL}: its rule denying the \`subagent\` action on every agent comes after the \`grugops-*\` allow rule`);
+    expect(section).not.toContain(LAUNCH_PASS);
+  });
+
+  it("RED: the OpenCode launch agent's permissions block deleted fails, naming the missing key", () => {
+    const m = mirror();
+    rewriteLaunch(m, (t) => t.replace(`permissions:\n${DENY_ALL}${ALLOW_GRUGOPS}`, ""));
+    const r = runIn(m);
+    expect(r.status).not.toBe(0);
+    expect(spawnSection(out(r))).toContain(`FAIL  host spawn: the OpenCode launch agent ${LAUNCH_REL}: it has no \`permissions\` key`);
+  });
+
+  it("RED: the deny-all rule alone deleted fails, naming it", () => {
+    const m = mirror();
+    rewriteLaunch(m, (t) => t.replace(DENY_ALL, ""));
+    const r = runIn(m);
+    expect(r.status).not.toBe(0);
+    expect(spawnSection(out(r))).toContain("it has no rule denying the `subagent` action on every agent");
+  });
+
+  it("RED: the OpenCode launch agent deleted fails closed, naming the file", () => {
+    const m = mirror();
+    rmSync(join(m, LAUNCH_REL));
+    const r = runIn(m);
+    expect(r.status).not.toBe(0);
+    expect(spawnSection(out(r))).toContain(`FAIL  host spawn: the OpenCode launch agent ${LAUNCH_REL} does not exist`);
   });
 });

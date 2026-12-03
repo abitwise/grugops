@@ -21,9 +21,11 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { HOST_ADAPTER_KINDS, HOST_TOOLS, KIT_ROUTE, LAUNCH_AGENT_NAME, PI_REFUSED_RELS, POINTER_LINE, ROUTE_POINTERS, START_HERE_SENTENCE, type HostAdapterKind } from "../install/host-tools.js";
 import {
+  BLOCK_LINE_PATTERNS,
   ENTRY_DESCRIPTION,
   ENTRY_SHAPES,
   LAUNCH_SHAPES,
+  OPENCODE_LAUNCH_PERMISSIONS,
   OVERWRITE_FLAG,
   TEMPLATE_REL,
   frontmatterProblem,
@@ -207,8 +209,10 @@ describe("generate-host-entries (plan 34.1-01, D-11)", () => {
       const parsed = parseFrontmatter(text);
       expect(parsed.ok, `${rel}: ${parsed.ok ? "" : parsed.reason}`).toBe(true);
       if (!parsed.ok) continue;
-      expect([...parsed.value.keys()], rel).toEqual(shape.frontmatter.map(([k]) => k));
-      for (const [k] of shape.frontmatter) expect(parsed.value.get(k)?.length, `${rel}: ${k}`).toBe(1);
+      // (Plan 47-10) A shape's block adds its own key line (`permissions:`) after the key/value lines.
+      const blockKeys = (shape.blockLines ?? []).filter((l) => BLOCK_LINE_PATTERNS.key.test(l)).map((l) => l.slice(0, -1));
+      expect([...parsed.value.keys()], rel).toEqual([...shape.frontmatter.map(([k]) => k), ...blockKeys]);
+      for (const k of [...shape.frontmatter.map(([key]) => key), ...blockKeys]) expect(parsed.value.get(k)?.length, `${rel}: ${k}`).toBe(1);
       expect(text.includes(POINTER_LINE), `${rel} carries POINTER_LINE`).toBe(true);
       expect(text.includes("$ARGUMENTS"), `${rel}: $ARGUMENTS present exactly when the shape says so`).toBe(shape.argumentsLine);
       seen += 1;
@@ -345,10 +349,11 @@ describe("generate-host-entries: launch agents (quick task 261018-hs8)", () => {
     expect(named, "antigravity and copilot write `name`").toBe(2);
   });
 
-  it("the OpenCode launch agent renders description, then mode: primary, then POINTER_LINE and no arguments line", () => {
+  // Plan 47-10 (D-21), 2026-12-03: the render gains the `permissions` block after `mode: primary`.
+  it("the OpenCode launch agent renders description, then mode: primary, then its permissions block, then POINTER_LINE and no arguments line", () => {
     const { rel, text } = launchText("opencode");
     expect(rel.startsWith(".opencode/agents/"), rel).toBe(true);
-    expect(text).toBe(["---", `description: ${ENTRY_DESCRIPTION}`, "mode: primary", "---", POINTER_LINE, ""].join("\n"));
+    expect(text).toBe(["---", `description: ${ENTRY_DESCRIPTION}`, "mode: primary", ...OPENCODE_LAUNCH_PERMISSIONS, "---", POINTER_LINE, ""].join("\n"));
     expect(text).not.toContain("$ARGUMENTS");
   });
 
@@ -403,5 +408,81 @@ describe("generate-host-entries: launch agents (quick task 261018-hs8)", () => {
     const r = runGen(m);
     expect(r.status, r.stdout + r.stderr).toBe(1);
     expect(r.stderr).toContain(`${rel} (${LAUNCH_ROWS[0].id} launch agent) is absent`);
+  });
+});
+
+// ── THE OPENCODE SPAWN RESTRICTION (plan 47-10, D-21, HOST-02) ───────────────────────────────────────────────────────
+describe("OpenCode spawn restriction (47-10)", () => {
+  const withBlock = (blockLines: readonly string[]): EntryShape => ({ frontmatter: [["description", ENTRY_DESCRIPTION]], blockLines, argumentsLine: false });
+  const DENY_ALL = ["  - action: subagent", '    resource: "*"', "    effect: deny"];
+  const ALLOW_GRUGOPS = ["  - action: subagent", '    resource: "grugops-*"', "    effect: allow"];
+
+  it("the rendered OpenCode launch agent holds the deny-all subagent rule, then the grugops-* allow rule, inside its frontmatter", () => {
+    expect(OPENCODE_LAUNCH_PERMISSIONS).toEqual(["permissions:", ...DENY_ALL, ...ALLOW_GRUGOPS]);
+    expect(LAUNCH_SHAPES["opencode"].blockLines).toBe(OPENCODE_LAUNCH_PERMISSIONS);
+    const r = renderAll(POINTER_LINE);
+    expect("entries" in r, JSON.stringify(r)).toBe(true);
+    if (!("entries" in r)) return;
+    const rel = HOST_TOOLS.find((h) => h.id === "opencode")!.launchAgent!;
+    const text = r.entries.find((e) => e.rel === rel)!.text;
+    const lines = text.split("\n");
+    const close = lines.indexOf("---", 1);
+    const deny = lines.indexOf('    resource: "*"');
+    const allow = lines.indexOf('    resource: "grugops-*"');
+    expect(lines.indexOf("permissions:")).toBeGreaterThan(0);
+    expect(deny, "the deny-all rule is present").toBeGreaterThan(lines.indexOf("permissions:"));
+    expect(allow, "the grugops-* allow rule follows the deny-all rule (the last match wins)").toBeGreaterThan(deny);
+    expect(close, "both rules sit inside the frontmatter").toBeGreaterThan(allow);
+    expect(lines[deny + 1]).toBe("    effect: deny");
+    expect(lines[allow + 1]).toBe("    effect: allow");
+    // The committed file is that render, byte for byte.
+    expect(readFileSync(join(ROOT, rel), "utf8")).toBe(text);
+  });
+
+  it("only the OpenCode launch shape carries a block; the Antigravity, Copilot and Pi launch shapes and every kind entry carry none", () => {
+    for (const [id, shape] of Object.entries(LAUNCH_SHAPES)) {
+      expect((shape.blockLines ?? []).length > 0, id).toBe(id === "opencode");
+    }
+    for (const k of HOST_ADAPTER_KINDS) expect(ENTRY_SHAPES[k]?.blockLines, k).toBeUndefined();
+  });
+
+  it("frontmatterProblem accepts the committed block and a block with no rules at all", () => {
+    expect(frontmatterProblem(withBlock(OPENCODE_LAUNCH_PERMISSIONS))).toBeNull();
+    expect(frontmatterProblem(withBlock([]))).toBeNull();
+  });
+
+  const BLOCK_REFUSALS: ReadonlyArray<{ readonly name: string; readonly block: readonly string[]; readonly says: string }> = [
+    { name: "a resource holding a quote", block: ["permissions:", "  - action: subagent", '    resource: "a"b"', "    effect: deny"], says: "matches none of the allowed block line forms" },
+    { name: "a resource holding a backslash", block: ["permissions:", "  - action: subagent", '    resource: "a\\b"', "    effect: deny"], says: "matches none of the allowed block line forms" },
+    { name: "an unquoted resource", block: ["permissions:", "  - action: subagent", "    resource: grugops-*", "    effect: deny"], says: "matches none of the allowed block line forms" },
+    { name: "a key outside the allow patterns", block: ["permissions:", "  - action: subagent", "    agent: grugops-*", "    effect: deny"], says: "matches none of the allowed block line forms" },
+    { name: "a block key other than permissions", block: ["tools:", "  - action: subagent", '    resource: "*"', "    effect: deny"], says: "matches none of the allowed block line forms" },
+    { name: "an effect other than allow or deny", block: ["permissions:", "  - action: subagent", '    resource: "*"', "    effect: ask"], says: "matches none of the allowed block line forms" },
+    { name: "an action with a capital letter", block: ["permissions:", "  - action: Subagent", '    resource: "*"', "    effect: deny"], says: "matches none of the allowed block line forms" },
+    { name: "a trailing comment", block: ["permissions:", "  - action: subagent # spawn", '    resource: "*"', "    effect: deny"], says: "matches none of the allowed block line forms" },
+    { name: "a rule out of order", block: ["permissions:", '    resource: "*"', "  - action: subagent", "    effect: deny"], says: "where the action line must stand" },
+    { name: "a rule with no key line", block: [...DENY_ALL], says: "where the key line must stand" },
+    { name: "a second key line", block: ["permissions:", ...DENY_ALL, "permissions:"], says: "where the action line must stand" },
+    { name: "a key line with no rule", block: ["permissions:"], says: "a key line with no rule under it" },
+    { name: "an incomplete last rule", block: ["permissions:", ...DENY_ALL, "  - action: subagent", '    resource: "grugops-*"'], says: "last rule is incomplete" },
+  ];
+  for (const c of BLOCK_REFUSALS) {
+    it(`frontmatterProblem refuses a block holding ${c.name}, quoting the line`, () => {
+      const why = frontmatterProblem(withBlock(c.block));
+      expect(why, JSON.stringify(c.block)).not.toBeNull();
+      expect(why!).toContain(c.says);
+    });
+  }
+
+  it("frontmatterProblem refuses a block whose key the frontmatter also writes", () => {
+    const shape: EntryShape = { frontmatter: [["permissions", "none"]], blockLines: OPENCODE_LAUNCH_PERMISSIONS, argumentsLine: false };
+    expect(frontmatterProblem(shape)).toContain('"permissions" key and a block');
+  });
+
+  it("renderEntry puts a block with no key/value line inside fences, and a shape with neither gets no fence", () => {
+    expect(renderEntry({ frontmatter: [], blockLines: ["permissions:", ...DENY_ALL], argumentsLine: false }, POINTER_LINE)).toBe(
+      ["---", "permissions:", ...DENY_ALL, "---", POINTER_LINE, ""].join("\n"),
+    );
+    expect(renderEntry({ frontmatter: [], blockLines: [], argumentsLine: false }, POINTER_LINE)).toBe(`${POINTER_LINE}\n`);
   });
 });

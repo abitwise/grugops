@@ -46,6 +46,12 @@
 //   guard_role_frontmatter — Phase 39 (TIER-07): every roles-directory file is admitted by the
 //                        canonical grammar under ROLE_SCHEMA (admitRole), and its `skills:` value,
 //                        if any, is read by roleSkillsOf. Red naming the file and the refusal.
+//   guard_host_spawn   — plan 47-10 (HOST-02, D-21, D-23): only the Orchestrator spawns on the other hosts. The
+//                        committed OpenCode launch agent must deny the `subagent` action on every agent and then
+//                        allow it on `grugops-*`, in that order; every committed role sub-agent file of a host other
+//                        than Claude Code (install/kit-source.ts srcHostSubagentFiles) must grant no spawn path in
+//                        its host's own syntax (scripts/host-subagents.ts hostSpawnFindings). Codex agent files have
+//                        no tool field, so the Codex rule is prose only and the PASS line says so.
 //   guard_context_writes — Phase 20 (SCTX-05): greps shipped role + workflow text for a raw
 //                        context-write TOKEN (writeFileSync/appendFileSync/the `Write` tool/a
 //                        shell `>`/`>>`/`echo` redirect) co-occurring with the `.grugops/context/`
@@ -310,6 +316,12 @@ import { CONSULT_LENS_SLOTS } from "./consult-model.js";
 // comparing each remaining line with the heading STRING. No other frontmatter symbol is imported
 // (this module renders a spawn verdict, and the D-64 pin holds its import set to this one).
 import { stripFencedBlocks } from "./frontmatter.js";
+// (Plan 47-10, HOST-02, D-21, D-23) guard_host_spawn. The host registry, the one lister of a host's committed role
+// sub-agent files, and the per-host spawn-grant readers. The readers take frontmatter keys through parseFrontmatter in
+// scripts/host-subagents.ts, so this module still takes nothing from ./frontmatter.js beyond the fence strip above.
+import { HOST_TOOLS } from "../install/host-tools.js";
+import { srcHostSubagentFiles } from "../install/kit-source.js";
+import { OPENCODE_SPAWN_RESOURCE, hostSpawnFindings, openCodeLaunchFindings } from "./host-subagents.js";
 // Phase 29 (LANG-05/06/07, D-22/D-23/D-24/D-38, plan 29-01): THE VOICE AUTHORITY.
 //
 // This file declares NO voice literal and NO fence state machine of its own, and it must never start
@@ -3852,6 +3864,86 @@ function pinScanMarkdownFiles() {
     files.sort();
     return { files, missingRoots };
 }
+// ---------------------------------------------------------------------------
+// guard_host_spawn — only the Orchestrator spawns, on every host where the host lets grugops say so (plan 47-10,
+// HOST-02, D-21, D-23).
+//
+// TWO CHECKS. First, the committed OpenCode launch agent (the registry row's launchAgent, never a typed path) must
+// hold a `permissions` rule denying the `subagent` action on every agent before the rule allowing it on `grugops-*`,
+// because OpenCode applies the last matching rule (scripts/host-subagents.ts openCodeLaunchFindings). Second, every
+// committed role sub-agent file of each host other than Claude Code, listed by install/kit-source.ts
+// srcHostSubagentFiles, must grant no spawn path in its host's own syntax (hostSpawnFindings): a Copilot `agent`,
+// `custom-agent` or `Task` tool (or no `tools` key, which is every tool), an Antigravity `invoke_subagent` tool or a
+// `mainAgent` other than false, a Pi `subagent` tool or `allowNestedSubagents: true`, an OpenCode file without the
+// rule denying `subagent`. A listing that cannot be read fails closed and names the directory; a user's own file that
+// is not `grugops-*` is not listed, so it is never judged.
+//
+// CODEX HAS NOTHING TO READ. A Codex agent file has no tool or spawn field (D-23), so its no-spawn rule lives in the
+// role text alone. The PASS line states that limit rather than counting the Codex files as checked.
+//
+// Until plan 47-14 commits the host sets (D-27) every host lists zero role files, and the PASS line prints those
+// zeros.
+// ---------------------------------------------------------------------------
+function guardHostSpawn() {
+    process.stdout.write("\n[guard_host_spawn] only the Orchestrator spawns: the OpenCode launch agent may spawn only grugops adapters, and no committed host role file grants its host's spawn path (HOST-02, D-21, D-23)\n");
+    const launchRel = HOST_TOOLS.find((h) => h.id === "opencode")?.launchAgent ?? null;
+    if (launchRel === null) {
+        fail("host spawn: the registry has no OpenCode launch agent (install/host-tools.ts HOST_TOOLS), so its spawn restriction cannot be checked");
+    }
+    else if (!fileExists(launchRel)) {
+        fail(`host spawn: the OpenCode launch agent ${launchRel} does not exist, so nothing shows which agents the Orchestrator may spawn on OpenCode`);
+    }
+    else {
+        let text = null;
+        try {
+            text = readText(launchRel);
+        }
+        catch (e) {
+            fail(`host spawn: the OpenCode launch agent ${launchRel} could not be read (${e.code ?? "error"})`);
+        }
+        if (text !== null) {
+            const why = openCodeLaunchFindings(text);
+            for (const w of why)
+                fail(`host spawn: the OpenCode launch agent ${launchRel}: ${w}`);
+            if (why.length === 0) {
+                pass(`host spawn: the OpenCode launch agent ${launchRel} denies the \`subagent\` action on every agent, then allows it on \`${OPENCODE_SPAWN_RESOURCE}\` only (the last matching rule wins)`);
+            }
+        }
+    }
+    let roleFindings = 0;
+    const counts = [];
+    for (const h of HOST_TOOLS) {
+        if (h.id === "claude")
+            continue;
+        const files = srcHostSubagentFiles(ROOT, h.id);
+        if (files === null) {
+            fail(`host spawn: the ${h.name} role sub-agent directory ${h.subagents.adapterDir} cannot be read, so no role file there was checked. An unreadable set is not an empty one`);
+            roleFindings += 1;
+            counts.push(`${h.id} unread`);
+            continue;
+        }
+        for (const rel of files) {
+            let text;
+            try {
+                text = readText(rel);
+            }
+            catch (e) {
+                fail(`host spawn: ${rel} could not be read (${e.code ?? "error"}), so its spawn grant was not checked`);
+                roleFindings += 1;
+                continue;
+            }
+            for (const w of hostSpawnFindings(h.id, text)) {
+                fail(`host spawn: ${rel} (${h.name}): ${w}. Only the Orchestrator spawns (D-21)`);
+                roleFindings += 1;
+            }
+        }
+        counts.push(`${h.id} ${files.length}`);
+    }
+    if (roleFindings === 0) {
+        pass(`host spawn: no committed host role sub-agent file grants its host's spawn path; role file(s) per host: ${counts.join(", ")}. ` +
+            "Codex agent files have no tool or spawn field, so the Codex no-spawn rule is prose only (D-23)");
+    }
+}
 function guardPlaywrightMcpPin() {
     process.stdout.write("\n[guard_playwright_mcp_pin] every pinned mention of the browser MCP server across the kit and the docs equals the ONE literal in the recipe (D-08 / UATX-02)\n");
     const authorityRemedy = `the version has ONE home and this guard READS it from there; it must never fall back to an ` +
@@ -3964,6 +4056,8 @@ guardRoleSize();
 guardRoleCorpusTotal();
 guardRoleFrontmatter();
 guardContextWrites();
+// HOST-02 (plan 47-10): the spawn restriction on the committed host files, beside the Claude Code grant checks above.
+guardHostSpawn();
 // KIT-03 — the three-way set equality.
 //
 // (Plan 27-10) This comment used to say the guard FAILS RED on the live tree until plan 27-07

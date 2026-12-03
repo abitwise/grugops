@@ -67,10 +67,16 @@ export const ARGUMENTS_LINE = "Request: $ARGUMENTS";
 
 /**
  * One entry's shape: its frontmatter as ordered key/value lines (rendered `key: value`, the value exactly as
- * written here), and whether ARGUMENTS_LINE follows the pointer line.
+ * written here), an optional fixed block of literal lines emitted after them inside the frontmatter (plan 47-10), and
+ * whether ARGUMENTS_LINE follows the pointer line.
+ *
+ * `blockLines` is literal kit text typed in this file: no config, argv or environment value reaches it. Each line must
+ * match one of BLOCK_LINE_PATTERNS, and the block must be one `permissions:` key line followed by whole rules
+ * (blockLinesProblem); anything else is refused by name.
  */
 export interface EntryShape {
   readonly frontmatter: ReadonlyArray<readonly [key: string, value: string]>;
+  readonly blockLines?: readonly string[];
   readonly argumentsLine: boolean;
 }
 
@@ -131,11 +137,33 @@ export const ENTRY_SHAPES: Readonly<Record<HostAdapterKind, EntryShape | null>> 
  *                required, `name` is optional and `tools` unset means all tools (docs.github.com/en/copilot/reference/
  *                custom-agents-configuration, retrieved 2026-10-18). `tools`, `target` and `disable-model-invocation`
  *                are left unset, because their effect on the CLI is `UNKNOWN - verify`.
+ *                Plan 47-10 (D-21) adds OPENCODE_LAUNCH_PERMISSIONS as the shape's block, so the Orchestrator on
+ *                OpenCode can spawn only grugops adapters.
  *   pi:          no frontmatter at all. Pi appends the named file to its system prompt verbatim (resolvePromptInput,
  *                github.com/earendil-works/pi packages/coding-agent/src/core/resource-loader.ts @ 482c1381, retrieved
  *                2026-10-18), so a frontmatter block would enter the prompt as text (D-05); the render is POINTER_LINE
  *                and its newline.
  */
+/**
+ * OPENCODE_LAUNCH_PERMISSIONS (plan 47-10, D-21, HOST-02): the OpenCode launch agent's V2 `permissions` block. OpenCode
+ * reads `permissions` as an ordered list of `action`/`resource`/`effect` rules, and the last matching rule wins
+ * (opencode.ai/docs/agents/ and /docs/permissions/, retrieved 2026-12-02). The first rule denies the `subagent` action
+ * on every agent; the second allows it again for `grugops-*` only, so the Orchestrator started from this agent can
+ * spawn grugops role adapters and nothing else. Whether OpenCode applies the V2 `permissions` key as documented is
+ * `UNKNOWN - verify` until a live OpenCode run (plan 47-16). The Antigravity, Copilot and Pi launch files carry no
+ * block: their spawn restriction lives on the role files. scripts/check-foundation-guards.ts guard_host_spawn checks
+ * the committed file holds the deny rule before the allow rule.
+ */
+export const OPENCODE_LAUNCH_PERMISSIONS: readonly string[] = [
+  "permissions:",
+  "  - action: subagent",
+  '    resource: "*"',
+  "    effect: deny",
+  "  - action: subagent",
+  '    resource: "grugops-*"',
+  "    effect: allow",
+];
+
 export const LAUNCH_SHAPES: Readonly<Record<string, EntryShape>> = {
   antigravity: {
     frontmatter: [
@@ -151,6 +179,7 @@ export const LAUNCH_SHAPES: Readonly<Record<string, EntryShape>> = {
       ["description", ENTRY_DESCRIPTION],
       ["mode", "primary"],
     ],
+    blockLines: OPENCODE_LAUNCH_PERMISSIONS,
     argumentsLine: false,
   },
   copilot: {
@@ -183,6 +212,50 @@ export function launchShapeProblem(shapes: Readonly<Record<string, EntryShape>>,
   return parts.join("; ");
 }
 
+/**
+ * BLOCK_LINE_PATTERNS (plan 47-10): the only lines a shape's `blockLines` may hold. A block key line, a rule's first
+ * line (`  - action: <lowercase action>`), its resource (a double-quoted name of letters, digits, `*`, `_` or `-`) and
+ * its effect (`allow` or `deny`). No quote, backslash, colon or `#` can enter a value, so a block line cannot end its
+ * line early, open a mapping or start a comment.
+ */
+export const BLOCK_LINE_PATTERNS: Readonly<Record<"key" | "action" | "resource" | "effect", RegExp>> = {
+  key: /^permissions:$/,
+  action: /^  - action: [a-z_]+$/,
+  resource: /^    resource: "[A-Za-z0-9*_-]+"$/,
+  effect: /^    effect: (allow|deny)$/,
+};
+
+/**
+ * Why a shape's `blockLines` is refused, or null (plan 47-10). Absent or empty is accepted. Otherwise the first line is
+ * the `permissions:` key line and only that line, and every later line belongs to a whole rule: an action line, then
+ * its resource line, then its effect line. A line that matches no BLOCK_LINE_PATTERNS entry, or one out of that order,
+ * is refused with the line quoted. `permissions` must not also be a key of the shape's frontmatter. Pure.
+ */
+export function blockLinesProblem(shape: EntryShape): string | null {
+  const lines = shape.blockLines ?? [];
+  if (lines.length === 0) return null;
+  if (shape.frontmatter.some(([k]) => k === "permissions")) return 'the frontmatter has a "permissions" key and a block that writes the same key';
+  const kindOf = (line: string): keyof typeof BLOCK_LINE_PATTERNS | null => {
+    for (const [kind, re] of Object.entries(BLOCK_LINE_PATTERNS) as Array<[keyof typeof BLOCK_LINE_PATTERNS, RegExp]>) {
+      if (re.test(line)) return kind;
+    }
+    return null;
+  };
+  const order: ReadonlyArray<keyof typeof BLOCK_LINE_PATTERNS> = ["action", "resource", "effect"];
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const kind = kindOf(line);
+    if (kind === null) {
+      return `the block line ${JSON.stringify(line)} matches none of the allowed block line forms (the \`permissions:\` key line, \`  - action: <a-z_>\`, \`    resource: "<A-Za-z0-9*_->"\`, \`    effect: allow|deny\`)`;
+    }
+    const want = i === 0 ? "key" : order[(i - 1) % 3];
+    if (kind !== want) return `the block line ${JSON.stringify(line)} stands where the ${want} line must stand (it is a ${kind} line)`;
+  }
+  if (lines.length === 1) return "the block is a key line with no rule under it";
+  if ((lines.length - 1) % 3 !== 0) return `the block's last rule is incomplete (it ends at ${JSON.stringify(lines[lines.length - 1])})`;
+  return null;
+}
+
 /** A frontmatter key this generator writes: a letter, then letters, digits, `-` or `_`. */
 const PLAIN_KEY = /^[A-Za-z][A-Za-z0-9_-]*$/;
 
@@ -205,7 +278,7 @@ const QUOTED_VALUE = /^"[^"\\\r\n]*"$/;
  * The rules that held before still run on every value: no colon followed by whitespace, no whitespace followed by `#`
  * (YAML would read a mapping or a comment; widened from a space alone to any whitespace by quick task 261019-mq1), no
  * exclamation mark followed by a backtick, and no at-sign followed by a non-space character (the sequences OpenCode
- * expands, 34.1-RESEARCH.md Pitfall 8). Pure.
+ * expands, 34.1-RESEARCH.md Pitfall 8). A shape's `blockLines` is checked last, by blockLinesProblem (plan 47-10). Pure.
  */
 export function frontmatterProblem(shape: EntryShape): string | null {
   for (const [k, v] of shape.frontmatter) {
@@ -227,16 +300,18 @@ export function frontmatterProblem(shape: EntryShape): string | null {
     if (v.includes("!`")) return `the frontmatter value of ${k} holds an exclamation mark followed by a backtick, which OpenCode runs as a shell command (Pitfall 8)`;
     if (/@\S/.test(v)) return `the frontmatter value of ${k} holds an at-sign followed by a non-space character, which OpenCode reads as a file inclusion (Pitfall 8)`;
   }
-  return null;
+  return blockLinesProblem(shape);
 }
 
 /**
- * The entry text for `shape` around the pointer line `body`: the frontmatter between `---` fence lines, then `body`,
- * then ARGUMENTS_LINE when the shape asks for it. An empty frontmatter list gets no fence lines at all, so the entry is
- * `body` and its newline (a file a host appends verbatim takes no frontmatter into its prompt). Pure.
+ * The entry text for `shape` around the pointer line `body`: the frontmatter key/value lines and then its `blockLines`
+ * between `---` fence lines, then `body`, then ARGUMENTS_LINE when the shape asks for it. A shape with no frontmatter
+ * line and no block line gets no fence lines at all, so the entry is `body` and its newline (a file a host appends
+ * verbatim takes no frontmatter into its prompt). Pure.
  */
 export function renderEntry(shape: EntryShape, body: string): string {
-  const fence = shape.frontmatter.length === 0 ? [] : ["---", ...shape.frontmatter.map(([k, v]) => `${k}: ${v}`), "---"];
+  const fm = [...shape.frontmatter.map(([k, v]) => `${k}: ${v}`), ...(shape.blockLines ?? [])];
+  const fence = fm.length === 0 ? [] : ["---", ...fm, "---"];
   const lines = [...fence, body];
   if (shape.argumentsLine) lines.push(ARGUMENTS_LINE);
   return lines.join("\n") + "\n";
