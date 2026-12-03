@@ -5,16 +5,16 @@ milestone_name: Upstream design, consultation and one-command install
 current_phase: 47
 current_phase_name: Universal consultant
 status: executing
-stopped_at: Completed 47-05-PLAN.md
-last_updated: "2026-12-03T11:26:25.761Z"
+stopped_at: Completed 47-09-PLAN.md
+last_updated: "2026-12-03T11:48:42.294Z"
 last_activity: 2026-12-03
 last_activity_desc: Phase 47 execution started
-state_head: a4343b49d47703d5f7435bee8d99014211cbd5a0
+state_head: 70ac52d8040d61eadfd67152b6c3d35061119a06
 progress:
   total_phases: 6
   completed_phases: 3
   total_plans: 74
-  completed_plans: 61
+  completed_plans: 62
   percent: 50
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-02 after Phase 46)
 ## Current Position
 
 Phase: 47 (Universal consultant) — EXECUTING
-Plan: 6 of 18
+Plan: 7 of 18
 Status: Ready to execute
 Last activity: 2026-12-03 — Phase 47 execution started
 
@@ -966,6 +966,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 47 P02 | 12min | 2 tasks | 16 files |
 | Phase 47 P04 | 31 min | 2 tasks | 27 files |
 | Phase 47 P05 | 16min | 2 tasks | 7 files |
+| Phase 47 P09 | 20 min | 2 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -2741,6 +2742,7 @@ Recent decisions affecting current work:
 - [Phase 47]: 47-05: host role sub-agent description and model go through yamlString (escaped), not frontmatterProblem, because every real description holds 'Use when: '
 - [Phase 47]: 47-05: a model string holding @ followed by a character is refused at render (OpenCode expansion rule kept on escaped values); 47-06 should set the models.hosts alphabet with this in mind
 - [Phase 47]: 47-05: renderSubagent and subagentFileRel refuse the coordinator name grugops-orchestrator (D-21 held mechanically)
+- [Phase 47]: 47-09: the .gitignore sentinel line carries no planning ID (MSG-1); a missing threads rule is a --check WARN (--strict fails); --update stays kit-home-only and writes no .gitignore
 
 ### Pending Todos
 
@@ -3153,8 +3155,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-03T11:26:25.240Z
-Stopped at: Completed 47-05-PLAN.md
+Last session: 2026-12-03T11:48:41.423Z
+Stopped at: Completed 47-09-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
