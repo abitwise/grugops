@@ -19,3 +19,17 @@ Out-of-scope findings logged by executors. Not fixed by the plan that found them
 3. **`install/install.test.ts` "a never-installed target is changed by zero bytes" red, pre-existing from 47-09.** The
    count of written paths is 23 against a pin of 22; the extra path is `.gitignore`, the threads rule block 47-09 adds.
    47-06 does not touch `install/`. Same owner as item 1.
+
+## Found by 47-08
+
+1. **Prose around the two dispatch tables still calls the other hosts non-spawning.** 47-08 changed only the table
+   rows its plan names. Still reading the old way: `agent-factory/packaging/adapters.md` line 18 ("non-spawning host
+   CLIs"), the paragraph after the table at lines 42-45 ("no sub-agent spawning, because those hosts cannot spawn"),
+   line 54, and the Pi bullet at line 127 ("Pi ships no sub-agents", true of core Pi only); `docs/usage.md` C-28-027
+   ("whether the host tool can *spawn* sub-agents or must *load* role files") and C-28-029 ("On the non-spawning host
+   CLIs the Orchestrator is a single agent ..."). The two usage.md paragraphs are claim-anchored, so a rewrite moves
+   their `docs/audit/28-claim-registry.md` copies in the same commit. Phase 48 (feature docs) or a follow-up plan.
+
+2. **C-28-055's `line:` field is stale.** The registry says `94-96`; the three anchored items sit at lines 98-100 of
+   `docs/how-it-works.md`. It was already stale before 47-08 (whose edit moved no line), and `check-claim-anchors` does
+   not compare the field. Correct it with the next edit of that entry.
