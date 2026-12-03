@@ -181,6 +181,9 @@ export const HOST_TOOLS = [
         entryFiles: ["CLAUDE.md", "AGENTS.md"],
         adapter: "claude-kit",
         dispatch: "spawn",
+        // Claude Code spawns a sub-agent with the `Agent` tool and reads project sub-agents from `.claude/agents/`
+        // (code.claude.com/docs/en/sub-agents, retrieved 2026-12-02).
+        subagents: { tool: "Agent", adapterDir: ".claude/agents/", requires: null },
         // The standalone skill `.claude/skills/grugops/SKILL.md` gives the slash command `/grugops`
         // (code.claude.com/docs/en/skills).
         invoke: "type `/grugops <request>`",
@@ -198,6 +201,9 @@ export const HOST_TOOLS = [
         // from `/skills`): Codex does not turn skills into slash commands (D-21).
         adapter: "agent-skill",
         dispatch: "sequential",
+        // Codex CLI spawns with `spawn_agent` (enabled by `features.multi_agent`, default true) and reads project agent
+        // files from `.codex/agents/` (learn.chatgpt.com/docs/agent-configuration/subagents, retrieved 2026-12-02).
+        subagents: { tool: "spawn_agent", adapterDir: ".codex/agents/", requires: null },
         // Codex does not turn skills into slash commands: a skill is invoked by its name with `$`, or picked from the
         // `/skills` list (learn.chatgpt.com/docs/build-skills, retrieved 2026-10-11; D-21).
         invoke: "type `$grugops <request>`, or pick it from `/skills`",
@@ -222,6 +228,9 @@ export const HOST_TOOLS = [
         entryFiles: ["AGENTS.md"],
         adapter: "agent-skill",
         dispatch: "sequential",
+        // Antigravity CLI spawns with `invoke_subagent` and reads workspace custom agents from `.agents/agents/`
+        // (antigravity.google/docs/subagents, retrieved 2026-12-02).
+        subagents: { tool: "invoke_subagent", adapterDir: ".agents/agents/", requires: null },
         // A workspace skill is invoked as a slash command by its name (antigravity.google/docs/skills/, retrieved
         // 2026-10-11).
         invoke: "type `/grugops <request>`",
@@ -250,6 +259,9 @@ export const HOST_TOOLS = [
         // OpenCode reads the command at OPENCODE_COMMAND_REL (phase 34.1, D-08): `/grugops <request>`.
         adapter: "opencode-command",
         dispatch: "sequential",
+        // OpenCode spawns with the `subagent` tool and reads per-project agents from `.opencode/agents/`
+        // (opencode.ai/docs/agents/, retrieved 2026-12-02).
+        subagents: { tool: "subagent", adapterDir: ".opencode/agents/", requires: null },
         // "The markdown file name becomes the command name" (opencode.ai/docs/commands/, retrieved 2026-10-11).
         invoke: "type `/grugops <request>`",
         // The primary agent at `.opencode/agents/<name>.md` (opencode.ai/docs/agents/, retrieved 2026-10-18), picked in
@@ -281,6 +293,9 @@ export const HOST_TOOLS = [
         entryFiles: ["AGENTS.md", ".github/copilot-instructions.md"],
         adapter: "copilot-pointer",
         dispatch: "sequential",
+        // Copilot CLI's main agent invokes a custom agent through the `agent` tool alias, and reads project custom agents
+        // from `.github/agents/` (docs.github.com/en/copilot/reference/custom-agents-configuration, retrieved 2026-12-03).
+        subagents: { tool: "agent", adapterDir: ".github/agents/", requires: null },
         // Copilot CLI reads `.github/copilot-instructions.md` together with its other instruction files (docs.github.com,
         // "Adding repository custom instructions for GitHub Copilot"); no command is written. No live run was made (D-19),
         // so the text says `UNKNOWN - verify`.
@@ -295,8 +310,9 @@ export const HOST_TOOLS = [
         launchForm: { kind: "command", text: `\`copilot --agent ${LAUNCH_AGENT_NAME}\``, verifiedLive: null, caution: null, noun: "launch agent" },
     },
     // Pi (34-RESEARCH.md §B): reads one context file per directory and prefers AGENTS.md over
-    // CLAUDE.md; loads project prompt templates from <cwd>/.pi/prompts/; ships no sub-agents, so it
-    // dispatches sequentially. Detected by a `.pi` entry in the target root, like the rows above.
+    // CLAUDE.md; loads project prompt templates from <cwd>/.pi/prompts/. Core Pi ships no sub-agents, so it
+    // dispatches sequentially; the `pi-subagents` package adds them (its `subagents` field below, phase 47).
+    // Detected by a `.pi` entry in the target root, like the rows above.
     {
         id: "pi",
         name: "Pi",
@@ -305,6 +321,10 @@ export const HOST_TOOLS = [
         entryFiles: ["AGENTS.md"],
         adapter: "pi-prompt-template",
         dispatch: "sequential",
+        // Core Pi has no sub-agents. The `pi-subagents` package adds the `subagent` tool and reads project agents from
+        // `.pi/agents/` (pi.dev/packages/pi-subagents and github.com/nicobailon/pi-subagents docs/agents.md, retrieved
+        // 2026-12-03). grugops never installs the package; it is only named here.
+        subagents: { tool: "subagent", adapterDir: ".pi/agents/", requires: "pi-subagents" },
         // A project prompt template `.pi/prompts/<name>.md` is the slash command `/<name>`, loaded from the directory Pi
         // starts in (34-RESEARCH.md § B, github.com/earendil-works/pi prompt-templates.md, retrieved 2026-10-06).
         invoke: "start Pi at the repository root and type `/grugops <request>`",

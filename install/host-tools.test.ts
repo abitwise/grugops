@@ -1970,3 +1970,43 @@ describe("scriptCommand's npx form (phase 46, plan 46-05, D-10, D-11, INST-05)",
     );
   });
 });
+
+// ── THE SUB-AGENT FACT (phase 47, plan 47-05, D-30) ───────────────────────────────────────────────────────────────────
+//
+// `subagents` sits beside `dispatch` (add-alongside, D-30). The invariant holds the two together: the rows that
+// dispatch by `spawn` are exactly the rows whose sub-agent tool is Claude Code's `Agent`. Each row's values are pinned
+// as the vendor docs give them (the source comment beside each row names the page and its retrieval date).
+describe("HostTool.subagents: each host's own sub-agent tool and directory (plan 47-05, D-30)", () => {
+  it("every row has an adapterDir ending in `/`, and the `spawn` rows are exactly the `Agent` rows", () => {
+    for (const t of HOST_TOOLS) {
+      expect(t.subagents.adapterDir.endsWith("/"), `${t.id}'s adapterDir ${t.subagents.adapterDir}`).toBe(true);
+      expect(t.subagents.adapterDir, `${t.id}'s adapterDir`).not.toMatch(/^[/~]|^[A-Za-z]:|\\|(^|\/)\.\.(\/|$)/);
+      expect(t.subagents.tool.length, `${t.id}'s sub-agent tool`).toBeGreaterThan(0);
+    }
+    const spawn = HOST_TOOLS.filter((t) => t.dispatch === "spawn").map((t) => t.id);
+    const agentTool = HOST_TOOLS.filter((t) => t.subagents.tool === "Agent").map((t) => t.id);
+    expect(spawn).toEqual(agentTool);
+    expect(spawn.length, "premise: one row spawns").toBeGreaterThan(0);
+  });
+
+  const expected: Readonly<Record<string, { tool: string; adapterDir: string; requires: string | null }>> = {
+    claude: { tool: "Agent", adapterDir: ".claude/agents/", requires: null },
+    codex: { tool: "spawn_agent", adapterDir: ".codex/agents/", requires: null },
+    antigravity: { tool: "invoke_subagent", adapterDir: ".agents/agents/", requires: null },
+    opencode: { tool: "subagent", adapterDir: ".opencode/agents/", requires: null },
+    copilot: { tool: "agent", adapterDir: ".github/agents/", requires: null },
+    pi: { tool: "subagent", adapterDir: ".pi/agents/", requires: "pi-subagents" },
+  };
+
+  it("the pinned rows are exactly the registry rows", () => {
+    expect(Object.keys(expected).sort()).toEqual(HOST_TOOLS.map((t) => t.id).sort());
+  });
+
+  for (const [id, want] of Object.entries(expected)) {
+    it(`${id}: subagents is ${JSON.stringify(want)}`, () => {
+      const row = HOST_TOOLS.find((t) => t.id === id);
+      expect(row, `no registry row ${id}`).toBeDefined();
+      expect(row!.subagents).toEqual(want);
+    });
+  }
+});

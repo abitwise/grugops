@@ -2549,8 +2549,17 @@ const SECTION_EXTENT_OWNER_COUNT = 1;
  *     bound, and reads no grant or spawn verdict. Its committed `.js` twin landed in the same commit as the module.
  *   Re-derived rather than incremented: `git ls-files '*.ts'` minus the `.test.ts` and `.d.ts` members reports 129
  *   with the module tracked (2026-12-03, plan 47-01).
+ *
+ * 129 -> 130 (plan 47-05, HOST-01, HOST-02, 47 D-20, D-21, D-30), ONE MODULE:
+ *   - `scripts/host-subagents.ts` — the per-host role sub-agent renderer: SUBAGENT_SHAPES, subagentShapeProblem,
+ *     subagentFileRel, subagentBody, renderSubagent, tomlString and yamlString. It imports the host registry and
+ *     generate-host-entries' frontmatterProblem and pathProblem, and no fs.
+ *   BOTH OWNER ANSWERS ARE UNCHANGED: it declares no function named for the frontmatter parser, builds no section
+ *     bound, and reads no grant or spawn verdict. Its committed `.js` twin landed in the same commit as the module.
+ *   Re-derived rather than incremented: `git ls-files '*.ts'` minus the `.test.ts` and `.d.ts` members reports 130
+ *   with the module tracked (2026-12-03, plan 47-05).
  */
-const NON_TEST_MODULE_COUNT = 129;
+const NON_TEST_MODULE_COUNT = 130;
 
 // ─────────────────────────────────────────────────────────────────────────────────────────────
 // (Plan 29-40, gap G-29-1 of 29-UAT.md, closing V-29-35-01) THE FRONTMATTER-PARSER NAME OWNER SET.
@@ -3234,7 +3243,11 @@ describe("LANG-07: exactly ONE module owns the section-extent predicate (plan 29
     // 81 → 82 (plan 47-01, CON-02, CON-06, CON-07): `scripts/consult-model.ts`, the `consult` dial grammar and the
     // consult lens vocabulary. It imports nothing, so both readers agree on its import set. Re-derived: `ls
     // scripts/*.ts` minus the tests and the `.d.ts` files reports 82 with the module tracked (2026-12-03).
-    expect(flat.length, "the `scripts/`-scoped reader's own corpus").toBe(82);
+    // 82 → 83 (plan 47-05, HOST-01, HOST-02): `scripts/host-subagents.ts`, the per-host role sub-agent renderer. It
+    // imports ../install/host-tools.js and ./generate-host-entries.js, so both readers agree on its import set.
+    // Re-derived: `ls scripts/*.ts` minus the tests and the `.d.ts` files reports 83 with the module tracked
+    // (2026-12-03).
+    expect(flat.length, "the `scripts/`-scoped reader's own corpus").toBe(83);
     let compared = 0;
     for (const n of flat) {
       for (const spec of ["frontmatter", "canonical-frontmatter", "audit-model"]) {
@@ -3280,7 +3293,8 @@ describe("LANG-07: exactly ONE module owns the section-extent predicate (plan 29
     // 79 → 80 (plan 46-07): `version-agreement.ts`, three specs per module as ever (2026-11-29).
     // 80 → 81 (plan 46-13): `release-ci-gate.ts`, three specs per module as ever (2026-11-29).
     // 81 → 82 (plan 47-01): `consult-model.ts`, three specs per module as ever (2026-12-03).
-    expect(compared, "the comparison must really have run over the whole corpus").toBe(82 * 3);
+    // 82 → 83 (plan 47-05): `host-subagents.ts`, three specs per module as ever (2026-12-03).
+    expect(compared, "the comparison must really have run over the whole corpus").toBe(83 * 3);
     // NON-VACUITY: the comparison would be clean over two readers that both return nothing, so at
     // least one module must have produced a non-empty answer through the NEW reader.
     expect(
@@ -3539,7 +3553,9 @@ describe("LANG-07: exactly ONE module owns the section-extent predicate (plan 29
       // 81 → 82 (plan 47-01, CON-02, CON-06, CON-07): `consult-model.ts`, the same module the flat reader gained; both
       // pins move in one commit for the same reason. Re-derived: `ls scripts/*.ts` minus the tests reports 82
       // (2026-12-03).
-    ).toBe(82);
+      // 82 → 83 (plan 47-05, HOST-01, HOST-02): `host-subagents.ts`, the same module the flat reader gained; both pins
+      // move in one commit for the same reason. Re-derived: `ls scripts/*.ts` minus the tests reports 83 (2026-12-03).
+    ).toBe(83);
 
     // THE ELEMENT COUNT, DERIVED INDEPENDENTLY OF THE WALK THAT PRODUCES IT. A vacuity floor catches
     // an EMPTY denominator and has never caught a SILENTLY SHORT one, so the set is compared against
@@ -10375,7 +10391,12 @@ const censusRelationshipFindings = (c: TripwireCensus): string[] => {
 // and clock (the deadline, the 5xx wait, the 4xx refusal, the environment checks, the token in no URL or log line).
 // The pin moved because a module landed, not to make a red go away. Re-derived rather than incremented: `ls
 // scripts/*.test.ts | wc -l` reports 93 on this tree (2026-11-29, plan 46-13).
-const TRIPWIRE_MODULES = 93;
+//
+// 93 -> 94 (plan 47-05, 2026-12-03): ONE test module, `scripts/host-subagents.test.ts` — the unit cases of the per-host
+// role sub-agent renderer (the five host shapes, the paths, the spawn-grant scan, the TOML escaping). The pin moved
+// because a module landed, not to make a red go away. Re-derived rather than incremented: `ls scripts/*.test.ts | wc
+// -l` reports 94 on this tree (2026-12-03, plan 47-05).
+const TRIPWIRE_MODULES = 94;
 /**
  * Corpus-derived floors, expressed as RATES so the floor grows with the corpus it floors.
  * Each is set well below its measured live value: the point is to catch a measurement that
