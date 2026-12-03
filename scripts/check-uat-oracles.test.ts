@@ -450,7 +450,7 @@ describe("native sub-agent rows (47-08)", () => {
     expect(ASYM_ROWS.map((r) => r.tool)).toEqual(HOST_TOOLS.map((t) => t.subagents.tool));
   });
 
-  it("the live docs pass: every non-Claude row names its tool, the fallback and its registry live status", () => {
+  it("the live docs pass: every non-Claude row names its tool, the fallback and the live-run note the registry gives", () => {
     const r = runIn(mirror());
     expect(r.status, out(r)).toBe(0);
     expect(out(r)).toMatch(/PASS\s+WR-05 wording/);
