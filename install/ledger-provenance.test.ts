@@ -24,7 +24,7 @@
 //
 // Vitest `globals: false` (the repo default) → the test functions are imported explicitly.
 
-import { describe, it, expect, afterAll } from "vitest";
+import { describe, it, expect, afterAll, afterEach, beforeEach } from "vitest";
 import {
   cpSync,
   existsSync,
@@ -48,9 +48,22 @@ import { PI_PROMPT_REL } from "./host-tools.js";
 const SCRATCH = makeRepoMarker(realpathSync(mkdtempSync(join(tmpdir(), "grugops-provenance-"))));
 afterAll(() => rmSync(SCRATCH, { recursive: true, force: true }));
 let seq = 0;
+// 2026-12-03, plan 47-14: the directories a test makes are removed when that test ends, so the run's disk use stays
+// one case wide. The committed host sets raised CREATED to 153 files (R1 runs three installs per file), and keeping
+// every case until afterAll filled /tmp on the development machine (ENOSPC). Directories made outside a test (the
+// derived sets at the top of the file) are not listed here and stay until afterAll.
+let caseDirs: string[] | null = null;
+beforeEach(() => {
+  caseDirs = [];
+});
+afterEach(() => {
+  for (const d of caseDirs ?? []) rmSync(d, { recursive: true, force: true });
+  caseDirs = null;
+});
 function fresh(tag: string): string {
   const d = join(SCRATCH, `${tag}-${seq++}`);
   mkdirSync(d, { recursive: true });
+  caseDirs?.push(d);
   return d;
 }
 /** An empty user repository, so install creates every file it can create (both pointer files included). */

@@ -329,6 +329,11 @@ async function runShapeCase(rel: string, shape: FileShape | DirShape): Promise<v
     planted.check();
   } finally {
     planted.writer?.kill("SIGKILL");
+    // 2026-12-03, plan 47-14: each case removes its own scratch directory, so the run's disk use stays one case
+    // wide. The committed host sets raised the write set to 1581 cases, and keeping every case until afterAll filled
+    // /tmp on the development machine (ENOSPC from case 487 on). No shape here changes a mode, so the removal needs
+    // no permission restore.
+    rmSync(root, { recursive: true, force: true });
   }
 }
 
