@@ -61,6 +61,13 @@
 // never writes. `--check` also compares the committed baseline with a git derivation when the objects at
 // PHASE_40_START_COMMIT are reachable, and says in a NOTE line when they are not (IN-01).
 //
+// POST-BASELINE ROLES (plan 47-03, 2026-12-03, RESEARCH Pitfall 2). The baseline holds only the roles that
+// existed at PHASE_40_START_COMMIT, so a role born later can never be in it. POST_BASELINE_ROLES names
+// each such role with a reason. A listed role is counted by the inventory and spared only the fact-loss
+// comparison; every end-state check still applies to it. The list is checked two-sided before the
+// inventory: a listed name with no role file, a listed name the baseline already holds, a duplicate, an
+// empty why, and a role file in neither the baseline nor the list are each a FAIL naming the file.
+//
 // IN-05 (plan 40-22, decision 2026-11-03). When those objects are not reachable because the repository
 // is shallow, the check is a FAIL naming `fetch-depth: 0`, because the D-30 stand-in trusts this check and
 // a shallow checkout would let a laundered baseline pass. A tree with no git history, or a repository whose
@@ -99,6 +106,47 @@ export const GENERATED_BY = "node scripts/check-role-rules.js --write-baseline";
 // in docs/audit/29-style-dispositions/00-base.md. The inventory is pinned to it by this constant, not by
 // reading 00-base.md, so a later base move cannot re-point the inventory (WR-05).
 export const PHASE_40_START_COMMIT = "e8d7802ccf8ebf428a47703f6001327325e3aea3";
+// THE POST-BASELINE ROLES (plan 47-03, 2026-12-03, RESEARCH Pitfall 2). Why it exists: `--write-baseline`
+// derives the baseline only from git objects at PHASE_40_START_COMMIT, so a role added after that commit
+// can never be in it, and without this list the inventory refuses every such role as "on disk but not in
+// the baseline" with a short scan set. What a listed role still owes: every end-state check (the D-08
+// heading order, the `unknown-verify` and `no-fabrication` facts, a `## Stop when` item, the D-13 set).
+// What it is spared: only the fact-loss comparison against a baseline it was never in. Each row's `why`
+// names the plan and decision that added the role. The list is checked two-sided against listRoles and
+// the baseline (postBaselineFindings), and `--write-baseline` never reads it. Empty until the first
+// post-baseline role lands.
+export const POST_BASELINE_ROLES = [];
+/**
+ * The two-sided check of a post-baseline list (plan 47-03). `roles` is listRoles; `baselineNames` is the
+ * baseline's file names. A listed name must be a role file and must not be in the baseline; a row needs a
+ * non-empty why and a name listed once; a role file in neither the baseline nor the list is refused.
+ */
+export function postBaselineFindings(listed, roles, baselineNames) {
+    const out = [];
+    const seen = new Set();
+    for (const e of listed) {
+        if (seen.has(e.name))
+            out.push(`POST_BASELINE_ROLES lists ${e.name} twice — remove the duplicate row`);
+        seen.add(e.name);
+        if (typeof e.why !== "string" || e.why.trim() === "") {
+            out.push(`POST_BASELINE_ROLES row ${e.name} has an empty why — name the plan and decision that added the role`);
+        }
+        if (!roles.includes(e.name)) {
+            out.push(`POST_BASELINE_ROLES lists ${e.name}, which is not a role file in listRoles — remove the row`);
+        }
+        else if (baselineNames.includes(e.name)) {
+            out.push(`POST_BASELINE_ROLES lists ${e.name}, which the baseline at PHASE_40_START_COMMIT already holds, so it ` +
+                "keeps its fact-loss comparison — remove the row");
+        }
+    }
+    for (const r of roles) {
+        if (!baselineNames.includes(r) && !seen.has(r)) {
+            out.push(`${r}: a role file absent from the baseline at PHASE_40_START_COMMIT and from POST_BASELINE_ROLES — ` +
+                "add a POST_BASELINE_ROLES row with its why");
+        }
+    }
+    return out;
+}
 // The kit paths the derivation reads. deriveAllAt materializes exactly these from git objects.
 export const DERIVATION_PATHS = [
     "agent-factory/roles",
@@ -894,11 +942,21 @@ function baselineDifferences(committed, fresh) {
             out.push(`top-level key ${k}`);
     return out;
 }
-function check() {
-    process.stdout.write("\n[check-role-rules] every baseline role fact still holds (D-27, D-28, D-31, D-35)\n");
-    const bp = abs(BASELINE_REL);
+/**
+ * The inventory and end-state checks over `root`, with `postBaseline` as the post-baseline list. The CLI
+ * passes ROOT and POST_BASELINE_ROLES; only the test seam below passes anything else.
+ */
+function runCheck(root, postBaseline, io) {
+    const ok = (m) => io.write(`  PASS  ${m}\n`);
+    const bad = (m) => {
+        io.write(`  FAIL  ${m}\n`);
+        io.fails++;
+    };
+    const emit = { pass: ok, fail: (s) => io.write(`  FAIL  ${s}\n`) };
+    io.write("\n[check-role-rules] every baseline role fact still holds (D-27, D-28, D-31, D-35)\n");
+    const bp = join(root, BASELINE_REL);
     if (!existsSync(bp)) {
-        fail(`${BASELINE_REL} is missing — the inventory check refuses to run without its baseline (D-27)`);
+        bad(`${BASELINE_REL} is missing — the inventory check refuses to run without its baseline (D-27)`);
         return;
     }
     let baseline;
@@ -908,63 +966,74 @@ function check() {
         baseline = parseBaseline(baselineRaw);
     }
     catch (e) {
-        fail(`${BASELINE_REL} is unparseable: ${e.message}`);
+        bad(`${BASELINE_REL} is unparseable: ${e.message}`);
         return;
     }
     if (baseline.source_commit !== PHASE_40_START_COMMIT) {
-        fail(`${BASELINE_REL}: the baseline was derived at ${baseline.source_commit}, but the inventory is pinned to ` +
+        bad(`${BASELINE_REL}: the baseline was derived at ${baseline.source_commit}, but the inventory is pinned to ` +
             `PHASE_40_START_COMMIT ${PHASE_40_START_COMMIT} (WR-05)`);
         return;
     }
     // IN-01: the stand-in trusts this check, so the baseline's contents are checked against git whenever
     // git can disprove them. A difference is a FAIL, and losses are then judged against the git-derived
     // facts, so a fact dropped from the JSON together with its rule is still named.
-    if (gitObjectsReachable(ROOT, PHASE_40_START_COMMIT)) {
+    if (gitObjectsReachable(root, PHASE_40_START_COMMIT)) {
         let fresh;
         try {
-            fresh = deriveAllAt(ROOT, PHASE_40_START_COMMIT);
+            fresh = deriveAllAt(root, PHASE_40_START_COMMIT);
         }
         catch (e) {
-            fail(`${BASELINE_REL} could not be compared with a fresh derivation out of git (IN-01): ${e.message}`);
+            bad(`${BASELINE_REL} could not be compared with a fresh derivation out of git (IN-01): ${e.message}`);
             return;
         }
         const expected = { generated_by: GENERATED_BY, source_commit: PHASE_40_START_COMMIT, files: fresh };
         if (serializeBaseline(expected) === baselineRaw) {
-            pass(`${BASELINE_REL} equals a fresh derivation out of git objects at ${PHASE_40_START_COMMIT.slice(0, 7)} (IN-01)`);
+            ok(`${BASELINE_REL} equals a fresh derivation out of git objects at ${PHASE_40_START_COMMIT.slice(0, 7)} (IN-01)`);
         }
         else {
             const diffs = baselineDifferences(baseline, expected);
-            fail(`${BASELINE_REL} differs from a fresh derivation out of git objects at ${PHASE_40_START_COMMIT}: ` +
+            bad(`${BASELINE_REL} differs from a fresh derivation out of git objects at ${PHASE_40_START_COMMIT}: ` +
                 (diffs.length > 0 ? diffs.join(", ") : "formatting only") +
                 " — losses below are judged against the git-derived facts (IN-01)");
             baseline = expected;
         }
     }
-    else if (isShallowRepository(ROOT)) {
-        fail(`git objects at ${PHASE_40_START_COMMIT} are not reachable under ${ROOT} because the history is shallow, so ` +
+    else if (isShallowRepository(root)) {
+        bad(`git objects at ${PHASE_40_START_COMMIT} are not reachable under ${root} because the history is shallow, so ` +
             `${BASELINE_REL} cannot be compared with git (IN-05). Fetch the full history (on CI, \`fetch-depth: 0\`); ` +
             "do not re-record the baseline");
         return;
     }
     else {
-        process.stdout.write(`  NOTE  git objects at ${PHASE_40_START_COMMIT} are not reachable under ${ROOT}, so ${BASELINE_REL} was read ` +
+        io.write(`  NOTE  git objects at ${PHASE_40_START_COMMIT} are not reachable under ${root}, so ${BASELINE_REL} was read ` +
             "as written and not compared with git (IN-01)\n");
     }
     let corpus;
     let roles;
     let current;
     try {
-        corpus = roleCorpus(ROOT);
-        roles = listRoles(ROOT);
-        current = deriveAll(ROOT);
+        corpus = roleCorpus(root);
+        roles = listRoles(root);
+        current = deriveAll(root);
     }
     catch (e) {
-        fail(`derivation failed: ${e.message}`);
+        bad(`derivation failed: ${e.message}`);
         return;
     }
-    const bad = corpusCountFinding(corpus);
-    if (bad !== null)
-        fail(bad);
+    const countFinding = corpusCountFinding(corpus);
+    if (countFinding !== null)
+        bad(countFinding);
+    // Plan 47-03: the post-baseline list, two-sided, before the inventory. A listed role is spared the
+    // fact-loss comparison only when it is a role file the baseline does not hold.
+    const inBaseline = (f) => Object.hasOwn(baseline.files, f);
+    const postFindings = postBaselineFindings(postBaseline, roles, Object.keys(baseline.files));
+    if (postFindings.length > 0) {
+        bad(`post-baseline roles: ${postFindings.length} finding(s)\n${postFindings.map((s) => `        - ${s}`).join("\n")}`);
+    }
+    else {
+        ok(`post-baseline roles: ${postBaseline.length} declared row(s), every role file is in the baseline or declared (47-03)`);
+    }
+    const spared = new Set(postBaseline.map((e) => e.name).filter((n) => roles.includes(n) && !inBaseline(n)));
     const findings = [];
     let visited = 0;
     for (const f of Object.keys(baseline.files).sort()) {
@@ -972,10 +1041,15 @@ function check() {
             findings.push(`${f}: in the baseline but not on disk`);
     }
     for (const f of corpus) {
-        if (!(f in baseline.files))
+        if (!inBaseline(f) && !spared.has(f))
             findings.push(`${f}: on disk but not in the baseline`);
     }
     for (const f of corpus) {
+        if (spared.has(f)) {
+            visited++;
+            io.write(`  INFO  ${f}: post-baseline role (POST_BASELINE_ROLES), no fact-loss comparison; the end-state checks still apply\n`);
+            continue;
+        }
         const before = baseline.files[f];
         const now = current[f];
         if (!before || !now)
@@ -987,7 +1061,7 @@ function check() {
                 continue;
             if (fact === "coding-rules" && !D13_CODING_ROLES.includes(f)) {
                 intended++;
-                process.stdout.write(`  NOTE  ${f}: coding-rules removed — intended (D-13)\n`);
+                io.write(`  NOTE  ${f}: coding-rules removed — intended (D-13)\n`);
                 continue;
             }
             findings.push(`${f}: lost fact ${fact}`);
@@ -995,29 +1069,46 @@ function check() {
         const n = before.facts.length + before.stopWhenItems;
         const m = now.facts.length + now.stopWhenItems;
         const floor = n - intended;
-        process.stdout.write(`  INFO  ${f}: facts before ${n} / after ${m}` +
+        io.write(`  INFO  ${f}: facts before ${n} / after ${m}` +
             (intended > 0 ? ` (floor ${floor} after ${intended} intended D-13 removal(s))` : "") +
             "\n");
         if (m < floor)
             findings.push(`${f}: fact count fell from ${n} to ${m} (floor ${floor}) — "more detail" requires at least as many (D-31)`);
     }
     findings.push(...checkCodingRoleSet(D13_CODING_ROLES, roles, (r) => current[r]?.facts.includes("coding-rules") ?? false));
-    FAILS += reportMeasured({
+    io.fails += reportMeasured({
         label: "role-rule inventory",
         visited,
         expected: ROLE_COUNT + 1,
         findings,
-    }, { pass, fail: (s) => process.stdout.write(`  FAIL  ${s}\n`) }, (s) => `        - ${s}`);
-    process.stdout.write("\n[check-role-rules] every role holds its end state (D-08, D-10, D-35, D-36)\n");
+    }, emit, (s) => `        - ${s}`);
+    io.write("\n[check-role-rules] every role holds its end state (D-08, D-10, D-35, D-36)\n");
     let endFindings;
     try {
-        endFindings = checkEndState(roles, current, (r) => readFileSync(join(ROOT, ROLES_SUBPATH, r), "utf8"));
+        endFindings = checkEndState(roles, current, (r) => readFileSync(join(root, ROLES_SUBPATH, r), "utf8"));
     }
     catch (e) {
-        fail(`role end state: derivation failed: ${e.message}`);
+        bad(`role end state: derivation failed: ${e.message}`);
         return;
     }
-    FAILS += reportMeasured({ label: "role end state", visited: roles.filter((r) => r in current).length, expected: ROLE_COUNT, findings: endFindings }, { pass, fail: (s) => process.stdout.write(`  FAIL  ${s}\n`) }, (s) => `        - ${s}`);
+    io.fails += reportMeasured({ label: "role end state", visited: roles.filter((r) => r in current).length, expected: ROLE_COUNT, findings: endFindings }, emit, (s) => `        - ${s}`);
+}
+function check() {
+    const io = { write: (s) => process.stdout.write(s), fails: 0 };
+    runCheck(ROOT, POST_BASELINE_ROLES, io);
+    FAILS += io.fails;
+}
+/**
+ * TEST SEAM ONLY (plan 47-03). Runs the `--check` inventory and end-state checks in process over `root`
+ * with a supplied post-baseline list, so a hermetic test can declare a planted role without changing the
+ * committed POST_BASELINE_ROLES. The CLI never calls it; it returns the output and the FAIL count instead
+ * of exiting. The board-move partition is not run here.
+ */
+export function runCheckForTest(root, postBaseline) {
+    let output = "";
+    const io = { write: (s) => { output += s; }, fails: 0 };
+    runCheck(root, postBaseline, io);
+    return { fails: io.fails, output };
 }
 export function runAll(argv = process.argv.slice(2)) {
     if (argv.includes("--write-baseline"))

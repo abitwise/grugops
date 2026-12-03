@@ -48,6 +48,9 @@ import {
   roleCorpus,
   sectionLines,
   carriesSafetyFact,
+  POST_BASELINE_ROLES,
+  postBaselineFindings,
+  runCheckForTest,
 } from "./check-role-rules.js";
 import { listRoles } from "./kit-model.js";
 import { fencedLineFlags } from "./frontmatter.js";
@@ -1245,5 +1248,160 @@ describe("IN-03: deriveAllAt from a subdirectory and a non-ASCII path", () => {
     const fromTree = deriveAll(kit);
     expect(Object.keys(fromTree).length).toBe(20);
     expect(deriveAllAt(kit, sha)).toEqual(fromTree);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Post-baseline roles (plan 47-03, RESEARCH Pitfall 2). A role born after PHASE_40_START_COMMIT can never
+// be in the baseline, so POST_BASELINE_ROLES admits it by a reasoned row. The row spares only the
+// fact-loss comparison; every end-state check still runs on the role, and the list is checked two-sided.
+//
+// THE SWAP. ROLE_COUNT is a pinned constant (19), so a mirror holding a 20th role fails the corpus count
+// for a reason this plan does not test. Each planted mirror therefore removes factory-coach.md (not a
+// D13_CODING_ROLES member, owns no board move, is no column's Exit owner) from disk and from the mirror's
+// baseline JSON, then plants the probe: the corpus stays at ROLE_COUNT + 1 and the probe is the one file
+// the baseline does not hold. The mirror has no git history, so the baseline is read as written (NOTE).
+//
+// THE SEAM. The committed list is empty, so a listed probe goes through runCheckForTest, which runs the
+// CLI's own inventory and end-state code in process with a supplied list. Case (f) proves the seam and
+// the CLI print the same lines.
+// ---------------------------------------------------------------------------
+
+const PROBE = "planted-consult-probe.md";
+const PROBE_ROW = { name: PROBE, why: "test plant: a role born after the Phase 40 baseline (plan 47-03)" };
+const SWAPPED_OUT = "factory-coach.md";
+
+const PROBE_TEXT = [
+  "---",
+  "tier: core",
+  "---",
+  "",
+  "# Role: Consult Probe",
+  "",
+  "## One job",
+  "Answer one planted question.",
+  "",
+  "## Activates when",
+  "The test plants this file.",
+  "",
+  "## Reads",
+  "Nothing beyond the question.",
+  "",
+  "## Responsibilities",
+  "1. Mark an unknown command `UNKNOWN - verify`.",
+  "",
+  "## Output",
+  "One observation.",
+  "",
+  "## Board moves",
+  "You own no board move.",
+  "",
+  "## Trace updates",
+  "None.",
+  "",
+  "## Hard limits",
+  "- Never fabricate a source or a result.",
+  "",
+  "## Stop when",
+  "- The observation is written.",
+  "",
+].join("\n");
+
+/** A mirror with factory-coach.md swapped out (disk and baseline) and the probe planted in its place. */
+function probeMirror(prefix: string, text: string = PROBE_TEXT): string {
+  const m = makeMirror(prefix);
+  rmSync(role(m, SWAPPED_OUT));
+  const bp = join(m, BASELINE_REL);
+  const b = JSON.parse(readFileSync(bp, "utf8"));
+  if (!(SWAPPED_OUT in b.files)) throw new Error(`${SWAPPED_OUT} is not in the baseline — the swap is vacuous`);
+  delete b.files[SWAPPED_OUT];
+  writeFileSync(bp, serializeBaseline(b));
+  writeFileSync(role(m, PROBE), text);
+  return m;
+}
+
+describe("post-baseline roles (47-03)", () => {
+  it("the committed list is empty at this commit", () => {
+    expect(POST_BASELINE_ROLES).toEqual([]);
+  });
+
+  it("(a) the planted role unlisted is red with the add-a-row finding (committed CLI)", () => {
+    const m = probeMirror("rr-pb-unlisted-");
+    const r = runGate(m);
+    expect(r.status, r.stdout).toBe(1);
+    expect(r.stdout).toContain(
+      `${PROBE}: a role file absent from the baseline at PHASE_40_START_COMMIT and from POST_BASELINE_ROLES — ` +
+        "add a POST_BASELINE_ROLES row with its why",
+    );
+    // The Pitfall 2 refusal: the unlisted probe is not visited, so the scan set is short.
+    expect(r.stdout).toContain("role-rule inventory: visited 19 of 20 elements — the scan set is short");
+  });
+
+  it("(b) the planted role listed passes the inventory with visited equal to expected, and its end state", () => {
+    const m = probeMirror("rr-pb-listed-");
+    const r = runCheckForTest(m, [PROBE_ROW]);
+    expect(r.fails, r.output).toBe(0);
+    expect(r.output).toContain("post-baseline roles: 1 declared row(s), every role file is in the baseline or declared (47-03)");
+    expect(r.output).toContain(`${PROBE}: post-baseline role (POST_BASELINE_ROLES), no fact-loss comparison`);
+    expect(r.output).toContain("role-rule inventory: 0 findings over 20/20 elements");
+    expect(r.output).toContain("role end state: 0 findings over 19/19 elements");
+  });
+
+  it("(c) the planted role listed but missing `## Board moves` still fails the D-08 heading order", () => {
+    const m = probeMirror("rr-pb-d08-", PROBE_TEXT.replace("## Board moves\nYou own no board move.\n\n", ""));
+    const r = runCheckForTest(m, [PROBE_ROW]);
+    expect(r.fails, r.output).toBeGreaterThan(0);
+    expect(r.output).toContain("role-rule inventory: 0 findings over 20/20 elements");
+    expect(r.output).toContain(`${PROBE}: required headings out of order (D-08)`);
+  });
+
+  it("(d) the planted role listed but missing the no-fabrication fact still fails the D-36 fact check", () => {
+    const m = probeMirror("rr-pb-d36-", PROBE_TEXT.replace("- Never fabricate a source or a result.", "- Cite every source."));
+    const r = runCheckForTest(m, [PROBE_ROW]);
+    expect(r.fails, r.output).toBeGreaterThan(0);
+    expect(r.output).toContain("role-rule inventory: 0 findings over 20/20 elements");
+    expect(r.output).toContain(`${PROBE}: missing fact no-fabrication — every role must carry it (D-36)`);
+  });
+
+  it("(e) a listed name with no role file is red naming the name and the remedy", () => {
+    const m = makeMirror("rr-pb-ghost-");
+    const r = runCheckForTest(m, [{ name: "ghost-role.md", why: "a row whose role was never added" }]);
+    expect(r.fails, r.output).toBeGreaterThan(0);
+    expect(r.output).toContain("POST_BASELINE_ROLES lists ghost-role.md, which is not a role file in listRoles — remove the row");
+  });
+
+  it("a listed name the baseline holds is red, and its fact loss is still named", () => {
+    const m = makeMirror("rr-pb-held-");
+    edit(role(m, "qe-e2e.md"), (s) => s.split("UNKNOWN - verify").join("unknown"));
+    const r = runCheckForTest(m, [{ name: "qe-e2e.md", why: "an attempt to spare an existing role" }]);
+    expect(r.fails, r.output).toBeGreaterThan(0);
+    expect(r.output).toContain("POST_BASELINE_ROLES lists qe-e2e.md, which the baseline at PHASE_40_START_COMMIT already holds");
+    expect(r.output).toContain("qe-e2e.md: lost fact unknown-verify");
+  });
+
+  it("an empty why and a duplicate row are each red", () => {
+    const m = probeMirror("rr-pb-why-");
+    const r = runCheckForTest(m, [{ name: PROBE, why: "  " }, PROBE_ROW]);
+    expect(r.fails, r.output).toBeGreaterThan(0);
+    expect(r.output).toContain(`POST_BASELINE_ROLES row ${PROBE} has an empty why`);
+    expect(r.output).toContain(`POST_BASELINE_ROLES lists ${PROBE} twice — remove the duplicate row`);
+  });
+
+  it("postBaselineFindings is empty for the live roles against the committed baseline", () => {
+    const b = JSON.parse(readFileSync(join(ROOT, BASELINE_REL), "utf8"));
+    expect(postBaselineFindings(POST_BASELINE_ROLES, listRoles(ROOT), Object.keys(b.files))).toEqual([]);
+  });
+
+  it("(f) the live tree with the empty list prints the same PASS verdict, and the seam prints the CLI's lines", () => {
+    const live = runGate(ROOT);
+    expect(live.status, live.stdout).toBe(0);
+    expect(live.stdout).toContain("post-baseline roles: 0 declared row(s), every role file is in the baseline or declared (47-03)");
+    expect(live.stdout).toContain("role-rule inventory: 0 findings over 20/20 elements");
+    expect(live.stdout).toContain("role end state: 0 findings over 19/19 elements");
+    expect(live.stdout).toContain("ALL CHECKS PASSED");
+    const m = makeMirror("rr-pb-parity-");
+    const seam = runCheckForTest(m, POST_BASELINE_ROLES);
+    expect(seam.fails, seam.output).toBe(0);
+    expect(runGate(m).stdout).toContain(seam.output.trim());
   });
 });
