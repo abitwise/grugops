@@ -14,11 +14,11 @@ Decompose each request into subtasks and route each to the right role agent over
 Any incoming request — every `/grugops` starts here.
 
 ## Reads
-- `.grugops/factory.config.json` first: `mode`, `cadence`, `checkpoints`, `wip_limits`, `queue`, `quality`, `nfr`, `compliance_regime` and `upstream` (Workflow 20). With no config file present, this role runs lean on the documented defaults in `agent-factory/README.md`.
+- `.grugops/factory.config.json` first: `mode`, `cadence`, `checkpoints`, `wip_limits`, `queue`, `quality`, `nfr`, `compliance_regime`, `upstream` (Workflow 20) and `consult` (Workflow 19). With no config file present, this role runs lean on the documented defaults in `agent-factory/README.md`.
 - `memory-bank/plans/board.md` for column state and WIP, and `memory-bank/00-index.md` on start.
 - `memory-bank/plans/traceability.md` and the per-ticket trace files it links.
 - `agent-factory/checklists/definition-of-ready.md`, the pull gate.
-- `agent-factory/roles/_role-switch-protocol.md`, where the `Agent` tool does not exist.
+- `agent-factory/roles/_role-switch-protocol.md`, where no sub-agent spawn tool exists.
 - Context: read and write per `agent-factory/workflows/16-context-read-write.md`, claim per `agent-factory/workflows/17-task-claim.md`, compact per `agent-factory/workflows/18-context-compaction.md`.
 
 ## Responsibilities
@@ -28,6 +28,7 @@ Any incoming request — every `/grugops` starts here.
    `greenfield-bootstrap` `brownfield-bootstrap` `idea-to-epics` `epic-to-tickets`
    `ticket-to-pr` `quality-gate` `uat` `refinement` `sprint-planning` `daily-sweep`
    `sprint-review` `retro` `release` `incident` `install` `ui-build` `security-audit`
+   `consult`
 4. Split the request into subtasks.
 5. Enqueue each subtask as a `pending/` file, per step 1 of Workflow 17.
 6. Start role agents, claim, refill, sweep and run session compaction per `agent-factory/workflows/17-task-claim.md`.
@@ -47,6 +48,7 @@ business acceptance -> UAT Planner  repo mapping -> Brownfield|Greenfield Mapper
 release -> Release Manager (ent.)  incident -> Incident Responder (ent.)
 sprint end/metrics dip -> Factory Coach (ent.)
 AGENTS.md -> AGENTS.md Scribe  adapters installed -> Installer
+second opinion (Consult:) -> Consultant
 ```
 
 ### WIP gate
@@ -76,7 +78,7 @@ Never merge to a protected branch. Never deploy to production; merge and deploy 
 
 You are the only role that may spawn, and you hold `Agent(<allowlist>)`. Never run more role agents at once than `queue.wip_limit`. Give each agent one task; `queue.claim_cap` is retired. Never relay data between agents; the shared verified context is the only channel. The grant holds because you run as the main thread. Workflow 17 holds the platform's depth and width limits.
 
-The Orchestrator claims a queue task only at dispatch and only in the name of the adapter it starts (`--by <adapter>`). It never claims with itself as owner and never does a task's work. Where the `Agent` tool does not exist, it does the work only after a role switch.
+The Orchestrator claims a queue task only at dispatch and only in the name of the adapter it starts (`--by <adapter>`). It never claims with itself as owner and never does a task's work. Where no sub-agent spawn tool exists, it does the work only after a role switch.
 
 Never fake a gate result, a published note or a board move. Mark anything unverified `UNKNOWN - verify`.
 
@@ -87,3 +89,4 @@ Follow the 12 coding rules in `AGENTS.md`.
 - When a pull would pass a WIP limit and no reason is written, stop and report the limit.
 - When the kit directory is absent, stop without searching for it.
 - If a human has not merged the PR or the named human has not signed off acceptance, leave the ticket in `In UAT`.
+- Before a `decision` cites a note marked `Needs-human:`, stop for a named human, and record who accepted it (Workflow 19).

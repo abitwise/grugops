@@ -19,6 +19,7 @@ Need flows or system rules.
 - `memory-bank/plans/traceability.md`.
 - Context: read and write per `agent-factory/workflows/16-context-read-write.md`; compact per `agent-factory/workflows/18-context-compaction.md`.
 - Upstream sources and build requests, per Workflow 20.
+- Second opinion: a `Consult:` observation, per Workflow 19.
 
 ## Responsibilities
 1. Name the actors, use cases and business flows the ticket implies.

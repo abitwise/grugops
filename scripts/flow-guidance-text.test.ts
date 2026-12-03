@@ -760,7 +760,8 @@ describe("orchestrator.md points at Workflow 17 and states the limit (plan 41-06
     expect(limits).toContain(
       "The Orchestrator claims a queue task only at dispatch and only in the name of the adapter it starts (`--by <adapter>`). " +
         "It never claims with itself as owner and never does a task's work. " +
-        "Where the `Agent` tool does not exist, it does the work only after a role switch.",
+        // Plan 47-13 (D-24), 2026-12-03: the role switch turns on any sub-agent spawn tool, not on `Agent`.
+        "Where no sub-agent spawn tool exists, it does the work only after a role switch.",
     );
   });
 
@@ -787,12 +788,16 @@ describe("orchestrator.md points at Workflow 17 and states the limit (plan 41-06
   });
 
   it("still names the role-switch protocol, because the pointer carries the role no path to it", () => {
-    const named = section(ORCHESTRATOR, "Reads").includes("- `agent-factory/roles/_role-switch-protocol.md`, where the `Agent` tool does not exist.");
+    // Plan 47-13 (D-24), 2026-12-03: the condition names any sub-agent spawn tool, not `Agent`.
+    const named = section(ORCHESTRATOR, "Reads").includes("- `agent-factory/roles/_role-switch-protocol.md`, where no sub-agent spawn tool exists.");
     expect(named, "the Reads section names the protocol").toBe(true);
   });
 
-  it("stays under its 6,195 B WARN", () => {
-    expect(Buffer.byteLength(ORCHESTRATOR, "utf8")).toBeLessThan(6195);
+  // Plan 47-13 (D-03, D-29), 2026-12-03: the consult request type, routing line, config read and the
+  // `Needs-human:` stop take the Orchestrator over its 6,195 B WARN (a recorded WARN state, not a
+  // re-measured ceiling, D-01), so this case holds it under its 6,546 B FAIL.
+  it("stays under its 6,546 B FAIL", () => {
+    expect(Buffer.byteLength(ORCHESTRATOR, "utf8")).toBeLessThan(6546);
   });
 });
 
@@ -2448,5 +2453,52 @@ describe("Workflow 19 (47-13)", () => {
     );
     expect(section(WF19, "Done condition")).toContain("Every consult note is a `claim` or an `observation`.");
     expect(section(WF19, "Commit")).toContain("Never commit `threads/`.");
+  });
+});
+
+// Plan 47-13 (D-03, D-24, D-29): the four requester roles point at Workflow 19 in one line each, and the
+// Orchestrator reads `consult`, classifies a `consult` request, routes a second opinion to the Consultant
+// and stops for a named human before a decision cites a `Needs-human:` note.
+describe("consult pointer lines (47-13)", () => {
+  const read = (rel: string): string => readFileSync(join(ROOT, rel), "utf8");
+  const POINTER = "- Second opinion: a `Consult:` observation, per Workflow 19.";
+
+  it("(a) BA/PM, the System Analyst, the Architect and the Designer carry the pointer line once, after their Workflow 20 line", () => {
+    for (const role of ["ba-pm.md", "system-analyst.md", "architect-design.md", "designer.md"]) {
+      const reads = section(read(`agent-factory/roles/${role}`), "Reads").split("\n");
+      expect(reads.filter((l) => l === POINTER), role).toHaveLength(1);
+      const at = reads.indexOf(POINTER);
+      expect(reads[at - 1], role).toContain("Workflow 20");
+    }
+  });
+
+  it("(b) the Software Engineer, QE/E2E and the Release Manager carry no `Consult:` line", () => {
+    for (const role of ["software-engineer.md", "qe-e2e.md", "release-manager.md"]) {
+      expect(read(`agent-factory/roles/${role}`), role).not.toContain("Consult:");
+    }
+  });
+
+  it("(c) the Orchestrator reads `consult`, classifies `consult` and routes a second opinion to the Consultant", () => {
+    const config = bullets(section(ORCHESTRATOR, "Reads"))[0];
+    expect(config).toContain("`.grugops/factory.config.json` first");
+    expect(config).toContain("`upstream` (Workflow 20) and `consult` (Workflow 19).");
+    const types = section(ORCHESTRATOR, "Responsibilities");
+    expect(types.slice(types.indexOf("3. Classify"), types.indexOf("4. Split"))).toMatch(/`consult`/);
+    const routing = ORCHESTRATOR.slice(ORCHESTRATOR.indexOf("### Routing matrix"), ORCHESTRATOR.indexOf("### WIP gate"));
+    expect(routing).toContain("second opinion (Consult:) -> Consultant");
+  });
+
+  it("(d) the Orchestrator stops for a named human before a decision cites a `Needs-human:` note", () => {
+    const stop = bullets(section(ORCHESTRATOR, "Stop when")).filter((b) => b.includes("Needs-human:"));
+    expect(stop).toEqual([
+      "- Before a `decision` cites a note marked `Needs-human:`, stop for a named human, and record who accepted it (Workflow 19).",
+    ]);
+  });
+
+  it("(e) no Orchestrator sentence conditions the role switch on the `Agent` tool", () => {
+    const sentences = ORCHESTRATOR.split(/(?<=[.!?])\s+/);
+    const tied = sentences.filter((s) => /role switch|_role-switch-protocol/.test(s) && s.includes("`Agent`"));
+    expect(tied).toEqual([]);
+    expect(ORCHESTRATOR).not.toContain("the `Agent` tool does not exist");
   });
 });

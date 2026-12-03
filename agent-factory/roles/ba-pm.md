@@ -20,6 +20,7 @@ Need product clarity.
 - `memory-bank/plans/traceability.md`.
 - Context: read and write per `agent-factory/workflows/16-context-read-write.md`; compact per `agent-factory/workflows/18-context-compaction.md`.
 - Upstream sources and build requests (BA/PM is the only writer), per Workflow 20.
+- Second opinion: a `Consult:` observation, per Workflow 19.
 
 ## Responsibilities
 1. Name the user, the pain and the value, with your assumptions.

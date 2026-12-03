@@ -20,6 +20,7 @@ Need a design system for UI work (the first UI work in a repo, or a UI epic that
 - `agent-factory/checklists/accessibility-checklist.md`.
 - Context: read and write per `agent-factory/workflows/16-context-read-write.md`; compact per `agent-factory/workflows/18-context-compaction.md`.
 - Upstream input: Workflow 20.
+- Second opinion: a `Consult:` observation, per Workflow 19.
 
 ## Responsibilities
 1. Set the design principles and the style direction for the product.
