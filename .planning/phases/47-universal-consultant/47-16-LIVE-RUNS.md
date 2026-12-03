@@ -303,3 +303,51 @@ wording is the orchestrator's, not typed by the human.
 
 The Pi row (plan 47-18) comes the same way from Olger's short replies of 2026-12-03, quoted in
 the Pi section, confirmed with "confirm, Olger".
+
+## Full-suite comparison
+
+Run by the plan 47-18 executor on 2026-12-03.
+
+- **HEAD run.** Commit `fd32c504` (Task 2 of plan 47-18), in a fresh clone in the executor's
+  scratchpad with `node_modules` linked from this checkout, `TMPDIR` in the scratchpad:
+  `timeout 2700 npx vitest run --exclude '**/scripts/e2e/**' --reporter=json`. It ran 42 minutes
+  (21:44 to 22:26 UTC) and exited 1: 164 files, 15,363 tests, 15,349 passed, 12 failed, 2 skipped.
+- **Baseline.** The orchestrator's pre-phase failure list for phase 47 (4 names). The pre-phase
+  commit is `f2f44d62`, the commit that added 47-01-PLAN.md. This plan did not run the suite again
+  there; it compared against that list by test name (path cut to the repository, `LC_ALL=C sort`).
+- **Failing in both (4, not regressions):** `install/installer-fs-census.test.ts` (the `node:fs`
+  export `openAsBlobSync` on Node v26 is unclassified) and three `scripts/check-state-paths.test.ts`
+  cases (`EISDIR` on the `node_modules` link of a clone).
+- **Failing at the baseline only:** none.
+- **Failing at HEAD only (8):**
+  - Four `scripts/validate.test.ts` cases under "exactly ONE ticket-frontmatter reader exists in
+    scripts/": a real regression from `fd32c504`. The census reads the word `status` in a string
+    literal as a key read, and the renamed case title in `scripts/check-uat-oracles.test.ts` ("... its
+    registry live status") made that file a second carrier. Fixed in `b03ca412` (the title now says
+    "the live-run note the registry gives"); the 35 cases of that group pass after the fix.
+  - Two `scripts/context-io.test.ts` cases under "31-15 — WR-15": their premise refuses a fixture
+    path over 240 characters, and the scratchpad `TMPDIR` made it 261 and 275. Pass with the default
+    temp directory.
+  - `install/skills-doctor.test.ts` "the reader's stderr, naming a role file whose name holds ESC
+    and BEL, is printed without them": the long `TMPDIR` path cut the reader's message before the
+    file name. Passes with the default temp directory.
+  - `install/install.test.ts` "readUserFile: a unix socket is `not-regular` (socket)": timed out at
+    180 s; a unix socket path under the long `TMPDIR` is over the length limit. Passes with the
+    default temp directory.
+- **Quota.** No `EDQUOT` or `ENOSPC` failure was seen.
+- **Result.** After `b03ca412`, no test fails at HEAD that is not on the baseline list, apart from the
+  four cases above that fail only because of the long scratchpad `TMPDIR` and pass with the default
+  one.
+
+### Final gate sweep (main checkout, at `fd32c504`; typecheck and foundation guards again at `b03ca412`)
+
+| Gate | Exit |
+|------|------|
+| `node scripts/check-foundation-guards.js` | 0 |
+| `npm run freshness` and every `freshness:*` (adapters, catalog, context, guarantees, hook-manifest, host-entries, queue, runnable-embeds, skill-twins, traceability) | 0 |
+| every `npm run check:*` except `check:dashboard-readonly` and `check:flip-manifest` (build-parity, public-docs, story-docs, audit-register, residual-citations, claim-anchors, banned-claims, imperative-lexicon, role-rules, diff-disposition, nul-bytes, state-paths, platform-shapes) | 0 |
+| `npm run check:flip-manifest` | 1, pre-existing: it reads the phase 33 manifest at its pre-archive path; also 1 at `f2f44d62` |
+| `npm run check:dashboard-readonly` | 0 (215 tests, run at `b03ca412`) |
+| `VALIDATE_KIT_ROOT=. node scripts/validate-agent-factory.js` | 0 |
+| `node scripts/check-diff-disposition.js` | 0 |
+| `npm run typecheck` | 0 |

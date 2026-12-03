@@ -82,3 +82,11 @@ Out-of-scope findings logged by executors. Not fixed by the plan that found them
   instead of staging through `stageShapeOrSkip` (47-11), which also moves the measured skip list.
 - `scripts/context-io.test.ts` "31-37 WR-36 route 0": the admission hook blocks fail-closed (hook-manifest-driven;
   expected red until 47-14 regenerates the manifest).
+
+## Found by 47-18 (pre-existing, not fixed)
+
+- `npm run check:flip-manifest` exits 1: it reads `.planning/phases/33-live-capture-windows-portability/33-FLIP-MANIFEST.md`,
+  which moved to `.planning/milestones/v2.1-phases/` when phase 33 was archived. Measured red at the pre-phase commit
+  `f2f44d62` and at 47-18's HEAD (also noted in 47-14-SUMMARY.md). Not caused by phase 47.
+- `docs/reference/agents/orchestrator.md` still says each non-Claude host has "no per-role adapter" (generated text from
+  before phase 47 gave those hosts a role sub-agent set). Out of 47-18's scope; for the next catalog pass.
