@@ -96,5 +96,5 @@ A repository installed before 3.0 keeps its planning state in the old layout, so
 
 <!-- claim: C-28-055 -->
 - Role agents run in parallel on hosts with a spawn tool; the own-session capture is `UNKNOWN - verify` (GAP-D1).
-- Codex CLI, Antigravity CLI, OpenCode, GitHub Copilot CLI and Pi have no spawn tool this kit uses, so the Orchestrator loads the roles there one at a time, in one session.
+- Codex CLI, Antigravity CLI, OpenCode, GitHub Copilot CLI and Pi get a generated role sub-agent set and spawn through their own tools; that path is `UNKNOWN - verify` until a person runs it live, and the Orchestrator falls back to loading roles one at a time where sub-agents are off.
 - Whether a session on Codex CLI, Antigravity CLI, OpenCode, GitHub Copilot CLI or Pi follows the route from its entry file to the Orchestrator on a live run is `UNKNOWN - verify`. The [install guide](https://github.com/abitwise/grugops/blob/main/install/README.md) says what a person checked live on each host.
