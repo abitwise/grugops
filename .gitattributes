@@ -42,6 +42,9 @@ docs/reference/** text eol=lf
 *.yaml text eol=lf
 *.sh   text eol=lf
 *.txt  text eol=lf
+# Codex CLI role sub-agent files (.codex/agents/*.toml), committed by plan 47-14: the
+# check-nul-bytes non-vacuity case found all 26 unpinned on 2026-12-03.
+*.toml text eol=lf
 
 # Pin the tracked text files that carry NO extension, plus the SVG and JSONL classes, to LF.
 # Root cause (2026-09-18, CI run 35394268365, windows-latest): the per-extension pins above left
