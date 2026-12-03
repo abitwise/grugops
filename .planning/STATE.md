@@ -5,16 +5,16 @@ milestone_name: Upstream design, consultation and one-command install
 current_phase: 47
 current_phase_name: Universal consultant
 status: executing
-stopped_at: Completed 47-15-PLAN.md
-last_updated: "2026-12-03T19:25:23.673Z"
+stopped_at: Completed 47-16-PLAN.md
+last_updated: "2026-12-03T20:43:52.865Z"
 last_activity: 2026-12-03
 last_activity_desc: Phase 47 execution started
-state_head: ef466d8e4c4b29f59c184fc5f031c4af3f6d13dd
+state_head: 8e0c4472469e96192f58d6948da88b44635e0bed
 progress:
   total_phases: 6
   completed_phases: 3
   total_plans: 74
-  completed_plans: 71
+  completed_plans: 72
   percent: 50
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-02 after Phase 46)
 ## Current Position
 
 Phase: 47 (Universal consultant) — EXECUTING
-Plan: 16 of 18
+Plan: 17 of 18
 Status: Ready to execute
 Last activity: 2026-12-03 — Phase 47 execution started
 
@@ -976,6 +976,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 47 P13 | 38 min | 3 tasks | 10 files |
 | Phase 47 P14 | 106 min | 2 tasks | 214 files |
 | Phase 47 P15 | 164 min | 2 tasks | 1 files |
+| Phase 47 P16 | 78 min | 3 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -2770,6 +2771,7 @@ Recent decisions affecting current work:
 - [Phase 47]: 47-14: check-role-rules --write-baseline expects ROLE_COUNT + 1 - POST_BASELINE_ROLES at PHASE_40_START_COMMIT
 - [Phase 47]: 47-14: install census files remove each case's scratch directory when the case ends, so the host-set case counts fit /tmp
 - [Phase 47]: 47-15 red-team ruling (Olger, 2026-12-03): accept R-01, R-03, R-04, R-05, R-06; fix R-02, R-07, R-08, R-09, R-10 (five open gaps for /gsd-plan-phase 47 --gaps); defer R-11 to the host live runs in 47-16 to 47-18. Lines composed by the orchestrator at the human's instruction, confirmed by the typed reply.
+- [Phase 47]: Live runs (Olger, 2026-12-03, confirmed "confirm, Olger"): Codex CLI passed on 0.173.0; Antigravity CLI failed on 1.5.23 (the Orchestrator had no sub-agent, write or shell tool; nothing written). Diagnosis is a hypothesis only (launch agent has no tools: list); fix deferred to GAP-47-16-AG
 
 ### Pending Todos
 
@@ -2853,7 +2855,7 @@ Recent decisions affecting current work:
 - [Phase 40] Role-safety guard residuals accepted open at the Phase 40 close (2026-11-04): CR-05 and CR-06 (the D-30 stand-in admits a `## Hard limits` sentence moved to an unfrozen section, or a permission under a planted `# ` heading, with no human row); WR-12 (`_role-switch-protocol.md` never inventoried) awaits a named-human ruling; WR-10, WR-11, IN-08..IN-10 open in 40-REVIEW-DISPOSITION.md
 - READ-1 Group B: 12 rows in scripts/runnable-ref/note-read-sites.test.ts stay red; the root ladder fail-open needs a new gap plan, not yet written. CR-01, READ-1 and the fail-open are open.
 - ~~Before the next release tag (46-14 read-back 2026-11-29): npm-release v* rule type branch, no tag ruleset~~ Resolved 2026-11-30 (46-UAT.md test 1: deployment policy 68834987 type tag, ruleset 28377435); exercised by the 3.1.0-rc.2 release.
-- Phase 47 cannot close: five red-team fix gaps from 47-15 are open (GAP-47-15-R02, R07, R08, R09, R10; see 47-15-RED-TEAM.md ## Ruling). Plan them with /gsd-plan-phase 47 --gaps.
+- Phase 47 cannot close: six fix gaps are open — five red-team gaps from 47-15 (GAP-47-15-R02, R07, R08, R09, R10; see 47-15-RED-TEAM.md ## Ruling) and GAP-47-16-AG from the 47-16 Antigravity CLI live run (the launch agent lacks the tools to enqueue, claim and spawn; see 47-16-LIVE-RUNS.md). Plan them with /gsd-plan-phase 47 --gaps.
 
 ### Quick Tasks Completed
 
@@ -3183,8 +3185,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-03T19:25:18.161Z
-Stopped at: Completed 47-15-PLAN.md
+Last session: 2026-12-03T20:43:51.989Z
+Stopped at: Completed 47-16-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
