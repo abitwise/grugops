@@ -2068,13 +2068,16 @@ describe("HostTool.subagents: each host's own sub-agent tool and directory (plan
     expect(spawn.length, "premise: one row spawns").toBeGreaterThan(0);
   });
 
-  const expected: Readonly<Record<string, { tool: string; adapterDir: string; requires: string | null }>> = {
-    claude: { tool: "Agent", adapterDir: ".claude/agents/", requires: null },
-    codex: { tool: "spawn_agent", adapterDir: ".codex/agents/", requires: null },
-    antigravity: { tool: "invoke_subagent", adapterDir: ".agents/agents/", requires: null },
-    opencode: { tool: "subagent", adapterDir: ".opencode/agents/", requires: null },
-    copilot: { tool: "agent", adapterDir: ".github/agents/", requires: null },
-    pi: { tool: "subagent", adapterDir: ".pi/agents/", requires: "pi-subagents" },
+  // verifiedLive (plan 47-18, D-26): the live runs a named human made, from the Results table of
+  // .planning/phases/47-universal-consultant/47-16-LIVE-RUNS.md; Antigravity CLI's run failed (GAP-47-16-AG).
+  type Live = { date: string; hostVersion: string | null } | null;
+  const expected: Readonly<Record<string, { tool: string; adapterDir: string; requires: string | null; verifiedLive: Live }>> = {
+    claude: { tool: "Agent", adapterDir: ".claude/agents/", requires: null, verifiedLive: null },
+    codex: { tool: "spawn_agent", adapterDir: ".codex/agents/", requires: null, verifiedLive: { date: "2026-12-03", hostVersion: "0.173.0" } },
+    antigravity: { tool: "invoke_subagent", adapterDir: ".agents/agents/", requires: null, verifiedLive: null },
+    opencode: { tool: "subagent", adapterDir: ".opencode/agents/", requires: null, verifiedLive: { date: "2026-12-03", hostVersion: "v2.4.4" } },
+    copilot: { tool: "agent", adapterDir: ".github/agents/", requires: null, verifiedLive: { date: "2026-12-03", hostVersion: "v1.0.120" } },
+    pi: { tool: "subagent", adapterDir: ".pi/agents/", requires: "pi-subagents", verifiedLive: { date: "2026-12-03", hostVersion: "1.8.0" } },
   };
 
   it("the pinned rows are exactly the registry rows", () => {

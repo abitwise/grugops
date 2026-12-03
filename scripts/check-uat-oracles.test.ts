@@ -46,7 +46,7 @@ import {
 } from "./check-uat-oracles.js";
 // (Plan 34-06, D-11) The host registry the oracle derives its rows from. The cases below compare the
 // oracle's row set and its checked-row count against it, so neither side is restated here.
-import { HOST_TOOLS } from "../install/host-tools.js";
+import { HOST_TOOLS, subagentLiveNote } from "../install/host-tools.js";
 
 const ROOT = join(import.meta.dirname, "..");
 const GUARD_JS = join(ROOT, "scripts", "check-uat-oracles.js");
@@ -442,13 +442,15 @@ describe("native sub-agent rows (47-08)", () => {
     writeFileSync(file, after);
     return m;
   }
-  const STATUS = "(`UNKNOWN - verify`: no live run)";
+  // A row's live-run status in parentheses: `UNKNOWN - verify` with its reason, or the registry's sub-agent live
+  // note (subagentLiveNote, plan 47-18). The plants below replace whichever the row holds.
+  const STATUS_RE = /\((?:`UNKNOWN - verify`[^)]*|verified live on [^)]*)\)/;
 
   it("ASYM_ROWS carries each host's registry sub-agent tool", () => {
     expect(ASYM_ROWS.map((r) => r.tool)).toEqual(HOST_TOOLS.map((t) => t.subagents.tool));
   });
 
-  it("the live docs pass: every non-Claude row names its tool, the fallback and `UNKNOWN - verify`", () => {
+  it("the live docs pass: every non-Claude row names its tool, the fallback and its registry live status", () => {
     const r = runIn(mirror());
     expect(r.status, out(r)).toBe(0);
     expect(out(r)).toMatch(/PASS\s+WR-05 wording/);
@@ -458,8 +460,16 @@ describe("native sub-agent rows (47-08)", () => {
         const row = rows.find((l) => rowReFor(t.name).test(l) && /role switch/.test(l));
         expect(row, `${rel} has a ${t.name} dispatch row`).toBeDefined();
         expect(row!).toContain(`\`${t.subagents.tool}\``);
-        expect(row!).toContain("`UNKNOWN - verify`");
-        expect(row!).not.toMatch(/verified live on/);
+        // Two-sided against the registry (D-26, plan 47-18): a host a named human ran live carries its note and
+        // no other live claim; every other host carries `UNKNOWN - verify` and no "verified live on".
+        const note = subagentLiveNote(t);
+        if (note === null) {
+          expect(row!, `${rel}: ${t.name}`).toContain("`UNKNOWN - verify`");
+          expect(row!, `${rel}: ${t.name}`).not.toMatch(/verified live on/);
+        } else {
+          expect(row!, `${rel}: ${t.name}`).toContain(note);
+          expect(row!.split("verified live on").length - 1, `${rel}: ${t.name} has one sub-agent live claim`).toBe(1);
+        }
       }
     }
   });
@@ -488,7 +498,7 @@ describe("native sub-agent rows (47-08)", () => {
 
   it("a row carrying neither `UNKNOWN - verify` nor `verified live on <date>` fails naming the host", () => {
     const copilot = hostById("copilot");
-    const m = plant("docs/usage.md", copilot.name, (l) => l.replace(` ${STATUS}`, ""));
+    const m = plant("docs/usage.md", copilot.name, (l) => l.replace(new RegExp(" " + STATUS_RE.source), ""));
     const r = runIn(m);
     expect(r.status).not.toBe(0);
     expect(out(r)).toContain(`docs/usage.md: the ${copilot.name} row carries neither`);
@@ -496,7 +506,7 @@ describe("native sub-agent rows (47-08)", () => {
 
   it("a row whose live-run phrase has no date still fails", () => {
     const copilot = hostById("copilot");
-    const m = plant("docs/usage.md", copilot.name, (l) => l.replace(STATUS, "(verified live on a recent run)"));
+    const m = plant("docs/usage.md", copilot.name, (l) => l.replace(STATUS_RE, "(verified live on a recent run)"));
     const r = runIn(m);
     expect(r.status).not.toBe(0);
     expect(out(r)).toContain(`docs/usage.md: the ${copilot.name} row carries neither`);
@@ -504,7 +514,7 @@ describe("native sub-agent rows (47-08)", () => {
 
   it("a row with `verified live on 2026-12-10` passes", () => {
     const pi = hostById("pi");
-    const m = plant("docs/usage.md", pi.name, (l) => l.replace(STATUS, "(verified live on 2026-12-10 by a named human)"));
+    const m = plant("docs/usage.md", pi.name, (l) => l.replace(STATUS_RE, "(verified live on 2026-12-10 by a named human)"));
     const r = runIn(m);
     expect(r.status, out(r)).toBe(0);
   });

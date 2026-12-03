@@ -47,11 +47,11 @@ tool can *spawn* sub-agents or must *load* role files into context one at a time
 | Tool                  | Entry file it reads                              | Role dispatch                                            |
 | --------------------- | ------------------------------------------------ | -------------------------------------------------------- |
 | **Claude Code**       | `CLAUDE.md` (+ portable `AGENTS.md`)             | Coordinator spawns role agents — the `coordinator: true` adapter holds the grant |
-| **Codex CLI**         | `AGENTS.md` (+ `.agents/skills/grugops/SKILL.md` skill) | Native sub-agents through `spawn_agent` from the generated role set (`UNKNOWN - verify`: no live run); role switch where sub-agents are off |
-| **Antigravity CLI**   | `AGENTS.md` (+ the same `.agents/skills/grugops/SKILL.md` skill) | Native sub-agents through `invoke_subagent` from the generated role set (`UNKNOWN - verify`: no live run); role switch where sub-agents are off |
-| **OpenCode**          | `AGENTS.md` (+ `.opencode/commands/grugops.md` command) | Native sub-agents through `subagent` from the generated role set (`UNKNOWN - verify`: no live run); role switch where sub-agents are off |
-| **GitHub Copilot CLI**| `AGENTS.md` (+ `.github/copilot-instructions.md`)| Native sub-agents through `agent` from the generated role set (`UNKNOWN - verify`: no live run); role switch where sub-agents are off |
-| **Pi**                | `AGENTS.md` (+ `.pi/prompts/grugops.md` template) | Native sub-agents through `subagent` from the generated role set, which needs the `pi-subagents` package (`UNKNOWN - verify`: no live run); role switch where sub-agents are off |
+| **Codex CLI**         | `AGENTS.md` (+ `.agents/skills/grugops/SKILL.md` skill) | Native sub-agents through `spawn_agent` from the generated role set (verified live on 2026-12-03 on Codex CLI 0.173.0); role switch where sub-agents are off |
+| **Antigravity CLI**   | `AGENTS.md` (+ the same `.agents/skills/grugops/SKILL.md` skill) | Native sub-agents through `invoke_subagent` from the generated role set (`UNKNOWN - verify`: the live run on 2026-12-03 failed, GAP-47-16-AG); role switch where sub-agents are off |
+| **OpenCode**          | `AGENTS.md` (+ `.opencode/commands/grugops.md` command) | Native sub-agents through `subagent` from the generated role set (verified live on 2026-12-03 on OpenCode v2.4.4); role switch where sub-agents are off |
+| **GitHub Copilot CLI**| `AGENTS.md` (+ `.github/copilot-instructions.md`)| Native sub-agents through `agent` from the generated role set (verified live on 2026-12-03 on GitHub Copilot CLI v1.0.120); role switch where sub-agents are off |
+| **Pi**                | `AGENTS.md` (+ `.pi/prompts/grugops.md` template) | Native sub-agents through `subagent` from the generated role set, which needs the `pi-subagents` package (verified live on 2026-12-03 on Pi 1.8.0 with pi-subagents 0.90.0); role switch where sub-agents are off |
 
 <!-- claim: C-28-029 -->
 On Claude Code the coordinator (the `coordinator: true` orchestrator adapter) spawns a role

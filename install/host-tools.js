@@ -183,7 +183,7 @@ export const HOST_TOOLS = [
         dispatch: "spawn",
         // Claude Code spawns a sub-agent with the `Agent` tool and reads project sub-agents from `.claude/agents/`
         // (code.claude.com/docs/en/sub-agents, retrieved 2026-12-02).
-        subagents: { tool: "Agent", adapterDir: ".claude/agents/", requires: null },
+        subagents: { tool: "Agent", adapterDir: ".claude/agents/", requires: null, verifiedLive: null },
         // The standalone skill `.claude/skills/grugops/SKILL.md` gives the slash command `/grugops`
         // (code.claude.com/docs/en/skills).
         invoke: "type `/grugops <request>`",
@@ -203,7 +203,8 @@ export const HOST_TOOLS = [
         dispatch: "sequential",
         // Codex CLI spawns with `spawn_agent` (enabled by `features.multi_agent`, default true) and reads project agent
         // files from `.codex/agents/` (learn.chatgpt.com/docs/agent-configuration/subagents, retrieved 2026-12-02).
-        subagents: { tool: "spawn_agent", adapterDir: ".codex/agents/", requires: null },
+        // Live run 2026-12-03 on Codex CLI 0.173.0, passed (47-16-LIVE-RUNS.md).
+        subagents: { tool: "spawn_agent", adapterDir: ".codex/agents/", requires: null, verifiedLive: { date: "2026-12-03", hostVersion: "0.173.0" } },
         // Codex does not turn skills into slash commands: a skill is invoked by its name with `$`, or picked from the
         // `/skills` list (learn.chatgpt.com/docs/build-skills, retrieved 2026-10-11; D-21).
         invoke: "type `$grugops <request>`, or pick it from `/skills`",
@@ -230,7 +231,9 @@ export const HOST_TOOLS = [
         dispatch: "sequential",
         // Antigravity CLI spawns with `invoke_subagent` and reads workspace custom agents from `.agents/agents/`
         // (antigravity.google/docs/subagents, retrieved 2026-12-02).
-        subagents: { tool: "invoke_subagent", adapterDir: ".agents/agents/", requires: null },
+        // Live run 2026-12-03 on Antigravity CLI 1.5.23 failed: the launch agent had no spawn, write or shell tool
+        // (GAP-47-16-AG, 47-16-LIVE-RUNS.md), so the path stays unverified.
+        subagents: { tool: "invoke_subagent", adapterDir: ".agents/agents/", requires: null, verifiedLive: null },
         // A workspace skill is invoked as a slash command by its name (antigravity.google/docs/skills/, retrieved
         // 2026-10-11).
         invoke: "type `/grugops <request>`",
@@ -261,7 +264,8 @@ export const HOST_TOOLS = [
         dispatch: "sequential",
         // OpenCode spawns with the `subagent` tool and reads per-project agents from `.opencode/agents/`
         // (opencode.ai/docs/agents/, retrieved 2026-12-02).
-        subagents: { tool: "subagent", adapterDir: ".opencode/agents/", requires: null },
+        // Live run 2026-12-03 on OpenCode v2.4.4, passed (47-16-LIVE-RUNS.md).
+        subagents: { tool: "subagent", adapterDir: ".opencode/agents/", requires: null, verifiedLive: { date: "2026-12-03", hostVersion: "v2.4.4" } },
         // "The markdown file name becomes the command name" (opencode.ai/docs/commands/, retrieved 2026-10-11).
         invoke: "type `/grugops <request>`",
         // The primary agent at `.opencode/agents/<name>.md` (opencode.ai/docs/agents/, retrieved 2026-10-18), picked in
@@ -295,7 +299,8 @@ export const HOST_TOOLS = [
         dispatch: "sequential",
         // Copilot CLI's main agent invokes a custom agent through the `agent` tool alias, and reads project custom agents
         // from `.github/agents/` (docs.github.com/en/copilot/reference/custom-agents-configuration, retrieved 2026-12-03).
-        subagents: { tool: "agent", adapterDir: ".github/agents/", requires: null },
+        // Live run 2026-12-03 on GitHub Copilot CLI v1.0.120, passed (47-16-LIVE-RUNS.md).
+        subagents: { tool: "agent", adapterDir: ".github/agents/", requires: null, verifiedLive: { date: "2026-12-03", hostVersion: "v1.0.120" } },
         // Copilot CLI reads `.github/copilot-instructions.md` together with its other instruction files (docs.github.com,
         // "Adding repository custom instructions for GitHub Copilot"); no command is written. No live run was made (D-19),
         // so the text says `UNKNOWN - verify`.
@@ -324,7 +329,8 @@ export const HOST_TOOLS = [
         // Core Pi has no sub-agents. The `pi-subagents` package adds the `subagent` tool and reads project agents from
         // `.pi/agents/` (pi.dev/packages/pi-subagents and github.com/nicobailon/pi-subagents docs/agents.md, retrieved
         // 2026-12-03). grugops never installs the package; it is only named here.
-        subagents: { tool: "subagent", adapterDir: ".pi/agents/", requires: "pi-subagents" },
+        // Live run 2026-12-03 on Pi 1.8.0 with pi-subagents 0.90.0, passed (47-16-LIVE-RUNS.md).
+        subagents: { tool: "subagent", adapterDir: ".pi/agents/", requires: "pi-subagents", verifiedLive: { date: "2026-12-03", hostVersion: "1.8.0" } },
         // A project prompt template `.pi/prompts/<name>.md` is the slash command `/<name>`, loaded from the directory Pi
         // starts in (34-RESEARCH.md § B, github.com/earendil-works/pi prompt-templates.md, retrieved 2026-10-06).
         invoke: "start Pi at the repository root and type `/grugops <request>`",
@@ -740,6 +746,20 @@ export function launchLiveNote(host) {
     const run = form.verifiedLive;
     const version = run.hostVersion === null ? ", host version not recorded" : ` on ${host.name} ${run.hostVersion}`;
     return `verified live by a human on ${run.date}${version}`;
+}
+/**
+ * subagentLiveNote (phase 47, D-26, plan 47-18): the live run a named human made of the host's own sub-agent path
+ * (HostSubagents.verifiedLive), or null when nobody ran it live or the run failed. It reads "verified live on <date> on
+ * <host name> <host version>", the phrase the dispatch tables carry (scripts/check-uat-oracles.ts ASYM_LIVE_STATUS).
+ * It is distinct from launchLiveNote ("verified live by a human on ..."), which covers only the launch form, and it
+ * never says that the session followed the kit route.
+ */
+export function subagentLiveNote(host) {
+    const run = host.subagents.verifiedLive;
+    if (run === null)
+        return null;
+    const version = run.hostVersion === null ? ", host version not recorded" : ` on ${host.name} ${run.hostVersion}`;
+    return `verified live on ${run.date}${version}`;
 }
 export function launchSession(host) {
     const form = host.launchForm;

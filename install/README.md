@@ -1089,8 +1089,9 @@ and learn.chatgpt.com/docs/config-file/config-reference, retrieved 2026-12-02). 
 switched off, the session has no spawn tool, and the Orchestrator switches roles in one window per
 `agent-factory/roles/_role-switch-protocol.md`. grugops's design notes name that switch
 `agents.enabled`, while the config reference read on 2026-12-02 names `features.multi_agent`, so
-which key turns sub-agents off on your Codex version is `UNKNOWN - verify`. Whether a live Codex
-session spawns the role agents is `UNKNOWN - verify: no live run`.
+which key turns sub-agents off on your Codex version is `UNKNOWN - verify`. Spawning the role agents
+was verified live on 2026-12-03 on Codex CLI 0.173.0: the Orchestrator started a grugops role adapter
+with `spawn_agent`, and the role wrote a note.
 
 **Codex agent files cannot restrict tools.** A Codex agent file has no tool field, and it cannot
 override the session's sandbox or approval policy, so a role agent inherits both
@@ -1148,8 +1149,11 @@ documents. The Orchestrator spawns them with the `invoke_subagent` tool (antigra
 and antigravity.google/docs/cli/commands/agents, retrieved 2026-12-02). Where sub-agents are switched
 off, the Orchestrator switches roles in one window per `agent-factory/roles/_role-switch-protocol.md`.
 Antigravity documents no tool names for web search or web fetch, so a role file gets no web tool
-there, and the consultant's web reading on Antigravity CLI is `UNKNOWN - verify`. Whether a live
-session spawns the role agents is `UNKNOWN - verify: no live run`. Like the launch agent, the set is
+there, and the consultant's web reading on Antigravity CLI is `UNKNOWN - verify`. A live run on
+2026-12-03 on Antigravity CLI 1.5.23 failed: the session started from the launch agent had no
+sub-agent, file-write or shell tool (it listed `search_web` among the tools it had), so the
+Orchestrator could not enqueue, claim or start a role agent, and nothing was written (gap
+GAP-47-16-AG). Whether a live session spawns the role agents stays `UNKNOWN - verify`. Like the launch agent, the set is
 Antigravity CLI's alone: an install for Codex CLI does not write it.
 
 - **What is not known.** Whether Antigravity CLI reads the kit outside the workspace, and whether it
@@ -1193,8 +1197,9 @@ reports when it is idle (opencode.ai/docs/agents/ and opencode.ai/docs/permissio
 2026-12-02). The launch agent's `permissions` block denies the `subagent` action on every agent and
 then allows it on `grugops-*`. OpenCode applies the last matching rule, so the Orchestrator can spawn
 only grugops adapters. Where sub-agents are switched off, the Orchestrator switches roles in one
-window per `agent-factory/roles/_role-switch-protocol.md`. Whether a live session applies these rules
-and spawns the role agents is `UNKNOWN - verify: no live run`.
+window per `agent-factory/roles/_role-switch-protocol.md`. Spawning the role agents was verified live
+on 2026-12-03 on OpenCode v2.4.4: the Orchestrator started a grugops role adapter with `subagent`, the
+role wrote a note, and a request to start OpenCode's built-in general agent was denied.
 
 - **The OpenCode `external_directory` rule.** The kit is outside the repository, and OpenCode asks before a tool call
   touches a path outside its working directory. So install also adds one rule to the project
@@ -1234,8 +1239,9 @@ together with `AGENTS.md` and its other instruction files
 `description`, and its body is the same pointer, with no role text. Copilot CLI reads project custom
 agents from `.github/agents/`, one Markdown file with an `.agent.md` extension each, and the agent's
 ID is the file name without that extension. Start a session as it with
-`copilot --agent grugops-orchestrator`, or pick it with `/agent` in an interactive session; grugops
-has made no live run of either (`UNKNOWN - verify`). (Source:
+`copilot --agent grugops-orchestrator`, or pick it with `/agent` in an interactive session; the
+2026-12-03 live run below started its session one of these ways without recording which, so each stays
+`UNKNOWN - verify`. (Source:
 docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/create-custom-agents-for-cli,
 retrieved 2026-10-18.) The file sets no `tools`, and an agent with `tools` unset gets all tools; it
 sets no `target` either, so Copilot's cloud agent and VS Code see the same file (Source:
@@ -1249,17 +1255,19 @@ invoke another, and `user-invocable: false`, so you do not pick a role agent dir
 Orchestrator, whose launch agent sets no `tools`, delegates to them through the `agent` tool
 (docs.github.com/en/copilot/reference/custom-agents-configuration, retrieved 2026-12-03). Where
 sub-agents are switched off, the Orchestrator switches roles in one window per
-`agent-factory/roles/_role-switch-protocol.md`. Whether a live session delegates to the role agents
-is `UNKNOWN - verify: no live run`.
+`agent-factory/roles/_role-switch-protocol.md`. Delegating to the role agents was verified live on
+2026-12-03 on GitHub Copilot CLI v1.0.120: the Orchestrator started a grugops role adapter with
+`agent`, the role wrote a note, and the `/agent` picker offered `Default` and `grugops-orchestrator`
+but no role agent.
 
 - **A skill when the shared skill is installed.** Copilot CLI also reads project skills from
   `.agents/skills/`, and a skill is used by its name preceded by a forward slash
   (docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-skills, retrieved
   2026-10-11). So an install for `--codex` or `--antigravity`, which writes
   `.agents/skills/grugops/SKILL.md`, would give Copilot CLI `/grugops` as well.
-- **What is not known.** grugops has made no live run on Copilot CLI: whether it follows the pointer,
-  the skill or the launch agent to the Orchestrator is `UNKNOWN - verify`, and so is which `grugops`
-  skill it offers when Claude Code's `.claude/skills/grugops/` is also present.
+- **What is not known.** Whether Copilot CLI follows the pointer or the skill to the Orchestrator is
+  `UNKNOWN - verify` (the 2026-12-03 live run started from the launch agent), and so is which
+  `grugops` skill it offers when Claude Code's `.claude/skills/grugops/` is also present.
 - **Safety on GitHub Copilot CLI** is in §5, "Other tools": the git host is the hard floor.
 
 ### Using grugops on Pi
@@ -1326,8 +1334,9 @@ follows the route on a live run is `UNKNOWN - verify` until the re-run recorded 
   with a `tools` allowlist that never names `subagent`. The Orchestrator spawns them with the
   `subagent` tool, and pi-subagents runs them in the background by default. Where the package is
   missing or sub-agents are off, the Orchestrator switches roles in one window per
-  `agent-factory/roles/_role-switch-protocol.md`. Whether a live Pi session spawns the role agents is
-  `UNKNOWN - verify: no live run`.
+  `agent-factory/roles/_role-switch-protocol.md`. Spawning the role agents was verified live on
+  2026-12-03 on Pi 1.8.0 with pi-subagents 0.90.0: the Orchestrator started a grugops role adapter
+  with `subagent`, and the role wrote a note.
 - **Where install looks for the package.** Install reads two files, read-only, and runs no Pi
   command: `settings.json` in Pi's agent directory, which is `~/.pi/agent` unless
   `PI_CODING_AGENT_DIR` names another, and the repository's `.pi/settings.json`. The package counts as
@@ -2434,8 +2443,9 @@ full tier, and it is stated plainly rather than softened — you should know whi
 ### Degraded — no sub-agent spawn tool
 
 Codex CLI, Antigravity CLI, OpenCode, GitHub Copilot CLI and Pi each get a generated role sub-agent
-set and spawn through their own tool, which the "Using grugops on" sections name; every such path is
-`UNKNOWN - verify` until a named human runs it live. The session falls back to this tier when it has
+set and spawn through their own tool, which the "Using grugops on" sections name. A named human ran
+four of these paths live on 2026-12-03 (Codex CLI, OpenCode, GitHub Copilot CLI and Pi), and they
+passed; the Antigravity CLI run failed, so that path stays `UNKNOWN - verify` (GAP-47-16-AG). The session falls back to this tier when it has
 no sub-agent spawn tool, in three cases:
 
 - **Sub-agents switched off.** A host whose sub-agent feature is turned off offers no spawn tool. Pi

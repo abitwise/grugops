@@ -41,6 +41,11 @@
 //           agent-factory/README.md also carries one bold row per host, but its rows name no launch form or launch
 //           file, so it is not a per-host launch table. CLAUDE.md's per-tool table names each host's launch file
 //           since quick task 261019-mq1 (261018-hs8 review IN-09), so it is one.
+//   LIVE-4: (phase 47, D-26, plan 47-18) a host's own sub-agent path run live is a second, separate claim, held once
+//           in each registry row's subagents.verifiedLive and rendered by subagentLiveNote as "verified live on
+//           <date> on <host name> <host version>". Every "verified live on" in the scan set starts one of those
+//           notes exactly. LIVE-1 and LIVE-3 read a unit with those notes taken out, so a sub-agent note is never
+//           read as a launch-form claim, and a launch-form claim beside it is still held to its own note.
 // Each rule has a mutation proof built from registry values, run through the same scanner function.
 //
 // PATH LISTS, START FORMS AND THE LAUNCH CAUTION (quick task 261019-mq1, 261018-hs8 review WR-04, WR-02). Four more
@@ -70,7 +75,7 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
-import { HOST_TOOLS, LAUNCH_AGENT_NAME, ROUTE_POINTERS, agentFlag, hostPointers, launchCarriers, launchLiveNote, routeCarriers, type LaunchHost } from "./host-tools.js";
+import { HOST_TOOLS, LAUNCH_AGENT_NAME, ROUTE_POINTERS, agentFlag, hostPointers, launchCarriers, launchLiveNote, routeCarriers, subagentLiveNote, type LaunchHost } from "./host-tools.js";
 
 const REPO = join(import.meta.dirname, "..");
 const GUIDE_REL = "install/README.md";
@@ -414,6 +419,14 @@ const LAUNCH_HOST_RES = LAUNCH_HOSTS.map((host) => ({
 const VERIFIED_LIVE_RE = /verified live/i;
 const DATE_RE = /\b20\d\d-\d\d-\d\d\b/;
 const UNKNOWN_MARK = "UNKNOWN - verify";
+/** LIVE-4: the sub-agent live notes the registry holds (subagentLiveNote), one per host a named human ran live. */
+const SUBAGENT_NOTES: readonly string[] = HOST_TOOLS.map(subagentLiveNote).filter((n): n is string => n !== null);
+const SUBAGENT_CLAIM = "verified live on ";
+
+/** A unit's text with every registry sub-agent live note taken out, so LIVE-1 and LIVE-3 read only launch claims. */
+function withoutSubagentNotes(text: string): string {
+  return SUBAGENT_NOTES.reduce((t, note) => t.split(note).join(""), text);
+}
 
 /** The backticked tokens of a launch form's text that name LAUNCH_AGENT_NAME or the row's launch path. */
 function launchTokens(h: LaunchHost): string[] {
@@ -464,9 +477,10 @@ function scanLiveClaims(file: string, body: string): { findings: LiveFinding[]; 
   const findings: LiveFinding[] = [];
   let examined = 0;
   for (const u of liveUnits(body)) {
-    if (!VERIFIED_LIVE_RE.test(u.text)) continue;
+    const text = withoutSubagentNotes(u.text);
+    if (!VERIFIED_LIVE_RE.test(text)) continue;
     examined++;
-    const hosts = new Set(LAUNCH_HOST_RES.filter((x) => x.res.some((re) => re.test(u.text))).map((x) => x.host));
+    const hosts = new Set(LAUNCH_HOST_RES.filter((x) => x.res.some((re) => re.test(text))).map((x) => x.host));
     if (u.context !== null) hosts.add(u.context);
     const named = [...hosts];
     const at = { file, line: u.line, sentence: u.text };
@@ -475,9 +489,28 @@ function scanLiveClaims(file: string, body: string): { findings: LiveFinding[]; 
     } else if (named.length === 1) {
       const note = launchLiveNote(named[0]);
       if (note === null) findings.push({ ...at, why: `"verified live" for ${named[0].name}, whose launch form nobody ran live` });
-      else if (!u.text.includes(note)) findings.push({ ...at, why: `"verified live" for ${named[0].name} without its note "${note}"` });
-    } else if (DATE_RE.test(u.text)) {
+      else if (!text.includes(note)) findings.push({ ...at, why: `"verified live" for ${named[0].name} without its note "${note}"` });
+    } else if (DATE_RE.test(text)) {
       findings.push({ ...at, why: `a dated "verified live" unit that names no host` });
+    }
+  }
+  return { findings, examined };
+}
+
+/**
+ * LIVE-4: every "verified live on" in a unit starts a registry sub-agent note exactly (subagentLiveNote), and the note
+ * is not followed by a further word or version character, so no doc states a sub-agent live run, its date or its host
+ * version by hand.
+ */
+function scanSubagentClaims(file: string, body: string): { findings: LiveFinding[]; examined: number } {
+  const findings: LiveFinding[] = [];
+  let examined = 0;
+  for (const u of liveUnits(body)) {
+    for (let i = u.text.indexOf(SUBAGENT_CLAIM); i !== -1; i = u.text.indexOf(SUBAGENT_CLAIM, i + 1)) {
+      examined++;
+      const rest = u.text.slice(i);
+      const ok = SUBAGENT_NOTES.some((note) => rest.startsWith(note) && !/^(?:\w|\.\d)/.test(rest.slice(note.length)));
+      if (!ok) findings.push({ file, line: u.line, sentence: u.text, why: `"${SUBAGENT_CLAIM.trim()}" that is not a registry sub-agent note (${SUBAGENT_NOTES.join("; ")})` });
     }
   }
   return { findings, examined };
@@ -565,7 +598,7 @@ function scanHostTable(file: string, body: string): { findings: LiveFinding[]; e
     const { line, text } = rows[0];
     const note = launchLiveNote(h);
     if (note !== null && !text.includes(note)) findings.push({ file, line, sentence: text, why: `${h.name}'s row lacks its note "${note}"` });
-    if (note === null && VERIFIED_LIVE_RE.test(text)) findings.push({ file, line, sentence: text, why: `${h.name}'s row says "verified live", and nobody ran its launch form live` });
+    if (note === null && VERIFIED_LIVE_RE.test(withoutSubagentNotes(text))) findings.push({ file, line, sentence: text, why: `${h.name}'s row says "verified live", and nobody ran its launch form live` });
     if (h.launchForm !== null && h.launchForm.verifiedLive === null && !text.includes("`" + UNKNOWN_MARK + "`")) {
       findings.push({ file, line, sentence: text, why: `${h.name}'s row gives a launch form nobody ran live without \`${UNKNOWN_MARK}\`` });
     }
@@ -626,6 +659,36 @@ describe("verified-live claims and launch forms are bound to the registry (quick
     );
     expect(findings.map(showLive)).toEqual([]);
     expect(examined, "LIVE-3 examined no row").toBeGreaterThanOrEqual(1);
+  });
+
+  it("LIVE-4: every \"verified live on\" in the tracked markdown scan set is a registry sub-agent note, and the scan examined one per note at least", () => {
+    let examined = 0;
+    const findings = trackedMarkdown(REPO).flatMap((f) => {
+      const r = scanSubagentClaims(f, readRel(f));
+      examined += r.examined;
+      return r.findings;
+    });
+    expect(findings.map(showLive)).toEqual([]);
+    expect(SUBAGENT_NOTES.length, "premise: some host's sub-agent path was run live").toBeGreaterThanOrEqual(1);
+    expect(examined, "LIVE-4 examined fewer units than there are notes").toBeGreaterThanOrEqual(SUBAGENT_NOTES.length);
+  });
+
+  it("LIVE-4 by mutation: a changed date, a changed version or a host with no live run is a finding; the exact note is not, and LIVE-1 does not read it as a launch claim", () => {
+    const v = HOST_TOOLS.find((h) => h.subagents.verifiedLive !== null)!;
+    const u = HOST_TOOLS.find((h) => h.dispatch !== "spawn" && h.subagents.verifiedLive === null);
+    expect(u, "premise: a non-Claude host whose sub-agent path nobody ran live").toBeDefined();
+    const note = subagentLiveNote(v)!;
+    const run = v.subagents.verifiedLive!;
+    const exact = `# T\n\n${v.name} role agents were ${note}.\n`;
+    expect(scanSubagentClaims("t.md", exact).findings).toEqual([]);
+    expect(scanSubagentClaims("t.md", exact).examined).toBe(1);
+    expect(scanLiveClaims("t.md", exact).findings, "LIVE-1 reads the unit without the sub-agent note").toEqual([]);
+    const bad = [
+      `# T\n\n${v.name} role agents were ${note.replace(run.date, "2000-01-01")}.\n`,
+      `# T\n\n${v.name} role agents were ${note}9.\n`,
+      `# T\n\n${u!.name} role agents were verified live on ${run.date} on ${u!.name} 9.9.9.\n`,
+    ];
+    for (const b of bad) expect(scanSubagentClaims("t.md", b).findings.map((f) => f.line), b).toEqual([3]);
   });
 
   it("LIVE-1 by mutation: two verified hosts in one unit, an unverified host, and a dated unit with no host are findings; an undated one is not", () => {
