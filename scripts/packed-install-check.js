@@ -57,6 +57,11 @@ import { NPX_VERSION_SHAPE } from "../install/npx-marker.js";
 const USAGE = "usage: node scripts/packed-install-check.js --tarball <file-or-directory> [--checkout <dir>]";
 const AGENT_FLAGS = ["--claude", "--codex", "--antigravity", "--opencode", "--copilot", "--pi"];
 const USER_CLAUDE_MD = "mine\n";
+// Plan 47-11 (D-25): install refuses a run that names Pi unless the `pi-subagents` package is declared in Pi's settings.
+// This is the declaration a user's own `pi install npm:pi-subagents` leaves in `~/.pi/agent/settings.json`, written into
+// the scratch home before the first step (the same text as install/installer-paths.test-support.ts
+// PI_SUBAGENTS_DECLARATION; this script imports no test support). grugops never installs the package.
+const PI_SUBAGENTS_DECLARATION = '{"packages":["npm:pi-subagents"]}\n';
 const STEP_TIMEOUT_MS = 150_000;
 const CMD_UNSAFE = /[\s&|<>^"%!]/;
 const DRY_RUN_LINE = "mode:   DRY_RUN (no filesystem changes)";
@@ -201,6 +206,8 @@ function main() {
         const cacheB = join(scratch, "npm-cache-b");
         for (const d of [repo, twin, home, cacheA, cacheB])
             mkdirSync(d); // the kit home is created by the install
+        mkdirSync(join(home, ".pi", "agent"), { recursive: true });
+        writeFileSync(join(home, ".pi", "agent", "settings.json"), PI_SUBAGENTS_DECLARATION);
         for (const d of [repo, twin]) {
             const gitInit = spawnSync("git", ["init", "-q"], { cwd: d, encoding: "utf8" });
             if (gitInit.error || gitInit.status !== 0)
@@ -213,7 +220,8 @@ function main() {
         /** The child environment every step shares: the caller's, without the variables that would change what is proven. */
         const baseEnv = () => {
             const env = { ...process.env };
-            for (const k of ["INSTALL_MODE", "GRUGOPS_SRC", "GRUGOPS_NPX_VERSION", "TARGET", "DRY_RUN"])
+            // PI_CODING_AGENT_DIR too (plan 47-11): Pi's agent directory is then the scratch home's `.pi/agent`, never the caller's.
+            for (const k of ["INSTALL_MODE", "GRUGOPS_SRC", "GRUGOPS_NPX_VERSION", "TARGET", "DRY_RUN", "PI_CODING_AGENT_DIR"])
                 delete env[k];
             env.HOME = home;
             env.USERPROFILE = home;

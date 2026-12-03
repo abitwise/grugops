@@ -37,7 +37,7 @@ import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { makeRepoMarker, ALL_AGENT_FLAGS, INSTALL_JS, MARKER_REL, REPO_ROOT, type Run, lineNamesPath, makeFixture, nativeRealPath, pathText, runInstall, runUninstall, snapshotTree } from "./installer-paths.test-support.js";
+import { makeRepoMarker, ALL_AGENT_FLAGS, INSTALL_JS, MARKER_REL, REPO_ROOT, type Run, lineNamesPath, makeFixture, nativeRealPath, pathText, piSubagentsEnv, runInstall, runUninstall, snapshotTree } from "./installer-paths.test-support.js";
 import { dirList, fileRecords } from "./ledger.test-support.js";
 import { realTargetPath } from "./user-file.js";
 import { INSTALL_RECORD_FIELDS } from "./install-marker.js";
@@ -241,7 +241,7 @@ describe("install's marker is bound to its directory, and only install's own mar
     const before = snapshotTree(t);
     const r = spawnSync(process.execPath, [INSTALL_JS, "--yes", ...ALL_AGENT_FLAGS], {
       encoding: "utf8",
-      env: { ...process.env, INSTALL_MODE: "banana", GRUGOPS_HOME: KIT_HOME, HOME, TARGET: t, GRUGOPS_SRC: REPO_ROOT },
+      env: { ...process.env, ...piSubagentsEnv(), INSTALL_MODE: "banana", GRUGOPS_HOME: KIT_HOME, HOME, TARGET: t, GRUGOPS_SRC: REPO_ROOT },
     });
     expect(r.status, r.stdout + r.stderr).toBe(2);
     expect(r.stderr).toMatch(/INSTALL_MODE/);

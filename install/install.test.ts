@@ -145,7 +145,7 @@ import { realTargetPath } from "./user-file.js";
 // Plan 34.1-06 (D-23): the adapter kinds every install before this phase wrote, the one statement of the legacy rule.
 import { LEGACY_ADAPTER_KINDS, readInstallMarker } from "./install-marker.js";
 // Comparing a path the product PRINTED in that one spelling (plan 34-12, D-19, WIN-1).
-import { ALL_AGENT_FLAGS, MARKER_REL, commandContextFor, lineNamesPath, makePreV3ChessFixture, makeRepoMarker, makePreV3StateFixture, pathText, printedCommand, printedInvocation, runPrintedCommand, spawnBin, statedModeWords, statedSpelling, statedWords, withAgentFlags } from "./installer-paths.test-support.js";
+import { ALL_AGENT_FLAGS, MARKER_REL, commandContextFor, lineNamesPath, makePreV3ChessFixture, makeRepoMarker, makePreV3StateFixture, pathText, piSubagentsEnv, printedCommand, printedInvocation, runPrintedCommand, spawnBin, statedModeWords, statedSpelling, statedWords, withAgentFlags } from "./installer-paths.test-support.js";
 /** Whether any line of `text` names `absPath` (lineNamesPath, one line at a time). */
 const namesPath = (text: string, absPath: string): boolean => text.split("\n").some((l) => lineNamesPath(l, absPath));
 
@@ -427,7 +427,7 @@ function snapshot(dir: string): string {
 function runInstall(target: string, home: string, ...args: string[]): { status: number | null; stdout: string; stderr: string } {
   const r = spawnSync("node", [INSTALL_JS, "--yes", ...withAgentFlags(args)], {
     encoding: "utf8",
-    env: { ...process.env, INSTALL_MODE: "copy", GRUGOPS_SRC: REPO_ROOT, GRUGOPS_HOME: home, TARGET: target },
+    env: { ...process.env, ...piSubagentsEnv(), INSTALL_MODE: "copy", GRUGOPS_SRC: REPO_ROOT, GRUGOPS_HOME: home, TARGET: target },
   });
   return { status: r.status, stdout: r.stdout ?? "", stderr: r.stderr ?? "" };
 }
@@ -711,7 +711,7 @@ function runInstallFrom(src: string, target: string, home: string, ...args: stri
     // keep a truthful exit code readable. This changes what the HARNESS can capture, never what the
     // installer does.
     maxBuffer: 64 * 1024 * 1024,
-    env: { ...process.env, INSTALL_MODE: "copy", GRUGOPS_SRC: src, GRUGOPS_HOME: home, TARGET: target },
+    env: { ...process.env, ...piSubagentsEnv(), INSTALL_MODE: "copy", GRUGOPS_SRC: src, GRUGOPS_HOME: home, TARGET: target },
   });
   return { status: r.status, stdout: r.stdout ?? "", stderr: r.stderr ?? "" };
 }
@@ -770,7 +770,7 @@ describe("install.js / uninstall.js — single-installer contract (folds install
 
     const r = spawnSync("node", [INSTALL_JS, "--yes", ...ALL_AGENT_FLAGS], {
       encoding: "utf8",
-      env: { ...process.env, DRY_RUN: "1", INSTALL_MODE: "copy", GRUGOPS_SRC: REPO_ROOT, GRUGOPS_HOME: home, TARGET: target },
+      env: { ...process.env, ...piSubagentsEnv(), DRY_RUN: "1", INSTALL_MODE: "copy", GRUGOPS_SRC: REPO_ROOT, GRUGOPS_HOME: home, TARGET: target },
     });
     expect(r.status).toBe(0);
 
@@ -905,7 +905,7 @@ describe("install.js / uninstall.js — single-installer contract (folds install
     const preview = (): string[] => {
       const r = spawnSync("node", [INSTALL_JS, "--yes", ...withAgentFlags([])], {
         encoding: "utf8",
-        env: { ...process.env, DRY_RUN: "1", INSTALL_MODE: "copy", GRUGOPS_SRC: REPO_ROOT, GRUGOPS_HOME: home, TARGET: target },
+        env: { ...process.env, ...piSubagentsEnv(), DRY_RUN: "1", INSTALL_MODE: "copy", GRUGOPS_SRC: REPO_ROOT, GRUGOPS_HOME: home, TARGET: target },
       });
       expect(r.status).toBe(0);
       return (r.stdout ?? "").split("\n").filter((line) => line.includes(`${dirname(BOARD_REL)}/`));
@@ -924,7 +924,7 @@ describe("install.js / uninstall.js — single-installer contract (folds install
     const r = spawnSync("node", [INSTALL_JS, "--yes", ...withAgentFlags(args)], {
       encoding: "utf8",
       env: {
-        ...process.env,
+        ...process.env, ...piSubagentsEnv(),
         INSTALL_MODE: "copy",
         GRUGOPS_SRC: REPO_ROOT,
         GRUGOPS_HOME: kitHome,
@@ -1195,7 +1195,7 @@ describe("install.js / uninstall.js — single-installer contract (folds install
     // Intentionally NO INSTALL_MODE override — prove the new default is copy.
     const r = spawnSync("node", [INSTALL_JS, "--yes", ...ALL_AGENT_FLAGS], {
       encoding: "utf8",
-      env: { ...process.env, GRUGOPS_SRC: REPO_ROOT, GRUGOPS_HOME: home, TARGET: target },
+      env: { ...process.env, ...piSubagentsEnv(), GRUGOPS_SRC: REPO_ROOT, GRUGOPS_HOME: home, TARGET: target },
     });
     expect(r.status).toBe(0);
     const hasSymlink = (dir: string): boolean => {
@@ -1225,7 +1225,7 @@ describe("install.js / uninstall.js — single-installer contract (folds install
     const r = spawnSync("node", [INSTALL_JS, "--target", target, "--yes", ...ALL_AGENT_FLAGS], {
       cwd: elsewhere,
       encoding: "utf8",
-      env: { ...process.env, INSTALL_MODE: "copy", GRUGOPS_SRC: REPO_ROOT, GRUGOPS_HOME: home },
+      env: { ...process.env, ...piSubagentsEnv(), INSTALL_MODE: "copy", GRUGOPS_SRC: REPO_ROOT, GRUGOPS_HOME: home },
     });
     expect(r.status).toBe(0);
     expect(existsSync(join(target, ".claude", "agents", "grugops-orchestrator.md"))).toBe(true);
@@ -1258,7 +1258,7 @@ describe("install.js / uninstall.js — single-installer contract (folds install
     // (a) refuse by default — installing INTO the clone must exit nonzero and name --allow-self.
     const refused = spawnSync("node", [INSTALL_JS, "--yes", ...ALL_AGENT_FLAGS], {
       encoding: "utf8",
-      env: { ...process.env, GRUGOPS_SRC: fake, GRUGOPS_HOME: home, TARGET: fake },
+      env: { ...process.env, ...piSubagentsEnv(), GRUGOPS_SRC: fake, GRUGOPS_HOME: home, TARGET: fake },
     });
     expect(refused.status).not.toBe(0);
     expect(refused.stderr).toContain("--allow-self");
@@ -1275,7 +1275,7 @@ describe("install.js / uninstall.js — single-installer contract (folds install
     // (b) --allow-self overrides — the same invocation PROCEEDS PAST THE GUARD.
     const allowed = spawnSync("node", [INSTALL_JS, "--yes", "--allow-self", ...ALL_AGENT_FLAGS], {
       encoding: "utf8",
-      env: { ...process.env, GRUGOPS_SRC: fake, GRUGOPS_HOME: mkTmp(), TARGET: fake },
+      env: { ...process.env, ...piSubagentsEnv(), GRUGOPS_SRC: fake, GRUGOPS_HOME: mkTmp(), TARGET: fake },
     });
     // WHAT THIS ARM PINS IS THE GUARD, NOT COMPLETENESS (27-21, WR-01). The throwaway fixture is a
     // source-SHAPED stub: it carries the two source markers and nothing else, so it has no
@@ -1428,7 +1428,7 @@ describe("install.js / uninstall.js — single-installer contract (folds install
 
     const inst = spawnSync("node", [INSTALL_JS, "--yes", ...ALL_AGENT_FLAGS], {
       encoding: "utf8",
-      env: { ...process.env, INSTALL_MODE: "copy", GRUGOPS_SRC: src, GRUGOPS_HOME: mkTmp(), TARGET: marked },
+      env: { ...process.env, ...piSubagentsEnv(), INSTALL_MODE: "copy", GRUGOPS_SRC: src, GRUGOPS_HOME: mkTmp(), TARGET: marked },
     });
     expect(`install.js: ${inst.status}`).toBe("install.js: 1");
     expect(inst.stderr).toContain("--allow-self");
@@ -1448,7 +1448,7 @@ describe("install.js / uninstall.js — single-installer contract (folds install
 
       const i = spawnSync("node", [INSTALL_JS, "--yes", ...ALL_AGENT_FLAGS], {
         encoding: "utf8",
-        env: { ...process.env, INSTALL_MODE: "copy", GRUGOPS_SRC: src, GRUGOPS_HOME: mkTmp(), TARGET: halfOnly },
+        env: { ...process.env, ...piSubagentsEnv(), INSTALL_MODE: "copy", GRUGOPS_SRC: src, GRUGOPS_HOME: mkTmp(), TARGET: halfOnly },
       });
       expect(`install.js/${only}: ${i.status === 1}`).toBe(`install.js/${only}: false`);
       expect(i.stderr ?? "").not.toContain("--allow-self");
@@ -2911,7 +2911,7 @@ describe("install.js / uninstall.js — single-installer contract (folds install
 
     const r = spawnSync("node", [INSTALL_JS, "--yes", ...ALL_AGENT_FLAGS], {
       encoding: "utf8",
-      env: { ...process.env, DRY_RUN: "1", INSTALL_MODE: "copy", GRUGOPS_SRC: REPO_ROOT, GRUGOPS_HOME: home, TARGET: target },
+      env: { ...process.env, ...piSubagentsEnv(), DRY_RUN: "1", INSTALL_MODE: "copy", GRUGOPS_SRC: REPO_ROOT, GRUGOPS_HOME: home, TARGET: target },
     });
     expect(r.status).toBe(0);
 
@@ -2959,7 +2959,7 @@ describe("install.js / uninstall.js — single-installer contract (folds install
     // only in the state of the target they are taken over.
     const r = spawnSync("node", [INSTALL_JS, "--yes", ...ALL_AGENT_FLAGS], {
       encoding: "utf8",
-      env: { ...process.env, DRY_RUN: "1", INSTALL_MODE: "copy", GRUGOPS_SRC: REPO_ROOT, GRUGOPS_HOME: home, TARGET: target },
+      env: { ...process.env, ...piSubagentsEnv(), DRY_RUN: "1", INSTALL_MODE: "copy", GRUGOPS_SRC: REPO_ROOT, GRUGOPS_HOME: home, TARGET: target },
     });
     expect(r.status).toBe(0);
 
@@ -3574,7 +3574,7 @@ describe("install.js / uninstall.js — single-installer contract (folds install
       const r = spawnSync("node", [INSTALL_JS, "--yes", ...ALL_AGENT_FLAGS], {
         encoding: "utf8",
         maxBuffer: 64 * 1024 * 1024,
-        env: { ...process.env, INSTALL_MODE: "copy", GRUGOPS_SRC: src, GRUGOPS_HOME: home, TARGET: target, ...extra },
+        env: { ...process.env, ...piSubagentsEnv(), INSTALL_MODE: "copy", GRUGOPS_SRC: src, GRUGOPS_HOME: home, TARGET: target, ...extra },
       });
       return { status: r.status, stdout: r.stdout ?? "", stderr: r.stderr ?? "" };
     };
@@ -4470,6 +4470,7 @@ describe("install.js / uninstall.js — single-installer contract (folds install
     const home = mkTmp();
     const dryEnv = {
       ...process.env,
+      ...piSubagentsEnv(),
       DRY_RUN: "1",
       INSTALL_MODE: "copy",
       GRUGOPS_SRC: REPO_ROOT,
@@ -4495,7 +4496,7 @@ describe("install.js / uninstall.js — single-installer contract (folds install
   it("agent flag combined with --check, --update or --prune-old-kit exits 2, names both flags, writes nothing (D-25)", () => {
     const target = makeFixture();
     const home = mkTmp();
-    const env = { ...process.env, INSTALL_MODE: "copy", GRUGOPS_SRC: REPO_ROOT, GRUGOPS_HOME: home };
+    const env = { ...process.env, ...piSubagentsEnv(), INSTALL_MODE: "copy", GRUGOPS_SRC: REPO_ROOT, GRUGOPS_HOME: home };
     const seeded = spawnSync("node", [INSTALL_JS, "--yes", "--target", target, ...ALL_AGENT_FLAGS], {
       encoding: "utf8",
       env,
@@ -4526,7 +4527,7 @@ describe("install.js / uninstall.js — single-installer contract (folds install
     expect(ALL_AGENT_FLAGS).toHaveLength(HOST_TOOL_COUNT);
     const r = spawnSync("node", [INSTALL_JS, "--yes", "--target", target, ...ALL_AGENT_FLAGS], {
       encoding: "utf8",
-      env: { ...process.env, INSTALL_MODE: "copy", GRUGOPS_SRC: REPO_ROOT, GRUGOPS_HOME: mkTmp() },
+      env: { ...process.env, ...piSubagentsEnv(), INSTALL_MODE: "copy", GRUGOPS_SRC: REPO_ROOT, GRUGOPS_HOME: mkTmp() },
     });
     expect(r.status, r.stderr).toBe(0);
     expect(r.stdout).toContain("== install complete ==");
@@ -4746,7 +4747,7 @@ describe("install.js / uninstall.js — single-installer contract (folds install
     const home = mkTmp();
     const r = spawnSync("node", [INSTALL_JS, "--yes", "--migrate", "--backup-edited-kit", ...ALL_AGENT_FLAGS], {
       encoding: "utf8",
-      env: { ...process.env, INSTALL_MODE: "copy", GRUGOPS_SRC: src, GRUGOPS_HOME: home, TARGET: target },
+      env: { ...process.env, ...piSubagentsEnv(), INSTALL_MODE: "copy", GRUGOPS_SRC: src, GRUGOPS_HOME: home, TARGET: target },
     });
     expect(r.status).toBe(0);
     const after = readFileSync(join(target, ".claude", "skills", "grugops", "SKILL.md"), "utf8");
@@ -4825,7 +4826,7 @@ describe("install.js / uninstall.js — single-installer contract (folds install
 
     const r = spawnSync("node", [INSTALL_JS, "--yes", "--migrate", "--backup-edited-kit", ...ALL_AGENT_FLAGS], {
       encoding: "utf8",
-      env: { ...process.env, DRY_RUN: "1", INSTALL_MODE: "copy", GRUGOPS_SRC: REPO_ROOT, GRUGOPS_HOME: home, TARGET: target },
+      env: { ...process.env, ...piSubagentsEnv(), DRY_RUN: "1", INSTALL_MODE: "copy", GRUGOPS_SRC: REPO_ROOT, GRUGOPS_HOME: home, TARGET: target },
     });
     expect(r.status).toBe(0);
     expect(r.stdout).toMatch(/would-backup/); // the backup is narrated, not executed
@@ -4868,7 +4869,7 @@ describe("install.js / uninstall.js — single-installer contract (folds install
     );
     const r = spawnSync("node", [wrapper, "--yes", ...withAgentFlags(["--migrate", "--backup-edited-kit"])], {
       encoding: "utf8",
-      env: { ...process.env, INSTALL_MODE: "copy", GRUGOPS_SRC: REPO_ROOT, GRUGOPS_HOME: home, TARGET: target },
+      env: { ...process.env, ...piSubagentsEnv(), INSTALL_MODE: "copy", GRUGOPS_SRC: REPO_ROOT, GRUGOPS_HOME: home, TARGET: target },
     });
     // PREMISE: the wrapper reached the installer at all — a failure here names the wrapper's layer
     // (its stderr) instead of reading as "the installer did not abort".
@@ -4928,7 +4929,7 @@ describe("install.js / uninstall.js — single-installer contract (folds install
 
     const r = spawnSync("node", [INSTALL_JS, "--yes", "--migrate", "--backup-edited-kit", ...ALL_AGENT_FLAGS], {
       encoding: "utf8",
-      env: { ...process.env, DRY_RUN: "1", INSTALL_MODE: "copy", GRUGOPS_SRC: REPO_ROOT, GRUGOPS_HOME: home, TARGET: target },
+      env: { ...process.env, ...piSubagentsEnv(), DRY_RUN: "1", INSTALL_MODE: "copy", GRUGOPS_SRC: REPO_ROOT, GRUGOPS_HOME: home, TARGET: target },
     });
     expect(r.status).toBe(0);
     expect(snapshot(target)).toBe(tPre); // target byte-for-byte unchanged
@@ -4946,7 +4947,7 @@ describe("install.js / uninstall.js — single-installer contract (folds install
     const uhPre = snapshot(uHome);
     const ru = spawnSync("node", [INSTALL_JS, "--yes", "--update"], {
       encoding: "utf8",
-      env: { ...process.env, DRY_RUN: "1", INSTALL_MODE: "copy", GRUGOPS_SRC: REPO_ROOT, GRUGOPS_HOME: uHome, TARGET: uTarget },
+      env: { ...process.env, ...piSubagentsEnv(), DRY_RUN: "1", INSTALL_MODE: "copy", GRUGOPS_SRC: REPO_ROOT, GRUGOPS_HOME: uHome, TARGET: uTarget },
     });
     expect(ru.status).toBe(0);
     expect(ru.stdout).toMatch(/would-/); // the update plan is narrated
@@ -4968,7 +4969,7 @@ describe("install.js / uninstall.js — single-installer contract (folds install
     const phPre = snapshot(pHome);
     const rp = spawnSync("node", [INSTALL_JS, "--yes", "--prune-old-kit"], {
       encoding: "utf8",
-      env: { ...process.env, DRY_RUN: "1", INSTALL_MODE: "copy", GRUGOPS_SRC: REPO_ROOT, GRUGOPS_HOME: pHome, TARGET: pTarget },
+      env: { ...process.env, ...piSubagentsEnv(), DRY_RUN: "1", INSTALL_MODE: "copy", GRUGOPS_SRC: REPO_ROOT, GRUGOPS_HOME: pHome, TARGET: pTarget },
     });
     expect(rp.status).toBe(0);
     expect(rp.stdout).toMatch(/not recorded by install/); // each unrecorded backup-shaped name is named
@@ -6822,7 +6823,7 @@ describe("install.js / uninstall.js — single-installer contract (folds install
   const licenseInstall = (target: string, home: string, scratchHome: string, dryRun = false) =>
     spawnSync("node", [INSTALL_JS, "--yes", ...withAgentFlags([])], {
       encoding: "utf8",
-      env: { ...process.env, INSTALL_MODE: "copy", GRUGOPS_SRC: REPO_ROOT, GRUGOPS_HOME: home, HOME: scratchHome, TARGET: target, DRY_RUN: dryRun ? "1" : "" },
+      env: { ...process.env, ...piSubagentsEnv(), INSTALL_MODE: "copy", GRUGOPS_SRC: REPO_ROOT, GRUGOPS_HOME: home, HOME: scratchHome, TARGET: target, DRY_RUN: dryRun ? "1" : "" },
     });
   const licenseUninstall = (target: string, home: string, scratchHome: string) =>
     spawnSync("node", [UNINSTALL_JS], {
@@ -7036,7 +7037,7 @@ describe("install.js / uninstall.js — single-installer contract (folds install
       const r = spawnSync("node", [INSTALL_JS, "--yes", ...withAgentFlags(args)], {
         encoding: "utf8",
         timeout: 180_000,
-        env: { ...process.env, INSTALL_MODE: "copy", GRUGOPS_SRC: REPO_ROOT, GRUGOPS_HOME: w.home, HOME: w.scratchHome, TARGET: w.target, DRY_RUN: dryRun ? "1" : "" },
+        env: { ...process.env, ...piSubagentsEnv(), INSTALL_MODE: "copy", GRUGOPS_SRC: REPO_ROOT, GRUGOPS_HOME: w.home, HOME: w.scratchHome, TARGET: w.target, DRY_RUN: dryRun ? "1" : "" },
       });
       expect(r.error).toBeUndefined();
       return { status: r.status, stdout: r.stdout ?? "", out: `${r.stdout ?? ""}\n${r.stderr ?? ""}` };
@@ -7618,7 +7619,7 @@ describe("ask rules: install side (D-18)", () => {
     const home = mkTmp();
     const r = spawnSync("node", [INSTALL_JS, "--yes", ...ALL_AGENT_FLAGS], {
       encoding: "utf8",
-      env: { ...process.env, DRY_RUN: "1", INSTALL_MODE: "copy", GRUGOPS_SRC: REPO_ROOT, GRUGOPS_HOME: home, TARGET: target },
+      env: { ...process.env, ...piSubagentsEnv(), DRY_RUN: "1", INSTALL_MODE: "copy", GRUGOPS_SRC: REPO_ROOT, GRUGOPS_HOME: home, TARGET: target },
     });
     expect(r.status).toBe(0);
     expect(existsSync(settingsFile(target))).toBe(false);
@@ -8912,7 +8913,7 @@ function runInstallBounded(target: string, home: string, timeoutMs: number, ...a
   return spawnSync("node", [INSTALL_JS, "--yes", ...withAgentFlags(args)], {
     encoding: "utf8",
     timeout: timeoutMs,
-    env: { ...process.env, INSTALL_MODE: "copy", GRUGOPS_SRC: REPO_ROOT, GRUGOPS_HOME: home, TARGET: target },
+    env: { ...process.env, ...piSubagentsEnv(), INSTALL_MODE: "copy", GRUGOPS_SRC: REPO_ROOT, GRUGOPS_HOME: home, TARGET: target },
   });
 }
 
@@ -9988,7 +9989,7 @@ describe("kit write all-or-nothing (plan 33.1-31, D-32)", () => {
       encoding: "utf8",
       timeout: 120_000,
       maxBuffer: 64 * 1024 * 1024,
-      env: { ...process.env, INSTALL_MODE: "copy", GRUGOPS_SRC: src, GRUGOPS_HOME: home, TARGET: target, ...extra },
+      env: { ...process.env, ...piSubagentsEnv(), INSTALL_MODE: "copy", GRUGOPS_SRC: src, GRUGOPS_HOME: home, TARGET: target, ...extra },
     });
     expect(r.error, `install did not finish: ${r.error?.message}`).toBeUndefined();
     return { status: r.status, stdout: r.stdout ?? "", stderr: r.stderr ?? "" };
@@ -10667,7 +10668,7 @@ describe("kit re-install (D-32, plan 33.1-32)", () => {
       encoding: "utf8",
       timeout: 120_000,
       maxBuffer: 64 * 1024 * 1024,
-      env: { ...process.env, INSTALL_MODE: "copy", GRUGOPS_SRC: src, GRUGOPS_HOME: home, TARGET: target, ...extra },
+      env: { ...process.env, ...piSubagentsEnv(), INSTALL_MODE: "copy", GRUGOPS_SRC: src, GRUGOPS_HOME: home, TARGET: target, ...extra },
     });
     expect(r.error, `install did not finish: ${r.error?.message}`).toBeUndefined();
     return { status: r.status, stdout: r.stdout ?? "", stderr: r.stderr ?? "" };
@@ -10890,7 +10891,7 @@ describe("kit re-install (D-32, plan 33.1-32)", () => {
     const r = spawnSync("sh", ["-c", `${feeder} | ${scriptCmd} > ${shq(log)} 2>&1`], {
       encoding: "utf8",
       timeout: 120_000,
-      env: { ...process.env, INSTALL_MODE: "copy", GRUGOPS_SRC: src, GRUGOPS_HOME: home, TARGET: target },
+      env: { ...process.env, ...piSubagentsEnv(), INSTALL_MODE: "copy", GRUGOPS_SRC: src, GRUGOPS_HOME: home, TARGET: target },
     });
     expect(r.error, `the pty run did not finish: ${r.error?.message}`).toBeUndefined();
     const out = existsSync(log) ? readFileSync(log, "utf8").replace(/\r/g, "") : "";
@@ -11136,7 +11137,7 @@ describe("kit re-install (D-32, plan 33.1-32)", () => {
       const r = spawnSync("node", [wrapper, "--yes", ...withAgentFlags(["--backup-edited-kit"])], {
         encoding: "utf8",
         timeout: 60_000,
-        env: { ...process.env, INSTALL_MODE: "copy", GRUGOPS_SRC: src, GRUGOPS_HOME: home, TARGET: target },
+        env: { ...process.env, ...piSubagentsEnv(), INSTALL_MODE: "copy", GRUGOPS_SRC: src, GRUGOPS_HOME: home, TARGET: target },
       });
       expect(r.error, `the run did not finish: ${r.error?.message}`).toBeUndefined();
       expect(r.stdout !== "", `the wrapper printed nothing; stderr: ${r.stderr}`).toBe(true);
@@ -11256,7 +11257,7 @@ describe("kit re-install (D-32, plan 33.1-32)", () => {
       encoding: "utf8",
       timeout: 120_000,
       maxBuffer: 64 * 1024 * 1024,
-      env: { ...process.env, INSTALL_MODE: "copy", GRUGOPS_SRC: src, GRUGOPS_HOME: home, TARGET: target, ...extra },
+      env: { ...process.env, ...piSubagentsEnv(), INSTALL_MODE: "copy", GRUGOPS_SRC: src, GRUGOPS_HOME: home, TARGET: target, ...extra },
     });
     expect(r.error, `the run did not finish: ${r.error?.message}`).toBeUndefined();
     expect(r.stdout !== "", `the wrapper printed nothing; stderr: ${r.stderr}`).toBe(true);
@@ -11819,7 +11820,7 @@ describe("Pi prompt template (plan 34-04)", () => {
     const home = mkTmp();
     const r = spawnSync("node", [INSTALL_JS, "--yes", ...ALL_AGENT_FLAGS], {
       encoding: "utf8",
-      env: { ...process.env, DRY_RUN: "1", INSTALL_MODE: "copy", GRUGOPS_SRC: REPO_ROOT, GRUGOPS_HOME: home, TARGET: target },
+      env: { ...process.env, ...piSubagentsEnv(), DRY_RUN: "1", INSTALL_MODE: "copy", GRUGOPS_SRC: REPO_ROOT, GRUGOPS_HOME: home, TARGET: target },
     });
     expect(r.status, r.stdout + r.stderr).toBe(0);
     expect(reportedPaths(r.stdout, "would-add"), r.stdout).toContain(PI_PROMPT_REL);
@@ -11914,7 +11915,7 @@ describe("launch agents: install sets no default agent on any host (quick task 2
     const home = mkTmp();
     const r = spawnSync("node", [INSTALL_JS, "--yes", ...ALL_AGENT_FLAGS], {
       encoding: "utf8",
-      env: { ...process.env, INSTALL_MODE: "copy", GRUGOPS_SRC: REPO_ROOT, HOME: home, GRUGOPS_HOME: join(home, ".grugops"), TARGET: target },
+      env: { ...process.env, ...piSubagentsEnv(), INSTALL_MODE: "copy", GRUGOPS_SRC: REPO_ROOT, HOME: home, GRUGOPS_HOME: join(home, ".grugops"), TARGET: target },
     });
     expect(r.status, r.stdout + r.stderr).toBe(0);
     for (const name of ["SYSTEM.md", "APPEND_SYSTEM.md", "settings.json"]) {
@@ -11995,7 +11996,7 @@ describe("upstream reader on a host (UP-02, D-20)", () => {
     const home = mkTmp();
     const r = spawnSync("node", [INSTALL_JS, "--yes", ...ALL_AGENT_FLAGS], {
       encoding: "utf8",
-      env: { ...process.env, INSTALL_MODE: "copy", GRUGOPS_SRC: REPO_ROOT, HOME: home, GRUGOPS_HOME: join(home, ".grugops"), TARGET: target },
+      env: { ...process.env, ...piSubagentsEnv(), INSTALL_MODE: "copy", GRUGOPS_SRC: REPO_ROOT, HOME: home, GRUGOPS_HOME: join(home, ".grugops"), TARGET: target },
     });
     expect(r.status, r.stdout + r.stderr).toBe(0);
 
@@ -12345,7 +12346,7 @@ describe("agent picker at a terminal (D-02)", () => {
   ): Promise<PtyRun> =>
     new Promise((resolveRun, rejectRun) => {
       if (PTY === undefined) throw new Error(NO_PTY);
-      const env: NodeJS.ProcessEnv = { ...process.env, INSTALL_MODE: "copy", GRUGOPS_SRC: REPO_ROOT, GRUGOPS_HOME: home };
+      const env: NodeJS.ProcessEnv = { ...process.env, ...piSubagentsEnv(), INSTALL_MODE: "copy", GRUGOPS_SRC: REPO_ROOT, GRUGOPS_HOME: home };
       delete env.DRY_RUN;
       delete env.TARGET;
       const child = spawn(
@@ -12598,7 +12599,7 @@ describe("MSG-1: install-side messages name a command or a README section (D-26)
     writeFileSync(settingsFile(target), "[]\n");
     const r = spawnSync("node", [INSTALL_JS, "--yes", agentFlag(hostOf("claude"))], {
       encoding: "utf8",
-      env: { ...process.env, ...(dryRun ? { DRY_RUN: "1" } : {}), INSTALL_MODE: "copy", GRUGOPS_SRC: REPO_ROOT, GRUGOPS_HOME: home, TARGET: target },
+      env: { ...process.env, ...piSubagentsEnv(), ...(dryRun ? { DRY_RUN: "1" } : {}), INSTALL_MODE: "copy", GRUGOPS_SRC: REPO_ROOT, GRUGOPS_HOME: home, TARGET: target },
     });
     return { target, home, r: { status: r.status, stdout: r.stdout ?? "", stderr: r.stderr ?? "" } };
   };
@@ -12742,7 +12743,7 @@ describe("install.js — an adapter this kit version no longer ships (plan 39-10
     const r = spawnSync("node", [bin, ...args], {
       encoding: "utf8",
       maxBuffer: 64 * 1024 * 1024,
-      env: { ...process.env, INSTALL_MODE: "copy", GRUGOPS_SRC: src, GRUGOPS_HOME: home, HOME: userHome, TARGET: target },
+      env: { ...process.env, ...piSubagentsEnv(), INSTALL_MODE: "copy", GRUGOPS_SRC: src, GRUGOPS_HOME: home, HOME: userHome, TARGET: target },
     });
     return { status: r.status, stdout: r.stdout ?? "", stderr: r.stderr ?? "" };
   }

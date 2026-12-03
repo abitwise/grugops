@@ -75,7 +75,7 @@ import { CONSULT_DYNAMIC_SLOT, CONSULT_LENS_SLOTS } from "./consult-model.js";
 import { HOST_TOOLS, agentFlag } from "../install/host-tools.js";
 // (Plan 47-07) The host sub-agent paths, asked of the one path function the generator uses.
 import { subagentFileRel } from "./host-subagents.js";
-import { makeRepoDir } from "../install/installer-paths.test-support.js";
+import { makeRepoDir, piSubagentsEnv } from "../install/installer-paths.test-support.js";
 
 const ROOT = join(import.meta.dirname, "..");
 const GEN_JS = join(ROOT, "scripts", "generate-role-adapters.js");
@@ -2099,7 +2099,8 @@ describe("33-28 K4/K5/K6 — the `admit` capability token flows from the role th
       encoding: "utf8",
       input: "",
       timeout: 120_000,
-      env: { ...process.env, GRUGOPS_HOME: home },
+      // Plan 47-11 (D-25): every agent is named, Pi included, so the seeded Pi agent directory declares pi-subagents.
+      env: { ...process.env, ...piSubagentsEnv(), GRUGOPS_HOME: home },
     });
     expect(r.status, `the scratch install did not complete:\n${out(r)}`).toBe(0);
     const derived = deriveGrant(target);

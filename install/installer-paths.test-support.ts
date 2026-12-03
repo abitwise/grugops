@@ -62,7 +62,7 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { chmodSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { canonicalPathSpelling, realTargetPath, type PathFlavor } from "./user-file.js";
 import { BOARD_REL, CONTEXT_REL, LEGACY_BOARD_REL, LEGACY_STATE_ROOT_REL, PROGRESS_REL } from "./state-layout.js";
 import { HOST_SKILL_DIRS, HOST_TOOLS, agentFlag, commandContextFromRecord, hostForFlag, type CommandContext, type HostTool } from "./host-tools.js";
@@ -411,6 +411,44 @@ export interface RunOptions {
    * `--check` from inside the target, as install/README.md documents, sets it to the target.
    */
   readonly cwd?: string;
+  /**
+   * Whether an install run (install.js without `--check`) gets the seeded Pi agent directory (plan 47-11, D-25): true
+   * when omitted, so every install that selects Pi finds the `pi-subagents` package declared, as a user who ran
+   * `pi install npm:pi-subagents` has it. A case about the package check itself passes false and sets its own HOME
+   * and, when it needs one, its own PI_CODING_AGENT_DIR through `env`.
+   */
+  readonly piSubagents?: boolean;
+}
+
+// ── the seeded Pi agent directory (phase 47, plan 47-11, D-25) ───────────────────────────────────────────────────
+// Install refuses a run that names Pi unless the `pi-subagents` package is declared in Pi's settings (Task 4 of plan
+// 47-11). Pi reads its personal settings from `settings.json` in its agent directory, `PI_CODING_AGENT_DIR` when set,
+// else `~/.pi/agent`. Every install run of the harness is seeded through that variable, never through HOME (a run with
+// no `home` inherits the real HOME, and several tests snapshot their scratch HOME), so no test reads or writes the
+// real `~/.pi`. A `--check` run never gets it: the doctor's declared-skills section reads the variable too.
+
+/** The text a user's `pi install npm:pi-subagents` leaves in Pi's settings, as far as install's check reads it. */
+export const PI_SUBAGENTS_DECLARATION = '{"packages":["npm:pi-subagents"]}\n';
+
+let SEEDED_PI_AGENT_DIR: string | null = null;
+/** One Pi agent directory per test process, holding `settings.json` that declares the package; removed at exit. */
+export function seededPiAgentDir(): string {
+  if (SEEDED_PI_AGENT_DIR !== null) return SEEDED_PI_AGENT_DIR;
+  const dir = mkdtempSync(join(tmpdir(), "grugops-pi-agent-"));
+  process.once("exit", () => rmSync(dir, { recursive: true, force: true }));
+  writeFileSync(join(dir, "settings.json"), PI_SUBAGENTS_DECLARATION);
+  SEEDED_PI_AGENT_DIR = dir;
+  return dir;
+}
+
+/** The environment entry that points an install run at the seeded Pi agent directory; spread it into a child env. */
+export function piSubagentsEnv(): { readonly PI_CODING_AGENT_DIR: string } {
+  return { PI_CODING_AGENT_DIR: seededPiAgentDir() };
+}
+
+/** Whether a child run of `bin` with `args` is an install run that needs the seeded Pi agent directory. */
+function seedsPi(bin: string, args: readonly string[]): boolean {
+  return basename(bin) === "install.js" && !args.includes("--check");
 }
 
 /**
@@ -435,6 +473,11 @@ export function spawnBin(bin: string, args: readonly string[], target: string, g
   for (const [k, v] of Object.entries(opts.env ?? {})) {
     if (v === undefined) delete env[k];
     else env[k] = v;
+  }
+  // Plan 47-11 (D-25): an install run gets the seeded Pi agent directory, after `opts.env` (hermeticEnv deletes the
+  // variable for the doctor), unless the case opts out or names a directory of its own.
+  if (seedsPi(bin, args) && opts.piSubagents !== false && typeof opts.env?.PI_CODING_AGENT_DIR !== "string") {
+    env.PI_CODING_AGENT_DIR = seededPiAgentDir();
   }
   const r = spawnSync(process.execPath, [bin, ...args], {
     encoding: "utf8",
@@ -885,6 +928,8 @@ export function runPrintedCommand(
     const srcBeforePrinted = env.GRUGOPS_SRC;
     const targetBeforeRun = env.TARGET;
     Object.assign(env, assigned);
+    // Plan 47-11 (D-25): a printed install command run here gets the seeded Pi agent directory, as spawnBin's do.
+    if (install && seedsPi(script, words.slice(at + 2))) env.PI_CODING_AGENT_DIR = seededPiAgentDir();
     if (made) cwd = mkdtempSync(join(tmpdir(), "gprinted-"));
     try {
       if (insideCheckout(cwd)) throw new Error(`runPrintedCommand: the working directory ${cwd} is inside the checkout ${REPO_ROOT}`);

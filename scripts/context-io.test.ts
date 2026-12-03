@@ -53,7 +53,7 @@ import { EMBED_SPECS, regionSpans, rewriteRunnable } from "./generate-runnable-e
 // Phase 34.1 D-01: the installer spawn below names every registry agent, spelled by the registry (agent-flag census).
 import { HOST_TOOLS, agentFlag } from "../install/host-tools.js";
 import { LEGACY_STATE_ROOT_REL, STATE_ROOT_REL } from "../install/state-layout.js";
-import { makeRepoMarker } from "../install/installer-paths.test-support.js";
+import { makeRepoMarker, piSubagentsEnv } from "../install/installer-paths.test-support.js";
 import {
   capabilitySkipEntry,
   isForcedAbsent,
@@ -17706,6 +17706,8 @@ describe("31-41 — the shared-install shape is MEASURED against the widened ref
         maxBuffer: 32 * 1024 * 1024,
         env: {
           ...process.env,
+          // Plan 47-11 (D-25): every agent is named, Pi included, so the seeded Pi agent directory declares pi-subagents.
+          ...piSubagentsEnv(),
           INSTALL_MODE: "copy",
           GRUGOPS_SRC: ROOT,
           GRUGOPS_HOME: kitHome,

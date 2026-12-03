@@ -58,7 +58,7 @@ import {
   STATE_ROOT_REL,
   TRACE_DIR_REL,
 } from "./state-layout.js";
-import { makeRepoMarker, INSTALL_JS, REPO_ROOT, lineNamesPath, makePreV3ChessFixture, withAgentFlags } from "./installer-paths.test-support.js";
+import { makeRepoMarker, INSTALL_JS, REPO_ROOT, lineNamesPath, makePreV3ChessFixture, piSubagentsEnv, withAgentFlags } from "./installer-paths.test-support.js";
 import {
   callingSites,
   deriveFsCallSites,
@@ -98,8 +98,10 @@ function world(): { target: string; kitHome: string; home: string; scratch: stri
 }
 
 /** The installer environment of a run in `w`: copy mode, this checkout as the kit source, scratch homes. */
+// Plan 47-11 (D-25): every run here names every agent, Pi included, so the env carries the seeded Pi agent directory
+// (piSubagentsEnv) that declares the `pi-subagents` package; the faulted, the direct and the preloaded spawns all read it.
 function installEnv(w: { target: string; kitHome: string; home: string }): Record<string, string> {
-  return { INSTALL_MODE: "copy", GRUGOPS_SRC: REPO_ROOT, GRUGOPS_HOME: w.kitHome, HOME: w.home, TARGET: w.target };
+  return { ...piSubagentsEnv(), INSTALL_MODE: "copy", GRUGOPS_SRC: REPO_ROOT, GRUGOPS_HOME: w.kitHome, HOME: w.home, TARGET: w.target };
 }
 
 /** The install.js arguments of every run here: unattended, every agent named, --migrate. */

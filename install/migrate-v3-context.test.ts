@@ -56,6 +56,7 @@ import {
   PRE_V3_CHESS_DIR,
   lineNamesPath,
   makePreV3ChessFixture,
+  piSubagentsEnv,
   runInstall,
   snapshotTree,
   withAgentFlags,
@@ -336,6 +337,8 @@ describe("install --migrate --archive-done-context: the context archive (plan 38
     const r = runFaulted(INSTALL_JS, ["--yes", ...withAgentFlags(["--migrate", "--archive-done-context"])], spec, {
       scratch,
       env: {
+        // Plan 47-11 (D-25): every agent is named, Pi included, so the seeded Pi agent directory declares pi-subagents.
+        ...piSubagentsEnv(),
         INSTALL_MODE: "copy",
         GRUGOPS_SRC: join(import.meta.dirname, ".."),
         GRUGOPS_HOME: w.kitHome,
