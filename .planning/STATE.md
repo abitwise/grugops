@@ -5,16 +5,16 @@ milestone_name: Upstream design, consultation and one-command install
 current_phase: 47
 current_phase_name: Universal consultant
 status: executing
-stopped_at: Completed 47-11-PLAN.md
-last_updated: "2026-12-03T13:46:43.951Z"
+stopped_at: Completed 47-12-PLAN.md
+last_updated: "2026-12-03T14:09:19.483Z"
 last_activity: 2026-12-03
 last_activity_desc: Phase 47 execution started
-state_head: 5f1a8397fbea8a0765a5120cc6823197b38ff789
+state_head: e99a1ea16127ebfa26778a93c5c6f177f59281a0
 progress:
   total_phases: 6
   completed_phases: 3
   total_plans: 74
-  completed_plans: 67
+  completed_plans: 68
   percent: 50
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-02 after Phase 46)
 ## Current Position
 
 Phase: 47 (Universal consultant) — EXECUTING
-Plan: 12 of 18
+Plan: 13 of 18
 Status: Ready to execute
 Last activity: 2026-12-03 — Phase 47 execution started
 
@@ -972,6 +972,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 47 P07 | 26 min | 3 tasks | 19 files |
 | Phase 47 P10 | 18 min | 3 tasks | 12 files |
 | Phase 47 P11 | 30min | 4 tasks | 18 files |
+| Phase 47 P12 | 20min | 3 tasks | 12 files |
 
 ## Accumulated Context
 
@@ -2758,6 +2759,8 @@ Recent decisions affecting current work:
 - [Phase 47]: 47-10: the OpenCode launch agent carries permissions deny subagent on "*" then allow on "grugops-*"; the hostAdapters banned-claims part waives the per-part floor (emptyAllowed) until 47-14 commits the host sets
 - [Phase 47]: 47-11: host sub-agent sets are written from the mirror render through their own write path (no refreshable/installWouldWrite call), ledger-recorded and retired only while they hold their recorded bytes
 - [Phase 47]: 47-11: Pi named without pi-subagents refuses before any write (exit 1); Pi detected or recorded without it skips only Pi's set and ends INCOMPLETE (exit 3); the check reads two settings files and runs no subprocess
+- [Phase 47]: 47-12: Workflow 17 rules turn on whether a sub-agent spawn tool exists; step 4 names only Claude Code's Agent and points to install/README.md for the other hosts' tools
+- [Phase 47]: 47-12: Codex's sub-agent off-switch key (agents.enabled vs features.multi_agent) is UNKNOWN - verify in install/README.md until the Codex live run
 
 ### Pending Todos
 
@@ -3170,8 +3173,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-03T13:46:43.060Z
-Stopped at: Completed 47-11-PLAN.md
+Last session: 2026-12-03T14:09:18.604Z
+Stopped at: Completed 47-12-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
