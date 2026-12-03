@@ -4716,6 +4716,63 @@ describe("consult config arm (47-01)", () => {
 });
 
 // ─────────────────────────────────────────────────────────────────────────────────────────────
+// (Plan 47-06, HOST-03, D-22) THE `models.hosts` MAP, FORM-CHECKED THROUGH THE ONE AUTHORITY.
+//
+// The validator imports parseModelsHosts from scripts/host-subagents.ts and restates no rule. An absent `models.hosts`
+// writes no model line off Claude Code and is never a finding; a present but malformed map is refused and the finding
+// names the offending token.
+// ─────────────────────────────────────────────────────────────────────────────────────────────
+
+/** A good kit whose in-kit config carries `models.hosts` set to `hosts`. */
+function kitWithModelsHosts(hosts: unknown): string {
+  return kitWithConfig((c) => {
+    const models = (c.models !== null && typeof c.models === "object" ? c.models : {}) as Record<string, unknown>;
+    models.hosts = hosts;
+    c.models = models;
+  });
+}
+
+describe("models.hosts arm (47-06)", () => {
+  it("a config with no models.hosts names nothing about models.hosts", () => {
+    const r = runFixture(kitWithConfig(() => {}));
+    expect(out(r)).toContain("ALL CHECKS PASSED");
+    expect(out(r)).not.toMatch(/models\.hosts/);
+  });
+
+  it("a valid map passes", () => {
+    const r = runFixture(
+      kitWithModelsHosts({
+        codex: { opus: "provider-model@2026", haiku: "small-model" },
+        opencode: { opus: "provider/model#high", sonnet: "provider/model" },
+        antigravity: { opus: "pro", haiku: "flash", sonnet: "inherit" },
+        copilot: {},
+        pi: { sonnet: "provider/model:tag" },
+      }),
+    );
+    expect(out(r)).toContain("ALL CHECKS PASSED");
+    expect(r.status).toBe(0);
+  });
+
+  for (const [why, hosts, token] of [
+    ["an unknown host gemini", { gemini: { opus: "x" } }, "models.hosts.gemini"],
+    ["the claude host", { claude: { opus: "x" } }, "models.hosts.claude"],
+    ["an unknown alias fable", { codex: { fable: "x" } }, "models.hosts.codex.fable"],
+    ["the inherit alias", { codex: { inherit: "x" } }, "models.hosts.codex.inherit"],
+    ["a value with a space", { opencode: { opus: "my model" } }, '"my model"'],
+    ["an Antigravity value gemini-2.5-pro", { antigravity: { opus: "gemini-2.5-pro" } }, '"gemini-2.5-pro"'],
+    ["a non-object host map", { pi: "model" }, "models.hosts.pi"],
+    ["a non-object hosts value", ["codex"], "models.hosts must be an object"],
+  ] as const) {
+    it(`refuses ${why}, naming ${token}`, () => {
+      const r = runFixture(kitWithModelsHosts(hosts));
+      expect(r.status).not.toBe(0);
+      const lines = out(r).split("\n").filter((l) => l.includes("factory.config.json:"));
+      expect(lines.join("\n")).toContain(token);
+    });
+  }
+});
+
+// ─────────────────────────────────────────────────────────────────────────────────────────────
 // (Plan 45-08, TRC-01, TRC-03, 45 D-01..D-04) THE `## Upstream` STATEMENT AND THE CITATION CHECK.
 //
 // Both checks run only when the state root's own `.grugops/factory.config.json` declares `upstream`; with no such key

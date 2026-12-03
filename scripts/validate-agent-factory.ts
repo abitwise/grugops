@@ -92,6 +92,9 @@ import {
 // (Plan 47-01, CON-02, CON-06, CON-07) THE CONSULT GRAMMAR IS IMPORTED, NEVER RESTATED. scripts/consult-model.ts is the
 // one authority on what a `consult` declaration is and on the consult lens vocabulary.
 import { parseConsultConfig } from "./consult-model.js";
+// (Plan 47-06, HOST-03, D-22) THE models.hosts GRAMMAR IS IMPORTED, NEVER RESTATED. scripts/host-subagents.ts is the one
+// authority on the host keys, the alias keys and the model-string alphabet.
+import { parseModelsHosts } from "./host-subagents.js";
 // (Plan 45-08, TRC-01) WHICH REF IS AN UPSTREAM CITATION is the trace grammar's prefix, imported, never retyped.
 import { UPSTREAM_REF_PREFIX } from "./trace-model.js";
 // (Plan 45-08, TRC-03, 45 D-02) THE ONE GIT READ. The manifest of a source at a commit is read only through
@@ -945,6 +948,21 @@ function checkConfigForm(rel: string, raw: string, requireBaseKeys: boolean, bas
   // effect is the safe default.
   if ("consult" in cfgObj) {
     const declared = parseConsultConfig(cfgObj);
+    if (declared.kind === "invalid") {
+      for (const finding of declared.findings) err(`${rel}: ${finding}`);
+    }
+  }
+
+  // ── The `models.hosts` map — form-checked through the IMPORTED grammar (Plan 47-06, HOST-03, D-22) ─────────────
+  // ACTIVE-WHEN-PRESENT and LENIENT-WHEN-ABSENT, like the `consult` arm above. A config with no `models` object, or a
+  // `models` object with no `hosts` key, writes no model line on any host other than Claude Code; that is never a
+  // finding. Only a PRESENT `models.hosts` is judged. No rule is written here: the closed host keys, the closed alias
+  // keys, the value alphabet and Antigravity's three values live in scripts/host-subagents.ts `parseModelsHosts`, and
+  // this arm reports its findings under this position's label. The rest of the `models` block is judged by
+  // scripts/model-tiers.ts `readModelsConfig`, not here.
+  const modelsBlock = cfgObj.models;
+  if (modelsBlock !== null && typeof modelsBlock === "object" && !Array.isArray(modelsBlock) && "hosts" in modelsBlock) {
+    const declared = parseModelsHosts((modelsBlock as Record<string, unknown>).hosts);
     if (declared.kind === "invalid") {
       for (const finding of declared.findings) err(`${rel}: ${finding}`);
     }

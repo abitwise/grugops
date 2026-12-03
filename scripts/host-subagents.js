@@ -427,3 +427,107 @@ export function renderSubagent(hostId, input, model) {
             throw new Error(`host-subagents: host shape not implemented for "${hostId}"`);
     }
 }
+// ── models.hosts (plan 47-06, HOST-03, D-22, D-33) ────────────────────────────────────────────────────────────────────
+//
+// The model dial (`models.preset`, `models.roles`) resolves each role adapter to an alias. On Claude Code that alias is
+// the model line. On every other host the alias means nothing, so grugops ships no other vendor's model name and, with
+// no map, writes no model line there: the role inherits the session's model. `models.hosts` is the user's own map from
+// alias to model string, per host. This is its one grammar; scripts/model-tiers.ts only admits the key and carries its
+// raw value (`ModelsConfig.hostsRaw`), because importing the registry there would grow the adapter generator's import
+// closure, which install.ts GENERATOR_TWINS mirrors by a hand-kept list. No effort or thinking field is written on any
+// of these hosts (D-33), so the map has no effort side.
+//
+// CLOSED, AND REFUSED BY NAME. Host keys are the registry ids other than `claude`; alias keys are MODEL_HOST_ALIASES;
+// a value is a string over MODEL_HOST_VALUE_RE; Antigravity takes only ANTIGRAVITY_MODEL_VALUES. Every other key or
+// value is a finding that names it and quotes the allowed set (T-47-14). The value alphabet holds no quote, backslash,
+// space or line break; the renderer's own escaping (tomlString, yamlString) is the second layer.
+/** The aliases a host map may key: the model aliases other than `inherit`, which never maps (an unmapped alias already writes no model line). */
+export const MODEL_HOST_ALIASES = ["opus", "sonnet", "haiku"];
+/**
+ * A host model string: letters, digits and `.`, `_`, `/`, `:`, `#`, `@`, `-`, from 1 to 100 characters. It covers
+ * `provider/model`, an OpenCode `#variant` and a `model@version` form, and holds no character a TOML or YAML value
+ * would need to escape to stay on its line.
+ */
+export const MODEL_HOST_VALUE_RE = /^[A-Za-z0-9._/:#@-]{1,100}$/;
+/** The model values an Antigravity CLI sub-agent accepts (antigravity.google/docs/subagents, retrieved 2026-12-02). */
+export const ANTIGRAVITY_MODEL_VALUES = ["inherit", "flash", "pro"];
+function isPlainObject(v) {
+    return v !== null && typeof v === "object" && !Array.isArray(v);
+}
+/** The host keys `models.hosts` may carry: the registry ids other than `claude`, in registry order. */
+export function modelHostIds() {
+    return HOST_TOOLS.filter((h) => h.id !== "claude").map((h) => h.id);
+}
+const quoteSet = (set) => set.map((s) => `"${s}"`).join(", ");
+/**
+ * Parse the raw value of `models.hosts` (ModelsConfig.hostsRaw in scripts/model-tiers.ts). `undefined` is the absent
+ * key and gives an empty map. Every key is checked before its value, and every finding is collected, so a user with
+ * two mistakes is told about both. Pure.
+ */
+export function parseModelsHosts(raw) {
+    if (raw === undefined)
+        return { kind: "ok", hosts: new Map() };
+    const hostIds = modelHostIds();
+    if (!isPlainObject(raw)) {
+        return {
+            kind: "invalid",
+            findings: [`models.hosts must be an object mapping host ids (${quoteSet(hostIds)}) to alias maps, not ${JSON.stringify(raw)}`],
+        };
+    }
+    const findings = [];
+    const hosts = new Map();
+    const aliases = MODEL_HOST_ALIASES;
+    for (const host of Object.keys(raw).sort()) {
+        if (!hostIds.includes(host)) {
+            const note = host === "claude" ? "; Claude Code's model dial is `models.preset` and `models.roles`, not `models.hosts`" : "";
+            findings.push(`unknown host key "models.hosts.${host}" (allowed hosts: ${quoteSet(hostIds)})${note}`);
+            continue;
+        }
+        const map = raw[host];
+        if (!isPlainObject(map)) {
+            findings.push(`"models.hosts.${host}" must be an object mapping aliases (${quoteSet(aliases)}) to model strings, not ${JSON.stringify(map)}`);
+            continue;
+        }
+        const out = new Map();
+        for (const alias of Object.keys(map).sort()) {
+            const where = `models.hosts.${host}.${alias}`;
+            if (!aliases.includes(alias)) {
+                const note = alias === "inherit" ? "; `inherit` never maps, because an unmapped alias already writes no model line" : "";
+                findings.push(`unknown alias key "${where}" (allowed aliases: ${quoteSet(aliases)})${note}`);
+                continue;
+            }
+            const value = map[alias];
+            if (typeof value !== "string" || !MODEL_HOST_VALUE_RE.test(value)) {
+                findings.push(`invalid "${where}" value ${JSON.stringify(value)} (allowed: a string of 1 to 100 letters, digits and . _ / : # @ -)`);
+                continue;
+            }
+            if (host === "antigravity" && !ANTIGRAVITY_MODEL_VALUES.includes(value)) {
+                findings.push(`invalid "${where}" value ${JSON.stringify(value)} (Antigravity CLI accepts only: ${quoteSet(ANTIGRAVITY_MODEL_VALUES)})`);
+                continue;
+            }
+            // The renderer refuses an at-sign followed by a character in every markdown sub-agent file (expansionProblem:
+            // OpenCode reads it as a file inclusion, 34.1-RESEARCH.md Pitfall 8). Refusing it here keeps a config that
+            // validates from failing later at render time; only the Codex TOML file can carry it.
+            if (!SUBAGENT_SHAPES[host].file.endsWith(".toml") && /@\S/.test(value)) {
+                findings.push(`invalid "${where}" value ${JSON.stringify(value)} (an at-sign followed by a character is refused in every markdown sub-agent file, because OpenCode reads it as a file inclusion; only "codex" can carry it)`);
+                continue;
+            }
+            out.set(alias, value);
+        }
+        hosts.set(host, out);
+    }
+    return findings.length > 0 ? { kind: "invalid", findings } : { kind: "ok", hosts };
+}
+/**
+ * The model string for an adapter whose alias is `alias` on `hostId`, or null when no model line is written: the alias
+ * is `inherit`, the host has no map, or the map does not carry the alias. With no `models.hosts` at all every non-Claude
+ * adapter gets null (D-22). Pure.
+ */
+export function resolveHostModel(hostId, alias, hosts) {
+    if (alias === "inherit")
+        return null;
+    const map = hosts.get(hostId);
+    if (map === undefined)
+        return null;
+    return map.get(alias) ?? null;
+}

@@ -12,8 +12,14 @@ import { join } from "node:path";
 import { HOST_TOOLS, KIT_ROUTE } from "../install/host-tools.js";
 import { CONSULT_DYNAMIC_SLOT } from "./consult-model.js";
 import {
+  ANTIGRAVITY_MODEL_VALUES,
   GENERATED_COMMENT,
+  MODEL_HOST_ALIASES,
+  MODEL_HOST_VALUE_RE,
   SUBAGENT_SHAPES,
+  modelHostIds,
+  parseModelsHosts,
+  resolveHostModel,
   renderSubagent,
   subagentBody,
   subagentFileRel,
@@ -409,5 +415,176 @@ describe("host shapes (47-05)", () => {
     expect(gen.includes(JSON.stringify(dyn)), "the dynamic lens line is word for word the generator's").toBe(true);
     expect(gen.includes("Answer as the ${a.lens} lens: read \\`## Lenses\\` in \\`agent-factory/workflows/19-consult.md\\`."), "the fixed lens line template").toBe(true);
     expect(subagentBody(LENS)).toBe(LENS_BODY);
+  });
+});
+
+describe("models.hosts (47-06)", () => {
+  /** The findings of a refused map; fails the case when the map is accepted. */
+  const refused = (raw: unknown): string[] => {
+    const r = parseModelsHosts(raw);
+    if (r.kind !== "invalid") throw new Error(`expected a refusal for ${JSON.stringify(raw)}`);
+    return r.findings;
+  };
+  const accepted = (raw: unknown): ReadonlyMap<string, ReadonlyMap<string, string>> => {
+    const r = parseModelsHosts(raw);
+    if (r.kind !== "ok") throw new Error(`expected acceptance, got: ${r.findings.join(" | ")}`);
+    return r.hosts;
+  };
+
+  it("the host keys are the registry ids other than claude, and the constants are the documented sets", () => {
+    expect(modelHostIds()).toEqual(HOST_TOOLS.filter((h) => h.id !== "claude").map((h) => h.id));
+    expect(modelHostIds()).not.toContain("claude");
+    expect([...MODEL_HOST_ALIASES]).toEqual(["opus", "sonnet", "haiku"]);
+    expect([...ANTIGRAVITY_MODEL_VALUES]).toEqual(["inherit", "flash", "pro"]);
+    expect(MODEL_HOST_VALUE_RE.source).toBe("^[A-Za-z0-9._/:#@-]{1,100}$");
+  });
+
+  it("an absent map is an empty map", () => {
+    expect(accepted(undefined).size).toBe(0);
+  });
+
+  it("an empty object and an empty host map are accepted", () => {
+    expect(accepted({}).size).toBe(0);
+    expect(accepted({ copilot: {} }).get("copilot")?.size).toBe(0);
+  });
+
+  it("accepts every host with the alias keys and the value alphabet", () => {
+    const hosts = accepted({
+      codex: { opus: "vendor-model@2026-01", sonnet: "a.b_c/d:e#f-g", haiku: "x" },
+      antigravity: { opus: "pro", sonnet: "inherit", haiku: "flash" },
+      opencode: { opus: "provider/model#high" },
+      copilot: { sonnet: "provider-model" },
+      pi: { haiku: "provider/model:tag", opus: "trailing@" },
+    });
+    expect(hosts.get("codex")?.get("opus")).toBe("vendor-model@2026-01");
+    expect(hosts.get("antigravity")?.get("haiku")).toBe("flash");
+    expect(hosts.get("opencode")?.get("opus")).toBe("provider/model#high");
+    expect(hosts.get("pi")?.get("opus")).toBe("trailing@");
+    expect([...hosts.keys()].sort()).toEqual(["antigravity", "codex", "copilot", "opencode", "pi"]);
+  });
+
+  it("accepts a value of exactly 100 characters and refuses 101", () => {
+    expect(accepted({ codex: { opus: "a".repeat(100) } }).get("codex")?.get("opus")).toHaveLength(100);
+    expect(refused({ codex: { opus: "a".repeat(101) } }).join("\n")).toContain("models.hosts.codex.opus");
+  });
+
+  for (const [why, raw] of [
+    ["null", null],
+    ["an array", [{ codex: {} }]],
+    ["a string", "codex"],
+    ["a number", 3],
+  ] as const) {
+    it(`refuses models.hosts as ${why}, quoting the host set`, () => {
+      const f = refused(raw).join("\n");
+      expect(f).toContain("models.hosts must be an object");
+      for (const id of modelHostIds()) expect(f).toContain(`"${id}"`);
+    });
+  }
+
+  it("refuses an unknown host key by name and quotes the allowed hosts", () => {
+    const f = refused({ gemini: { opus: "x" } }).join("\n");
+    expect(f).toContain('unknown host key "models.hosts.gemini"');
+    for (const id of modelHostIds()) expect(f).toContain(`"${id}"`);
+  });
+
+  it("refuses claude as a host key and says the Claude dial is models.roles", () => {
+    const f = refused({ claude: { opus: "x" } }).join("\n");
+    expect(f).toContain('unknown host key "models.hosts.claude"');
+    expect(f).toContain("`models.roles`");
+  });
+
+  for (const [why, map] of [
+    ["null", null],
+    ["an array", ["opus"]],
+    ["a string", "opus"],
+  ] as const) {
+    it(`refuses a host value that is ${why}, naming the host and quoting the aliases`, () => {
+      const f = refused({ opencode: map }).join("\n");
+      expect(f).toContain('"models.hosts.opencode" must be an object');
+      for (const a of MODEL_HOST_ALIASES) expect(f).toContain(`"${a}"`);
+    });
+  }
+
+  it("refuses an unknown alias key by name and quotes the allowed aliases", () => {
+    const f = refused({ codex: { fable: "x" } }).join("\n");
+    expect(f).toContain('unknown alias key "models.hosts.codex.fable"');
+    for (const a of MODEL_HOST_ALIASES) expect(f).toContain(`"${a}"`);
+  });
+
+  it("refuses inherit as an alias key, because inherit never maps", () => {
+    const f = refused({ pi: { inherit: "x" } }).join("\n");
+    expect(f).toContain('unknown alias key "models.hosts.pi.inherit"');
+    expect(f).toContain("`inherit` never maps");
+  });
+
+  for (const [why, value] of [
+    ["a space", "my model"],
+    ["a double quote", 'a"b'],
+    ["a single quote", "a'b"],
+    ["a backslash", "a\\b"],
+    ["a line break", "a\nb"],
+    ["a non-ASCII letter", "modèle"],
+    ["an empty string", ""],
+    ["a number", 4],
+    ["null", null],
+    ["an object", { id: "x" }],
+  ] as const) {
+    it(`refuses a value holding ${why}, naming the key and the value`, () => {
+      const f = refused({ codex: { opus: value } }).join("\n");
+      expect(f).toContain('invalid "models.hosts.codex.opus" value');
+      expect(f).toContain(JSON.stringify(value));
+      expect(f).toContain(". _ / : # @ -");
+    });
+  }
+
+  it("refuses an Antigravity value outside inherit, flash and pro, quoting the three", () => {
+    const f = refused({ antigravity: { opus: "gemini-2.5-pro" } }).join("\n");
+    expect(f).toContain('invalid "models.hosts.antigravity.opus" value "gemini-2.5-pro"');
+    for (const v of ANTIGRAVITY_MODEL_VALUES) expect(f).toContain(`"${v}"`);
+  });
+
+  it("refuses an at-sign followed by a character on every markdown host, which the renderer would refuse, and accepts it on codex", () => {
+    for (const host of ["opencode", "copilot", "pi"]) {
+      const f = refused({ [host]: { opus: "model@v1" } }).join("\n");
+      expect(f).toContain(`invalid "models.hosts.${host}.opus" value "model@v1"`);
+      // The same value is refused by the renderer on that host, so the two checks agree.
+      expect(() => renderSubagent(host, READ_ONLY, "model@v1")).toThrow(/at-sign/);
+    }
+    expect(accepted({ codex: { opus: "model@v1" } }).get("codex")?.get("opus")).toBe("model@v1");
+  });
+
+  it("reports every finding, not only the first", () => {
+    const f = refused({ gemini: {}, codex: { fable: "x", opus: "a b" } });
+    expect(f).toHaveLength(3);
+  });
+
+  it("every value the grammar accepts renders on its host", () => {
+    const hosts = accepted({
+      codex: { opus: "vendor-model@2026-01" },
+      antigravity: { opus: "pro" },
+      opencode: { opus: "provider/model#high" },
+      copilot: { opus: "provider-model" },
+      pi: { opus: "provider/model:tag" },
+    });
+    for (const host of modelHostIds()) {
+      const model = resolveHostModel(host, "opus", hosts);
+      expect(model, host).not.toBeNull();
+      expect(renderSubagent(host, READ_ONLY, model)).toContain(model!);
+    }
+  });
+
+  it("resolveHostModel: inherit, an absent host and an unmapped alias give null; a mapped alias gives its string", () => {
+    const hosts = accepted({ opencode: { opus: "provider/model" } });
+    expect(resolveHostModel("opencode", "inherit", hosts)).toBeNull();
+    expect(resolveHostModel("codex", "opus", hosts)).toBeNull();
+    expect(resolveHostModel("opencode", "haiku", hosts)).toBeNull();
+    expect(resolveHostModel("opencode", "opus", hosts)).toBe("provider/model");
+  });
+
+  it("with no models.hosts at all, every non-Claude host resolves every alias to no model line (D-22)", () => {
+    const none = accepted(undefined);
+    for (const host of modelHostIds()) {
+      for (const alias of ["inherit", ...MODEL_HOST_ALIASES]) expect(resolveHostModel(host, alias, none)).toBeNull();
+    }
   });
 });

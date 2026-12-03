@@ -1683,7 +1683,7 @@ describe("model-tiers: the `models` block's key set is CLOSED BY NAME (plan 29.1
     expect(r.value.overrides.size).toBe(0);
   });
 
-  it("MODELS_KEYS is the closed set itself — exactly the three keys `readModelsBlock` PERMITS", () => {
+  it("MODELS_KEYS is the closed set itself — exactly the four keys `readModelsBlock` PERMITS", () => {
     // THIS LITERAL IS A SECOND HAND-WRITTEN LIST, said plainly (finding R2-WR-06). The comment this
     // replaces called it "DERIVED-ADJACENT rather than a second hand-maintained list" and claimed a
     // third legal key "can only arrive by editing the tuple, which moves the mechanism and the
@@ -1702,8 +1702,10 @@ describe("model-tiers: the `models` block's key set is CLOSED BY NAME (plan 29.1
     // rather than one assertion pretending to be two.
     //
     // `effort` joined in plan 34-01 (D-02), with its reader (`readEffortBlock`) and its probe in the
-    // consumption case below added in the same change.
-    expect([...MODELS_KEYS].sort()).toEqual(["effort", "preset", "roles"]);
+    // consumption case below added in the same change. `hosts` joined in plan 47-06 (D-22): the reader
+    // carries its raw value as `hostsRaw`, and its grammar is `parseModelsHosts` in
+    // scripts/host-subagents.ts; its probe below moves the answer through `hostsRaw`.
+    expect([...MODELS_KEYS].sort()).toEqual(["effort", "hosts", "preset", "roles"]);
     expect(new Set(MODELS_KEYS).size, "a repeated member would be a set literal pretending to be a set").toBe(
       MODELS_KEYS.length,
     );
@@ -1729,6 +1731,8 @@ describe("model-tiers: the `models` block's key set is CLOSED BY NAME (plan 29.1
       preset: "tiered",
       roles: { [[...stems].sort()[0]]: "opus" },
       effort: { roles: { [[...stems].sort()[0]]: "max" } },
+      // Plan 47-06: carried raw, not judged here, so any value moves `hostsRaw`.
+      hosts: { opencode: { opus: "provider/model" } },
     };
 
     // THE PREMISE, BEFORE THE LOOP THAT SPENDS IT, AND IN BOTH DIRECTIONS. A key added to
@@ -1759,6 +1763,7 @@ describe("model-tiers: the `models` block's key set is CLOSED BY NAME (plan 29.1
         [...r.value.overrides].sort(),
         r.value.effort.preset,
         [...r.value.effort.overrides].sort(),
+        r.value.hostsRaw ?? null,
       ]);
     };
 

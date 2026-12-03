@@ -243,7 +243,15 @@ export function isPresetName(value) {
 // new member as it does for the first two. That probe is what catches the one shape this widening
 // made reachable: a block carrying `effort` and no `roles`, which an early return on the absent
 // `roles` key would have answered as zero-config with no message (34-RESEARCH.md, Pitfall 1).
-export const MODELS_KEYS = ["preset", "roles", "effort"];
+//
+// WHY IT GREW TO FOUR MEMBERS (plan 47-06, HOST-03, D-22). `hosts` maps the aliases this dial
+// resolves to model strings on each host other than Claude Code. This module only admits the key
+// and carries its raw value to the caller (`ModelsConfig.hostsRaw`); its grammar is
+// `parseModelsHosts` in scripts/host-subagents.ts, because the host ids come from
+// install/host-tools.js and this module is in the adapter generator's import closure, which
+// install.ts GENERATOR_TWINS mirrors by a hand-kept list. The consumption probe covers it: a
+// `hosts`-only block moves the reader's answer through `hostsRaw`.
+export const MODELS_KEYS = ["preset", "roles", "effort", "hosts"];
 // ── EFFORT_LEVELS — the closed reasoning-effort vocabulary (plan 34-01, D-03) ─────────────────
 //
 // `inherit` plus the five levels Claude Code's sub-agent frontmatter accepts for `effort` — `low`,
@@ -2292,7 +2300,13 @@ function readModelsBlock(models, path, stems) {
     const effort = readEffortBlock(models.effort, path, stems);
     if (!effort.ok)
         return effort;
-    return { ok: true, value: { preset, overrides, effort: effort.value, source: path } };
+    // ── `hosts`, carried raw (plan 47-06, D-22). ─────────────────────────────────────────────────
+    //
+    // Not judged here: `parseModelsHosts` in scripts/host-subagents.ts is its one grammar (see
+    // ModelsConfig.hostsRaw for why it does not live in this module). The key is set only when the
+    // block carries it, so a block without `hosts` returns the same value shape as before.
+    const hosts = models.hosts !== undefined ? { hostsRaw: models.hosts } : {};
+    return { ok: true, value: { preset, overrides, effort: effort.value, ...hosts, source: path } };
 }
 /**
  * Resolve the `models` block from the two standard config locations, or state why it cannot be.
