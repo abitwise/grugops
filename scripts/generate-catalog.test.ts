@@ -50,6 +50,9 @@ import { parseFrontmatter } from "./frontmatter.js";
 import { readRoleSkills } from "./role-skills-reader.js";
 import { zeroConfigAssignments } from "./model-tiers.js";
 import { HOST_TOOLS, LAUNCH_AGENT_NAME, LAUNCH_NOT_LIVE, launchInvoke, launchLiveNote } from "../install/host-tools.js";
+// The one path authority for a role's sub-agent file on a non-Claude host (plan 47-05); the role-page
+// cases below derive each expected cell from it rather than typing a path (plan 47-08).
+import { subagentFileRel } from "./host-subagents.js";
 
 const ROOT = join(import.meta.dirname, "..");
 const GEN_JS = join(ROOT, "scripts", "generate-catalog.js");
@@ -1319,7 +1322,15 @@ describe("generate-catalog.js (DOCS-01)", () => {
 // is derived here from the kit, the host registry and the role-skills reader; nothing is typed.
 describe("generate-catalog.js — the full role pages (plan 43-14, D-14)", () => {
   const SIX = ["One job", "Activates when", "Output", "Board moves", "Hard limits", "Stop when"] as const;
-  const SEQUENTIAL_CELL = "Loaded by the Orchestrator in turn; no per-role adapter.";
+  // Plan 47-08 (D-26, D-30): a non-Claude row lists the role's sub-agent files on that host, then this
+  // pointer to the live-run status; the page states no live claim of its own.
+  const SUBAGENT_LIVE_POINTER = "(live-run status: `install/README.md`)";
+  const subagentCell = (hostId: string, file: string): string =>
+    `${SPECS.filter((x) => x.roleFile === file).map((x) => `\`${subagentFileRel(hostId, x.name)}\``).join(", ")} ${SUBAGENT_LIVE_POINTER}`;
+  // The launch role's launch-file sentence on a non-Claude host (plan 47-08): its launch file, or the
+  // main session where the host has none.
+  const launchFileText = (h: (typeof HOST_TOOLS)[number]): string =>
+    ` Launch file: ${h.launchAgent === null ? "none; the main session is the Orchestrator." : `\`${h.launchAgent}\`.`}`;
   // The launch role's own row on a non-spawn host (plan 43.1-03, F-12): the session itself is the Orchestrator there.
   const LAUNCH_ROLE_CELL = "The session itself acts as the Orchestrator; no per-role adapter.";
   // The derived Workflows cell of a role no workflow names (plan 43.1-03, D-05): derived, not unknown.
@@ -1425,9 +1436,9 @@ describe("generate-catalog.js — the full role pages (plan 43-14, D-14)", () =>
           for (const s of SPECS.filter((x) => x.roleFile === file)) expect(row, file).toContain(`\`${s.name}\``);
         } else if (SPECS.some((x) => x.roleFile === file && x.name === LAUNCH_AGENT_NAME)) {
           expect(row.startsWith(`| ${h.name} | ${LAUNCH_ROLE_CELL}`), `${file}: ${h.name} row opens with the launch-role sentence`).toBe(true);
-          expect(row, file).not.toContain(SEQUENTIAL_CELL);
+          expect(row, file).not.toContain(SUBAGENT_LIVE_POINTER);
         } else {
-          expect(row, file).toBe(`| ${h.name} | ${SEQUENTIAL_CELL} |`);
+          expect(row, file).toBe(`| ${h.name} | ${subagentCell(h.id, file)} |`);
         }
       });
 
@@ -1531,25 +1542,25 @@ describe("generate-catalog.js — the full role pages (plan 43-14, D-14)", () =>
     const spawn = HOST_TOOLS.find((h) => h.dispatch === "spawn")!;
     const spawnRow = rows.find((l) => l.startsWith(`| ${spawn.name} | `)) ?? "";
     expect(spawnRow).not.toContain(LAUNCH_ROLE_CELL);
-    expect(spawnRow).not.toContain(SEQUENTIAL_CELL);
+    expect(spawnRow).not.toContain(SUBAGENT_LIVE_POINTER);
     const sequential = HOST_TOOLS.filter((h) => h.dispatch !== "spawn");
     expect(sequential.length, "PREMISE: there are non-spawn hosts").toBeGreaterThan(0);
     for (const h of sequential) {
       const row = rows.find((l) => l.startsWith(`| ${h.name} | `)) ?? "";
-      if (h.launchAgent === null) expect(row, h.name).toBe(`| ${h.name} | ${LAUNCH_ROLE_CELL} |`);
+      if (h.launchAgent === null) expect(row, h.name).toBe(`| ${h.name} | ${LAUNCH_ROLE_CELL}${launchFileText(h)} |`);
       else {
         const note = launchLiveNote(h);
         const tail = ` Launch: ${launchInvoke(h)}${note === null ? ` (${LAUNCH_NOT_LIVE})` : ""}`.replace(/\\/g, "\\\\").replace(/\|/g, "\\|");
-        expect(row, h.name).toBe(`| ${h.name} | ${LAUNCH_ROLE_CELL}${tail} |`);
+        expect(row, h.name).toBe(`| ${h.name} | ${LAUNCH_ROLE_CELL}${launchFileText(h)}${tail} |`);
       }
     }
     const pageText = page(m, launch.roleFile);
     expect(pageText.split(LAUNCH_ROLE_CELL).length - 1).toBe(sequential.length);
-    expect(pageText).not.toContain(SEQUENTIAL_CELL);
+    expect(pageText).not.toContain(SUBAGENT_LIVE_POINTER);
     for (const file of ROLE_FILES.filter((f) => f !== launch.roleFile)) {
       const other = page(m, file);
       expect(other, file).not.toContain(LAUNCH_ROLE_CELL);
-      expect(other.split(SEQUENTIAL_CELL).length - 1, file).toBe(sequential.length);
+      expect(other.split(SUBAGENT_LIVE_POINTER).length - 1, file).toBe(sequential.length);
     }
   });
 
@@ -1611,6 +1622,87 @@ describe("generate-catalog.js — the full role pages (plan 43-14, D-14)", () =>
       expect(/\bparallel\b/i.test(t), rel).toBe(false);
       expect(t, rel).not.toContain("scripts/model-tiers.ts");
     }
+  });
+
+  // ── Plan 47-08 (D-26, D-27, D-30): each role page names the role's sub-agent file on every host. ──
+  //
+  // The paths below are the documented per-host locations (plan 47-05), spelled out for one role so a
+  // change to the path authority that moved a file would red here as well as in its own tests. The skill
+  // pages keep `dispatch` as the switch for printing a Claude command, so a non-Claude row still prints
+  // the registry's `invoke` text. The committed pages are regenerated once, in plan 47-14 (D-27); these
+  // cases run the generator in a mirror.
+  describe("host sub-agent cells (47-08)", () => {
+    it("the designer page names its sub-agent file on each non-Claude host, then the live-run pointer", () => {
+      const m = mirror();
+      const r = run(m);
+      expect(r.status, r.text).toBe(0);
+      const designer = SPECS.find((s) => s.name === "grugops-designer");
+      expect(designer, "PREMISE: the designer role yields one adapter named grugops-designer").toBeDefined();
+      const rows = section(page(m, designer!.roleFile), "Adapters per host");
+      const expected: Record<string, string> = {
+        codex: ".codex/agents/grugops-designer.toml",
+        antigravity: ".agents/agents/grugops-designer/agent.md",
+        opencode: ".opencode/agents/grugops-designer.md",
+        copilot: ".github/agents/grugops-designer.agent.md",
+        pi: ".pi/agents/grugops-designer.md",
+      };
+      const nonClaude = HOST_TOOLS.filter((h) => h.dispatch !== "spawn");
+      expect(nonClaude.map((h) => h.id).sort(), "PREMISE: the non-Claude hosts are the five named here").toEqual(Object.keys(expected).sort());
+      for (const h of nonClaude) {
+        const row = rows.find((l) => l.startsWith(`| ${h.name} | `));
+        expect(row, h.name).toBe(`| ${h.name} | \`${expected[h.id]}\` ${SUBAGENT_LIVE_POINTER} |`);
+        expect(row, h.name).not.toMatch(/verified live/);
+      }
+      const spawn = HOST_TOOLS.find((h) => h.dispatch === "spawn")!;
+      expect(rows.find((l) => l.startsWith(`| ${spawn.name} | `))).toBe(`| ${spawn.name} | \`grugops-designer\` |`);
+    });
+
+    it("a leveled role lists each level adapter's file on a non-Claude host, in spec order", () => {
+      const m = mirror();
+      expect(run(m).status).toBe(0);
+      const leveled = SPECS.filter((s) => s.level !== null);
+      expect(leveled.length, "PREMISE: a role declares levels").toBeGreaterThan(1);
+      const file = leveled[0].roleFile;
+      const codex = HOST_TOOLS.find((h) => h.id === "codex")!;
+      const row = section(page(m, file), "Adapters per host").find((l) => l.startsWith(`| ${codex.name} | `)) ?? "";
+      const paths = leveled.filter((s) => s.roleFile === file).map((s) => `\`.codex/agents/${s.name}.toml\``);
+      expect(row).toBe(`| ${codex.name} | ${paths.join(", ")} ${SUBAGENT_LIVE_POINTER} |`);
+    });
+
+    it("the coordinator is never listed as a host sub-agent: its page names each host's launch file, or the main session", () => {
+      const m = mirror();
+      expect(run(m).status).toBe(0);
+      const launch = SPECS.find((s) => s.name === LAUNCH_AGENT_NAME)!;
+      const text = page(m, launch.roleFile);
+      for (const h of HOST_TOOLS.filter((x) => x.dispatch !== "spawn")) {
+        expect(() => subagentFileRel(h.id, LAUNCH_AGENT_NAME), `${h.id}: the coordinator has no sub-agent path`).toThrow();
+        const row = section(text, "Adapters per host").find((l) => l.startsWith(`| ${h.name} | `)) ?? "";
+        if (h.launchAgent === null) expect(row, h.name).toContain("Launch file: none; the main session is the Orchestrator.");
+        else expect(row, h.name).toContain(`Launch file: \`${h.launchAgent}\`.`);
+      }
+    });
+
+    it("the skill pages still print `h.invoke` for every non-Claude host, and a Claude command only on the spawn host", () => {
+      const m = mirror();
+      expect(run(m).status).toBe(0);
+      const dir = join(m, "docs", "reference", "skills");
+      const pages = readdirSync(dir).filter((f) => f.endsWith(".md"));
+      expect(pages.length, "PREMISE: the generator wrote skill pages").toBeGreaterThan(0);
+      for (const f of pages) {
+        const text = readFileSync(join(dir, f), "utf8");
+        const rows = section(text, "Invocation").filter((l) => l.startsWith("| ") && !l.startsWith("| ---"));
+        for (const h of HOST_TOOLS) {
+          const row = rows.find((l) => l.startsWith(`| ${h.name} | `));
+          expect(row, `${f}: ${h.name}`).toBeDefined();
+          if (h.dispatch === "spawn") expect(row!, f).toContain("(standalone skill)");
+          else {
+            expect(row!, `${f}: ${h.name}`).toContain(h.invoke.replace(/\\/g, "\\\\").replace(/\|/g, "\\|"));
+            expect(row!, `${f}: ${h.name}`).not.toContain("(standalone skill)");
+            expect(row!, `${f}: ${h.name}`).not.toContain(`\`${h.subagents.tool}\``);
+          }
+        }
+      }
+    });
   });
 });
 

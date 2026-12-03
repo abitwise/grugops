@@ -105,8 +105,12 @@
 // `| Field | Value |` table: Tier, Capabilities (the frontmatter value), Skills (role-skills-reader's
 // readRoleSkills), Workflows (each workflow whose `## Agents involved` has a bullet `- <display name> — `)
 // and Source. Then `## Adapters per host`, one plain-text row per HOST_TOOLS host: kit-model's adapter
-// names for the host that spawns roles, the in-turn sentence for the others, and on the launch agent's
-// page each launch form from the registry with its live-run note or the not-live mark. A role with level
+// names for the host that spawns roles (Claude Code), and for every other host the role's sub-agent file
+// on that host (scripts/host-subagents.ts subagentFileRel, one per adapter the role yields) followed by a
+// pointer to the live-run status in install/README.md, so a page states no live claim of its own (plan
+// 47-08, D-26, D-30). On the launch agent's page each non-Claude row names the host's launch file (or the
+// main session where the host has none) and each launch form from the registry with its live-run note or
+// the not-live mark; the coordinator is never a host sub-agent (D-21). A role with level
 // adapters gets a `## Levels` section between the two tables (D-13). Then the six
 // sections ROLE_PAGE_SECTIONS names, copied from the role file through sectionBody. A cell no source
 // answers reads UNKNOWN - verify. A role missing one of the six sections, or two roles with one display
@@ -153,6 +157,9 @@ import { zeroConfigAssignments } from "./model-tiers.js";
 // and how a user starts grugops on it. install/host-tools.ts is pure data and imports nothing, and this
 // scripts-to-registry edge is the direction that module allows.
 import { HOST_TOOLS, LAUNCH_AGENT_NAME, LAUNCH_NOT_LIVE, launchInvoke, launchLiveNote, } from "../install/host-tools.js";
+// The one path authority for a role's sub-agent file on a non-Claude host (plan 47-05), so a role page
+// names the same file the host sub-agent emitters write (plan 47-08, D-30).
+import { subagentFileRel } from "./host-subagents.js";
 // ── Fixed literal paths (read/write-only by construction — never argv/env/content-derived) ───
 const ROOT = join(import.meta.dirname, "..");
 const ROLES_DIR = join(ROOT, "agent-factory/roles");
@@ -263,6 +270,10 @@ const NO_WORKFLOW = "none — no workflow's `## Agents involved` names this role
 // The launch role's row on a host that loads roles in turn (plan 43.1-03, F-12): there the session itself is
 // the Orchestrator, so "loaded by the Orchestrator" would describe the role as loading itself.
 const LAUNCH_ROLE_SEQUENTIAL = "The session itself acts as the Orchestrator; no per-role adapter.";
+// What follows a role's sub-agent files on a non-Claude host (plan 47-08, D-26): the page points at the
+// install guide for whether a person ran that path live, so it never states a live claim of its own and
+// never goes stale when a run is recorded there.
+const SUBAGENT_LIVE_POINTER = "(live-run status: `install/README.md`)";
 // ── Read + parse roles: the set is kit-model listRoles() (D-17; it drops `_`-prefixed files, D-03) ──
 // listRoles() throws on an unreadable directory and on an empty set; either is a finding here.
 let roleFiles;
@@ -842,8 +853,17 @@ for (const r of roles) {
         if (h.dispatch === "spawn") {
             return `| ${cell(h.name)} | ${specs.length === 0 ? UNKNOWN : specs.map((s) => `\`${s.name}\``).join(", ")} |`;
         }
-        let text = isLaunchRole ? LAUNCH_ROLE_SEQUENTIAL : "Loaded by the Orchestrator in turn; no per-role adapter.";
-        if (isLaunchRole && h.launchAgent !== null) {
+        if (!isLaunchRole) {
+            // Plan 47-08 (D-30): the role's sub-agent file on this host, one per adapter the role yields (a
+            // leveled role its level adapters, a lensed role its base and lens adapters), named by the same
+            // path authority the emitters use. The live-run status is a pointer, never a claim (D-26).
+            const files = specs.map((s) => `\`${subagentFileRel(h.id, s.name)}\``);
+            return `| ${cell(h.name)} | ${files.length === 0 ? UNKNOWN : cell(`${files.join(", ")} ${SUBAGENT_LIVE_POINTER}`)} |`;
+        }
+        // The coordinator is never a host sub-agent (D-21): its page names the host's launch file, or the main
+        // session on a host with none (Codex CLI), then the launch form.
+        let text = `${LAUNCH_ROLE_SEQUENTIAL} Launch file: ${h.launchAgent === null ? "none; the main session is the Orchestrator." : `\`${h.launchAgent}\`.`}`;
+        if (h.launchAgent !== null) {
             // launchInvoke carries the live-run note when a human ran the form live; a form nobody ran live
             // gets the registry's not-live mark here, so no page states an unverified launch as fact.
             const note = launchLiveNote(h);
@@ -885,6 +905,8 @@ for (const k of skills) {
     const twin = twinOf.get(k.op);
     const links = skillLinks.get(k.op);
     // One row per registry host, in registry order; the first cell is the plain host name (never bold).
+    // `dispatch` stays the switch here (plan 47-08, D-30): it keeps the Claude command printing, so a
+    // non-Claude row never prints a Claude command, whatever that host's `subagents` field says.
     const invocation = HOST_TOOLS.map((h) => h.dispatch === "spawn"
         ? `| ${cell(h.name)} | \`/${twin.name} "<request>"\` (standalone skill) or \`/${pluginName}:${k.name} "<request>"\` (plugin) |`
         : `| ${cell(h.name)} | ${isDispatcher ? "" : "Through the dispatcher: "}${cell(h.invoke)} |`);

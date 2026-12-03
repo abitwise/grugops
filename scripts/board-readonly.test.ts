@@ -3317,6 +3317,11 @@ const CLOSURE_BASELINES: readonly { readonly entry: string; readonly modules: re
     // effort, so the generator imports ./model-tiers.js (zeroConfigAssignments) and scripts/model-tiers.js
     // joined this closure; its only in-repo import, scripts/kit-model.js, was already a member.
     // Re-measured from jsImportClosure, not typed.
+    // 2026-12-03, plan 47-08 (D-30): each role page names the role's sub-agent file on every non-Claude
+    // host, so the generator imports ./host-subagents.js (subagentFileRel), and scripts/host-subagents.js
+    // joined this closure with its own in-repo import scripts/generate-host-entries.js (whose imports,
+    // scripts/is-entry.js and install/host-tools.js, were already members). Re-measured from
+    // jsImportClosure, not typed.
     {
       entry: "scripts/generate-catalog.js",
       modules: [
@@ -3324,6 +3329,8 @@ const CLOSURE_BASELINES: readonly { readonly entry: string; readonly modules: re
         "scripts/canonical-frontmatter.js",
         "scripts/frontmatter.js",
         "scripts/generate-catalog.js",
+        "scripts/generate-host-entries.js",
+        "scripts/host-subagents.js",
         "scripts/is-entry.js",
         "scripts/kit-model.js",
         "scripts/model-tiers.js",
