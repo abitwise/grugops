@@ -33,3 +33,9 @@ Out-of-scope findings logged by executors. Not fixed by the plan that found them
 2. **C-28-055's `line:` field is stale.** The registry says `94-96`; the three anchored items sit at lines 98-100 of
    `docs/how-it-works.md`. It was already stale before 47-08 (whose edit moved no line), and `check-claim-anchors` does
    not compare the field. Correct it with the next edit of that entry.
+
+## Resolved by 47-07
+
+- 47-06 item 2 (the stale R3 residual in `agent-factory/packaging/subagent.frontmatter.md`) is resolved: R3 keeps its
+  anchor and marker and now records the settled scope and the run-time unknown; its Rule B exemption in
+  `install/host-tools-prose.test.ts` is removed (EXEMPTION_COUNT 1 -> 0).
