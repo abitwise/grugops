@@ -31,7 +31,7 @@ import {
   existsSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, dirname, basename } from "node:path";
+import { join, dirname, basename, posix } from "node:path";
 import ts from "typescript";
 
 // (27-65 task 3) The gate-level sweep plants rows from plan 27-63's corpus BY ID, and adjudicates
@@ -14922,18 +14922,21 @@ describe("guard_playwright_mcp_pin (plan 31-03, D-08 / UATX-02)", () => {
 // rather than listed here, the same derivation scripts/generate-role-adapters.test.ts uses.
 // ---------------------------------------------------------------------------------------------
 
-/** The committed generator plus every `./x.js` it imports, transitively. Throws on a vacuous walk. */
+/** The committed generator plus every in-repo `.js` it imports, transitively, as repository-relative paths. Throws on a vacuous walk. */
 function effortGeneratorClosure(): string[] {
-  const seen = new Set<string>(["generate-role-adapters.js"]);
+  // Repository-relative members: since plan 47-07 the closure reaches `../install/host-tools.js`
+  // through scripts/host-subagents.js, so each relative import is resolved against its own file.
+  const seen = new Set<string>(["scripts/generate-role-adapters.js"]);
   const walk = (entry: string): void => {
-    const src = readFileSync(join(ROOT, "scripts", entry), "utf8");
-    for (const hit of src.matchAll(/from\s+"\.\/([A-Za-z0-9._-]+\.js)"/g)) {
-      if (seen.has(hit[1])) continue;
-      seen.add(hit[1]);
-      walk(hit[1]);
+    const src = readFileSync(join(ROOT, ...entry.split("/")), "utf8");
+    for (const hit of src.matchAll(/from\s+"(\.\.?\/[A-Za-z0-9._/-]+\.js)"/g)) {
+      const rel = posix.normalize(posix.join(posix.dirname(entry), hit[1]));
+      if (seen.has(rel)) continue;
+      seen.add(rel);
+      walk(rel);
     }
   };
-  walk("generate-role-adapters.js");
+  walk("scripts/generate-role-adapters.js");
   // Not vacuous: the generator imports at least kit-model, model-tiers and frontmatter.
   if (seen.size < 3) {
     throw new Error(
@@ -14953,7 +14956,7 @@ function configureAndRegenerate(m: string, config: unknown): SpawnSyncReturns<st
   writeFileSync(join(m, ".grugops/factory.config.json"), JSON.stringify(config), "utf8");
   mkdirSync(join(m, "scripts"), { recursive: true });
   for (const mod of effortGeneratorClosure()) {
-    cpSync(join(ROOT, "scripts", mod), join(m, "scripts", mod));
+    cpSync(join(ROOT, ...mod.split("/")), join(m, ...mod.split("/")));
   }
   const r = spawnSync("node", [join(m, "scripts", "generate-role-adapters.js")], {
     encoding: "utf8",
@@ -15481,6 +15484,8 @@ function regenerateAdapters(m: string, configJson?: string): void {
   for (const name of readdirSync(join(ROOT, "scripts"))) {
     if (name.endsWith(".js")) cpSync(join(ROOT, "scripts", name), join(g, "scripts", name));
   }
+  // The host registry the generator imports through scripts/host-subagents.js (plan 47-07).
+  cpSync(join(ROOT, "install", "host-tools.js"), join(g, "install", "host-tools.js"));
   cpSync(join(m, ROLE_DIR_REL), join(g, ROLE_DIR_REL), { recursive: true });
   if (configJson !== undefined) {
     mkdirSync(join(g, ".grugops"), { recursive: true });

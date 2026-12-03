@@ -186,6 +186,11 @@ function die(message) {
 // 29.1-01, when the generator stopped emitting `model: inherit` as a literal and began asking that
 // module for each role's resolved alias — it is in the list for exactly one reason, that the
 // generator now imports it, and the same reason is recorded in the generator's own import block.
+// Plan 47-07 added four more, because the generator now also writes every other host's role
+// sub-agent set: `host-subagents.js` (the renderer), `generate-host-entries.js` and `is-entry.js`
+// (its imports), and `install/host-tools.js` (the host registry), mirrored into `<tmp>/install/`
+// so the generator's `../install/host-tools.js` import resolves. The list is the same eight members
+// as install/install.ts GENERATOR_TWINS, and install/install.test.ts holds the two equal.
 //
 // agent-factory/packaging is mirrored although the generator does not currently OPEN it: it is the
 // declared upstream source for both adapter body shapes and for the capability vocabulary, so a
@@ -196,11 +201,16 @@ function die(message) {
 // The SCRIPT twins come from SCRIPT_ROOT (the committed compiled output under test); the KIT
 // sources come from KIT_ROOT (the tree being judged, which may be a hermetic mirror).
 mkdirSync(join(tmp, "scripts"), { recursive: true });
+mkdirSync(join(tmp, "install"), { recursive: true });
 mkdirSync(join(tmp, ADAPTER_DIR), { recursive: true });
 cpSync(join(SCRIPT_ROOT, "scripts", "generate-role-adapters.js"), join(tmp, "scripts", "generate-role-adapters.js"));
 cpSync(join(SCRIPT_ROOT, "scripts", "kit-model.js"), join(tmp, "scripts", "kit-model.js"));
 cpSync(join(SCRIPT_ROOT, "scripts", "frontmatter.js"), join(tmp, "scripts", "frontmatter.js"));
 cpSync(join(SCRIPT_ROOT, "scripts", "model-tiers.js"), join(tmp, "scripts", "model-tiers.js"));
+cpSync(join(SCRIPT_ROOT, "scripts", "host-subagents.js"), join(tmp, "scripts", "host-subagents.js"));
+cpSync(join(SCRIPT_ROOT, "scripts", "generate-host-entries.js"), join(tmp, "scripts", "generate-host-entries.js"));
+cpSync(join(SCRIPT_ROOT, "scripts", "is-entry.js"), join(tmp, "scripts", "is-entry.js"));
+cpSync(join(SCRIPT_ROOT, "install", "host-tools.js"), join(tmp, "install", "host-tools.js"));
 cpSync(join(KIT_ROOT, "agent-factory", "roles"), join(tmp, "agent-factory", "roles"), {
     recursive: true,
 });

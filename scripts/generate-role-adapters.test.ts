@@ -40,7 +40,7 @@ import {
 } from "node:fs";
 import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, posix } from "node:path";
 // The resolved-preset LINE grammar, imported rather than restated. This file asserts that the
 // generator announces its resolution; spelling the marker here would make the assertion a second
 // copy of the thing under test, and the copy would go on passing after the generator's own moved.
@@ -73,6 +73,8 @@ import { listAgentAdapterNames, listAgentAdapterSpecs, ROLE_COUNT } from "./kit-
 import { CONSULT_DYNAMIC_SLOT, CONSULT_LENS_SLOTS } from "./consult-model.js";
 // Phase 34.1 D-01: the scratch install below names every registry agent, spelled by the registry (agent-flag census).
 import { HOST_TOOLS, agentFlag } from "../install/host-tools.js";
+// (Plan 47-07) The host sub-agent paths, asked of the one path function the generator uses.
+import { subagentFileRel } from "./host-subagents.js";
 import { makeRepoDir } from "../install/installer-paths.test-support.js";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -90,22 +92,25 @@ function out(r: SpawnSyncReturns<string>): string {
 }
 
 // ── The generator's in-repo import closure, DERIVED rather than hand-listed ─────────────────────
-// The mirror must carry every `./x.js` the committed generator imports, transitively. That set was
+// The mirror must carry every in-repo `.js` the committed generator imports, transitively. That set was
 // two hand-written cpSync calls until plan 27-23 moved the frontmatter read onto the shared authority
 // (WR-03) and made it three — i.e. it was a set literal in a mirror, of exactly the kind this
-// milestone deletes. It is now read out of the committed sources, so a fourth import needs no edit
-// here. The walk throws on an unresolvable module and on a zero-length result, so it can never
-// silently mirror nothing.
+// milestone deletes. It is now read out of the committed sources, so a new import needs no edit
+// here. Members are repository-relative paths: since plan 47-07 the closure reaches
+// `../install/host-tools.js` through scripts/host-subagents.js, so a relative import is resolved
+// against the importing file's own directory. The walk throws on an unresolvable module and on a
+// zero-length result, so it can never silently mirror nothing.
 function importClosure(entry: string, seen = new Set<string>()): Set<string> {
-  const src = readFileSync(join(ROOT, "scripts", entry), "utf8");
-  for (const m of src.matchAll(/from\s+"\.\/([A-Za-z0-9._-]+\.js)"/g)) {
-    if (seen.has(m[1])) continue;
-    seen.add(m[1]);
-    importClosure(m[1], seen);
+  const src = readFileSync(join(ROOT, ...entry.split("/")), "utf8");
+  for (const m of src.matchAll(/from\s+"(\.\.?\/[A-Za-z0-9._/-]+\.js)"/g)) {
+    const rel = posix.normalize(posix.join(posix.dirname(entry), m[1]));
+    if (seen.has(rel)) continue;
+    seen.add(rel);
+    importClosure(rel, seen);
   }
   return seen;
 }
-const GEN_MODULES = [...importClosure("generate-role-adapters.js")].sort();
+const GEN_MODULES = [...importClosure("scripts/generate-role-adapters.js")].sort();
 
 // ── Scratch world ──────────────────────────────────────────────────────────────────────────────
 // A mirror carrying the generator, every in-repo module it imports, a roles directory and an empty
@@ -127,7 +132,7 @@ function scratch(roles: string[]): string {
     );
   }
   for (const mod of GEN_MODULES) {
-    cpSync(join(ROOT, "scripts", mod), join(m, "scripts", mod));
+    cpSync(join(ROOT, ...mod.split("/")), join(m, ...mod.split("/")));
   }
   for (const r of roles) {
     cpSync(join(LIVE_ROLES, r), join(m, "agent-factory", "roles", r));
@@ -2497,5 +2502,108 @@ describe("generate-role-adapters.js — lens adapters (47-02)", () => {
     expect(next, "PREMISE: orchestrator.md carries a `capabilities:` line").not.toBe(text);
     writeFileSync(p, next, "utf8");
     expectRefusal(m, "orchestrator.md: the coordinator role declares `lenses`");
+  });
+});
+
+// ═══════════════════════════════════════════════════════════════════════════════════════════════
+// HOST SUB-AGENT SETS (plan 47-07, D-20, D-22, HOST-01)
+//
+// One generator run writes the Claude adapters AND every other host's role sub-agent set, from the
+// same adapter list and the same resolved aliases. Every case runs in a mirror; the repository's own
+// host directories are never written by this file.
+// ═══════════════════════════════════════════════════════════════════════════════════════════════
+
+/** The registry rows whose role sub-agent sets this generator writes: every row but `claude`. */
+const HOST_ROWS = HOST_TOOLS.filter((h) => h.id !== "claude");
+
+/** Every file under `dir` (recursively), as POSIX paths relative to `root`; [] when `dir` is absent. */
+function filesUnder(root: string, dir: string): string[] {
+  const abs = join(root, ...dir.split("/"));
+  if (!existsSync(abs)) return [];
+  return readdirSync(abs, { recursive: true, encoding: "utf8" })
+    .filter((rel) => statSync(join(abs, rel)).isFile())
+    .map((rel) => `${dir}${rel.split("\\").join("/")}`)
+    .sort();
+}
+
+/** A mirror carrying every live role, so its adapter list is the live kit's. */
+function fullScratch(): string {
+  return scratch(readdirSync(LIVE_ROLES).filter((f) => f.endsWith(".md")));
+}
+
+/** The model lines of a host file: `model = ...` in TOML, `model: ...` in markdown frontmatter. */
+const hostModelLines = (text: string): string[] => text.split("\n").filter((l) => /^model\s*[:=]/.test(l));
+
+describe("host sub-agent sets (47-07)", () => {
+  it("PREMISE: five host rows, each with its own sub-agent directory", () => {
+    expect(HOST_ROWS.map((h) => h.id).sort()).toEqual(["antigravity", "codex", "copilot", "opencode", "pi"]);
+    for (const h of HOST_ROWS) expect(h.subagents.adapterDir, h.id).toMatch(/^\.[a-z]+\/agents\/$/);
+  });
+
+  it("zero config: each host gets one file per non-coordinator adapter, no file carries a model, and the launch agents are not written", () => {
+    const m = fullScratch();
+    const r = runIn(m);
+    expect(r.status, out(r)).toBe(0);
+
+    const specs = listAgentAdapterSpecs(m);
+    const roles = specs.filter((s) => s.name !== "grugops-orchestrator");
+    expect(roles.length, "PREMISE: the coordinator is one of the specs").toBe(specs.length - 1);
+    expect(roles.length, "PREMISE: the live kit has role adapters to render").toBeGreaterThan(10);
+
+    for (const h of HOST_ROWS) {
+      const files = filesUnder(m, h.subagents.adapterDir);
+      expect(files, `${h.id}: one file per non-coordinator adapter spec`).toHaveLength(roles.length);
+      expect(files, h.id).toEqual(roles.map((s) => subagentFileRel(h.id, s.name)).sort());
+      for (const f of files) {
+        expect(hostModelLines(readFileSync(join(m, f), "utf8")), `${f}: no model line at zero config (D-22)`).toEqual([]);
+        expect(f, "the coordinator is never a host sub-agent (D-21)").not.toContain("grugops-orchestrator");
+      }
+    }
+    expect(existsSync(join(m, ".opencode", "agents", "grugops-orchestrator.md"))).toBe(false);
+    expect(existsSync(join(m, ".agents", "agents", "grugops-orchestrator.md"))).toBe(false);
+
+    // The per-host counts are announced on a second line; the first line keeps its text.
+    expect(r.stdout).toContain(`generate-role-adapters: wrote ${specs.length} adapters to `);
+    expect(r.stdout).toContain(
+      `generate-role-adapters: wrote host sub-agent sets: ${HOST_ROWS.map((h) => `${h.id} ${roles.length}`).join(", ")}\n`,
+    );
+  });
+
+  it("models.hosts: under the tiered preset only the OpenCode files of adapters resolved to `opus` carry the mapped model", () => {
+    const m = fullScratch();
+    writeModelsConfig(m, { preset: "tiered", hosts: { opencode: { opus: "p/m-x" } } });
+    const r = runIn(m);
+    expect(r.status, out(r)).toBe(0);
+
+    const byAdapter = announcedAssignment(r).byAdapter;
+    const opus = Object.keys(byAdapter)
+      .filter((n) => n !== "grugops-orchestrator" && byAdapter[n] === "opus")
+      .sort();
+    expect(opus.length, "PREMISE: the tiered preset resolves at least one role adapter to opus").toBeGreaterThan(0);
+    expect(
+      Object.keys(byAdapter).some((n) => n !== "grugops-orchestrator" && byAdapter[n] !== "opus"),
+      "PREMISE: some role adapter resolves to another alias",
+    ).toBe(true);
+
+    for (const h of HOST_ROWS) {
+      for (const f of filesUnder(m, h.subagents.adapterDir)) {
+        const lines = hostModelLines(readFileSync(join(m, f), "utf8"));
+        const name = opus.find((n) => f === subagentFileRel(h.id, n));
+        if (h.id === "opencode" && name !== undefined) expect(lines, f).toEqual(['model: "p/m-x"']);
+        else expect(lines, f).toEqual([]);
+      }
+    }
+    const withModel = filesUnder(m, ".opencode/agents/").filter((f) => hostModelLines(readFileSync(join(m, f), "utf8")).length > 0);
+    expect(withModel).toEqual(opus.map((n) => subagentFileRel("opencode", n)).sort());
+  });
+
+  it("models.hosts: a refused map exits 1 naming the key, and no file is written under any host or Claude directory", () => {
+    const m = fullScratch();
+    writeModelsConfig(m, { hosts: { gemini: {} } });
+    const r = runIn(m);
+    expect(r.status, out(r)).toBe(1);
+    expect(out(r)).toContain("models.hosts.gemini");
+    for (const h of HOST_ROWS) expect(filesUnder(m, h.subagents.adapterDir), h.id).toEqual([]);
+    expect(readdirSync(agentsDir(m)), "build-everything-then-write (T-27-32)").toEqual([]);
   });
 });

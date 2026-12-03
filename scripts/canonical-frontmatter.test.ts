@@ -28,7 +28,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, posix } from "node:path";
 
 import {
   listAgentAdapterNames,
@@ -115,18 +115,21 @@ afterAll(() => {
   for (const d of scratchDirs) rmSync(d, { recursive: true, force: true });
 });
 
-/** The committed generator plus every `./x.js` it imports, transitively. Throws on a vacuous walk. */
+/** The committed generator plus every in-repo `.js` it imports, transitively, as repository-relative paths. Throws on a vacuous walk. */
 function generatorImportClosure(): string[] {
-  const seen = new Set<string>(["generate-role-adapters.js"]);
+  // Repository-relative members: since plan 47-07 the closure reaches `../install/host-tools.js`
+  // through scripts/host-subagents.js, so each relative import is resolved against its own file.
+  const seen = new Set<string>(["scripts/generate-role-adapters.js"]);
   const walk = (entry: string): void => {
-    const src = readFileSync(join(ROOT, "scripts", entry), "utf8");
-    for (const hit of src.matchAll(/from\s+"\.\/([A-Za-z0-9._-]+\.js)"/g)) {
-      if (seen.has(hit[1])) continue;
-      seen.add(hit[1]);
-      walk(hit[1]);
+    const src = readFileSync(join(ROOT, ...entry.split("/")), "utf8");
+    for (const hit of src.matchAll(/from\s+"(\.\.?\/[A-Za-z0-9._/-]+\.js)"/g)) {
+      const rel = posix.normalize(posix.join(posix.dirname(entry), hit[1]));
+      if (seen.has(rel)) continue;
+      seen.add(rel);
+      walk(rel);
     }
   };
-  walk("generate-role-adapters.js");
+  walk("scripts/generate-role-adapters.js");
   if (seen.size < 3) {
     throw new Error(
       `the generator's import closure came back as [${[...seen].join(", ")}] — the derivation is reading the wrong file`,
@@ -145,7 +148,7 @@ function configuredGeneratorCorpus(): ConfiguredCorpus {
   scratchDirs.push(m);
   mkdirSync(join(m, "scripts"), { recursive: true });
   for (const mod of generatorImportClosure()) {
-    cpSync(join(ROOT, "scripts", mod), join(m, "scripts", mod));
+    cpSync(join(ROOT, ...mod.split("/")), join(m, ...mod.split("/")));
   }
   cpSync(join(ROOT, "agent-factory/roles"), join(m, "agent-factory/roles"), { recursive: true });
   cpSync(join(ROOT, "agent-factory/packaging"), join(m, "agent-factory/packaging"), {

@@ -536,6 +536,11 @@ const SYNTH_GENERATOR_TWINS: string[] = [
   "scripts/kit-model.js",
   "scripts/frontmatter.js",
   "scripts/model-tiers.js",
+  // Plan 47-07: the host sub-agent renderer and its import closure.
+  "scripts/host-subagents.js",
+  "scripts/generate-host-entries.js",
+  "scripts/is-entry.js",
+  "install/host-tools.js",
 ];
 const SYNTH_GENERATOR_KIT_SOURCES: string[] = ["agent-factory/roles", "agent-factory/packaging"];
 
@@ -4219,13 +4224,15 @@ describe("install.js / uninstall.js — single-installer contract (folds install
     return parsed;
   }
 
-  it("model delivery: the installer's GENERATOR_TWINS is the four-file import closure this suite plants, and names no canonical-frontmatter", () => {
+  it("model delivery: the installer's GENERATOR_TWINS is the eight-file import closure this suite plants, and names no canonical-frontmatter", () => {
     const twins = parseStringList("install.ts", "GENERATOR_TWINS");
     expect([...twins].sort()).toEqual([...SYNTH_GENERATOR_TWINS].sort());
-    // The integer, so a pair that shrinks together still fails. FOUR, not five: the generator does
-    // not import canonical-frontmatter.js, so mirroring it would be a fifth file nothing reads.
-    expect(twins.length).toBe(4);
-    expect(SYNTH_GENERATOR_TWINS.length).toBe(4);
+    // The integer, so a pair that shrinks together still fails. EIGHT (plan 47-07, 2026-12-03: the
+    // generator now imports scripts/host-subagents.js, which brings generate-host-entries.js,
+    // is-entry.js and install/host-tools.js). The generator does not import
+    // canonical-frontmatter.js, so mirroring it would be a file nothing reads.
+    expect(twins.length).toBe(8);
+    expect(SYNTH_GENERATOR_TWINS.length).toBe(8);
     expect(twins.filter((t) => t.includes("canonical-frontmatter"))).toEqual([]);
 
     const kitSources = parseStringList("install.ts", "GENERATOR_KIT_SOURCES");
@@ -4260,12 +4267,15 @@ describe("install.js / uninstall.js — single-installer contract (folds install
   // Takes the text rather than reading it, so the refusal itself is testable against a synthetic
   // string without touching the real source.
   function parseTwinCopies(file: string, text: string): string[] {
+    // Two twin directories since plan 47-07: scripts/ and install/ (the host registry twin).
     const parsed = [
-      ...text.matchAll(/cpSync\(\s*join\(SCRIPT_ROOT,\s*["'`]scripts["'`],\s*["'`]([^"'`]+)["'`]\s*\)/g),
-    ].map((m) => `scripts/${m[1]}`);
+      ...text.matchAll(/cpSync\(\s*join\(SCRIPT_ROOT,\s*["'`](scripts|install)["'`],\s*["'`]([^"'`]+)["'`]\s*\)/g),
+    ].map((m) => `${m[1]}/${m[2]}`);
     const declared = text
       .split("\n")
-      .filter((l) => !/^\s*\/\//.test(l) && l.includes("SCRIPT_ROOT") && l.includes("scripts")).length;
+      .filter(
+        (l) => !/^\s*\/\//.test(l) && l.includes("SCRIPT_ROOT") && (l.includes("scripts") || l.includes("install")),
+      ).length;
     if (parsed.length !== declared) {
       throw new Error(
         `${file}: the twin copy block declares ${declared} source(s) but only ${parsed.length} were parsed — ` +
@@ -4276,7 +4286,7 @@ describe("install.js / uninstall.js — single-installer contract (folds install
     return parsed;
   }
 
-  it("model delivery: the install-side twin list and the freshness harness's twin list are the SAME four modules (29.2 plan 02)", () => {
+  it("model delivery: the install-side twin list and the freshness harness's twin list are the SAME modules (29.2 plan 02; eight since 47-07)", () => {
     // WHAT THIS EXISTS FOR. Two hand-maintained mirrors of one fact — the generator's import
     // closure — sit in two files that nothing else relates. A fifth generator import that reached
     // only one of them would leave the other's mirrored generator failing to resolve it in exactly
@@ -4288,8 +4298,9 @@ describe("install.js / uninstall.js — single-installer contract (folds install
 
     expect([...freshnessSide].sort()).toEqual([...installSide].sort());
     // BOTH integers, so a pair that shrinks together still fails.
-    expect(`install-side twins: ${installSide.length}`).toBe("install-side twins: 4");
-    expect(`freshness-side twins: ${freshnessSide.length}`).toBe("freshness-side twins: 4");
+    // Moved from 4 to 8 by plan 47-07 (2026-12-03), with the host sub-agent renderer's closure.
+    expect(`install-side twins: ${installSide.length}`).toBe("install-side twins: 8");
+    expect(`freshness-side twins: ${freshnessSide.length}`).toBe("freshness-side twins: 8");
   });
 
   it("model delivery: the twin-copy parser FAILS LOUDLY on a shape it cannot read, it does not shrink the set (WR-04 idiom)", () => {

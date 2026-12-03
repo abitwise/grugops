@@ -720,14 +720,24 @@ const TARGET_BANNER = "<!-- GENERATED — do not hand-edit. This file is written
 // render that did not run, and R-5 then installs NO adapter at all rather than a stale one. It can
 // never quietly install while one file short.
 //
-// THE LIST IS FOUR, NOT FIVE. canonical-frontmatter.js is NOT in the generator's import closure —
-// the generator reads frontmatter through frontmatter.js — so mirroring it would copy a file
-// nothing in the mirror opens. install.test.ts pins both the membership and the integer.
+// THE LIST IS EIGHT. The first four are the generator and the modules it has read through since
+// phase 29.1. Plan 47-07 added four more, because the generator now also writes every other host's
+// role sub-agent set: scripts/host-subagents.js renders those files, scripts/generate-host-entries.js
+// is where host-subagents takes its frontmatter and path checks from, scripts/is-entry.js is that
+// module's entry check, and install/host-tools.js is the host registry the generator and
+// host-subagents both read. install/host-tools.js is a COPY into the mirror, never an import of this
+// module, so the spawn boundary above is unchanged. canonical-frontmatter.js is still NOT in the
+// closure — the generator reads frontmatter through frontmatter.js — so mirroring it would copy a
+// file nothing in the mirror opens. install.test.ts pins both the membership and the integer.
 const GENERATOR_TWINS = [
     "scripts/generate-role-adapters.js",
     "scripts/kit-model.js",
     "scripts/frontmatter.js",
     "scripts/model-tiers.js",
+    "scripts/host-subagents.js",
+    "scripts/generate-host-entries.js",
+    "scripts/is-entry.js",
+    "install/host-tools.js",
 ];
 // The kit sources the mirrored generator reads. agent-factory/config is DELIBERATELY ABSENT, and
 // that absence is load-bearing: it is what makes D-06 true BY CONSTRUCTION. The resolver tries
@@ -5149,13 +5159,15 @@ function renderAdaptersInMirror(use) {
         //    ever built inside the mirror (D-06).
         //
         //    AND THE WHOLE OF IT IS GUARDED, BECAUSE THE PRE-CHECK ABOVE DOES NOT COVER IT. That check
-        //    asks about the four compiled twins and says NOTHING about the two kit-source trees — so a
+        //    asks about the compiled twins and says NOTHING about the two kit-source trees — so a
         //    checkout missing agent-factory/roles passes it and then makes `cpSync` throw. Uncaught,
         //    that was a stack trace at exit 1 with no banner: exactly the partial checkout the pre-check
         //    exists for, arriving through the door it does not watch. The absent input is named here
         //    rather than crashed on. (Found by an independent review of this phase's diff.)
         try {
             mkdirSync(join(dir, "scripts"), { recursive: true });
+            // install/ holds the host registry twin (plan 47-07); the generator imports it as ../install/.
+            mkdirSync(join(dir, "install"), { recursive: true });
             mkdirSync(join(dir, ".claude", "agents"), { recursive: true });
             writeFileSync(join(dir, "package.json"), MIRROR_PACKAGE_JSON);
             for (const rel of GENERATOR_TWINS) {
@@ -5174,7 +5186,7 @@ function renderAdaptersInMirror(use) {
             use({
                 ok: false,
                 reason: `the adapter render could not start: the render mirror could not be built from ` +
-                    `${SOURCE_NAME} (${e instanceof Error ? e.message : String(e)}). The four ` +
+                    `${SOURCE_NAME} (${e instanceof Error ? e.message : String(e)}). The ${GENERATOR_TWINS.length} ` +
                     `compiled generator file(s) were all present, so this is a different condition from the ` +
                     `absent-twin one: the inputs the generator READS — ${GENERATOR_KIT_SOURCES.join(", ")} — ` +
                     `or the mirror's own layout could not be assembled. NO VERDICT on this target's adapters ` +

@@ -115,15 +115,30 @@
 // hand-copied marker rots apart silently and a reader that stops finding the line is the failure
 // mode itself.
 //
+// EVERY OTHER HOST'S ROLE SUB-AGENT SET IS WRITTEN BY THE SAME RUN (plan 47-07, D-20, D-22, HOST-01).
+// For each registry row other than `claude` (install/host-tools.ts HOST_TOOLS) and for each adapter
+// other than the coordinator, scripts/host-subagents.ts renders one pointer-only role sub-agent file
+// from the same adapter list, the same description string and the same resolved model alias the
+// Claude adapter uses. The coordinator is each host's launch agent or main session, never a host
+// sub-agent (D-21). A host file's model line is `resolveHostModel(host, alias, models.hosts)`, so at
+// zero config no host file carries a model (D-22). The output paths come only from the registry's
+// `subagents.adapterDir` through `subagentFileRel`, which passes pathProblem; no argv, environment or
+// config value is joined onto a path, and this script still accepts no output flag (ASVS V12). A
+// `models.hosts` map that `parseModelsHosts` refuses, or any host render that refuses, is a finding
+// before the first write, so the build-everything-then-write rule (T-27-32) covers the host sets too.
+//
 // Node stdlib ONLY — node:fs + node:path, plus the in-repo kit-model, frontmatter and model-tiers
-// modules. The claim still holds after WR-03 and after this phase: `frontmatter.ts` has no imports
+// modules, and (plan 47-07) scripts/host-subagents.ts with its own imports
+// (scripts/generate-host-entries.ts, scripts/is-entry.ts and install/host-tools.ts). The claim still holds after WR-03 and after this phase: `frontmatter.ts` has no imports
 // at all, `kit-model.ts` imports only node:fs + node:path, and `model-tiers.ts` imports only
 // `kit-model.ts` — so reading through the authorities adds no dependency and no npm package. Zero
-// npm dependencies. NOTE for anyone editing this import list: scripts/adapters-freshness.ts mirrors
-// this module's import CLOSURE by hand, and a new import must be added to that list in the same
-// change or its mirrored generator cannot resolve it.
+// npm dependencies. NOTE for anyone editing this import list: scripts/adapters-freshness.ts and
+// install/install.ts GENERATOR_TWINS mirror this module's import CLOSURE by hand, and a new import
+// must be added to both lists in the same change or their mirrored generator cannot resolve it.
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { HOST_TOOLS } from "../install/host-tools.js";
+import { parseModelsHosts, renderSubagent, resolveHostModel, subagentFileRel } from "./host-subagents.js";
 import { listAgentAdapterSpecs, INVARIANT, RESOLVER } from "./kit-model.js";
 import { parseFrontmatter, sectionEndIndex, unfencedHeadingIndex, } from "./frontmatter.js";
 import { configKeyStems, readModelsConfig, resolveAdapterAssignments, resolvedAssignmentLine, resolvedEffortAssignmentLine, resolvedEffortPresetLine, resolvedPresetLine, } from "./model-tiers.js";
@@ -288,6 +303,13 @@ if (!assignmentResolution.ok)
     fail(assignmentResolution.reason);
 const models = assignmentResolution.value.models;
 const efforts = assignmentResolution.value.efforts;
+// The third refusal, for the same reason and in the same place (plan 47-07, D-22): `models.hosts` is
+// parsed by its one grammar before anything is built, and every finding is printed before exit 1.
+const hostsParse = parseModelsHosts(modelsConfig.hostsRaw);
+if (hostsParse.kind === "invalid") {
+    fail(`the \`models.hosts\` block is refused:\n${hostsParse.findings.map((f) => `  - ${f}`).join("\n")}`);
+}
+const modelsHosts = hostsParse.hosts;
 const adapters = [];
 // Adapter name FOLDED TO LOWER CASE -> the role file that claimed it. The fold is the whole point:
 // two adapters whose names differ only by case are distinct files on a case-sensitive filesystem and
@@ -430,6 +452,7 @@ for (const file of roleFiles) {
                     ? `${baseDescription} Lens: ${spec.lens}.`
                     : baseDescription,
             tools,
+            capabilities: tokens,
             isCoordinator,
             model,
             effort,
@@ -553,6 +576,27 @@ const rendered = adapters.map((a) => ({
     path: join(OUT_DIR, `${a.name}.md`),
     body: render(a),
 }));
+// ── Every other host's role sub-agent set, built in the same pass (plan 47-07, D-20, D-22) ─────
+// One file per host row other than `claude` and per adapter other than the coordinator, from the same
+// adapter entries render() reads. A render that refuses (an adapter name, a capability token, a
+// frontmatter line) is a finding here, before the first write. Paths come from subagentFileRel only.
+const hostRows = HOST_TOOLS.filter((row) => row.id !== "claude");
+const hostRendered = [];
+for (const row of hostRows) {
+    for (const a of adapters) {
+        if (a.isCoordinator)
+            continue;
+        try {
+            const rel = subagentFileRel(row.id, a.name);
+            const body = renderSubagent(row.id, { name: a.name, description: a.description, roleFile: a.file, lens: a.lens, capabilities: a.capabilities }, resolveHostModel(row.id, a.model, modelsHosts));
+            hostRendered.push({ host: row.id, path: join(ROOT, ...rel.split("/")), body });
+        }
+        catch (e) {
+            fail(`${a.file}: the ${row.id} sub-agent for ${a.name} could not be rendered — ${e.message}`);
+        }
+    }
+}
+const hostCounts = hostRows.map((row) => `${row.id} ${hostRendered.filter((h) => h.host === row.id).length}`);
 // The two per-adapter maps the assignment lines announce (plan 34-19, D-24), built and checked
 // HERE, before the first write, for the same T-27-32 reason as the render: a map that does not cover
 // every adapter is a structural miss, and a structural miss never leaves a partial artifact. Why they
@@ -576,7 +620,18 @@ catch {
 for (const r of rendered) {
     writeFileSync(r.path, r.body, "utf8");
 }
+for (const h of hostRendered) {
+    try {
+        mkdirSync(dirname(h.path), { recursive: true });
+    }
+    catch {
+        fail(`cannot create the ${h.host} sub-agent directory: ${dirname(h.path)}`);
+    }
+    writeFileSync(h.path, h.body, "utf8");
+}
 console.log(`generate-role-adapters: wrote ${rendered.length} adapters to ${OUT_DIR} (coordinator ${coordinator.name} grants ${grant.length} names)`);
+// The per-host counts on a line of their own, so the line above keeps its text for every reader.
+console.log(`generate-role-adapters: wrote host sub-agent sets: ${hostCounts.join(", ")}`);
 // ── The announced resolution: TWO lines, describing two different things (finding CR-01) ─────────
 //
 // Both sit on the success path AFTER the summary above, whose text is deliberately unchanged so
