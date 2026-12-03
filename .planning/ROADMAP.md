@@ -377,23 +377,48 @@ Plans:
 **Plans:** 18 plans
 
 Plans:
+**Wave 1**
 - [ ] 47-01-PLAN.md — `consult` config grammar and validator arm; the lens vocabulary authority (wave 1)
-- [ ] 47-02-PLAN.md — `lenses:` role key: base plus lens adapters, tiered per adapter stem through the `models` dial (wave 2)
 - [ ] 47-03-PLAN.md — check-role-rules admits post-baseline roles; role corpus cap 68,000 / 71,600 B (D-01) (wave 1)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 47-02-PLAN.md — `lenses:` role key: base plus lens adapters, tiered per adapter stem through the `models` dial (wave 2)
 - [ ] 47-04-PLAN.md — `note.js thread` verb and the `claim.js done` lens rule for the local threads tier (D-28) (wave 2)
+
+**Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 47-05-PLAN.md — host registry `subagents` field and the per-host sub-agent renderer (wave 3)
-- [ ] 47-06-PLAN.md — `models.hosts` map, its validator arm and the host-scope docs (wave 4)
-- [ ] 47-07-PLAN.md — the one generator writes every host set; freshness covers them; installer mirror twins; Degraded wording (wave 5)
-- [ ] 47-08-PLAN.md — WR-05 oracle, dispatch tables, how-it-works anchor and catalog read `subagents` (D-30) (wave 4)
 - [ ] 47-09-PLAN.md — installer `.gitignore` threads block, additive and reversible (D-28) (wave 3)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 47-06-PLAN.md — `models.hosts` map, its validator arm and the host-scope docs (wave 4)
+- [ ] 47-08-PLAN.md — WR-05 oracle, dispatch tables, how-it-works anchor and catalog read `subagents` (D-30) (wave 4)
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [ ] 47-07-PLAN.md — the one generator writes every host set; freshness covers them; installer mirror twins; Degraded wording (wave 5)
+
+**Wave 6** *(blocked on Wave 5 completion)*
 - [ ] 47-10-PLAN.md — host spawn guard, OpenCode launch-agent spawn restriction, banned-claims host part (wave 6)
 - [ ] 47-11-PLAN.md — installer writes and removes host sub-agent sets; `install --pi` requires pi-subagents (wave 6)
+
+**Wave 7** *(blocked on Wave 6 completion)*
 - [ ] 47-12-PLAN.md — Workflow 17 spawn-or-switch, role-switch protocol scope, install guide host sections, CLAUDE.md (wave 7)
+
+**Wave 8** *(blocked on Wave 7 completion)*
 - [ ] 47-13-PLAN.md — consultant role, Workflow 19, four pointer lines and the Orchestrator's consult lines (wave 8)
+
+**Wave 9** *(blocked on Wave 8 completion)*
 - [ ] 47-14-PLAN.md — the single D-27 registration task: every pin moves once (wave 9)
+
+**Wave 10** *(blocked on Wave 9 completion)*
 - [ ] 47-15-PLAN.md — the D-19 red-team round and the human's ruling on residuals (wave 10)
+
+**Wave 11** *(blocked on Wave 10 completion)*
 - [ ] 47-16-PLAN.md — live-run kit; Codex CLI and Antigravity CLI live runs (wave 11)
+
+**Wave 12** *(blocked on Wave 11 completion)*
 - [ ] 47-17-PLAN.md — OpenCode and Copilot CLI live runs; pi-subagents legitimacy check (wave 12)
+
+**Wave 13** *(blocked on Wave 12 completion)*
 - [ ] 47-18-PLAN.md — Pi live run, live results into the docs, full-suite comparison (wave 13)
 
 **Notes**: Scope widened by the human on 2026-12-02 (47-CONTEXT.md D-20 to D-27): native sub-agents on every host, requirements HOST-01 to HOST-06 added 2026-12-03. Plan-time decisions D-28 to D-33 (2026-12-03): lens answers in the local threads tier, a prose human stop, a separate `subagents` registry field, one phase in two waves meeting in one registration task, nine role headings, no effort off Claude Code. The last kit change: its byte budget depends on what Phases 44 and 45 spent (the role corpus is near 61 KB against a 64,000 B warning). Registering a 20th role and a new workflow moves many pins (role and workflow counts, ceilings, model tiers, generated adapters, hook manifest, catalog, install census tests); plan one task that regenerates everything. S-08: no always-on skeptic lens. Out of scope: multi-round debate, a judge that picks a winner, one role per domain. Research flag: CON-08 reverses the research default of one consultant adapter, so how lenses reach different model tiers (role schema tier values in `scripts/canonical-frontmatter.ts` are `UNKNOWN - verify`), and panel isolation (one context folder per lens, then one synthesis task). Budget one adversarial red-team round on the new advisory output. Domain packs stay in backlog 999.13. Names settled in Phase 44 (S-06, 44-CONTEXT.md), to build here: the dial is `consult.mode` with values `single` and `panel`, lean `single` and enterprise `panel`, an object so `consult.lenses` can join; with no config a consult runs only on request (D-03); a role asks with an `observation` whose body opens with `Consult:` (D-05).
