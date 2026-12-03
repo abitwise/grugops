@@ -4917,7 +4917,7 @@ describe("check-banned-claims — the in-source residual record names the actual
 
 // ── The host adapter trees (plan 47-10, HOST-02) ──────────────────────────────────────────────────────────────────────
 //
-// Every committed role sub-agent file of the five hosts other than Claude Code is scanned through the derived
+// Every committed role sub-agent file of each host other than Claude Code is scanned through the derived
 // `hostAdapters` part. The live tree commits no host set until plan 47-14 (D-27), so the part has 0 members there; the
 // planted case writes one Copilot role file into a mirror and drops one kit filler, so the union still meets the pin
 // and the run is red for the planted claim alone.

@@ -439,7 +439,7 @@ describe("OpenCode spawn restriction (47-10)", () => {
     expect(readFileSync(join(ROOT, rel), "utf8")).toBe(text);
   });
 
-  it("only the OpenCode launch shape carries a block; the Antigravity, Copilot and Pi launch shapes and every kind entry carry none", () => {
+  it("only the OpenCode launch shape carries a block; every other launch shape and every kind entry carry none", () => {
     for (const [id, shape] of Object.entries(LAUNCH_SHAPES)) {
       expect((shape.blockLines ?? []).length > 0, id).toBe(id === "opencode");
     }

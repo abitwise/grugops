@@ -4394,14 +4394,14 @@ function pinScanMarkdownFiles(): {
 // srcHostSubagentFiles, must grant no spawn path in its host's own syntax (hostSpawnFindings): a Copilot `agent`,
 // `custom-agent` or `Task` tool (or no `tools` key, which is every tool), an Antigravity `invoke_subagent` tool or a
 // `mainAgent` other than false, a Pi `subagent` tool or `allowNestedSubagents: true`, an OpenCode file without the
-// rule denying `subagent`. A listing that cannot be read fails closed and names the directory; a user's own file that
+// rule denying `subagent` (a Codex file has nothing to read, below). A listing that cannot be read fails closed and names the directory; a user's own file that
 // is not `grugops-*` is not listed, so it is never judged.
 //
 // CODEX HAS NOTHING TO READ. A Codex agent file has no tool or spawn field (D-23), so its no-spawn rule lives in the
 // role text alone. The PASS line states that limit rather than counting the Codex files as checked.
 //
-// Until plan 47-14 commits the host sets (D-27) every host lists zero role files, and the PASS line prints those
-// zeros.
+// Plan 47-14 committed the host sets (D-27); before it every host listed zero role files, and the PASS line printed
+// those zeros.
 // ---------------------------------------------------------------------------
 function guardHostSpawn(): void {
   process.stdout.write(

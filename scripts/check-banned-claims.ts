@@ -1231,7 +1231,7 @@ function claudeAdapterMarkdown(): string[] {
   return acc.filter((f) => f.endsWith(MARKDOWN_EXT)).sort();
 }
 
-// Part `hostAdapters` (plan 47-10, 2026-12-03, HOST-02): every committed role sub-agent file of the five hosts other
+// Part `hostAdapters` (plan 47-10, 2026-12-03, HOST-02): every committed role sub-agent file of each host other
 // than Claude Code, from install/kit-source.ts srcHostSubagentFiles for each HOST_TOOLS row other than `claude`.
 //
 // WHY. Phase 47 ships one role sub-agent set per other host (Codex `.codex/agents/*.toml`, Antigravity
@@ -1779,7 +1779,7 @@ export function bannedClaimScanOverlap(
  * The same run reported 0 findings over 164/164 elements.
  *
  * NOT MOVED ON 2026-12-03 IN PLAN 47-10, AND THE NEW PART IS NAMED: `hostAdapters`, every committed role sub-agent
- * file of the five hosts other than Claude Code (install/kit-source.ts srcHostSubagentFiles), placed after
+ * file of each host other than Claude Code (install/kit-source.ts srcHostSubagentFiles), placed after
  * `claudeAdapters`. It has 0 members today, because plan 47-14 commits the host sets in its single regeneration
  * (D-27), so the deduped total stays 164 and the PASS line reads `claudeAdapters 28, hostAdapters 0`. Plan 47-14 moves
  * this pin by the part's members and removes the part's `emptyAllowed` waiver of the per-part vacuity floor.
