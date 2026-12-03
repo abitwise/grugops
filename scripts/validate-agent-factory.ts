@@ -89,6 +89,9 @@ import {
   type UpstreamManifestAt,
   type UpstreamSource,
 } from "./upstream-model.js";
+// (Plan 47-01, CON-02, CON-06, CON-07) THE CONSULT GRAMMAR IS IMPORTED, NEVER RESTATED. scripts/consult-model.ts is the
+// one authority on what a `consult` declaration is and on the consult lens vocabulary.
+import { parseConsultConfig } from "./consult-model.js";
 // (Plan 45-08, TRC-01) WHICH REF IS AN UPSTREAM CITATION is the trace grammar's prefix, imported, never retyped.
 import { UPSTREAM_REF_PREFIX } from "./trace-model.js";
 // (Plan 45-08, TRC-03, 45 D-02) THE ONE GIT READ. The manifest of a source at a commit is read only through
@@ -926,6 +929,24 @@ function checkConfigForm(rel: string, raw: string, requireBaseKeys: boolean, bas
       // (Plan 45-08) Kept for checkCitations only when every source path passed its rule, so git never runs against a
       // path this arm refused. `base` is the canonical repository root the source paths resolve against.
       if (stateOwn && pathsOk) stateUpstream = { sources: declared.sources, root: base };
+    }
+  }
+
+  // ── The `consult` dial — form-checked through the IMPORTED grammar (Plan 47-01, CON-02, CON-06, CON-07) ──────
+  // WHAT IS THE SAME AS THE `checkpoints` ARM: it is ACTIVE-WHEN-PRESENT and LENIENT-WHEN-ABSENT. A config with no
+  // `consult` key is the lean `single` mode, and a consult runs only on request (CON-02); that is never a finding. Only
+  // a PRESENT declaration is judged, and an unknown key or value at any level is refused by name with the allowed set
+  // quoted back, so a misspelled sub-key never reads as a working dial.
+  //
+  // WHAT DIFFERS, AND WHY. No rule is written here. The grammar (the closed key sets, the two modes, the four fixed
+  // lenses, the pin rules, and `risk` never pinned, S-08) lives in scripts/consult-model.ts, which the lens adapters
+  // and the lens thread also read. This arm reports that module's findings under this position's label and adds
+  // nothing of its own. The top-level key set stays open, so a misspelled `consul` key is not refused here; its
+  // effect is the safe default.
+  if ("consult" in cfgObj) {
+    const declared = parseConsultConfig(cfgObj);
+    if (declared.kind === "invalid") {
+      for (const finding of declared.findings) err(`${rel}: ${finding}`);
     }
   }
 

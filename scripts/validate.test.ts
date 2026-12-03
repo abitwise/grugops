@@ -4536,6 +4536,186 @@ describe("validate-agent-factory.js — the upstream declaration (UP-01, D-01, D
 });
 
 // ─────────────────────────────────────────────────────────────────────────────────────────────
+// (Plan 47-01, CON-02, CON-06, CON-07) THE `consult` DIAL, FORM-CHECKED THROUGH THE ONE AUTHORITY.
+//
+// The validator imports parseConsultConfig from scripts/consult-model.ts and restates no rule, so the cases below drive
+// the grammar that module owns through the validator's exit code and output. An absent `consult` key is the lean
+// `single` mode, on request only, and changes nothing; a present but malformed declaration is refused and the finding
+// names the offending key or value.
+// ─────────────────────────────────────────────────────────────────────────────────────────────
+
+/** A good kit whose in-kit config carries `consult` set to `value`. */
+function kitWithConsult(value: unknown): string {
+  return kitWithConfig((c) => {
+    c.consult = value;
+  });
+}
+
+/** The validator output with the temp kit root replaced, so two runs on two copies compare byte for byte. */
+function outAt(kit: string, r: SpawnSyncReturns<string>): string {
+  return out(r).split(kit).join("<KIT>");
+}
+
+describe("consult config arm (47-01)", () => {
+  it("the shipped good-fixture config carries no consult key, so absence is the default", () => {
+    const c = JSON.parse(
+      readFileSync(join(FIX, "good", "agent-factory/config/factory.config.json"), "utf8"),
+    ) as Record<string, unknown>;
+    expect("consult" in c).toBe(false);
+  });
+
+  it("an absent consult key gives exactly the no-consult baseline output (CON-02)", () => {
+    const baseKit = kitWithConfig(() => {});
+    const base = runFixture(baseKit);
+    const absentKit = kitWithConfig((c) => {
+      delete c.consult;
+    });
+    const absent = runFixture(absentKit);
+    expect(absent.status).toBe(base.status);
+    expect(outAt(absentKit, absent)).toBe(outAt(baseKit, base));
+    expect(out(absent)).toContain("ALL CHECKS PASSED");
+    expect(out(absent)).not.toMatch(/consult/);
+  });
+
+  for (const mode of ["single", "panel"] as const) {
+    it(`a config declaring consult.mode: ${mode} passes (CON-06)`, () => {
+      const r = runFixture(kitWithConsult({ mode }));
+      expect(out(r)).toContain("ALL CHECKS PASSED");
+      expect(r.status).toBe(0);
+    });
+  }
+
+  it("a present consult object with no mode passes (it resolves to single)", () => {
+    const r = runFixture(kitWithConsult({}));
+    expect(out(r)).toContain("ALL CHECKS PASSED");
+    expect(r.status).toBe(0);
+  });
+
+  it("a config declaring consult.lenses.allow and consult.lenses.pin passes (D-07)", () => {
+    const r = runFixture(
+      kitWithConsult({ mode: "panel", lenses: { allow: ["customer", "finance", "risk"], pin: ["customer"] } }),
+    );
+    expect(out(r)).toContain("ALL CHECKS PASSED");
+    expect(r.status).toBe(0);
+  });
+
+  for (const [why, value] of [
+    ["null", null],
+    ["an array", ["panel"]],
+    ["a string", "panel"],
+  ] as const) {
+    it(`refuses consult as ${why}, naming consult`, () => {
+      const r = runFixture(kitWithConsult(value));
+      expect(r.status).not.toBe(0);
+      expect(out(r)).toContain("consult must be an object with the optional keys: mode, lenses");
+    });
+  }
+
+  it("refuses an unknown consult key by name and quotes the allowed set", () => {
+    const r = runFixture(kitWithConsult({ mode: "single", cap: 4 }));
+    expect(r.status).not.toBe(0);
+    expect(out(r)).toContain("consult.cap is not a known key; the allowed keys are: mode, lenses");
+  });
+
+  for (const [why, mode] of [
+    ["an unknown mode", "council"],
+    ["a non-string mode", 2],
+  ] as const) {
+    it(`refuses ${why}, naming consult.mode and quoting the allowed modes`, () => {
+      const r = runFixture(kitWithConsult({ mode }));
+      expect(r.status).not.toBe(0);
+      expect(out(r)).toContain(`consult.mode ${JSON.stringify(mode)} is not a known mode`);
+      expect(out(r)).toContain("the allowed modes are: single, panel");
+    });
+  }
+
+  it("refuses consult.lenses that is not an object, naming consult.lenses", () => {
+    const r = runFixture(kitWithConsult({ mode: "panel", lenses: ["customer"] }));
+    expect(r.status).not.toBe(0);
+    expect(out(r)).toContain("consult.lenses must be an object with the optional keys: allow, pin");
+  });
+
+  it("refuses an unknown consult.lenses key by name and quotes the allowed set", () => {
+    const r = runFixture(kitWithConsult({ mode: "panel", lenses: { deny: ["risk"] } }));
+    expect(r.status).not.toBe(0);
+    expect(out(r)).toContain("consult.lenses.deny is not a known key; the allowed keys are: allow, pin");
+  });
+
+  for (const [why, allow] of [
+    ["an empty array", []],
+    ["a string", "customer"],
+  ] as const) {
+    it(`refuses consult.lenses.allow as ${why}, naming consult.lenses.allow`, () => {
+      const r = runFixture(kitWithConsult({ mode: "panel", lenses: { allow } }));
+      expect(r.status).not.toBe(0);
+      expect(out(r)).toContain("consult.lenses.allow must be a non-empty array of fixed lens names");
+    });
+  }
+
+  it("refuses consult.lenses.pin that is not an array, naming consult.lenses.pin", () => {
+    const r = runFixture(kitWithConsult({ mode: "panel", lenses: { pin: "customer" } }));
+    expect(r.status).not.toBe(0);
+    expect(out(r)).toContain("consult.lenses.pin must be an array of fixed lens names");
+  });
+
+  it("refuses a non-string entry in consult.lenses.pin, naming the value", () => {
+    const r = runFixture(kitWithConsult({ mode: "panel", lenses: { pin: [7] } }));
+    expect(r.status).not.toBe(0);
+    expect(out(r)).toContain("consult.lenses.pin holds 7, which is not a lens name");
+  });
+
+  for (const [field, lens] of [
+    ["allow", "legal"],
+    ["pin", "dynamic"],
+  ] as const) {
+    it(`refuses the lens ${JSON.stringify(lens)} in consult.lenses.${field} and says dynamic lenses are never configured`, () => {
+      const r = runFixture(kitWithConsult({ mode: "panel", lenses: { [field]: [lens] } }));
+      expect(r.status).not.toBe(0);
+      expect(out(r)).toContain(`consult.lenses.${field} names the lens "${lens}", which is not a fixed lens`);
+      expect(out(r)).toContain("the fixed lenses are: customer, finance, regulator, risk");
+      expect(out(r)).toContain("Dynamic lenses are chosen by the routing pass, never configured");
+    });
+  }
+
+  it("refuses a lens repeated in one array, naming the lens", () => {
+    const r = runFixture(kitWithConsult({ mode: "panel", lenses: { allow: ["finance", "finance"] } }));
+    expect(r.status).not.toBe(0);
+    expect(out(r)).toContain(`consult.lenses.allow names the lens "finance" more than once`);
+  });
+
+  it("refuses a pin lens that consult.lenses.allow does not allow, quoting the allow set", () => {
+    const r = runFixture(kitWithConsult({ mode: "panel", lenses: { allow: ["customer"], pin: ["finance"] } }));
+    expect(r.status).not.toBe(0);
+    expect(out(r)).toContain(
+      `consult.lenses.pin names the lens "finance", which consult.lenses.allow does not allow; the allowed lenses are: customer`,
+    );
+  });
+
+  it("refuses risk in consult.lenses.pin: the risk lens is never always-on (CON-07, S-08)", () => {
+    const r = runFixture(kitWithConsult({ mode: "panel", lenses: { pin: ["risk"] } }));
+    expect(r.status).not.toBe(0);
+    expect(out(r)).toContain(`consult.lenses.pin names "risk", which can never be pinned`);
+    expect(out(r)).toContain("(CON-07)");
+  });
+
+  it("refuses consult.lenses.pin longer than 3, naming the cap", () => {
+    const r = runFixture(
+      kitWithConsult({ mode: "panel", lenses: { pin: ["customer", "finance", "regulator", "risk"] } }),
+    );
+    expect(r.status).not.toBe(0);
+    expect(out(r)).toContain("consult.lenses.pin names 4 lenses; it holds at most 3");
+  });
+
+  it("does not refuse a misspelled top-level consul key: the top-level key set is open", () => {
+    const r = runFixture(kitWithConfig((c) => {
+      c.consul = { mode: "council" };
+    }));
+    expect(out(r)).toContain("ALL CHECKS PASSED");
+    expect(r.status).toBe(0);
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────────────────────
 // (Plan 45-08, TRC-01, TRC-03, 45 D-01..D-04) THE `## Upstream` STATEMENT AND THE CITATION CHECK.
 //
 // Both checks run only when the state root's own `.grugops/factory.config.json` declares `upstream`; with no such key

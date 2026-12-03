@@ -2538,8 +2538,17 @@ const SECTION_EXTENT_OWNER_COUNT = 1;
  *     bound, and reads no grant or spawn verdict. Its committed `.js` twin landed in the same commit as the module.
  *   Re-derived rather than incremented: `git ls-files '*.ts'` minus the `.test.ts` and `.d.ts` members reports 128
  *   with the module tracked (2026-11-29, plan 46-13).
+ *
+ * 128 -> 129 (plan 47-01, CON-02, CON-06, CON-07, 47 D-04, D-07), ONE MODULE:
+ *   - `scripts/consult-model.ts` — the one grammar of the `consult` dial and the consult lens vocabulary:
+ *     CONSULT_KEYS, CONSULT_MODES, CONSULT_FIXED_LENSES, CONSULT_LENS_SLOTS, parseConsultConfig and their constants,
+ *     imported by the structure validator's `consult` arm. It imports nothing.
+ *   BOTH OWNER ANSWERS ARE UNCHANGED: it declares no function named for the frontmatter parser, builds no section
+ *     bound, and reads no grant or spawn verdict. Its committed `.js` twin landed in the same commit as the module.
+ *   Re-derived rather than incremented: `git ls-files '*.ts'` minus the `.test.ts` and `.d.ts` members reports 129
+ *   with the module tracked (2026-12-03, plan 47-01).
  */
-const NON_TEST_MODULE_COUNT = 128;
+const NON_TEST_MODULE_COUNT = 129;
 
 // ─────────────────────────────────────────────────────────────────────────────────────────────
 // (Plan 29-40, gap G-29-1 of 29-UAT.md, closing V-29-35-01) THE FRONTMATTER-PARSER NAME OWNER SET.
@@ -3220,7 +3229,10 @@ describe("LANG-07: exactly ONE module owns the section-extent predicate (plan 29
     // 80 → 81 (plan 46-13, INST-07, WR-03): `scripts/release-ci-gate.ts`, the release gate that reads CI's result on
     // the tagged commit. It imports only ./is-entry.js, so both readers agree on its import set. Re-derived: `ls
     // scripts/*.ts` minus the tests and the `.d.ts` files reports 81 with the module tracked (2026-11-29).
-    expect(flat.length, "the `scripts/`-scoped reader's own corpus").toBe(81);
+    // 81 → 82 (plan 47-01, CON-02, CON-06, CON-07): `scripts/consult-model.ts`, the `consult` dial grammar and the
+    // consult lens vocabulary. It imports nothing, so both readers agree on its import set. Re-derived: `ls
+    // scripts/*.ts` minus the tests and the `.d.ts` files reports 82 with the module tracked (2026-12-03).
+    expect(flat.length, "the `scripts/`-scoped reader's own corpus").toBe(82);
     let compared = 0;
     for (const n of flat) {
       for (const spec of ["frontmatter", "canonical-frontmatter", "audit-model"]) {
@@ -3265,7 +3277,8 @@ describe("LANG-07: exactly ONE module owns the section-extent predicate (plan 29
     // 78 → 79 (plan 46-04): `packed-install-check.ts`, three specs per module as ever (2026-11-28).
     // 79 → 80 (plan 46-07): `version-agreement.ts`, three specs per module as ever (2026-11-29).
     // 80 → 81 (plan 46-13): `release-ci-gate.ts`, three specs per module as ever (2026-11-29).
-    expect(compared, "the comparison must really have run over the whole corpus").toBe(81 * 3);
+    // 81 → 82 (plan 47-01): `consult-model.ts`, three specs per module as ever (2026-12-03).
+    expect(compared, "the comparison must really have run over the whole corpus").toBe(82 * 3);
     // NON-VACUITY: the comparison would be clean over two readers that both return nothing, so at
     // least one module must have produced a non-empty answer through the NEW reader.
     expect(
@@ -3521,7 +3534,10 @@ describe("LANG-07: exactly ONE module owns the section-extent predicate (plan 29
       // in one commit for the same reason. Re-derived: `ls scripts/*.ts` minus the tests reports 80 (2026-11-29).
       // 80 → 81 (plan 46-13, INST-07, WR-03): `release-ci-gate.ts`, the same module the flat reader gained; both pins
       // move in one commit for the same reason. Re-derived: `ls scripts/*.ts` minus the tests reports 81 (2026-11-29).
-    ).toBe(81);
+      // 81 → 82 (plan 47-01, CON-02, CON-06, CON-07): `consult-model.ts`, the same module the flat reader gained; both
+      // pins move in one commit for the same reason. Re-derived: `ls scripts/*.ts` minus the tests reports 82
+      // (2026-12-03).
+    ).toBe(82);
 
     // THE ELEMENT COUNT, DERIVED INDEPENDENTLY OF THE WALK THAT PRODUCES IT. A vacuity floor catches
     // an EMPTY denominator and has never caught a SILENTLY SHORT one, so the set is compared against
