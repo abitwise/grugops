@@ -5,16 +5,16 @@ milestone_name: Upstream design, consultation and one-command install
 current_phase: 47
 current_phase_name: Universal consultant
 status: executing
-stopped_at: Completed 47-01-PLAN.md
-last_updated: "2026-12-03T10:09:17.400Z"
+stopped_at: Completed 47-03-PLAN.md
+last_updated: "2026-12-03T10:18:35.945Z"
 last_activity: 2026-12-03
 last_activity_desc: Phase 47 execution started
-state_head: 3da1b3dd90e9c785cf5bdb557f8ff4c9bf795a80
+state_head: 9fb38ccd0a4f16a6916c3d935c6220824d46cacc
 progress:
   total_phases: 6
   completed_phases: 3
   total_plans: 74
-  completed_plans: 57
+  completed_plans: 58
   percent: 50
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-02 after Phase 46)
 ## Current Position
 
 Phase: 47 (Universal consultant) — EXECUTING
-Plan: 2 of 18
+Plan: 3 of 18
 Status: Ready to execute
 Last activity: 2026-12-03 — Phase 47 execution started
 
@@ -962,6 +962,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 46 P25 | 8 min | 3 tasks | 11 files |
 | Phase 46 P26 | 39 min | 3 tasks | 6 files |
 | Phase 47 P01 | 19min | 2 tasks | 7 files |
+| Phase 47 P03 | 5 min | 2 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -2727,6 +2728,8 @@ Recent decisions affecting current work:
 - [Phase 46]: 46-26: under npx, uninstall reads an unrecorded runnable's kit file from GRUGOPS_SRC (never printed), not a package-spec pseudo-path (IN-09)
 - [Phase 46]: 46-26: packed-install test timeout 1_560_000 ms, held by a guard deriving 10 x STEP_TIMEOUT_MS from packed-install-check.ts (IN-12)
 - [Phase 47]: 47-01: consult.lenses = {allow, pin}; pin at most 3, each in allow, never risk (CON-07, S-08); dynamic lenses never configured; scripts/consult-model.ts is the one home of the lens vocabulary
+- [Phase 47]: 47-03: a POST_BASELINE_ROLES name the baseline already holds is refused and never spared the fact-loss comparison (T-47-05); the test seam is an in-process export (runCheckForTest), not an env var
+- [Phase 47]: 47-03: role corpus lines raised to FAIL 71,600 B / WARN 68,000 B per human decision D-01 (2026-12-02), recorded beside the constants
 
 ### Pending Todos
 
@@ -3139,8 +3142,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-03T10:09:16.887Z
-Stopped at: Completed 47-01-PLAN.md
+Last session: 2026-12-03T10:18:35.436Z
+Stopped at: Completed 47-03-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
