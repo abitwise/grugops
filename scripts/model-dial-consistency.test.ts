@@ -305,46 +305,60 @@ const CLAUDE_ROW_KEY = "**`model:` other than `inherit` in role wrappers without
  * recorded verbatim in the task's SUMMARY
  * (`.planning/quick/261018-hs8-launch-agent-adapters-for-opencode-copil/261018-hs8-SUMMARY.md`, "Fix pass (D-06)").
  * The unknown clause below changed in the same edit, for the same reason.
+ *
+ * THE SENTENCE CHANGED AGAIN ON 2026-12-03 (plan 47-06, HOST-03, D-22, D-33). `models.hosts` gives the model dial a
+ * way to reach each other host's role sub-agent adapters, so "the dials reach Claude Code only" stopped being true of
+ * the model dial. The new sentence says the dial reaches the Claude Code adapters directly and every other host only
+ * through the user's own map, and keeps the per-agent clause that names the hosts which accept a `model` field. The
+ * effort dial's Claude-Code-only scope moved to its own sentence in the same paragraph.
  */
 const SCOPE_SENTENCE =
-  "The model and effort dials reach Claude Code only, and that is a fact about this kit rather than " +
-  "about the other host CLIs: grugops generates per-agent adapters at `.claude/agents/` alone, so " +
-  "although Codex CLI, OpenCode and GitHub Copilot CLI each accept a per-agent `model` " +
-  "field in their own agent-definition formats, this kit emits no per-role agent definition for any of them, " +
-  "the one launch agent it writes for OpenCode and for GitHub Copilot CLI carries no `model` or effort field, " +
-  "and neither dial has anywhere to write there.";
+  "The model dial reaches the Claude Code adapters directly, and it reaches each other host's role sub-agent " +
+  "adapters only through `models.hosts.<host>`, which maps the aliases the dial resolves (`opus`, `sonnet`, " +
+  "`haiku`) to model strings the user chooses: although Codex CLI, OpenCode and GitHub Copilot CLI each accept a " +
+  "per-agent `model` field in their own agent-definition formats, grugops ships no other vendor's model name.";
 
 /**
  * THE PI CLAUSE (plan 34-07, D-12), verbatim, on the same physical line as the scope sentence.
  *
- * Pi is deliberately NOT in the scope sentence's per-agent clause: that clause says each host it
- * names ACCEPTS a per-agent `model` field, and Pi has no per-agent definition at all (it ships no
- * sub-agents). So Pi gets its own clause, whose subject is the host it names. The host is read off
- * the clause's grammar by `namedNoSubAgentHost()` below, never off the registry, so a Pi clause
- * naming a host the registry does not carry is a red rather than a silent agreement.
+ * Pi is deliberately NOT in the scope sentence's per-agent clause: core Pi ships no sub-agents, and the per-agent
+ * `model` field comes from the `pi-subagents` package (plan 47-06 rewrote the clause to say so). So Pi gets its own
+ * clause, whose subject is the host it names. The host is read off the clause's grammar by `namedNoSubAgentHost()`
+ * below, never off the registry, so a Pi clause naming a host the registry does not carry is a red rather than a
+ * silent agreement.
  */
 const PI_CLAUSE =
-  "Pi ships no sub-agents, this kit emits no per-agent definition for Pi either, and grugops does " +
-  "not configure Pi's own thinking level.";
+  "Pi ships no sub-agents in its core; the `pi-subagents` package adds them, with a per-agent `model` field, and " +
+  "grugops does not configure Pi's own thinking level.";
 
 /** The predicate that follows the host name at the start of the no-sub-agents clause. */
 const NO_SUB_AGENTS_PREDICATE = " ships no sub-agents";
 
 /**
- * THE UNKNOWN CLAUSE (plan 34.1-04, D-12), verbatim, on the same physical line as the scope sentence and the Pi clause.
+ * THE UNKNOWN CLAUSE (plan 34.1-04, D-12; rewritten by plan 47-06, D-26), verbatim, on the same physical line as the
+ * scope sentence and the Pi clause.
  *
- * Antigravity CLI replaced Gemini CLI in the registry. Whether it accepts a per-agent `model` field was not researched,
- * so it is in neither the per-agent clause (which says each host it names ACCEPTS the field) nor the Pi clause (which
- * says the host ships no sub-agents). It gets a clause of its own whose subject is the host it names, read off the
- * clause's grammar by `namedUnknownClauseHost()` below, never off the registry.
+ * Antigravity CLI is in neither the per-agent clause nor the Pi clause, because its `model` field takes only three
+ * values. It gets a clause of its own whose subject is the host it names, read off the clause's grammar by
+ * `namedUnknownClauseHost()` below, never off the registry. The clause also carries the one run-time unknown: whether
+ * each host honours the field at run time stays `UNKNOWN - verify` until a named human runs it live (D-26).
  */
 const UNKNOWN_CLAUSE =
-  "Whether Antigravity CLI accepts a per-agent `model` field is `UNKNOWN - verify`; this kit emits no per-role agent " +
-  "definition for it either, and the one launch agent it writes for it carries no `model` field.";
+  "Antigravity CLI accepts a per-agent `model` field only as `inherit`, `flash` or `pro`, so its map takes only " +
+  "those values, and whether each host honours the field at run time is `UNKNOWN - verify` until a named human " +
+  "runs it live.";
 
-/** The words that open the unknown clause, before the host name, and the predicate that follows the host name. */
-const UNKNOWN_CLAUSE_OPEN = "Whether ";
-const UNKNOWN_CLAUSE_PREDICATE = " accepts a per-agent";
+/** The words that open the unknown clause, before the host name (none: the host opens it), and the predicate after it. */
+const UNKNOWN_CLAUSE_OPEN = "";
+const UNKNOWN_CLAUSE_PREDICATE = " accepts a per-agent `model` field only as";
+
+/**
+ * THE EFFORT SENTENCE (plan 47-06, D-33), verbatim, on the same physical line as the scope sentence: the effort dial
+ * still reaches Claude Code only.
+ */
+const EFFORT_SCOPE_SENTENCE =
+  "The effort dial reaches Claude Code only: no reasoning-effort or thinking field is written on another host in " +
+  "this release.";
 
 /** The heading that opens the authority's scope section — the left bound of every section-scoped read. */
 const SCOPE_SECTION_HEADING = "## Host-CLI scope of the model and effort dials";
@@ -353,7 +367,10 @@ const SCOPE_SECTION_HEADING = "## Host-CLI scope of the model and effort dials";
 const CITATION_BLOCK_HEADING = "References for each host CLI named above";
 
 /** The retrieval dates the citation block heading states, one per retrieval round. */
-const CITATION_RETRIEVAL_DATES = ["retrieved 2026-08-20", "Pi retrieved 2026-10-06", "Antigravity retrieved 2026-10-11"] as const;
+const CITATION_RETRIEVAL_DATES = [
+  "Codex CLI, Antigravity CLI and OpenCode retrieved 2026-12-02",
+  "GitHub Copilot CLI and Pi retrieved 2026-12-03",
+] as const;
 
 /**
  * The assumption-A1 block's OWN anchor.
@@ -796,6 +813,13 @@ describe("model dial — one authority for the Claude-Code-only scope statement 
     expect(line, "the unknown clause must sit in the same paragraph as the scope sentence").toContain(UNKNOWN_CLAUSE);
     expect(occurrences(UNKNOWN_CLAUSE, "UNKNOWN - verify")).toBe(1);
     expect(occurrences(readSurface("pointer"), UNKNOWN_CLAUSE)).toBe(0);
+  });
+
+  it("the effort sentence is PRESENT in the scope section, exactly once, on the scope sentence's line, and ABSENT from the config field reference (plan 47-06, D-33)", () => {
+    expect(occurrences(readSurface("authority"), EFFORT_SCOPE_SENTENCE)).toBe(1);
+    const line = scopeSection().split("\n").find((l) => l.includes(SCOPE_SENTENCE)) ?? "";
+    expect(line, "the effort sentence must sit in the same paragraph as the scope sentence").toContain(EFFORT_SCOPE_SENTENCE);
+    expect(occurrences(readSurface("pointer"), EFFORT_SCOPE_SENTENCE)).toBe(0);
   });
 
   it("the unknown-clause host is named by neither the per-agent clause nor the Pi clause", () => {
@@ -1832,7 +1856,7 @@ describe("model dial — the Refusals and closed-set paragraphs name the module'
     const line = lineStartingWith(pointer(), "**What is closed, and what is not.**", "closed-set paragraph");
     const words = backticked(line);
     const missing = [
-      ...["models.roles", "models.effort", "models.effort.roles"]
+      ...["models.roles", "models.effort", "models.effort.roles", "models.hosts"]
         .filter((set) => !words.includes(set))
         .map((set) => `closed key set "${set}" missing from the closed-set paragraph`),
       ...[...new Set<string>([...MODELS_KEYS, ...EFFORT_KEYS])]
