@@ -3171,6 +3171,7 @@ const ROLE_CEILINGS = {
     "designer.md": "2957 2799", // Phase 40, measured 2640 B
     "greenfield-mapper.md": "2546 2410", // Phase 40, measured 2273 B
     "brownfield-mapper.md": "2252 2131", // Phase 40, measured 2010 B
+    "consultant.md": "2016 1908", // Phase 47 (D-02, CON-01), target 1800 B; written before the role
 };
 // The ceiling the per-file loop sees for a role with no ROLE_CEILINGS key: none. It is the empty
 // string, never a default number, so an unmeasured role gets no size verdict and fails closed.
