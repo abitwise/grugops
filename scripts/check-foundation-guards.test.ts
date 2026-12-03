@@ -8438,17 +8438,17 @@ describe("check-foundation-guards.js (SDLC-02 / SC2 fail-proof harness)", () => 
 
   // ── (Plan 40-09, PLAIN-04) guard_role_corpus_total: all role text under one byte budget. ──────
   //
-  // The FAIL and WARN lines are test literals, never read from the guard: FAIL above 67,383 B
-  // ([v3.0, D-1]), WARN above 64,000 B (Phase 40 D-03/D-04). Each case reads only the
+  // The FAIL and WARN lines are test literals, never read from the guard: FAIL above 71,600 B and
+  // WARN above 68,000 B (human decision 2026-12-02, Phase 47 D-01). Each case reads only the
   // guard_role_corpus_total section (attributed by banner), because padding a role legitimately
   // reddens guard_role_size in the same run; the discriminating cases assert on both sections.
   // Totals are measured from the mirror itself (the mirror normalizes role files), never from a
   // number typed here.
-  const CORPUS_FAIL = 67383;
-  const CORPUS_WARN = 64000;
+  const CORPUS_FAIL = 71600;
+  const CORPUS_WARN = 68000;
   const corpusSection = (r: SpawnSyncReturns<string>): string[] =>
     guardSection(out(r), "guard_role_corpus_total");
-  const CORPUS_VERDICT = /^ {2}(PASS|WARN|FAIL) {2}role corpus (\d+) B over (\d+)\/(\d+) files; FAIL above 67383, WARN above 64000/;
+  const CORPUS_VERDICT = /^ {2}(PASS|WARN|FAIL) {2}role corpus (\d+) B over (\d+)\/(\d+) files; FAIL above 71600, WARN above 68000/;
   const corpusVerdict = (section: string[]): { level: string; total: number; files: string } | undefined => {
     const hits = section.map((l) => CORPUS_VERDICT.exec(l)).filter((x) => x !== null);
     if (hits.length !== 1) return undefined;
@@ -8496,14 +8496,14 @@ describe("check-foundation-guards.js (SDLC-02 / SC2 fail-proof harness)", () => 
     for (const x of fileLines) expect(Number(x![2])).toBe(sizes[x![1]!]);
   }, 120_000);
 
-  it("corpus total: exactly 67,383 B is not a FAIL, and 67,384 B is (PLAIN-04 adjacency)", () => {
+  it("corpus total: exactly 71,600 B is not a FAIL, and 71,601 B is (PLAIN-04 adjacency, D-01)", () => {
     const at = corpusVerdict(corpusSection(runIn(mirrorAtCorpusTotal(CORPUS_FAIL))));
     expect(at).toMatchObject({ level: "WARN", total: CORPUS_FAIL });
     const over = corpusVerdict(corpusSection(runIn(mirrorAtCorpusTotal(CORPUS_FAIL + 1))));
     expect(over).toMatchObject({ level: "FAIL", total: CORPUS_FAIL + 1 });
   }, 120_000);
 
-  it("corpus total: exactly 64,000 B passes, and 64,001 B WARNs (PLAIN-04 adjacency)", () => {
+  it("corpus total: exactly 68,000 B passes, and 68,001 B WARNs (PLAIN-04 adjacency, D-01)", () => {
     const at = corpusVerdict(corpusSection(runIn(mirrorAtCorpusTotal(CORPUS_WARN))));
     expect(at).toMatchObject({ level: "PASS", total: CORPUS_WARN });
     const over = corpusVerdict(corpusSection(runIn(mirrorAtCorpusTotal(CORPUS_WARN + 1))));
@@ -8551,6 +8551,10 @@ describe("check-foundation-guards.js (SDLC-02 / SC2 fail-proof harness)", () => 
   // 64,001 B before the protocol is padded (the remainder measured -205 B). 0.04 leaves the protocol
   // about 370 B of remainder and keeps every role under its per-file FAIL, so both cases keep their
   // claim: the total goes off while no role fails on its own.
+  //
+  // Plan 47-03, 2026-12-03: the human raised the lines to WARN 68,000 B and FAIL 71,600 B (Phase 47
+  // D-01), so the protocol's remainder grows by 4,000 B against the WARN line and by 4,217 B against
+  // the FAIL line. 0.04 is kept; both cases still assert a remainder of at least the pad overhead.
   const ROLE_GROWTH = 0.04;
 
   it("corpus total: every role under its per-file FAIL and the protocol (total-only) carrying the rest WARNs (PLAIN-04, D-04)", () => {
@@ -8571,8 +8575,8 @@ describe("check-foundation-guards.js (SDLC-02 / SC2 fail-proof harness)", () => 
     expect(r.status).toBe(0);
   }, 120_000);
 
-  it("corpus total: every role under its per-file FAIL and the protocol (total-only) carrying the rest crosses 67,383 B and goes red (PLAIN-04 discriminating, D-04)", () => {
-    // On the Phase 40 tree one common fraction cannot reach 67,384 B below +12% (the corpus is
+  it("corpus total: every role under its per-file FAIL and the protocol (total-only) carrying the rest crosses 71,600 B and goes red (PLAIN-04 discriminating, D-04, D-01)", () => {
+    // On the Phase 40 tree one common fraction cannot reach 71,601 B below +12% (the corpus is
     // smaller than the 40-02 allocation), so every role grows by one fraction below +12% and the
     // protocol, which has no per-file ceiling and is held only by this total, takes the remainder.
     const m = consistentMirror();

@@ -40,8 +40,9 @@
 //                        within a single role file. Intra-file only, deliberately.
 //   guard_role_size    — per-role byte ceiling, re-baselined from the Phase 40 measurement (D-07).
 //   guard_role_corpus_total — Phase 40 (PLAIN-04, D-03/D-04): the summed bytes of every `.md` in
-//                        agent-factory/roles/ (19 roles + the protocol) FAIL above 67,383 B and WARN
-//                        above 64,000 B. The scan set is derived and held to ROLE_COUNT + 1.
+//                        agent-factory/roles/ (the roles + the protocol) FAIL above 71,600 B and WARN
+//                        above 68,000 B (raised by the human on 2026-12-02, Phase 47 D-01). The scan
+//                        set is derived and held to ROLE_COUNT + 1.
 //   guard_role_frontmatter — Phase 39 (TIER-07): every roles-directory file is admitted by the
 //                        canonical grammar under ROLE_SCHEMA (admitRole), and its `skills:` value,
 //                        if any, is read by roleSkillsOf. Red naming the file and the refusal.
@@ -3520,7 +3521,7 @@ function guardRoleClauseUniqueness(): void {
 // commented with the bytes measured. The old baselines and their history comments no longer describe
 // the files, so they are gone (docs/audit/29-ceiling-rebaseline.md keeps the earlier history).
 // `_role-switch-protocol.md` has no entry here because the key set is checked two-way against
-// listRoles(), which excludes it; guard_role_corpus_total covers it inside the 67,383 B total.
+// listRoles(), which excludes it; guard_role_corpus_total covers it inside the 71,600 B total.
 const ROLE_CEILINGS: Readonly<Record<string, string>> = {
   "orchestrator.md":       "6546 6195", // Phase 40, measured 5844 B
   "security-nfr.md":       "3970 3757", // Phase 40, measured 3544 B
@@ -3618,13 +3619,16 @@ function guardRoleSize(): void {
 // FAIL when the total is above ROLE_CORPUS_FAIL, WARN when above ROLE_CORPUS_WARN, else PASS. A
 // WARN is advisory (it does not fail the build); it marks the headroom Phases 41 and 42 need.
 // ---------------------------------------------------------------------------
-// [v3.0, D-1]: one corpus total of 67,383 B covers all roles. This is the hard cap; never raise it to
-// reach green. A role over budget moves detail into the workflow that runs it (Phase 40 D-05).
-const ROLE_CORPUS_FAIL = 67383;
-// Phase 40 D-03/D-04: the headroom target. The approved 40-02 allocation summed to 63,200 B; the WARN
-// line sits at 64,000 B so about 3 KB stays free for Phase 41's orchestrator text and Phase 42's
-// per-role skills line.
-const ROLE_CORPUS_WARN = 64000;
+// One corpus total covers all roles; this is the hard cap. The human raised both lines on 2026-12-02
+// for Phase 47 (decision D-01, .planning/phases/47-universal-consultant/47-CONTEXT.md) to make room for
+// the consultant role and the pointer lines other roles gain for it. The previous values were 67,383 B
+// (FAIL, [v3.0, D-1]) and 64,000 B (WARN, Phase 40 D-03/D-04). The fail line stays about 5.3% above the
+// warning line, the earlier ratio. Never raise either line to reach green: any further raise needs a
+// new recorded human decision. A role over budget moves detail into the workflow that runs it (Phase 40
+// D-05).
+const ROLE_CORPUS_FAIL = 71600;
+// The warning line, raised with the fail line by the same human decision (2026-12-02, Phase 47 D-01).
+const ROLE_CORPUS_WARN = 68000;
 
 function guardRoleCorpusTotal(): void {
   process.stdout.write(
