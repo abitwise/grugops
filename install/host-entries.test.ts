@@ -25,7 +25,8 @@ import { spawnSync } from "node:child_process";
 import { HOST_TOOLS, HOST_TOOL_COUNT, ROUTE_POINTERS, KIT_ROUTE, AGENT_SKILL_REL, ANTIGRAVITY_AGENT_REL, agentFlag, launchSession, type HostTool } from "./host-tools.js";
 import { renderedEntryRels } from "../scripts/generate-host-entries.js";
 import { LEGACY_ADAPTER_KINDS, contentRecord, fileRecord } from "./install-marker.js";
-import { INSTALL_JS, MARKER_REL, REPO_ROOT, pathText, runInstall, runUninstall, spawnBin, type Run } from "./installer-paths.test-support.js";
+import { INSTALL_JS, MARKER_REL, REPO_ROOT, hostSetSource, pathText, runInstall, runUninstall, spawnBin, type Run } from "./installer-paths.test-support.js";
+import { srcHostSubagentFiles } from "./kit-source.js";
 import { fileRecords, markerLedger, readMarkerObject, withLedger, withoutAgentsField } from "./ledger.test-support.js";
 import { BOARD_REL } from "./state-layout.js";
 
@@ -523,4 +524,60 @@ describe(`host entries: every whole-file entry, derived (${ENTRY_RELS.length}: $
       expect(ta, `${rel} holds a leading-slash path`).not.toMatch(/(^|[\s`"'(=])\/[^\s]/m);
     }
   });
+});
+
+// ── HOST ROLE SUB-AGENT SETS (phase 47, plan 47-11, D-20, D-22) ─────────────────────────────────────────────────────
+// install --<host> writes that host's role sub-agent set: the SET is the kit source's committed files
+// (srcHostSubagentFiles), the BYTES are the mirror render's. Until plan 47-14 commits the sets this repository has
+// none, so every case installs from hostSetSource(), a temporary copy of the working tree in which the generator has
+// written them. Each case uses a scratch HOME.
+
+/** The registry row with id `id`. */
+const rowOf = (id: string): HostTool => {
+  const h = HOST_TOOLS.find((x) => x.id === id);
+  if (h === undefined) throw new Error(`premise: the registry has a ${id} row`);
+  return h;
+};
+/** A scratch row with a scratch HOME beside it. */
+function hostSetRow(): { target: string; kitHome: string; home: string } {
+  const row = scratchRow();
+  const home = join(dirname(row.target), "home");
+  mkdirSync(home, { recursive: true });
+  return { ...row, home };
+}
+/** Every committed file of host `id`'s set in `src`, as target-relative paths. */
+function setOf(src: string, id: string): string[] {
+  const set = srcHostSubagentFiles(src, id);
+  if (set === null) throw new Error(`premise: ${id}'s set in ${src} can be read`);
+  return set;
+}
+
+describe("host sub-agent sets (47-11)", () => {
+  it("tracer (47-11): install --opencode writes one file per committed OpenCode role file, with the generator's zero-config bytes, plus the launch agent; uninstall --opencode removes them all", () => {
+    const src = hostSetSource();
+    const { target, kitHome, home } = hostSetRow();
+    const opencode = rowOf("opencode");
+    const set = setOf(src, "opencode");
+    expect(set.length, "premise: the temporary source carries an OpenCode set").toBeGreaterThan(0);
+    for (const rel of set) expect(rel.startsWith(opencode.subagents.adapterDir), rel).toBe(true);
+    expect(existsSync(at(target, ".opencode")), "premise: the target has no .opencode").toBe(false);
+
+    const r = runInstall(target, kitHome, [agentFlag(opencode)], { src, home });
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    const marker = readMarkerObject(target);
+    for (const rel of set) {
+      const written = readFileSync(at(target, rel));
+      expect(written.equals(readFileSync(at(src, rel))), `${rel}: the installed bytes are not the generator's`).toBe(true);
+      expect(reports(r.stdout, "created", rel), r.stdout).toBe(true);
+      expect(fileRecords(marker, false)[rel], `${rel} is not a kit-false ledger file entry`).toBe(fileRecord(written, lstatSync(at(target, rel)).mode));
+      expect(written.toString("utf8"), `${rel} carries a model line at zero config`).not.toMatch(/^model:/m);
+    }
+    expect(lstatSync(at(target, opencode.launchAgent!)).isFile(), "the launch agent is written").toBe(true);
+    expect(set, "the launch agent is not a member of the set").not.toContain(opencode.launchAgent);
+
+    const u = runUninstall(target, kitHome, { src, home }, [agentFlag(opencode)]);
+    expect(u.status, u.stdout + u.stderr).toBe(0);
+    for (const rel of set) expect(existsSync(at(target, rel)), `${rel} left after uninstall`).toBe(false);
+    expect(existsSync(at(target, ".opencode")), "the .opencode tree install made is gone, as before the install").toBe(false);
+  }, 240_000);
 });

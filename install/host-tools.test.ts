@@ -1499,6 +1499,51 @@ function expectLaunchWording(h: HostTool): void {
   expect(launchInvoke(h), h.id).toBe(clause + (note === null ? "" : " (" + note + ")") + (lf.caution === null ? "" : ". Warning: " + lf.caution));
 }
 
+// ── hostFootprint and the role sub-agent sets (phase 47, plan 47-11, D-05, D-20) ─────────────────────────────────────
+// Each non-Claude row's role sub-agent directory joins its own footprint, so ownership of a set is per agent. Codex CLI
+// and Antigravity CLI share the `agent-skill` kind, so the directory must join through the row and never the kind.
+describe("hostFootprint: each host's role sub-agent directory (47-11, D-20)", () => {
+  const row = (id: string): HostTool => {
+    const h = HOST_TOOLS.find((x) => x.id === id);
+    if (h === undefined) throw new Error(`premise: the registry has a ${id} row`);
+    return h;
+  };
+
+  it("47-11: OpenCode's footprint includes .opencode/agents/", () => {
+    expect(row("opencode").subagents.adapterDir, "premise: OpenCode's sub-agent directory").toBe(".opencode/agents/");
+    expect(hostFootprint(row("opencode"))).toContain(".opencode/agents/");
+  });
+
+  it("47-11: Codex CLI's footprint includes .codex/agents/ and not .agents/agents/; Antigravity CLI's the reverse", () => {
+    expect(hostFootprint(row("codex"))).toContain(".codex/agents/");
+    expect(hostFootprint(row("codex"))).not.toContain(".agents/agents/");
+    expect(hostFootprint(row("antigravity"))).toContain(".agents/agents/");
+    expect(hostFootprint(row("antigravity"))).not.toContain(".codex/agents/");
+    expect(row("codex").adapter, "premise: the two rows share an adapter kind").toBe(row("antigravity").adapter);
+    expect(entryOwners({ path: ".codex/agents/grugops-designer.toml", kind: "file" })).toEqual(["codex"]);
+    expect(entryOwners({ path: ".agents/agents/grugops-designer/agent.md", kind: "file" })).toEqual(["antigravity"]);
+    expect(entryOwners({ path: ".agents/agents/grugops-designer", kind: "dir" })).toEqual(["antigravity"]);
+    expect(entryOwners({ path: ".codex", kind: "dir" })).toEqual(["codex"]);
+  });
+
+  it("47-11: a Copilot CLI role file is owned by Copilot CLI alone, and so is each other host's", () => {
+    expect(entryOwners({ path: ".github/agents/grugops-designer.agent.md", kind: "file" })).toEqual(["copilot"]);
+    expect(entryOwners({ path: ".opencode/agents/grugops-designer.md", kind: "file" })).toEqual(["opencode"]);
+    expect(entryOwners({ path: ".pi/agents/grugops-designer.md", kind: "file" })).toEqual(["pi"]);
+    expect(entryOwners({ path: ".pi/agents", kind: "dir" })).toEqual(["pi"]);
+  });
+
+  it("47-11: Claude Code's footprint gains nothing (its adapters are under .claude/), and every other row ends with its directory", () => {
+    expect([...hostFootprint(row("claude"))]).toEqual([...ADAPTER_FOOTPRINT[row("claude").adapter]]);
+    for (const h of HOST_TOOLS) {
+      if (h.id === "claude") continue;
+      const fp = hostFootprint(h);
+      expect(fp[fp.length - 1], h.id).toBe(h.subagents.adapterDir);
+      expect(h.subagents.adapterDir.endsWith("/"), h.id).toBe(true);
+    }
+  });
+});
+
 describe("HostTool.launchAgent: the per-host launch file (quick task 261018-hs8, D-01, D-05)", () => {
   it("every registry row states launchAgent (a string or null), so no row leaves it out", () => {
     for (const h of HOST_TOOLS) {
@@ -1567,7 +1612,9 @@ describe("HostTool.launchAgent: the per-host launch file (quick task 261018-hs8,
     for (const h of HOST_TOOLS) {
       const launch = h.launchAgent === null ? [] : [h.launchAgent];
       expect([...hostPointers(h)], h.id).toEqual([...new Set([...ROUTE_POINTERS[h.adapter], ...launch])]);
-      expect([...hostFootprint(h)], h.id).toEqual([...new Set([...ADAPTER_FOOTPRINT[h.adapter], ...launch])]);
+      // Plan 47-11 (2026-12-03, D-20): every row but Claude Code adds its role sub-agent directory last.
+      const subagents = h.id === "claude" ? [] : [h.subagents.adapterDir];
+      expect([...hostFootprint(h)], h.id).toEqual([...new Set([...ADAPTER_FOOTPRINT[h.adapter], ...launch, ...subagents])]);
     }
   });
 
@@ -1578,7 +1625,9 @@ describe("HostTool.launchAgent: the per-host launch file (quick task 261018-hs8,
     expect(entryOwners({ path: ".agents", kind: "dir" })).toEqual(ids("codex", "antigravity"));
     expect(entryOwners({ path: AGENT_SKILL_REL, kind: "file" })).toEqual(ids("codex", "antigravity"));
     expect(entryOwners({ path: ".agents/agents", kind: "file" }), "a file named like the launch directory").toEqual([]);
-    expect(entryOwners({ path: ".agents/agents/other.md", kind: "file" }), "another file in the launch directory").toEqual([]);
+    // Plan 47-11 (2026-12-03, D-20): `.agents/agents/` is Antigravity CLI's role sub-agent directory, so any file under
+    // it belongs to Antigravity CLI alone. Ownership names the agent; only a ledger entry makes a file removable.
+    expect(entryOwners({ path: ".agents/agents/other.md", kind: "file" }), "another file in the launch directory").toEqual(["antigravity"]);
     for (const h of LAUNCH_ROWS) expect(entryOwners({ path: h.launchAgent!, kind: "file" }), h.launchAgent!).toEqual([h.id]);
     // Task 2 (2026-10-18): each new launch file's directory belongs to its one row, and so does the parent directory
     // install makes for it, including `.github`, which Copilot CLI's block file already gave it.

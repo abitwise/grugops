@@ -958,20 +958,28 @@ export function hostPointers(h: HostTool): readonly string[] {
 }
 
 /**
- * hostFootprint (quick task 261018-hs8, D-05): THE ONE ANSWER to "which target paths belong to host `h`":
- * ADAPTER_FOOTPRINT of its adapter kind, then its launchAgent when it has one, without duplicates, in that order.
- * entryOwners reads it, so ownership of a launch file is per agent: `uninstall --codex` while Antigravity CLI stays
- * keeps `.agents/agents/grugops-orchestrator.md`, and `uninstall --antigravity` while Codex CLI stays removes it.
+ * hostFootprint (quick task 261018-hs8, D-05; phase 47, plan 47-11, D-20): THE ONE ANSWER to "which target paths
+ * belong to host `h`": ADAPTER_FOOTPRINT of its adapter kind, then its launchAgent when it has one, then, for every row
+ * but Claude Code, its role sub-agent directory (`subagents.adapterDir`, a prefix ending in `/`), without duplicates, in
+ * that order. Claude Code's adapters already sit under its kind's `.claude/` prefix, so its row adds nothing.
+ * entryOwners reads it, so ownership of a launch file and of a sub-agent set is per agent: `uninstall --codex` while
+ * Antigravity CLI stays keeps `.agents/agents/grugops-orchestrator.md` and Antigravity CLI's `.agents/agents/` set, and
+ * `uninstall --antigravity` while Codex CLI stays removes them. Codex CLI and Antigravity CLI share the `agent-skill`
+ * kind, so a sub-agent directory joins a footprint only through its own row, never through the kind (D-05): neither
+ * owns the other's set. The directory is a prefix for ownership only; what uninstall removes under it is still decided
+ * by the install ledger, so a user's own file there (no ledger entry) is never removed.
  */
 export function hostFootprint(h: HostTool): readonly string[] {
   const kind = ADAPTER_FOOTPRINT[h.adapter];
-  return h.launchAgent === null ? kind : [...new Set([...kind, h.launchAgent])];
+  const launch = h.launchAgent === null ? [] : [h.launchAgent];
+  const subagents = h.id === "claude" ? [] : [h.subagents.adapterDir];
+  return [...new Set([...kind, ...launch, ...subagents])];
 }
 
 /**
  * entryOwners (phase 34.1, D-05, D-20): THE ONE ANSWER to "which agents own this install-ledger entry". The ids, in
  * registry order, of the HOST_TOOLS rows whose hostFootprint (its adapter kind's ADAPTER_FOOTPRINT, then its own
- * launchAgent, quick task 261018-hs8) holds a path p such that p equals
+ * launchAgent, quick task 261018-hs8, then its own role sub-agent directory, plan 47-11) holds a path p such that p equals
  * entry.path, or p ends in "/" and entry.path starts with p, or entry.kind is "dir" and p starts with entry.path + "/"
  * (a directory on the way to the agent's file). Two rows on one kind both own its paths (Codex CLI and Antigravity CLI
  * share AGENT_SKILL_REL), so a file two agents share stays while either is installed, and a launch file belongs to its

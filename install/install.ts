@@ -104,6 +104,8 @@ import {
   srcSkillNames,
   srcAdapterFiles,
   srcNestedAdapterFiles,
+  // Phase 47, plan 47-11 (D-20): the one lister of a host's committed role sub-agent set (the SET install writes).
+  srcHostSubagentFiles,
   hasSourceMarkers,
   kitNameCollisions,
   // Plan 43-06 (D-11, D-27): the shipped user docs, declared once; copyKit stages them beside the kit.
@@ -1090,6 +1092,18 @@ function targetAdapterFiles(): string[] | null {
 // the file, so it claims no ownership, and an upgrade keeps its exit status. The note repeats on every run until the
 // file is gone. This path also only reads: nothing is removed, renamed, written or recorded for the file.
 let RENDERED_ADAPTERS: readonly string[] | null = null;
+// HOST_SET_RENDER (phase 47, plan 47-11, D-20, D-22): the bytes of every non-Claude host's role sub-agent set, as this
+// run's mirror render produced them, keyed by the target-relative path. THE SET is never taken from here: it is
+// srcHostSubagentFiles(GRUGOPS_SRC, id), the committed files, the same lister the freshness gate and uninstall use; the
+// render supplies only each member's BYTES, so the target's `models.hosts` reaches the written files. Filled once per
+// run by captureHostSets, inside a render's callback (the mirror exists only there): by buildKitPlan's render when
+// Claude Code is chosen, else by writeHostSubagentSets' own render. Null: no render ran in this run yet. `problems`
+// names each set member the render did not produce or that could not be read back. Declared above the doctor so no
+// early branch meets it in its temporal dead zone; the doctor never reads it.
+type HostSetRender =
+  | { readonly ok: true; readonly bytes: ReadonlyMap<string, Buffer>; readonly problems: ReadonlyMap<string, string> }
+  | { readonly ok: false; readonly reason: string };
+let HOST_SET_RENDER: HostSetRender | null = null;
 // ADAPTER_PATH: the one spelling of a kit adapter's repo-relative path in the target, for both paths.
 const ADAPTER_PATH = /^\.claude\/agents\/(grugops-[^/]+\.md)$/;
 // shippedAdapter: the one shipped rule (the kit source's adapter directory, or this run's render), for both paths.
@@ -5107,6 +5121,169 @@ function refreshOwnFile(w: InstallWrite, rel: string, label: string): RefreshOut
     `${rel} (${label}: install's own copy from an earlier install, unedited, held no kit route or was older; replaced with the current text and recorded)`,
   );
   return "refreshed";
+}
+
+// ── HOST ROLE SUB-AGENT SETS (phase 47, plan 47-11, D-20, D-22) ───────────────────────────────────────────────────────
+// Each chosen host other than Claude Code gets its role sub-agent set: one pointer-only file per non-coordinator
+// adapter, under its registry row's `subagents.adapterDir` (scripts/host-subagents.ts renders them). THE SET is the
+// committed files, srcHostSubagentFiles(GRUGOPS_SRC, id), the one lister uninstall and the freshness gate use too; THE
+// BYTES are the mirror render's (HOST_SET_RENDER), the same generator run that renders `.claude/agents/`, so the
+// target's `models.hosts` reaches the written files. Each file follows the whole-file entry rules: created only where
+// nothing is, recorded in the install ledger as a kit-false `file` entry with its hash, refreshed only while it is
+// install's own unedited copy, a user's file at the path left untouched and reported, and `would-add` with no write
+// under DRY_RUN. The files are not route carriers (a host reads them only when its Orchestrator spawns a role), so the
+// route-note pass and the doctor's carrier checks never see them.
+
+// captureHostSets: read every non-Claude host's set out of a completed render, inside the render's callback. A render
+// that did not complete records its reason, so every chosen host's set is refused with it.
+function captureHostSets(render: MirrorResult): void {
+  if (!render.ok) {
+    HOST_SET_RENDER = { ok: false, reason: render.reason };
+    return;
+  }
+  const bytes = new Map<string, Buffer>();
+  const problems = new Map<string, string>();
+  for (const h of HOST_TOOLS) {
+    if (h.id === "claude") continue;
+    for (const rel of srcHostSubagentFiles(GRUGOPS_SRC, h.id) ?? []) {
+      const read = readUserFile(join(render.value.dir, ...rel.split("/")));
+      if (read.state === "ok") bytes.set(rel, read.bytes);
+      else problems.set(rel, read.state === "absent" ? "the render did not produce it" : `the rendered file ${unreadState(read)}`);
+    }
+  }
+  HOST_SET_RENDER = { ok: true, bytes, problems };
+}
+
+// hostSetLabel: the label of every line about one host's sub-agent set or one of its files.
+const hostSetLabel = (h: HostTool): string => `${h.shortName} sub-agent`;
+
+// writeHostSubagentSets: the host-set step of an install run, for each chosen host but Claude Code, in registry order.
+// A set the kit source does not carry (an empty listing) is a `skipped` line and needs no render. Every other refusal
+// is a counted verify that writes no file of that host's set: the kit source's directory cannot be read, the render
+// did not complete, or a member is missing from the render. `skipSet` names the hosts whose set this run must not
+// touch at all (plan 47-11 Task 4: Pi without the `pi-subagents` package); their step is decided by the caller.
+function writeHostSubagentSets(ledger: LedgerRead, skipSet: ReadonlySet<string>): void {
+  for (const h of SELECTION) {
+    if (h.id === "claude" || skipSet.has(h.id)) continue;
+    const dir = h.subagents.adapterDir;
+    const label = hostSetLabel(h);
+    const srcDir = join(GRUGOPS_SRC, ...dir.split("/").filter((s) => s !== ""));
+    const set = srcHostSubagentFiles(GRUGOPS_SRC, h.id);
+    if (set === null) {
+      verify(`${dir} (${label}s): cannot read ${srcDir}, so the set to install is unknown. No file of this set was written.`);
+      continue;
+    }
+    if (set.length === 0) {
+      report("skipped", `${dir} (${label}s: the kit source has no role sub-agent file under ${srcDir} — nothing was written)`);
+      continue;
+    }
+    if (HOST_SET_RENDER === null) renderAdaptersInMirror(captureHostSets);
+    const render: HostSetRender | null = HOST_SET_RENDER;
+    if (render === null || !render.ok) {
+      verify(
+        `${dir} (${label}s): ${render === null ? "the render did not run" : render.reason}\n` +
+          `                 No file of this set was written, and every file already under ${dir} was left as it was. ` +
+          `The model configuration this run reads is ${renderConfigInput().label}; ${TEMP_MIRROR_DISCLAIMER}`,
+      );
+      continue;
+    }
+    const missing = set.filter((rel) => !render.bytes.has(rel));
+    if (missing.length > 0) {
+      verify(
+        `${dir} (${label}s): ${missing.length} member(s) of the set in the kit source were not produced by this run's ` +
+          `render: ${missing.map((rel) => `${rel} (${render.problems.get(rel) ?? "not read"})`).join(", ")}. No file of ` +
+          `this set was written. Re-run the installer from ${COMPLETE_SOURCE}.`,
+      );
+      continue;
+    }
+    for (const rel of set) {
+      const want = render.bytes.get(rel);
+      if (want !== undefined) writeHostSubagentFile(ledger, rel, want, label);
+    }
+    retireStaleHostSubagents(ledger, h, set);
+  }
+}
+
+// writeHostSubagentFile: one file of a host's set, `want` its rendered bytes. The target path is read through
+// readForWrite (DC-3: a link, a hard link, a FIFO, a directory or a non-directory on the way is never read or written
+// through), then:
+//   blocked → a counted verify; nothing is written;
+//   ok      → a file is there. Install's own unedited copy (owns answers owned on a `sha256:` record of the previous
+//             ledger) is skipped when current and otherwise refreshed and recorded (`would-refresh` under DRY_RUN);
+//             anything else is the user's, left untouched and reported;
+//   create  → `would-add` under DRY_RUN; otherwise an exclusive create (writeTargetFile "create", which records each
+//             directory this run made in CREATED_DIRS), recorded as a kit-false `file` entry with its hash.
+function writeHostSubagentFile(ledger: LedgerRead, rel: string, want: Buffer, label: string): void {
+  const file = join(TARGET, ...rel.split("/"));
+  const cur = readForWrite(TARGET, file);
+  if (cur.state === "blocked") {
+    verify(`${rel} (${label}): ${blockedAt(cur, file)}. It was left untouched and nothing was written.`);
+    return;
+  }
+  if (cur.state === "ok") {
+    const own = owns(ledger, TARGET, rel, "file");
+    if (!own.owned || !own.entry.content.startsWith("sha256:")) {
+      report("skipped", `${rel} (${label}: a file is already there that install did not write or that was edited since — left untouched)`);
+      return;
+    }
+    if (cur.bytes.equals(want)) {
+      report("skipped", `${rel} (${label}: install's own, already current)`);
+      return;
+    }
+    if (DRY_RUN) {
+      report("would-refresh", `${rel} (${label}: install's own copy from an earlier install, unedited, is not the current text)`);
+      return;
+    }
+    if (!writeTargetFile(file, want, "ok", rel)) return;
+    recordCreatedFile(file, writtenFileRecord(file, want));
+    report("refreshed", `${rel} (${label}: install's own copy from an earlier install, unedited, was older; replaced with the current text and recorded)`);
+    return;
+  }
+  if (DRY_RUN) {
+    report("would-add", `${rel} (${label})`);
+    return;
+  }
+  if (writeTargetFile(file, want, "create", rel)) {
+    recordCreatedFile(file, writtenFileRecord(file, want));
+    report("created", `${rel} (${label})`);
+  }
+}
+
+// retireStaleHostSubagents: a file of host `h`'s set an earlier install recorded writing (a kit-false `file` entry of
+// the previous ledger, named `grugops-…` under its sub-agent directory, not its launch agent or another whole-file
+// entry) that this kit's set no longer holds. While it still holds the recorded bytes (owns) it is install's own and
+// unedited, so it is removed (`would-remove` under DRY_RUN) and its record is dropped with it; a file changed since is
+// the user's, kept and reported. Install removes nothing else: a file the ledger does not record is never touched.
+function retireStaleHostSubagents(ledger: LedgerRead, h: HostTool, set: readonly string[]): void {
+  if (ledger.state !== "ok") return;
+  const label = hostSetLabel(h);
+  const prefix = `${h.subagents.adapterDir}grugops-`;
+  const entries = wholeFileEntryRels(HOST_TOOLS);
+  for (const e of entriesOfKind(ledger, "file")) {
+    if (e.kit || !e.path.startsWith(prefix) || set.includes(e.path) || e.path === h.launchAgent || entries.includes(e.path)) continue;
+    const path = join(TARGET, ...e.path.split("/"));
+    if (gone(path)) continue;
+    const own = owns(ledger, TARGET, e.path, "file");
+    if (!own.owned) {
+      report("left", `${e.path} (${label}: this kit version no longer ships it, and it was changed since install wrote it, so it is yours — kept)`);
+      continue;
+    }
+    if (DRY_RUN) {
+      report("would-remove", `${e.path} (${label}: this kit version no longer ships it; install's own unedited copy)`);
+      continue;
+    }
+    try {
+      unlinkSync(path);
+    } catch (err) {
+      verify(`${e.path} (${label}): this kit version no longer ships it, and install's own copy could not be removed (${errCode(err)}). It was left in place.`);
+      continue;
+    }
+    if (!gone(path)) {
+      verify(`${e.path} (${label}): this kit version no longer ships it, and install's own copy is still present after its removal.`);
+      continue;
+    }
+    report("removed", `${e.path} (${label}: this kit version no longer ships it; install's own unedited copy was removed)`);
+  }
 }
 
 // adapterRouteAfterRun (plan 34-33, D-27 point 2): whether the Claude Code adapters give a route to a real kit
@@ -9419,6 +9596,9 @@ function buildKitPlan(): KitPlan {
     // the span that reads it, and the write phase never reads it: it is gone by then (plan 33.1-31).
     const adapterSet = SRC_ADAPTERS;
     renderAdaptersInMirror((render) => {
+      // The same render produced every host's role sub-agent set (plan 47-11, D-22): its bytes are read here, while
+      // the mirror exists, so a run that chose Claude Code and other hosts renders once.
+      captureHostSets(render);
       // The REAL file on this machine. Named in every finding below because the generator's own
       // message names a temporary mirror path that does not exist on the user's filesystem.
       const targetConfigFile = renderConfigInput().label;
@@ -9879,6 +10059,9 @@ if (SELECTED_KINDS.has("copilot-pointer")) {
 // Every whole-file entry of the chosen agents (phase 34.1, plans 34.1-01 and 34.1-08): the derived set, in registry
 // order. An entry two chosen agents share is written once.
 for (const rel of wholeFileEntryRels(SELECTION)) writeWholeFileEntry(PREVIOUS_LEDGER, rel);
+// Every chosen host's role sub-agent set but Claude Code's (phase 47, plan 47-11, D-20, D-22): the committed set, with
+// this run's rendered bytes. Claude Code's adapters are the kit step's above.
+writeHostSubagentSets(PREVIOUS_LEDGER, new Set<string>());
 // The route-note pass, once, after every carrier write (plan 34-33): it only reads and reports.
 noteStrandingCarriers();
 
@@ -10716,7 +10899,9 @@ function agentClosingLines(): string[] {
       const groups = new Map<string, number>();
       for (const e of ledgerAfter.entries) {
         if (e.kind === "dir" || !entryOwners(e).includes(h.id)) continue;
-        const key = prefixes.find((p) => e.path.startsWith(p)) ?? e.path;
+        // A pointer of the row (its launch agent included) is named on its own, even when it lies under a footprint
+        // prefix: since plan 47-11 a host's sub-agent directory is a prefix, and its launch agent may sit in it.
+        const key = hostPointers(h).includes(e.path) ? e.path : (prefixes.find((p) => e.path.startsWith(p)) ?? e.path);
         groups.set(key, (groups.get(key) ?? 0) + 1);
       }
       const shown = [...groups].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([key, n]) => (key.endsWith("/") ? `${key} (${n} recorded)` : key));

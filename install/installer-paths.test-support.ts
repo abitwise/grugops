@@ -1460,3 +1460,34 @@ export const UNINSTALL_SOURCE_VARIANTS: readonly UninstallSourceVariantSpec[] = 
 /** Uninstall `target` with the kit source at `src` (plan 33.1-38): the cross-version, cross-checkout axis. */
 export const runUninstallWithSource = (target: string, grugopsHome: string, src: string, opts: RunOptions = {}): Run =>
   spawnBin(UNINSTALL_JS, [], target, grugopsHome, { ...opts, src });
+
+// ── a kit source that carries the host role sub-agent sets (phase 47, plan 47-11) ─────────────────────────────────
+// Until plan 47-14 commits the host sets (D-27), this repository's tree has none, so srcHostSubagentFiles lists [] for
+// every host and install writes no set from it. hostSetSource builds, once per test process, a temporary kit source that
+// does carry them: every tracked file of this repository outside `.planning/`, copied from the WORKING TREE (so a change
+// not yet committed is in it), then `node scripts/generate-role-adapters.js` run inside the copy, which writes every
+// host's set (and the Claude Code adapters) from the copy's own role corpus at zero config. Install it with
+// RunOptions.src, so GRUGOPS_SRC names it. The directory is removed when the process exits.
+let HOST_SET_SOURCE: string | null = null;
+export function hostSetSource(): string {
+  if (HOST_SET_SOURCE !== null) return HOST_SET_SOURCE;
+  const src = mkdtempSync(join(tmpdir(), "grugops-hostset-src-"));
+  process.once("exit", () => rmSync(src, { recursive: true, force: true }));
+  const ls = spawnSync("git", ["-C", REPO_ROOT, "ls-files", "-z"], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+  if (ls.status !== 0) throw new Error(`hostSetSource: git ls-files failed: ${ls.stderr}`);
+  let copied = 0;
+  for (const rel of ls.stdout.split("\0")) {
+    if (rel === "" || rel.startsWith(".planning/")) continue;
+    const from = join(REPO_ROOT, ...rel.split("/"));
+    if (!existsSync(from) || !lstatSync(from).isFile()) continue;
+    const to = join(src, ...rel.split("/"));
+    mkdirSync(dirname(to), { recursive: true });
+    cpSync(from, to);
+    copied += 1;
+  }
+  if (copied === 0) throw new Error("hostSetSource: the kit source copy holds no file");
+  const gen = spawnSync(process.execPath, [join(src, "scripts", "generate-role-adapters.js")], { cwd: src, encoding: "utf8" });
+  if (gen.status !== 0) throw new Error(`hostSetSource: the generator failed in the copy (exit ${gen.status}): ${gen.stderr}${gen.stdout}`);
+  HOST_SET_SOURCE = src;
+  return src;
+}

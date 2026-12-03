@@ -58,10 +58,17 @@
 // ONE AGENT AT A TIME (phase 34.1, D-05, D-20, D-23). `uninstall.js --codex` (the same per-agent flags as install.js)
 // walks only the entries inScope answers yes for: an agent it removes owns the entry and no agent that stays installed
 // owns it (host-tools.ts entryOwners, over each row's hostFootprint: its kind's ADAPTER_FOOTPRINT, then its launch
-// agent, so a launch file is owned per agent). The installed set is the one derivation
+// agent, then its role sub-agent directory, so a launch file and a sub-agent set are owned per agent). The installed set is the one derivation
 // install-marker.ts installedAgents answers, never what is on disk. The shared footprint (no owner: AGENTS.md,
 // tools/grugops/, a pre-34.1 gemini entry) is reversed only by a flag-less run or by the removal of the last installed
 // agent, and a partial run keeps the marker for the agents that stay, rewritten (updateKeptMarker, `agents`).
+//
+// HOST ROLE SUB-AGENT SETS (phase 47, plan 47-11, D-20). Install records each file of a host's set as a kit-false `file`
+// entry. The walk reverses those entries like any other: a per-agent run reverses only the entries under the removed
+// agent's own `subagents.adapterDir` (entryOwners: Codex CLI and Antigravity CLI share an adapter kind but not a set),
+// each only while the file still holds the recorded bytes, and then each directory install created there once it is
+// empty; a flag-less run reverses every host's set. A file the ledger does not record, the user's own file in
+// `.github/agents/` included, is never removed: reportUnrecordedHostEntries names a set member present with no record.
 //
 // THE REPORT-ONLY PASSES remove nothing. reportUnrecordedKitPaths, reportUnrecordedAgentsMd,
 // reportUnrecordedRunnables, reportUnrecordedBlock, reportUnrecordedSettings and reportUnrecordedDir
@@ -117,7 +124,7 @@ import { homedir } from "node:os";
 // 33.1-38 it decides no removal (the ledger walk does); it only words the report of unrecorded
 // grugops-shaped paths, and hasSourceMarkers serves the self-checkout guard. Node stdlib only, sibling
 // module inside install/, so this binary still runs on a host with nothing installed.
-import { srcSkillNames, srcAdapterFiles, hasSourceMarkers } from "./kit-source.js";
+import { srcSkillNames, srcAdapterFiles, srcHostSubagentFiles, hasSourceMarkers } from "./kit-source.js";
 // D-18: the one declaration of the Claude Code ask rules, shared with install.ts. Used here only to
 // NAME a present rule the user holds (a grugops-shaped rule that is not in the install ledger); the
 // removal set itself comes from the ledger, never from this list and never from string presence.
@@ -2709,9 +2716,13 @@ function reportUnrecordedRunnables() {
 // staying agent owns), so a partial run names only its own agents' entries. The kit source carries each entry at the
 // same relative path, and it is read only to word the line. It removes nothing: what install has no record of
 // writing is the user's to remove, which the unusable-marker remedy above promises ("left and reported").
+// Plan 47-11 (D-20): each host's role sub-agent set (srcHostSubagentFiles, the one lister install writes from) is asked
+// the same way, so a set member present with no record is named too; a null listing (an unreadable kit source
+// directory) asks nothing for that host, because no removal depends on this report.
 function reportUnrecordedHostEntries() {
     const reason = unrecordedFileReason();
-    for (const rel of wholeFileEntryRels(HOST_TOOLS)) {
+    const setRels = HOST_TOOLS.flatMap((h) => (h.id === "claude" ? [] : (srcHostSubagentFiles(GRUGOPS_SRC, h.id) ?? [])));
+    for (const rel of [...wholeFileEntryRels(HOST_TOOLS), ...setRels]) {
         if (!inScope({ path: rel, kind: "file" }))
             continue;
         if (entryAt(LEDGER, rel, "file") !== undefined)
