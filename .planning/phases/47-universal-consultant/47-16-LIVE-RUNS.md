@@ -30,7 +30,7 @@ Pi, and plan 47-18 copies each passed row into `install/README.md`.
 | Antigravity CLI | `/home/olger/grugops-live-runs/47-16/antigravity` | 0 | 26: `.agents/agents/grugops-<role>/agent.md`, beside the launch agent `.agents/agents/grugops-orchestrator.md` |
 | OpenCode | `/home/olger/grugops-live-runs/47-16/opencode` | 0 | 26: `.opencode/agents/grugops-<role>.md`, beside the launch agent `.opencode/agents/grugops-orchestrator.md`; `opencode.json` created with the `external_directory` rule `~/.grugops/agent-factory/**` |
 | GitHub Copilot CLI | `/home/olger/grugops-live-runs/47-16/copilot` | 0 | 26: `.github/agents/grugops-<role>.agent.md`, beside the launch agent `.github/agents/grugops-orchestrator.agent.md` |
-| Pi | `/home/olger/grugops-live-runs/47-16/pi` | 1 (refused, see the Pi section) | none: the successful Pi install waits for plan 47-18 |
+| Pi | `/home/olger/grugops-live-runs/47-16/pi` | 1 (refused, see the Pi section); later run by the human after installing pi-subagents and succeeded (plan 47-18; exit code not reported) | 26: `.pi/agents/grugops-<role>.md`, beside the launch file `.pi/grugops-orchestrator.md` (after the plan 47-18 install) |
 
 ## The request, the evidence and the reply (every host)
 
@@ -213,6 +213,41 @@ typed name, and `passed` only from such a reply.
   `.pi/agents/grugops-designer.md`), then the note as above.
 - **Version:** `pi --version`.
 
+### Live run, 2026-12-03 (Pi 1.8.0 with pi-subagents 0.90.0, run by Olger): passed
+
+- **Result.** Passed on Pi 1.8.0, which meets the 1.2.0 floor. The human's words: "pi version 1.8.0,
+  passed".
+- **The spawn.** `grugops-designer` was spawned during the run. The human's words: "i added
+  pi-subagents and grugops-designer was spawned during the run, I was not able to understand if
+  grugops-orchestrator was started or not since i saw main and grugops-designer when both sessions
+  ran at the same time." The session named `main` is the Orchestrator: on Pi the launch file is
+  appended to the main session's system prompt (`pi --append-system-prompt
+  .pi/grugops-orchestrator.md`), not started as a separate agent, so no agent named
+  `grugops-orchestrator` appears.
+- **The install.** `install --pi` succeeded in the scratch repository once `pi-subagents` was
+  declared: `.grugops/install.json` lists `"agents": ["pi"]` and 26 files exist in
+  `.pi/agents/grugops-*.md` (read by the orchestrator). The installer's exit code was not reported.
+- **The note.** `node tools/grugops/note.js read DEMO-1` printed note
+  `20261203T213048Z-designer-observation-1456c955`, `kind: observation`, `by: designer`, body "The
+  colour palette for the Lantern Notes reading view is undecided. No palette decision has been
+  made." (run by the orchestrator in the scratch repository).
+- **Skill-file observation** (whether the shared skill file appears as a Pi agent named
+  `grugops`): not reported.
+- **Approval prompts:** none reported.
+- **Provenance.** The orchestrator assembled these lines from the human's short replies and asked
+  for confirmation; Olger confirmed with the typed reply "confirm, Olger".
+
+### Executor observation: no queue on the OpenCode and Pi runs (read only, 2026-12-03)
+
+Read by the plan 47-18 executor after the runs, without changing the scratch repositories. The
+Codex CLI and GitHub Copilot CLI repositories have `.grugops/queue/done/` holding the Designer's
+subtask. The OpenCode and Pi repositories have no `.grugops/queue/` folder at all, so on those two
+runs the Orchestrator started the Designer without writing a subtask to `pending/` or running
+`claim.js claim` (Workflow 17 steps 1 and 3). The kit's pass rule asks for the spawn and the note
+and calls the queue "helpful, not required", so the two results stand as the human gave them. The
+skipped queue step is listed for the phase verifier in the 47-18 SUMMARY; it is not a result the
+human gave.
+
 If a host does not accept the version command given here, give the version the host shows at start
 or in its help, and say where you read it.
 
@@ -255,7 +290,7 @@ too new). grugops never installs it; the human installs it on their own machine.
 | Antigravity CLI | failed | 1.5.23 | 2026-12-03 | Olger |
 | OpenCode | passed | v2.4.4 | 2026-12-03 | Olger |
 | GitHub Copilot CLI | passed | v1.0.120 | 2026-12-03 | Olger |
-| Pi | pending | | | |
+| Pi | passed | 1.8.0 (pi-subagents 0.90.0) | 2026-12-03 | Olger |
 
 Rows are filled only from a named human's reply. The Codex CLI and Antigravity CLI rows come from
 Olger's reply of 2026-12-03, confirmed with "confirm, Olger". Open gap from these runs:
@@ -265,3 +300,6 @@ The OpenCode and GitHub Copilot CLI rows (plan 47-17) come from Olger's short re
 2026-12-03, quoted in each host's section. The orchestrator assembled the rows from those replies
 and asked for confirmation, and Olger confirmed with the typed reply "confirm, Olger". The assembled
 wording is the orchestrator's, not typed by the human.
+
+The Pi row (plan 47-18) comes the same way from Olger's short replies of 2026-12-03, quoted in
+the Pi section, confirmed with "confirm, Olger".
