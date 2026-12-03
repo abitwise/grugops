@@ -3276,7 +3276,11 @@ const CLOSURE_BASELINES: readonly { readonly entry: string; readonly modules: re
       ],
     },
     { entry: "scripts/board-model.js", modules: ["install/state-layout.js", "scripts/board-model.js"] },
-    { entry: "scripts/claim.js", modules: ["scripts/claim.js", "scripts/is-entry.js"] },
+    // 2026-12-03, plan 47-04: claim.js imports ./consult-model.js (lensThreadSinceClaim reads the lens thread format,
+    // which has one owner, and consult-model imports nothing), so the claim.js closure gained scripts/consult-model.js.
+    // The one mirror of this closure, scripts/now-running-freshness.ts, copies jsImportClosure's answer, and
+    // `npm run freshness:queue` passes. Taken from jsImportClosure, not typed.
+    { entry: "scripts/claim.js", modules: ["scripts/claim.js", "scripts/consult-model.js", "scripts/is-entry.js"] },
     // 2026-11-02, plan 40-21: see the dated comment on the hooks/admission-guard.js row (CR-01). Taken
     // from jsImportClosure, not typed.
     {

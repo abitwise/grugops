@@ -46,7 +46,10 @@ import {
   QUEUE_PENDING_REL,
 } from "../../install/state-layout.js";
 
-const MODES = ["claim", "done", "sweep", "free", "now-running", "now-running-new-queue"] as const;
+// 2026-12-03, plan 47-04 (CON-06, D-28): "done-lens" joined. `done` on a task a lens adapter claimed reads the lens
+// threads of the subtask's folder instead of its notes, so the new pairs of lensThreads are reached there and judged by
+// the same rule as `done`.
+const MODES = ["claim", "done", "done-lens", "sweep", "free", "now-running", "now-running-new-queue"] as const;
 type Mode = (typeof MODES)[number];
 
 /**
@@ -56,8 +59,10 @@ type Mode = (typeof MODES)[number];
  * claimedCount, renderNowRunning and refuseClaimLinks.
  * 2026-11-05, plan 41-10: 17. claimedCount and renderNowRunning now share one walk, in claimedEntryNames, so two sites
  * became one, with a calling pair for each of the two (WR-04).
+ * 2026-12-03, plan 47-04: 18. lensThreads lists threads/ with its own readdirSync, the one new site; its other reads
+ * are new calling pairs of rootChainPresence and readRegularFileOrNull.
  */
-const CLAIM_READ_SITES = 17;
+const CLAIM_READ_SITES = 18;
 
 /**
  * A (site, via) pair no fixture reaches, by `<key>` or `<key> via <via>`, with a one-line reason. A pair belongs here
@@ -76,6 +81,7 @@ const OWN_OTHER_FNS: readonly string[] = ["rmSync"];
 const ALLOWED_STATUS: Record<Mode, readonly number[]> = {
   claim: [2],
   done: [1, 2],
+  "done-lens": [1, 2],
   sweep: [2],
   free: [2],
   "now-running": [2],
@@ -92,6 +98,7 @@ const CERTAIN_CHANGE = /stays claimed|moved to done\/ and|and that stands|direct
 const CHANGE_NAMED: Record<Mode, RegExp | null> = {
   claim: /t1 was claimed by grugops-qe-e2e and stays claimed\./,
   done: /t1 moved to done\/ and its claim was released\.|t1 may already have moved to done\//,
+  "done-lens": /t1 moved to done\/ and its claim was released\.|t1 may already have moved to done\//,
   sweep: /The sweep may have moved tasks before it stopped|reclaimed s1|released s2/,
   free: null,
   "now-running": null,
@@ -161,10 +168,10 @@ function subtask(task: string): string {
 }
 
 /** A claim of `task` taken at `at`, written as the program writes it, with its subtask unless `held` is false. */
-function plantClaim(root: string, task: string, at: string, held = true): void {
+function plantClaim(root: string, task: string, at: string, held = true, agent = "x"): void {
   const dir = join(root, QUEUE_CLAIMED_REL, task);
   mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, "claim.md"), `---\nby: x\nagent: x\nat: ${at}\ntask: ${task}\n---\n`);
+  writeFileSync(join(dir, "claim.md"), `---\nby: ${agent}\nagent: ${agent}\nat: ${at}\ntask: ${task}\n---\n`);
   if (held) writeFileSync(join(dir, `${task}.md`), subtask(task));
 }
 
@@ -211,6 +218,16 @@ function fixture(mode: Mode): string {
     mkdirSync(notes, { recursive: true });
     writeFileSync(join(notes, "n1.md"), sealedNote("n1", new Date(claimedAt + 1000).toISOString()));
   }
+  if (mode === "done-lens") {
+    const claimedAt = Date.now() - 60_000;
+    plantClaim(root, "t1", new Date(claimedAt).toISOString(), true, "grugops-consultant-risk");
+    const threads = join(root, CONTEXT_REL, "t1", "threads");
+    mkdirSync(threads, { recursive: true });
+    writeFileSync(
+      join(threads, "consultant-risk.md"),
+      `task: t1\nlens: risk\nat: ${new Date(claimedAt + 1000).toISOString()}\n\nan answer\n`,
+    );
+  }
   if (mode === "sweep") {
     plantClaim(root, "s1", "2020-01-01T00:00:00.000Z");
     plantClaim(root, "s2", new Date().toISOString(), false);
@@ -222,6 +239,7 @@ function fixture(mode: Mode): string {
 const MODE_ARGS: Record<Mode, readonly string[]> = {
   claim: ["claim", "t1", "--by", "grugops-qe-e2e"],
   done: ["done", "t1"],
+  "done-lens": ["done", "t1"],
   sweep: ["sweep"],
   free: ["free"],
   "now-running": ["now-running"],
@@ -356,6 +374,16 @@ describe("READ-1 on claim.js: the reads that have a named consequence (plan 41-0
       const run = runPair(pair, "done");
       expect(run.r.fired, `PREMISE: the fault fired: ${run.all}`).toBeGreaterThan(0);
       expect([1, 2], run.all).toContain(run.r.status);
+      expect(run.after, `nothing moved: ${run.all}`).toEqual(run.before);
+    }
+  });
+
+  it("a lens thread that could not be read does not count: `done` is exit 2, and the task stays claimed (plan 47-04)", () => {
+    for (const pair of [...pairsOf("readRegularFileOrNull", "lensThreads"), ...pairsOf("lensThreads")]) {
+      const run = runPair(pair, "done-lens");
+      expect(run.r.fired, `PREMISE: the fault fired: ${run.all}`).toBeGreaterThan(0);
+      expect(run.r.status, run.all).toBe(2);
+      expect(run.r.stdout, run.all).toBe("");
       expect(run.after, `nothing moved: ${run.all}`).toEqual(run.before);
     }
   });

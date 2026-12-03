@@ -52,6 +52,7 @@
 import { readFileSync, readdirSync, mkdirSync, existsSync, writeFileSync } from "node:fs";
 import { isEntrypoint } from "./is-entry.js";
 import { join } from "node:path";
+import { CONTEXT_THREADS_SUBDIR } from "../install/state-layout.js";
 import { appendNote, assertNoteFields, promoteAdmitted as ctxPromoteAdmitted, admit, currentState, noteId, parseNote, sealVerdict, splitNotes, validate, NOTE_KINDS, } from "./context-io.js";
 // ── Context root (production). Tests pass an explicit root. ──────────────────────────────────────
 const REPO_ROOT = join(import.meta.dirname, "..");
@@ -468,7 +469,7 @@ export function readCompactionDial(configRoot = DEFAULT_CONFIG_ROOT) {
 export function writeThread(task, agent, body, contextRoot = DEFAULT_CONTEXT_ROOT, note) {
     assertSafeSegment("task", task);
     assertSafeSegment("agent", agent);
-    const threadsDir = join(contextRoot, task, "threads");
+    const threadsDir = join(contextRoot, task, CONTEXT_THREADS_SUBDIR);
     mkdirSync(threadsDir, { recursive: true });
     const threadPath = join(threadsDir, `${agent}.md`);
     const existing = existsSync(threadPath) ? readFileSync(threadPath, "utf8") : "";

@@ -1250,3 +1250,151 @@ describe("upstream refs (UP-05)", () => {
     expect(lines).toContain(`  refs: ABC-1, ${UPSTREAM}`);
   });
 });
+
+// ── thread (plan 47-04, CON-06, D-16, D-28) ─────────────────────────────────────────────────────────
+
+describe("thread verb (47-04)", () => {
+  /** The directory the lens threads of `folder` land in. */
+  const threadsDir = (root: string, folder: string): string => join(root, CONTEXT_REL, folder, "threads");
+
+  /** The flags of a routine lens answer that every case below varies from. */
+  const RISK = ["--lens", "risk", "--task", "t-1", "--body", "the risk answer"];
+
+  it("writes exactly one file holding the three header lines in order and the body, and prints one line", () => {
+    const root = repo();
+    const before = Date.now();
+    const r = note(root, "thread", "c-1", ...RISK);
+    expect(r.stderr).toBe("");
+    expect(r.stdout).toBe("threaded c-1 risk\n");
+    expect(r.status).toBe(0);
+    expect(readdirSync(threadsDir(root, "c-1"))).toEqual(["consultant-risk.md"]);
+    const lines = readFileSync(join(threadsDir(root, "c-1"), "consultant-risk.md"), "utf8").split("\n");
+    expect(lines[0]).toBe("task: t-1");
+    expect(lines[1]).toBe("lens: risk");
+    expect(lines[2]).toMatch(/^at: \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
+    expect(Date.parse((lines[2] as string).slice("at: ".length))).toBeGreaterThanOrEqual(before - 1000);
+    expect(lines.slice(3)).toEqual(["", "the risk answer", ""]);
+  });
+
+  it("a second write for the same lens in the same folder exits 1, names the task, and leaves the first file as it was", () => {
+    const root = repo();
+    expect(note(root, "thread", "c-1", ...RISK).status).toBe(0);
+    const file = join(threadsDir(root, "c-1"), "consultant-risk.md");
+    const first = readFileSync(file);
+    expectNothingWritten(root, () =>
+      expectRefused(
+        note(root, "thread", "c-1", "--lens", "risk", "--task", "t-2", "--body", "a second answer"),
+        "c-1",
+        "lens risk already has a thread for task t-1",
+      ),
+    );
+    expect(readFileSync(file).equals(first)).toBe(true);
+  });
+
+  it("a file there that does not parse is refused as an unreadable thread, and left alone", () => {
+    const root = repo();
+    mkdirSync(threadsDir(root, "c-1"), { recursive: true });
+    writeFileSync(join(threadsDir(root, "c-1"), "consultant-risk.md"), "not a thread\n");
+    expectNothingWritten(root, () =>
+      expectRefused(note(root, "thread", "c-1", ...RISK), "c-1", "lens risk already has a thread for an unreadable thread"),
+    );
+  });
+
+  it("parallel lenses write distinct files in one folder (CON-06)", () => {
+    const root = repo();
+    for (const lens of ["customer", "finance", "regulator", "risk"]) {
+      const r = note(root, "thread", "c-1", "--lens", lens, "--task", `t-${lens}`, "--body", "x");
+      expect(r.status, r.stderr).toBe(0);
+    }
+    expect(readdirSync(threadsDir(root, "c-1")).sort()).toEqual([
+      "consultant-customer.md",
+      "consultant-finance.md",
+      "consultant-regulator.md",
+      "consultant-risk.md",
+    ]);
+  });
+
+  const BAD_ARGUMENTS: readonly (readonly [string, readonly string[]])[] = [
+    ["folder ..", ["thread", "..", ...RISK]],
+    ["a folder holding a separator", ["thread", "a/b", ...RISK]],
+    ["lens Risk", ["thread", "c-1", "--lens", "Risk", "--task", "t-1", "--body", "x"]],
+    ["lens a_b", ["thread", "c-1", "--lens", "a_b", "--task", "t-1", "--body", "x"]],
+    ["task ../x", ["thread", "c-1", "--lens", "risk", "--task", "../x", "--body", "x"]],
+    ["an empty body", ["thread", "c-1", "--lens", "risk", "--task", "t-1", "--body", "   "]],
+    ["--lens given twice", ["thread", "c-1", "--lens", "risk", "--lens", "finance", "--task", "t-1", "--body", "x"]],
+    ["no --lens", ["thread", "c-1", "--task", "t-1", "--body", "x"]],
+    ["no --task", ["thread", "c-1", "--lens", "risk", "--body", "x"]],
+    ["both --body and --body-file", ["thread", "c-1", ...RISK, "--body-file", "x.md"]],
+    ["an --at flag", ["thread", "c-1", ...RISK, "--at", "2020-01-01T00:00:00.000Z"]],
+    ["no folder", ["thread"]],
+  ];
+  for (const [name, argv] of BAD_ARGUMENTS) {
+    it(`${name} is exit 2 with one Error line, and nothing is written`, () => {
+      const root = repo();
+      expectNothingWritten(root, () => expectCouldNotRun(note(root, ...argv), "No thread was written."));
+    });
+  }
+
+  const LINK_POSITIONS: readonly (readonly [string, (root: string) => void])[] = [
+    [`${CONTEXT_REL}/c-1`, (root) => mkdirSync(join(root, CONTEXT_REL), { recursive: true })],
+    [`${CONTEXT_REL}/c-1/threads`, (root) => mkdirSync(join(root, CONTEXT_REL, "c-1"), { recursive: true })],
+  ];
+  for (const [rel, stage] of LINK_POSITIONS) {
+    it(`a symbolic link at ${rel} is exit 2 by name, and nothing is written through it`, () => {
+      const root = repo();
+      stage(root);
+      const outside = mkTmp("grugops-note-thread-outside-");
+      const skipped = stageSymlinkOrSkip(
+        outside,
+        join(root, ...rel.split("/")),
+        "symlink leaving the repository root",
+        `scripts/runnable-ref/note.test.ts: ${rel} (plan 47-04)`,
+      );
+      if (skipped !== null) {
+        console.warn(skipLine(skipped, "the link cases at the path to notes/ above (the same owner)"));
+        return;
+      }
+      expectCouldNotRun(note(root, "thread", "c-1", ...RISK), rel, "symbolic link");
+      expect(readdirSync(outside)).toEqual([]);
+    });
+  }
+
+  it("a threads/ that is a regular file is exit 2", () => {
+    const root = repo();
+    mkdirSync(join(root, CONTEXT_REL, "c-1"), { recursive: true });
+    writeFileSync(threadsDir(root, "c-1"), "");
+    expectNothingWritten(root, () => expectCouldNotRun(note(root, "thread", "c-1", ...RISK), "not a directory"));
+  });
+
+  it("a directory with no .grugops/ is exit 2 and gains no directory", () => {
+    const root = mkTmp("grugops-note-thread-bare-");
+    expectNothingWritten(root, () => expectCouldNotRun(note(root, "thread", "c-1", ...RISK), GRUGOPS_DIR_REL));
+    expect(readdirSync(root)).toEqual([]);
+  });
+
+  it("writes no note and renders no index: notes/ and index.md are never created", () => {
+    const root = repo();
+    expect(note(root, "thread", "c-1", ...RISK).status).toBe(0);
+    expect(readdirSync(join(root, CONTEXT_REL, "c-1"))).toEqual(["threads"]);
+    expect(existsSync(notesDir(root, "c-1"))).toBe(false);
+    expect(existsSync(join(root, CONTEXT_REL, "c-1", "index.md"))).toBe(false);
+  });
+
+  it("a dynamic lens name such as console-cert-reviewer succeeds", () => {
+    const root = repo();
+    const r = note(root, "thread", "c-1", "--lens", "console-cert-reviewer", "--task", "t-1", "--body", "x");
+    expect(r.stdout).toBe("threaded c-1 console-cert-reviewer\n");
+    expect(r.status).toBe(0);
+    expect(existsSync(join(threadsDir(root, "c-1"), "consultant-console-cert-reviewer.md"))).toBe(true);
+  });
+
+  it("a --body-file is read as the body", () => {
+    const root = repo();
+    const bodyFile = join(mkTmp("grugops-note-thread-body-"), "answer.md");
+    writeFileSync(bodyFile, "line one\nline two\n");
+    const r = note(root, "thread", "c-1", "--lens", "finance", "--task", "t-1", "--body-file", bodyFile);
+    expect(r.status, r.stderr).toBe(0);
+    const text = readFileSync(join(threadsDir(root, "c-1"), "consultant-finance.md"), "utf8");
+    expect(text.endsWith("\n\nline one\nline two\n")).toBe(true);
+  });
+});

@@ -29,6 +29,8 @@ import { join } from "node:path";
 import { skipLine, stageNameOrSkip, stageShapeOrSkip, stageSymlinkOrSkip } from "../check-platform-shapes.js";
 import * as ctxio from "../context-io.js";
 import { treeDigest } from "../fault-inject.test-support.js";
+import { CONSULT_ADAPTER_PREFIX, CONSULT_LENS_SLOTS, lensAdapterSlot, parseLensThread, renderLensThread } from "../consult-model.js";
+import { AGENT_ADAPTER_PREFIX } from "../kit-model.js";
 import {
   CONTEXT_REL,
   GRUGOPS_DIR_REL,
@@ -1339,9 +1341,16 @@ const NOTE_HOST_JS = ((): string => {
   return js;
 })();
 
+/** This process's environment without the names that would point note.js's governance root away from the fixture. */
+const NOTE_ENV = Object.fromEntries(
+  Object.entries(process.env).filter(
+    ([name]) => !["CLAUDE_PROJECT_DIR", "GRUGOPS_PROJECT_DIR", "GRUGOPS_HOST_DELIVERED_ROOT"].includes(name),
+  ),
+);
+
 /** The host note.js run with its working directory in `cwd`. */
 function runNote(cwd: string, ...args: string[]): Ran {
-  const r = spawnSync(process.execPath, [NOTE_HOST_JS, ...args], { encoding: "utf8", cwd, timeout: 15_000 });
+  const r = spawnSync(process.execPath, [NOTE_HOST_JS, ...args], { encoding: "utf8", cwd, env: NOTE_ENV, timeout: 15_000 });
   expect(r.error, "the program did not finish in bounded time").toBeUndefined();
   return { status: r.status, stdout: r.stdout ?? "", stderr: r.stderr ?? "" };
 }
@@ -1366,5 +1375,181 @@ describe("lens thread completion (47-04)", () => {
     expect(done.stdout).toBe("done t-1\n");
     expect(done.status).toBe(0);
     expect(existsSync(join(root, QUEUE_DONE_REL, "t-1.md"))).toBe(true);
+  });
+
+  /** A lens repository with `t-1` (folder `c-1`) claimed by `by`, and the claim's `at`. */
+  function lensClaimed(by: string): { root: string; at: string } {
+    const root = lensRepo("t-1", "c-1");
+    const r = run(root, "claim", "t-1", "--by", by);
+    expect(r.status, r.stderr).toBe(0);
+    return { root, at: claimAt(root, "t-1") };
+  }
+
+  /** Writes a lens thread through the committed note.js, which must exit 0. */
+  function thread(root: string, lens: string, task: string): void {
+    const r = runNote(root, "thread", "c-1", "--lens", lens, "--task", task, "--body", "an answer");
+    expect(r.status, r.stderr).toBe(0);
+  }
+
+  /** Writes a sealed note into `c-1` through the committed note.js, which must exit 0. */
+  function sealed(root: string): void {
+    const r = runNote(root, "add", "c-1", "--kind", "observation", "--by", "consultant", "--confidence", "high", "--body", "x");
+    expect(r.status, r.stderr).toBe(0);
+  }
+
+  /** Plants a lens thread file by hand, so its `at` can be any instant. */
+  function plantThread(root: string, name: string, text: string): void {
+    const dir = join(root, CONTEXT_REL, "c-1", "threads");
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, name), text);
+  }
+
+  /** `done t-1` must exit 1 with `line`, moving nothing. */
+  function expectNotDone(root: string, line: string): void {
+    const before = claimTree(root, "t-1");
+    const r = run(root, "done", "t-1");
+    expect(r.stderr).toBe("");
+    expect(r.stdout).toBe(`${line}\n`);
+    expect(r.status).toBe(1);
+    expectNothingMoved(root, "t-1", before);
+  }
+
+  /** `done t-1` must exit 0 and move the task to done/. */
+  function expectDone(root: string): void {
+    const r = run(root, "done", "t-1");
+    expect(r.stderr).toBe("");
+    expect(r.stdout).toBe("done t-1\n");
+    expect(r.status).toBe(0);
+    expect(existsSync(join(root, QUEUE_DONE_REL, "t-1.md"))).toBe(true);
+  }
+
+  const noLensThread = (at: string): string => `not-done t-1: no lens thread for this task in c-1/threads since ${at}`;
+  const noSealedNote = (at: string): string => `not-done t-1: no sealed note in ${CONTEXT_REL}/c-1/ since ${at}`;
+
+  it("a lens task with no thread exits 1 with the no lens thread line and moves nothing", () => {
+    const { root, at } = lensClaimed("grugops-consultant-risk");
+    expectNotDone(root, noLensThread(at));
+  });
+
+  it("a lens task does not complete on a sealed note alone (D-16)", () => {
+    const { root, at } = lensClaimed("grugops-consultant-risk");
+    sealed(root);
+    expectNotDone(root, noLensThread(at));
+  });
+
+  it("a thread whose task: names another task does not complete it", () => {
+    const { root, at } = lensClaimed("grugops-consultant-risk");
+    thread(root, "risk", "t-9");
+    expectNotDone(root, noLensThread(at));
+  });
+
+  it("a thread written before the claim's at does not count; one at the claim's own instant does", () => {
+    const { root, at } = lensClaimed("grugops-consultant-risk");
+    plantThread(root, "consultant-risk.md", `task: t-1\nlens: risk\nat: ${shifted(at, -1)}\n\nearly\n`);
+    expectNotDone(root, noLensThread(at));
+    plantThread(root, "consultant-risk.md", `task: t-1\nlens: risk\nat: ${at}\n\non time\n`);
+    expectDone(root);
+  });
+
+  it("the customer thread does not complete a task the risk lens adapter claimed", () => {
+    const { root, at } = lensClaimed("grugops-consultant-risk");
+    thread(root, "customer", "t-1");
+    expectNotDone(root, noLensThread(at));
+  });
+
+  it("a thread whose file name disagrees with its lens line does not count", () => {
+    const { root, at } = lensClaimed("grugops-consultant-risk");
+    plantThread(root, "consultant-risk.md", `task: t-1\nlens: finance\nat: ${shifted(at, 1000)}\n\nx\n`);
+    expectNotDone(root, noLensThread(at));
+  });
+
+  it("the dynamic lens adapter completes on any lens-named thread carrying its task id", () => {
+    const { root, at } = lensClaimed("grugops-consultant-dynamic");
+    thread(root, "console-cert-reviewer", "t-9");
+    expectNotDone(root, noLensThread(at));
+    rmSync(join(root, CONTEXT_REL, "c-1", "threads"), { recursive: true });
+    thread(root, "console-cert-reviewer", "t-1");
+    expectDone(root);
+  });
+
+  it("the base grugops-consultant adapter keeps the sealed-note rule: a thread alone exits 1, a sealed note completes", () => {
+    const { root, at } = lensClaimed("grugops-consultant");
+    thread(root, "risk", "t-1");
+    expectNotDone(root, noSealedNote(at));
+    sealed(root);
+    expectDone(root);
+  });
+
+  it("a task claimed by another adapter is unaffected by a thread file", () => {
+    const { root, at } = lensClaimed("grugops-designer");
+    thread(root, "risk", "t-1");
+    expectNotDone(root, noSealedNote(at));
+    sealed(root);
+    expectDone(root);
+  });
+
+  it("a claim record without an agent line follows the sealed-note rule, whatever its by line says", () => {
+    const { root, at } = lensClaimed("grugops-consultant-risk");
+    const path = claimPath(root, "t-1");
+    writeFileSync(path, readFileSync(path, "utf8").replace(/^agent: .*\n/m, ""));
+    expect(readFileSync(path, "utf8")).not.toContain("agent:");
+    thread(root, "risk", "t-1");
+    expectNotDone(root, noSealedNote(at));
+    sealed(root);
+    expectDone(root);
+  });
+
+  it("a symbolic link at threads/ is exit 2 by name and the task stays claimed", () => {
+    const { root } = lensClaimed("grugops-consultant-risk");
+    mkdirSync(join(root, CONTEXT_REL, "c-1"), { recursive: true });
+    const outside = mkTmp("grugops-claim-threads-outside-");
+    const rel = `${CONTEXT_REL}/c-1/threads`;
+    const skipped = stageSymlinkOrSkip(
+      outside,
+      join(root, ...rel.split("/")),
+      "symlink leaving the repository root",
+      `scripts/runnable-ref/claim.test.ts: ${rel} (plan 47-04)`,
+    );
+    if (skipped !== null) {
+      console.warn(skipLine(skipped, "scripts/runnable-ref/note.test.ts's thread verb link cases (the same owner)"));
+      return;
+    }
+    const before = claimTree(root, "t-1");
+    expectRefused(run(root, "done", "t-1"), rel, "symbolic link");
+    expectNothingMoved(root, "t-1", before);
+  });
+
+  it("a thread name that is a directory is exit 2 and never read", () => {
+    const { root } = lensClaimed("grugops-consultant-risk");
+    mkdirSync(join(root, CONTEXT_REL, "c-1", "threads", "consultant-risk.md"), { recursive: true });
+    const before = claimTree(root, "t-1");
+    expectRefused(run(root, "done", "t-1"), "consultant-risk.md", "not a regular file");
+    expectNothingMoved(root, "t-1", before);
+  });
+
+  it("the adapter prefix is kit-model's, and exactly five agent names are lens adapters", () => {
+    expect(CONSULT_ADAPTER_PREFIX).toBe(AGENT_ADAPTER_PREFIX);
+    const lensAgents = CONSULT_LENS_SLOTS.map((slot) => `grugops-consultant-${slot}`);
+    expect(lensAgents).toHaveLength(5);
+    for (const [i, agent] of lensAgents.entries()) expect(lensAdapterSlot(agent)).toBe(CONSULT_LENS_SLOTS[i]);
+    for (const agent of ["grugops-consultant", "grugops-consultant-skeptic", "grugops-designer", "consultant-risk", ""]) {
+      expect(lensAdapterSlot(agent), agent).toBeNull();
+    }
+  });
+
+  it("the thread format reads back what it renders, and refuses a malformed header", () => {
+    const text = renderLensThread({ task: "t-1", lens: "risk", at: "2026-12-03T10:00:00.000Z", body: "a\nb\n\n" });
+    expect(text).toBe("task: t-1\nlens: risk\nat: 2026-12-03T10:00:00.000Z\n\na\nb\n");
+    expect(parseLensThread(text)).toEqual({ kind: "ok", task: "t-1", lens: "risk", at: "2026-12-03T10:00:00.000Z", body: "a\nb" });
+    for (const bad of [
+      "lens: risk\ntask: t-1\nat: 2026-12-03T10:00:00.000Z\n\nx\n",
+      "task: t-1\ntask: t-2\nlens: risk\nat: 2026-12-03T10:00:00.000Z\n\nx\n",
+      "task: t-1\nlens: Risk\nat: 2026-12-03T10:00:00.000Z\n\nx\n",
+      "task: t-1\nlens: risk\nat: yesterday\n\nx\n",
+      "task: t-1\nlens: risk\nat: 2026-12-03T10:00:00.000Z\nx\n",
+      "",
+    ]) {
+      expect(parseLensThread(bad).kind, JSON.stringify(bad)).toBe("refused");
+    }
   });
 });

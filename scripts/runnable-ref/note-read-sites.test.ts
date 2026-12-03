@@ -55,6 +55,9 @@ import { CONTEXT_REL, GRUGOPS_DIR_REL } from "../../install/state-layout.js";
 // 2026-11-12, plan 41-22 (WR-12, D-42; 41-UAT.md test 7, Olger, 2026-11-11): "read" joined. `note.js read` reaches the
 // note walk through runRead, so its new pairs are reached here and judged by THE RULE, and every pair that fires in it
 // must end exit 2, because a failed read of the context never prints a partial state.
+// 2026-12-03, plan 47-04 (CON-06, D-28): "thread" and "thread-exists" joined. `note.js thread` reaches the root chain to
+// threads/, the directory creation and, when a lens already answered, the read of the existing thread, so its new pairs
+// are reached here and judged by THE RULE: a failed read never prints `threaded`, and no thread file is written.
 const MODES = [
   "observation",
   "retained",
@@ -66,6 +69,8 @@ const MODES = [
   "supersede",
   "ledger-present",
   "read",
+  "thread",
+  "thread-exists",
 ] as const;
 type Mode = (typeof MODES)[number];
 
@@ -90,8 +95,11 @@ type AnyMode = Mode | ProofMode | ControlMode;
  * whose three read sites already count, so the pairs moved from 64 to 68: the 5 rows on the probes left, and the 9
  * pairs of entryPresence under its three new calling sites replaced them. namedRootAnswers then added 6 more, 3 sites
  * under each of its two calls of entryPresence, so the pairs end at 74. The site count did not move again.
+ * 2026-12-03, plan 47-04 (CON-06, D-28): 20. The `thread` verb's exclusive create of the lens thread is an openSync
+ * in runThread, the one new site; its other reads are new calling pairs of the shared readers (rootChainPresence and
+ * readRegularFileOrNull), reached in the two thread modes.
  */
-const NOTE_READ_SITES = 19;
+const NOTE_READ_SITES = 20;
 
 const NOTE_ID_ONLY_BY_THE_CLOCK =
   "The id carries the time of the run and no flag sets it, so no fixture can plant a note at the destination.";
@@ -133,8 +141,9 @@ const EVERY_RUN: readonly AnyMode[] = [...MODES, ...PROOF_MODES];
  * 2026-11-12, plan 41-22 (WR-12, D-42; 41-UAT.md test 7, Olger, 2026-11-11): the rows of the ladder's own rungs moved
  * from EVERY_RUN to this list, because `read` asks no governance root, so the ladder's reads are never reached there.
  * The rung reads at module load stay on EVERY_RUN, because `read` loads the module too. No row was added or removed.
+ * 2026-12-03, plan 47-04: the two thread modes leave this list for the same reason: `thread` asks no governance root.
  */
-const EVERY_ADD: readonly AnyMode[] = EVERY_RUN.filter((m) => m !== "read");
+const EVERY_ADD: readonly AnyMode[] = EVERY_RUN.filter((m) => m !== "read" && m !== "thread" && m !== "thread-exists");
 
 /** Every `add` mode with no delivered or ambient root, so the run reads the working directory. */
 const EVERY_WALK: readonly AnyMode[] = EVERY_ADD.filter((m) => !["delivered", "ambient", "governed-ambient", "governed-delivered"].includes(m));
@@ -162,8 +171,8 @@ const SECOND_SOURCE_SIZE = 9;
 /** The node:fs names note.js uses that neither shared list holds. */
 const OWN_OTHER_FNS: readonly string[] = ["linkSync", "writeSync"];
 
-/** The success line of `add`. */
-const SUCCESS_LINE = /^noted /m;
+/** The success line of `add`, and of `thread` (plan 47-04). */
+const SUCCESS_LINE = /^(noted|threaded) /m;
 
 /** What stderr says when a note stands. */
 const NOTE_NAMED = /Note \S+ stands in |The note may have been written/;
@@ -300,6 +309,23 @@ function ledgerTemplate(stage: (ledger: string) => void): string {
   return root;
 }
 
+/** A lens answer for folder t1 (plan 47-04). */
+const THREAD = ["thread", "t1", "--lens", "risk", "--task", "t1", "--body", "x"];
+
+/** The lens thread files in a tree digest. */
+function threadKeys(digest: ReadonlyMap<string, string>): readonly string[] {
+  return [...digest.keys()].filter((k) => k.startsWith(`${CONTEXT_REL}/t1/threads/`) && k.endsWith(".md"));
+}
+
+/** A lean repository where the risk lens already answered in t1, so `thread` reads the existing thread. */
+function threadTemplate(): string {
+  const root = template("{}\n", false, false);
+  const threads = join(root, CONTEXT_REL, "t1", "threads");
+  mkdirSync(threads, { recursive: true });
+  writeFileSync(join(threads, "consultant-risk.md"), "task: t0\nlens: risk\nat: 2026-12-03T10:00:00.000Z\n\nan answer\n");
+  return root;
+}
+
 /** What each mode reaches: the note walk, the config read, the ledger, the body file, and each rung of the root ladder. */
 const MODE_SPEC: Record<AnyMode, ModeSpec> = {
   observation: { fixture: LEAN, args: OBSERVATION, env: () => BLANK },
@@ -317,6 +343,8 @@ const MODE_SPEC: Record<AnyMode, ModeSpec> = {
   "ledger-present": { fixture: ledgerTemplate((ledger) => writeFileSync(ledger, '{"id":"earlier"}\n')), args: OBSERVATION, env: () => BLANK },
   "ledger-directory": { fixture: ledgerTemplate((ledger) => mkdirSync(ledger)), args: OBSERVATION, env: () => BLANK, reasonNamesTheArm: true },
   read: { fixture: template("{}\n", true, false), args: ["read", "t1"], env: () => BLANK },
+  thread: { fixture: LEAN, args: THREAD, env: () => BLANK },
+  "thread-exists": { fixture: threadTemplate(), args: THREAD, env: () => BLANK },
   "no-dial": { fixture: LEAN, args: DIAL_REFUSES, env: () => BLANK },
   "other-body": { fixture: LEAN, args: OTHER_BODY, env: () => BLANK },
 };
@@ -350,9 +378,16 @@ function masked(text: string, root: string): string {
 
 /** The outcome of a run that has ended in `root`: every file by its masked text, and every other entry by its shape. */
 function outcomeOf(root: string, r: Pick<FaultedRun, "status" | "signal" | "stdout" | "stderr">): Outcome {
-  const tree = [...treeDigest(root)].map(
-    ([rel, entry]) => [masked(rel, root), entry.startsWith("file:") ? masked(readFileSync(join(root, rel), "utf8"), root) : entry] as const,
-  );
+  // 2026-12-03, plan 47-04: sorted after masking. The digest is in real-name order, and a run's own note id is masked
+  // while the gate verdict's id (`§14-gate` is outside the mask) is not, so the two swapped places when the control and
+  // the faulted run fell on opposite sides of the verdict's second. Sorting the masked entries keeps every entry and
+  // every byte compared, and removes only that clock dependence.
+  const tree = [...treeDigest(root)]
+    .map(
+      ([rel, entry]) =>
+        [masked(rel, root), entry.startsWith("file:") ? masked(readFileSync(join(root, rel), "utf8"), root) : entry] as const,
+    )
+    .sort(([a, x], [b, y]) => (a !== b ? (a < b ? -1 : 1) : x < y ? -1 : x > y ? 1 : 0));
   return { status: r.status, signal: r.signal, stdout: masked(r.stdout, root), stderr: masked(r.stderr, root), tree };
 }
 
@@ -451,6 +486,7 @@ function assertReadRule(run: PairRun): void {
   expect(SUCCESS_LINE.test(r.stdout), `a success line after a failed read: ${all}`).toBe(false);
   expect(hasNodeStack(r.stderr), `a Node stack trace: ${all}`).toBe(false);
   const written = noteKeys(after).length > noteKeys(before).length;
+  expect(threadKeys(after), `a failed read left a lens thread behind: ${all}`).toEqual(threadKeys(before));
   if (r.status === 1) {
     expect(r.stdout.startsWith("refused t1: "), all).toBe(true);
     expect(r.stdout.trimEnd().split("\n"), all).toHaveLength(1);
@@ -521,7 +557,8 @@ describe("READ-1 on note.js: every derived pair, failed, never reports a note (p
       for (const mode of MODES) {
         const run = runPair(pair, mode);
         if (run.r.fired === 0) {
-          expect(run.r.status, `PREMISE: a run this pair does not reach succeeds: ${run.all}`).toBe(0);
+          // Plan 47-04: "thread-exists" ends exit 1 unfaulted (the lens already answered), so the premise is the control's.
+          expect(run.r.status, `PREMISE: a run this pair does not reach ends as its control does: ${run.all}`).toBe(control(mode).status);
           continue;
         }
         fired.push(mode);
@@ -564,6 +601,13 @@ describe("READ-1 on note.js: the comparison behind SECOND_SOURCE can fail (plan 
       expect(control(mode).stdout.startsWith("refused t1: "), mode).toBe(true);
       expect(control(mode), `${mode} compares different from a run with no dial`).not.toEqual(control("no-dial"));
     }
+  });
+
+  it("the thread modes reach what they name: a fresh lens answer is written, and a second is refused (plan 47-04)", () => {
+    expect(control("thread").status).toBe(0);
+    expect(control("thread").stdout).toBe("threaded t1 risk\n");
+    expect(control("thread-exists").status).toBe(1);
+    expect(control("thread-exists").stdout).toBe("refused t1: lens risk already has a thread for task t0\n");
   });
 
   it("a note with other words compares different, so the masks hide only the id, the time and the seal", () => {

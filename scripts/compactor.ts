@@ -53,6 +53,7 @@
 import { readFileSync, readdirSync, mkdirSync, existsSync, writeFileSync } from "node:fs";
 import { isEntrypoint } from "./is-entry.js";
 import { join } from "node:path";
+import { CONTEXT_THREADS_SUBDIR } from "../install/state-layout.js";
 import {
   appendNote,
   assertNoteFields,
@@ -590,7 +591,7 @@ export function writeThread(
 ): string {
   assertSafeSegment("task", task);
   assertSafeSegment("agent", agent);
-  const threadsDir = join(contextRoot, task, "threads");
+  const threadsDir = join(contextRoot, task, CONTEXT_THREADS_SUBDIR);
   mkdirSync(threadsDir, { recursive: true });
   const threadPath = join(threadsDir, `${agent}.md`);
   const existing = existsSync(threadPath) ? readFileSync(threadPath, "utf8") : "";
