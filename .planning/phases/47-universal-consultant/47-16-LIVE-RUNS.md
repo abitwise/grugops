@@ -216,6 +216,37 @@ typed name, and `passed` only from such a reply.
 If a host does not accept the version command given here, give the version the host shows at start
 or in its help, and say where you read it.
 
+## pi-subagents legitimacy
+
+The package-legitimacy check for `pi-subagents` (D-25, threat T-47-SC; research flagged it [SUS],
+too new). grugops never installs it; the human installs it on their own machine.
+
+- **Ruling: approved, version 0.90.0, installed by the human (Olger, 2026-12-03).** The human's
+  words: "pi-subagents: installed, we can do the test with pi as well" and "i added pi-subagents".
+- **Evidence the orchestrator gathered on 2026-12-03 and showed the human before the decision:**
+  - npm: maintainer `nicopreme`; repository github.com/nicobailon/pi-subagents, MIT licence.
+  - Latest version 0.90.0, published 2026-11-22; first published 2026-01-24; 165 versions.
+  - 140,951 downloads in the week 2026-11-26 to 2026-12-02.
+  - Repository: 4,306 stars, 866 forks, not archived.
+  - No npm `scripts`, so nothing runs at install time.
+  - 5 dependencies: `jiti`, `yaml`, `acorn`, `undici`, `@js-temporal/polyfill`. 803 files, 11.4 MB.
+  - The npm `gitHead` `f8248a7d` equals the commit the annotated tag `v0.90.0` points to.
+  - The version carries an npm provenance attestation (SLSA v1).
+- **Not checked:** what the source does when Pi loads it (load-time behaviour). The check covered
+  the publisher, the repository link, the release history, install-time scripts and the
+  tag-to-package match, not a read of the code Pi runs.
+- **A different package was installed first.** The human first installed `@tintinweb/pi-subagents`
+  0.26.3 (github.com/tintinweb/pi-subagents, not checked), which the installer does not accept. The
+  orchestrator flagged it, and the human then added `npm:pi-subagents`. Both were declared in
+  `~/.pi/agent/settings.json` during the Pi run; the orchestrator read that file and the installed
+  0.90.0 `package.json` (read only).
+- **Who checked what.** The plan asked the human to open the npm and GitHub pages. Here the
+  orchestrator gathered the facts above and showed them to the human, and the human made the
+  decision.
+- **Provenance.** The orchestrator assembled this ruling from the human's short replies and asked
+  for confirmation; Olger confirmed with the typed reply "confirm, Olger". The assembled wording is
+  the orchestrator's, not typed by the human.
+
 ## Results
 
 | Host | Result | Version | Date | Human |
