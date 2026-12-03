@@ -229,10 +229,14 @@ function wr05LineBoundRefusals(files) {
 }
 // Phase 23 asymmetry assertion (D-19 / Pitfall 3) — after the WR-05 flip the per-host tables in
 // adapters.md + README.md are ASYMMETRIC: only the spawning host's row (the registry row whose
-// `dispatch` is `spawn`, Claude Code) carries the coordinator-spawn language; every other host row
-// MUST still say no-spawn / sequential role-load. A bulk find-replace that lets a non-spawning row
-// grow spawn/coordinator wording is the drift bug this assertion catches. Explicit scan list (never a
-// repo-wide grep).
+// `dispatch` is `spawn`, Claude Code) carries the coordinator-spawn language. A bulk find-replace
+// that lets another host's row grow coordinator wording is the drift bug this assertion catches.
+// Explicit scan list (never a repo-wide grep).
+//
+// Phase 47 D-30 (plan 47-08): every other host row now states that host's native sub-agent path. It
+// MUST name the host's own sub-agent tool (the registry's `subagents.tool`) in backticks, MUST name
+// the role-switch fallback (D-24), MUST carry `UNKNOWN - verify` or `verified live on <date>` (D-26),
+// and MUST NOT carry coordinator or parallel wording. The three WR-05 closure beats are unchanged.
 //
 // Plan 43-10 (D-10): the kit README's dispatch table (C-28-028) moved to docs/usage.md, which also
 // holds the start table (one bold row per host, launch commands, no dispatch wording). Only a table
@@ -274,12 +278,18 @@ const escapeRegExp = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 // row's display `name`, and `spawn` comes from the registry row's `dispatch`, so the one spawning host
 // is looked up rather than spelled here. A host added to install/host-tools.ts is checked in both
 // tables by that change alone, and a table that lacks its row fails red by name.
+//
+// (Plan 47-08, D-30) `tool` comes from the registry row's `subagents.tool`: the host's own sub-agent
+// tool (`Agent` on Claude Code, `spawn_agent` on Codex CLI, and so on). `dispatch` keeps its meaning
+// (the Claude Code coordinator), so `spawn` still picks the one coordinator row; every other row is
+// held to name its own `tool` in backticks.
 export const ASYM_ROWS = HOST_TOOLS.map((t) => ({
     label: t.name,
     rowRe: new RegExp(`^\\|\\s*\\*\\*${escapeRegExp(t.name)}\\*\\*`),
     spawn: t.dispatch === "spawn",
+    tool: t.subagents.tool,
 }));
-// Spawn/coordinator wording that MUST NOT appear in a non-CC row, and MUST appear in the CC row.
+// Spawn/coordinator wording that MUST appear in the CC row.
 //
 // WR-01 broadened: the prohibited set is the CONCEPT of parallel/coordinator dispatch, not three
 // exact phrasings. A drifted non-CC row advertising "parallel role dispatch", "fan-out agents",
@@ -287,14 +297,26 @@ export const ASYM_ROWS = HOST_TOOLS.map((t) => ({
 // neither the old three-phrase ASYM_SPAWN_WORDING nor lost its "Sequential role-load" no-spawn
 // wording). The broadened alternation catches the concept tokens.
 //
-// The bare `spawn` token is handled carefully so it COEXISTS with the legitimate "no spawn" wording
-// every non-CC row carries: `\bspawn` is matched only when NOT immediately preceded by "no " (a
-// negative-lookbehind-free form via the `(?<!no )` lookbehind, supported on the Node 22+ floor). So
-// "Sequential role-load — no spawn" does NOT trip, but "may spawn role agents" / "spawns role agents"
-// / "parallel spawn" does. `coordinator`, `parallel`, `concurren(t)`, and `fan-out` are flat tokens.
+// The bare `spawn` token is matched only when NOT immediately preceded by "no " (the `(?<!no )`
+// lookbehind, supported on the Node 22+ floor), so "Sequential role-load — no spawn" does NOT count
+// as spawn wording. `coordinator`, `parallel`, `concurren(t)`, and `fan-out` are flat tokens.
 const ASYM_SPAWN_WORDING = /coordinator|parallel|concurren|fan-?out|dispatch[^|]*agent|(?<!no )\bspawn/i;
-// The no-spawn wording every non-CC row MUST still carry (sequential single-window load).
-const ASYM_NOSPAWN_WORDING = /no spawn|Sequential role-load/i;
+// The coordinator wording that MUST NOT appear in a non-CC row: ASYM_SPAWN_WORDING minus the bare
+// `spawn` alternative.
+//
+// (Phase 47 D-30, plan 47-08) Why the bare `spawn` token left the refused set: every non-CC row now
+// says the host runs grugops role sub-agents through its own tool, and a row may legitimately say
+// that host spawns them. What stays refused is the coordinator concept (`coordinator`, `parallel`,
+// `concurren(t)`, `fan-out`, `dispatch ... agent`): only Claude Code has the coordinator adapter,
+// and OpenCode and Pi running sub-agents in the background is no claim about parallel work.
+const ASYM_COORDINATOR_WORDING = /coordinator|parallel|concurren|fan-?out|dispatch[^|]*agent/i;
+// The role-switch fallback every non-CC row MUST carry (D-24: the sequential role switch stays the
+// fallback where sub-agents are off).
+const ASYM_FALLBACK_WORDING = /role switch|Sequential role-load/i;
+// The live-run status every non-CC row MUST carry (D-26): `UNKNOWN - verify` until a named human runs
+// the host's sub-agent path live, then `verified live on <date>` (plan 47-18 writes that phrase only
+// for a host a named human ran live).
+const ASYM_LIVE_STATUS = /`UNKNOWN - verify`|verified live on \d{4}-\d{2}-\d{2}/;
 export function oracleWr05Wording() {
     process.stdout.write("\n[oracleWr05Wording] WR-05 closure beats + the asymmetric per-host table flip (B3 / UAT-AUTO-01, D-19)\n");
     // CR-01 missing-file fail-red: a scan file that is absent must fail red NAMING the file, never
@@ -330,10 +352,10 @@ export function oracleWr05Wording() {
             beatFail += `\n  ${beat.label} — missing in: ${absent.join(", ")}`;
         }
     }
-    // Asymmetry assertion (D-19 / Pitfall 3): scan each per-host table row in adapters.md + README.md.
-    // Every non-spawning host row MUST carry no-spawn wording and MUST NOT carry spawn/coordinator
-    // wording; the spawning host's row MUST carry the spawn/coordinator wording. Fail naming the row +
-    // file.
+    // Asymmetry assertion (D-19 / Pitfall 3): scan each per-host table row in adapters.md + usage.md.
+    // The spawning host's row MUST carry the spawn/coordinator wording. Every other host row MUST name
+    // its own sub-agent tool, the role-switch fallback and its live-run status, and MUST NOT carry
+    // coordinator wording (Phase 47 D-30). Fail naming the row + file.
     //
     // `rowsChecked` counts the rows actually validated (one per host per table on a clean tree). It is
     // printed in the PASS line so a reader, and check-uat-oracles.test.ts, can confirm the check ran
@@ -342,7 +364,7 @@ export function oracleWr05Wording() {
     let rowsChecked = 0;
     for (const file of ASYM_TABLE_FILES) {
         const lines = dispatchTableLines(readText(file));
-        for (const { label, rowRe, spawn } of ASYM_ROWS) {
+        for (const { label, rowRe, spawn, tool } of ASYM_ROWS) {
             // WR-03: validate EVERY matching row for the tool, not just the first. The real tree carries
             // exactly one row per tool per file (verified 2026-06-21, re-measured 2026-08-12, and from plan
             // 34-06 held to the registry: one bold host-name row per registry host in each file).
@@ -383,18 +405,24 @@ export function oracleWr05Wording() {
                     }
                 }
                 else {
-                    if (ASYM_SPAWN_WORDING.test(row)) {
-                        asymFail += `\n  ${file}: the ${label} row gained spawn/coordinator wording — asymmetry drift (only the spawning host's row may spawn)`;
+                    if (ASYM_COORDINATOR_WORDING.test(row)) {
+                        asymFail += `\n  ${file}: the ${label} row gained spawn/coordinator wording — asymmetry drift (only the spawning host's row holds the coordinator)`;
                     }
-                    if (!ASYM_NOSPAWN_WORDING.test(row)) {
-                        asymFail += `\n  ${file}: the ${label} row lost its no-spawn / sequential-role-load wording`;
+                    if (!row.includes(`\`${tool}\``)) {
+                        asymFail += `\n  ${file}: the ${label} row does not name its sub-agent tool \`${tool}\` (install/host-tools.ts subagents.tool)`;
+                    }
+                    if (!ASYM_FALLBACK_WORDING.test(row)) {
+                        asymFail += `\n  ${file}: the ${label} row lost its role-switch fallback wording`;
+                    }
+                    if (!ASYM_LIVE_STATUS.test(row)) {
+                        asymFail += `\n  ${file}: the ${label} row carries neither \`UNKNOWN - verify\` nor \`verified live on <date>\` (no live claim without a live run, D-26)`;
                     }
                 }
             }
         }
     }
     if (beatFail === "" && asymFail === "") {
-        pass(`WR-05 wording: closure beats present in all four tracking docs; the per-host table flip is asymmetric (the spawning host's row spawns, every other host row stays no-spawn; ${rowsChecked} host rows checked across ${ASYM_TABLE_FILES.length} tables)`);
+        pass(`WR-05 wording: closure beats present in all four tracking docs; the per-host table flip is asymmetric (the spawning host's row holds the coordinator; every other host row names its own sub-agent tool, the role-switch fallback and its live-run status; ${rowsChecked} host rows checked across ${ASYM_TABLE_FILES.length} tables)`);
     }
     else {
         fail(`WR-05 wording-consistency violation:${beatFail}${asymFail}`);

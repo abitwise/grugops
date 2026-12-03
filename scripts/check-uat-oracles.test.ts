@@ -131,17 +131,21 @@ describe("check-uat-oracles.js (Phase 19 Tier-1 fail-proof harness)", () => {
   it("wording asymmetry-drift: Codex CLI row gains spawn/coordinator wording → nonzero + names the row/file", () => {
     const m = mirror();
     const file = join(m, "agent-factory/packaging/adapters.md");
-    const drifted = readFileSync(file, "utf8")
+    const before = readFileSync(file, "utf8");
+    // Plan 47-08: the row's anchor text is now its role-switch fallback phrase; the plant ADDS the
+    // coordinator claim beside it, so the coordinator wording is the only thing the row gained.
+    const drifted = before
       .split("\n")
       .map((l) =>
         /^\|\s*\*\*Codex CLI\*\*/.test(l)
           ? l.replace(
-              "Sequential role-load — no spawn",
-              "Coordinator spawns role agents",
+              "role switch where sub-agents are off",
+              "role switch where sub-agents are off; the Coordinator spawns role agents",
             )
           : l,
       )
       .join("\n");
+    expect(drifted, "premise: the mutation changed the row").not.toBe(before);
     writeFileSync(file, drifted);
     const r = runIn(m);
     expect(r.status).not.toBe(0);
@@ -170,8 +174,8 @@ describe("check-uat-oracles.js (Phase 19 Tier-1 fail-proof harness)", () => {
       .map((l) =>
         rowRe.test(l)
           ? l.replace(
-              "Sequential role-load — no spawn",
-              "Sequential role-load — no spawn; now also parallel fan-out of role agents",
+              "role switch where sub-agents are off",
+              "role switch where sub-agents are off; now also parallel fan-out of role agents",
             )
           : l,
       )
@@ -294,7 +298,7 @@ describe("check-uat-oracles.js (Phase 19 Tier-1 fail-proof harness)", () => {
       .split("\n")
       .map((l) =>
         /^\|\s*\*\*Pi\*\*/.test(l)
-          ? l.replace("Pi ships no sub-agents", "Pi ships no sub-agents; roles run in parallel")
+          ? l.replace("needs the `pi-subagents` package", "needs the `pi-subagents` package; roles run in parallel")
           : l,
       )
       .join("\n");
@@ -397,6 +401,141 @@ describe("check-uat-oracles.js (Phase 19 Tier-1 fail-proof harness)", () => {
     const r = spawnSync("node", [GUARD_JS], { encoding: "utf8" });
     expect(r.status).toBe(0);
     expect(out(r)).toContain("ALL CHECKS PASSED");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Phase 47 D-30 (plan 47-08): every non-Claude row of both dispatch tables states that host's native
+// sub-agent path. The row names the registry's `subagents.tool` in backticks, the role-switch fallback
+// (D-24) and its live-run status (`UNKNOWN - verify`, or `verified live on <date>` once a named human
+// ran it, D-26), and still carries no coordinator wording. Each case plants one change into one row of
+// a mirror and runs the compiled oracle; host names and tools are read from the registry.
+// ---------------------------------------------------------------------------
+describe("native sub-agent rows (47-08)", () => {
+  const hostById = (id: string): (typeof HOST_TOOLS)[number] => {
+    const h = HOST_TOOLS.find((t) => t.id === id);
+    expect(h, `the registry has a \`${id}\` row`).toBeDefined();
+    return h!;
+  };
+  const rowReFor = (name: string): RegExp =>
+    new RegExp(`^\\|\\s*\\*\\*${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\*\\*`);
+  // Plant: in one mirror file, rewrite the named host's dispatch-table row with `edit`. The premise
+  // that the row changed is asserted, so a case can never pass on an unchanged mirror.
+  function plant(rel: string, hostName: string, edit: (row: string) => string): string {
+    const m = mirror();
+    const file = join(m, rel);
+    const before = readFileSync(file, "utf8");
+    const re = rowReFor(hostName);
+    let seen = 0;
+    const after = before
+      .split("\n")
+      .map((l) => {
+        // docs/usage.md also holds a start table with the same bold host rows; only the dispatch
+        // table's row carries the role-switch phrase, so the plant touches that row alone.
+        if (!re.test(l) || !/role switch/.test(l)) return l;
+        seen += 1;
+        return edit(l);
+      })
+      .join("\n");
+    expect(seen, `premise: exactly one ${hostName} dispatch row in ${rel}`).toBe(1);
+    expect(after, `premise: the plant changed the ${hostName} row in ${rel}`).not.toBe(before);
+    writeFileSync(file, after);
+    return m;
+  }
+  const STATUS = "(`UNKNOWN - verify`: no live run)";
+
+  it("ASYM_ROWS carries each host's registry sub-agent tool", () => {
+    expect(ASYM_ROWS.map((r) => r.tool)).toEqual(HOST_TOOLS.map((t) => t.subagents.tool));
+  });
+
+  it("the live docs pass: every non-Claude row names its tool, the fallback and `UNKNOWN - verify`", () => {
+    const r = runIn(mirror());
+    expect(r.status, out(r)).toBe(0);
+    expect(out(r)).toMatch(/PASS\s+WR-05 wording/);
+    for (const rel of ASYM_TABLE_FILES) {
+      const rows = readFileSync(join(ROOT, rel), "utf8").split("\n");
+      for (const t of HOST_TOOLS.filter((h) => h.dispatch !== "spawn")) {
+        const row = rows.find((l) => rowReFor(t.name).test(l) && /role switch/.test(l));
+        expect(row, `${rel} has a ${t.name} dispatch row`).toBeDefined();
+        expect(row!).toContain(`\`${t.subagents.tool}\``);
+        expect(row!).toContain("`UNKNOWN - verify`");
+        expect(row!).not.toMatch(/verified live on/);
+      }
+    }
+  });
+
+  it("a minimal row naming its tool with the fallback and `UNKNOWN - verify` passes", () => {
+    const codex = hostById("codex");
+    const m = plant("docs/usage.md", codex.name, (l) => {
+      const cells = l.split("|");
+      cells[3] = ` Native sub-agents through \`${codex.subagents.tool}\` (\`UNKNOWN - verify\`); role switch where sub-agents are off `;
+      return cells.join("|");
+    });
+    const r = runIn(m);
+    expect(r.status, out(r)).toBe(0);
+  });
+
+  it("a row missing its tool fails naming the host and the tool", () => {
+    const codex = hostById("codex");
+    const m = plant("docs/usage.md", codex.name, (l) => l.replace(`\`${codex.subagents.tool}\``, "its own tool"));
+    const r = runIn(m);
+    expect(r.status).not.toBe(0);
+    expect(out(r)).toContain(
+      `docs/usage.md: the ${codex.name} row does not name its sub-agent tool \`${codex.subagents.tool}\``,
+    );
+    expect(out(r)).not.toMatch(/PASS\s+WR-05 wording/);
+  });
+
+  it("a row carrying neither `UNKNOWN - verify` nor `verified live on <date>` fails naming the host", () => {
+    const copilot = hostById("copilot");
+    const m = plant("docs/usage.md", copilot.name, (l) => l.replace(` ${STATUS}`, ""));
+    const r = runIn(m);
+    expect(r.status).not.toBe(0);
+    expect(out(r)).toContain(`docs/usage.md: the ${copilot.name} row carries neither`);
+  });
+
+  it("a row whose live-run phrase has no date still fails", () => {
+    const copilot = hostById("copilot");
+    const m = plant("docs/usage.md", copilot.name, (l) => l.replace(STATUS, "(verified live on a recent run)"));
+    const r = runIn(m);
+    expect(r.status).not.toBe(0);
+    expect(out(r)).toContain(`docs/usage.md: the ${copilot.name} row carries neither`);
+  });
+
+  it("a row with `verified live on 2026-12-10` passes", () => {
+    const pi = hostById("pi");
+    const m = plant("docs/usage.md", pi.name, (l) => l.replace(STATUS, "(verified live on 2026-12-10 by a named human)"));
+    const r = runIn(m);
+    expect(r.status, out(r)).toBe(0);
+  });
+
+  it("a row claiming `coordinator` fails naming the host", () => {
+    const opencode = hostById("opencode");
+    const m = plant("agent-factory/packaging/adapters.md", opencode.name, (l) =>
+      l.replace("role switch where sub-agents are off", "role switch where sub-agents are off; the coordinator holds the grant"),
+    );
+    const r = runIn(m);
+    expect(r.status).not.toBe(0);
+    expect(out(r)).toContain(`agent-factory/packaging/adapters.md: the ${opencode.name} row gained spawn/coordinator wording`);
+  });
+
+  it("a row that says it spawns sub-agents is not refused for the bare word", () => {
+    const antigravity = hostById("antigravity");
+    const m = plant("docs/usage.md", antigravity.name, (l) =>
+      l.replace("Native sub-agents through", "Native sub-agents, spawned through"),
+    );
+    const r = runIn(m);
+    expect(r.status, out(r)).toBe(0);
+  });
+
+  it("a row that loses its role-switch fallback fails naming the host", () => {
+    const pi = hostById("pi");
+    const m = plant("docs/usage.md", pi.name, (l) =>
+      l.replace("; role switch where sub-agents are off", "").replace(/(\|\s*)$/, "; no fallback$1"),
+    );
+    const r = runIn(m);
+    expect(r.status).not.toBe(0);
+    expect(out(r)).toContain(`docs/usage.md: the ${pi.name} row lost its role-switch fallback wording`);
   });
 });
 
