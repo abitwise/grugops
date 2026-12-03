@@ -1979,6 +1979,8 @@ const ROUTE_BLOCKS: BlockSentinels = new Map([
 // ROUTE_BLOCKS: the route-note pass (noteStrandingCarriers), installWouldWrite's default and the doctor's KIT_ROUTE checks
 // never see it. ensureBlock, refreshable and installWouldWrite take it as their sentinel map only for `.gitignore`.
 const IGNORE_BLOCKS: BlockSentinels = new Map(IGNORE_BLOCK_RELS.map((rel) => [rel, { open: IGNORE_OPEN, close: IGNORE_CLOSE }]));
+/** The label install's lines give the `.gitignore` block (plan 47-09). Above the doctor, which may name it. */
+const THREADS_IGNORE_LABEL = ".gitignore (local context threads rule)";
 
 // wholeFileEntryRels, the one derivation of the whole-file entries install writes for a set of hosts, lives in
 // install-marker.ts (plan 34.1-25, D-33), so install writes them (writeWholeFileEntry) and uninstall reports an
@@ -3489,6 +3491,10 @@ function doctor(): number {
   // route is then a WARN, never a FAIL claimed from a record uninstall would not use.
   kitRouteFindings(marker, ledgerRead, markerFile, adapterOnDisk !== null && adapterOnDisk.kit ? docAbspath(adapterOnDisk.kit) : "", hosts);
 
+  // --- the local context threads rule in .gitignore (phase 47, plan 47-09, D-28) ------------------
+  // Not a route carrier, so it is not one of the kit route's findings above. One line; it never writes.
+  doctorThreadsIgnore(ledgerRead);
+
   // --- WARN tier (D-06, detect-only per D-07): only when the cross-check + stats are clean -----
   if (DOC_FAILS === 0) {
     // kit-version skew: marker kitVersion vs the installed kit's VERSION (read head -n 1 the way
@@ -4887,9 +4893,6 @@ function ensureBlock(ledger: LedgerRead, rel: string, body: string, label: strin
   report("created", label);
 }
 
-/** The label install's lines give the `.gitignore` block (plan 47-09). */
-const THREADS_IGNORE_LABEL = ".gitignore (local context threads rule)";
-
 // userIgnoresThreads (phase 47, plan 47-09, D-28): true when `text` (a `.gitignore`) holds a line, outside every
 // grugops `.gitignore` block, that equals CONTEXT_THREADS_IGNORE_RULE once trailing spaces (and a CR) are trimmed: the
 // user already ignores the local context threads, so install adds no block. A line inside a block is install's, never
@@ -4903,6 +4906,62 @@ function userIgnoresThreads(text: string): boolean {
     else if (!inBlock && line === CONTEXT_THREADS_IGNORE_RULE) return true;
   }
   return false;
+}
+
+// doctorThreadsIgnore (phase 47, plan 47-09, D-28): the doctor's one line for the `.gitignore` block. It reads
+// `.gitignore` through readForWrite (DC-3: a link, a FIFO or a directory there is never read) and never writes:
+//   install's current block is there (a span whose bytes are exactly the open, rule and close lines) → ok, present;
+//   a line of the user's, outside any grugops block, holds the rule (userIgnoresThreads)            → ok, the user's line;
+//   a grugops block install would refresh (refreshable over IGNORE_BLOCKS: its own, unedited, older) → WARN, re-run install;
+//   a grugops block edited by hand: install leaves it, so it is reported as edited; ok when a line in
+//   the file still holds the rule, else a WARN that the rule is missing from it;
+//   no block and no such line, or no `.gitignore` at all                                             → WARN, missing, with
+//                                                                                                       the install command.
+// A missing rule is a WARN, as kit-version skew is: a target installed before plan 47-09 has no block until install runs
+// again, and --strict promotes the WARN to a nonzero exit like any other. It is written whether or not the target is a
+// git repository, so no line here speaks of one. A function declaration over imports and consts declared above the
+// doctor (IGNORE_BLOCKS, THREADS_IGNORE_LABEL, refreshable, blockedAt).
+function doctorThreadsIgnore(ledger: LedgerRead): void {
+  const rel = IGNORE_BLOCK_RELS[0];
+  const file = join(TARGET, rel);
+  const rule = CONTEXT_THREADS_IGNORE_RULE;
+  const what = `the local context threads rule (${rule})`;
+  const rerun = `re-run install.js, \`${doctorInstallCommand()}\`, which appends it in a grugops block and changes no line of yours`;
+  const cur = readForWrite(TARGET, file);
+  if (cur.state === "blocked") {
+    docWarn(`${rel}: ${blockedAt(cur, file)}, so it was not read and NO VERDICT was reached on ${what}`);
+    return;
+  }
+  if (cur.state === "create") {
+    docWarn(`${rel} is not present, so ${what} is missing; ${rerun}`);
+    return;
+  }
+  const want = Buffer.from(`${IGNORE_OPEN}\n${rule}\n${IGNORE_CLOSE}\n`, "utf8");
+  if (blockLineSpans(cur.bytes, IGNORE_OPEN, IGNORE_CLOSE).some((sp) => cur.bytes.subarray(sp.start, sp.end).equals(want))) {
+    docReport("ok", `${rel} holds ${what}, in install's grugops block`);
+    return;
+  }
+  if (userIgnoresThreads(cur.text)) {
+    docReport("ok", `${rel} holds ${what}, as a line of your own`);
+    return;
+  }
+  if (cur.text.includes(IGNORE_OPEN)) {
+    if (refreshable(ledger, rel, cur, IGNORE_BLOCKS).ok) {
+      docWarn(`${rel} holds install's grugops block from an earlier install, which is not the current text of ${what}; re-run install.js, \`${doctorInstallCommand()}\`, which refreshes that block and changes no line of yours`);
+      return;
+    }
+    const stillHolds = cur.text.split("\n").some((l) => l.trimEnd() === rule);
+    if (stillHolds) {
+      docReport("ok", `${rel}: the grugops block was edited by hand, so install leaves it as it is; the file still holds ${what}`);
+    } else {
+      docWarn(
+        `${rel}: the grugops block was edited by hand and no longer holds ${what}; install leaves an edited block as it is, ` +
+          `so add the line ${rule} back, or delete the block and ${rerun}`,
+      );
+    }
+    return;
+  }
+  docWarn(`${rel} does not hold ${what}; ${rerun}`);
 }
 
 // ensureThreadsIgnore (phase 47, plan 47-09, D-28; RESEARCH Pitfall 8): keep lens answers, the local context threads

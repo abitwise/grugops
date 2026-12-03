@@ -33,7 +33,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { hermeticEnv, makeRepoMarker, MARKER_REL, type Run, runInstall, runUninstall, snapshotTree } from "./installer-paths.test-support.js";
+import { hermeticEnv, INSTALL_JS, makeRepoMarker, MARKER_REL, type Run, runInstall, runUninstall, snapshotTree, spawnBin } from "./installer-paths.test-support.js";
 import { blockRecords, withLedger } from "./ledger.test-support.js";
 import { CONTEXT_THREADS_IGNORE_RULE } from "./state-layout.js";
 import { IGNORE_CLOSE, IGNORE_OPEN } from "./install-marker.js";
@@ -414,7 +414,6 @@ describe("the separator newline is removed only when it is provably install's (r
 // uninstall keeps it while another agent stays installed.
 describe(".gitignore threads rule (47-09)", () => {
   const GI = ".gitignore";
-  const LABEL = ".gitignore (local context threads rule)";
   const LINES = `${IGNORE_OPEN}\n${CONTEXT_THREADS_IGNORE_RULE}\n${IGNORE_CLOSE}\n`;
   const lineOf = (out: string, status: string): string | undefined =>
     out.split("\n").find((l) => new RegExp(`^ {2}${status}\\s+\\.gitignore \\(local context threads rule\\)`).test(l));
@@ -520,5 +519,79 @@ describe(".gitignore threads rule (47-09)", () => {
     const last = runUninstall(b.t, join(b.home, ".grugops"), { home: b.home, timeoutMs: 120_000 }, ["--claude"]);
     expect(last.status, last.stdout).toBe(0);
     expect(bytes(b, GI).toString("utf8"), last.stdout).toBe("node_modules/\n");
+  });
+
+  // ── Task 2: the block on the installer's other paths ──────────────────────────────────────────
+  // --check reads with a hermetic HOME and an empty PATH folder (hermeticEnv), so no real `claude` or home skill
+  // folder reaches the doctor's output.
+  const check = (b: Box, extra: readonly string[] = []): Run => {
+    const bin = join(b.home, "bin");
+    mkdirSync(bin, { recursive: true });
+    const r = spawnBin(INSTALL_JS, ["--check", ...extra], b.t, join(b.home, ".grugops"), {
+      home: b.home,
+      env: hermeticEnv(b.home, bin),
+      timeoutMs: 120_000,
+    });
+    expect(r.stderr).not.toMatch(NO_STACK);
+    return r;
+  };
+  const giLine = (out: string): string => out.split("\n").find((l) => /^ {2}\S+\s+\.gitignore[ :]/.test(l)) ?? "";
+
+  it("--check on a fresh install prints one ok line saying .gitignore holds the rule in install's block", () => {
+    const b = box("gi-check-ok");
+    installFor(b, ["--claude"]);
+    const r = check(b);
+    expect(r.status, r.stdout).toBe(0);
+    const lines = r.stdout.split("\n").filter((l) => /^ {2}\S+\s+\.gitignore[ :]/.test(l));
+    expect(lines, r.stdout).toHaveLength(1);
+    expect(lines[0]).toMatch(/^ {2}ok\s+\.gitignore holds the local context threads rule \(\*\*\/\.grugops\/context\/\*\/threads\/\), in install's grugops block$/);
+    expect(lines[0]).not.toMatch(/\bgit\b/);
+  });
+
+  it("--check after the user deleted the block prints the missing line as a WARN: exit 0, and --strict promotes it to exit 1", () => {
+    const b = box("gi-check-missing");
+    put(b, GI, "node_modules/\n");
+    installFor(b, ["--claude"]);
+    writeFileSync(at(b, GI), "node_modules/\n");
+    const before = snapshotTree(b.t);
+    const r = check(b);
+    const line = giLine(r.stdout);
+    expect(line, r.stdout).toMatch(/^ {2}WARN\s+\.gitignore does not hold the local context threads rule/);
+    expect(line).toContain("re-run install.js");
+    expect(r.stdout).toMatch(/ALL CHECKS PASSED \(1 warning\(s\)\)/);
+    expect(r.status, r.stdout).toBe(0);
+    const strict = check(b, ["--strict"]);
+    expect(strict.status, strict.stdout).toBe(1);
+    expect(snapshotTree(b.t), "--check never writes").toBe(before);
+  });
+
+  it("a user edit inside the block is kept by a re-install, and --check reports the block as edited", () => {
+    const b = box("gi-edited");
+    put(b, GI, "node_modules/\n");
+    installFor(b, ["--claude"]);
+    const edited = bytes(b, GI).toString("utf8").replace(`${CONTEXT_THREADS_IGNORE_RULE}\n`, `${CONTEXT_THREADS_IGNORE_RULE}\ntmp/\n`);
+    writeFileSync(at(b, GI), edited);
+    const re = installFor(b, ["--claude"]);
+    expect(bytes(b, GI).toString("utf8"), re.stdout).toBe(edited);
+    const r = check(b);
+    expect(giLine(r.stdout), r.stdout).toMatch(/^ {2}ok\s+\.gitignore: the grugops block was edited by hand, so install leaves it as it is; the file still holds the local context threads rule/);
+    // An edit that takes the rule out of the block is a WARN that names the edit.
+    writeFileSync(at(b, GI), edited.replace(`${CONTEXT_THREADS_IGNORE_RULE}\n`, ""));
+    const gone = check(b);
+    expect(giLine(gone.stdout), gone.stdout).toMatch(/^ {2}WARN\s+\.gitignore: the grugops block was edited by hand and no longer holds the local context threads rule/);
+  });
+
+  it("--update on an unedited block changes no byte of .gitignore (it refreshes the kit home only)", () => {
+    const b = box("gi-update");
+    put(b, GI, "node_modules/");
+    installFor(b, ["--claude"]);
+    const before = bytes(b, GI);
+    const r = runInstall(b.t, join(b.home, ".grugops"), ["--update"], { home: b.home, timeoutMs: 180_000 });
+    expect(r.stderr).not.toMatch(NO_STACK);
+    expect(r.status, r.stdout).toBe(0);
+    expect(bytes(b, GI).equals(before), r.stdout).toBe(true);
+    // A plain re-install, the doctor's remedy, is the run that writes the target; on an unedited block it too changes nothing.
+    installFor(b, ["--claude"]);
+    expect(bytes(b, GI).equals(before)).toBe(true);
   });
 });
