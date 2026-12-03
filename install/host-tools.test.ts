@@ -1740,9 +1740,30 @@ const REFERENCE_KINDS: Readonly<Record<string, number>> = {
 };
 // Measured 2026-10-19 (quick task 261019-mq1, review IN-07): the one `host-tools.js` literal in product code that is
 // not a load, host-entries-freshness.ts MIRRORED_SCRIPTS' "install/host-tools.js" (a file it copies into a mirror).
+// 2026-12-03 (plan 47-07): two more, both copies into a mirror, never loads: install.ts GENERATOR_TWINS'
+// "install/host-tools.js" (the install-time adapter render mirrors the generator's import closure, which now holds
+// the registry), and adapters-freshness.ts's `cpSync(join(SCRIPT_ROOT, "install", "host-tools.js"), ...)` twin copy
+// for the same closure (its source and its destination `join` each hold the literal, so that copy counts 2). A
+// literal is a copy, and so data, only as a path segment of a `join` that is the source or destination argument of a
+// cpSync or copyFileSync call; every other call argument is still a violation.
 const HOST_TOOLS_DATA_LITERALS: Readonly<Record<string, number>> = {
   "host-entries-freshness.ts@<module>": 1,
+  "install.ts@<module>": 1,
+  "adapters-freshness.ts@<module>": 2,
 };
+
+/** True when `n` is a path segment of a `join(...)` that is the source or destination of a cpSync or copyFileSync call. */
+function isCopySource(n: ts.Node): boolean {
+  const j = n.parent;
+  if (!ts.isCallExpression(j) || !ts.isIdentifier(j.expression) || j.expression.text !== "join") return false;
+  const c = j.parent;
+  return (
+    ts.isCallExpression(c) &&
+    ts.isIdentifier(c.expression) &&
+    (c.expression.text === "cpSync" || c.expression.text === "copyFileSync") &&
+    (c.arguments[0] === j || c.arguments[1] === j)
+  );
+}
 
 /** The identifier census of one source (quick task 261019-mq1, review IN-07). Pure. */
 function tableReferences(sf: ts.SourceFile, label: string): { readonly kinds: Record<string, number>; readonly element: number; readonly other: string[] } {
@@ -1779,7 +1800,7 @@ function hostToolsLoads(sf: ts.SourceFile, label: string): { readonly violations
       violations.push(`${at} (line ${line}): an export ... from ${n.text}`);
     } else if (ts.isExternalModuleReference(p)) {
       violations.push(`${at} (line ${line}): an import = require(${n.text})`);
-    } else if (ts.isCallExpression(p) && p.arguments.some((a) => a === n)) {
+    } else if (ts.isCallExpression(p) && p.arguments.some((a) => a === n) && !isCopySource(n)) {
       violations.push(`${at} (line ${line}): ${n.text} passed to a call (a load the identifier census cannot follow)`);
     } else {
       data[at] = (data[at] ?? 0) + 1;

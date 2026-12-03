@@ -378,9 +378,9 @@ const CLASSIFIED_SITES: readonly ClassifiedSite[] = [
   },
   {
     site: "install.ts:renderAdaptersInMirror:mkdirSync",
-    count: 3,
+    count: 4,
     gate: "scratch-outside-roots",
-    why: "install.ts:1743, :1744 and :1789 create directories under the mkdtemp mirror `dir` (:1719); removed in the finally at :1973",
+    why: "install.ts:1743, :1744 and :1789 create directories under the mkdtemp mirror `dir` (:1719), and plan 47-07 (2026-12-03) adds the mirror's `install/` directory for the host registry twin; removed in the finally at :1973",
   },
   {
     site: "install.ts:renderAdaptersInMirror:mkdtempSync",

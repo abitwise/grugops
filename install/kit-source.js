@@ -1,6 +1,7 @@
 // kit-source.ts — the SINGLE derivation of "what is in the kit source" (KIT-02, D-28).
 //
-// Cross-platform. Node stdlib ONLY: node:fs + node:path — ZERO npm dependencies. This module is a
+// Cross-platform. Node stdlib ONLY: node:fs + node:path, plus the import-free host registry
+// ./host-tools.js (plan 47-07, srcHostSubagentFiles) — ZERO npm dependencies. This module is a
 // sibling of install.js and uninstall.js inside install/, resolved relative to the compiled entry
 // point, so both binaries still run on a host with nothing installed.
 //
@@ -84,6 +85,7 @@
 // ---------------------------------------------------------------------------
 import { existsSync, readdirSync, statSync, realpathSync } from "node:fs";
 import { join } from "node:path";
+import { HOST_TOOLS } from "./host-tools.js";
 // ---------------------------------------------------------------------------
 // SOURCE_MARKERS / hasSourceMarkers — the D-07/CR-04 self-checkout predicate, answered ONCE
 // (D-37, closing WR-02).
@@ -292,6 +294,63 @@ export function srcNestedAdapterFiles(srcRoot) {
         unreadable: unreadable.sort(),
         overflow: budget.overflow,
     };
+}
+// ---------------------------------------------------------------------------
+// srcHostSubagentFiles — the committed role sub-agent set of one host other than Claude Code (plan 47-07,
+// D-20, HOST-01).
+//
+// THE ONE LISTER. scripts/generate-role-adapters.ts writes, for every registry row other than `claude`, one
+// role sub-agent file per adapter under the row's `subagents.adapterDir`. This answers "which of those files
+// does this tree carry", for scripts/adapters-freshness.ts (both sides of its comparison) and for any later
+// reader. It lists files named `grugops-*` in the host's own file form and nothing else, so a user's own agent
+// file in the same directory (`.github/agents/my-own.agent.md`) is never a member. The row's `launchAgent` is
+// never a member either: it is the Orchestrator's launch file, written by the host-entries generator.
+//
+// THE FILE FORMS are the ones scripts/host-subagents.ts SUBAGENT_SHAPES writes. install/ imports nothing from
+// scripts/, so they are restated here; scripts/adapters-freshness.test.ts holds this lister equal to the
+// renderer's own paths (subagentFileRel) over a regenerated tree, so the two cannot come apart unseen.
+//
+// THE CONTRACT IS srcAdapterFiles's. Sorted POSIX paths relative to srcRoot (`.pi/agents/grugops-ba-pm.md`).
+// `[]` when the directory is absent; `null` when it exists but cannot be read, because an unreadable set is
+// not an empty one. File-ness and directory-ness are statSync's (isFileFollowing, isDirFollowing), as above.
+// A host id that is not a registry row other than `claude` throws: that is a caller defect, not a tree state.
+const HOST_SUBAGENT_FORMS = {
+    codex: { ext: ".toml", folder: false },
+    antigravity: { ext: "agent.md", folder: true },
+    opencode: { ext: ".md", folder: false },
+    copilot: { ext: ".agent.md", folder: false },
+    pi: { ext: ".md", folder: false },
+};
+export function srcHostSubagentFiles(srcRoot, hostId) {
+    const row = HOST_TOOLS.find((h) => h.id === hostId);
+    const form = HOST_SUBAGENT_FORMS[hostId];
+    if (row === undefined || hostId === "claude" || form === undefined) {
+        throw new Error(`srcHostSubagentFiles: "${hostId}" is not a registry host other than claude (install/host-tools.ts HOST_TOOLS)`);
+    }
+    const dir = row.subagents.adapterDir;
+    const root = join(srcRoot, ...dir.split("/").filter((seg) => seg !== ""));
+    if (!existsSync(root))
+        return [];
+    let names;
+    try {
+        names = readdirSync(root);
+    }
+    catch {
+        return null;
+    }
+    const out = [];
+    for (const name of names) {
+        if (!name.startsWith("grugops-"))
+            continue;
+        if (form.folder) {
+            if (isDirFollowing(join(root, name)) && isFileFollowing(join(root, name, form.ext)))
+                out.push(`${dir}${name}/${form.ext}`);
+        }
+        else if (name.endsWith(form.ext) && isFileFollowing(join(root, name))) {
+            out.push(`${dir}${name}`);
+        }
+    }
+    return out.filter((rel) => rel !== row.launchAgent).sort();
 }
 // ---------------------------------------------------------------------------
 // SHIPPED_DOCS_ROOTS / CHECKOUT_ONLY_DOCS / shippedDocs — which user docs ship (phase 43, D-11, D-27).

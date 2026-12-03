@@ -2418,7 +2418,8 @@ function copyOfCommittedBuild(prefix: string): string {
   // `../install/state-layout.js` (constants only). Only that pure-data module is copied.
   copyFileSync(join(ROOT, "install", "state-layout.js"), join(root, "install", "state-layout.js"));
   // (Plan 43-02) check-public-docs-vocabulary.js, which the gate imports, imports
-  // `../install/kit-source.js` for shippedDocs(). That module imports only node:fs and node:path.
+  // `../install/kit-source.js` for shippedDocs(). That module imports node:fs, node:path and (plan 47-07)
+  // ./host-tools.js, which is copied above.
   copyFileSync(join(ROOT, "install", "kit-source.js"), join(root, "install", "kit-source.js"));
   return dir;
 }

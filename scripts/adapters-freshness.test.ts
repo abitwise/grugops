@@ -23,6 +23,7 @@
 import { describe, it, expect, afterAll } from "vitest";
 import { spawnSync } from "node:child_process";
 import {
+  chmodSync,
   mkdtempSync,
   mkdirSync,
   cpSync,
@@ -34,7 +35,11 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
-import { listRoles } from "./kit-model.js";
+import { listAgentAdapterSpecs, listRoles } from "./kit-model.js";
+// (Plan 47-07) The host registry, the renderer's own paths and the one lister of a host's set.
+import { HOST_TOOLS } from "../install/host-tools.js";
+import { srcHostSubagentFiles } from "../install/kit-source.js";
+import { subagentFileRel } from "./host-subagents.js";
 import * as modelTiers from "./model-tiers.js";
 import {
   MIRRORED_RESOLVED_EFFORT_PRESET_PREFIX,
@@ -83,13 +88,38 @@ const KIT_INPUTS = [
 
 const tmpDirs: string[] = [];
 
-// Build a hermetic mirror carrying byte-faithful copies of every kit input. Returns the mirror dir.
+// (Plan 47-07) Copy every committed compiled module under scripts/ and install/ into `m`, so the
+// generator (whose import closure reaches ../install/host-tools.js) and the gate can run there.
+function copyCompiled(m: string): void {
+  for (const dir of ["scripts", "install"]) {
+    mkdirSync(join(m, dir), { recursive: true });
+    const compiled = readdirSync(join(ROOT, dir)).filter((n) => n.endsWith(".js"));
+    if (compiled.length === 0) {
+      throw new Error(`PREMISE: no compiled .js under ${dir}/ — the mirror would carry no runnable module there`);
+    }
+    for (const f of compiled) cpSync(join(ROOT, dir, f), join(m, dir, f));
+  }
+}
+
+// (Plan 47-07) Regenerate the mirror's adapters and host sub-agent sets with the committed generator
+// run inside the mirror, so the mirror starts FRESH. The committed tree does not carry the host sets
+// until plan 47-14 commits them (D-27), so a mirror of the committed adapters alone would be stale by
+// construction, and every planted-drift case below would be red for a reason other than its plant.
+function regenerateIn(m: string): void {
+  const g = spawnSync("node", [join(m, "scripts", "generate-role-adapters.js")], { encoding: "utf8" });
+  if (g.status !== 0) throw new Error(`PREMISE: the mirrored generator refused the mirror:\n${g.stdout}${g.stderr}`);
+}
+
+// Build a hermetic mirror carrying every kit input, regenerated fresh (see regenerateIn). Returns the
+// mirror dir.
 function mirror(): string {
   const m = mkdtempSync(join(tmpdir(), "grugops-adapters-fresh-test-"));
   tmpDirs.push(m);
   for (const rel of KIT_INPUTS) {
     cpSync(join(ROOT, rel), join(m, rel), { recursive: true });
   }
+  copyCompiled(m);
+  regenerateIn(m);
   return m;
 }
 
@@ -274,15 +304,11 @@ describe("adapters-freshness.js (SPAWN-02 adapter drift gate)", () => {
 function scriptRootMirror(): string {
   const m = mkdtempSync(join(tmpdir(), "grugops-adapters-scriptroot-"));
   tmpDirs.push(m);
-  mkdirSync(join(m, "scripts"), { recursive: true });
-  const compiled = readdirSync(join(ROOT, "scripts")).filter((n) => n.endsWith(".js"));
-  if (compiled.length === 0) {
-    throw new Error(
-      "PREMISE: no compiled .js under scripts/ — the mirror would carry no gate at all and every case below would be measuring a module-resolution error",
-    );
-  }
-  for (const f of compiled) cpSync(join(ROOT, "scripts", f), join(m, "scripts", f));
+  // Every compiled module under scripts/ and (plan 47-07) install/, where the gate's host lister and
+  // the generator's host registry live.
+  copyCompiled(m);
   for (const rel of KIT_INPUTS) cpSync(join(ROOT, rel), join(m, rel), { recursive: true });
+  regenerateIn(m);
   return m;
 }
 
@@ -994,5 +1020,117 @@ describe("adapters-freshness.js — engineer levels are fresh at their zero-conf
     expect(r.stdout).toContain(
       'announced model map gives 2 adapter(s) a value other than its own zero-config value: grugops-orchestrator="haiku" (zero-config "inherit"), grugops-software-engineer-junior="inherit" (zero-config "haiku")',
     );
+  });
+});
+
+// ═══════════════════════════════════════════════════════════════════════════════════════════════
+// HOST SETS (plan 47-07, D-20, T-47-16)
+//
+// The gate compares every other host's committed role sub-agent set with a mirrored regeneration, by
+// set (EXTRA and MISSING named by path) and by bytes, listed on both sides by
+// install/kit-source.ts srcHostSubagentFiles. Every plant lands in a regenerated mirror.
+// ═══════════════════════════════════════════════════════════════════════════════════════════════
+
+const HOST_ROWS = HOST_TOOLS.filter((h) => h.id !== "claude");
+
+describe("host sets (47-07)", () => {
+  it("the lister equals the renderer's own paths over a regenerated tree, for every host, launch agent excluded", () => {
+    const m = mirror();
+    const roles = listAgentAdapterSpecs(m).filter((s) => s.name !== "grugops-orchestrator");
+    expect(roles.length, "PREMISE: role adapters exist").toBeGreaterThan(10);
+    for (const h of HOST_ROWS) {
+      expect(srcHostSubagentFiles(m, h.id), h.id).toEqual(roles.map((s) => subagentFileRel(h.id, s.name)).sort());
+    }
+    // A launch agent in the same directory is never a member.
+    mkdirSync(join(m, ".opencode", "agents"), { recursive: true });
+    writeFileSync(join(m, ".opencode", "agents", "grugops-orchestrator.md"), "launch\n", "utf8");
+    expect(srcHostSubagentFiles(m, "opencode")).not.toContain(".opencode/agents/grugops-orchestrator.md");
+    // An absent directory is the empty set; a host id that is not a non-Claude row is a caller defect.
+    const empty = mkdtempSync(join(tmpdir(), "grugops-adapters-fresh-test-empty-"));
+    tmpDirs.push(empty);
+    for (const h of HOST_ROWS) expect(srcHostSubagentFiles(empty, h.id), h.id).toEqual([]);
+    expect(() => srcHostSubagentFiles(m, "claude")).toThrow(/not a registry host other than claude/);
+  });
+
+  it("green: a mirror whose host sets were regenerated exits 0 with one PASS line per host", () => {
+    const m = mirror();
+    const r = runGate(m);
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    expect(r.stdout).toContain(FRESH_MARKER);
+    for (const h of HOST_ROWS) {
+      const n = srcHostSubagentFiles(m, h.id)?.length ?? 0;
+      expect(n, `PREMISE: the ${h.id} set is not empty`).toBeGreaterThan(0);
+      expect(r.stdout).toContain(`PASS ${h.id}: ${n} role sub-agent file(s) compared in ${h.subagents.adapterDir}, 0 byte difference(s), set-equal.`);
+    }
+  });
+
+  it("RED: a hand edit to one OpenCode file exits 1 naming it", () => {
+    const m = mirror();
+    const rel = ".opencode/agents/grugops-qe-e2e.md";
+    const p = join(m, ...rel.split("/"));
+    expect(existsSync(p), "PREMISE: the regenerated OpenCode file exists").toBe(true);
+    writeFileSync(p, readFileSync(p, "utf8") + "<!-- hand-edited -->\n", "utf8");
+    const r = runGate(m);
+    expect(r.status, r.stdout + r.stderr).toBe(1);
+    expect(r.stdout).not.toContain(FRESH_MARKER);
+    expect(r.stdout).toMatch(/STALE: 1 of \d+ committed opencode sub-agent file\(s\) differ/);
+    expect(r.stdout).toContain(rel);
+  });
+
+  it("RED: an extra .pi/agents/grugops-stray.md exits 1 naming it as EXTRA", () => {
+    const m = mirror();
+    writeFileSync(join(m, ".pi", "agents", "grugops-stray.md"), "---\nname: grugops-stray\n---\n", "utf8");
+    const r = runGate(m);
+    expect(r.status, r.stdout + r.stderr).toBe(1);
+    expect(r.stdout).not.toContain(FRESH_MARKER);
+    const line = r.stdout.split("\n").find((l) => l.includes("EXTRA")) ?? "";
+    expect(line).toContain(".pi/agents/grugops-stray.md");
+  });
+
+  it("RED: a deleted Copilot file exits 1 naming it as MISSING", () => {
+    const m = mirror();
+    const rel = ".github/agents/grugops-security-nfr.agent.md";
+    expect(existsSync(join(m, ...rel.split("/"))), "PREMISE: the regenerated Copilot file exists").toBe(true);
+    rmSync(join(m, ...rel.split("/")));
+    const r = runGate(m);
+    expect(r.status, r.stdout + r.stderr).toBe(1);
+    expect(r.stdout).not.toContain(FRESH_MARKER);
+    const line = r.stdout.split("\n").find((l) => l.includes("MISSING")) ?? "";
+    expect(line).toContain(rel);
+  });
+
+  it("a user's own .github/agents/my-own.agent.md is ignored", () => {
+    const m = mirror();
+    writeFileSync(join(m, ".github", "agents", "my-own.agent.md"), "---\nname: my-own\n---\nmine\n", "utf8");
+    const r = runGate(m);
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    expect(r.stdout).toContain(FRESH_MARKER);
+    expect(r.stdout).not.toContain("my-own");
+  });
+
+  it("fail-closed: a committed host directory that cannot be read fails by path, never as empty", () => {
+    const m = mirror();
+    const dir = join(m, ".codex", "agents");
+    chmodSync(dir, 0o000);
+    let readable = false;
+    try {
+      readdirSync(dir);
+      readable = true;
+    } catch {
+      readable = false;
+    }
+    try {
+      if (readable) {
+        // Running as a user the mode does not stop (root): the unreadable state cannot be made here.
+        console.log("host sets (47-07): skipped the unreadable-directory assertion — chmod 000 did not stop this user reading");
+        return;
+      }
+      const r = runGate(m);
+      expect(r.status, r.stdout + r.stderr).toBe(1);
+      expect(r.stdout).not.toContain(FRESH_MARKER);
+      expect(r.stdout).toContain("FAILED: .codex/agents/ (codex) exists in the tree under judgement but could not be read");
+    } finally {
+      chmodSync(dir, 0o755);
+    }
   });
 });

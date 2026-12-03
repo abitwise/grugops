@@ -125,6 +125,9 @@ import { mkdtempSync, mkdirSync, cpSync, rmSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { listAgentAdapters, listAgentAdapterSpecs, type AgentAdapterSpec } from "./kit-model.js";
+// (Plan 47-07) The host registry and the one lister of a host's committed role sub-agent files.
+import { HOST_TOOLS } from "../install/host-tools.js";
+import { srcHostSubagentFiles } from "../install/kit-source.js";
 import {
   zeroConfigAssignments,
   mirroredResolvedEffortPresetLine,
@@ -696,12 +699,80 @@ for (const name of committedNames) {
   if (!committed.equals(rebuilt)) differing.push(name);
 }
 
+// ── Every other host's role sub-agent set: SET, then BYTES (plan 47-07, D-20, T-47-16) ──────────
+// The generator writes one role sub-agent file per non-coordinator adapter for each registry row
+// other than `claude`. Each committed set is compared with the mirror's regenerated set, both listed
+// by install/kit-source.ts srcHostSubagentFiles (the one lister; a user's own agent file and the
+// launch agent are never members). The two halves are the ones above: an EXTRA or MISSING file is
+// named by path, and a file whose bytes differ is named with both byte lengths. A listing that comes
+// back null (a directory that exists and cannot be read) fails closed by path, and a regeneration that
+// wrote no file for a host is the anomaly, never "nothing to compare". Every host is compared before
+// the verdict, so one run names every stale set and the Claude result together.
+const hostFindings: string[] = [];
+const hostPass: string[] = [];
+for (const row of HOST_TOOLS) {
+  if (row.id === "claude") continue;
+  const dir = row.subagents.adapterDir;
+  const committedHost = srcHostSubagentFiles(KIT_ROOT, row.id);
+  const rebuiltHost = srcHostSubagentFiles(tmp, row.id);
+  if (committedHost === null) {
+    hostFindings.push(
+      `FAILED: ${dir} (${row.id}) exists in the tree under judgement but could not be read, so its sub-agent set is unknown, which is not the same as empty — make it readable, run \`${REGEN_CMD}\` and commit the result.`,
+    );
+    continue;
+  }
+  if (rebuiltHost === null || rebuiltHost.length === 0) {
+    hostFindings.push(
+      `FAILED: the generator ran cleanly but the regenerated ${dir} (${row.id}) ${rebuiltHost === null ? "could not be read" : "holds no role sub-agent file"} — refusing to report the ${row.id} set as fresh.`,
+    );
+    continue;
+  }
+  const hostExtra = committedHost.filter((f) => !rebuiltHost.includes(f));
+  const hostMissing = rebuiltHost.filter((f) => !committedHost.includes(f));
+  if (hostExtra.length > 0 || hostMissing.length > 0) {
+    let why = `STALE: ${dir} (${row.id}) — the committed role sub-agent set differs from a fresh regeneration (${committedHost.length} committed, ${rebuiltHost.length} regenerated).`;
+    if (hostExtra.length > 0) {
+      why += `\n  ${hostExtra.length} EXTRA committed file(s) that the generator does not produce: ${hostExtra.join(", ")}`;
+    }
+    if (hostMissing.length > 0) {
+      why += `\n  ${hostMissing.length} MISSING file(s) that the generator produces but the tree does not carry: ${hostMissing.join(", ")}`;
+    }
+    hostFindings.push(why);
+    continue;
+  }
+  const hostDiffering: string[] = [];
+  for (const rel of committedHost) {
+    let committed: Buffer;
+    try {
+      committed = readFileSync(join(KIT_ROOT, ...rel.split("/")));
+    } catch {
+      hostDiffering.push(`${rel} (committed file could not be read)`);
+      continue;
+    }
+    const rebuilt = readFileSync(join(tmp, ...rel.split("/")));
+    if (!committed.equals(rebuilt)) {
+      hostDiffering.push(`${rel} (committed ${committed.length} byte(s), regenerated ${rebuilt.length} byte(s))`);
+    }
+  }
+  if (hostDiffering.length > 0) {
+    hostFindings.push(
+      `STALE: ${hostDiffering.length} of ${committedHost.length} committed ${row.id} sub-agent file(s) differ from a fresh regeneration: ${hostDiffering.join(", ")}`,
+    );
+    continue;
+  }
+  hostPass.push(`PASS ${row.id}: ${committedHost.length} role sub-agent file(s) compared in ${dir}, 0 byte difference(s), set-equal.`);
+}
+
 cleanup();
 
-if (differing.length > 0) {
-  console.log(
-    `STALE: ${differing.length} of ${committedNames.length} committed adapter(s) differ from a fresh regeneration: ${differing.join(", ")}\nRun \`${REGEN_CMD}\` and commit the result.`,
-  );
+if (differing.length > 0 || hostFindings.length > 0) {
+  if (differing.length > 0) {
+    console.log(
+      `STALE: ${differing.length} of ${committedNames.length} committed adapter(s) differ from a fresh regeneration: ${differing.join(", ")}`,
+    );
+  }
+  for (const line of [...hostPass, ...hostFindings]) console.log(line);
+  console.log(`Run \`${REGEN_CMD}\` and commit the result.`);
   process.exit(1);
 }
 
@@ -723,6 +794,7 @@ if (differing.length > 0) {
 //
 // The THIRD line is the effort verdict (plan 34-03), emitted through its own grammar for the same
 // reason, and carrying `announcedEffortPreset`, the value this run read and asserted above.
+for (const line of hostPass) console.log(line);
 console.log(
   `Adapters fresh: ${committedNames.length} adapter(s) compared in ${ADAPTER_DIR}, 0 byte difference(s), directory listings set-equal.\n${mirroredResolvedPresetLine(announcedPreset)}\n${mirroredResolvedEffortPresetLine(announcedEffortPreset)}`,
 );
