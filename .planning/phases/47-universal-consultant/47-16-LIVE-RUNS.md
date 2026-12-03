@@ -174,6 +174,14 @@ typed name, and `passed` only from such a reply.
     agents. Say in your reply what the picker listed.
 - **Version:** `copilot --version`.
 
+### Live run, 2026-12-03 (GitHub Copilot CLI v1.0.120, run by Olger): passed
+
+- **Result.** Passed on GitHub Copilot CLI v1.0.120. The human's words: "Copilot: passed v1.0.120".
+- **Step 4, the `/agent` picker (D-21).** It listed `Default` and `grugops-orchestrator` only;
+  `grugops-designer` and the other role agents were not offered, so `user-invocable: false` held.
+  The human's words: "Copilot CLI /agent picker lists Default and grugops-orchestrator".
+- **Approval prompts:** none reported.
+
 ## Pi
 
 - **Scratch repository:** `/home/olger/grugops-live-runs/47-16/pi` (the fixture only; grugops is
@@ -215,14 +223,14 @@ or in its help, and say where you read it.
 | Codex CLI | passed | 0.173.0 | 2026-12-03 | Olger |
 | Antigravity CLI | failed | 1.5.23 | 2026-12-03 | Olger |
 | OpenCode | passed | v2.4.4 | 2026-12-03 | Olger |
-| GitHub Copilot CLI | pending | | | |
+| GitHub Copilot CLI | passed | v1.0.120 | 2026-12-03 | Olger |
 | Pi | pending | | | |
 
 Rows are filled only from a named human's reply. The Codex CLI and Antigravity CLI rows come from
 Olger's reply of 2026-12-03, confirmed with "confirm, Olger". Open gap from these runs:
 `GAP-47-16-AG` (see the Antigravity CLI section).
 
-The OpenCode row (plan 47-17) comes from Olger's short replies of 2026-12-03, quoted in its
-section. The orchestrator assembled the row from those replies and asked for confirmation, and Olger
-confirmed with the typed reply "confirm, Olger". The assembled wording is the orchestrator's, not
-typed by the human.
+The OpenCode and GitHub Copilot CLI rows (plan 47-17) come from Olger's short replies of
+2026-12-03, quoted in each host's section. The orchestrator assembled the rows from those replies
+and asked for confirmation, and Olger confirmed with the typed reply "confirm, Olger". The assembled
+wording is the orchestrator's, not typed by the human.
