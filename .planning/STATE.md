@@ -5,16 +5,16 @@ milestone_name: Upstream design, consultation and one-command install
 current_phase: 47
 current_phase_name: Universal consultant
 status: executing
-stopped_at: Completed 47-03-PLAN.md
-last_updated: "2026-12-03T10:18:35.945Z"
+stopped_at: Completed 47-02-PLAN.md
+last_updated: "2026-12-03T10:32:30.028Z"
 last_activity: 2026-12-03
 last_activity_desc: Phase 47 execution started
-state_head: 9fb38ccd0a4f16a6916c3d935c6220824d46cacc
+state_head: 682b63f12c358cec63b29d0de977c2bdfe2d8174
 progress:
   total_phases: 6
   completed_phases: 3
   total_plans: 74
-  completed_plans: 58
+  completed_plans: 59
   percent: 50
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-02 after Phase 46)
 ## Current Position
 
 Phase: 47 (Universal consultant) — EXECUTING
-Plan: 3 of 18
+Plan: 4 of 18
 Status: Ready to execute
 Last activity: 2026-12-03 — Phase 47 execution started
 
@@ -963,6 +963,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 46 P26 | 39 min | 3 tasks | 6 files |
 | Phase 47 P01 | 19min | 2 tasks | 7 files |
 | Phase 47 P03 | 5 min | 2 tasks | 6 files |
+| Phase 47 P02 | 12min | 2 tasks | 16 files |
 
 ## Accumulated Context
 
@@ -2730,6 +2731,8 @@ Recent decisions affecting current work:
 - [Phase 47]: 47-01: consult.lenses = {allow, pin}; pin at most 3, each in allow, never risk (CON-07, S-08); dynamic lenses never configured; scripts/consult-model.ts is the one home of the lens vocabulary
 - [Phase 47]: 47-03: a POST_BASELINE_ROLES name the baseline already holds is refused and never spared the fact-loss comparison (T-47-05); the test seam is an in-process export (runCheckForTest), not an env var
 - [Phase 47]: 47-03: role corpus lines raised to FAIL 71,600 B / WARN 68,000 B per human decision D-01 (2026-12-02), recorded beside the constants
+- [Phase 47]: 47-02: lens adapters are governed per adapter stem; models.roles[<stem>] moves only the base (synthesis) adapter, each lens has its own key <stem>-<lens>
+- [Phase 47]: 47-02: new lenses: role key (keeps base adapter) rather than generalized levels:; a role declaring both is refused
 
 ### Pending Todos
 
@@ -3142,8 +3145,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-03T10:18:35.436Z
-Stopped at: Completed 47-03-PLAN.md
+Last session: 2026-12-03T10:32:29.514Z
+Stopped at: Completed 47-02-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
