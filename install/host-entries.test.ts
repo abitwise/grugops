@@ -764,7 +764,7 @@ describe("pi-subagents check (47-11)", () => {
     const r = installPi(row);
     expectRefused(r, before, row.target);
     expect(existsSync(row.kitHome), "the refused run made the kit home").toBe(false);
-    expect(r.stderr).toContain(join(row.home, ".pi", "agent", "settings.json"));
+    expect(pathText(r.stderr)).toContain(pathText(join(row.home, ".pi", "agent", "settings.json")));
   });
 
   it("47-11: the string form in <HOME>/.pi/agent/settings.json passes", () => {
@@ -799,7 +799,7 @@ describe("pi-subagents check (47-11)", () => {
     const before = snapshotTree(row.target);
     const r = installPi(row, { PI_CODING_AGENT_DIR: agentDir });
     expectRefused(r, before, row.target);
-    expect(r.stderr).toContain(join(agentDir, "settings.json"));
+    expect(pathText(r.stderr)).toContain(pathText(join(agentDir, "settings.json")));
   });
 
   for (const entry of ['"npm:pi-subagents-fork"', '"npm:other"', '{"source":"npm:pi-subagents-fork@1.0.0"}']) {
@@ -844,7 +844,8 @@ describe("pi-subagents check (47-11)", () => {
       env: { PI_CODING_AGENT_DIR: undefined },
     });
     expect(r.status, r.stdout + r.stderr).toBe(0);
-    expect(r.stdout + r.stderr).not.toContain(join(row.home, ".pi"));
+    // Both sides in pathText's one spelling (WIN-1 path-spelling census).
+    expect(pathText(r.stdout + r.stderr)).not.toContain(pathText(join(row.home, ".pi")));
     expect(r.stdout + r.stderr).not.toContain(REMEDY);
   });
 
