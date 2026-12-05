@@ -5,16 +5,16 @@ milestone_name: Upstream design, consultation and one-command install
 current_phase: 47
 current_phase_name: Universal consultant
 status: executing
-stopped_at: Completed 47-19-PLAN.md
-last_updated: "2026-12-05T20:55:25.450Z"
+stopped_at: Completed 47-20-PLAN.md
+last_updated: "2026-12-05T21:06:35.337Z"
 last_activity: 2026-12-05
 last_activity_desc: Phase 47 execution started
-state_head: 170a1e5aab00b7ea2282a4f841252fc870077826
+state_head: 5d5572e450f2dcbe46d72654ad6020312c288326
 progress:
   total_phases: 6
   completed_phases: 3
   total_plans: 85
-  completed_plans: 75
+  completed_plans: 76
   percent: 50
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-02 after Phase 46)
 ## Current Position
 
 Phase: 47 (Universal consultant) — EXECUTING
-Plan: 20 of 29
+Plan: 21 of 29
 Status: Ready to execute
 Last activity: 2026-12-05 — Phase 47 execution started
 
@@ -980,6 +980,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 47 P17 | 5 min | 3 tasks | 1 files |
 | Phase 47 P18 | 52 min | 3 tasks | 12 files |
 | Phase 47 P19 | 50 min | 3 tasks | 11 files |
+| Phase 47 P20 | 10 min | 3 tasks | 12 files |
 
 ## Accumulated Context
 
@@ -2782,6 +2783,9 @@ Recent decisions affecting current work:
 - [Phase 47]: 47-18 for the verifier: the OpenCode and Pi live runs left no .grugops/queue (Workflow 17 enqueue and claim skipped); results stand, the docs claim only spawn and note
 - [Phase 47]: 47-19: Antigravity launch agent tools are exactly [read_file, edit_file, write_file, run_command, invoke_subagent] from antigravity.google/docs/subagents (2026-12-05); send_message left out pending the 47-25 rerun
 - [Phase 47]: 47-19: any * tools token is a host-spawn finding on copilot, antigravity and pi; a Pi role file with no tools key is a finding (WR-01)
+- [Phase 47]: 47-20: C-28-027 and C-28-029 say spawn from the generated role set, role load only where sub-agents are off (WR-04, D-24)
+- [Phase 47]: 47-20: per-host spawn live status in prose is the registry subagentLiveNote verbatim; Antigravity stays UNKNOWN - verify (IN-01, D-26)
+- [Phase 47]: 47-20: models.roles and models.effort.roles admit consultant-<lens>; consultant sets only the base adapter and never cascades (WR-03, CON-08)
 
 ### Pending Todos
 
@@ -3195,8 +3199,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-05T20:55:24.557Z
-Stopped at: Completed 47-19-PLAN.md
+Last session: 2026-12-05T21:06:34.445Z
+Stopped at: Completed 47-20-PLAN.md
 Resume file: None
 
 ## Operator Next Steps

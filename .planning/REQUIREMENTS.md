@@ -59,7 +59,7 @@
 - [ ] **CON-05**: A question in the upstream owner's scope becomes a build request, never a consultant answer.
 - [ ] **CON-06**: In panel mode the lenses answer independently, and one synthesis ends with where they disagree and why, with no vote; a dial sets single (lean) or panel (enterprise).
 - [ ] **CON-07**: A panel can include a risk lens that maps critical and major risks when the question calls for it.
-- [ ] **CON-08**: Panel lenses can run on different model tiers through the `models` dial.
+- [x] **CON-08**: Panel lenses can run on different model tiers through the `models` dial.
 
 ### Native sub-agents on every host
 
@@ -148,7 +148,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | CON-05 | Phase 47 | Pending |
 | CON-06 | Phase 47 | Pending |
 | CON-07 | Phase 47 | Pending |
-| CON-08 | Phase 47 | Pending |
+| CON-08 | Phase 47 | Complete |
 | HOST-01 | Phase 47 | Pending |
 | HOST-02 | Phase 47 | Pending |
 | HOST-03 | Phase 47 | Pending |
