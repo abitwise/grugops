@@ -177,3 +177,14 @@ Plan 47-24 can now edit install/install.ts after this plan.
 *Completed: 2026-12-05*
 
 ## Self-Check: PASSED
+
+## Post-wave fix
+
+The full suite after wave 2 found five new reds that came from this plan's commits (f5c21298, 08362233). Each is fixed; no guard was loosened and each pinned count moved with an argued entry.
+
+- **agent-flag census (2 reds):** runNamedPi and the retired-folder `run` passed their agent flag through a helper the census cannot see; both now pass it through `withAgentFlags`, which leaves an agent-flag list unchanged. The "Pi detected but not named" case is a deliberate flag-less spawn: its exemption is argued and EXEMPT_COUNT moves 10 -> 11. Commit 8a1b0c1e.
+- **installer fs census:** `install.ts:retireRoleFolder:rmdirSync x1` classified in CLASSIFIED_SITES as `dry-run-return-above`. Commit b4a6a268.
+- **removal-matcher census (agents-record D-37):** `install.ts :: retireRoleFolder :: remove (1)`, the `would-remove` label, classed in REMOVAL_EXEMPT; hits 154 -> 155, table 106 -> 107, install.ts 65 -> 66. Commit 0582a898.
+- **host-tools-prose (D-11 Rule B):** the README paragraph named every sequential host but Codex; the folder removal now has its own paragraph that names only Antigravity CLI. Commit b54cff56.
+
+Verification: the six files agent-flag-census, agents-record, host-tools-prose, installer-fs-census, install and host-entries ran 837 passed, 1 skipped, 1 failed. The failure is the known baseline red: installer-fs-census openAsBlobSync, a Node-version artifact. build, typecheck, freshness and foundation guards pass. check:public-docs and check:banned-claims pass in a clean worktree.
