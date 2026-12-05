@@ -4822,6 +4822,9 @@ const REMOVAL_EXEMPT: readonly ExemptRow[] = [
   // 2026-12-03, plan 47-14 (D-27): plan 47-11's retireStaleHostSubagents prints the same dry-run label for a held role
   // sub-agent file the kit no longer ships (measured: "a removal sentence is not classed with the object it removes").
   ["install.ts", "retireStaleHostSubagents", "remove", 1, "the `would-remove` dry-run label of a held host role sub-agent file this kit version no longer ships (a status word: the run changes nothing)"],
+  // 2026-12-05, post-wave fix of plan 47-28 (IN-02): retireRoleFolder prints the same dry-run label for the empty folder
+  // of a retired Antigravity role (measured: "install.ts :: retireRoleFolder :: remove (1)").
+  ["install.ts", "retireRoleFolder", "remove", 1, "the `would-remove` dry-run label of the folder of a retired host role, empty once its file goes (a status word: the run changes nothing)"],
   ["uninstall.ts", "unlinkPath", "remove it by hand if it is grugops's", 2, "a path still present after its removal"],
   ["uninstall.ts", "<module>", "remove", 3, "the agents this run removes (the `agents to remove` heading)"],
   ["uninstall.ts", "removalDecision", "remove it by hand if it is grugops's", 3, "a path the uninstaller left (a link that is not install's, or a path it could not examine)"],
@@ -4951,12 +4954,15 @@ describe("D-37: the widened removal-matcher census, by search over every printed
     // target each name the command that removes that install (measured).
     // MOVED 153 -> 154, table 105 -> 106, install.ts 64 -> 65 ON 2026-12-03 BY PLAN 47-14 (D-27): plan 47-11's
     // retireStaleHostSubagents `would-remove` label of a held host role sub-agent file (measured: "expected 154 to be 153").
-    expect(hits.length, "the hit count moved").toBe(154);
-    expect(REMOVAL_EXEMPT.length, "the exempt table size moved").toBe(106);
+    // MOVED 154 -> 155, table 106 -> 107, install.ts 65 -> 66 ON 2026-12-05 (post-wave fix of plan 47-28, IN-02):
+    // retireRoleFolder's `would-remove` label of a retired role's empty folder (measured: "install.ts :: retireRoleFolder ::
+    // remove (1)").
+    expect(hits.length, "the hit count moved").toBe(155);
+    expect(REMOVAL_EXEMPT.length, "the exempt table size moved").toBe(107);
     expect(countBy(hits, (h) => h.module), "per-module hits").toEqual({
       "checkpoint-ask-rules.ts": 1,
       "install-marker.ts": 2,
-      "install.ts": 65,
+      "install.ts": 66,
       "state-migrate.ts": 2,
       "uninstall.ts": 84,
     });
