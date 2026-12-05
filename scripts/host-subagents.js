@@ -694,6 +694,41 @@ export function hostSpawnFindings(hostId, text) {
     }
     return findings;
 }
+/**
+ * Why the committed Antigravity launch agent does not give the Orchestrator its spawn tool, as findings; `[]` when it
+ * does (plan 47-19, GAP-47-16-AG, D-21). It must carry exactly one `tools` value whose names (read as toolNames reads
+ * them, compared in lower case) include every HOST_SPAWN_TOOLS.antigravity name, and `subagent: false`, so it is the
+ * primary agent and never a delegate. The 2026-12-03 run on Antigravity CLI 1.5.23 failed with no `tools` key: the
+ * session had no spawn tool (47-16-LIVE-RUNS.md). Pure.
+ */
+export function antigravityLaunchFindings(text) {
+    const read = frontmatterKeys(text);
+    if ("problem" in read)
+        return [read.problem];
+    const findings = [];
+    const spawnTools = HOST_SPAWN_TOOLS.antigravity;
+    const tools = singleValue(read.keys, "tools");
+    if ("problem" in tools)
+        findings.push(tools.problem);
+    else if (tools.value === null) {
+        findings.push(`it has no \`tools\` key, so the Orchestrator started from it has no spawn tool (\`${spawnTools.join("`, `")}\`)`);
+    }
+    else {
+        const names = toolNames(tools.value).map((t) => t.toLowerCase());
+        for (const want of spawnTools) {
+            if (!names.includes(want))
+                findings.push(`its \`tools\` list lacks \`${want}\`, the host's spawn tool, so the Orchestrator cannot start a role agent`);
+        }
+    }
+    const sub = singleValue(read.keys, "subagent");
+    if ("problem" in sub)
+        findings.push(sub.problem);
+    else if (sub.value === null)
+        findings.push("it has no `subagent` key, which defaults to true; the launch agent must set `subagent: false`, so it is never a delegate (D-21)");
+    else if (sub.value.toLowerCase() !== "false")
+        findings.push(`it sets \`subagent: ${sub.value}\`; the launch agent must set \`subagent: false\`, so it is never a delegate (D-21)`);
+    return findings;
+}
 /** The resource the OpenCode launch agent may spawn: every grugops adapter and nothing else (D-21). */
 export const OPENCODE_SPAWN_RESOURCE = "grugops-*";
 /**

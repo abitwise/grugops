@@ -358,7 +358,7 @@ import { stripFencedBlocks } from "./frontmatter.js";
 // scripts/host-subagents.ts, so this module still takes nothing from ./frontmatter.js beyond the fence strip above.
 import { HOST_TOOLS } from "../install/host-tools.js";
 import { srcHostSubagentFiles } from "../install/kit-source.js";
-import { OPENCODE_SPAWN_RESOURCE, hostSpawnFindings, openCodeLaunchFindings } from "./host-subagents.js";
+import { HOST_SPAWN_TOOLS, OPENCODE_SPAWN_RESOURCE, antigravityLaunchFindings, hostSpawnFindings, openCodeLaunchFindings } from "./host-subagents.js";
 // Phase 29 (LANG-05/06/07, D-22/D-23/D-24/D-38, plan 29-01): THE VOICE AUTHORITY.
 //
 // This file declares NO voice literal and NO fence state machine of its own, and it must never start
@@ -4387,9 +4387,13 @@ function pinScanMarkdownFiles(): {
 // guard_host_spawn — only the Orchestrator spawns, on every host where the host lets grugops say so (plan 47-10,
 // HOST-02, D-21, D-23).
 //
-// TWO CHECKS. First, the committed OpenCode launch agent (the registry row's launchAgent, never a typed path) must
+// THREE CHECKS. First, the committed OpenCode launch agent (the registry row's launchAgent, never a typed path) must
 // hold a `permissions` rule denying the `subagent` action on every agent before the rule allowing it on `grugops-*`,
-// because OpenCode applies the last matching rule (scripts/host-subagents.ts openCodeLaunchFindings). Second, every
+// because OpenCode applies the last matching rule (scripts/host-subagents.ts openCodeLaunchFindings). Second (plan
+// 47-19, GAP-47-16-AG), the committed Antigravity launch agent must list every HOST_SPAWN_TOOLS.antigravity tool
+// (`invoke_subagent`) in one `tools` value and set `subagent: false` (antigravityLaunchFindings): the 2026-12-03 run
+// without a `tools` key had no spawn tool. Whether Antigravity honors the list on a live run is `UNKNOWN - verify`
+// until plan 47-25. Third, every
 // committed role sub-agent file of each host other than Claude Code, listed by install/kit-source.ts
 // srcHostSubagentFiles, must grant no spawn path in its host's own syntax (hostSpawnFindings): a Copilot `agent`,
 // `custom-agent` or `Task` tool (or no `tools` key, which is every tool), an Antigravity `invoke_subagent` tool or a
@@ -4405,7 +4409,7 @@ function pinScanMarkdownFiles(): {
 // ---------------------------------------------------------------------------
 function guardHostSpawn(): void {
   process.stdout.write(
-    "\n[guard_host_spawn] only the Orchestrator spawns: the OpenCode launch agent may spawn only grugops adapters, and no committed host role file grants its host's spawn path (HOST-02, D-21, D-23)\n",
+    "\n[guard_host_spawn] only the Orchestrator spawns: the OpenCode launch agent may spawn only grugops adapters, the Antigravity launch agent lists its spawn tool, and no committed host role file grants its host's spawn path (HOST-02, D-21, D-23)\n",
   );
   const launchRel = HOST_TOOLS.find((h) => h.id === "opencode")?.launchAgent ?? null;
   if (launchRel === null) {
@@ -4426,6 +4430,28 @@ function guardHostSpawn(): void {
         pass(
           `host spawn: the OpenCode launch agent ${launchRel} denies the \`subagent\` action on every agent, then allows it on \`${OPENCODE_SPAWN_RESOURCE}\` only (the last matching rule wins)`,
         );
+      }
+    }
+  }
+  // Plan 47-19 (GAP-47-16-AG): the Antigravity launch agent lists its spawn tool and is never a delegate.
+  const agLaunchRel = HOST_TOOLS.find((h) => h.id === "antigravity")?.launchAgent ?? null;
+  const agSpawn = (HOST_SPAWN_TOOLS.antigravity ?? []).map((t) => `\`${t}\``).join(", ");
+  if (agLaunchRel === null) {
+    fail("host spawn: the registry has no Antigravity launch agent (install/host-tools.ts HOST_TOOLS), so its spawn tool cannot be checked");
+  } else if (!fileExists(agLaunchRel)) {
+    fail(`host spawn: the Antigravity launch agent ${agLaunchRel} does not exist, so nothing gives the Orchestrator its spawn tool (${agSpawn}) on Antigravity`);
+  } else {
+    let text: string | null = null;
+    try {
+      text = readText(agLaunchRel);
+    } catch (e) {
+      fail(`host spawn: the Antigravity launch agent ${agLaunchRel} could not be read (${(e as NodeJS.ErrnoException).code ?? "error"})`);
+    }
+    if (text !== null) {
+      const why = antigravityLaunchFindings(text);
+      for (const w of why) fail(`host spawn: the Antigravity launch agent ${agLaunchRel}: ${w}`);
+      if (why.length === 0) {
+        pass(`host spawn: the Antigravity launch agent ${agLaunchRel} lists ${agSpawn} in its \`tools\` and sets \`subagent: false\``);
       }
     }
   }

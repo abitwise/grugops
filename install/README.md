@@ -1127,9 +1127,14 @@ The skill is a pointer, with no role text: it sends Antigravity to `AGENTS.md` a
 `.grugops/install.json`. The kit is outside the repository after a scripted install.
 
 **Starting the session as the Orchestrator.** The same install also writes the launch agent
-`.agents/agents/grugops-orchestrator.md`, a workspace custom agent. Its frontmatter has four fields:
-`name: grugops-orchestrator`, a `description`, `mainAgent: true` and `subagent: false`. Its body is
-the same pointer, with no role text. Antigravity CLI reads workspace custom agents from
+`.agents/agents/grugops-orchestrator.md`, a workspace custom agent. Its frontmatter has five fields:
+`name: grugops-orchestrator`, a `description`, a `tools` list, `mainAgent: true` and
+`subagent: false`. The `tools` list is `[read_file, edit_file, write_file, run_command,
+invoke_subagent]`: it gives the Orchestrator the tools to read the roles, write the queue, run the
+claim command and start a role agent through `invoke_subagent`, each name as
+antigravity.google/docs/subagents/ shows it (retrieved 2026-12-05). The live run on 2026-12-03,
+before the list was added, failed (see "Role sub-agents" below); whether Antigravity CLI honors the
+list on a live run is `UNKNOWN - verify`. Its body is the same pointer, with no role text. Antigravity CLI reads workspace custom agents from
 `.agents/agents/<name>.md`, and you pick one as the primary agent in the `/agents` panel: pick
 `grugops-orchestrator` there. (Source: antigravity.google/docs/subagents/, retrieved 2026-10-18.)
 Picking `grugops-orchestrator` in the `/agents` panel was verified live by a human on 2026-10-18 on
