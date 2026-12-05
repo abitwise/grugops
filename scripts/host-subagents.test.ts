@@ -10,11 +10,13 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { HOST_TOOLS, KIT_ROUTE } from "../install/host-tools.js";
+import { srcHostSubagentFiles } from "../install/kit-source.js";
 import { CONSULT_DYNAMIC_SLOT } from "./consult-model.js";
 import {
   ANTIGRAVITY_MODEL_VALUES,
   GENERATED_COMMENT,
   MODEL_HOST_ALIASES,
+  hostSpawnFindings,
   MODEL_HOST_VALUE_RE,
   SUBAGENT_SHAPES,
   modelHostIds,
@@ -586,5 +588,58 @@ describe("models.hosts (47-06)", () => {
     for (const host of modelHostIds()) {
       for (const alias of ["inherit", ...MODEL_HOST_ALIASES]) expect(resolveHostModel(host, alias, none)).toBeNull();
     }
+  });
+});
+
+// Plan 47-19 (review WR-01): a wildcard tool token can grant a host's spawn tool, and a Pi role file with no `tools`
+// key inherits tools this reader does not read. Both are findings; the reader fails closed on a form it does not read.
+describe("hostSpawnFindings: wildcards and Pi's missing tools key (47-19, WR-01)", () => {
+  const roleWith = (lines: readonly string[]): string => ["---", "name: x", ...lines, "---", "body", ""].join("\n");
+
+  it('copilot `tools: ["*"]` returns one finding naming the wildcard', () => {
+    const f = hostSpawnFindings("copilot", '---\nname: x\ntools: ["*"]\n---\n');
+    expect(f).toHaveLength(1);
+    expect(f[0]).toContain("wildcard `*`");
+  });
+
+  for (const tools of ["tools: [*]", 'tools: ["read", "*"]', "tools: [read*]"]) {
+    it(`copilot \`${tools}\` returns one finding naming the wildcard`, () => {
+      const f = hostSpawnFindings("copilot", roleWith([tools]));
+      expect(f, tools).toHaveLength(1);
+      expect(f[0]).toContain("wildcard");
+    });
+  }
+
+  it("antigravity: a `*` token in tools is a finding naming the wildcard", () => {
+    const f = hostSpawnFindings("antigravity", roleWith(["tools: [read_file, *]", "mainAgent: false"]));
+    expect(f).toHaveLength(1);
+    expect(f[0]).toContain("wildcard `*`");
+  });
+
+  it("pi: a `*` token in tools is a finding naming the wildcard", () => {
+    const f = hostSpawnFindings("pi", roleWith(["tools: read, *", "allowNestedSubagents: false"]));
+    expect(f).toHaveLength(1);
+    expect(f[0]).toContain("wildcard `*`");
+  });
+
+  it("pi: a role file with no tools key returns a finding that says which tools it inherits is not read", () => {
+    const f = hostSpawnFindings("pi", roleWith(["allowNestedSubagents: false"]));
+    expect(f).toHaveLength(1);
+    expect(f[0]).toContain("it has no `tools` key, so which tools it inherits is not read");
+  });
+
+  it("CONTROL: every committed role file on every host still returns []", () => {
+    let checked = 0;
+    for (const h of HOST_TOOLS) {
+      if (h.id === "claude") continue;
+      const files = srcHostSubagentFiles(ROOT, h.id);
+      expect(files, `${h.id}: the role directory is readable`).not.toBeNull();
+      expect(files!.length, `${h.id}: the host set is committed`).toBeGreaterThan(0);
+      for (const rel of files!) {
+        expect(hostSpawnFindings(h.id, readFileSync(join(ROOT, rel), "utf8")), rel).toEqual([]);
+        checked += 1;
+      }
+    }
+    expect(checked).toBeGreaterThan(0);
   });
 });
