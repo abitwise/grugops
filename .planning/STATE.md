@@ -4,16 +4,16 @@ milestone: v3.1
 milestone_name: Upstream design, consultation and one-command install
 current_phase: 47
 current_phase_name: Universal consultant
-status: verifying
+status: executing
 stopped_at: Completed 47-18-PLAN.md
-last_updated: "2026-12-03T22:30:29.570Z"
+last_updated: "2026-12-05T19:21:31.223Z"
 last_activity: 2026-12-03
 last_activity_desc: Phase 47 execution started
-state_head: 41082c1d1dfc062331298a088cd970a5afc6564c
+state_head: 593262e972764c9662bfbaf43a9a895aab1610b7
 progress:
   total_phases: 6
   completed_phases: 3
-  total_plans: 74
+  total_plans: 85
   completed_plans: 74
   percent: 50
 ---
@@ -29,9 +29,9 @@ See: .planning/PROJECT.md (updated 2026-12-02 after Phase 46)
 
 ## Current Position
 
-Phase: 47 (Universal consultant) — EXECUTING
+Phase: 47 (Universal consultant) — READY TO EXECUTE
 Plan: 18 of 18
-Status: Phase complete — ready for verification
+Status: Ready to execute
 Last activity: 2026-12-03 — Phase 47 execution started
 
 ## Gap-closure round 7 — PLANNED 2026-08-06, ready to execute
