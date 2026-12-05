@@ -397,10 +397,13 @@ const RESIDUAL_ANCHORS = [
 
 /**
  * THE SPAWN-PATH CLAUSE (plan 47-07, D-26), verbatim, in "The other host CLIs" bullet of the authority: every other
- * host now gets a generated role sub-agent set, and whether a spawn off Claude Code works is `UNKNOWN - verify` until
- * a named human runs it live. It carries one marker, counted below.
+ * host now gets a generated role sub-agent set. Plan 47-20 (review IN-01) rewrote it: a named human ran the spawn path
+ * live on 2026-12-03, it passed on Codex, OpenCode, Copilot and Pi (each named with its registry sub-agent live note, held by
+ * install/host-entry-docs.test.ts LIVE-4), and the Antigravity path alone stays `UNKNOWN - verify` because its run
+ * failed. It still carries one marker, counted below.
  */
-const SPAWN_PATH_CLAUSE = "Every spawn path off\n  Claude Code is `UNKNOWN - verify` until a named human runs it live.";
+const SPAWN_PATH_CLAUSE =
+  "and Pi (verified live on 2026-12-03 on Pi 1.8.0); the\n  Antigravity path is `UNKNOWN - verify` because its run failed.";
 
 /**
  * Every `UNKNOWN - verify` marker in the authority document, pinned as a NUMBER.
