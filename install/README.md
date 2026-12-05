@@ -744,11 +744,14 @@ Each file of a host's role sub-agent set is written from the kit's generated set
 `models.hosts` map applied. Install records each file it creates in the install ledger in
 `.grugops/install.json`, refreshes its own unedited copy, leaves a file you wrote or edited untouched
 and unrecorded, and removes a file it recorded that this kit no longer ships only while it still
-holds what install wrote. When it removes a retired Antigravity CLI role file, it also removes that
-role's `grugops-<role>/` folder if the folder is then empty and install recorded creating it; a folder
-that holds anything else is kept, and so is one install has no record of creating. `DRY_RUN=1` lists
-each one as `would-add`, and a retired file and its folder as `would-remove`. The same rules hold for
-the OpenCode, Copilot and Pi sets below, whose role files have no folder of their own.
+holds what install wrote. `DRY_RUN=1` lists each one as `would-add`, and a retired one as
+`would-remove`. The same rules hold for the OpenCode, Copilot and Pi sets below.
+
+When install removes a retired Antigravity CLI role file, it also removes that role's
+`grugops-<role>/` folder if the folder is then empty and install recorded creating it; a folder that
+holds anything else is kept, and so is one install has no record of creating. `DRY_RUN=1` lists that
+folder as `would-remove` too. No other role set keeps a role in a folder of its own, so for those
+sets install removes the retired file and no folder.
 
 **OpenCode** (`--opencode`), only when OpenCode is chosen:
 
