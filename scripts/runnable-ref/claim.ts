@@ -22,8 +22,9 @@
 //            `rendered .grugops/queue/now-running.md`, `free N`), or for `sweep` the line `swept N`, then one
 //            `reclaimed TASK`, `released TASK (already done)`, `kept TASK (...)` or `left NAME (...)` line each, where a
 //            kept task's pending file already exists and a left name is a claimed/ entry the sweep cannot judge.
-//   exit 1 → an outcome to act on, never an error: stdout holds one line (`lost TASK`, or `not-done TASK: ...`, which
-//            leaves the task in claimed/).
+//   exit 1 → an outcome to act on, never an error: stdout holds one line (`lost TASK`; `not-done TASK: ...`, which
+//            leaves the task in claimed/; or `refused TASK: lens tasks of FOLDER are still open: ...`, which leaves the
+//            task in pending/ and names each open lens task, see THE SYNTHESIS WAITS below).
 //   exit 2 → could not run or refused: a bad argument, a root with no .grugops directory, a symbolic link or a
 //            non-directory on the way to the queue, a task name outside the allowlist, a refused owner, a level outside
 //            the closed set, no pending subtask, a task already in done/, a task with no claim directory, a tampered
@@ -50,6 +51,11 @@
 // because a lens answer never enters the shared context. Only `claim.js claim --by` writes the `agent` line, and every
 // other agent, the base `grugops-consultant` adapter included, keeps the sealed-note check. No flag and no environment
 // variable chooses between the two rules or skips either.
+//
+// THE SYNTHESIS WAITS (47-29, GAP-47-15-R10). A claim `--by grugops-consultant`, the base consultant adapter, exits 1
+// with the `refused` line and moves nothing while another subtask of the same `ref:` folder is in pending/, or is in
+// claimed/ under a lens adapter, because Workflow 19 Panel step 13 writes the synthesis only after every lens task is in
+// done/. The rule is the embedded claimPending's. Every other adapter's claim is unaffected.
 //
 // THE NUMBER IS EXACT OR REFUSED (RUN-02). `free` is what stops an over-spawn, so a read that fails is exit 2 and never a
 // number. A missing config, a missing key or a malformed value is not a failed read: it falls back to the documented
@@ -85,7 +91,7 @@ import * as nodePath from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import { type Stats, closeSync, constants as fsConstants, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, realpathSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { join, parse, resolve, sep } from "node:path";
-export const RUNNABLE_SET_STAMP = "sha256:4115ada4d1ff31facebe41cac7ee94e13bef04c3adf172c21fba00afba1d9fdc";
+export const RUNNABLE_SET_STAMP = "sha256:7e131f1ad9babaa509953da2d562e048f088eb036f4f143783c0dedfedae5da1";
 export const RUNNABLE_SET = Object.freeze(["claim.js", "note.js", "state-check.js", "state-roll.js", "trace-render.js", "upstream.js"] as const);
 export const RUNNABLE_SELF = "claim.js";
 // from install/state-layout.ts
@@ -265,6 +271,7 @@ export const CLAIM_LEVELS = ["junior", "mid", "senior"] as const;
 export type ClaimOutcome =
   | { kind: "claimed"; at: string }
   | { kind: "lost" }
+  | { kind: "waiting"; reason: string }
   | { kind: "refused"; reason: string };
 export function claimPending(
   queueRoot: string,
@@ -301,6 +308,18 @@ export function claimPending(
           reason: `${ref.reason}, so done would refuse it; fix pending/${task}.md before it is claimed`,
         };
       }
+      // Workflow 19 Panel step 13 (47-29, R10): the synthesis waits until every lens task is in done/.
+      if (by === `${CONSULT_ADAPTER_PREFIX}${CONSULT_ROLE_STEM}`) {
+        const open = openLensSiblings(queueRoot, task, ref.folder);
+        if (open.length > 0) {
+          return {
+            kind: "waiting",
+            reason:
+              `lens tasks of ${ref.folder} are still open: ${open.join(", ")}; ` +
+              "claim it after every lens task is in done/ (Workflow 19 Panel step 13)",
+          };
+        }
+      }
     }
     // `agent` repeats `by` (D-30): the three readers of `by` stay as they are, and the two lines
     // cannot differ here.
@@ -322,6 +341,37 @@ export function claimPending(
     };
   }
   return { kind: "claimed", at };
+}
+function openLensSiblings(queueRoot: string, task: string, folder: string): string[] {
+  const open: string[] = [];
+  const pendingDir = join(queueRoot, "pending");
+  if (queueEntry(pendingDir) !== null) {
+    for (const name of readdirSync(pendingDir)) {
+      if (!name.endsWith(".md")) continue;
+      const sibling = name.slice(0, -".md".length);
+      if (sibling === task || !isSafeQueueName(sibling)) continue;
+      const text = readClaimRecord(stagePath(queueRoot, sibling, "pending"));
+      if (text === null) continue;
+      const ref = subtaskRefFolder(text);
+      if (ref.kind === "folder" && ref.folder === folder) open.push(`${sibling} (pending)`);
+    }
+  }
+  const claimedDir = join(queueRoot, "claimed");
+  if (queueEntry(claimedDir) !== null) {
+    for (const sibling of readdirSync(claimedDir)) {
+      if (sibling === task || !isSafeQueueName(sibling)) continue;
+      if (queueEntry(join(claimedDir, sibling))?.isDirectory() !== true) continue;
+      const text = readClaimRecord(stagePath(queueRoot, sibling, "claimed"));
+      if (text === null) continue;
+      const ref = subtaskRefFolder(text);
+      if (ref.kind !== "folder" || ref.folder !== folder) continue;
+      const recordText = readClaimRecord(join(claimedDir, sibling, "claim.md"));
+      const record = recordText === null ? null : claimRecordFields(recordText);
+      if (record?.kind !== "record") continue;
+      if (lensAdapterSlot(record.agent) !== null || lensAdapterSlot(record.by) !== null) open.push(`${sibling} (claimed)`);
+    }
+  }
+  return open.sort();
 }
 export type DoneOutcome = { kind: "done" } | { kind: "refused"; reason: string };
 export function completeTask(queueRoot: string, task: string): DoneOutcome {
@@ -1368,6 +1418,11 @@ function runClaim(task: string): void {
   if (outcome.kind === "refused") couldNotRun(`${outcome.reason}.`);
   if (outcome.kind === "lost") {
     process.stdout.write(`lost ${printable(task)}\n`);
+    process.exitCode = 1;
+    return;
+  }
+  if (outcome.kind === "waiting") {
+    process.stdout.write(`refused ${printable(task)}: ${printable(outcome.reason)}\n`);
     process.exitCode = 1;
     return;
   }

@@ -36,6 +36,12 @@
 //     task a lens adapter claimed. It has no claim-time bound, because note.js thread writes each lens
 //     file once, and a bound would strand a lens task that a stale sweep returned and a new claim took.
 //
+//   The synthesis waits for its lenses (47-29, GAP-47-15-R10, Workflow 19 Panel step 13): a claim by the base
+//     consultant adapter is refused, moving nothing, while another subtask whose `ref:` folder is the same sits in
+//     pending/, or sits in claimed/ under a lens adapter. A pending one always counts, because its adapter is not known
+//     until it is claimed. The refusal is its own outcome, `waiting`, and names each open task with its stage. A claim by
+//     any other adapter, and a base consultant claim with no other open subtask in its folder, are not affected.
+//
 //   NO RENDER HERE. The mutators do not call renderNowRunning. The program that calls them renders
 //     after each one (D-02), so a failed render can be reported without denying a queue change that
 //     stands.
@@ -69,7 +75,7 @@ import { mkdirSync, writeFileSync, readFileSync, readdirSync, renameSync, unlink
 import { join } from "node:path";
 import { isEntrypoint } from "./is-entry.js";
 import { randomUUID } from "node:crypto";
-import { CONSULT_DYNAMIC_SLOT, lensThreadFileName, lensThreadNameLens, parseLensThread, } from "./consult-model.js";
+import { CONSULT_ADAPTER_PREFIX, CONSULT_DYNAMIC_SLOT, CONSULT_ROLE_STEM, lensAdapterSlot, lensThreadFileName, lensThreadNameLens, parseLensThread, } from "./consult-model.js";
 // ── Fixed queue root (production). Tests pass an explicit root. ──────────────────────────────────
 const ROOT = join(import.meta.dirname, "..");
 const DEFAULT_QUEUE_ROOT = join(ROOT, ".grugops", "queue");
@@ -237,6 +243,17 @@ export function claimPending(queueRoot, task, by, level) {
                     reason: `${ref.reason}, so done would refuse it; fix pending/${task}.md before it is claimed`,
                 };
             }
+            // Workflow 19 Panel step 13 (47-29, R10): the synthesis waits until every lens task is in done/.
+            if (by === `${CONSULT_ADAPTER_PREFIX}${CONSULT_ROLE_STEM}`) {
+                const open = openLensSiblings(queueRoot, task, ref.folder);
+                if (open.length > 0) {
+                    return {
+                        kind: "waiting",
+                        reason: `lens tasks of ${ref.folder} are still open: ${open.join(", ")}; ` +
+                            "claim it after every lens task is in done/ (Workflow 19 Panel step 13)",
+                    };
+                }
+            }
         }
         // `agent` repeats `by` (D-30): the three readers of `by` stay as they are, and the two lines
         // cannot differ here.
@@ -261,6 +278,52 @@ export function claimPending(queueRoot, task, by, level) {
         };
     }
     return { kind: "claimed", at };
+}
+// ── openLensSiblings: what the base consultant's synthesis claim waits for (47-29, GAP-47-15-R10). ──
+// Every other subtask whose `ref:` folder is `folder`, as `<task> (<stage>)` in code-unit order: each one in pending/,
+// and each one in claimed/ whose claim record names a lens adapter in `agent` (or, in an old record, `by`). The scan
+// reads and never writes. A claimed/ entry that is not a directory, or a claim directory with no subtask in it, holds
+// no subtask and is passed over.
+function openLensSiblings(queueRoot, task, folder) {
+    const open = [];
+    const pendingDir = join(queueRoot, "pending");
+    if (queueEntry(pendingDir) !== null) {
+        for (const name of readdirSync(pendingDir)) {
+            if (!name.endsWith(".md"))
+                continue;
+            const sibling = name.slice(0, -".md".length);
+            if (sibling === task || !isSafeQueueName(sibling))
+                continue;
+            const text = readClaimRecord(stagePath(queueRoot, sibling, "pending"));
+            if (text === null)
+                continue;
+            const ref = subtaskRefFolder(text);
+            if (ref.kind === "folder" && ref.folder === folder)
+                open.push(`${sibling} (pending)`);
+        }
+    }
+    const claimedDir = join(queueRoot, "claimed");
+    if (queueEntry(claimedDir) !== null) {
+        for (const sibling of readdirSync(claimedDir)) {
+            if (sibling === task || !isSafeQueueName(sibling))
+                continue;
+            if (queueEntry(join(claimedDir, sibling))?.isDirectory() !== true)
+                continue;
+            const text = readClaimRecord(stagePath(queueRoot, sibling, "claimed"));
+            if (text === null)
+                continue;
+            const ref = subtaskRefFolder(text);
+            if (ref.kind !== "folder" || ref.folder !== folder)
+                continue;
+            const recordText = readClaimRecord(join(claimedDir, sibling, "claim.md"));
+            const record = recordText === null ? null : claimRecordFields(recordText);
+            if (record?.kind !== "record")
+                continue;
+            if (lensAdapterSlot(record.agent) !== null || lensAdapterSlot(record.by) !== null)
+                open.push(`${sibling} (claimed)`);
+        }
+    }
+    return open.sort();
 }
 export function completeTask(queueRoot, task) {
     assertSafeQueueTask(task);

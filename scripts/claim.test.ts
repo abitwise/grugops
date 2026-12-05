@@ -1057,3 +1057,74 @@ describe("claim.js — sweepQueue: release what finished, reclaim what went stal
     expect(mod.sweepQueue(freshTmp("claim-sweep-queue-none-"), TTL)).toEqual({ released: [], reclaimed: [], kept: [], left: [] });
   });
 });
+
+describe("claim.js — claimPending: the synthesis claim waits for the lens tasks (47-29, GAP-47-15-R10)", () => {
+  const BASE = "grugops-consultant";
+
+  /** Writes <stage>/<task>.md (pending) whose `ref:` line names `folder`. */
+  function pendingIn(root: string, task: string, folder: string): void {
+    writeFileSync(join(root, "pending", `${task}.md`), `# subtask ${task}\nref: .grugops/context/${folder}/\n`);
+  }
+
+  /** A panel queue in folder c-1: c-1-finance claimed by its lens adapter, c-1-risk and c-1-synth pending. */
+  function panelRoot(prefix: string): string {
+    const root = makeQueueRoot(prefix);
+    writeFileSync(join(root, "done", "c-1-routing.md"), "# subtask c-1-routing\nref: .grugops/context/c-1/\n");
+    pendingIn(root, "c-1-finance", "c-1");
+    pendingIn(root, "c-1-risk", "c-1");
+    expect(mod.claimPending(root, "c-1-finance", "grugops-consultant-finance").kind).toBe("claimed");
+    pendingIn(root, "c-1-synth", "c-1");
+    return root;
+  }
+
+  /** Every name under pending/ and claimed/, so a test can say nothing moved. */
+  function names(root: string): string {
+    return JSON.stringify([readdirSync(join(root, "pending")).sort(), readdirSync(join(root, "claimed")).sort()]);
+  }
+
+  /** The waiting reason that names `open`. */
+  const waitingFor = (open: string): string =>
+    `lens tasks of c-1 are still open: ${open}; claim it after every lens task is in done/ (Workflow 19 Panel step 13)`;
+
+  it("refuses the base consultant claim while a lens task is claimed and another is pending, naming both, and moves nothing", () => {
+    const root = panelRoot("claim-synth-wait-");
+    const before = names(root);
+    expect(mod.claimPending(root, "c-1-synth", BASE)).toEqual({
+      kind: "waiting",
+      reason: waitingFor("c-1-finance (claimed), c-1-risk (pending)"),
+    });
+    expect(names(root)).toBe(before);
+    expect(existsSync(join(root, "claimed", "c-1-synth"))).toBe(false);
+  });
+
+  it("accepts the same claim once every lens task is in done/", () => {
+    const root = panelRoot("claim-synth-done-");
+    expect(mod.claimPending(root, "c-1-risk", "grugops-consultant-risk").kind).toBe("claimed");
+    expect(mod.claimPending(root, "c-1-synth", BASE).kind).toBe("waiting");
+    expect(mod.completeTask(root, "c-1-finance")).toEqual({ kind: "done" });
+    expect(mod.claimPending(root, "c-1-synth", BASE)).toEqual({ kind: "waiting", reason: waitingFor("c-1-risk (claimed)") });
+    expect(mod.completeTask(root, "c-1-risk")).toEqual({ kind: "done" });
+    expect(mod.claimPending(root, "c-1-synth", BASE).kind).toBe("claimed");
+    expect(existsSync(join(root, "claimed", "c-1-synth", "c-1-synth.md"))).toBe(true);
+  });
+
+  it("a claim record written before the agent line counts its by line (D-03)", () => {
+    const root = makeQueueRoot("claim-synth-old-record-");
+    pendingIn(root, "c-1-synth", "c-1");
+    mkdirSync(join(root, "claimed", "c-1-risk"));
+    writeFileSync(join(root, "claimed", "c-1-risk", "c-1-risk.md"), "# subtask c-1-risk\nref: .grugops/context/c-1/\n");
+    writeFileSync(
+      join(root, "claimed", "c-1-risk", "claim.md"),
+      "---\nby: grugops-consultant-risk\nat: 2026-12-05T10:00:00.000Z\ntask: c-1-risk\n---\n",
+    );
+    expect(mod.claimPending(root, "c-1-synth", BASE)).toEqual({ kind: "waiting", reason: waitingFor("c-1-risk (claimed)") });
+  });
+
+  it("a subtask of another folder does not hold the synthesis", () => {
+    const root = makeQueueRoot("claim-synth-other-folder-");
+    pendingIn(root, "c-1-synth", "c-1");
+    pendingIn(root, "c-2-risk", "c-2");
+    expect(mod.claimPending(root, "c-2-other", "grugops-consultant-risk").kind).toBe("refused"); // no such subtask
+    expect(mod.claimPending(root, "c-1-synth", BASE).kind).toBe("claimed");
+  });
+});

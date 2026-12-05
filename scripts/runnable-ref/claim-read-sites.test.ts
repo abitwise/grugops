@@ -49,7 +49,9 @@ import {
 // 2026-12-03, plan 47-04 (CON-06, D-28): "done-lens" joined. `done` on a task a lens adapter claimed reads the lens
 // threads of the subtask's folder instead of its notes, so the new pairs of lensThreads are reached there and judged by
 // the same rule as `done`.
-const MODES = ["claim", "done", "done-lens", "sweep", "free", "now-running", "now-running-new-queue"] as const;
+// 2026-12-05, plan 47-29 (GAP-47-15-R10): "claim-synth" joined. A claim by the base consultant adapter reads the other
+// subtasks of pending/ and claimed/ and the claim records of claimed ones in its folder, so their pairs are reached there.
+const MODES = ["claim", "claim-synth", "done", "done-lens", "sweep", "free", "now-running", "now-running-new-queue"] as const;
 type Mode = (typeof MODES)[number];
 
 /**
@@ -61,8 +63,10 @@ type Mode = (typeof MODES)[number];
  * became one, with a calling pair for each of the two (WR-04).
  * 2026-12-03, plan 47-04: 18. lensThreads lists threads/ with its own readdirSync, the one new site; its other reads
  * are new calling pairs of rootChainPresence and readRegularFileOrNull.
+ * 2026-12-05, plan 47-29: 20. openLensSiblings lists pending/ and claimed/ with two readdirSync calls, the two new sites;
+ * its other reads are new calling pairs of queueEntry and readClaimRecord.
  */
-const CLAIM_READ_SITES = 18;
+const CLAIM_READ_SITES = 20;
 
 /**
  * A (site, via) pair no fixture reaches, by `<key>` or `<key> via <via>`, with a one-line reason. A pair belongs here
@@ -80,6 +84,7 @@ const OWN_OTHER_FNS: readonly string[] = ["rmSync"];
 /** Exit 1 is an outcome, so a failed read reaches it only where the outcome is `not-done`. */
 const ALLOWED_STATUS: Record<Mode, readonly number[]> = {
   claim: [2],
+  "claim-synth": [2],
   done: [1, 2],
   "done-lens": [1, 2],
   sweep: [2],
@@ -97,6 +102,7 @@ const CERTAIN_CHANGE = /stays claimed|moved to done\/ and|and that stands|direct
 /** What stderr says when a queue change stands, for each mode that makes one. */
 const CHANGE_NAMED: Record<Mode, RegExp | null> = {
   claim: /t1 was claimed by grugops-qe-e2e and stays claimed\./,
+  "claim-synth": /t1 was claimed by grugops-consultant and stays claimed\./,
   done: /t1 moved to done\/ and its claim was released\.|t1 may already have moved to done\//,
   "done-lens": /t1 moved to done\/ and its claim was released\.|t1 may already have moved to done\//,
   sweep: /The sweep may have moved tasks before it stopped|reclaimed s1|released s2/,
@@ -211,6 +217,14 @@ function fixture(mode: Mode): string {
   }
   const root = queueRepo();
   if (mode === "claim") writeFileSync(join(root, QUEUE_PENDING_REL, "t1.md"), subtask("t1"));
+  if (mode === "claim-synth") {
+    // The synthesis t1 of folder c-1, a pending subtask of another folder, and a claimed subtask of c-1 under an adapter
+    // that is no lens: every sibling is read to the end, none holds the claim, and the claim succeeds unfaulted.
+    writeFileSync(join(root, QUEUE_PENDING_REL, "t1.md"), "# subtask t1\nref: .grugops/context/c-1/\n");
+    writeFileSync(join(root, QUEUE_PENDING_REL, "p1.md"), "# subtask p1\nref: .grugops/context/c-2/\n");
+    plantClaim(root, "k1", new Date().toISOString(), false, "grugops-qe-e2e");
+    writeFileSync(join(root, QUEUE_CLAIMED_REL, "k1", "k1.md"), "# subtask k1\nref: .grugops/context/c-1/\n");
+  }
   if (mode === "done") {
     const claimedAt = Date.now() - 60_000;
     plantClaim(root, "t1", new Date(claimedAt).toISOString());
@@ -238,6 +252,7 @@ function fixture(mode: Mode): string {
 
 const MODE_ARGS: Record<Mode, readonly string[]> = {
   claim: ["claim", "t1", "--by", "grugops-qe-e2e"],
+  "claim-synth": ["claim", "t1", "--by", "grugops-consultant"],
   done: ["done", "t1"],
   "done-lens": ["done", "t1"],
   sweep: ["sweep"],

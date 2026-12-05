@@ -1607,3 +1607,74 @@ describe("lens task after a stale sweep (47-21, CR-01)", () => {
     expect(existsSync(join(root, QUEUE_DONE_REL, "t-1.md"))).toBe(true);
   });
 });
+
+// ── the synthesis claim waits for the lens tasks (plan 47-29, GAP-47-15-R10, T-47-74) ────────────────────
+
+describe("synthesis claim waits for the lens tasks (47-29, R10)", () => {
+  /** Writes pending/<task>.md whose `ref:` line names `folder`. */
+  function pendingIn(root: string, task: string, folder: string): void {
+    writeFileSync(join(root, QUEUE_PENDING_REL, `${task}.md`), `# subtask ${task}\nref: .grugops/context/${folder}/\n`);
+  }
+
+  /**
+   * A panel consult in folder `c-1`: the routing task in done/, lens task `c-1-finance` claimed by its lens adapter,
+   * lens task `c-1-risk` in pending/, and the synthesis subtask `c-1-synth` in pending/.
+   */
+  function panelRepo(): string {
+    const root = repo();
+    mkdirSync(join(root, QUEUE_DONE_REL), { recursive: true });
+    writeFileSync(join(root, QUEUE_DONE_REL, "c-1-routing.md"), "# subtask c-1-routing\nref: .grugops/context/c-1/\n");
+    pendingIn(root, "c-1-finance", "c-1");
+    pendingIn(root, "c-1-risk", "c-1");
+    const finance = run(root, "claim", "c-1-finance", "--by", "grugops-consultant-finance");
+    expect(finance.status, finance.stderr).toBe(0);
+    pendingIn(root, "c-1-synth", "c-1");
+    return root;
+  }
+
+  /** The queue as `claim` sees it: every pending and claimed name, and each claimed record's bytes. */
+  function queueSnapshot(root: string): string {
+    const pending = readdirSync(join(root, QUEUE_PENDING_REL)).sort();
+    const claimed = readdirSync(join(root, QUEUE_CLAIMED_REL))
+      .sort()
+      .map((name) => `${name}:${readdirSync(join(root, QUEUE_CLAIMED_REL, name)).sort().join(",")}`);
+    return JSON.stringify({ pending, claimed });
+  }
+
+  /** The exit-1 line of a synthesis claim refused while `open` lists the lens tasks still open. */
+  const waiting = (open: string): string =>
+    `refused c-1-synth: lens tasks of c-1 are still open: ${open}; claim it after every lens task is in done/ ` +
+    "(Workflow 19 Panel step 13)\n";
+
+  it("a base consultant claim exits 1 naming each open lens task, and moves nothing", () => {
+    const root = panelRepo();
+    const before = queueSnapshot(root);
+    const r = run(root, "claim", "c-1-synth", "--by", "grugops-consultant");
+    expect(r.stderr).toBe("");
+    expect(r.stdout).toBe(waiting("c-1-finance (claimed), c-1-risk (pending)"));
+    expect(r.status).toBe(1);
+    expect(queueSnapshot(root)).toBe(before);
+    expect(existsSync(join(root, QUEUE_PENDING_REL, "c-1-synth.md"))).toBe(true);
+    expect(existsSync(join(root, QUEUE_CLAIMED_REL, "c-1-synth"))).toBe(false);
+  });
+
+  it("once every lens task is in done/, the same claim succeeds", () => {
+    const root = panelRepo();
+    const risk = run(root, "claim", "c-1-risk", "--by", "grugops-consultant-risk");
+    expect(risk.status, risk.stderr).toBe(0);
+    expect(run(root, "claim", "c-1-synth", "--by", "grugops-consultant").stdout).toBe(
+      waiting("c-1-finance (claimed), c-1-risk (claimed)"),
+    );
+    for (const lens of ["finance", "risk"]) {
+      const threaded = runNote(root, "thread", "c-1", "--lens", lens, "--task", `c-1-${lens}`, "--body", `the ${lens} answer`);
+      expect(threaded.status, threaded.stderr).toBe(0);
+      const done = run(root, "done", `c-1-${lens}`);
+      expect(done.status, done.stdout + done.stderr).toBe(0);
+    }
+    const r = run(root, "claim", "c-1-synth", "--by", "grugops-consultant");
+    expect(r.stderr).toBe("");
+    expect(r.stdout).toBe("claimed c-1-synth by grugops-consultant\n");
+    expect(r.status).toBe(0);
+    expect(existsSync(join(root, QUEUE_CLAIMED_REL, "c-1-synth", "c-1-synth.md"))).toBe(true);
+  });
+});
