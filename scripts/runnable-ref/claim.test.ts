@@ -1677,4 +1677,30 @@ describe("synthesis claim waits for the lens tasks (47-29, R10)", () => {
     expect(r.status).toBe(0);
     expect(existsSync(join(root, QUEUE_CLAIMED_REL, "c-1-synth", "c-1-synth.md"))).toBe(true);
   });
+
+  it("a sibling of the folder claimed by grugops-ba-pm does not hold it; the pending lens task still does", () => {
+    const root = panelRepo();
+    pendingIn(root, "c-1-ask", "c-1");
+    const ask = run(root, "claim", "c-1-ask", "--by", "grugops-ba-pm");
+    expect(ask.status, ask.stderr).toBe(0);
+    expect(run(root, "claim", "c-1-synth", "--by", "grugops-consultant").stdout).toBe(
+      waiting("c-1-finance (claimed), c-1-risk (pending)"),
+    );
+  });
+
+  it("a sibling subtask file that cannot be read holds it and is named, and nothing moves (fail closed)", () => {
+    const root = repo();
+    mkdirSync(join(root, QUEUE_CLAIMED_REL), { recursive: true });
+    pendingIn(root, "c-1-synth", "c-1");
+    mkdirSync(join(root, QUEUE_PENDING_REL, "c-1-x.md"));
+    writeFileSync(join(root, QUEUE_PENDING_REL, "c-1-y.md"), "# subtask c-1-y\nref: elsewhere\n");
+    const before = queueSnapshot(root);
+    const r = run(root, "claim", "c-1-synth", "--by", "grugops-consultant");
+    expect(r.stderr).toBe("");
+    expect(r.stdout).toBe(
+      waiting("c-1-x (pending, is not a regular file), c-1-y (pending, has no valid ref: line)"),
+    );
+    expect(r.status).toBe(1);
+    expect(queueSnapshot(root)).toBe(before);
+  });
 });

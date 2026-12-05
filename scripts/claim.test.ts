@@ -1128,3 +1128,105 @@ describe("claim.js — claimPending: the synthesis claim waits for the lens task
     expect(mod.claimPending(root, "c-1-synth", BASE).kind).toBe("claimed");
   });
 });
+
+describe("claim.js — claimPending: which siblings hold the synthesis claim (47-29, GAP-47-15-R10, T-47-65)", () => {
+  const BASE = "grugops-consultant";
+
+  function pendingIn(root: string, task: string, folder: string): void {
+    writeFileSync(join(root, "pending", `${task}.md`), `# subtask ${task}\nref: .grugops/context/${folder}/\n`);
+  }
+
+  /** claimed/<task>/ holding its subtask of `folder` and, unless `record` is null, that claim record text. */
+  function claimedIn(root: string, task: string, folder: string, record: string | null): void {
+    mkdirSync(join(root, "claimed", task));
+    writeFileSync(join(root, "claimed", task, `${task}.md`), `# subtask ${task}\nref: .grugops/context/${folder}/\n`);
+    if (record !== null) writeFileSync(join(root, "claimed", task, "claim.md"), record);
+  }
+
+  const recordBy = (agent: string, task: string): string =>
+    `---\nby: ${agent}\nagent: ${agent}\nat: 2026-12-05T10:00:00.000Z\ntask: ${task}\n---\n`;
+
+  /** A queue holding only the synthesis subtask c-1-synth of folder c-1. */
+  function synthRoot(prefix: string): string {
+    const root = makeQueueRoot(prefix);
+    pendingIn(root, "c-1-synth", "c-1");
+    return root;
+  }
+
+  const waitingFor = (open: string): string =>
+    `lens tasks of c-1 are still open: ${open}; claim it after every lens task is in done/ (Workflow 19 Panel step 13)`;
+
+  it("a sibling of the folder claimed by grugops-ba-pm does not hold it", () => {
+    const root = synthRoot("claim-synth-bapm-");
+    claimedIn(root, "c-1-ask", "c-1", recordBy("grugops-ba-pm", "c-1-ask"));
+    expect(mod.claimPending(root, "c-1-synth", BASE).kind).toBe("claimed");
+  });
+
+  it("a pending sibling holds it whatever adapter will claim it, since that is not known yet", () => {
+    const root = synthRoot("claim-synth-pending-");
+    pendingIn(root, "c-1-ask", "c-1");
+    expect(mod.claimPending(root, "c-1-synth", BASE)).toEqual({ kind: "waiting", reason: waitingFor("c-1-ask (pending)") });
+  });
+
+  it("a claim by any other adapter is unchanged while lens tasks of its folder are open", () => {
+    const root = synthRoot("claim-synth-other-adapter-");
+    pendingIn(root, "c-1-risk", "c-1");
+    claimedIn(root, "c-1-finance", "c-1", recordBy("grugops-consultant-finance", "c-1-finance"));
+    expect(mod.claimPending(root, "c-1-synth", "grugops-ba-pm").kind).toBe("claimed");
+  });
+
+  it("a base consultant claim with no other open subtask in its folder (routing, single mode) is unchanged", () => {
+    const root = synthRoot("claim-synth-single-");
+    expect(mod.claimPending(root, "c-1-synth", BASE).kind).toBe("claimed");
+  });
+
+  it("a pending sibling that is not a regular file holds it and is named (fail closed)", () => {
+    const root = synthRoot("claim-synth-unreadable-");
+    mkdirSync(join(root, "pending", "c-1-x.md"));
+    expect(mod.claimPending(root, "c-1-synth", BASE)).toEqual({
+      kind: "waiting",
+      reason: waitingFor("c-1-x (pending, is not a regular file)"),
+    });
+    expect(existsSync(join(root, "claimed", "c-1-synth"))).toBe(false);
+  });
+
+  it("a pending sibling with no valid ref: line holds it and is named (fail closed)", () => {
+    const root = synthRoot("claim-synth-noref-");
+    writeFileSync(join(root, "pending", "c-1-x.md"), "# subtask c-1-x\nref: somewhere else\n");
+    expect(mod.claimPending(root, "c-1-synth", BASE)).toEqual({
+      kind: "waiting",
+      reason: waitingFor("c-1-x (pending, has no valid ref: line)"),
+    });
+  });
+
+  it("a claimed sibling whose subtask carries two ref: lines holds it and is named (fail closed)", () => {
+    const root = synthRoot("claim-synth-tworefs-");
+    claimedIn(root, "c-1-x", "c-1", recordBy("grugops-ba-pm", "c-1-x"));
+    writeFileSync(join(root, "claimed", "c-1-x", "c-1-x.md"), "ref: .grugops/context/c-1/\nref: .grugops/context/c-9/\n");
+    expect(mod.claimPending(root, "c-1-synth", BASE)).toEqual({
+      kind: "waiting",
+      reason: waitingFor("c-1-x (claimed, has no valid ref: line)"),
+    });
+  });
+
+  for (const [name, record] of [
+    ["is absent", null],
+    ["has no at line", "---\nby: grugops-ba-pm\nagent: grugops-ba-pm\ntask: c-1-x\n---\n"],
+    ["is tampered", "---\nby: grugops-ba-pm\nat: 2026-12-05T10:00:00.000Z\nat: 2020-01-01T00:00:00.000Z\n---\n"],
+  ] as const) {
+    it(`a claimed sibling of the folder whose claim record ${name} holds it, since its adapter cannot be known`, () => {
+      const root = synthRoot("claim-synth-record-");
+      claimedIn(root, "c-1-x", "c-1", record);
+      expect(mod.claimPending(root, "c-1-synth", BASE)).toEqual({
+        kind: "waiting",
+        reason: waitingFor("c-1-x (claimed, its claim record cannot be read)"),
+      });
+    });
+  }
+
+  it("a claimed sibling of another folder is not asked for its claim record", () => {
+    const root = synthRoot("claim-synth-record-other-");
+    claimedIn(root, "c-2-x", "c-2", null);
+    expect(mod.claimPending(root, "c-1-synth", BASE).kind).toBe("claimed");
+  });
+});
