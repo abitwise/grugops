@@ -90,3 +90,20 @@ Out-of-scope findings logged by executors. Not fixed by the plan that found them
   `f2f44d62` and at 47-18's HEAD (also noted in 47-14-SUMMARY.md). Not caused by phase 47.
 - `docs/reference/agents/orchestrator.md` still says each non-Claude host has "no per-role adapter" (generated text from
   before phase 47 gave those hosts a role sub-agent set). Out of 47-18's scope; for the next catalog pass.
+
+## Resolved by 47-20
+
+- 47-08 item 1 (prose around the dispatch tables calling the other hosts non-spawning): `docs/usage.md` C-28-027,
+  C-28-029 and the start table, and `agent-factory/packaging/adapters.md` lines 18, 42-45, 54 and the Pi bullet, now
+  say the Orchestrator spawns from the generated role set with the role switch as the fallback.
+- 47-08 item 2 (C-28-055's stale `line:` field): now `98-100`.
+- 47-18 item 2 (`docs/reference/agents/orchestrator.md` "no per-role adapter"): the generator cell is rewritten.
+
+## Found by 47-20 (not fixed, outside the plan's file list)
+
+1. **`agent-factory/packaging/adapters.md` "What grugops writes for Pi" says an install for Pi writes two Pi files.**
+   Since plan 47-11 `install --pi` also writes the role sub-agent set under `.pi/agents/`. The paragraph should name
+   the role set (and that it needs `pi-subagents`, D-25).
+2. **`agent-factory/packaging/subagent.frontmatter.md` R3 note** still says that a host acts on the emitted `model`
+   field "is not established until a named human" runs it; review IN-01 lists it. Whether the 2026-12-03 live runs
+   observed the per-role model is not in the 47-16 record, so it stays as written until a plan checks that record.
