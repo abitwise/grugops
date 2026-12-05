@@ -5,7 +5,7 @@
 // queue record, so each step of Workflow 17 is one command and no agent runs the protocol by hand:
 //   - `claim TASK --by ADAPTER [--level LEVEL]` takes pending/TASK.md into claimed/TASK/ and writes the claim record.
 //   - `done TASK` moves the subtask to done/ and releases claimed/TASK/, once a sealed note exists since the claim, or,
-//     for a task a lens adapter claimed, once its lens thread exists since the claim (47 D-28).
+//     for a task a lens adapter claimed, once its lens thread for that task exists (47 D-28, 47-21 CR-01).
 //   - `now-running` renders .grugops/queue/now-running.md, the in-flight log, from claimed/.
 //   - `sweep` returns each stale claim to pending/ and releases each claim whose subtask already sits in done/. It reads
 //     queue.stale_ttl_minutes, and Workflow 17 runs it at session start only (D-11). A claim directory with no usable
@@ -40,8 +40,10 @@
 //
 // THE LENS RULE (47 D-28, D-16) is the one other way a task completes. When the claim record's `agent` line names a lens
 // adapter, `grugops-consultant-<slot>` for a slot in the embedded CONSULT_LENS_SLOTS, `done` passes only on a lens
-// thread in .grugops/context/<folder>/threads/ (written by `note.js thread`) whose `task:` is this task and whose `at:`
-// is at or after the claim's `at`; a fixed lens needs its own lens's file. A sealed note does not complete such a task,
+// thread in .grugops/context/<folder>/threads/ (written by `note.js thread`) whose `task:` is this task, in the file of
+// the lens it carries; a fixed lens needs its own lens's file. The thread's `at:` is not compared with the claim's
+// (47-21, CR-01): `note.js thread` writes each lens file once, so after a stale sweep and a new claim the lens could
+// write no newer thread, and the task could never finish. A sealed note does not complete such a task,
 // because a lens answer never enters the shared context. Only `claim.js claim --by` writes the `agent` line, and every
 // other agent, the base `grugops-consultant` adapter included, keeps the sealed-note check. No flag and no environment
 // variable chooses between the two rules or skips either.
@@ -80,7 +82,7 @@ import * as nodePath from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import { type Stats, closeSync, constants as fsConstants, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, realpathSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { join, parse, resolve, sep } from "node:path";
-export const RUNNABLE_SET_STAMP = "sha256:3dfcfabe670570acc9f84abd297db9cbd16adb11c8dcac34226784a88b098827";
+export const RUNNABLE_SET_STAMP = "sha256:4115ada4d1ff31facebe41cac7ee94e13bef04c3adf172c21fba00afba1d9fdc";
 export const RUNNABLE_SET = Object.freeze(["claim.js", "note.js", "state-check.js", "state-roll.js", "trace-render.js", "upstream.js"] as const);
 export const RUNNABLE_SELF = "claim.js";
 // from install/state-layout.ts
@@ -488,22 +490,42 @@ export function noteSinceClaim(claimAt: string, noteAts: readonly string[]): boo
   if (Number.isNaN(claimed)) return false;
   return noteAts.some((noteAt) => Date.parse(noteAt) >= claimed);
 }
-export function lensThreadSinceClaim(args: {
+export function lensThreadRefusal(args: {
   task: string;
   slot: string;
-  claimAt: string;
   threads: readonly { name: string; text: string }[];
-}): boolean {
-  const claimed = Date.parse(args.claimAt);
-  if (Number.isNaN(claimed)) return false;
-  return args.threads.some((thread) => {
-    if (lensThreadNameLens(thread.name) === null) return false;
+}): string | null {
+  const fixed = args.slot !== CONSULT_DYNAMIC_SLOT;
+  const named = args.threads.filter((thread) => lensThreadNameLens(thread.name) !== null);
+  const candidates = fixed ? named.filter((thread) => thread.name === lensThreadFileName(args.slot)) : named;
+  let otherTask: string | null = null;
+  let unreadable: string | null = null;
+  let mismatch: string | null = null;
+  for (const thread of candidates) {
     const parsed = parseLensThread(thread.text);
-    if (parsed.kind !== "ok" || parsed.task !== args.task) return false;
-    if (thread.name !== lensThreadFileName(parsed.lens)) return false;
-    if (!(Date.parse(parsed.at) >= claimed)) return false;
-    return args.slot === CONSULT_DYNAMIC_SLOT || parsed.lens === args.slot;
-  });
+    if (parsed.kind !== "ok") {
+      unreadable ??= `${thread.name} cannot be read as a lens thread: ${parsed.reason}`;
+      continue;
+    }
+    if (parsed.task !== args.task) {
+      if (fixed) otherTask ??= `${thread.name} names task ${parsed.task}`;
+      continue;
+    }
+    if (thread.name !== lensThreadFileName(parsed.lens)) {
+      mismatch ??= `${thread.name} carries lens ${parsed.lens}, which its file name does not name`;
+      continue;
+    }
+    return null;
+  }
+  const reason = otherTask ?? unreadable ?? mismatch;
+  if (reason !== null) return reason;
+  if (fixed) {
+    const others = named.map((thread) => lensThreadNameLens(thread.name) as string).filter((lens) => lens !== args.slot);
+    return others.length === 0
+      ? `no thread for lens ${args.slot}`
+      : `no thread for lens ${args.slot}, only for lens ${others.join(", ")}`;
+  }
+  return named.length === 0 ? "no lens thread" : `no thread names task ${args.task}`;
 }
 function atomicWrite(finalPath: string, data: string): void {
   const tmp = `${finalPath}.tmp-${process.pid}-${Date.now()}-${randomUUID().slice(0, 8)}`;
@@ -1502,7 +1524,7 @@ function runDone(task: string): void {
     if (slot !== null) {
       // 47 D-28: a lens adapter's task completes on its lens thread, and on nothing else (D-16).
       const threads = lensThreads(ref.folder);
-      if (!lensThreadSinceClaim({ task, slot, claimAt: record.at, threads })) {
+      if (lensThreadRefusal({ task, slot, threads }) !== null) {
         const line = `not-done ${task}: no lens thread for this task in ${ref.folder}/${CONTEXT_THREADS_SUBDIR} since ${record.at}`;
         process.stdout.write(`${printable(line)}\n`);
         process.exitCode = 1;

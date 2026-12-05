@@ -1443,11 +1443,9 @@ describe("lens thread completion (47-04)", () => {
     expectNotDone(root, noLensThread(at));
   });
 
-  it("a thread written before the claim's at does not count; one at the claim's own instant does", () => {
-    const { root, at } = lensClaimed("grugops-consultant-risk");
-    plantThread(root, "consultant-risk.md", `task: t-1\nlens: risk\nat: ${shifted(at, -1)}\n\nearly\n`);
-    expectNotDone(root, noLensThread(at));
-    plantThread(root, "consultant-risk.md", `task: t-1\nlens: risk\nat: ${at}\n\non time\n`);
+  it("a thread for this task written before the claim's at counts, since a lens writes its file once (47-21, CR-01)", () => {
+    const { root } = lensClaimed("grugops-consultant-risk");
+    plantThread(root, "consultant-risk.md", `task: t-1\nlens: risk\nat: ${shifted(claimAt(root, "t-1"), -60_000)}\n\nearly\n`);
     expectDone(root);
   });
 
@@ -1551,5 +1549,48 @@ describe("lens thread completion (47-04)", () => {
     ]) {
       expect(parseLensThread(bad).kind, JSON.stringify(bad)).toBe("refused");
     }
+  });
+});
+
+// ── a lens task after a stale sweep (plan 47-21, CR-01, D-28) ──────────────────────────────────────
+
+describe("lens task after a stale sweep (47-21, CR-01)", () => {
+  it("a lens task whose claim went stale after its thread was written completes after a sweep and a new claim", () => {
+    const root = lensRepo("t-1", "c-1");
+    configure(root, { stale_ttl_minutes: 30 });
+    const first = run(root, "claim", "t-1", "--by", "grugops-consultant-risk");
+    expect(first.status, first.stderr).toBe(0);
+    const threaded = runNote(root, "thread", "c-1", "--lens", "risk", "--task", "t-1", "--body", "the risk answer");
+    expect(threaded.status, threaded.stderr).toBe(0);
+
+    // The session dies before `done`: the claim and the thread both grow older than the TTL.
+    age(root, "t-1", 31 * MINUTE_MS);
+    const file = join(root, CONTEXT_REL, "c-1", "threads", "consultant-risk.md");
+    const text = readFileSync(file, "utf8");
+    const threadAt = /^at: (.+)$/m.exec(text)?.[1];
+    expect(threadAt, "PREMISE: the thread carries an at line").toBeDefined();
+    writeFileSync(file, text.replace(/^at: .+$/m, `at: ${shifted(threadAt as string, -31 * MINUTE_MS)}`));
+
+    const swept = run(root, "sweep");
+    expect(swept.stderr).toBe("");
+    expect(swept.stdout).toBe("swept 1\nreclaimed t-1\n");
+    expect(swept.status).toBe(0);
+
+    const again = run(root, "claim", "t-1", "--by", "grugops-consultant-risk");
+    expect(again.status, again.stderr).toBe(0);
+    const before = readFileSync(file);
+    const kept = runNote(root, "thread", "c-1", "--lens", "risk", "--task", "t-1", "--body", "a second answer");
+    expect(kept.stderr).toBe("");
+    expect(kept.stdout).toBe(
+      "kept c-1 risk: a thread for task t-1 is already there and was not replaced; claim.js done accepts it\n",
+    );
+    expect(kept.status).toBe(0);
+    expect(readFileSync(file).equals(before), "the thread file is unchanged").toBe(true);
+
+    const done = run(root, "done", "t-1");
+    expect(done.stderr).toBe("");
+    expect(done.stdout).toBe("done t-1\n");
+    expect(done.status).toBe(0);
+    expect(existsSync(join(root, QUEUE_DONE_REL, "t-1.md"))).toBe(true);
   });
 });

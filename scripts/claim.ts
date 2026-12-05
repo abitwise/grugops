@@ -32,6 +32,10 @@
 //     empties the in-flight log: a bare transition(claimed→done) moves only the subtask file and
 //     leaves claim.md behind, so the render would keep a row for finished work.
 //
+//   The lens rule (47 D-28, 47-21 CR-01): lensThreadRefusal decides whether a lens thread completes a
+//     task a lens adapter claimed. It has no claim-time bound, because note.js thread writes each lens
+//     file once, and a bound would strand a lens task that a stale sweep returned and a new claim took.
+//
 //   NO RENDER HERE. The mutators do not call renderNowRunning. The program that calls them renders
 //     after each one (D-02), so a failed render can be reported without denying a queue change that
 //     stands.
@@ -558,29 +562,60 @@ export function noteSinceClaim(claimAt: string, noteAts: readonly string[]): boo
   return noteAts.some((noteAt) => Date.parse(noteAt) >= claimed);
 }
 
-// ── lensThreadSinceClaim: was a lens answer written for this task since the claim (47 D-28)? ────
+// ── lensThreadRefusal: does a lens answer complete this task (47 D-28, 47-21 CR-01)? ─────────────
 // The completion rule of a task a lens adapter claimed. A lens answer never becomes a sealed note
 // (47 D-16), so such a task completes on its thread in the folder's local tier instead. A thread
-// counts only when its file name is `consultant-<lens>.md` for the lens it carries, it parses, its
-// `task` is this task, and its `at` is at or after the claim's `at` (inclusive, as noteSinceClaim).
-// A fixed-lens adapter (`slot` not `dynamic`) needs its own lens's thread; the dynamic adapter
-// accepts any lens. An unparseable claim `at` gives false. Pure: the caller reads the files.
-export function lensThreadSinceClaim(args: {
+// completes the task when its file name is `consultant-<lens>.md` for the lens it carries, it parses,
+// and its `task` is this task. A fixed-lens adapter (`slot` not `dynamic`) needs its own lens's
+// thread; the dynamic adapter accepts any lens.
+//
+// No claim-time bound (47-21, CR-01). Unlike noteSinceClaim, the thread's `at` is not compared with
+// the claim's `at`. `note.js thread` creates each lens file once per folder and never replaces it, so
+// once a stale sweep had returned a claimed lens task to pending/ and a new claim had stamped a later
+// `at`, the lens could write no newer thread and the task could never finish. A thread that names this
+// task in its own lens file can only be that lens's answer for this task or a hand-written file, and a
+// hand-written thread is the residual AR-47-08 already accepts.
+//
+// Returns null when a thread completes the task, and otherwise one short reason for the `not-done`
+// line, in this order: the claiming lens's file names another task; a thread file cannot be read as a
+// lens thread; a thread file's name disagrees with its lens line; no thread for the lens (for
+// `dynamic`, none naming this task). Pure: the caller reads the files.
+export function lensThreadRefusal(args: {
   task: string;
   slot: string;
-  claimAt: string;
   threads: readonly { name: string; text: string }[];
-}): boolean {
-  const claimed = Date.parse(args.claimAt);
-  if (Number.isNaN(claimed)) return false;
-  return args.threads.some((thread) => {
-    if (lensThreadNameLens(thread.name) === null) return false;
+}): string | null {
+  const fixed = args.slot !== CONSULT_DYNAMIC_SLOT;
+  const named = args.threads.filter((thread) => lensThreadNameLens(thread.name) !== null);
+  const candidates = fixed ? named.filter((thread) => thread.name === lensThreadFileName(args.slot)) : named;
+  let otherTask: string | null = null;
+  let unreadable: string | null = null;
+  let mismatch: string | null = null;
+  for (const thread of candidates) {
     const parsed = parseLensThread(thread.text);
-    if (parsed.kind !== "ok" || parsed.task !== args.task) return false;
-    if (thread.name !== lensThreadFileName(parsed.lens)) return false;
-    if (!(Date.parse(parsed.at) >= claimed)) return false;
-    return args.slot === CONSULT_DYNAMIC_SLOT || parsed.lens === args.slot;
-  });
+    if (parsed.kind !== "ok") {
+      unreadable ??= `${thread.name} cannot be read as a lens thread: ${parsed.reason}`;
+      continue;
+    }
+    if (parsed.task !== args.task) {
+      if (fixed) otherTask ??= `${thread.name} names task ${parsed.task}`;
+      continue;
+    }
+    if (thread.name !== lensThreadFileName(parsed.lens)) {
+      mismatch ??= `${thread.name} carries lens ${parsed.lens}, which its file name does not name`;
+      continue;
+    }
+    return null;
+  }
+  const reason = otherTask ?? unreadable ?? mismatch;
+  if (reason !== null) return reason;
+  if (fixed) {
+    const others = named.map((thread) => lensThreadNameLens(thread.name) as string).filter((lens) => lens !== args.slot);
+    return others.length === 0
+      ? `no thread for lens ${args.slot}`
+      : `no thread for lens ${args.slot}, only for lens ${others.join(", ")}`;
+  }
+  return named.length === 0 ? "no lens thread" : `no thread names task ${args.task}`;
 }
 
 // ── atomicWrite: write a unique temp sibling, then rename onto the final path. ──────────────────

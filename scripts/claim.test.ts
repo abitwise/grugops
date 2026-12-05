@@ -882,6 +882,71 @@ describe("claim.js — noteSinceClaim: the boundary is inclusive (D-07)", () => 
   });
 });
 
+describe("claim.js — lensThreadRefusal: the lens completion verdict and its reason (47-21, CR-01)", () => {
+  const AT = "2026-12-05T10:00:00.000Z";
+  const thread = (name: string, task: string, lens: string, at = AT): { name: string; text: string } => ({
+    name,
+    text: `task: ${task}\nlens: ${lens}\nat: ${at}\n\nan answer\n`,
+  });
+  const refusal = (slot: string, threads: readonly { name: string; text: string }[]): string | null =>
+    mod.lensThreadRefusal({ task: "t-1", slot, threads });
+
+  it("the claiming lens's own thread for this task completes it, whatever its at", () => {
+    expect(refusal("risk", [thread("consultant-risk.md", "t-1", "risk")])).toBeNull();
+    expect(refusal("risk", [thread("consultant-risk.md", "t-1", "risk", "2000-01-01T00:00:00.000Z")])).toBeNull();
+  });
+
+  it("the dynamic slot accepts any lens's thread for this task", () => {
+    expect(refusal("dynamic", [thread("consultant-console-cert-reviewer.md", "t-1", "console-cert-reviewer")])).toBeNull();
+    expect(refusal("dynamic", [thread("consultant-a.md", "t-9", "a"), thread("consultant-b.md", "t-1", "b")])).toBeNull();
+  });
+
+  it("the claiming lens's file naming another task gives that task", () => {
+    expect(refusal("risk", [thread("consultant-risk.md", "t-9", "risk")])).toBe("consultant-risk.md names task t-9");
+  });
+
+  it("a thread file that does not parse is named with the parse reason", () => {
+    expect(refusal("risk", [{ name: "consultant-risk.md", text: "not a thread\n" }])).toBe(
+      "consultant-risk.md cannot be read as a lens thread: the thread has fewer lines than its three headers and a body",
+    );
+  });
+
+  it("a thread file whose name disagrees with its lens line is named", () => {
+    expect(refusal("risk", [thread("consultant-risk.md", "t-1", "finance")])).toBe(
+      "consultant-risk.md carries lens finance, which its file name does not name",
+    );
+    expect(refusal("dynamic", [thread("consultant-risk.md", "t-1", "finance")])).toBe(
+      "consultant-risk.md carries lens finance, which its file name does not name",
+    );
+  });
+
+  it("no thread for the lens says so, and names the lenses that did answer", () => {
+    expect(refusal("risk", [])).toBe("no thread for lens risk");
+    expect(refusal("risk", [thread("consultant-customer.md", "t-1", "customer")])).toBe(
+      "no thread for lens risk, only for lens customer",
+    );
+  });
+
+  it("for the dynamic slot, no thread at all and no thread naming this task read differently", () => {
+    expect(refusal("dynamic", [])).toBe("no lens thread");
+    expect(refusal("dynamic", [thread("consultant-a.md", "t-9", "a")])).toBe("no thread names task t-1");
+  });
+
+  it("a name that is not a lens thread name is ignored", () => {
+    expect(refusal("risk", [thread("notes.md", "t-1", "risk")])).toBe("no thread for lens risk");
+    expect(refusal("dynamic", [thread("consultant-Risk.md", "t-1", "Risk")])).toBe("no lens thread");
+  });
+
+  it("an unreadable file outranks a lens mismatch, and a mismatch outranks no thread (dynamic)", () => {
+    const unreadable = { name: "consultant-b.md", text: "x\n" };
+    const mismatch = thread("consultant-c.md", "t-1", "d");
+    expect(refusal("dynamic", [mismatch, unreadable])).toBe(
+      "consultant-b.md cannot be read as a lens thread: the thread has fewer lines than its three headers and a body",
+    );
+    expect(refusal("dynamic", [mismatch])).toBe("consultant-c.md carries lens d, which its file name does not name");
+  });
+});
+
 describe("claim.js — sweepQueue: release what finished, reclaim what went stale", () => {
   const TTL = 60 * 60 * 1000;
   const backdate = (root: string, task: string): void => {

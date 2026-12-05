@@ -1291,6 +1291,22 @@ describe("thread verb (47-04)", () => {
     expect(readFileSync(file).equals(first)).toBe(true);
   });
 
+  it("a second write for the same lens and the same task prints the kept line, exits 0 and leaves the file's bytes (47-21, CR-01)", () => {
+    const root = repo();
+    expect(note(root, "thread", "c-1", ...RISK).status).toBe(0);
+    const file = join(threadsDir(root, "c-1"), "consultant-risk.md");
+    const first = readFileSync(file);
+    const r = expectNothingWritten(root, () =>
+      note(root, "thread", "c-1", "--lens", "risk", "--task", "t-1", "--body", "a second answer"),
+    );
+    expect(r.stderr).toBe("");
+    expect(r.stdout).toBe(
+      "kept c-1 risk: a thread for task t-1 is already there and was not replaced; claim.js done accepts it\n",
+    );
+    expect(r.status).toBe(0);
+    expect(readFileSync(file).equals(first)).toBe(true);
+  });
+
   it("a file there that does not parse is refused as an unreadable thread, and left alone", () => {
     const root = repo();
     mkdirSync(threadsDir(root, "c-1"), { recursive: true });

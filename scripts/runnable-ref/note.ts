@@ -35,7 +35,9 @@
 //            That line names a note that stands, so a failed render never denies a note that was written.
 //
 // THE D-12 CONTRACT, for `thread` (47 D-28).
-//   exit 0 → the thread was written: stdout holds one line, `threaded FOLDER LENS`.
+//   exit 0 → the thread was written: stdout holds one line, `threaded FOLDER LENS`. Or this lens's thread for this task
+//            was already there (47-21, CR-01): stdout holds `kept FOLDER LENS: a thread for task TASK is already there
+//            and was not replaced; claim.js done accepts it`, and nothing was written.
 //   exit 1 → an outcome to act on: stdout holds one line, `refused FOLDER: lens LENS already has a thread for task TASK`
 //            (or `for an unreadable thread` when the file there does not parse), and nothing was written. A lens answers
 //            once per folder; a re-queued lens task whose lens already answered another task reads that task's name here.
@@ -101,7 +103,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { type Stats, closeSync, constants as fsConstants, fstatSync, linkSync, lstatSync, mkdirSync, openSync, readSync, readdirSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync, writeSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, parse, resolve, sep } from "node:path";
-export const RUNNABLE_SET_STAMP = "sha256:3dfcfabe670570acc9f84abd297db9cbd16adb11c8dcac34226784a88b098827";
+export const RUNNABLE_SET_STAMP = "sha256:4115ada4d1ff31facebe41cac7ee94e13bef04c3adf172c21fba00afba1d9fdc";
 export const RUNNABLE_SET = Object.freeze(["claim.js", "note.js", "state-check.js", "state-roll.js", "trace-render.js", "upstream.js"] as const);
 export const RUNNABLE_SELF = "note.js";
 // from install/state-layout.ts
@@ -3151,8 +3153,8 @@ function ensureThreadDirs(root: string, threadsRel: string): void {
   }
 }
 
-/** The task an existing thread at `fileRel` names, or null when it cannot be read as a lens thread. */
-function existingThreadTask(root: string, fileRel: string): string | null {
+/** The task and lens an existing thread at `fileRel` names, or null when it cannot be read as a lens thread. */
+function existingThreadTask(root: string, fileRel: string): { task: string; lens: string } | null {
   const presence = rootChainPresence(root, fileRel, "entry");
   if (presence.kind !== "present" || presence.entry.isSymbolicLink() || !presence.entry.isFile()) return null;
   let text: string | null;
@@ -3163,13 +3165,15 @@ function existingThreadTask(root: string, fileRel: string): string | null {
   }
   if (text === null) return null;
   const parsed = parseLensThread(text);
-  return parsed.kind === "ok" ? parsed.task : null;
+  return parsed.kind === "ok" ? { task: parsed.task, lens: parsed.lens } : null;
 }
 
 /**
  * `thread` (47 D-28): one lens answer in the folder's local tier. The path is built from the embedded state-layout and
  * consult-model constants, the `at:` line is stamped here, and the file is created exclusively, so a lens answers once
- * per folder and never overwrites another answer. It writes no note, renders no index and reads no queue file.
+ * per folder and never overwrites another answer. When the file already holds this lens's thread for this task, the
+ * call prints a `kept` line and exits 0 with nothing written (47-21, CR-01), so a lens task re-claimed after a stale
+ * sweep can finish. It writes no note, renders no index and reads no queue file.
  */
 function runThread(folder: string): void {
   try {
@@ -3209,7 +3213,14 @@ function runThread(folder: string): void {
   } catch (e) {
     if (codeOf(e) !== "EEXIST") couldNotRun(`${fileRel} could not be created (${codeOf(e)}).`);
     const existing = existingThreadTask(root, fileRel);
-    const which = existing === null ? "an unreadable thread" : `task ${existing}`;
+    if (existing !== null && existing.task === task && existing.lens === lens) {
+      // 47-21, CR-01: this lens already answered this task. A re-claim after a stale sweep calls `thread` again, and
+      // the one answer stands: nothing is written, and claim.js done accepts that thread.
+      const kept = `a thread for task ${task} is already there and was not replaced; claim.js done accepts it`;
+      process.stdout.write(`kept ${printable(folder)} ${printable(lens)}: ${printable(kept)}\n`);
+      return;
+    }
+    const which = existing === null ? "an unreadable thread" : `task ${existing.task}`;
     process.stdout.write(`refused ${printable(folder)}: ${printable(`lens ${lens} already has a thread for ${which}`)}\n`);
     process.exitCode = 1;
     return;

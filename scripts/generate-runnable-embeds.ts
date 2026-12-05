@@ -245,10 +245,13 @@ export function runnableSpecs(set: readonly EmbedSpec[]): readonly EmbedSpec[] {
  * scripts/upstream-git.ts roots: the answer proposal after a pin move and its ancestry warning. EMBED_SPEC_COUNT stays 7.
  * Plan 47-04 (2026-12-03, CON-06, D-16, D-28) adds CONTEXT_THREADS_SUBDIR to the install/state-layout.ts roots of the
  * claim.ts and note.ts rows, and a scripts/consult-model.ts authority to both: the lens adapter predicate and the lens
- * thread format. The claim.ts row lists it before scripts/claim.ts, whose lensThreadSinceClaim imports from it (the
- * earlier-sibling shape), and gains lensThreadSinceClaim and NOTE_FILE_MAX_BYTES: `done` completes a task a lens
+ * thread format. The claim.ts row lists it before scripts/claim.ts, whose lens completion predicate imports from it
+ * (the earlier-sibling shape), and gains that predicate and NOTE_FILE_MAX_BYTES: `done` completes a task a lens
  * adapter claimed on its lens thread, read at the note ceiling. The note.ts row's consult-model roots serve the `thread`
  * verb. EMBED_SPEC_COUNT stays 7.
+ * Plan 47-21 (2026-12-05, CON-06, D-28, CR-01) replaces that predicate in the claim.ts row's scripts/claim.ts roots
+ * with lensThreadRefusal, which drops the claim-time bound and returns the reason a lens task is not done.
+ * EMBED_SPEC_COUNT stays 7.
  */
 export const EMBED_SPECS: readonly EmbedSpec[] = Object.freeze([
   {
@@ -467,7 +470,7 @@ export const EMBED_SPECS: readonly EmbedSpec[] = Object.freeze([
           "claimRecordFields",
           "subtaskRefFolder",
           "noteSinceClaim",
-          "lensThreadSinceClaim",
+          "lensThreadRefusal",
           "claimedCount",
           "freeSlots",
           "parseQueueConfig",
