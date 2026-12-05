@@ -126,7 +126,7 @@ created: "2026-12-04"
 
 1. `@tintinweb/pi-subagents` 0.26.3 was installed without a check and stayed declared in `~/.pi/agent/settings.json` during the Pi live run (47-16-LIVE-RUNS.md, 47-17-SUMMARY.md). No threat row or human acceptance covers it.
 2. On the OpenCode and Pi live runs the Orchestrator spawned the Designer without Workflow 17's enqueue and claim steps, so `claim.js done`'s checks were not on the path.
-3. Red-team residual R-11 (single host, single run) was deferred to 47-16..47-18, which ran no adversarial case; multi-host red-team coverage has no owner.
+3. Red-team residual R-11 (single host, single run) was deferred to 47-16..47-18, which ran no adversarial case; multi-host red-team coverage has no owner. **Ruling (plan 47-22): scheduled: `.planning/todos/pending/47-red-team-other-hosts.md`, by Olger, 2026-12-05.** His reply, verbatim: "1. schedule ; 2. accept, Olger ; 3. defer" (item 1 is this ruling; the name was typed inside the reply, after item 2, not at its end). Not an acceptance; no AR-47 row.
 
 ---
 
