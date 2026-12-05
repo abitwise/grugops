@@ -12,12 +12,14 @@ host tool points at the same files. the wrapper is thin; the brain is shared.
 pointer at that one entry rule — it never copies the role body, it just tells the host
 tool how to reach it.
 
-What differs on every host is *which entry file the host reads* to reach the Orchestrator. The
-dispatch model differs on one host. On Claude Code the coordinator adapter **spawns** role agents
-in the Full and Reduced tiers (see "The three entry tiers (Claude Code)" below). The
-non-spawning host CLIs (every other row of the table below) and Claude Code's Degraded tier use the
-single-window sequential role-load: the Orchestrator **loads** each role file into one context in
-turn. The roles, the shared context and the gates are the same on every host.
+What differs on every host is *which entry file the host reads* to reach the Orchestrator. On
+Claude Code the coordinator adapter **spawns** role agents in the Full and Reduced tiers (see "The
+three entry tiers (Claude Code)" below). On every other row of the table below the Orchestrator
+**spawns** role agents from the generated role set through the host's own sub-agent tool; the
+Dispatch mode column names that tool and gives the host's live-run status. Where sub-agents are
+off, and in Claude Code's Degraded tier, the Orchestrator uses the single-window sequential
+role-load: it **loads** each role file into one context in turn. The roles, the shared context and
+the gates are the same on every host.
 
 > **Note on this document vs. `agent-factory/README.md`.** The README carries an earlier
 > usage overview whose Claude Code row predates the command-form decision (D-29). **This
@@ -39,20 +41,23 @@ ship — never assume a tool fact is permanent.
 | **GitHub Copilot CLI** | `AGENTS.md` (+ optional `.github/copilot-instructions.md`) | Native sub-agents through `agent` from the generated role set (verified live on 2026-12-03 on GitHub Copilot CLI v1.0.120); role switch where sub-agents are off: the Orchestrator loads each role file into one context in turn | **Pointer block.** With `--copilot`, install appends a start-here block that carries the kit route to `.github/copilot-instructions.md`; no command is written. **Launch agent.** `.github/agents/grugops-orchestrator.agent.md`, a custom agent started with `copilot --agent grugops-orchestrator` or picked with `/agent` (docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/create-custom-agents-for-cli, retrieved 2026-10-18). Copilot CLI also reads project skills from `.agents/skills/` (docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-skills, retrieved 2026-10-11), so an install for `--codex` or `--antigravity` gives it the shared skill too. A live run is `UNKNOWN - verify`. **Role sub-agents.** The generated role set, `.github/agents/*.agent.md` | verify against current Copilot CLI docs |
 | **Pi** | `AGENTS.md` (one context file per directory, `AGENTS.md` before `CLAUDE.md`, read from the working directory and its ancestors) | Native sub-agents through `subagent` from the generated role set, which needs the `pi-subagents` package (verified live on 2026-12-03 on Pi 1.8.0 with pi-subagents 0.90.0); role switch where sub-agents are off: the Orchestrator loads each role file into one context in turn | **Prompt template.** `.pi/prompts/grugops.md`, a pointer that gives `/grugops`; Pi loads it after project trust, from the directory Pi starts in. **Launch file.** `.pi/grugops-orchestrator.md`, read only when passed as `pi --append-system-prompt .pi/grugops-orchestrator.md` from the repository root (resource-loader.ts @ 482c1381, retrieved 2026-10-18; verified live by a human on 2026-10-18 on Pi 1.1.0, when Pi's `[Context]` list named the file); the flag reads the file into Pi's system prompt without Pi's project-trust check, so only use it in a repository you trust. **Role sub-agents.** The generated role set, `.pi/agents/*.md` | verify against current Pi docs |
 
-The non-spawning host CLIs (Codex, Antigravity, OpenCode, Copilot, Pi) use the single-window sequential
-role-load (`_role-switch-protocol.md`): the Orchestrator is a single agent that *loads the
-relevant role file into context* at the moment it would otherwise "wake" that role — no
-sub-agent spawning, because those hosts cannot spawn. Claude Code adds coordinator spawning: the
+On Codex CLI, Antigravity CLI, OpenCode, GitHub Copilot CLI and Pi the Orchestrator spawns each
+role agent from the generated role set through the host's own sub-agent tool (the Dispatch mode
+column above names the tool and gives the host's live-run status). Where sub-agents are off, the
+Orchestrator falls back to the single-window sequential role-load (`_role-switch-protocol.md`): it
+is a single agent that *loads the relevant role file into context* at the moment it would
+otherwise "wake" that role. Claude Code adds coordinator spawning: the
 `coordinator: true` orchestrator adapter holds the enumerated spawn grant and dispatches role
 agents in parallel. Nesting defaults to 3 layers below the main conversation, tuned by
 `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH` — that default arrived in v2.1.219, and v2.1.217-v2.1.218
 defaulted to 1, a known-bad window where nesting is effectively off. Width stays at
 `queue.wip_limit`: a grugops discipline choice far inside the platform's 20-concurrent cap (200
 per session), never a consequence of the depth cap — depth and width are independent axes. The
-sequential role-load is still available as the fallback. What changes from tool to tool is the **entry file** the host reads
-to reach `agent-factory/roles/orchestrator.md` (the column above) and — on Claude Code only — the
-dispatch mode. **Same roles, same shared context, same gates — the non-spawning host CLIs stay
-sequential; only Claude Code adds coordinator spawning.** After a scripted install the kit is not in
+sequential role-load is still available as the fallback on every host. What changes from tool to
+tool is the **entry file** the host reads to reach `agent-factory/roles/orchestrator.md` (the
+column above) and the host's own sub-agent tool. **Same roles, same shared context, same gates —
+every host spawns role agents where sub-agents are on and loads role files one at a time where they
+are off; only Claude Code adds the coordinator.** After a scripted install the kit is not in
 the repository. For a host with no Claude Code adapter, the kit route in its entry file
 (`KIT_ROUTE` in `install/host-tools.ts`) names the kit root as the `kitRoot` field of
 `.grugops/install.json`, and `install.js --check` prints a `reach` line per host. Whether a live
@@ -124,10 +129,13 @@ verify against current Pi docs before you rely on one.
   not read `.claude/skills/`. (Source:
   `github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/skills.md`; retrieved
   2026-10-06.)
-- **Sub-agents.** Pi ships no sub-agents: its README, line 19, says it "skips features like
-  sub-agents and plan mode", and `pi.dev` lists "No sub-agents". (Source:
+- **Sub-agents.** Pi ships no built-in sub-agents: its README, line 19, says it "skips features
+  like sub-agents and plan mode", and `pi.dev` lists "No sub-agents". (Source:
   `github.com/earendil-works/pi/blob/main/packages/coding-agent/README.md` and `pi.dev`; retrieved
-  2026-10-06.) So Pi uses the sequential role-load, the same as the other non-spawning hosts.
+  2026-10-06.) The third-party `pi-subagents` package adds them, with its `subagent` tool, and the
+  Orchestrator spawns role agents through it from the generated role set. `install --pi` requires
+  that package and never installs it (D-25). The Pi spawn path was verified live on 2026-12-03 on
+  Pi 1.8.0 with pi-subagents 0.90.0. Where sub-agents are off, Pi uses the sequential role-load.
 - **Detection.** The installer reports Pi as in use when the target root holds a `.pi` entry. This
   is a grugops rule (`install/host-tools.ts`), checked against Pi's project `.pi/` layout in
   `github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/configuration.md` (retrieved

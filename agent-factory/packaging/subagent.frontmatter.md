@@ -284,8 +284,11 @@ failure lands in CI rather than on a user's machine.
   writes for Antigravity, OpenCode and Copilot start the session with the Orchestrator pointer as its
   main agent, Pi's launch file is appended to Pi's system prompt, and Codex has no launch file. Where a
   session has no sub-agent tool, the role switch stays the fallback: the coordinator drains the same
-  queue at concurrency one via `agent-factory/roles/_role-switch-protocol.md`. Every spawn path off
-  Claude Code is `UNKNOWN - verify` until a named human runs it live. The enumerated grant is a
+  queue at concurrency one via `agent-factory/roles/_role-switch-protocol.md`. A named human ran the
+  spawn path live on 2026-12-03, and it passed on Codex (verified live on 2026-12-03 on Codex CLI
+  0.173.0), OpenCode (verified live on 2026-12-03 on OpenCode v2.4.4), Copilot (verified live on
+  2026-12-03 on GitHub Copilot CLI v1.0.120) and Pi (verified live on 2026-12-03 on Pi 1.8.0); the
+  Antigravity path is `UNKNOWN - verify` because its run failed. The enumerated grant is a
   Claude-Code-only capability, and the on-disk result is the same either way. Which launch forms a
   human verified live is stated in the "Using grugops on" sections of `install/README.md`.
 
