@@ -143,7 +143,7 @@ import { stageSymlinkOrSkip, stageShapeOrSkip, skipLine, type SkipEntry } from "
 // The installer's one spelling of a real path (plan 34-12): canonicalPath below delegates to it.
 import { realTargetPath } from "./user-file.js";
 // Plan 34.1-06 (D-23): the adapter kinds every install before this phase wrote, the one statement of the legacy rule.
-import { LEGACY_ADAPTER_KINDS, readInstallMarker } from "./install-marker.js";
+import { LEGACY_ADAPTER_KINDS, contentRecord, readInstallMarker } from "./install-marker.js";
 // Comparing a path the product PRINTED in that one spelling (plan 34-12, D-19, WIN-1).
 import { ALL_AGENT_FLAGS, MARKER_REL, commandContextFor, lineNamesPath, makePreV3ChessFixture, makeRepoMarker, makePreV3StateFixture, pathText, piSubagentsEnv, printedCommand, printedInvocation, runPrintedCommand, spawnBin, statedModeWords, statedSpelling, statedWords, withAgentFlags } from "./installer-paths.test-support.js";
 /** Whether any line of `text` names `absPath` (lineNamesPath, one line at a time). */
@@ -13089,4 +13089,90 @@ describe("pi-subagents source forms (47-28)", () => {
     expect(r.stdout + r.stderr).not.toContain("@tintinweb");
     expect(existsSync(join(row.target, ".pi", "agents")), "a Pi sub-agent file was written").toBe(false);
   }, 240_000);
+});
+
+// ── Retiring an Antigravity role removes its empty folder (plan 47-28, IN-02) ───────────────────────────────────────
+// Antigravity CLI keeps each role in its own folder, `.agents/agents/grugops-<name>/agent.md`. A role an earlier kit
+// shipped and this one does not is planted as an earlier install would have left it: the file, its folder, and the
+// ledger's file entry (with the file's content record) and dir entry. The re-run retires the file; the folder goes with
+// it only when nothing else is in it.
+describe("retired Antigravity role folder (47-28)", () => {
+  const STALE_DIR = ".agents/agents/grugops-old";
+  const STALE_FILE = `${STALE_DIR}/agent.md`;
+  const agFlag = (): string => agentFlag(HOST_TOOLS.find((h) => h.id === "antigravity")!);
+  const run = (target: string, kitHome: string, flag: string, dryRun = false): ReturnType<typeof spawnBin> =>
+    spawnBin(INSTALL_JS, ["--yes", flag], target, kitHome, { dryRun });
+  /** Install `flag`, then plant `fileRel` (and `dirRel` when given) as install's own from an earlier kit. */
+  const staleInstall = (flag: string, fileRel: string, dirRel: string | null): { target: string; kitHome: string } => {
+    const target = mkTmp();
+    const kitHome = join(mkTmp(), "kit");
+    const first = run(target, kitHome, flag);
+    expect(first.status, first.stdout + first.stderr).toBe(0);
+    const bytes = "---\nname: grugops-old\n---\nA role an earlier kit shipped.\n";
+    mkdirSync(join(target, ...fileRel.split("/").slice(0, -1)), { recursive: true });
+    writeFileSync(join(target, ...fileRel.split("/")), bytes);
+    const marker = withLedger(readMarkerObject(target), (entries) => {
+      entries.push({ path: fileRel, kind: "file", content: contentRecord(bytes), kit: false });
+      if (dirRel !== null) entries.push({ path: dirRel, kind: "dir" });
+    });
+    writeFileSync(join(target, ".grugops", "install.json"), JSON.stringify(marker, null, 2) + "\n");
+    return { target, kitHome };
+  };
+  /** The report lines of `label` that name `rel`. */
+  const lineOf = (out: string, label: string, rel: string): string | undefined =>
+    out.split("\n").find((l) => l.trimStart().startsWith(`${label} `) && l.includes(rel));
+
+  it("an unedited stale agent.md is removed with its now-empty grugops-old/ folder, and both are reported removed", () => {
+    const { target, kitHome } = staleInstall(agFlag(), STALE_FILE, STALE_DIR);
+    const r = run(target, kitHome, agFlag());
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    expect(lineOf(r.stdout, "removed", STALE_FILE), r.stdout).toBeDefined();
+    expect(lineOf(r.stdout, "removed", `${STALE_DIR}/ `), r.stdout).toBeDefined();
+    expect(existsSync(join(target, ...STALE_DIR.split("/"))), "the empty role folder was left").toBe(false);
+    expect(existsSync(join(target, ".agents", "agents")), "the agents folder itself went").toBe(true);
+    expect(dirList(readMarkerObject(target)), "the removed folder is still recorded").not.toContain(STALE_DIR);
+  }, 300_000);
+
+  it("a role folder that still holds another file keeps the folder and the other file", () => {
+    const { target, kitHome } = staleInstall(agFlag(), STALE_FILE, STALE_DIR);
+    const other = join(target, ...STALE_DIR.split("/"), "notes.txt");
+    writeFileSync(other, "the user's own note\n");
+    const r = run(target, kitHome, agFlag());
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    expect(lineOf(r.stdout, "removed", STALE_FILE), r.stdout).toBeDefined();
+    expect(existsSync(join(target, ...STALE_FILE.split("/"))), "the stale file was kept").toBe(false);
+    expect(lineOf(r.stdout, "removed", `${STALE_DIR}/ `), r.stdout).toBeUndefined();
+    expect(lstatSync(join(target, ...STALE_DIR.split("/"))).isDirectory(), "the folder with a file in it was removed").toBe(true);
+    expect(readFileSync(other, "utf8")).toBe("the user's own note\n");
+  }, 300_000);
+
+  it("under --dry-run nothing is removed and both the file and the folder are reported would-remove", () => {
+    const { target, kitHome } = staleInstall(agFlag(), STALE_FILE, STALE_DIR);
+    const before = snapshot(target);
+    const r = run(target, kitHome, agFlag(), true);
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    expect(lineOf(r.stdout, "would-remove", STALE_FILE), r.stdout).toBeDefined();
+    expect(lineOf(r.stdout, "would-remove", `${STALE_DIR}/ `), r.stdout).toBeDefined();
+    expect(snapshot(target), "the dry run changed the target").toBe(before);
+  }, 300_000);
+
+  it("a role folder install has no record of creating is kept, even when it is empty once the file is retired", () => {
+    const { target, kitHome } = staleInstall(agFlag(), STALE_FILE, null);
+    const r = run(target, kitHome, agFlag());
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    expect(lineOf(r.stdout, "removed", STALE_FILE), r.stdout).toBeDefined();
+    expect(lineOf(r.stdout, "removed", `${STALE_DIR}/ `), r.stdout).toBeUndefined();
+    expect(lstatSync(join(target, ...STALE_DIR.split("/"))).isDirectory(), "an unrecorded folder was removed").toBe(true);
+  }, 300_000);
+
+  it("a host whose role files are flat (OpenCode) removes the stale file and no folder", () => {
+    const opencode = agentFlag(HOST_TOOLS.find((h) => h.id === "opencode")!);
+    const stale = ".opencode/agents/grugops-old.md";
+    const { target, kitHome } = staleInstall(opencode, stale, null);
+    const r = run(target, kitHome, opencode);
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    expect(lineOf(r.stdout, "removed", stale), r.stdout).toBeDefined();
+    expect(r.stdout.split("\n").filter((l) => l.trimStart().startsWith("removed ")).length, r.stdout).toBe(1);
+    expect(lstatSync(join(target, ".opencode", "agents")).isDirectory()).toBe(true);
+  }, 300_000);
 });

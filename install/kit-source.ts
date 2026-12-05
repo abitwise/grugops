@@ -451,7 +451,9 @@ export function srcNestedAdapterFiles(srcRoot: string): NestedWalkResult {
 // `[]` when the directory is absent; `null` when it exists but cannot be read, because an unreadable set is
 // not an empty one. File-ness and directory-ness are statSync's (isFileFollowing, isDirFollowing), as above.
 // A host id that is not a registry row other than `claude` throws: that is a caller defect, not a tree state.
-const HOST_SUBAGENT_FORMS: Readonly<Record<string, { readonly ext: string; readonly folder: boolean }>> = {
+// Exported for install.ts retireStaleHostSubagents (plan 47-28): a retired role of a `folder` host leaves its folder,
+// which install removes when it is empty.
+export const HOST_SUBAGENT_FORMS: Readonly<Record<string, { readonly ext: string; readonly folder: boolean }>> = {
   codex: { ext: ".toml", folder: false },
   antigravity: { ext: "agent.md", folder: true },
   opencode: { ext: ".md", folder: false },

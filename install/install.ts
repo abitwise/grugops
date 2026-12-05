@@ -106,6 +106,8 @@ import {
   srcNestedAdapterFiles,
   // Phase 47, plan 47-11 (D-20): the one lister of a host's committed role sub-agent set (the SET install writes).
   srcHostSubagentFiles,
+  // Plan 47-28 (IN-02): which hosts keep each role in its own folder, so a retired role's empty folder goes with it.
+  HOST_SUBAGENT_FORMS,
   hasSourceMarkers,
   kitNameCollisions,
   // Plan 43-06 (D-11, D-27): the shipped user docs, declared once; copyKit stages them beside the kit.
@@ -5325,9 +5327,12 @@ function writeHostSubagentFile(ledger: LedgerRead, rel: string, want: Buffer, la
 // entry) that this kit's set no longer holds. While it still holds the recorded bytes (owns) it is install's own and
 // unedited, so it is removed (`would-remove` under DRY_RUN) and its record is dropped with it; a file changed since is
 // the user's, kept and reported. Install removes nothing else: a file the ledger does not record is never touched.
+// A host whose form keeps each role in its own folder (HOST_SUBAGENT_FORMS `folder`: Antigravity CLI's
+// `grugops-<name>/agent.md`) also loses the retired role's folder, through retireRoleFolder, once the file is gone.
 function retireStaleHostSubagents(ledger: LedgerRead, h: HostTool, set: readonly string[]): void {
   if (ledger.state !== "ok") return;
   const label = hostSetLabel(h);
+  const folderForm = HOST_SUBAGENT_FORMS[h.id]?.folder === true;
   const prefix = `${h.subagents.adapterDir}grugops-`;
   const entries = wholeFileEntryRels(HOST_TOOLS);
   for (const e of entriesOfKind(ledger, "file")) {
@@ -5341,6 +5346,7 @@ function retireStaleHostSubagents(ledger: LedgerRead, h: HostTool, set: readonly
     }
     if (DRY_RUN) {
       report("would-remove", `${e.path} (${label}: this kit version no longer ships it; install's own unedited copy)`);
+      if (folderForm) retireRoleFolder(ledger, h, e.path, label);
       continue;
     }
     try {
@@ -5354,7 +5360,49 @@ function retireStaleHostSubagents(ledger: LedgerRead, h: HostTool, set: readonly
       continue;
     }
     report("removed", `${e.path} (${label}: this kit version no longer ships it; install's own unedited copy was removed)`);
+    if (folderForm) retireRoleFolder(ledger, h, e.path, label);
   }
+}
+
+// retireRoleFolder (plan 47-28, IN-02): the folder of a retired role file of a folder-form host, after the file was
+// removed (or, under DRY_RUN, would be). Only the role's own folder is a candidate: `grugops-<name>/` directly under the
+// host's sub-agent directory. It is removed only when all of these hold: the previous ledger records install creating
+// it (a `dir` entry, as uninstall requires), it is a real directory with nothing but real directories on the way, and
+// it is empty. The removal is one non-recursive rmdirSync, so a folder that holds anything is never removed: a folder
+// that is not empty (ENOTEMPTY, or EEXIST where a platform spells it so) or already gone (ENOENT) is left silently;
+// any other error is a counted verify. Under DRY_RUN nothing is removed, and the folder is reported would-remove when
+// it holds nothing but the file that would be removed. A folder install has no record of creating is kept and reported.
+function retireRoleFolder(ledger: LedgerRead, h: HostTool, fileRel: string, label: string): void {
+  const rest = fileRel.slice(h.subagents.adapterDir.length).split("/");
+  if (rest.length !== 2 || !rest[0].startsWith("grugops-")) return;
+  const dirRel = `${h.subagents.adapterDir}${rest[0]}`;
+  const dir = join(TARGET, ...dirRel.split("/"));
+  if (wayTo(TARGET, dir) !== null || directoryComponent(dir) !== "fine") return;
+  if (!owns(ledger, TARGET, dirRel, "dir").owned) {
+    report("left", `${dirRel}/ (${label}: the folder of a role this kit version no longer ships; install has no record of creating it, so it was left in place)`);
+    return;
+  }
+  if (DRY_RUN) {
+    let names: string[];
+    try {
+      names = readdirSync(dir);
+    } catch {
+      return;
+    }
+    if (names.every((n) => n === rest[1])) {
+      report("would-remove", `${dirRel}/ (${label}: the folder of a role this kit version no longer ships, empty once its file is removed)`);
+    }
+    return;
+  }
+  try {
+    rmdirSync(dir);
+  } catch (err) {
+    const code = errCode(err);
+    if (code === "ENOTEMPTY" || code === "EEXIST" || code === "ENOENT") return;
+    verify(`${dirRel}/ (${label}): the folder of a role this kit version no longer ships is empty, and it could not be removed (${code}). It was left in place.`);
+    return;
+  }
+  report("removed", `${dirRel}/ (${label}: the folder of a role this kit version no longer ships, empty once its file was removed)`);
 }
 
 // adapterRouteAfterRun (plan 34-33, D-27 point 2): whether the Claude Code adapters give a route to a real kit
