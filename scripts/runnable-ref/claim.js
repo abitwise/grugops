@@ -89,7 +89,7 @@ import * as nodePath from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import { closeSync, constants as fsConstants, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, realpathSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { join, parse, resolve, sep } from "node:path";
-export const RUNNABLE_SET_STAMP = "sha256:7e131f1ad9babaa509953da2d562e048f088eb036f4f143783c0dedfedae5da1";
+export const RUNNABLE_SET_STAMP = "sha256:236ac2157b76af5a10d746adb65940507ce82a0d9e47830751bfb927df6ff72c";
 export const RUNNABLE_SET = Object.freeze(["claim.js", "note.js", "state-check.js", "state-roll.js", "trace-render.js", "upstream.js"]);
 export const RUNNABLE_SELF = "claim.js";
 // from install/state-layout.ts
@@ -343,11 +343,12 @@ function openLensSiblings(queueRoot, task, folder) {
             const sibling = name.slice(0, -".md".length);
             if (sibling === task || !isSafeQueueName(sibling))
                 continue;
-            const text = readClaimRecord(stagePath(queueRoot, sibling, "pending"));
-            if (text === null)
+            const ref = siblingFolder(stagePath(queueRoot, sibling, "pending"));
+            if (ref === null)
                 continue;
-            const ref = subtaskRefFolder(text);
-            if (ref.kind === "folder" && ref.folder === folder)
+            if (ref.kind === "unjudged")
+                open.push(`${sibling} (pending, ${ref.why})`);
+            else if (ref.folder === folder)
                 open.push(`${sibling} (pending)`);
         }
     }
@@ -358,21 +359,53 @@ function openLensSiblings(queueRoot, task, folder) {
                 continue;
             if (queueEntry(join(claimedDir, sibling))?.isDirectory() !== true)
                 continue;
-            const text = readClaimRecord(stagePath(queueRoot, sibling, "claimed"));
-            if (text === null)
+            const ref = siblingFolder(stagePath(queueRoot, sibling, "claimed"));
+            if (ref === null)
                 continue;
-            const ref = subtaskRefFolder(text);
-            if (ref.kind !== "folder" || ref.folder !== folder)
+            if (ref.kind === "unjudged") {
+                open.push(`${sibling} (claimed, ${ref.why})`);
                 continue;
-            const recordText = readClaimRecord(join(claimedDir, sibling, "claim.md"));
-            const record = recordText === null ? null : claimRecordFields(recordText);
+            }
+            if (ref.folder !== folder)
+                continue;
+            let record;
+            try {
+                const recordText = readClaimRecord(join(claimedDir, sibling, "claim.md"));
+                record = recordText === null ? null : claimRecordFields(recordText);
+            }
+            catch {
+                record = null;
+            }
             if (record?.kind !== "record")
-                continue;
-            if (lensAdapterSlot(record.agent) !== null || lensAdapterSlot(record.by) !== null)
+                open.push(`${sibling} (claimed, its claim record cannot be read)`);
+            else if (lensAdapterSlot(record.agent) !== null || lensAdapterSlot(record.by) !== null) {
                 open.push(`${sibling} (claimed)`);
+            }
         }
     }
     return open.sort();
+}
+function siblingFolder(path) {
+    let text;
+    try {
+        const entry = queueEntry(path);
+        if (entry === null)
+            return null;
+        // Asked by lstat first, so a link is never followed and a FIFO is never opened.
+        if (entry.isSymbolicLink())
+            return { kind: "unjudged", why: "is a symbolic link" };
+        if (!entry.isFile())
+            return { kind: "unjudged", why: "is not a regular file" };
+        text = readFileSync(path, "utf8");
+    }
+    catch (e) {
+        const code = e.code;
+        if (code === "ENOENT")
+            return null; // moved to the next stage between the listing and the read
+        return { kind: "unjudged", why: `could not be read (${code ?? "unknown error"})` };
+    }
+    const ref = subtaskRefFolder(text);
+    return ref.kind === "folder" ? ref : { kind: "unjudged", why: "has no valid ref: line" };
 }
 export function completeTask(queueRoot, task) {
     assertSafeQueueTask(task);

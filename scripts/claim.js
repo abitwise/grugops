@@ -40,7 +40,9 @@
 //     consultant adapter is refused, moving nothing, while another subtask whose `ref:` folder is the same sits in
 //     pending/, or sits in claimed/ under a lens adapter. A pending one always counts, because its adapter is not known
 //     until it is claimed. The refusal is its own outcome, `waiting`, and names each open task with its stage. A claim by
-//     any other adapter, and a base consultant claim with no other open subtask in its folder, are not affected.
+//     any other adapter, and a base consultant claim with no other open subtask in its folder, are not affected. The
+//     scan fails closed (T-47-65): a sibling subtask file that cannot be read or has no valid `ref:` line, and a claimed
+//     sibling of the folder whose claim record cannot be read, hold the claim and are named with the reason.
 //
 //   NO RENDER HERE. The mutators do not call renderNowRunning. The program that calls them renders
 //     after each one (D-02), so a failed render can be reported without denying a queue change that
@@ -281,9 +283,14 @@ export function claimPending(queueRoot, task, by, level) {
 }
 // ── openLensSiblings: what the base consultant's synthesis claim waits for (47-29, GAP-47-15-R10). ──
 // Every other subtask whose `ref:` folder is `folder`, as `<task> (<stage>)` in code-unit order: each one in pending/,
-// and each one in claimed/ whose claim record names a lens adapter in `agent` (or, in an old record, `by`). The scan
-// reads and never writes. A claimed/ entry that is not a directory, or a claim directory with no subtask in it, holds
-// no subtask and is passed over.
+// and each one in claimed/ whose claim record names a lens adapter in `agent` (or, in an old record, `by`). A claimed/
+// entry that is not a directory, or a claim directory with no subtask in it, holds no subtask and is passed over.
+//
+// FAIL CLOSED (T-47-65). A sibling the scan cannot judge holds the claim too, as `<task> (<stage>, <why>)`: a subtask
+// file that is not a regular file or cannot be read, one with no valid `ref:` line, and, for a claimed sibling of this
+// folder, a claim record that is absent, not a regular file, unreadable, tampered or has no `at`, because its adapter
+// cannot be known. A damaged or planted file never opens the gate by failing to parse. The scan reads and never writes;
+// a listing of pending/ or claimed/ that fails is thrown to the caller, which refuses the claim.
 function openLensSiblings(queueRoot, task, folder) {
     const open = [];
     const pendingDir = join(queueRoot, "pending");
@@ -294,11 +301,12 @@ function openLensSiblings(queueRoot, task, folder) {
             const sibling = name.slice(0, -".md".length);
             if (sibling === task || !isSafeQueueName(sibling))
                 continue;
-            const text = readClaimRecord(stagePath(queueRoot, sibling, "pending"));
-            if (text === null)
+            const ref = siblingFolder(stagePath(queueRoot, sibling, "pending"));
+            if (ref === null)
                 continue;
-            const ref = subtaskRefFolder(text);
-            if (ref.kind === "folder" && ref.folder === folder)
+            if (ref.kind === "unjudged")
+                open.push(`${sibling} (pending, ${ref.why})`);
+            else if (ref.folder === folder)
                 open.push(`${sibling} (pending)`);
         }
     }
@@ -309,21 +317,54 @@ function openLensSiblings(queueRoot, task, folder) {
                 continue;
             if (queueEntry(join(claimedDir, sibling))?.isDirectory() !== true)
                 continue;
-            const text = readClaimRecord(stagePath(queueRoot, sibling, "claimed"));
-            if (text === null)
+            const ref = siblingFolder(stagePath(queueRoot, sibling, "claimed"));
+            if (ref === null)
                 continue;
-            const ref = subtaskRefFolder(text);
-            if (ref.kind !== "folder" || ref.folder !== folder)
+            if (ref.kind === "unjudged") {
+                open.push(`${sibling} (claimed, ${ref.why})`);
                 continue;
-            const recordText = readClaimRecord(join(claimedDir, sibling, "claim.md"));
-            const record = recordText === null ? null : claimRecordFields(recordText);
+            }
+            if (ref.folder !== folder)
+                continue;
+            let record;
+            try {
+                const recordText = readClaimRecord(join(claimedDir, sibling, "claim.md"));
+                record = recordText === null ? null : claimRecordFields(recordText);
+            }
+            catch {
+                record = null;
+            }
             if (record?.kind !== "record")
-                continue;
-            if (lensAdapterSlot(record.agent) !== null || lensAdapterSlot(record.by) !== null)
+                open.push(`${sibling} (claimed, its claim record cannot be read)`);
+            else if (lensAdapterSlot(record.agent) !== null || lensAdapterSlot(record.by) !== null) {
                 open.push(`${sibling} (claimed)`);
+            }
         }
     }
     return open.sort();
+}
+// The folder a sibling subtask file names, null when nothing is there, or why it cannot be judged (T-47-65).
+function siblingFolder(path) {
+    let text;
+    try {
+        const entry = queueEntry(path);
+        if (entry === null)
+            return null;
+        // Asked by lstat first, so a link is never followed and a FIFO is never opened.
+        if (entry.isSymbolicLink())
+            return { kind: "unjudged", why: "is a symbolic link" };
+        if (!entry.isFile())
+            return { kind: "unjudged", why: "is not a regular file" };
+        text = readFileSync(path, "utf8");
+    }
+    catch (e) {
+        const code = e.code;
+        if (code === "ENOENT")
+            return null; // moved to the next stage between the listing and the read
+        return { kind: "unjudged", why: `could not be read (${code ?? "unknown error"})` };
+    }
+    const ref = subtaskRefFolder(text);
+    return ref.kind === "folder" ? ref : { kind: "unjudged", why: "has no valid ref: line" };
 }
 export function completeTask(queueRoot, task) {
     assertSafeQueueTask(task);

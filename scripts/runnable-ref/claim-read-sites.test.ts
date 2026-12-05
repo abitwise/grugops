@@ -63,10 +63,11 @@ type Mode = (typeof MODES)[number];
  * became one, with a calling pair for each of the two (WR-04).
  * 2026-12-03, plan 47-04: 18. lensThreads lists threads/ with its own readdirSync, the one new site; its other reads
  * are new calling pairs of rootChainPresence and readRegularFileOrNull.
- * 2026-12-05, plan 47-29: 20. openLensSiblings lists pending/ and claimed/ with two readdirSync calls, the two new sites;
- * its other reads are new calling pairs of queueEntry and readClaimRecord.
+ * 2026-12-05, plan 47-29: 21. openLensSiblings lists pending/ and claimed/ with two readdirSync calls, and siblingFolder
+ * reads a sibling subtask with its own readFileSync after an lstat, the three new sites; its other reads are new calling
+ * pairs of queueEntry and readClaimRecord.
  */
-const CLAIM_READ_SITES = 20;
+const CLAIM_READ_SITES = 21;
 
 /**
  * A (site, via) pair no fixture reaches, by `<key>` or `<key> via <via>`, with a one-line reason. A pair belongs here
@@ -81,10 +82,13 @@ const UNREACHED_SIZE = 0;
  */
 const OWN_OTHER_FNS: readonly string[] = ["rmSync"];
 
-/** Exit 1 is an outcome, so a failed read reaches it only where the outcome is `not-done`. */
+/**
+ * Exit 1 is an outcome, so a failed read reaches it only where the outcome is `not-done`, or, for the synthesis claim,
+ * `refused`: a sibling that cannot be read holds the claim and is named (47-29, T-47-65), which is never a pass.
+ */
 const ALLOWED_STATUS: Record<Mode, readonly number[]> = {
   claim: [2],
-  "claim-synth": [2],
+  "claim-synth": [1, 2],
   done: [1, 2],
   "done-lens": [1, 2],
   sweep: [2],
@@ -302,7 +306,7 @@ function assertReadRule(mode: Mode, run: PairRun): void {
     expect(r.stderr.startsWith("Error: "), all).toBe(true);
     expect(r.stderr.trimEnd().split("\n"), all).toHaveLength(1);
   } else {
-    expect(r.stdout.startsWith("not-done t1: "), all).toBe(true);
+    expect(r.stdout.startsWith(mode === "claim-synth" ? "refused t1: " : "not-done t1: "), all).toBe(true);
   }
   const changed = JSON.stringify([...after]) !== JSON.stringify([...before]);
   if (!changed) {
