@@ -372,6 +372,14 @@ const CLASSIFIED_SITES: readonly ClassifiedSite[] = [
     gate: "dry-run-return-above",
     why: "install.ts retireStaleHostSubagents: `if (DRY_RUN)` reports would-remove and continues before unlinkSync (plan 47-11, D-20). Reached only for a kit-false file entry of an `ok` previous ledger under a host's role sub-agent folder (`<subagents.adapterDir>grugops-`) that the committed set, the host's launch agent and every whole-file entry do not name, and only while owns(ledger, TARGET, rel, \"file\") answers owned, asked just before the call. A throw is a counted verify and `removed` needs gone()",
   },
+  // 2026-12-05, post-wave fix of plan 47-28 (IN-02): the row plan 47-28 left for the retired Antigravity role folder
+  // (measured: "UNCLASSIFIED install.ts:retireRoleFolder:rmdirSync x1").
+  {
+    site: "install.ts:retireRoleFolder:rmdirSync",
+    count: 1,
+    gate: "dry-run-return-above",
+    why: "install.ts retireRoleFolder: `if (DRY_RUN)` reports would-remove when the folder would be empty once its file goes, and returns before rmdirSync (plan 47-28, IN-02). Its only callers are retireStaleHostSubagents, for a folder-form host (HOST_SUBAGENT_FORMS) right after it retired a role file. Reached only for `<subagents.adapterDir>grugops-<name>` one level above the retired file, when wayTo(TARGET, dir) finds no link on the way, directoryComponent(dir) answers it is a real directory, and owns(ledger, TARGET, dirRel, \"dir\") answers owned (a dir entry of the previous ledger). rmdir(2) removes only an empty directory: ENOTEMPTY, EEXIST and ENOENT leave it, any other throw is a counted verify, and `removed` is reported only after the call returned",
+  },
   {
     site: "install.ts:retireStaleRunnables:unlinkSync",
     count: 1,
