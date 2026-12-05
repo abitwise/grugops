@@ -140,8 +140,10 @@ export const ENTRY_SHAPES = {
  * reads `permissions` as an ordered list of `action`/`resource`/`effect` rules, and the last matching rule wins
  * (opencode.ai/docs/agents/ and /docs/permissions/, retrieved 2026-12-02). The first rule denies the `subagent` action
  * on every agent; the second allows it again for `grugops-*` only, so the Orchestrator started from this agent can
- * spawn grugops role adapters and nothing else. Whether OpenCode applies the V2 `permissions` key as documented is
- * `UNKNOWN - verify` until a live OpenCode run (plan 47-16). Every other launch file carries no block (Codex has
+ * spawn grugops role adapters and nothing else. The live OpenCode run on 2026-12-03 (OpenCode v2.4.4, plan 47-17,
+ * recorded in .planning/phases/47-universal-consultant/47-16-LIVE-RUNS.md) passed the spawn path, and its step 4 recorded
+ * that asking the Orchestrator to start OpenCode's built-in general agent was denied ("OpenCode general denied: yes").
+ * Every other launch file carries no block (Codex has
  * no launch file): its spawn restriction lives on the role files. scripts/check-foundation-guards.ts guard_host_spawn checks
  * the committed file holds the deny rule before the allow rule.
  */

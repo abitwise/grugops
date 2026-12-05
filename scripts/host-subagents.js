@@ -611,12 +611,16 @@ export function openCodePermissionRules(keys) {
 const isDenyAll = (r) => r.action === "subagent" && r.resource === "*" && r.effect === "deny";
 /**
  * The spawn grants a committed role sub-agent file on `hostId` carries, as findings; `[]` when it carries none
- * (D-21). Per host:
+ * (D-21). On every host whose role file carries a tool list (copilot, antigravity, pi), a `tools` token holding `*` is
+ * a finding before the spawn-name check: a wildcard can grant the spawn tool, and this reader does not expand it
+ * (plan 47-19, review WR-01). Per host:
  *   copilot:     a `tools` entry in HOST_SPAWN_TOOLS.copilot, or no `tools` key at all (Copilot CLI gives an agent with
- *                no `tools` every tool).
+ *                no `tools` every tool); `tools: ["*"]` also enables every tool (docs.github.com/en/copilot/reference/
+ *                custom-agents-configuration, retrieved 2026-12-05) and is caught as a wildcard.
  *   antigravity: a `tools` entry `invoke_subagent`, or `mainAgent` other than `false` (it defaults to true, which
  *                lets a user start the role as the primary agent).
- *   pi:          a `tools` entry `subagent`, or `allowNestedSubagents` other than `false`.
+ *   pi:          a `tools` entry `subagent`, no `tools` key at all (which tools pi-subagents then gives the child is
+ *                not read here, so it fails closed), or `allowNestedSubagents` other than `false`.
  *   opencode:    no rule denying the `subagent` action on every agent, any rule matching that action whose effect is
  *                not `deny`, or a legacy `permission` or `tools` key whose effect this reader does not read.
  *   codex:       none: Codex agent files have no tool or spawn field (D-23), so there is nothing to read.
@@ -641,7 +645,13 @@ export function hostSpawnFindings(hostId, text) {
         if (tools.value === null)
             return;
         for (const t of toolNames(tools.value)) {
-            if (spawnTools.includes(t.toLowerCase()))
+            // Plan 47-19 (review WR-01): a token holding `*` is a wildcard this reader cannot expand, so it is a finding
+            // before the spawn-name check. On Copilot CLI `tools: ["*"]` enables all available tools, the `agent` tool
+            // among them, and `<server>/*` every tool of one MCP server (docs.github.com/en/copilot/reference/
+            // custom-agents-configuration, "Tools", retrieved 2026-12-05).
+            if (t.includes("*"))
+                findings.push(`its \`tools\` list holds the wildcard \`${t}\`, which can grant the host's spawn tool and is not read as a tool name`);
+            else if (spawnTools.includes(t.toLowerCase()))
                 findings.push(`its \`tools\` list grants \`${t}\`, the host's spawn tool`);
         }
     };
@@ -667,6 +677,8 @@ export function hostSpawnFindings(hostId, text) {
             mustBeFalse("mainAgent", "a role must set `mainAgent: false`, so it is never started as the primary agent");
             break;
         case "pi":
+            if (!keys.has("tools"))
+                findings.push("it has no `tools` key, so which tools it inherits is not read, and the `subagent` tool may be among them");
             toolsGranting(HOST_SPAWN_TOOLS.pi);
             mustBeFalse("allowNestedSubagents", "a role must not be allowed to spawn nested sub-agents");
             break;
