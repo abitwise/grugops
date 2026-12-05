@@ -393,6 +393,9 @@ const GUARD_INPUTS = [
   // (Plan 47-10, HOST-02) guard_host_spawn reads the committed OpenCode launch agent and FAILS CLOSED when it is
   // absent, so every mirror carries it or each plant case would red on a missing launch agent instead of its plant.
   ".opencode/agents/grugops-orchestrator.md",
+  // (Plan 47-19, GAP-47-16-AG) guard_host_spawn also reads the committed Antigravity launch agent and FAILS CLOSED
+  // when it is absent, so every mirror carries it for the same reason.
+  ".agents/agents/grugops-orchestrator.md",
 ];
 
 const tmpDirs: string[] = [];
@@ -15854,6 +15857,8 @@ describe("guard_host_spawn (47-10)", () => {
   const spawnSection = (o: string): string => guardSection(o, "guard_host_spawn").join("\n");
   const LAUNCH_REL = HOST_TOOLS.find((h) => h.id === "opencode")!.launchAgent!;
   const LAUNCH_PASS = "PASS  host spawn: the OpenCode launch agent";
+  const AG_LAUNCH_REL = HOST_TOOLS.find((h) => h.id === "antigravity")!.launchAgent!;
+  const AG_LAUNCH_PASS = "PASS  host spawn: the Antigravity launch agent";
   const ROLE_PASS = "PASS  host spawn: no committed host role sub-agent file grants its host's spawn path";
   const CODEX_LIMIT = "Codex agent files have no tool or spawn field, so the Codex no-spawn rule is prose only (D-23)";
   const DENY_ALL = ["  - action: subagent", '    resource: "*"', "    effect: deny", ""].join("\n");
@@ -15881,6 +15886,8 @@ describe("guard_host_spawn (47-10)", () => {
     const n = listAgentAdapterNames(ROOT).length - 1;
     expect(n).toBe(26);
     expect(section).toContain(`${LAUNCH_PASS} ${LAUNCH_REL} denies the \`subagent\` action on every agent, then allows it on \`grugops-*\` only`);
+    // Plan 47-19 (GAP-47-16-AG): the PASS line names the Antigravity launch agent's spawn tool.
+    expect(section).toContain(`${AG_LAUNCH_PASS} ${AG_LAUNCH_REL} lists \`invoke_subagent\` in its \`tools\` and sets \`subagent: false\``);
     expect(section).toContain(`${ROLE_PASS}; role file(s) per host: codex ${n}, antigravity ${n}, opencode ${n}, copilot ${n}, pi ${n}.`);
     expect(section).toContain(CODEX_LIMIT);
     expect(section).not.toContain("FAIL");
@@ -15924,6 +15931,65 @@ describe("guard_host_spawn (47-10)", () => {
     const r = runIn(m);
     expect(r.status).not.toBe(0);
     expect(spawnSection(out(r))).toContain(`FAIL  host spawn: the OpenCode launch agent ${LAUNCH_REL} does not exist`);
+  });
+
+  // ── Plan 47-19 (GAP-47-16-AG): the Antigravity launch agent lists its spawn tool ──────────────────────────────────
+  //
+  // The 2026-12-03 Antigravity run failed because the launch agent had no `tools` key and the session got no spawn
+  // tool. The guard holds the list: it must name every HOST_SPAWN_TOOLS.antigravity tool, and the file must keep
+  // `subagent: false` (D-21).
+
+  /** Rewrite the mirrored Antigravity launch agent, asserting the rewrite applied. */
+  function rewriteAgLaunch(m: string, edit: (text: string) => string): void {
+    const p = join(m, AG_LAUNCH_REL);
+    const before = readFileSync(p, "utf8");
+    const after = edit(before);
+    if (after === before) throw new Error("PREMISE: the Antigravity launch agent rewrite matched nothing");
+    writeFileSync(p, after, "utf8");
+  }
+
+  it("PREMISE: the committed Antigravity launch agent lists invoke_subagent and sets subagent: false", () => {
+    const text = readFileSync(join(ROOT, AG_LAUNCH_REL), "utf8");
+    expect(text).toMatch(/^tools: \[.*\binvoke_subagent\b.*\]$/m);
+    expect(text).toMatch(/^subagent: false$/m);
+  });
+
+  it("RED: the Antigravity launch agent with no tools key fails, naming the file", () => {
+    const m = mirror();
+    rewriteAgLaunch(m, (t) => t.replace(/^tools: .*\n/m, ""));
+    const r = runIn(m);
+    expect(r.status, out(r)).not.toBe(0);
+    const section = spawnSection(out(r));
+    expect(section).toContain(`FAIL  host spawn: the Antigravity launch agent ${AG_LAUNCH_REL}: it has no \`tools\` key`);
+    expect(section).not.toContain(AG_LAUNCH_PASS);
+  });
+
+  it("RED: the Antigravity launch agent's tools list without invoke_subagent fails, naming the file and the tool", () => {
+    const m = mirror();
+    rewriteAgLaunch(m, (t) => t.replace(", invoke_subagent]", "]"));
+    const r = runIn(m);
+    expect(r.status, out(r)).not.toBe(0);
+    const section = spawnSection(out(r));
+    expect(section).toContain(`FAIL  host spawn: the Antigravity launch agent ${AG_LAUNCH_REL}: its \`tools\` list lacks \`invoke_subagent\``);
+    expect(section).not.toContain(AG_LAUNCH_PASS);
+  });
+
+  it("RED: the Antigravity launch agent setting subagent: true fails, naming the file", () => {
+    const m = mirror();
+    rewriteAgLaunch(m, (t) => t.replace("subagent: false", "subagent: true"));
+    const r = runIn(m);
+    expect(r.status, out(r)).not.toBe(0);
+    const section = spawnSection(out(r));
+    expect(section).toContain(`FAIL  host spawn: the Antigravity launch agent ${AG_LAUNCH_REL}: it sets \`subagent: true\``);
+    expect(section).not.toContain(AG_LAUNCH_PASS);
+  });
+
+  it("RED: the Antigravity launch agent deleted fails closed, naming the file", () => {
+    const m = mirror();
+    rmSync(join(m, AG_LAUNCH_REL));
+    const r = runIn(m);
+    expect(r.status, out(r)).not.toBe(0);
+    expect(spawnSection(out(r))).toContain(`FAIL  host spawn: the Antigravity launch agent ${AG_LAUNCH_REL} does not exist`);
   });
 
   // ── Task 2: each host's spawn spelling on a planted grugops role file ────────────────────────────────────────────
