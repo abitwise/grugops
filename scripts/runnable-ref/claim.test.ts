@@ -1423,24 +1423,26 @@ describe("lens thread completion (47-04)", () => {
     expect(existsSync(join(root, QUEUE_DONE_REL, "t-1.md"))).toBe(true);
   }
 
-  const noLensThread = (at: string): string => `not-done t-1: no lens thread for this task in c-1/threads since ${at}`;
+  /** The lens `not-done` line (47-21, IN-03): the full threads path, then the reason in brackets. */
+  const noLensThread = (reason: string): string =>
+    `not-done t-1: no lens thread completes it in ${CONTEXT_REL}/c-1/threads (${reason})`;
   const noSealedNote = (at: string): string => `not-done t-1: no sealed note in ${CONTEXT_REL}/c-1/ since ${at}`;
 
   it("a lens task with no thread exits 1 with the no lens thread line and moves nothing", () => {
-    const { root, at } = lensClaimed("grugops-consultant-risk");
-    expectNotDone(root, noLensThread(at));
+    const { root } = lensClaimed("grugops-consultant-risk");
+    expectNotDone(root, noLensThread("no thread for lens risk"));
   });
 
   it("a lens task does not complete on a sealed note alone (D-16)", () => {
-    const { root, at } = lensClaimed("grugops-consultant-risk");
+    const { root } = lensClaimed("grugops-consultant-risk");
     sealed(root);
-    expectNotDone(root, noLensThread(at));
+    expectNotDone(root, noLensThread("no thread for lens risk"));
   });
 
   it("a thread whose task: names another task does not complete it", () => {
-    const { root, at } = lensClaimed("grugops-consultant-risk");
+    const { root } = lensClaimed("grugops-consultant-risk");
     thread(root, "risk", "t-9");
-    expectNotDone(root, noLensThread(at));
+    expectNotDone(root, noLensThread("consultant-risk.md names task t-9"));
   });
 
   it("a thread for this task written before the claim's at counts, since a lens writes its file once (47-21, CR-01)", () => {
@@ -1450,21 +1452,32 @@ describe("lens thread completion (47-04)", () => {
   });
 
   it("the customer thread does not complete a task the risk lens adapter claimed", () => {
-    const { root, at } = lensClaimed("grugops-consultant-risk");
+    const { root } = lensClaimed("grugops-consultant-risk");
     thread(root, "customer", "t-1");
-    expectNotDone(root, noLensThread(at));
+    expectNotDone(root, noLensThread("no thread for lens risk, only for lens customer"));
   });
 
   it("a thread whose file name disagrees with its lens line does not count", () => {
     const { root, at } = lensClaimed("grugops-consultant-risk");
     plantThread(root, "consultant-risk.md", `task: t-1\nlens: finance\nat: ${shifted(at, 1000)}\n\nx\n`);
-    expectNotDone(root, noLensThread(at));
+    expectNotDone(root, noLensThread("consultant-risk.md carries lens finance, which its file name does not name"));
+  });
+
+  it("a thread file that does not parse is named in the not-done line with its parse reason", () => {
+    const { root } = lensClaimed("grugops-consultant-risk");
+    plantThread(root, "consultant-risk.md", "not a thread\n");
+    expectNotDone(
+      root,
+      noLensThread(
+        "consultant-risk.md cannot be read as a lens thread: the thread has fewer lines than its three headers and a body",
+      ),
+    );
   });
 
   it("the dynamic lens adapter completes on any lens-named thread carrying its task id", () => {
-    const { root, at } = lensClaimed("grugops-consultant-dynamic");
+    const { root } = lensClaimed("grugops-consultant-dynamic");
     thread(root, "console-cert-reviewer", "t-9");
-    expectNotDone(root, noLensThread(at));
+    expectNotDone(root, noLensThread("no thread names task t-1"));
     rmSync(join(root, CONTEXT_REL, "c-1", "threads"), { recursive: true });
     thread(root, "console-cert-reviewer", "t-1");
     expectDone(root);

@@ -1307,13 +1307,69 @@ describe("thread verb (47-04)", () => {
     expect(readFileSync(file).equals(first)).toBe(true);
   });
 
-  it("a file there that does not parse is refused as an unreadable thread, and left alone", () => {
+  // ── a thread file that cannot be read (47-21, GAP-47-15-R09): one plain sentence, the path and the reason ──
+  const FINANCE = ["--lens", "finance", "--task", "t-1", "--body", "the finance answer"];
+  const FINANCE_REL = `${CONTEXT_REL}/c-1/threads/consultant-finance.md`;
+  /** The one line a thread file that cannot be read gives, exit 1. */
+  const cannotBeRead = (reason: string): string =>
+    `refused c-1: lens finance has a thread file that cannot be read: ${FINANCE_REL} ${reason}\n`;
+  /** `thread` for finance must exit 1 with `line`, writing nothing. */
+  function expectCannotBeRead(root: string, reason: string): void {
+    const r = expectNothingWritten(root, () => note(root, "thread", "c-1", ...FINANCE));
+    expect(r.stderr, described(r)).toBe("");
+    expect(r.stdout, described(r)).toBe(cannotBeRead(reason));
+    expect(r.status, described(r)).toBe(1);
+  }
+
+  it("a file there that does not parse has a thread file that cannot be read, and is left alone", () => {
     const root = repo();
     mkdirSync(threadsDir(root, "c-1"), { recursive: true });
-    writeFileSync(join(threadsDir(root, "c-1"), "consultant-risk.md"), "not a thread\n");
-    expectNothingWritten(root, () =>
-      expectRefused(note(root, "thread", "c-1", ...RISK), "c-1", "lens risk already has a thread for an unreadable thread"),
+    writeFileSync(join(threadsDir(root, "c-1"), "consultant-finance.md"), "not a thread\n");
+    expectCannotBeRead(
+      root,
+      "is not in the lens thread format (the thread has fewer lines than its three headers and a body)",
     );
+  });
+
+  it("a symbolic link there has a thread file that cannot be read, and nothing is written through it", () => {
+    const root = repo();
+    mkdirSync(threadsDir(root, "c-1"), { recursive: true });
+    const outside = mkTmp("grugops-note-thread-file-outside-");
+    const skipped = stageSymlinkOrSkip(
+      outside,
+      join(threadsDir(root, "c-1"), "consultant-finance.md"),
+      "symlink leaving the repository root",
+      `scripts/runnable-ref/note.test.ts: ${FINANCE_REL} (plan 47-21)`,
+    );
+    if (skipped !== null) {
+      console.warn(skipLine(skipped, "the link cases at the path to threads/ above (the same owner)"));
+      return;
+    }
+    expectCannotBeRead(root, "is a symbolic link");
+    expect(readdirSync(outside)).toEqual([]);
+  });
+
+  it("a directory there has a thread file that cannot be read", () => {
+    const root = repo();
+    mkdirSync(join(threadsDir(root, "c-1"), "consultant-finance.md"), { recursive: true });
+    expectCannotBeRead(root, "is not a regular file");
+  });
+
+  it("a file there above the note ceiling has a thread file that cannot be read", () => {
+    const root = repo();
+    mkdirSync(threadsDir(root, "c-1"), { recursive: true });
+    writeFileSync(join(threadsDir(root, "c-1"), "consultant-finance.md"), Buffer.alloc(CEILING_BYTES + 1, 0x61));
+    expectCannotBeRead(root, `is larger than ${CEILING_BYTES} bytes`);
+  });
+
+  it("a thread there whose lens line names another lens has a thread file that cannot be read", () => {
+    const root = repo();
+    mkdirSync(threadsDir(root, "c-1"), { recursive: true });
+    writeFileSync(
+      join(threadsDir(root, "c-1"), "consultant-finance.md"),
+      "task: t-1\nlens: risk\nat: 2026-12-05T10:00:00.000Z\n\nx\n",
+    );
+    expectCannotBeRead(root, "carries lens risk, which its file name does not name");
   });
 
   it("parallel lenses write distinct files in one folder (CON-06)", () => {
