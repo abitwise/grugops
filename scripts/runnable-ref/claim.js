@@ -43,7 +43,10 @@
 // thread in .grugops/context/<folder>/threads/ (written by `note.js thread`) whose `task:` is this task, in the file of
 // the lens it carries; a fixed lens needs its own lens's file. The thread's `at:` is not compared with the claim's
 // (47-21, CR-01): `note.js thread` writes each lens file once, so after a stale sweep and a new claim the lens could
-// write no newer thread, and the task could never finish. A sealed note does not complete such a task,
+// write no newer thread, and the task could never finish. Otherwise the line reads `not-done TASK: no lens thread
+// completes it in .grugops/context/<folder>/threads (REASON)`, with the embedded lensThreadRefusal's reason: a thread
+// for another task, an unreadable thread, a thread for another lens, or none (47-21, IN-03). A sealed note does not
+// complete such a task,
 // because a lens answer never enters the shared context. Only `claim.js claim --by` writes the `agent` line, and every
 // other agent, the base `grugops-consultant` adapter included, keeps the sealed-note check. No flag and no environment
 // variable chooses between the two rules or skips either.
@@ -1447,8 +1450,11 @@ function runDone(task) {
         if (slot !== null) {
             // 47 D-28: a lens adapter's task completes on its lens thread, and on nothing else (D-16).
             const threads = lensThreads(ref.folder);
-            if (lensThreadRefusal({ task, slot, threads }) !== null) {
-                const line = `not-done ${task}: no lens thread for this task in ${ref.folder}/${CONTEXT_THREADS_SUBDIR} since ${record.at}`;
+            const refusal = lensThreadRefusal({ task, slot, threads });
+            if (refusal !== null) {
+                // 47-21, IN-03: the full threads path, and the reason no thread completes the task.
+                const threadsRel = `${CONTEXT_REL}/${ref.folder}/${CONTEXT_THREADS_SUBDIR}`;
+                const line = `not-done ${task}: no lens thread completes it in ${threadsRel} (${refusal})`;
                 process.stdout.write(`${printable(line)}\n`);
                 process.exitCode = 1;
                 return;

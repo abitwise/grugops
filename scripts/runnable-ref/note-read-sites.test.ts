@@ -98,8 +98,11 @@ type AnyMode = Mode | ProofMode | ControlMode;
  * 2026-12-03, plan 47-04 (CON-06, D-28): 20. The `thread` verb's exclusive create of the lens thread is an openSync
  * in runThread, the one new site; its other reads are new calling pairs of the shared readers (rootChainPresence and
  * readRegularFileOrNull), reached in the two thread modes.
+ * 2026-12-05, plan 47-21 (GAP-47-15-R09): 21. existingThreadTask lstats the existing thread file before it asks the
+ * root-chain owner, so a link there is named as a symbolic link and never opened. That lstatSync is the one new site,
+ * reached in the thread-exists mode; a fault there gives the `cannot be read` refusal and never `threaded`.
  */
-const NOTE_READ_SITES = 20;
+const NOTE_READ_SITES = 21;
 
 const NOTE_ID_ONLY_BY_THE_CLOCK =
   "The id carries the time of the run and no flag sets it, so no fixture can plant a note at the destination.";

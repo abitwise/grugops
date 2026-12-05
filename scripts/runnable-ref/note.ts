@@ -38,9 +38,12 @@
 //   exit 0 → the thread was written: stdout holds one line, `threaded FOLDER LENS`. Or this lens's thread for this task
 //            was already there (47-21, CR-01): stdout holds `kept FOLDER LENS: a thread for task TASK is already there
 //            and was not replaced; claim.js done accepts it`, and nothing was written.
-//   exit 1 → an outcome to act on: stdout holds one line, `refused FOLDER: lens LENS already has a thread for task TASK`
-//            (or `for an unreadable thread` when the file there does not parse), and nothing was written. A lens answers
-//            once per folder; a re-queued lens task whose lens already answered another task reads that task's name here.
+//   exit 1 → an outcome to act on: stdout holds one line, `refused FOLDER: lens LENS already has a thread for task TASK`,
+//            or, when the file there is not this lens's thread (47-21, GAP-47-15-R09), `refused FOLDER: lens LENS has a
+//            thread file that cannot be read: PATH WHY`, where WHY is a symbolic link, not a regular file, could not be
+//            read, larger than the note ceiling, not in the lens thread format, or another lens on its lens line. Nothing
+//            was written. A lens answers once per folder; a re-queued lens task whose lens already answered another task
+//            reads that task's name here.
 //   exit 2 → could not run: a bad argument, a folder outside the allowlist, a `--lens` that is not a lens name, a `--task`
 //            outside the task-name allowlist, a body that is empty or cannot be read, a thread above the note ceiling, a
 //            root with no .grugops directory, a symbolic link or a non-directory on the way to threads/. Exit 2 prints
@@ -3153,19 +3156,49 @@ function ensureThreadDirs(root: string, threadsRel: string): void {
   }
 }
 
-/** The task and lens an existing thread at `fileRel` names, or null when it cannot be read as a lens thread. */
-function existingThreadTask(root: string, fileRel: string): { task: string; lens: string } | null {
+/** What `thread` found at an existing lens thread path: the thread, or why the file cannot be read as one. */
+type ExistingThread =
+  | { readonly kind: "thread"; readonly task: string; readonly lens: string }
+  | { readonly kind: "unreadable"; readonly reason: string };
+
+/**
+ * The task and lens an existing thread at `fileRel` names, or the reason it cannot be read as a lens thread (47-21,
+ * GAP-47-15-R09): a symbolic link, not a regular file, could not be read (with the error code), larger than the note
+ * ceiling, or not in the lens thread format. A link is judged by lstat first and is never opened.
+ */
+function existingThreadTask(root: string, fileRel: string): ExistingThread {
+  const unreadable = (reason: string): ExistingThread => ({ kind: "unreadable", reason });
+  const filePath = nodePath.join(root, fileRel);
+  let leaf: ReturnType<typeof nodeFs.lstatSync>;
+  try {
+    leaf = nodeFs.lstatSync(filePath);
+  } catch (e) {
+    return unreadable(`could not be read (${codeOf(e)})`);
+  }
+  if (leaf.isSymbolicLink()) return unreadable("is a symbolic link");
+  if (!leaf.isFile()) return unreadable("is not a regular file");
   const presence = rootChainPresence(root, fileRel, "entry");
-  if (presence.kind !== "present" || presence.entry.isSymbolicLink() || !presence.entry.isFile()) return null;
+  if (presence.kind === "outside") return unreadable("resolves outside the repository root");
+  if (presence.kind === "absent") return unreadable("vanished after it was seen");
+  if (presence.kind === "unreadable") return unreadable(`could not be read (${presence.code})`);
+  if (presence.kind === "link") return unreadable("is a symbolic link");
+  if (presence.entry.isSymbolicLink()) return unreadable("is a symbolic link");
+  if (!presence.entry.isFile()) return unreadable("is not a regular file");
   let text: string | null;
   try {
-    text = readRegularFileOrNull(nodePath.join(root, fileRel), NOTE_FILE_MAX_BYTES, fileRel);
-  } catch {
-    return null;
+    text = readRegularFileOrNull(filePath, NOTE_FILE_MAX_BYTES, fileRel);
+  } catch (e) {
+    if (e instanceof ReadPositionRefusal && e.condition === "above-ceiling") {
+      return unreadable(`is larger than ${NOTE_FILE_MAX_BYTES} bytes`);
+    }
+    if (e instanceof ReadPositionRefusal && e.condition === "not-a-regular-file") return unreadable("is not a regular file");
+    const code = /\(([A-Z][A-Z0-9]*)\)/.exec((e as Error).message)?.[1] ?? codeOf(e);
+    return unreadable(`could not be read (${code})`);
   }
-  if (text === null) return null;
+  if (text === null) return unreadable("vanished after it was seen");
   const parsed = parseLensThread(text);
-  return parsed.kind === "ok" ? { task: parsed.task, lens: parsed.lens } : null;
+  if (parsed.kind !== "ok") return unreadable(`is not in the lens thread format (${parsed.reason})`);
+  return { kind: "thread", task: parsed.task, lens: parsed.lens };
 }
 
 /**
@@ -3213,15 +3246,23 @@ function runThread(folder: string): void {
   } catch (e) {
     if (codeOf(e) !== "EEXIST") couldNotRun(`${fileRel} could not be created (${codeOf(e)}).`);
     const existing = existingThreadTask(root, fileRel);
-    if (existing !== null && existing.task === task && existing.lens === lens) {
+    if (existing.kind === "unreadable" || existing.lens !== lens) {
+      // 47-21, GAP-47-15-R09: one plain sentence that names the file and why it is not this lens's thread.
+      const reason =
+        existing.kind === "unreadable" ? existing.reason : `carries lens ${existing.lens}, which its file name does not name`;
+      const why = `lens ${lens} has a thread file that cannot be read: ${fileRel} ${reason}`;
+      process.stdout.write(`refused ${printable(folder)}: ${printable(why)}\n`);
+      process.exitCode = 1;
+      return;
+    }
+    if (existing.task === task) {
       // 47-21, CR-01: this lens already answered this task. A re-claim after a stale sweep calls `thread` again, and
       // the one answer stands: nothing is written, and claim.js done accepts that thread.
       const kept = `a thread for task ${task} is already there and was not replaced; claim.js done accepts it`;
       process.stdout.write(`kept ${printable(folder)} ${printable(lens)}: ${printable(kept)}\n`);
       return;
     }
-    const which = existing === null ? "an unreadable thread" : `task ${existing.task}`;
-    process.stdout.write(`refused ${printable(folder)}: ${printable(`lens ${lens} already has a thread for ${which}`)}\n`);
+    process.stdout.write(`refused ${printable(folder)}: ${printable(`lens ${lens} already has a thread for task ${existing.task}`)}\n`);
     process.exitCode = 1;
     return;
   }
