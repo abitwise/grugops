@@ -139,6 +139,7 @@ All three rulings are Olger's, as listed in key-decisions. The agent decided non
 - **Issue:** The plan's resume signals ask for a reply that ends with the typed name, and its prohibition says never to write a ruling from a reply without one. Reply 1 has the name inside it, after item 2, not at its end. Reply 2 ("2. remove") has no name.
 - **What was done:** The orchestrator passed on the human's answers and told this executor to record them with honest provenance. Each flag line quotes the reply and says where the name was typed. For flag 1 the removal rests on Olger's own shell action and on this executor's read-only read of the settings file, not on a typed name. No acceptance was written, so the acceptance-row rule ("every acceptance row names the human from a reply that ends with that human's typed name") is not engaged.
 - **For the verifier:** judge whether this provenance meets the plan's rule. If it does not, the remedy is a reply from Olger that ends with his typed name, not an edit by an agent.
+- **Resolved 2026-12-05:** Olger replied, verbatim, "confirm 47-22 rulings — Olger", a reply that ends with his typed name. That line is now appended to all three flag lines in 47-SECURITY.md, so the typed-name rule is met.
 
 **2. Orchestrator note corrected: the `@tintinweb` folder still exists, empty.**
 - **Found during:** Task 2
