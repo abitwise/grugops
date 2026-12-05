@@ -5,16 +5,16 @@ milestone_name: Upstream design, consultation and one-command install
 current_phase: 47
 current_phase_name: Universal consultant
 status: executing
-stopped_at: Completed 47-18-PLAN.md
-last_updated: "2026-12-05T19:21:31.223Z"
-last_activity: 2026-12-03
+stopped_at: Completed 47-19-PLAN.md
+last_updated: "2026-12-05T20:55:25.450Z"
+last_activity: 2026-12-05
 last_activity_desc: Phase 47 execution started
-state_head: 593262e972764c9662bfbaf43a9a895aab1610b7
+state_head: 170a1e5aab00b7ea2282a4f841252fc870077826
 progress:
   total_phases: 6
   completed_phases: 3
   total_plans: 85
-  completed_plans: 74
+  completed_plans: 75
   percent: 50
 ---
 
@@ -29,10 +29,10 @@ See: .planning/PROJECT.md (updated 2026-12-02 after Phase 46)
 
 ## Current Position
 
-Phase: 47 (Universal consultant) — READY TO EXECUTE
-Plan: 18 of 18
+Phase: 47 (Universal consultant) — EXECUTING
+Plan: 20 of 29
 Status: Ready to execute
-Last activity: 2026-12-03 — Phase 47 execution started
+Last activity: 2026-12-05 — Phase 47 execution started
 
 ## Gap-closure round 7 — PLANNED 2026-08-06, ready to execute
 
@@ -979,6 +979,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 47 P16 | 78 min | 3 tasks | 1 files |
 | Phase 47 P17 | 5 min | 3 tasks | 1 files |
 | Phase 47 P18 | 52 min | 3 tasks | 12 files |
+| Phase 47 P19 | 50 min | 3 tasks | 11 files |
 
 ## Accumulated Context
 
@@ -2779,6 +2780,8 @@ Recent decisions affecting current work:
 - [Phase 47]: Pi live run (Olger, 2026-12-03, confirmed "confirm, Olger"): passed on Pi 1.8.0 with pi-subagents 0.90.0; skill-file observation not reported
 - [Phase 47]: 47-18: sub-agent live runs are a registry fact (install/host-tools.ts subagents.verifiedLive, rendered by subagentLiveNote as "verified live on <date> on <host> <version>"); host-entry-docs LIVE-4 binds every such doc phrase; Antigravity CLI stays UNKNOWN - verify with its failed run stated
 - [Phase 47]: 47-18 for the verifier: the OpenCode and Pi live runs left no .grugops/queue (Workflow 17 enqueue and claim skipped); results stand, the docs claim only spawn and note
+- [Phase 47]: 47-19: Antigravity launch agent tools are exactly [read_file, edit_file, write_file, run_command, invoke_subagent] from antigravity.google/docs/subagents (2026-12-05); send_message left out pending the 47-25 rerun
+- [Phase 47]: 47-19: any * tools token is a host-spawn finding on copilot, antigravity and pi; a Pi role file with no tools key is a finding (WR-01)
 
 ### Pending Todos
 
@@ -3192,8 +3195,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-03T22:30:28.675Z
-Stopped at: Completed 47-18-PLAN.md
+Last session: 2026-12-05T20:55:24.557Z
+Stopped at: Completed 47-19-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
