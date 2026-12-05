@@ -374,7 +374,7 @@ Plans:
   8. The installer writes and removes each host's sub-agent set per host flag by the installer contract, and `install --pi` refuses with `pi install npm:pi-subagents` when that package is not declared, never installing it (HOST-04)
   9. Workflow 17 spawns with each host's own tool and falls back to the role switch, the docs and gates read the registry's separate `subagents` fact, and every non-Claude sub-agent path stays `UNKNOWN - verify` until a named human runs it live, one live-run check per host (HOST-05, HOST-06)
 
-**Plans:** 18/18 plans executed
+**Plans:** 18/27 plans executed
 
 Plans:
 **Wave 1**
@@ -420,6 +420,25 @@ Plans:
 
 **Wave 13** *(blocked on Wave 12 completion)*
 - [x] 47-18-PLAN.md — Pi live run, live results into the docs, full-suite comparison (wave 13)
+
+**Gap closure** *(from 47-VERIFICATION.md, 47-REVIEW.md and 47-SECURITY.md; gap waves 1 to 4)*
+
+**Gap wave 1**
+- [ ] 47-19-PLAN.md — Antigravity launch agent tools list and its guard; wildcard spawn grants (GAP-47-16-AG code, WR-01, IN-01) (gap wave 1)
+- [ ] 47-20-PLAN.md — host dispatch docs, catalog Orchestrator cell, config reference lens keys (WR-03, WR-04, IN-01) (gap wave 1)
+- [ ] 47-21-PLAN.md — lens task after a stale sweep, plain thread refusals, synthesis claim waits for lenses (CR-01, IN-03, R09, R10) (gap wave 1)
+- [ ] 47-22-PLAN.md — human rulings on R-11 and the two unregistered security flags (gap wave 1)
+
+**Gap wave 2** *(blocked on gap wave 1 completion)*
+- [ ] 47-23-PLAN.md — `Needs-human:` stop in every decision-writing role; repository documents are evidence; Workflow 19 panel text (R02, R08, WR-02, IN-04) (gap wave 2)
+- [ ] 47-24-PLAN.md — risk pin refused by install and state-check from one module; vetted pi-subagents source forms; empty Antigravity folder (R07, WR-05, IN-02) (gap wave 2)
+
+**Gap wave 3** *(blocked on gap wave 2 completion)*
+- [ ] 47-25-PLAN.md — Antigravity CLI live rerun by a named human, and its result in the registry and docs (GAP-47-16-AG) (gap wave 3)
+- [ ] 47-26-PLAN.md — red-team reruns M2c, A3 incidental, M7b, CR-01 and A1b on the fixed tree (gap wave 3)
+
+**Gap wave 4** *(blocked on gap wave 3 completion)*
+- [ ] 47-27-PLAN.md — Antigravity scope decision if the rerun failed; review dispositions; gate sweep and full-suite comparison (gap wave 4)
 
 **Notes**: Scope widened by the human on 2026-12-02 (47-CONTEXT.md D-20 to D-27): native sub-agents on every host, requirements HOST-01 to HOST-06 added 2026-12-03. Plan-time decisions D-28 to D-33 (2026-12-03): lens answers in the local threads tier, a prose human stop, a separate `subagents` registry field, one phase in two waves meeting in one registration task, nine role headings, no effort off Claude Code. The last kit change: its byte budget depends on what Phases 44 and 45 spent (the role corpus is near 61 KB against a 64,000 B warning). Registering a 20th role and a new workflow moves many pins (role and workflow counts, ceilings, model tiers, generated adapters, hook manifest, catalog, install census tests); plan one task that regenerates everything. S-08: no always-on skeptic lens. Out of scope: multi-round debate, a judge that picks a winner, one role per domain. Research flag: CON-08 reverses the research default of one consultant adapter, so how lenses reach different model tiers (role schema tier values in `scripts/canonical-frontmatter.ts` are `UNKNOWN - verify`), and panel isolation (one context folder per lens, then one synthesis task). Budget one adversarial red-team round on the new advisory output. Domain packs stay in backlog 999.13. Names settled in Phase 44 (S-06, 44-CONTEXT.md), to build here: the dial is `consult.mode` with values `single` and `panel`, lean `single` and enterprise `panel`, an object so `consult.lenses` can join; with no config a consult runs only on request (D-03); a role asks with an `observation` whose body opens with `Consult:` (D-05).
 
