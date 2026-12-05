@@ -1331,8 +1331,11 @@ describe("generate-catalog.js — the full role pages (plan 43-14, D-14)", () =>
   // main session where the host has none.
   const launchFileText = (h: (typeof HOST_TOOLS)[number]): string =>
     ` Launch file: ${h.launchAgent === null ? "none; the main session is the Orchestrator." : `\`${h.launchAgent}\`.`}`;
-  // The launch role's own row on a non-spawn host (plan 43.1-03, F-12): the session itself is the Orchestrator there.
-  const LAUNCH_ROLE_CELL = "The session itself acts as the Orchestrator; no per-role adapter.";
+  // The launch role's own row on a non-Claude host (plan 43.1-03, F-12): the session itself is the Orchestrator there.
+  // Plan 47-20 (deferred from 47-18, D-24): it spawns role agents from the generated role set, and the role
+  // switch is the fallback where sub-agents are off; "no per-role adapter" stopped being true in plan 47-08.
+  const LAUNCH_ROLE_CELL =
+    "The session itself acts as the Orchestrator and spawns role agents from the generated role set; roles load one at a time only where sub-agents are off.";
   // The derived Workflows cell of a role no workflow names (plan 43.1-03, D-05): derived, not unknown.
   const NO_WORKFLOW_CELL = "none — no workflow's `## Agents involved` names this role";
   const ROLE_FILES: readonly string[] = listRoles(ROOT);
