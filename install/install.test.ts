@@ -130,7 +130,7 @@ import {
 // print ten thousand verification lines to prove one threshold. The cycle-REPORT case still runs
 // the compiled installer end to end, because what it pins is the reporting channel and the banner.
 // Sized FROM the constant, never from a restated number. Drives the COMMITTED .js — the repo idiom.
-import { srcNestedAdapterFiles, MAX_WALK_ENTRIES, SOURCE_MARKERS, SHIPPED_DOCS_ROOTS, hasSourceMarkers } from "./kit-source.js";
+import { srcNestedAdapterFiles, srcHostSubagentFiles, MAX_WALK_ENTRIES, SOURCE_MARKERS, SHIPPED_DOCS_ROOTS, hasSourceMarkers } from "./kit-source.js";
 
 // THE ONE PLATFORM-SHAPE SKIP FORMAT (plan 33-05, D-16), imported in the test only, under the same
 // exception as the two imports above: install.ts keeps importing nothing from scripts/. The skip helpers
@@ -12975,4 +12975,118 @@ describe("install.js — an adapter this kit version no longer ships (plan 39-10
     expect(findingLines(doc.stdout).length, doc.stdout).toBe(1);
     expect(noteLines(doc.stdout), doc.stdout).toEqual([]);
   }, 300_000);
+});
+
+// ── The vetted pi-subagents package in each documented source form (plan 47-28, WR-05) ─────────────────────────────
+// Pi package sources (https://docs.pi.dev/latest/packages, retrieved 2026-12-05): npm with an optional version, `git:`
+// with an optional ref, an https URL treated as a git source, and a local path. install counts the one package the human
+// checked (47-16-LIVE-RUNS.md, "pi-subagents legitimacy"): the unscoped npm name and the github.com/nicobailon
+// repository in its git and https forms. Every case runs with its own scratch HOME, opts out of the harness's seeded Pi
+// agent directory and deletes PI_CODING_AGENT_DIR, so no case reads the developer's real ~/.pi.
+describe("pi-subagents source forms (47-28)", () => {
+  const PI_REMEDY = "pi install npm:pi-subagents";
+  const piFlag = (): string => agentFlag(HOST_TOOLS.find((h) => h.id === "pi")!);
+  /** A target, a kit home and a scratch HOME whose `.pi/agent/settings.json` declares `packages: [entry]`. */
+  const piRow = (entry: string): { target: string; kitHome: string; home: string } => {
+    const home = mkTmp();
+    mkdirSync(join(home, ".pi", "agent"), { recursive: true });
+    writeFileSync(join(home, ".pi", "agent", "settings.json"), `{"packages":[${entry}]}\n`);
+    return { target: mkTmp(), kitHome: join(mkTmp(), "kit"), home };
+  };
+  /** Every file of Pi's committed role set is in `target`. */
+  const expectPiSetWritten = (target: string): void => {
+    const set = srcHostSubagentFiles(REPO_ROOT, "pi");
+    expect(set !== null && set.length > 0, "premise: the kit source carries a Pi role set").toBe(true);
+    for (const rel of set!) expect(existsSync(join(target, ...rel.split("/"))), `${rel} was not written`).toBe(true);
+  };
+  const runNamedPi = (row: { target: string; kitHome: string; home: string }): ReturnType<typeof spawnBin> =>
+    spawnBin(INSTALL_JS, ["--yes", piFlag()], row.target, row.kitHome, {
+      home: row.home,
+      piSubagents: false,
+      env: { PI_CODING_AGENT_DIR: undefined },
+    });
+
+  it("git:github.com/nicobailon/pi-subagents declares the vetted package, so --pi writes Pi's role set", () => {
+    const row = piRow('"git:github.com/nicobailon/pi-subagents"');
+    const r = runNamedPi(row);
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    expect(r.stdout + r.stderr).not.toContain(PI_REMEDY);
+    expectPiSetWritten(row.target);
+  }, 240_000);
+
+  // Each vetted source form, as a string entry and as an object `source`.
+  const VETTED = [
+    "npm:pi-subagents",
+    "npm:pi-subagents@0.90.0",
+    "git:github.com/nicobailon/pi-subagents",
+    "git:github.com/nicobailon/pi-subagents@v0.90.0",
+    "https://github.com/nicobailon/pi-subagents",
+  ];
+  for (const source of VETTED) {
+    for (const [form, entry] of [
+      ["string", JSON.stringify(source)],
+      ["object", JSON.stringify({ source })],
+    ] as const) {
+      it(`${source} as a ${form} entry declares the vetted package: --pi exits 0 and writes Pi's role set`, () => {
+        const row = piRow(entry);
+        const r = runNamedPi(row);
+        expect(r.status, r.stdout + r.stderr).toBe(0);
+        expect(r.stdout + r.stderr).not.toContain(PI_REMEDY);
+        expect(r.stdout + r.stderr).not.toContain("another source");
+        expectPiSetWritten(row.target);
+      }, 240_000);
+    }
+  }
+
+  /** The named-Pi refusal: exit 1, the remedy on its own line, nothing in the target, no entry text printed. */
+  const expectRefusedNamed = (r: ReturnType<typeof spawnBin>, row: { target: string; home: string }, before: string): void => {
+    expect(r.status, r.stdout + r.stderr).toBe(1);
+    const out = r.stdout + r.stderr;
+    expect(out.split("\n").map((l) => l.trim()), out).toContain(PI_REMEDY);
+    expect(snapshot(row.target), "the refused run changed the target").toBe(before);
+  };
+  /** The line that names the file holding a pi-subagents package from another source. */
+  const otherSourceLine = (out: string, home: string): string | undefined =>
+    out
+      .split("\n")
+      .find((l) => l.includes("names a pi-subagents package from another source") && namesPath(l, join(home, ".pi", "agent", "settings.json")));
+
+  // Sources that end in pi-subagents but are not the checked package: a scoped fork, a local path, another repository.
+  for (const source of ["npm:@tintinweb/pi-subagents", "./pi-subagents", "git:github.com/someone/pi-subagents"]) {
+    it(`${source} is a pi-subagents package from another source: --pi refuses with exit 1, names the file and prints no entry`, () => {
+      const row = piRow(JSON.stringify(source));
+      const before = snapshot(row.target);
+      const r = runNamedPi(row);
+      expectRefusedNamed(r, row, before);
+      const out = r.stdout + r.stderr;
+      expect(otherSourceLine(out, row.home), out).toBeDefined();
+      expect(out, "the refusal printed the packages entry").not.toContain(source);
+      expect(out).not.toContain("@tintinweb");
+      expect(out).not.toContain("someone");
+    }, 240_000);
+  }
+
+  it("npm:pi-subagents-extra is another package: --pi refuses with exit 1 and no other-source line", () => {
+    const row = piRow('"npm:pi-subagents-extra"');
+    const before = snapshot(row.target);
+    const r = runNamedPi(row);
+    expectRefusedNamed(r, row, before);
+    expect(r.stdout + r.stderr).not.toContain("another source");
+    expect(r.stdout + r.stderr).not.toContain("pi-subagents-extra");
+  }, 240_000);
+
+  it("Pi detected but not named, with only a fork declared, exits 3 and the Pi verify line carries the other-source sentence", () => {
+    const row = piRow('{"source":"npm:@tintinweb/pi-subagents"}');
+    mkdirSync(join(row.target, ".pi"), { recursive: true });
+    mkdirSync(join(row.target, ".claude"), { recursive: true });
+    // agent-flag-census: the detected Pi case runs install.js with no agent flag on purpose, so Pi is selected without being named (D-25)
+    const r = spawnBin(INSTALL_JS, ["--yes"], row.target, row.kitHome, { home: row.home, piSubagents: false, env: { PI_CODING_AGENT_DIR: undefined } });
+    expect(r.status, r.stdout + r.stderr).toBe(3);
+    expect(r.stdout).toContain("== install INCOMPLETE");
+    expect(r.stdout).toContain(".pi/agents/ (Pi sub-agents): not written");
+    expect(r.stdout.split("\n").map((l) => l.trim()), r.stdout).toContain(PI_REMEDY);
+    expect(otherSourceLine(r.stdout, row.home), r.stdout).toBeDefined();
+    expect(r.stdout + r.stderr).not.toContain("@tintinweb");
+    expect(existsSync(join(row.target, ".pi", "agents")), "a Pi sub-agent file was written").toBe(false);
+  }, 240_000);
 });

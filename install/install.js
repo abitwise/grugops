@@ -2486,6 +2486,23 @@ function hostSkillEnv() {
         set: new Map(Object.entries(values).filter((e) => e[1] !== undefined && e[1] !== "")),
     };
 }
+// PI_SUBAGENTS_VETTED_SOURCES (plan 47-28, WR-05): the source strings that name the one package the human checked
+// (47-16-LIVE-RUNS.md, "pi-subagents legitimacy": npm `pi-subagents`, repository github.com/nicobailon/pi-subagents).
+// Pi's package sources (https://docs.pi.dev/latest/packages, retrieved 2026-12-05) are npm with an optional version
+// (`npm:pkg@1.0.0`), `git:` with an optional ref (`git:github.com/owner/repo@v1`), an https URL treated as a git source
+// (`https://github.com/owner/repo`), and a local path (`./pkg`). So the vetted package counts as the unscoped npm name
+// with an optional `@<version>`, and as the nicobailon repository in its `git:` and https forms, each with an optional
+// `.git` and an optional `@<ref>`. A local path does not count: nothing ties its contents to the checked package. A
+// match on the name suffix alone (`pi-subagents` at the end of any source) is deliberately NOT used: it would count an
+// unchecked fork, such as `npm:@tintinweb/pi-subagents` (47-SECURITY.md flag 1), as the package the human checked.
+const PI_SUBAGENTS_VETTED_SOURCES = [
+    /^npm:pi-subagents(?:@[^\s/@]+)?$/,
+    /^git:github\.com\/nicobailon\/pi-subagents(?:\.git)?(?:@\S+)?$/,
+    /^https:\/\/github\.com\/nicobailon\/pi-subagents(?:\.git)?(?:@\S+)?$/,
+];
+// A source that names a package called pi-subagents by its last path or name segment, vetted or not: the `npm:` scoped
+// form, a local path, another repository. Used only to say that such an entry was seen and is not counted.
+const PI_SUBAGENTS_NAMED_SOURCE = /(?:^|[:/])pi-subagents(?:\.git|\/)?(?:@[^/]*)?$/;
 /**
  * Whether the `pi-subagents` package is declared where Pi reads package declarations (plan 47-11, D-25). Pi's
  * sub-agent files under `.pi/agents/` work only through that third-party package, and grugops never installs it.
@@ -2493,18 +2510,23 @@ function hostSkillEnv() {
  * installs; the directory is PI_CODING_AGENT_DIR when set and not blank, else `~/.pi/agent`: Pi
  * docs/environment-variables.md, retrieved 2026-12-03, and 34-RESEARCH from Pi source), and the target's
  * `.pi/settings.json` (`pi install --local`). A file declares the package when its top-level `packages` array holds a
- * string `npm:pi-subagents` or `npm:pi-subagents@<version>`, or an object whose `source` string matches the same rule
- * (both forms, 47-RESEARCH Assumption A1). An absent file is no problem; a file that is not a regular file, cannot be
- * read or does not parse is a named problem, and nothing is printed from any file beyond its path and the problem
- * (T-47-29). No subprocess runs (`pi list` may be absent from PATH) and nothing is written. Called only when the
- * selection includes Pi.
+ * source string of the vetted package (PI_SUBAGENTS_VETTED_SOURCES), or an object whose `source` string is one (both
+ * forms, 47-RESEARCH Assumption A1). An absent file is no problem; a file that is not a regular file, cannot be read or
+ * does not parse is a named problem, and nothing is printed from any file beyond its path and the problem (T-47-29).
+ * `otherSource` names each file whose `packages` holds a source that ends in `pi-subagents` but is not the vetted
+ * package (a scoped or forked npm name, a local path, another repository); the refusal names the file and never the
+ * entry. No subprocess runs (`pi list` may be absent from PATH) and nothing is written. Called only when the selection
+ * includes Pi.
  */
 function piSubagentsDeclared(target) {
     const override = hostSkillEnv().set.get("PI_CODING_AGENT_DIR");
     const agentDir = override !== undefined && override.trim() !== "" ? override : join(homedir(), ".pi", "agent");
     const files = [join(agentDir, "settings.json"), join(target, ".pi", "settings.json")];
-    const piSubagentsSource = (v) => typeof v === "string" && (v === "npm:pi-subagents" || v.startsWith("npm:pi-subagents@"));
+    const sourceOf = (p) => (p !== null && typeof p === "object" && !Array.isArray(p) ? p.source : p);
+    const vetted = (v) => typeof v === "string" && PI_SUBAGENTS_VETTED_SOURCES.some((re) => re.test(v));
+    const otherNamed = (v) => typeof v === "string" && !vetted(v) && PI_SUBAGENTS_NAMED_SOURCE.test(v);
     const problems = [];
+    const otherSource = [];
     let declared = false;
     for (const file of files) {
         const r = readUserFile(file);
@@ -2523,11 +2545,13 @@ function piSubagentsDeclared(target) {
         const packages = doc !== null && typeof doc === "object" && !Array.isArray(doc) ? doc.packages : undefined;
         if (!Array.isArray(packages))
             continue;
-        if (packages.some((p) => piSubagentsSource(p) || (p !== null && typeof p === "object" && piSubagentsSource(p.source)))) {
+        const sources = packages.map(sourceOf);
+        if (sources.some(vetted))
             declared = true;
-        }
+        if (sources.some(otherNamed))
+            otherSource.push(file);
     }
-    return { declared, read: files, problems };
+    return { declared, read: files, problems, otherSource };
 }
 /**
  * Read `<plugins root>/installed_plugins.json` and each plugin's manifest through readUserFile. The plugins root is
@@ -7225,6 +7249,8 @@ function piSubagentsRemedy(check, indent) {
             `(https://pi.dev/packages/pi-subagents, https://github.com/nicobailon/pi-subagents). grugops never installs it.`,
         `pi-subagents needs Pi 1.2.0 or later. Pi ignores project agents when project trust is declined.`,
         `Files read: ${check.read.join(", ")}.`,
+        ...check.otherSource.map((f) => `A packages entry in ${f} names a pi-subagents package from another source, which install does not count: only ` +
+            `npm:pi-subagents and github.com/nicobailon/pi-subagents (as a git: or https source) count.`),
         ...check.problems.map((p) => `Problem: ${p}.`),
     ];
     return lines.map((l) => `${indent}${l}`).join("\n");
