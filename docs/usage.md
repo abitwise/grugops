@@ -40,8 +40,9 @@ A repository installed before 3.0 keeps its planning state in the old layout, an
 <!-- claim: C-28-027 -->
 grugops works on Claude Code, Codex CLI, Antigravity CLI, OpenCode, GitHub Copilot CLI, and Pi. The
 single rule to remember: **only the dispatch differs, never the content.** The roles, the
-workflows, and the gates are identical everywhere. The only difference is whether the host
-tool can *spawn* sub-agents or must *load* role files into context one at a time.
+workflows, and the gates are identical everywhere. The only difference is whether the
+Orchestrator *spawns* a role agent or, where sub-agents are off, *loads* role files into
+context one at a time.
 
 <!-- claim: C-28-028 -->
 | Tool                  | Entry file it reads                              | Role dispatch                                            |
@@ -55,9 +56,12 @@ tool can *spawn* sub-agents or must *load* role files into context one at a time
 
 <!-- claim: C-28-029 -->
 On Claude Code the coordinator (the `coordinator: true` orchestrator adapter) spawns a role
-agent when it would otherwise "wake" that role. On the non-spawning host CLIs the Orchestrator
-is a single agent that *loads the relevant role file into context* at that moment. Same roles,
-same workflows, same gates, same shared verified context — only the dispatch differs.
+agent when it would otherwise "wake" that role. On Codex CLI, Antigravity CLI, OpenCode,
+GitHub Copilot CLI and Pi the Orchestrator spawns the role agent from the generated role set
+through the host's own tool; the table above gives each host's live-run status. Where
+sub-agents are off, the Orchestrator is a single agent that *loads the relevant role file into
+context* at that moment. Same roles, same workflows, same gates, same shared verified context
+— only the dispatch differs.
 
 <!-- claim: C-28-030 -->
 The detailed per-tool **adapters** (thin wrappers, slash commands, entry-file pointers, and

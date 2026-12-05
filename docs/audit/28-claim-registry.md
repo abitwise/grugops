@@ -511,17 +511,18 @@ from those notes.
 ### C-28-027
 
 - file: docs/usage.md
-- line: 35-38
+- line: 41-45
 - kind: architecture
 - depends_on: —
 - status: true
-- mechanism: FIXED in 28-05. The sentence asserted sameness of a DELETED artifact class — `handoffs` — and `scripts/check-public-docs-vocabulary.js` deliberately could not flag it, because the bare word is not a `RETIRED_PROSE_FORMS` literal and D-10 forbids widening the matcher to chase it. The noun is now `workflows`, and the parity assertion is measured against what actually ships identically: `agent-factory/roles/` and `agent-factory/workflows/` are copied whole to the kit root of every install by `install/install.ts`'s `cpSync` of the `agent-factory` tree, so no host tool receives a different role or workflow body. The companion clause `only the dispatch differs, never the content` is held mechanically by `scripts/generate-skill-twins.ts` and `npm run freshness:skill-twins` (see C-28-007). The spawn-versus-load sentence that follows is unchanged and independently correct against `orchestrator.md` § *Hard limits*. Moved to docs/usage.md § Usage across the supported host tools by plan 43-10 (D-10, D-28), byte for byte with its anchor; agent-factory/README.md keeps the heading and one pointer line. The text and its measurement are unchanged.
+- mechanism: FIXED in 28-05. The sentence asserted sameness of a DELETED artifact class — `handoffs` — and `scripts/check-public-docs-vocabulary.js` deliberately could not flag it, because the bare word is not a `RETIRED_PROSE_FORMS` literal and D-10 forbids widening the matcher to chase it. The noun is now `workflows`, and the parity assertion is measured against what actually ships identically: `agent-factory/roles/` and `agent-factory/workflows/` are copied whole to the kit root of every install by `install/install.ts`'s `cpSync` of the `agent-factory` tree, so no host tool receives a different role or workflow body. The companion clause `only the dispatch differs, never the content` is held mechanically by `scripts/generate-skill-twins.ts` and `npm run freshness:skill-twins` (see C-28-007). The spawn-versus-load sentence that follows is unchanged and independently correct against `orchestrator.md` § *Hard limits*. Moved to docs/usage.md § Usage across the supported host tools by plan 43-10 (D-10, D-28), byte for byte with its anchor; agent-factory/README.md keeps the heading and one pointer line. The text and its measurement are unchanged. Plan 47-20 (review finding WR-04) changed the last sentence: every host now has a sub-agent tool (install/host-tools.ts `subagents.tool`), so the difference it names is whether the Orchestrator spawns a role agent or, where sub-agents are off, loads role files one at a time (D-24).
 
 ```
 grugops works on Claude Code, Codex CLI, Antigravity CLI, OpenCode, GitHub Copilot CLI, and Pi. The
 single rule to remember: **only the dispatch differs, never the content.** The roles, the
-workflows, and the gates are identical everywhere. The only difference is whether the host
-tool can *spawn* sub-agents or must *load* role files into context one at a time.
+workflows, and the gates are identical everywhere. The only difference is whether the
+Orchestrator *spawns* a role agent or, where sub-agents are off, *loads* role files into
+context one at a time.
 ```
 
 ### C-28-028
@@ -549,17 +550,20 @@ tool can *spawn* sub-agents or must *load* role files into context one at a time
 ### C-28-029
 
 - file: docs/usage.md
-- line: 51-54
+- line: 58-64
 - kind: architecture
 - depends_on: —
 - status: true
-- mechanism: FIXED in 28-05. `same handoffs` asserted parity of the deleted artifact class — the same defect as C-28-027, at a second location in the same file, which is why both had to move together. The clause now reads `same workflows, same gates, same shared verified context`, naming the memory channel that replaced the relay rather than the relay itself; the parity is measured against the same `cpSync` of the whole `agent-factory` tree that C-28-027 cites. The spawn-versus-load distinction the passage draws was already correct and is unchanged — it matches `orchestrator.md` § *Responsibilities* item 6, which points at Workflow 17, and Workflow 17 step 4: `Where the `Agent` spawn tool exists, spawn that adapter with the task reference and nothing else.` and `Where the tool does not exist, switch role per `agent-factory/roles/_role-switch-protocol.md`.` (re-pointed in plan 41-06, D-12, when the spawn and drain text left the role). Moved to docs/usage.md § Usage across the supported host tools by plan 43-10 (D-10, D-28), byte for byte with its anchor; agent-factory/README.md keeps the heading and one pointer line. The text and its measurement are unchanged.
+- mechanism: FIXED in 28-05. `same handoffs` asserted parity of the deleted artifact class — the same defect as C-28-027, at a second location in the same file, which is why both had to move together. The clause now reads `same workflows, same gates, same shared verified context`, naming the memory channel that replaced the relay rather than the relay itself; the parity is measured against the same `cpSync` of the whole `agent-factory` tree that C-28-027 cites. The spawn-versus-load distinction the passage draws was already correct and is unchanged — it matches `orchestrator.md` § *Responsibilities* item 6, which points at Workflow 17, and Workflow 17 step 4: `Where the `Agent` spawn tool exists, spawn that adapter with the task reference and nothing else.` and `Where the tool does not exist, switch role per `agent-factory/roles/_role-switch-protocol.md`.` (re-pointed in plan 41-06, D-12, when the spawn and drain text left the role). Moved to docs/usage.md § Usage across the supported host tools by plan 43-10 (D-10, D-28), byte for byte with its anchor; agent-factory/README.md keeps the heading and one pointer line. The text and its measurement are unchanged. Plan 47-20 (review finding WR-04) replaced `On the non-spawning host CLIs`, which called every host but Claude Code unable to spawn after plan 47-08 gave each one a generated role set: the paragraph now says the Orchestrator spawns the role agent from that set through the host's own tool on Codex CLI, Antigravity CLI, OpenCode, GitHub Copilot CLI and Pi, points at the C-28-028 table for each host's live-run status, and keeps the single-agent role load as the fallback where sub-agents are off (D-24).
 
 ```
 On Claude Code the coordinator (the `coordinator: true` orchestrator adapter) spawns a role
-agent when it would otherwise "wake" that role. On the non-spawning host CLIs the Orchestrator
-is a single agent that *loads the relevant role file into context* at that moment. Same roles,
-same workflows, same gates, same shared verified context — only the dispatch differs.
+agent when it would otherwise "wake" that role. On Codex CLI, Antigravity CLI, OpenCode,
+GitHub Copilot CLI and Pi the Orchestrator spawns the role agent from the generated role set
+through the host's own tool; the table above gives each host's live-run status. Where
+sub-agents are off, the Orchestrator is a single agent that *loads the relevant role file into
+context* at that moment. Same roles, same workflows, same gates, same shared verified context
+— only the dispatch differs.
 ```
 
 ### C-28-030
