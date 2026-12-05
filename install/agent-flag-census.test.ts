@@ -75,8 +75,12 @@ const SITE_FLOOR = 64;
  * MOVED 9 -> 10 ON 2026-12-03 BY PLAN 47-14 (D-27), argued in plan 47-11 (D-25): install/host-entries.test.ts runDetected,
  * the spawn whose detected and recorded Pi cases run with no agent flag on purpose, so Pi is selected without being
  * named (measured: "exempt sites: 10").
+ * MOVED 10 -> 11 ON 2026-12-05 (post-wave fix of plan 47-28, WR-05): install/install.test.ts, the "pi-subagents source
+ * forms (47-28)" case where Pi is detected but not named. It runs with no agent flag on purpose, so Pi is selected
+ * without being named (D-25) and its exit 3 and other-source verify line are what it tests; an agent flag would skip
+ * detection (measured: "exempt sites: 11").
  */
-const EXEMPT_COUNT = 10;
+const EXEMPT_COUNT = 11;
 
 /** Every tracked TypeScript module directly under install/ or scripts/ (no declaration files), from git. */
 function modules(): string[] {

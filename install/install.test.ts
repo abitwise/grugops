@@ -13000,7 +13000,7 @@ describe("pi-subagents source forms (47-28)", () => {
     for (const rel of set!) expect(existsSync(join(target, ...rel.split("/"))), `${rel} was not written`).toBe(true);
   };
   const runNamedPi = (row: { target: string; kitHome: string; home: string }): ReturnType<typeof spawnBin> =>
-    spawnBin(INSTALL_JS, ["--yes", piFlag()], row.target, row.kitHome, {
+    spawnBin(INSTALL_JS, ["--yes", ...withAgentFlags([piFlag()])], row.target, row.kitHome, {
       home: row.home,
       piSubagents: false,
       env: { PI_CODING_AGENT_DIR: undefined },
@@ -13101,7 +13101,7 @@ describe("retired Antigravity role folder (47-28)", () => {
   const STALE_FILE = `${STALE_DIR}/agent.md`;
   const agFlag = (): string => agentFlag(HOST_TOOLS.find((h) => h.id === "antigravity")!);
   const run = (target: string, kitHome: string, flag: string, dryRun = false): ReturnType<typeof spawnBin> =>
-    spawnBin(INSTALL_JS, ["--yes", flag], target, kitHome, { dryRun });
+    spawnBin(INSTALL_JS, ["--yes", ...withAgentFlags([flag])], target, kitHome, { dryRun });
   /** Install `flag`, then plant `fileRel` (and `dirRel` when given) as install's own from an earlier kit. */
   const staleInstall = (flag: string, fileRel: string, dirRel: string | null): { target: string; kitHome: string } => {
     const target = mkTmp();
