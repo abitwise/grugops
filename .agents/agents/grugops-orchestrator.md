@@ -1,6 +1,7 @@
 ---
 name: grugops-orchestrator
 description: Route a software-delivery request through the grugops Orchestrator.
+tools: [read_file, edit_file, write_file, run_command, invoke_subagent]
 mainAgent: true
 subagent: false
 ---

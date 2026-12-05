@@ -110,6 +110,17 @@ export const ENTRY_SHAPES = {
  *                `description` are required; `mainAgent: true` (the documented default, kept for intent) allows its
  *                selection as the primary agent in the `/agents` panel; `subagent: false` keeps it out of
  *                `invoke_subagent` delegation (antigravity.google/docs/subagents/, retrieved 2026-10-18).
+ *                `tools` (plan 47-19, GAP-47-16-AG) names the tools the Orchestrator needs: `read_file`,
+ *                `edit_file`, `write_file` and `run_command` to read roles, write the queue and run the claim
+ *                runnables, and `invoke_subagent` to start a role agent. Each name is as the vendor page shows it
+ *                (antigravity.google/docs/subagents/?tab=cli, retrieved 2026-12-05): the frontmatter table names
+ *                `tools` as a string list defaulting to `[]` with `read_file`, `edit_file`, `write_file` and
+ *                `run_command` as examples, and the page says a parent agent calls the `invoke_subagent` tool to
+ *                spawn a sub-agent. A name the page does not show is never added: a misspelled tool name may hang
+ *                the session (47-RESEARCH Pitfall 9). The 2026-12-03 run without a `tools` key failed with no spawn
+ *                tool (47-16-LIVE-RUNS.md). The page does not say whether an explicit list replaces a primary
+ *                agent's default set or adds to it, so whether Antigravity honors this list on a live run is
+ *                `UNKNOWN - verify` until plan 47-25.
  *   opencode:    OpenCode reads a per-project agent from `.opencode/agents/<name>.md`; `description` is required;
  *                `mode` is `primary`, `subagent` or `all` and defaults to `all`, so `primary` makes it an agent a
  *                session starts as (opencode.ai/docs/agents/, retrieved 2026-10-18).
@@ -143,11 +154,18 @@ export const OPENCODE_LAUNCH_PERMISSIONS = [
     '    resource: "grugops-*"',
     "    effect: allow",
 ];
+/**
+ * ANTIGRAVITY_LAUNCH_TOOLS (plan 47-19, GAP-47-16-AG): the `tools` value of the Antigravity launch agent, a YAML flow list
+ * of the tool names antigravity.google/docs/subagents/?tab=cli shows (retrieved 2026-12-05). See the `antigravity:`
+ * paragraph above. No Antigravity role file carries `invoke_subagent`: only the launch agent spawns (D-21).
+ */
+export const ANTIGRAVITY_LAUNCH_TOOLS = "[read_file, edit_file, write_file, run_command, invoke_subagent]";
 export const LAUNCH_SHAPES = {
     antigravity: {
         frontmatter: [
             ["name", LAUNCH_AGENT_NAME],
             ["description", ENTRY_DESCRIPTION],
+            ["tools", ANTIGRAVITY_LAUNCH_TOOLS],
             ["mainAgent", "true"],
             ["subagent", "false"],
         ],
@@ -245,6 +263,12 @@ const PLAIN_KEY = /^[A-Za-z][A-Za-z0-9_-]*$/;
 /** A well-formed double-quoted frontmatter value: `"`, then no `"`, backslash or line break, then `"`. */
 const QUOTED_VALUE = /^"[^"\\\r\n]*"$/;
 /**
+ * A flow list of lower-case tool names (plan 47-19): `[`, a name, then any number of `, ` and a name, then `]`, where a
+ * name is a lower-case letter followed by lower-case letters or `_`. No quote, colon, `#`, `*` or space other than the
+ * one after each comma can enter it.
+ */
+const FLOW_TOOL_LIST = /^\[[a-z][a-z_]*(, [a-z][a-z_]*)*\]$/;
+/**
  * Why a frontmatter shape is refused, or null when it is accepted (quick task 261018-hs8, T-hs8-04). The frontmatter is
  * generator-typed data that templateProblem never sees, so each line is held to the same rules here: every key is a
  * plain key, and no value holds a line break (it would end the line).
@@ -252,9 +276,10 @@ const QUOTED_VALUE = /^"[^"\\\r\n]*"$/;
  * A value is accepted only in a CANONICAL FORM (quick task 261019-mq1, 261018-hs8 review IN-11), an allow-list rather
  * than a list of YAML indicators: either a plain value that starts with an ASCII letter or digit and ends with neither
  * a colon (YAML would read a mapping key) nor whitespace (YAML drops it), or a double-quoted value (QUOTED_VALUE) with
- * no quote, backslash or line break inside, so no escape is read. Every other first character (`-`, `?`, `:`, `,`,
- * brackets, braces, `#`, `&`, `*`, `!`, `|`, `>`, a quote, `%`, `@`, a backtick, a space) and the empty value are
- * refused. The committed `argument-hint` value `"<request>"` is the quoted form. Quoting every value at render time was
+ * no quote, backslash or line break inside, so no escape is read, or (plan 47-19) a flow list of lower-case tool names
+ * (FLOW_TOOL_LIST, `[read_file, run_command]`), the form of the Antigravity launch agent's `tools` value; any other value
+ * that starts with `[` is refused. Every other first character (`-`, `?`, `:`, `,`, `]`, braces, `#`, `&`, `*`, `!`,
+ * `|`, `>`, a quote, `%`, `@`, a backtick, a space) and the empty value are refused. The committed `argument-hint` value `"<request>"` is the quoted form. Quoting every value at render time was
  * not chosen: it would change every rendered entry's bytes, so every installed copy would read as an earlier version's.
  *
  * The rules that held before still run on every value: no colon followed by whitespace, no whitespace followed by `#`
@@ -268,7 +293,12 @@ export function frontmatterProblem(shape) {
             return `the frontmatter key "${k}" is not a plain key (a letter, then letters, digits, - or _)`;
         if (/[\r\n]/.test(v))
             return `the frontmatter value of ${k} holds a line break, which would end its line`;
-        if (v.startsWith('"')) {
+        if (v.startsWith("[")) {
+            if (!FLOW_TOOL_LIST.test(v)) {
+                return `the frontmatter value of ${k} starts with a bracket but is not a flow list of lower-case tool names (\`[a_b, c_d]\`: each name a lower-case letter, then lower-case letters or _, separated by a comma and one space)`;
+            }
+        }
+        else if (v.startsWith('"')) {
             if (!QUOTED_VALUE.test(v)) {
                 return `the frontmatter value of ${k} is a double-quoted string that is not well formed (it must end with its quote and hold no quote, backslash or line break inside)`;
             }

@@ -24,6 +24,7 @@ import {
   BLOCK_LINE_PATTERNS,
   ENTRY_DESCRIPTION,
   ENTRY_SHAPES,
+  ANTIGRAVITY_LAUNCH_TOOLS,
   LAUNCH_SHAPES,
   OPENCODE_LAUNCH_PERMISSIONS,
   OVERWRITE_FLAG,
@@ -271,7 +272,8 @@ describe("generate-host-entries: launch agents (quick task 261018-hs8)", () => {
     ...["-", "?", ":", ",", "[", "]", "{", "}", "#", "&", "*", "!", "|", ">", "'", "%", "@", "`"].map((c) => ({
       name: `a leading ${c}`,
       value: `${c}value`,
-      says: "does not start with a letter or a digit",
+      // Plan 47-19: a leading `[` now meets the flow-list rule first, and `[value` is not a flow list.
+      says: c === "[" ? "not a flow list of lower-case tool names" : "does not start with a letter or a digit",
     })),
     { name: "a leading space", value: " value", says: "does not start with a letter or a digit" },
     { name: "the empty value", value: "", says: "does not start with a letter or a digit" },
@@ -282,11 +284,17 @@ describe("generate-host-entries: launch agents (quick task 261018-hs8)", () => {
     { name: "a trailing space", value: "value ", says: "ends with whitespace" },
     { name: "a colon followed by a tab", value: "key:\tvalue", says: "colon followed by a space or other whitespace" },
     { name: "a tab followed by #", value: "text\t#comment", says: "whitespace followed by #" },
+    // Plan 47-19: the flow list of lower-case tool names is the one bracket form admitted; these near forms are not.
+    { name: "an upper-case letter in a flow-list name", value: "[Read_File]", says: "not a flow list of lower-case tool names" },
+    { name: "a flow list with no space after its comma", value: "[read_file,edit_file]", says: "not a flow list of lower-case tool names" },
+    { name: "a flow list with an empty last item", value: "[read_file, ]", says: "not a flow list of lower-case tool names" },
+    { name: "text after a flow list's closing bracket", value: "[read_file]x", says: "not a flow list of lower-case tool names" },
   ];
   // Re-pinned 2026-10-19 by quick task 261019-mq1 (261018-hs8 review IN-11): 6 -> 33, the canonical-form rows (18
   // leading characters, a leading space, the empty value, 3 malformed quoted strings, a trailing colon, a trailing
   // space, a colon then a tab, a tab then #). No row was removed.
-  it(`the frontmatter refusal table has ${FM_REFUSALS.length} rows`, () => expect(FM_REFUSALS.length).toBe(33));
+  // Re-pinned 2026-12-05 by plan 47-19: 33 -> 37, the four near flow-list forms. No row was removed.
+  it(`the frontmatter refusal table has ${FM_REFUSALS.length} rows`, () => expect(FM_REFUSALS.length).toBe(37));
   for (const c of FM_REFUSALS) {
     it(`frontmatterProblem refuses a value holding ${c.name}`, () => {
       const why = frontmatterProblem(shape([["description", c.value]]));
@@ -303,6 +311,10 @@ describe("generate-host-entries: launch agents (quick task 261018-hs8)", () => {
       expect(frontmatterProblem(shape([["description", v]])), JSON.stringify(v)).toBeNull();
     }
     expect(frontmatterProblem(shape([]))).toBeNull();
+    // Plan 47-19: the flow list of lower-case tool names is accepted, one name or several.
+    for (const v of ["[read_file]", "[read_file, edit_file]", ANTIGRAVITY_LAUNCH_TOOLS]) {
+      expect(frontmatterProblem(shape([["tools", v]])), JSON.stringify(v)).toBeNull();
+    }
     for (const k of HOST_ADAPTER_KINDS) {
       const s = ENTRY_SHAPES[k];
       if (s !== null) expect(frontmatterProblem(s), k).toBeNull();
@@ -318,12 +330,24 @@ describe("generate-host-entries: launch agents (quick task 261018-hs8)", () => {
     expect(renderEntry(shape([["name", "x"]]), POINTER_LINE)).toBe(`---\nname: x\n---\n${POINTER_LINE}\n`);
   });
 
-  it("the Antigravity CLI launch agent renders name, description, mainAgent: true, subagent: false, in that order, then POINTER_LINE and no arguments line", () => {
+  // Plan 47-19 (GAP-47-16-AG), 2026-12-05: the render gains the `tools` line between `description` and `mainAgent`.
+  it("the Antigravity CLI launch agent renders name, description, tools, mainAgent: true, subagent: false, in that order, then POINTER_LINE and no arguments line", () => {
     const agy = HOST_TOOLS.find((h) => h.id === "antigravity");
     expect(agy?.launchAgent, "premise: Antigravity CLI has a launch agent").toBe(`.agents/agents/${LAUNCH_AGENT_NAME}.md`);
     const committed = readFileSync(join(ROOT, agy!.launchAgent!), "utf8");
+    expect(ANTIGRAVITY_LAUNCH_TOOLS).toBe("[read_file, edit_file, write_file, run_command, invoke_subagent]");
     expect(committed).toBe(
-      ["---", `name: ${LAUNCH_AGENT_NAME}`, `description: ${ENTRY_DESCRIPTION}`, "mainAgent: true", "subagent: false", "---", POINTER_LINE, ""].join("\n"),
+      [
+        "---",
+        `name: ${LAUNCH_AGENT_NAME}`,
+        `description: ${ENTRY_DESCRIPTION}`,
+        `tools: ${ANTIGRAVITY_LAUNCH_TOOLS}`,
+        "mainAgent: true",
+        "subagent: false",
+        "---",
+        POINTER_LINE,
+        "",
+      ].join("\n"),
     );
     expect(committed).not.toContain("$ARGUMENTS");
     expect(committed).toContain(KIT_ROUTE);
