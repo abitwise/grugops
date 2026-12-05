@@ -5,16 +5,16 @@ milestone_name: Upstream design, consultation and one-command install
 current_phase: 47
 current_phase_name: Universal consultant
 status: executing
-stopped_at: Completed 47-20-PLAN.md
-last_updated: "2026-12-05T21:06:35.337Z"
+stopped_at: Completed 47-21-PLAN.md
+last_updated: "2026-12-05T21:28:02.390Z"
 last_activity: 2026-12-05
 last_activity_desc: Phase 47 execution started
-state_head: 5d5572e450f2dcbe46d72654ad6020312c288326
+state_head: 9fe8f76e2f3bc9bf0f72019e33e7c653510d1761
 progress:
   total_phases: 6
   completed_phases: 3
   total_plans: 85
-  completed_plans: 76
+  completed_plans: 77
   percent: 50
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-02 after Phase 46)
 ## Current Position
 
 Phase: 47 (Universal consultant) — EXECUTING
-Plan: 21 of 29
+Plan: 22 of 29
 Status: Ready to execute
 Last activity: 2026-12-05 — Phase 47 execution started
 
@@ -981,6 +981,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 47 P18 | 52 min | 3 tasks | 12 files |
 | Phase 47 P19 | 50 min | 3 tasks | 11 files |
 | Phase 47 P20 | 10 min | 3 tasks | 12 files |
+| Phase 47 P21 | 20 min | 2 tasks | 20 files |
 
 ## Accumulated Context
 
@@ -2786,6 +2787,9 @@ Recent decisions affecting current work:
 - [Phase 47]: 47-20: C-28-027 and C-28-029 say spawn from the generated role set, role load only where sub-agents are off (WR-04, D-24)
 - [Phase 47]: 47-20: per-host spawn live status in prose is the registry subagentLiveNote verbatim; Antigravity stays UNKNOWN - verify (IN-01, D-26)
 - [Phase 47]: 47-20: models.roles and models.effort.roles admit consultant-<lens>; consultant sets only the base adapter and never cascades (WR-03, CON-08)
+- [Phase 47]: 47-21: a lens thread completes the task it names through its own lens file whatever its at; the claim-time bound was dropped because note.js thread writes each lens file once (CR-01)
+- [Phase 47]: 47-21: a second note.js thread call for the same lens and task prints a kept line and exits 0 with nothing written; the exclusive create stays
+- [Phase 47]: 47-21: note.js thread reports an existing file whose lens line names another lens as a thread file that cannot be read, with the claim.js wording
 
 ### Pending Todos
 
@@ -3199,8 +3203,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-05T21:06:34.445Z
-Stopped at: Completed 47-20-PLAN.md
+Last session: 2026-12-05T21:28:01.492Z
+Stopped at: Completed 47-21-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
