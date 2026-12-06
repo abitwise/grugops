@@ -3,6 +3,42 @@ phase: 47
 review: 47-REVIEW.md
 titles: json
 findings:
+  - id: WR-06
+    severity: warning
+    disposition: open
+    title: "The synthesis gate keys on the base adapter, not on the synthesis task, so it also gates routing and single-mode claims and can deadlock two base-consultant subtasks of one folder"
+  - id: WR-07
+    severity: warning
+    disposition: open
+    title: "The gate's fail-closed scan is queue-wide, so one malformed subtask in any folder blocks every base-consultant claim, and the refusal names it as a lens task of the wrong folder"
+  - id: WR-08
+    severity: warning
+    disposition: open
+    title: "The start table and the generated Orchestrator page state the Antigravity CLI spawn path as working, after two failed live runs (partly re-opens WR-04)"
+  - id: IN-06
+    severity: info
+    disposition: open
+    title: "Workflow 17's claim contract was not updated for the new exit-1 `refused` line"
+  - id: IN-07
+    severity: info
+    disposition: open
+    title: "Two texts still give only the first Antigravity live run, and a code comment points at a plan that has since run"
+  - id: IN-08
+    severity: info
+    disposition: open
+    title: "The install guide's exit-code table does not list the new risk-pin `verify` cause"
+  - id: IN-09
+    severity: info
+    disposition: open
+    title: "The vetted Pi source regexes are case-sensitive and reject a trailing slash"
+  - id: IN-10
+    severity: info
+    disposition: open
+    title: "Workflow 20's new sentence puts repository documents under rules written for upstream sources"
+  - id: IN-11
+    severity: info
+    disposition: open
+    title: "A retired Antigravity role folder is kept when the user already deleted its `agent.md`"
   - id: CR-01
     severity: critical
     disposition: fixed
@@ -47,9 +83,9 @@ findings:
     severity: info
     disposition: accepted
     title: "The threads ignore rule is matched only by exact text, so equivalent user rules still get a block and a doctor WARN"
-open: 0
-total: 11
-recorded: 2026-12-06T11:26:36Z
+open: 9
+total: 20
+recorded: 2026-12-06T17:03:53Z
 ---
 
 # Phase 47 — code review disposition
@@ -58,6 +94,15 @@ Every finding starts `open`. The phase-47 gap plans (`/gsd-plan-phase 47 --gaps`
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
+| WR-06 | warning | open | - |
+| WR-07 | warning | open | - |
+| WR-08 | warning | open | - |
+| IN-06 | info | open | - |
+| IN-07 | info | open | - |
+| IN-08 | info | open | - |
+| IN-09 | info | open | - |
+| IN-10 | info | open | - |
+| IN-11 | info | open | - |
 | IN-05 | info | accepted | The exact-text match is install's contract for its own rule; judging whether another `.gitignore` line covers the threads folder would need gitignore's full matching rules (negation, anchors, order), and a wrong guess would drop the block where it is needed; the extra block is harmless and the doctor line says what it checks; accepted by Olger, 2026-12-06 (47-27 Task 1 reply, verbatim: "IN-05: accept; keep — Olger") |
 | CR-01 | critical | fixed | plan 47-21 Task 1, commit facd6630 (a lens thread completes the task its `task:` line names through its own lens file; the claim-time bound is dropped); replayed by plan 47-26 Task 1, commit 6cde6470 (claim, thread, sweep, re-claim, thread kept, done: the lens task reaches done/) |
 | WR-01 | warning | fixed | plan 47-19 Task 3, commits ac77465a (RED) and 170a1e5a (GREEN): any `tools` token holding `*` is a finding on Copilot, Antigravity and Pi, and a Pi role file with no `tools` key is a finding |
@@ -71,3 +116,5 @@ Every finding starts `open`. The phase-47 gap plans (`/gsd-plan-phase 47 --gaps`
 | IN-04 | info | fixed | plan 47-23 Task 3, commit 83a3737c: Workflow 19 Panel step 11 limits only what the lens reads of the consult's own files and does not limit step 9's sources |
 
 Dispositions: `open` (recorded, not yet decided), `fixed` (the fix commit exists and its test or rerun passed), `accepted` (a named human accepted it, with the reply quoted).
+
+WR-06 to WR-08 and IN-06 to IN-11 come from the 2026-12-06 re-review of the gap-closure work (47-REVIEW.md, commit 287b14a3). They are numbered after the earlier findings so no ID is reused. CR-01, WR-01 to WR-05 and IN-01 to IN-05 belong to the first review (commit 1c64ce8a); that re-review does not list them, and their rows above are kept as recorded. WR-08 partly re-opens WR-04, and IN-07 and IN-11 report what is left of IN-01 and IN-02. The earlier rows keep their `fixed` disposition, and the new rows track the remaining work.
