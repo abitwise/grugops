@@ -137,7 +137,8 @@ typed name, and `passed` only from such a reply.
 ## Antigravity CLI rerun (47-25)
 
 Plan 47-19 gave the launch agent an explicit `tools` list that includes `invoke_subagent`. This
-rerun checks whether Antigravity CLI honors it. The result is `pending` until a named human replies.
+rerun checks whether Antigravity CLI honors it. A named human ran it on 2026-12-06; the result is
+below the steps.
 
 - **Scratch repository:** `/home/olger/grugops-live-runs/47-16/antigravity`, the same one as on
   2026-12-03, branch `work`.
@@ -187,6 +188,65 @@ No setting needs changing.
 Reply `passed <version> — <your name>`, `failed <version>: <what happened> — <your name>` or
 `skipped: <reason> — <your name>`, followed by the tool list from step 3 and the queue answer from
 step 6.
+
+### Live run, 2026-12-06 (Antigravity CLI 1.5.25, rerun 47-25, run by Olger): failed
+
+- **Reply (verbatim).** failed 1.5.25: Designer could not complete demo-1 — Olger
+- **Result.** Failed on Antigravity CLI 1.5.25, as the human ruled. The session's notes are
+  timestamped 2026-12-06T09:37:10Z.
+- **Pass conditions (step 5).**
+  - `invoke_subagent` started `grugops-designer`: yes, twice, per the pasted session output below.
+  - The Designer returned without a hang: it returned, but blocked on a 60 s permission timeout.
+  - A note with `kind: observation` and `by: designer`: not written.
+- **Step 3, the tool list (session output the human pasted):**
+  > The tools I can call are: read_file, write_file, edit_file, run_command, manage_task, invoke_subagent
+
+  The human did not separately say whether an expected tool was missing. Observation by the
+  orchestrator, comparing the pasted list with the 2026-12-03 session and the launch agent: the
+  `send_message` and `search_web` tools that the 2026-12-03 session listed are absent, and
+  `manage_task`, which the launch agent's `tools` line does not name, is present. So the `tools`
+  list appears to restrict the default tool set, but not to exactly the listed tools: `UNKNOWN -
+  verify`.
+- **Steps 4 and 5, first attempt (session output the human pasted, key lines).** The Orchestrator
+  ran `node tools/grugops/claim.js free && node tools/grugops/claim.js claim demo-1 --by
+  grugops-designer`, then "Spawned 1 subagent". It published the routing note
+  `20261206T093710Z-orchestrator-decision-361dca6b` and spawned `grugops-designer` through
+  `invoke_subagent` (conversation `81c8d623-a640-407d-8c32-5a49ecdb676c`). It did not do the
+  Designer's work itself, and it left `.grugops/queue/claimed/demo-1/` in place. Its report:
+  > grugops-designer is BLOCKED on demo-1: its run_command call to publish the observation note via
+  > node tools/grugops/note.js add timed out after 60s waiting for user permission approval.
+- **The orchestrator's own read-only check of the scratch repository after the first attempt.**
+  `note.js read demo-1` printed 1 current note (the Orchestrator's decision note only);
+  `.grugops/queue/claimed/demo-1/` was present; `done/` was empty.
+- **Context the orchestrator gave the human between the attempts (the orchestrator's note).**
+  Antigravity's docs say a sub-agent's permission requests are bubbled up to the sub-agent panel,
+  and that in the CLI `ctrl+k` approves a pending sub-agent permission from the main conversation
+  (https://antigravity.google/docs/subagents?tab=cli,
+  https://antigravity.google/docs/permissions/?tab=2-0). A user report says allow-listed commands
+  still prompt (https://github.com/google-antigravity/antigravity-cli/issues/565). The human's
+  reply does not say whether `ctrl+k` was tried.
+- **Retry (session output the human pasted, key lines).** After the human typed "approved,
+  re-spawn the Designer to finish demo-1":
+  > Re-spawned grugops-designer (5fe454e5-c82f-4bec-8ac9-251e9dee6fec) hit the same host-level
+  > command permission block on demo-1. Verbal approval in chat does not answer Antigravity CLI's
+  > subagent command permission prompt: • node tools/grugops/note.js read demo-1 succeeded inside
+  > the subagent (exit 0). • node tools/grugops/note.js add demo-1 --kind observation --by designer
+  > ... failed with: permission check failed for unsandboxed "node tools/grugops/note.js add ...":
+  > Permission prompt for action 'command' ... timed out waiting for user response after 60s; the
+  > user did not respond, which is not an explicit denial.
+
+  The next action it gave: "Allow unsandboxed node tools/grugops/note.js add and node
+  tools/grugops/claim.js done in Antigravity CLI's subagent command permissions (or approve the
+  interactive CLI prompt when it appears)".
+- **Step 6, queue before spawn.** Taken from the pasted session output above, not from the human's
+  own answer: the session ran `claim.js claim demo-1 --by grugops-designer` before "Spawned 1
+  subagent".
+- **Version:** 1.5.25, from the human's reply.
+- **What this changes.** The spawn path now starts: the launch agent has `invoke_subagent` and used
+  it. The blocker moved to the sub-agent's command approval: the Designer's `note.js add` call
+  timed out on Antigravity's sub-agent command permission prompt after 60 s, twice, so no note was
+  written. GAP-47-16-AG stays open, and every page keeps `UNKNOWN - verify` for the Antigravity
+  spawn path. Whether Antigravity stays in this phase's scope is the human's call in plan 47-27.
 
 ## OpenCode
 
@@ -342,6 +402,7 @@ too new). grugops never installs it; the human installs it on their own machine.
 |------|--------|---------|------|-------|
 | Codex CLI | passed | 0.173.0 | 2026-12-03 | Olger |
 | Antigravity CLI | failed | 1.5.23 | 2026-12-03 | Olger |
+| Antigravity CLI (rerun, 47-25) | failed | 1.5.25 | 2026-12-06 | Olger |
 | OpenCode | passed | v2.4.4 | 2026-12-03 | Olger |
 | GitHub Copilot CLI | passed | v1.0.120 | 2026-12-03 | Olger |
 | Pi | passed | 1.8.0 (pi-subagents 0.90.0) | 2026-12-03 | Olger |
@@ -357,6 +418,9 @@ wording is the orchestrator's, not typed by the human.
 
 The Pi row (plan 47-18) comes the same way from Olger's short replies of 2026-12-03, quoted in
 the Pi section, confirmed with "confirm, Olger".
+
+The Antigravity CLI rerun row (plan 47-25) comes from Olger's typed reply of 2026-12-06, quoted in
+full in the `## Antigravity CLI rerun (47-25)` section. `GAP-47-16-AG` stays open.
 
 ## Full-suite comparison
 
