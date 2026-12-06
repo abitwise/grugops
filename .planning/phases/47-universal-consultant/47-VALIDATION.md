@@ -99,6 +99,30 @@ The planner fills this table with one row per task. Requirement coverage from 47
 | 47-17-T3 | HOST-04 | blocking human legitimacy check for `pi-subagents` | — | ✅ manual, recorded |
 | 47-18-T2 | HOST-06 | `node scripts/check-foundation-guards.js && npm run check:claim-anchors` | ✅ | ✅ |
 | 47-18-T3 | all | full suite at HEAD vs the pre-phase commit, compared by test name | ✅ | ✅ |
+| 47-19-T1 | HOST-02, HOST-05, HOST-06 | `npx vitest run scripts/generate-host-entries.test.ts scripts/host-entries-freshness.test.ts install/host-entries.test.ts`; `npm run freshness:host-entries` | ✅ | ✅ |
+| 47-19-T2 | HOST-02 | `npx vitest run scripts/check-foundation-guards.test.ts -t guard_host_spawn`; `node scripts/check-foundation-guards.js` | ✅ | ✅ |
+| 47-19-T3 | HOST-02 | `npx vitest run scripts/host-subagents.test.ts` (hostSpawnFindings) | ✅ | ✅ |
+| 47-20-T1 | HOST-05, HOST-06 | `npm run check:claim-anchors && npm run check:banned-claims && npm run check:public-docs`; `npx vitest run scripts/check-uat-oracles.test.ts` | ✅ | ✅ |
+| 47-20-T2 | HOST-05, HOST-06 | `npx vitest run install/host-tools-prose.test.ts install/host-entry-docs.test.ts scripts/tier-kit-text.test.ts scripts/check-story-docs.test.ts` | ✅ | ✅ |
+| 47-20-T3 | CON-08 | `npx vitest run scripts/generate-catalog.test.ts scripts/model-dial-consistency.test.ts` | ✅ | ✅ |
+| 47-21-T1 | CON-06 | `npx vitest run scripts/runnable-ref/claim.test.ts scripts/claim.test.ts scripts/runnable-ref/note.test.ts` (CR-01, lensThreadRefusal, second write kept) | ✅ | ✅ |
+| 47-21-T2 | CON-06 | `npx vitest run scripts/runnable-ref/note.test.ts scripts/claim.test.ts scripts/runnable-ref/note-read-sites.test.ts` (thread verb, unreadable thread R09, IN-03) | ✅ | ✅ |
+| 47-22-T1..T3 | HOST-04, HOST-05, HOST-06 | human rulings on 47-SECURITY.md flags 1-3 (typed-name confirmation recorded) | n/a | manual-only |
+| 47-23-T1, T2 | CON-04 | `npx vitest run scripts/flow-guidance-text.test.ts scripts/checkpoints.test.ts scripts/check-role-rules.test.ts` (Needs-human stop list, both directions, R02) | ✅ | ✅ |
+| 47-23-T3 | CON-03, CON-06 | `npx vitest run scripts/flow-guidance-text.test.ts scripts/tier-kit-text.test.ts` (repository documents are evidence; WF19 matches the runnables, R08, WR-02, IN-04) | ✅ | ✅ |
+| 47-24-T1 | CON-07 | `npx vitest run install/consult-pin.test.ts install/install.test.ts scripts/validate.test.ts` (risk pin refused, exit 3, config unchanged) | ✅ | ✅ |
+| 47-24-T2 | CON-07 | `npx vitest run scripts/runnable-ref/state-check.test.ts scripts/runnable-ref/read-sites.test.ts scripts/state-rules.test.ts` (consult-risk-pin finding) | ✅ | ✅ |
+| 47-25-T1 | HOST-02, HOST-06 | `cmp` of the scratch install with the committed launch agent (this machine only); the property is pinned by `npm run freshness:host-entries` and the 47-19-T1 tests | ✅ | ✅ |
+| 47-25-T2 | HOST-06 | Antigravity CLI live rerun, failed 1.5.25 (47-16-LIVE-RUNS.md) | n/a | manual-only |
+| 47-25-T3 | HOST-02, HOST-06 | `npx vitest run install/host-tools.test.ts install/host-tools-prose.test.ts install/host-entry-docs.test.ts scripts/check-uat-oracles.test.ts scripts/generate-catalog.test.ts` | ✅ | ✅ |
+| 47-26-T1, T2 | CON-04, CON-06, CON-07 | red-team reruns M2c, A3, M7b, CR-01 and live A1b (47-15-RED-TEAM.md); the behaviors are pinned by the 47-21, 47-23, 47-24 and 47-29 tests | n/a | manual-only |
+| 47-27-T1 | HOST-06 | human ruling: IN-05 accepted, Antigravity kept in scope (47-16-LIVE-RUNS.md, 47-REVIEW-DISPOSITION.md) | n/a | manual-only |
+| 47-27-T2 | CON-04, CON-06, CON-07 | `grep -c "disposition: open"` on 47-REVIEW-DISPOSITION.md prints 0 (a planning record; no guard test) | n/a | ✅ |
+| 47-27-T3 | all | gate set plus full suite at 84b4658d against 5d61add4, compared by test name: zero HEAD-only failures | ✅ | ✅ |
+| 47-28-T1 | HOST-04 | `npx vitest run install/install.test.ts -t "47-28"` (pi-subagents source forms) | ✅ | ✅ |
+| 47-28-T2 | HOST-04 | `npx vitest run install/install.test.ts -t "47-28"` (retired Antigravity role folder) | ✅ | ✅ |
+| 47-29-T1 | CON-06 | `npx vitest run scripts/runnable-ref/claim.test.ts scripts/claim.test.ts scripts/runnable-ref/claim-read-sites.test.ts` (synthesis waits, R10) | ✅ | ✅ |
+| 47-29-T2 | CON-06 | `npx vitest run scripts/claim.test.ts scripts/runnable-ref/claim.test.ts` (siblings holding the synthesis claim, fail-closed, T-47-65) | ✅ | ✅ |
 
 ---
 
@@ -133,6 +157,8 @@ The planner fills this table with one row per task. Requirement coverage from 47
 
 **Approval:** validated 2026-12-04 by the validate-phase audit (agent): all 14 requirements COVERED by passing automated tests (scripts batch 2038/2038, install batch 661/661, foundation guards ALL CHECKS PASSED); the red-team and per-host live runs are manual-only and recorded in 47-15-RED-TEAM.md and 47-16-LIVE-RUNS.md. Six implementation gaps stay open for `/gsd-plan-phase 47 --gaps` (GAP-47-15-R02, R07, R08, R09, R10, GAP-47-16-AG); they are not test gaps.
 
+**Re-audit 2026-12-06 (gap plans 47-19 to 47-29):** validated by the validate-phase audit (agent). Every automated task is COVERED by a passing test or gate (targeted runs: 13 files, 1585 tests, plus `install/install.test.ts` 47-28 and risk-pin cases, 24 tests; full suite at 84b4658d has only the 5 pre-phase reds). Seven tasks are manual-only: the human rulings (47-22, 47-27 Task 1), the Antigravity live rerun (47-25 Task 2) and the red-team reruns (47-26). GAP-47-15-R02, R07, R08, R09 and R10 are closed by plans 47-21 to 47-24 and 47-29; GAP-47-16-AG stays open (Antigravity rerun failed on 1.5.25, kept in scope by Olger).
+
 ## Validation Audit 2026-12-04
 
 | Metric | Count |
@@ -140,3 +166,12 @@ The planner fills this table with one row per task. Requirement coverage from 47
 | Gaps found | 0 |
 | Resolved | 0 |
 | Escalated | 0 |
+
+## Validation Audit 2026-12-06
+
+| Metric | Count |
+|---|---|
+| Gaps found | 0 |
+| Resolved | 0 |
+| Escalated | 0 |
+| Manual-only (gap plans) | 7 |
