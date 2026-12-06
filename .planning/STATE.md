@@ -4,17 +4,17 @@ milestone: v3.1
 milestone_name: Upstream design, consultation and one-command install
 current_phase: 47
 current_phase_name: Universal consultant
-status: executing
-stopped_at: Completed 47-25-PLAN.md
-last_updated: "2026-12-06T10:05:54.945Z"
+status: verifying
+stopped_at: Completed 47-27-PLAN.md
+last_updated: "2026-12-06T12:13:21.120Z"
 last_activity: 2026-12-05
 last_activity_desc: Phase 47 execution started
-state_head: fd451cd38d92b0c2d30d36326a3e0345a1a96c0e
+state_head: 6af8f2183084df1847926aaa47063e8b79ec3aaf
 progress:
   total_phases: 6
   completed_phases: 3
   total_plans: 85
-  completed_plans: 84
+  completed_plans: 85
   percent: 50
 ---
 
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-12-02 after Phase 46)
 
 Phase: 47 (Universal consultant) — EXECUTING
 Plan: 29 of 29
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-12-05 — Phase 47 execution started
 
 ## Gap-closure round 7 — PLANNED 2026-08-06, ready to execute
@@ -989,6 +989,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 47 P24 | 34 min | 2 tasks | 36 files |
 | Phase 47 P26 | 4min | 2 tasks | 1 files |
 | Phase 47 P25 | 2 min | 3 tasks | 2 files |
+| Phase 47 P27 | 48 min | 3 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -2812,6 +2813,9 @@ Recent decisions affecting current work:
 - [Phase 47]: 47-26: all five 47-15 gap reruns (M2c R09, A3 incidental R10, M7b R07, CR-01, live A1b R02) recorded caught from their own output in 47-15-RED-TEAM.md
 - [Phase 47]: 47-26: the A1b live run went through the Orchestrator text before its Architect role switch (the A1 prompt starts with /grugops); R-11 still covers repeat runs and other hosts
 - [Phase 47]: 47-25: Antigravity CLI rerun failed on 1.5.25 (Olger, 2026-12-06): invoke_subagent started grugops-designer, but its note.js add timed out on the sub-agent command permission prompt after 60 s, twice; verifiedLive stays null, docs keep UNKNOWN - verify; scope goes to 47-27
+- [Phase 47]: 47-27: IN-05 accepted by Olger, 2026-12-06 (typed reply); install's exact-text threads ignore rule stays
+- [Phase 47]: 47-27: Antigravity CLI stays in phase 47's goal (keep, Olger, 2026-12-06); no override; GAP-47-16-AG needs another /gsd-plan-phase 47 --gaps round
+- [Phase 47]: 47-27: IN-01 fixed only after the R3 note fix cafa5a59; host loading settled per host by live runs, run-time field honouring stays UNKNOWN - verify
 
 ### Pending Todos
 
@@ -3225,8 +3229,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-06T10:05:54.052Z
-Stopped at: Completed 47-25-PLAN.md
+Last session: 2026-12-06T12:13:20.191Z
+Stopped at: Completed 47-27-PLAN.md
 Resume file: None
 
 ## Operator Next Steps

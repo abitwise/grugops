@@ -55,10 +55,10 @@
 - [ ] **CON-01**: One parameterized consultant role (topic and lens) exists within the role-corpus byte budget, with its procedure in a new workflow.
 - [ ] **CON-02**: Only the Orchestrator dispatches the consultant, on a `CONSULT` request from BA/PM, the System Analyst, the Architect or the Designer, or on a human's request; with no config it runs only on request.
 - [x] **CON-03**: The consultant answers from declared sources first, citing them; beyond them it answers only questions outside the upstream owner's scope, with sources or `UNKNOWN - verify`.
-- [ ] **CON-04**: Consultant output is only `claim` or `observation`; a decision resting on it cites it, and compliance, privacy or money claims go to a named human.
+- [x] **CON-04**: Consultant output is only `claim` or `observation`; a decision resting on it cites it, and compliance, privacy or money claims go to a named human.
 - [ ] **CON-05**: A question in the upstream owner's scope becomes a build request, never a consultant answer.
-- [ ] **CON-06**: In panel mode the lenses answer independently, and one synthesis ends with where they disagree and why, with no vote; a dial sets single (lean) or panel (enterprise).
-- [ ] **CON-07**: A panel can include a risk lens that maps critical and major risks when the question calls for it.
+- [x] **CON-06**: In panel mode the lenses answer independently, and one synthesis ends with where they disagree and why, with no vote; a dial sets single (lean) or panel (enterprise).
+- [x] **CON-07**: A panel can include a risk lens that maps critical and major risks when the question calls for it.
 - [x] **CON-08**: Panel lenses can run on different model tiers through the `models` dial.
 
 ### Native sub-agents on every host
@@ -70,7 +70,7 @@ Added 2026-12-03 by the Phase 47 planner, as the human directed in 47-CONTEXT.md
 - [ ] **HOST-03**: At zero config no non-Claude adapter writes a model; an optional closed `models.hosts.<host>` map translates each resolved alias to a user-chosen host model string, unknown hosts, aliases and unsafe values are refused by name, and no reasoning effort is written on a non-Claude host (D-22, D-33).
 - [x] **HOST-04**: The installer writes each chosen host's sub-agent set and removes only what it wrote (idempotent, additive, dry-run, reversible), and `install --pi` refuses with the remedy `pi install npm:pi-subagents` when the package is not declared; grugops never installs it (D-20, D-25).
 - [x] **HOST-05**: Workflow 17 spawns through a host's sub-agent tool where it exists and falls back to the sequential role switch otherwise; the host registry carries the sub-agent fact apart from `dispatch`, and the dispatch tables, the catalog and the WR-05 oracle read it (D-24, D-30).
-- [ ] **HOST-06**: Every non-Claude sub-agent path stays `UNKNOWN - verify` in the docs until a named human runs it live on that host, and the phase runs one live-run check per host (D-26).
+- [x] **HOST-06**: Every non-Claude sub-agent path stays `UNKNOWN - verify` in the docs until a named human runs it live on that host, and the phase runs one live-run check per host (D-26).
 
 ### One-command install
 
@@ -144,17 +144,17 @@ Which phases cover which requirements. Updated during roadmap creation.
 | CON-01 | Phase 47 | Pending |
 | CON-02 | Phase 47 | Pending |
 | CON-03 | Phase 47 | Complete |
-| CON-04 | Phase 47 | Pending |
+| CON-04 | Phase 47 | Complete |
 | CON-05 | Phase 47 | Pending |
-| CON-06 | Phase 47 | Pending |
-| CON-07 | Phase 47 | Pending |
+| CON-06 | Phase 47 | Complete |
+| CON-07 | Phase 47 | Complete |
 | CON-08 | Phase 47 | Complete |
 | HOST-01 | Phase 47 | Pending |
 | HOST-02 | Phase 47 | Complete |
 | HOST-03 | Phase 47 | Pending |
 | HOST-04 | Phase 47 | Complete |
 | HOST-05 | Phase 47 | Complete |
-| HOST-06 | Phase 47 | Pending |
+| HOST-06 | Phase 47 | Complete |
 | INST-01 | Phase 46 | Complete |
 | INST-02 | Phase 46 | Complete |
 | INST-03 | Phase 46 | Complete |
