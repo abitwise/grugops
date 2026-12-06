@@ -111,3 +111,10 @@ Out-of-scope findings logged by executors. Not fixed by the plan that found them
    observed the per-role model is not in the 47-16 record, so it stays as written until a plan checks that record.
    Resolved by plan 47-27, commit cafa5a59 (review IN-01): the 47-16 record has no per-role model, so R3 now says host
    loading is settled per host by the live runs, and only the run-time honouring of fields stays `UNKNOWN - verify`.
+
+## Checked by 47-27 (2026-12-06)
+
+- `npm run check:flip-manifest` is still red for the same reason as in "Found by 47-18": it exits 1 with "the flip
+  manifest does not exist at .../.planning/phases/33-live-capture-windows-portability/33-FLIP-MANIFEST.md", the same
+  output at plan 47-19's base `5d61add4` and at 47-27's tree `84b4658d` (both run in a clean worktree). Not caused by
+  phase 47.
