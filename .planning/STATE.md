@@ -5,16 +5,16 @@ milestone_name: Upstream design, consultation and one-command install
 current_phase: 47
 current_phase_name: Universal consultant
 status: executing
-stopped_at: Completed 47-27-PLAN.md
-last_updated: "2026-12-06T21:51:07.878Z"
+stopped_at: Completed 47-30-PLAN.md
+last_updated: "2026-12-06T22:08:04.748Z"
 last_activity: 2026-12-05
 last_activity_desc: Phase 47 execution started
-state_head: 915e8661cf5bea04a4d5e735f3483a7f82f87fdf
+state_head: 1c16d171ccfd3ed603758ad9e98de68cfb9dfc54
 progress:
   total_phases: 6
   completed_phases: 3
   total_plans: 90
-  completed_plans: 85
+  completed_plans: 86
   percent: 50
 ---
 
@@ -990,6 +990,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 47 P26 | 4min | 2 tasks | 1 files |
 | Phase 47 P25 | 2 min | 3 tasks | 2 files |
 | Phase 47 P27 | 48 min | 3 tasks | 5 files |
+| Phase 47 P30 | 13 min | 3 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -2816,6 +2817,8 @@ Recent decisions affecting current work:
 - [Phase 47]: 47-27: IN-05 accepted by Olger, 2026-12-06 (typed reply); install's exact-text threads ignore rule stays
 - [Phase 47]: 47-27: Antigravity CLI stays in phase 47's goal (keep, Olger, 2026-12-06); no override; GAP-47-16-AG needs another /gsd-plan-phase 47 --gaps round
 - [Phase 47]: 47-27: IN-01 fixed only after the R3 note fix cafa5a59; host loading settled per host by live runs, run-time field honouring stays UNKNOWN - verify
+- [Phase 47]: 47-30: the catalog's launch-role sentence derives from subagents.verifiedLive; LAUNCH_ROLE_SESSION removed (WR-08, D-26)
+- [Phase 47]: 47-30: LIVE-5 guards table rows naming a non-spawn host with no sub-agent live run; a spawn clause there needs UNKNOWN - verify
 
 ### Pending Todos
 
@@ -3229,8 +3232,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-06T12:13:20.191Z
-Stopped at: Completed 47-27-PLAN.md
+Last session: 2026-12-06T22:08:03.853Z
+Stopped at: Completed 47-30-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
