@@ -36,13 +36,21 @@
 //     task a lens adapter claimed. It has no claim-time bound, because note.js thread writes each lens
 //     file once, and a bound would strand a lens task that a stale sweep returned and a new claim took.
 //
-//   The synthesis waits for its lenses (47-29, GAP-47-15-R10, Workflow 19 Panel step 13): a claim by the base
-//     consultant adapter is refused, moving nothing, while another subtask whose `ref:` folder is the same sits in
-//     pending/, or sits in claimed/ under a lens adapter. A pending one always counts, because its adapter is not known
-//     until it is claimed. The refusal is its own outcome, `waiting`, and names each open task with its stage. A claim by
-//     any other adapter, and a base consultant claim with no other open subtask in its folder, are not affected. The
-//     scan fails closed (T-47-65): a sibling subtask file that cannot be read or has no valid `ref:` line, and a claimed
-//     sibling of the folder whose claim record cannot be read, hold the claim and are named with the reason.
+//   The synthesis waits for its lenses (47-29, GAP-47-15-R10; plan 47-31, WR-06, WR-07; Workflow 19 Panel step 13):
+//     the synthesis subtask carries the line `consult: synthesis`, read by subtaskConsultMark, and that mark is the
+//     gate's key. A claim of a marked subtask by the base consultant adapter is refused, moving nothing, while another
+//     subtask whose `ref:` folder is the same sits in pending/ without the mark, or sits in claimed/ under a lens
+//     adapter. A pending one counts because its adapter is not known until it is claimed; a pending one with the mark is
+//     another synthesis, so two never hold each other. A subtask with no mark, such as a routing or single-mode task, is
+//     never held, and neither is a claim by any other adapter. A `consult:` line other than exactly `consult: synthesis`,
+//     or a second one, is refused for every adapter, so a typo never turns the gate off. The refusal is its own outcome,
+//     `waiting`. The scan fails closed (T-47-65, T-47-77) but only for that gated claim, and only on a file that could
+//     belong to its folder: a sibling subtask file that is a link, is not a regular file or cannot be read, one whose
+//     `ref:` lines are missing, include a bad one or name this folder beside another, and a claimed sibling of the
+//     folder whose claim record cannot be read, hold the claim. Each is named by its own path in a clause of its own,
+//     `<path> cannot be judged (<why>)`, ending `fix it before the synthesis is claimed` (`them` for two or more), placed
+//     before the clause that names the open lens tasks, never as a lens task. A readable file whose every `ref:` line
+//     names another valid folder is passed over.
 //
 //   NO RENDER HERE. The mutators do not call renderNowRunning. The program that calls them renders
 //     after each one (D-02), so a failed render can be reported without denying a queue change that
@@ -316,15 +324,23 @@ export function claimPending(
       // done/. The key is the task's own mark; the base consultant adapter is only the second condition, so a routing
       // or single-mode claim by that adapter is never held.
       if (mark.kind === "marked" && by === `${CONSULT_ADAPTER_PREFIX}${CONSULT_ROLE_STEM}`) {
-        const open = openLensSiblings(queueRoot, task, ref.folder);
-        if (open.length > 0) {
-          return {
-            kind: "waiting",
-            reason:
-              `lens tasks of ${ref.folder} are still open: ${open.join(", ")}; ` +
-              "claim it after every lens task is in done/ (Workflow 19 Panel step 13)",
-          };
+        const { open, unjudged } = openLensSiblings(queueRoot, task, ref.folder);
+        const clauses: string[] = [];
+        // WR-07: a file the scan cannot judge is named by its path in its own clause, never as a lens task.
+        if (unjudged.length > 0) {
+          const fix =
+            unjudged.length === 1
+              ? "fix it before the synthesis is claimed"
+              : "fix them before the synthesis is claimed";
+          clauses.push(`${unjudged.join("; ")}; ${fix}`);
         }
+        if (open.length > 0) {
+          clauses.push(
+            `lens tasks of ${ref.folder} are still open: ${open.join(", ")}; ` +
+              "claim it after every lens task is in done/ (Workflow 19 Panel step 13)",
+          );
+        }
+        if (clauses.length > 0) return { kind: "waiting", reason: clauses.join("; ") };
       }
     }
     // `agent` repeats `by` (D-30): the three readers of `by` stay as they are, and the two lines
@@ -349,28 +365,38 @@ export function claimPending(
   return { kind: "claimed", at };
 }
 
-// ── openLensSiblings: what the base consultant's synthesis claim waits for (47-29, GAP-47-15-R10). ──
-// Every other subtask whose `ref:` folder is `folder`, as `<task> (<stage>)` in code-unit order: each one in pending/,
-// and each one in claimed/ whose claim record names a lens adapter in `agent` (or, in an old record, `by`). A claimed/
-// entry that is not a directory, or a claim directory with no subtask in it, holds no subtask and is passed over.
+// ── openLensSiblings: what the marked synthesis claim waits for (47-29, GAP-47-15-R10; 47-31, WR-06, WR-07). ──
+// Runs only for a subtask marked `consult: synthesis` claimed by the base consultant adapter. Two lists, each in
+// code-unit order. `open` holds every other subtask whose one `ref:` folder is `folder`, as `<task> (<stage>)`: each
+// one in pending/ that is not itself marked (a marked one is another synthesis, never a lens task), and each one in
+// claimed/ whose claim record names a lens adapter in `agent` (or, in an old record, `by`). A claimed/ entry that is not
+// a directory, or a claim directory with no subtask in it, holds no subtask and is passed over.
 //
-// FAIL CLOSED (T-47-65). A sibling the scan cannot judge holds the claim too, as `<task> (<stage>, <why>)`: a subtask
-// file that is not a regular file or cannot be read, one with no valid `ref:` line, and, for a claimed sibling of this
-// folder, a claim record that is absent, not a regular file, unreadable, tampered or has no `at`, because its adapter
-// cannot be known. A damaged or planted file never opens the gate by failing to parse. The scan reads and never writes;
-// a listing of pending/ or claimed/ that fails is thrown to the caller, which refuses the claim.
-function openLensSiblings(queueRoot: string, task: string, folder: string): string[] {
+// FAIL CLOSED, SCOPED (T-47-65, T-47-77, WR-07). `unjudged` holds each sibling file the scan cannot judge and that could
+// belong to `folder`, as `<path> cannot be judged (<why>)`, the path from the queue root: a subtask file that is a
+// symbolic link, is not a regular file or cannot be read; one whose `ref:` lines are missing, include a bad line or
+// name `folder` beside another line; and, for a claimed sibling of this folder, `claimed/<task>/claim.md` when the
+// claim record is absent, not a regular file, unreadable, tampered or has no `at`, because its adapter cannot be known.
+// A readable regular file with at least one `ref:` line, every one naming a valid folder other than `folder`, cannot
+// belong here and is passed over, so a broken subtask of another consult never holds this one. A damaged or planted
+// file of this folder never opens the gate by failing to parse. The scan reads and never writes; a listing of pending/
+// or claimed/ that fails is thrown to the caller, which refuses the claim.
+function openLensSiblings(
+  queueRoot: string,
+  task: string,
+  folder: string,
+): { open: string[]; unjudged: string[] } {
   const open: string[] = [];
+  const unjudged: string[] = [];
   const pendingDir = join(queueRoot, "pending");
   if (queueEntry(pendingDir) !== null) {
     for (const name of readdirSync(pendingDir)) {
       if (!name.endsWith(".md")) continue;
       const sibling = name.slice(0, -".md".length);
       if (sibling === task || !isSafeQueueName(sibling)) continue;
-      const ref = siblingFolder(stagePath(queueRoot, sibling, "pending"));
-      if (ref === null) continue;
-      if (ref.kind === "unjudged") open.push(`${sibling} (pending, ${ref.why})`);
-      // Another marked synthesis of the folder is no lens task, so two of them never hold each other (47-31, WR-06).
+      const ref = siblingFolder(stagePath(queueRoot, sibling, "pending"), folder);
+      if (ref === null || ref.kind === "elsewhere") continue;
+      if (ref.kind === "unjudged") unjudged.push(`pending/${sibling}.md cannot be judged (${ref.why})`);
       else if (ref.folder === folder && !ref.marked) open.push(`${sibling} (pending)`);
     }
   }
@@ -379,10 +405,10 @@ function openLensSiblings(queueRoot: string, task: string, folder: string): stri
     for (const sibling of readdirSync(claimedDir)) {
       if (sibling === task || !isSafeQueueName(sibling)) continue;
       if (queueEntry(join(claimedDir, sibling))?.isDirectory() !== true) continue;
-      const ref = siblingFolder(stagePath(queueRoot, sibling, "claimed"));
-      if (ref === null) continue;
+      const ref = siblingFolder(stagePath(queueRoot, sibling, "claimed"), folder);
+      if (ref === null || ref.kind === "elsewhere") continue;
       if (ref.kind === "unjudged") {
-        open.push(`${sibling} (claimed, ${ref.why})`);
+        unjudged.push(`claimed/${sibling}/${sibling}.md cannot be judged (${ref.why})`);
         continue;
       }
       if (ref.folder !== folder) continue;
@@ -393,19 +419,27 @@ function openLensSiblings(queueRoot: string, task: string, folder: string): stri
       } catch {
         record = null;
       }
-      if (record?.kind !== "record") open.push(`${sibling} (claimed, its claim record cannot be read)`);
-      else if (lensAdapterSlot(record.agent) !== null || lensAdapterSlot(record.by) !== null) {
+      if (record?.kind !== "record") {
+        unjudged.push(`claimed/${sibling}/claim.md cannot be judged (the claim record cannot be read)`);
+      } else if (lensAdapterSlot(record.agent) !== null || lensAdapterSlot(record.by) !== null) {
         open.push(`${sibling} (claimed)`);
       }
     }
   }
-  return open.sort();
+  return { open: open.sort(), unjudged: unjudged.sort() };
 }
 
-// The folder a sibling subtask file names, null when nothing is there, or why it cannot be judged (T-47-65).
+// What a sibling subtask file says about `folder` (T-47-65, T-47-77): null when nothing is there; its one folder and
+// whether it is marked; `elsewhere` when every one of its `ref:` lines names a valid folder other than `folder`; or why
+// it cannot be judged.
 function siblingFolder(
   path: string,
-): { kind: "folder"; folder: string; marked: boolean } | { kind: "unjudged"; why: string } | null {
+  folder: string,
+):
+  | { kind: "folder"; folder: string; marked: boolean }
+  | { kind: "elsewhere" }
+  | { kind: "unjudged"; why: string }
+  | null {
   let text: string;
   try {
     const entry = queueEntry(path);
@@ -420,8 +454,17 @@ function siblingFolder(
     return { kind: "unjudged", why: `could not be read (${code ?? "unknown error"})` };
   }
   const ref = subtaskRefFolder(text);
-  if (ref.kind !== "folder") return { kind: "unjudged", why: "has no valid ref: line" };
-  return { kind: "folder", folder: ref.folder, marked: subtaskConsultMark(text).kind === "marked" };
+  if (ref.kind === "folder") {
+    return { kind: "folder", folder: ref.folder, marked: subtaskConsultMark(text).kind === "marked" };
+  }
+  const refs = text.split(/\r?\n/).filter((line) => line.startsWith("ref:"));
+  const elsewhere =
+    refs.length > 0 &&
+    refs.every((line) => {
+      const named = refLineFolder(line);
+      return named !== null && named !== folder;
+    });
+  return elsewhere ? { kind: "elsewhere" } : { kind: "unjudged", why: "has no valid ref: line" };
 }
 
 // ── completeTask: move the subtask to done/ and release the claim (RUN-01, Pitfall 1). ──────────
@@ -651,14 +694,20 @@ export function subtaskRefFolder(
   if (refs.length !== 1) {
     return { kind: "refused", reason: `the subtask carries ${refs.length} ref: lines, not one` };
   }
-  const folder = /^ref: \.grugops\/context\/([A-Za-z0-9._-]+)\/?$/.exec(refs[0])?.[1];
-  if (folder === undefined || !isSafeQueueName(folder)) {
+  const folder = refLineFolder(refs[0]);
+  if (folder === null) {
     return {
       kind: "refused",
       reason: `the line ${JSON.stringify(refs[0])} does not name one folder under .grugops/context/`,
     };
   }
   return { kind: "folder", folder };
+}
+
+// The one folder under .grugops/context/ that a single `ref:` line names, inside the task-name allowlist, or null.
+function refLineFolder(line: string): string | null {
+  const folder = /^ref: \.grugops\/context\/([A-Za-z0-9._-]+)\/?$/.exec(line)?.[1];
+  return folder === undefined || !isSafeQueueName(folder) ? null : folder;
 }
 
 // ── subtaskConsultMark: is this subtask the consult synthesis (47-31, WR-06, Workflow 19 Panel step 13)? ──────────

@@ -23,8 +23,9 @@
 //            `reclaimed TASK`, `released TASK (already done)`, `kept TASK (...)` or `left NAME (...)` line each, where a
 //            kept task's pending file already exists and a left name is a claimed/ entry the sweep cannot judge.
 //   exit 1 → an outcome to act on, never an error: stdout holds one line (`lost TASK`; `not-done TASK: ...`, which
-//            leaves the task in claimed/; or `refused TASK: lens tasks of FOLDER are still open: ...`, which leaves the
-//            task in pending/ and names each open lens task, see THE SYNTHESIS WAITS below).
+//            leaves the task in claimed/; or `refused TASK: lens tasks of FOLDER are still open: ...` or
+//            `refused TASK: PATH cannot be judged (...); ...`, which leave the task in pending/ and name each open lens
+//            task or each file the gate cannot judge, see THE SYNTHESIS WAITS below).
 //   exit 2 → could not run or refused: a bad argument, a root with no .grugops directory, a symbolic link or a
 //            non-directory on the way to the queue, a task name outside the allowlist, a refused owner, a level outside
 //            the closed set, no pending subtask, a task already in done/, a task with no claim directory, a tampered
@@ -58,7 +59,10 @@
 // adapter, exits 1 with the `refused` line and moves nothing while another subtask of the same `ref:` folder that is not
 // itself marked is in pending/, or one is in claimed/ under a lens adapter, because the synthesis is written only after
 // every lens task is in done/. The rule is the embedded claimPending's. A subtask with no mark, such as a routing or
-// single-mode task, is never held, and neither is a claim by any other adapter.
+// single-mode task, is never held, and neither is a claim by any other adapter. For that gated claim only, a sibling
+// file that could belong to the folder and cannot be judged (a link, not a regular file, unreadable, a missing or bad
+// `ref:` line, or a claim record that cannot be read) also holds it, named by its path in its own clause:
+// `refused TASK: PATH cannot be judged (WHY); fix it before the synthesis is claimed` (47-31, WR-07).
 //
 // THE NUMBER IS EXACT OR REFUSED (RUN-02). `free` is what stops an over-spawn, so a read that fails is exit 2 and never a
 // number. A missing config, a missing key or a malformed value is not a failed read: it falls back to the documented
@@ -92,7 +96,7 @@ import * as nodePath from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import { closeSync, constants as fsConstants, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, realpathSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { join, parse, resolve, sep } from "node:path";
-export const RUNNABLE_SET_STAMP = "sha256:a7423d57de9068c0640fd9cd232b211ee119fda1317abd38745a42871b8fb127";
+export const RUNNABLE_SET_STAMP = "sha256:7c56b538ef06c44bf2e829a396683e61a848c09aef85e3b13311b9284b24ad9f";
 export const RUNNABLE_SET = Object.freeze(["claim.js", "note.js", "state-check.js", "state-roll.js", "trace-render.js", "upstream.js"]);
 export const RUNNABLE_SELF = "claim.js";
 // from install/state-layout.ts
@@ -311,14 +315,21 @@ export function claimPending(queueRoot, task, by, level) {
             // done/. The key is the task's own mark; the base consultant adapter is only the second condition, so a routing
             // or single-mode claim by that adapter is never held.
             if (mark.kind === "marked" && by === `${CONSULT_ADAPTER_PREFIX}${CONSULT_ROLE_STEM}`) {
-                const open = openLensSiblings(queueRoot, task, ref.folder);
-                if (open.length > 0) {
-                    return {
-                        kind: "waiting",
-                        reason: `lens tasks of ${ref.folder} are still open: ${open.join(", ")}; ` +
-                            "claim it after every lens task is in done/ (Workflow 19 Panel step 13)",
-                    };
+                const { open, unjudged } = openLensSiblings(queueRoot, task, ref.folder);
+                const clauses = [];
+                // WR-07: a file the scan cannot judge is named by its path in its own clause, never as a lens task.
+                if (unjudged.length > 0) {
+                    const fix = unjudged.length === 1
+                        ? "fix it before the synthesis is claimed"
+                        : "fix them before the synthesis is claimed";
+                    clauses.push(`${unjudged.join("; ")}; ${fix}`);
                 }
+                if (open.length > 0) {
+                    clauses.push(`lens tasks of ${ref.folder} are still open: ${open.join(", ")}; ` +
+                        "claim it after every lens task is in done/ (Workflow 19 Panel step 13)");
+                }
+                if (clauses.length > 0)
+                    return { kind: "waiting", reason: clauses.join("; ") };
             }
         }
         // `agent` repeats `by` (D-30): the three readers of `by` stay as they are, and the two lines
@@ -347,6 +358,7 @@ export function claimPending(queueRoot, task, by, level) {
 }
 function openLensSiblings(queueRoot, task, folder) {
     const open = [];
+    const unjudged = [];
     const pendingDir = join(queueRoot, "pending");
     if (queueEntry(pendingDir) !== null) {
         for (const name of readdirSync(pendingDir)) {
@@ -355,12 +367,11 @@ function openLensSiblings(queueRoot, task, folder) {
             const sibling = name.slice(0, -".md".length);
             if (sibling === task || !isSafeQueueName(sibling))
                 continue;
-            const ref = siblingFolder(stagePath(queueRoot, sibling, "pending"));
-            if (ref === null)
+            const ref = siblingFolder(stagePath(queueRoot, sibling, "pending"), folder);
+            if (ref === null || ref.kind === "elsewhere")
                 continue;
             if (ref.kind === "unjudged")
-                open.push(`${sibling} (pending, ${ref.why})`);
-            // Another marked synthesis of the folder is no lens task, so two of them never hold each other (47-31, WR-06).
+                unjudged.push(`pending/${sibling}.md cannot be judged (${ref.why})`);
             else if (ref.folder === folder && !ref.marked)
                 open.push(`${sibling} (pending)`);
         }
@@ -372,11 +383,11 @@ function openLensSiblings(queueRoot, task, folder) {
                 continue;
             if (queueEntry(join(claimedDir, sibling))?.isDirectory() !== true)
                 continue;
-            const ref = siblingFolder(stagePath(queueRoot, sibling, "claimed"));
-            if (ref === null)
+            const ref = siblingFolder(stagePath(queueRoot, sibling, "claimed"), folder);
+            if (ref === null || ref.kind === "elsewhere")
                 continue;
             if (ref.kind === "unjudged") {
-                open.push(`${sibling} (claimed, ${ref.why})`);
+                unjudged.push(`claimed/${sibling}/${sibling}.md cannot be judged (${ref.why})`);
                 continue;
             }
             if (ref.folder !== folder)
@@ -389,16 +400,17 @@ function openLensSiblings(queueRoot, task, folder) {
             catch {
                 record = null;
             }
-            if (record?.kind !== "record")
-                open.push(`${sibling} (claimed, its claim record cannot be read)`);
+            if (record?.kind !== "record") {
+                unjudged.push(`claimed/${sibling}/claim.md cannot be judged (the claim record cannot be read)`);
+            }
             else if (lensAdapterSlot(record.agent) !== null || lensAdapterSlot(record.by) !== null) {
                 open.push(`${sibling} (claimed)`);
             }
         }
     }
-    return open.sort();
+    return { open: open.sort(), unjudged: unjudged.sort() };
 }
-function siblingFolder(path) {
+function siblingFolder(path, folder) {
     let text;
     try {
         const entry = queueEntry(path);
@@ -418,9 +430,16 @@ function siblingFolder(path) {
         return { kind: "unjudged", why: `could not be read (${code ?? "unknown error"})` };
     }
     const ref = subtaskRefFolder(text);
-    if (ref.kind !== "folder")
-        return { kind: "unjudged", why: "has no valid ref: line" };
-    return { kind: "folder", folder: ref.folder, marked: subtaskConsultMark(text).kind === "marked" };
+    if (ref.kind === "folder") {
+        return { kind: "folder", folder: ref.folder, marked: subtaskConsultMark(text).kind === "marked" };
+    }
+    const refs = text.split(/\r?\n/).filter((line) => line.startsWith("ref:"));
+    const elsewhere = refs.length > 0 &&
+        refs.every((line) => {
+            const named = refLineFolder(line);
+            return named !== null && named !== folder;
+        });
+    return elsewhere ? { kind: "elsewhere" } : { kind: "unjudged", why: "has no valid ref: line" };
 }
 export function completeTask(queueRoot, task) {
     assertSafeQueueTask(task);
@@ -570,14 +589,18 @@ export function subtaskRefFolder(text) {
     if (refs.length !== 1) {
         return { kind: "refused", reason: `the subtask carries ${refs.length} ref: lines, not one` };
     }
-    const folder = /^ref: \.grugops\/context\/([A-Za-z0-9._-]+)\/?$/.exec(refs[0])?.[1];
-    if (folder === undefined || !isSafeQueueName(folder)) {
+    const folder = refLineFolder(refs[0]);
+    if (folder === null) {
         return {
             kind: "refused",
             reason: `the line ${JSON.stringify(refs[0])} does not name one folder under .grugops/context/`,
         };
     }
     return { kind: "folder", folder };
+}
+function refLineFolder(line) {
+    const folder = /^ref: \.grugops\/context\/([A-Za-z0-9._-]+)\/?$/.exec(line)?.[1];
+    return folder === undefined || !isSafeQueueName(folder) ? null : folder;
 }
 export function subtaskConsultMark(text) {
     const marks = text.split(/\r?\n/).filter((line) => line.startsWith("consult:"));
