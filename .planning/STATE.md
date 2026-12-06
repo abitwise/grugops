@@ -5,16 +5,16 @@ milestone_name: Upstream design, consultation and one-command install
 current_phase: 47
 current_phase_name: Universal consultant
 status: executing
-stopped_at: Completed 47-30-PLAN.md
-last_updated: "2026-12-06T22:08:04.748Z"
+stopped_at: Completed 47-31-PLAN.md
+last_updated: "2026-12-06T22:29:57.243Z"
 last_activity: 2026-12-05
 last_activity_desc: Phase 47 execution started
-state_head: 1c16d171ccfd3ed603758ad9e98de68cfb9dfc54
+state_head: 8fbfb1cb22ba803e6d3a2757e8f133cebf677811
 progress:
   total_phases: 6
   completed_phases: 3
   total_plans: 90
-  completed_plans: 86
+  completed_plans: 87
   percent: 50
 ---
 
@@ -991,6 +991,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 47 P25 | 2 min | 3 tasks | 2 files |
 | Phase 47 P27 | 48 min | 3 tasks | 5 files |
 | Phase 47 P30 | 13 min | 3 tasks | 7 files |
+| Phase 47 P31 | 18 min | 2 tasks | 17 files |
 
 ## Accumulated Context
 
@@ -2819,6 +2820,9 @@ Recent decisions affecting current work:
 - [Phase 47]: 47-27: IN-01 fixed only after the R3 note fix cafa5a59; host loading settled per host by live runs, run-time field honouring stays UNKNOWN - verify
 - [Phase 47]: 47-30: the catalog's launch-role sentence derives from subagents.verifiedLive; LAUNCH_ROLE_SESSION removed (WR-08, D-26)
 - [Phase 47]: 47-30: LIVE-5 guards table rows naming a non-spawn host with no sub-agent live run; a spawn clause there needs UNKNOWN - verify
+- [Phase 47]: 47-31: the synthesis gate's key is the subtask's own line consult: synthesis; the base consultant adapter is only the second condition, so routing and single-mode claims are never held (WR-06)
+- [Phase 47]: 47-31: a consult: line other than exactly consult: synthesis, or a second one, is refused at claim time for every adapter, so a typo never turns the gate off
+- [Phase 47]: 47-31: the fail-closed scan passes over only a readable file whose every ref: line names another valid folder; any other unjudged file holds the gated synthesis claim and is named '<path> cannot be judged (<why>)' in its own clause before the open-lens clause (WR-07, T-47-77)
 
 ### Pending Todos
 
@@ -3232,8 +3236,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-06T22:08:03.853Z
-Stopped at: Completed 47-30-PLAN.md
+Last session: 2026-12-06T22:29:56.298Z
+Stopped at: Completed 47-31-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
