@@ -220,6 +220,12 @@ export function runnableSpecs(set) {
  * Plan 47-21 (2026-12-05, CON-06, D-28, CR-01) replaces that predicate in the claim.ts row's scripts/claim.ts roots
  * with lensThreadRefusal, which drops the claim-time bound and returns the reason a lens task is not done.
  * EMBED_SPEC_COUNT stays 7.
+ * Plan 47-24 (2026-12-06, GAP-47-15-R07, CON-07) adds FACTORY_CONFIG_REL to the install/state-layout.ts roots of the
+ * state checker's row, and a new authority after it, install/consult-pin.ts with the root consultRiskPinFindings: the
+ * one CON-07 risk-pin check, whose line the structure validator and the installer print too, so state-check reports a
+ * `risk` pin in consult.lenses.pin with that line. It imports nothing, so its place in the row is free. The claim.ts and
+ * note.ts rows embed scripts/consult-model.ts, which now imports the line from install/consult-pin.ts, but their roots
+ * do not reach parseConsultConfig, so neither row reaches that import and neither changes. EMBED_SPEC_COUNT stays 7.
  */
 export const EMBED_SPECS = Object.freeze([
     {
@@ -245,8 +251,10 @@ export const EMBED_SPECS = Object.freeze([
                     "CONTEXT_REL",
                     "CONTEXT_ARCHIVE_REL",
                     "BUILD_REQUESTS_REL",
+                    "FACTORY_CONFIG_REL",
                 ],
             },
+            { module: "install/consult-pin.ts", roots: ["consultRiskPinFindings"] },
             {
                 module: "scripts/state-rules.ts",
                 roots: [

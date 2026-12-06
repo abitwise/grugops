@@ -256,6 +256,7 @@ import {
   TRACEABILITY_REL,
   TRACE_DIR_REL,
   BUDGETS,
+  FACTORY_CONFIG_REL,
 } from "./state-layout.js";
 // Phase 38 (plan 38-03, D-09, D-10, D-17): the v3 state migrate's planner and its proof. Pure functions over bytes the
 // installer reads; the module imports nothing outside install/ and node:, so this edge keeps install/ free of scripts/.
@@ -10336,7 +10337,7 @@ function reportConsultRiskPin(): void {
   if (!Object.prototype.hasOwnProperty.call(parsed, "consult")) return;
   for (const line of consultRiskPinFindings((parsed as Record<string, unknown>).consult)) {
     verify(
-      `.grugops/factory.config.json: ${line}\n` +
+      `${FACTORY_CONFIG_REL}: ${line}\n` +
         `                 Remove "risk" from consult.lenses.pin. This installer read the file and left it untouched.`,
     );
   }

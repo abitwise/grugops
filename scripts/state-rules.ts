@@ -75,7 +75,10 @@ export type IntegrityKey =
   | "runnable-version-skew"
   // Plan 45-04 (2026-11-26, D-05): a build-request record the one grammar (scripts/build-request-model.ts) refuses,
   // named by its file and the refusal code; the code is the whole detail, so no file text reaches the finding.
-  | "build-request-refused";
+  | "build-request-refused"
+  // Plan 47-24 (2026-12-06, GAP-47-15-R07, CON-07): a factory config whose consult.lenses.pin names `risk`, which would
+  // make the risk lens always-on; the note is the CON-07 line of install/consult-pin.ts, the validator's own line.
+  | "consult-risk-pin";
 
 /** An integrity finding: about no budget, so it carries its note in place of a measure. */
 export function integrityFinding(rel: string, key: IntegrityKey, note: string, line?: number): StateFinding {

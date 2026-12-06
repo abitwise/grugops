@@ -313,7 +313,7 @@ The `consult` object sets how a consult runs. It takes `mode` and, optionally, `
 
 `lenses` takes only `allow` and `pin`, and a lens is one of the four fixed lenses, named once per array. Dynamic lenses are named by the routing pass for each question and never by configuration (D-05). The panel cap of 4 lenses is a Workflow 19 rule, not a configuration key (D-06). `lenses` has no effect in `single` mode.
 
-The structure validator checks this shape through `scripts/consult-model.ts`, the one module that defines the `consult` grammar and the lens names, and refuses an unknown sub-key or value by name with the allowed set quoted back. The file's top-level key set is open (see *What is closed, and what is not* above), so a misspelled top-level key such as `consul` is not refused: its effect is the absent default, `single` on request only.
+The structure validator checks this shape through `scripts/consult-model.ts`, the one module that defines the `consult` grammar and the lens names, and refuses an unknown sub-key or value by name with the allowed set quoted back. On a host, `install.js` and `tools/grugops/state-check.js` print the same CON-07 line for a `risk` pin: the installer as a `verify` item that ends the run INCOMPLETE (exit 3), and state-check as a `consult-risk-pin` finding. Neither edits the file. The file's top-level key set is open (see *What is closed, and what is not* above), so a misspelled top-level key such as `consul` is not refused: its effect is the absent default, `single` on request only.
 
 ## Config-dial contract (lean → enterprise)
 

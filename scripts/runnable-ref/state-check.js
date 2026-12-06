@@ -40,6 +40,13 @@
 // entry for either (plan 37-23, WR-02), and a `MOVE-ONLY` line per move-only surface with its live and
 // archived record counts, printed on every run. state-check itself never moves anything.
 //
+// THE CONSULT RISK PIN (plan 47-24, GAP-47-15-R07, CON-07). It reads .grugops/factory.config.json and reports a `risk`
+// entry in consult.lenses.pin as one consult-risk-pin finding under the marker's severity, whose note is the CON-07 line
+// of install/consult-pin.ts, the line the structure validator and the installer print. A config it cannot read as a
+// regular file, or that is not a JSON object, gives no finding and never stops the check: it is not the config's
+// validator. A present regular file that then fails to read is a consult-risk-pin finding saying the check did not run
+// (READ-1). It never writes the config.
+//
 // TRACE FRESHNESS (plan 37-09, D-01, D-03). Last, it checks that the rendered trace files match the published
 // notes, with the renderer's own code: the embedded collectTraceNotes reads every task of the live and the
 // archive context roots through the embedded note reader (readRawNotesWithSkips, its skip arms and its seal
@@ -125,7 +132,8 @@
 //
 // NOTHING HERE IS RETYPED. Every budget number, state path and rule this file uses sits in the generated
 // region, copied verbatim from its authority by scripts/generate-runnable-embeds.ts: BUDGETS and the state
-// paths from install/state-layout.ts, the budget, record, marker and sanitizing rules from
+// paths from install/state-layout.ts, the CON-07 risk-pin check from install/consult-pin.ts, the budget, record, marker
+// and sanitizing rules from
 // scripts/state-rules.ts, the board grammar from scripts/board-model.ts, the trace model from
 // scripts/trace-model.ts, the non-blocking reader and the note read path from scripts/context-io.ts (never
 // its writer), and the stamp reader from scripts/runnable-stamp.ts. scripts/runnable-embeds-freshness.ts fails
@@ -146,7 +154,7 @@ import * as nodePath from "node:path";
 import { createHash } from "node:crypto";
 import { closeSync, constants as fsConstants, fstatSync, lstatSync, openSync, readSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { join, parse, resolve, sep } from "node:path";
-export const RUNNABLE_SET_STAMP = "sha256:236ac2157b76af5a10d746adb65940507ce82a0d9e47830751bfb927df6ff72c";
+export const RUNNABLE_SET_STAMP = "sha256:2604bc7935ef8731e60104af4d626966151625bf6c08892d120bd4d1879ee22f";
 export const RUNNABLE_SET = Object.freeze(["claim.js", "note.js", "state-check.js", "state-roll.js", "trace-render.js", "upstream.js"]);
 export const RUNNABLE_SELF = "state-check.js";
 // from install/state-layout.ts
@@ -164,6 +172,7 @@ export const PROGRESS_REL = `${MEMORY_BANK_REL}/60-progress.md`;
 export const DECISIONS_REL = `${MEMORY_BANK_REL}/50-decisions`;
 export const DECISIONS_ARCHIVE_REL = `${ARCHIVE_REL}/decisions`;
 export const GRUGOPS_DIR_REL = ".grugops";
+export const FACTORY_CONFIG_REL = `${GRUGOPS_DIR_REL}/factory.config.json`;
 export const CONTEXT_REL = `${GRUGOPS_DIR_REL}/context`;
 export const QUEUE_REL = `${GRUGOPS_DIR_REL}/queue`;
 export const QUEUE_DONE_REL = `${QUEUE_REL}/done`;
@@ -194,6 +203,26 @@ export const BUDGETS = Object.freeze({
     /** Rows the Done column keeps; older rows move to the Done archive. */
     doneRows: 20,
 });
+// from install/consult-pin.ts
+export const CONSULT_PIN_RISK_LENS = "risk";
+export function consultRiskPinLine() {
+    return (`consult.lenses.pin names "${CONSULT_PIN_RISK_LENS}", which can never be pinned: the risk lens joins ` +
+        `only when the routing pass says the question calls for it (CON-07)`);
+}
+function consultPinIsObject(value) {
+    return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+export function consultRiskPinFindings(consult) {
+    if (!consultPinIsObject(consult))
+        return [];
+    const lenses = consult.lenses;
+    if (!consultPinIsObject(lenses))
+        return [];
+    const pin = lenses.pin;
+    if (!Array.isArray(pin))
+        return [];
+    return pin.some((entry) => entry === CONSULT_PIN_RISK_LENS) ? [consultRiskPinLine()] : [];
+}
 export function integrityFinding(rel, key, note, line) {
     return { rel, key, measured: null, budget: null, unit: null, ...(line === undefined ? {} : { line }), note };
 }
@@ -2693,6 +2722,49 @@ function runnableSkewFindings() {
     }
     return out;
 }
+/**
+ * The CON-07 risk-pin finding of the factory config (plan 47-24, GAP-47-15-R07, CON-07, S-08). The risk lens joins a
+ * consult panel only when the routing pass says the question calls for it, so a `risk` entry in consult.lenses.pin
+ * would make it always-on. The embedded consultRiskPinFindings (install/consult-pin.ts) gives the line the structure
+ * validator and the installer print, and each line is one consult-risk-pin finding under the marker's severity.
+ *
+ * state-check is not the config's validator, so a config whose shape it cannot use gives no finding here and never
+ * stops the check: absent, outside the root, on a linked parent chain, a symbolic link at its own path (never
+ * followed), not a regular file (never opened), or not a JSON object. A regular file it opened and then could not read
+ * (an I/O error, or it vanished) is different: READ-1 (plan 37-25) never lets a failed read pass as "no data", so that
+ * is one consult-risk-pin finding saying the check did not run, as a build-request read failure is a named finding.
+ * The read is the embedded non-blocking reader at READ_CEILING_BYTES, as for every state file, and the config is only
+ * read, never written.
+ */
+function consultRiskPinReport() {
+    const at = locate(FACTORY_CONFIG_REL);
+    if (at.kind !== "inside" || at.entry.isSymbolicLink() || !at.target.isFile())
+        return [];
+    const notRead = (condition) => [
+        integrityFinding(FACTORY_CONFIG_REL, "consult-risk-pin", `the file is present and could not be read (${condition}), so the CON-07 risk-pin check did not run`),
+    ];
+    let text;
+    try {
+        text = readRegularFileOrNull(at.real, READ_CEILING_BYTES, "factory config");
+    }
+    catch (e) {
+        return notRead(e instanceof ReadPositionRefusal ? e.condition : codeOf(e));
+    }
+    if (text === null)
+        return notRead("it vanished after it was seen");
+    let parsed;
+    try {
+        parsed = JSON.parse(text);
+    }
+    catch {
+        return [];
+    }
+    if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed))
+        return [];
+    if (!Object.prototype.hasOwnProperty.call(parsed, "consult"))
+        return [];
+    return consultRiskPinFindings(parsed.consult).map((line) => integrityFinding(FACTORY_CONFIG_REL, "consult-risk-pin", line));
+}
 /** The command a ROLLABLE line names. state-roll is shipped beside this file under tools/grugops/. */
 const ROLL_COMMAND = "node tools/grugops/state-roll.js";
 /** A finding with every value read from the repository made printable. Text and JSON both print these. */
@@ -2731,6 +2803,8 @@ try {
     trace = { ...traced, findings: sortFindings(traced.findings).map(printableFinding) };
     // The sibling programs' build stamps (plan 37-24, D-17, WR-05): a finding under the marker's severity.
     const skew = runnableSkewFindings();
+    // A `risk` pin in the factory config (plan 47-24, CON-07): the validator's line, under the marker's severity.
+    const consultRiskPin = consultRiskPinReport();
     rollable = rollableSurfaces(board.doneRows, progress.bytes, progress.entries, BUDGETS);
     moveOnly = [queueDone.surface, decisions.surface];
     findings = sortFindings([
@@ -2748,6 +2822,7 @@ try {
         ...decisions.findings,
         ...traced.findings,
         ...skew,
+        ...consultRiskPin,
     ]).map(printableFinding);
 }
 catch (e) {

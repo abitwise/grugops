@@ -103,7 +103,7 @@ import { readJsonText, keyCount, memberNamed, documentValue, appendElements, add
 import { CLAUDE_CODE_LEVEL_FLOOR, HOST_SKILL_DIRS, HOST_TOOLS, KIT_ROUTE, OPENCODE_CONFIG_REL, OPENCODE_RULE_SCOPE, POINTER_LINE, agentCommand, agentFlag, carriesKitRoute, commandContextFromRecord, entryOwners, findClaudeOnPath, hostFootprint, hostForFlag, hostPointers, launchInvoke, launchLiveNote, launchSession, routeCarriers, reachVia, scriptCommand, strandedBy, } from "./host-tools.js";
 // Phase 36 D-13: the one state path authority. Constants only, imports nothing, so this edge keeps install/
 // free of scripts/ imports. STATE_ROOTS is the one protected root list isPruneProtected reads.
-import { BOARD_DONE_ARCHIVE_REL, BOARD_REL, CONTEXT_ARCHIVE_REL, LAYOUT_MARKER_CONTENT, LAYOUT_MARKER_REL, LEGACY_BOARD_REL, LEGACY_HANDOFFS_REL, LEGACY_STATE_ROOT_REL, MEMORY_BANK_REL, CONTEXT_REL, CONTEXT_THREADS_IGNORE_RULE, MIGRATE_STAGING_REL, NFR_CATALOG_REL, PROGRESS_REL, QUEUE_CLAIMED_REL, QUEUE_PENDING_REL, STATE_ROOT_REL, STATE_ROOTS, TICKETS_REL, TRACEABILITY_REL, TRACE_DIR_REL, BUDGETS, } from "./state-layout.js";
+import { BOARD_DONE_ARCHIVE_REL, BOARD_REL, CONTEXT_ARCHIVE_REL, LAYOUT_MARKER_CONTENT, LAYOUT_MARKER_REL, LEGACY_BOARD_REL, LEGACY_HANDOFFS_REL, LEGACY_STATE_ROOT_REL, MEMORY_BANK_REL, CONTEXT_REL, CONTEXT_THREADS_IGNORE_RULE, MIGRATE_STAGING_REL, NFR_CATALOG_REL, PROGRESS_REL, QUEUE_CLAIMED_REL, QUEUE_PENDING_REL, STATE_ROOT_REL, STATE_ROOTS, TICKETS_REL, TRACEABILITY_REL, TRACE_DIR_REL, BUDGETS, FACTORY_CONFIG_REL, } from "./state-layout.js";
 // Phase 38 (plan 38-03, D-09, D-10, D-17): the v3 state migrate's planner and its proof. Pure functions over bytes the
 // installer reads; the module imports nothing outside install/ and node:, so this edge keeps install/ free of scripts/.
 import { budgetEntryNames, contextArchiveListing, contextFolderRel, contextTicketIds, fileBytesFinding, formatFinding, markerState, migrateListing, migratedContextTicketIds, movedRel, planContextArchive, planStateMigrate, proveStateMigrate, stripControlChars, } from "./state-migrate.js";
@@ -9238,7 +9238,7 @@ function reportConsultRiskPin() {
     if (!Object.prototype.hasOwnProperty.call(parsed, "consult"))
         return;
     for (const line of consultRiskPinFindings(parsed.consult)) {
-        verify(`.grugops/factory.config.json: ${line}\n` +
+        verify(`${FACTORY_CONFIG_REL}: ${line}\n` +
             `                 Remove "risk" from consult.lenses.pin. This installer read the file and left it untouched.`);
     }
 }

@@ -52,6 +52,7 @@ import {
   CONTEXT_REL,
   DECISIONS_ARCHIVE_REL,
   DECISIONS_REL,
+  FACTORY_CONFIG_REL,
   GRUGOPS_ARCHIVE_REL,
   GRUGOPS_DIR_REL,
   LAYOUT_MARKER_CONTENT,
@@ -264,13 +265,15 @@ const READ_SITE_ROWS: readonly ReadSiteRow[] = [
   ...rows("trace-render", TR, "listDir:readdirSync#0", ["compareTraceTree#0", "<top>#0"]),
 
   // state-check: the embedded reader (the state reader, the trace reader, the note walk, the sibling stamp read, and
-  // since plan 45-04, 2026-11-26, D-05, each build-request record the grammar check opens: buildRequestFindings#0).
+  // since plan 45-04, 2026-11-26, D-05, each build-request record the grammar check opens: buildRequestFindings#0; and
+  // since plan 47-24, 2026-12-06, CON-07, the factory config the risk-pin check reads: consultRiskPinReport#0).
   ...rows("state-check", SC, "readRegularFileOrNull:openSync#0", [
     "readRawNotesWithSkips#0",
     "readState#0",
     "readTraceText#0",
     "runnableSkewFindings#0",
     "buildRequestFindings#0",
+    "consultRiskPinReport#0",
   ]),
   ...rows("state-check", SC, "readRegularFileOrNull:fstatSync#0", [
     "readRawNotesWithSkips#0",
@@ -278,6 +281,7 @@ const READ_SITE_ROWS: readonly ReadSiteRow[] = [
     "readTraceText#0",
     "runnableSkewFindings#0",
     "buildRequestFindings#0",
+    "consultRiskPinReport#0",
   ]),
   ...rows("state-check", SC, "readRegularFileOrNull:readSync#0", [
     "readRawNotesWithSkips#0",
@@ -285,6 +289,7 @@ const READ_SITE_ROWS: readonly ReadSiteRow[] = [
     "readTraceText#0",
     "runnableSkewFindings#0",
     "buildRequestFindings#0",
+    "consultRiskPinReport#0",
   ]),
   ...rows("state-check", SC, "readRawNotesWithSkips:readdirSync#0"),
   // state-check: the one absence owner (plan 37-28, D-18), under each caller, and the generated listing.
@@ -530,6 +535,9 @@ function stateCheckRepo(): string | { readonly skip: string } {
   plant(root, `${NFR_DIR_REL}/NFR-001.md`, "# NFR-001\n");
   // Plan 45-04 (BR-07): one admitted build request, so the build-request folder's listing is reached.
   plant(root, `${BUILD_REQUESTS_REL}/BR-1.md`, BUILD_REQUEST_BR_1);
+  // Plan 47-24 (CON-07): a factory config with a pin that is not `risk`, so the risk-pin check's read is reached and
+  // the unfaulted run prints no consult-risk-pin finding.
+  plant(root, FACTORY_CONFIG_REL, '{ "consult": { "mode": "panel", "lenses": { "pin": ["finance"] } } }\n');
   // Plan 37-28: taskA's `notes` is a link to `real-notes`, so the absence owner's stat of a link is reached.
   plant(root, `${CONTEXT_REL}/taskA/real-notes/n1.md`, noteText("n1", ["ABC-001", "NFR-001", "src/a.ts"]));
   const skip = linkOrSkip(
