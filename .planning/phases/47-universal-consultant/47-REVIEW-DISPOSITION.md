@@ -5,11 +5,11 @@ titles: json
 findings:
   - id: WR-06
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "The synthesis gate keys on the base adapter, not on the synthesis task, so it also gates routing and single-mode claims and can deadlock two base-consultant subtasks of one folder"
   - id: WR-07
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "The gate's fail-closed scan is queue-wide, so one malformed subtask in any folder blocks every base-consultant claim, and the refusal names it as a lens task of the wrong folder"
   - id: WR-08
     severity: warning
@@ -83,9 +83,9 @@ findings:
     severity: info
     disposition: accepted
     title: "The threads ignore rule is matched only by exact text, so equivalent user rules still get a block and a doctor WARN"
-open: 8
+open: 6
 total: 20
-recorded: 2026-12-06T22:06:49Z
+recorded: 2026-12-06T23:09:41Z
 ---
 
 # Phase 47 — code review disposition
@@ -94,8 +94,6 @@ Every finding starts `open`. The phase-47 gap plans (`/gsd-plan-phase 47 --gaps`
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
-| WR-06 | warning | open | - |
-| WR-07 | warning | open | - |
 | IN-06 | info | open | - |
 | IN-07 | info | open | - |
 | IN-08 | info | open | - |
@@ -109,6 +107,8 @@ Every finding starts `open`. The phase-47 gap plans (`/gsd-plan-phase 47 --gaps`
 | WR-03 | warning | fixed | plan 47-20 Task 3, commits c980cf4b (RED) and 07119663 (GREEN): the config reference names lens adapter stems (`consultant-<lens>`) as admitted and states the lens precedence rule |
 | WR-04 | warning | fixed | plan 47-20 Tasks 1-2, commits baa5cc48, 469fb40c and 79c0e5ba: the `docs/usage.md` start table, C-28-027 and C-28-029 say the Orchestrator spawns from the generated role set, with the role switch only where sub-agents are off |
 | WR-05 | warning | fixed | plan 47-28 Task 1, commit f5c21298 (with the post-wave census fix 8a1b0c1e): install counts the checked pi-subagents package in every documented source form (`npm:`, `git:` and https). The named-Pi refusal stays, because D-25 and HOST-04 require it; the review's name-suffix match was not used because it would count an unchecked fork |
+| WR-06 | warning | fixed | plan 47-31 Task 1, commits 64c83ab4 (RED) and 0992d4a4 (GREEN): the synthesis gate is keyed on the subtask's own line `consult: synthesis`, and the base consultant adapter is only the second condition, so a routing or single-mode claim is never held and two marked subtasks never hold each other; plan 47-34 Task 1, commit f78602c3 (Workflow 19 Panel step 13 tells the Orchestrator to write `consult: synthesis`) |
+| WR-07 | warning | fixed | plan 47-31 Task 2, commits d80135fa (RED) and 7556e14b (GREEN): the fail-closed scan holds only a marked synthesis claim, and only on a file that could belong to its folder, and names that file by its path in its own clause, `<path> cannot be judged (<why>)`; plan 47-34 Task 1, commit f78602c3 (Workflow 19 Panel step 13 explains the cannot-judge refusal) |
 | WR-08 | warning | fixed | plan 47-30 Task 1, commit 19b1dfb8 (the catalog's launch-role sentence comes from `subagents.verifiedLive`); plan 47-30 Task 2, commit 67164962 (LIVE-5, and the docs/usage.md start row says `UNKNOWN - verify`) |
 | IN-01 | info | fixed | plan 47-19 Task 3, commit 170a1e5a (the `OPENCODE_LAUNCH_PERMISSIONS` comment); plan 47-20 Task 2, commit 469fb40c (`docs/how-it-works.md` and `subagent.frontmatter.md` name the four hosts verified live and keep `UNKNOWN - verify` for Antigravity CLI); plan 47-27 Task 2, commit cafa5a59 (the R3 note that 47-20 deferred no longer calls host loading unknown) |
 | IN-02 | info | fixed | plan 47-28 Task 2, commit 08362233 (with the post-wave fixes b4a6a268, 0582a898 and b54cff56): a retired Antigravity role's empty `grugops-<name>/` folder is removed with its file |
