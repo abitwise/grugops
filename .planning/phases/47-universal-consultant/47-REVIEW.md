@@ -1,8 +1,8 @@
 ---
 phase: 47-universal-consultant
-reviewed: 2026-12-04T08:21:54Z
+reviewed: 2026-12-06T12:00:00Z
 depth: standard
-files_reviewed: 86
+files_reviewed: 80
 files_reviewed_list:
   - agent-factory/config/factory.config.md
   - agent-factory/packaging/adapters.md
@@ -11,269 +11,240 @@ files_reviewed_list:
   - agent-factory/roles/ba-pm.md
   - agent-factory/roles/consultant.md
   - agent-factory/roles/designer.md
-  - agent-factory/roles/orchestrator.md
-  - agent-factory/roles/_role-switch-protocol.md
-  - agent-factory/roles/system-analyst.md
-  - agent-factory/workflows/17-task-claim.md
+  - agent-factory/roles/software-engineer.md
+  - agent-factory/roles/tech-lead.md
   - agent-factory/workflows/19-consult.md
-  - CLAUDE.md
+  - agent-factory/workflows/20-upstream-sources.md
+  - .agents/agents/grugops-orchestrator.md
   - docs/audit/28-claim-registry.md
-  - docs/audit/29-style-dispositions/47-08.md
-  - docs/audit/29-style-dispositions/47-12.md
+  - docs/audit/29-style-dispositions/47-20.md
+  - docs/audit/29-style-dispositions/47-23.md
   - docs/how-it-works.md
+  - docs/reference/agents/architect-design.md
+  - docs/reference/agents/ba-pm.md
+  - docs/reference/agents/consultant.md
+  - docs/reference/agents/designer.md
+  - docs/reference/agents/orchestrator.md
+  - docs/reference/agents/software-engineer.md
+  - docs/reference/agents/tech-lead.md
   - docs/usage.md
-  - install/claude-version-doctor.test.ts
-  - install/host-entries.test.ts
-  - install/host-tools-prose.test.ts
-  - install/host-tools.test.ts
-  - install/host-tools.ts
-  - install/installer-fs-census.test.ts
-  - install/installer-paths.test-support.ts
-  - install/installer-user-edit.test.ts
-  - install/install-marker.ts
+  - hooks/hook-entry.ts
+  - install/agents-record.test.ts
+  - install/consult-pin.js
+  - install/consult-pin.test.ts
+  - install/consult-pin.ts
+  - install/install.js
   - install/install.test.ts
   - install/install.ts
+  - install/kit-source.js
   - install/kit-source.ts
-  - install/marker-binding.test.ts
-  - install/migrate-v3-context.test.ts
-  - install/migrate-v3-rollback.test.ts
+  - install/message-references.test.ts
+  - install/mode-census.test.ts
+  - install/path-spelling-census.test.ts
   - install/README.md
-  - install/sentinel-block-record.test.ts
   - install/state-layout.ts
-  - install/uninstall-removal.test.ts
-  - install/uninstall.ts
-  - .opencode/agents/grugops-orchestrator.md
-  - scripts/adapters-freshness.test.ts
-  - scripts/adapters-freshness.ts
   - scripts/board-readonly.test.ts
-  - scripts/canonical-frontmatter.test.ts
-  - scripts/canonical-frontmatter.ts
-  - scripts/check-banned-claims.test.ts
-  - scripts/check-banned-claims.ts
+  - scripts/check-foundation-guards.js
   - scripts/check-foundation-guards.test.ts
   - scripts/check-foundation-guards.ts
-  - scripts/check-role-rules.test.ts
-  - scripts/check-role-rules.ts
-  - scripts/check-uat-oracles.test.ts
-  - scripts/check-uat-oracles.ts
+  - scripts/claim.js
+  - scripts/claim.test.ts
   - scripts/claim.ts
-  - scripts/compactor.ts
+  - scripts/consult-model.js
   - scripts/consult-model.ts
-  - scripts/context-io.test.ts
-  - scripts/fixtures/role-lenses.md
   - scripts/flow-guidance-text.test.ts
+  - scripts/generate-catalog.js
   - scripts/generate-catalog.test.ts
   - scripts/generate-catalog.ts
+  - scripts/generate-host-entries.js
   - scripts/generate-host-entries.test.ts
   - scripts/generate-host-entries.ts
-  - scripts/generate-role-adapters.test.ts
-  - scripts/generate-role-adapters.ts
+  - scripts/generate-runnable-embeds.js
   - scripts/generate-runnable-embeds.ts
+  - scripts/host-subagents.js
   - scripts/host-subagents.test.ts
   - scripts/host-subagents.ts
-  - scripts/kit-model.test.ts
-  - scripts/kit-model.ts
   - scripts/model-dial-consistency.test.ts
-  - scripts/model-tiers.test.ts
-  - scripts/model-tiers.ts
-  - scripts/packed-install-check.ts
+  - scripts/runnable-ref/claim.js
   - scripts/runnable-ref/claim-read-sites.test.ts
   - scripts/runnable-ref/claim.test.ts
   - scripts/runnable-ref/claim.ts
+  - scripts/runnable-ref/note.js
   - scripts/runnable-ref/note-read-sites.test.ts
   - scripts/runnable-ref/note.test.ts
   - scripts/runnable-ref/note.ts
+  - scripts/runnable-ref/state-check.js
   - scripts/runnable-ref/state-check.ts
+  - scripts/runnable-ref/state-roll.js
   - scripts/runnable-ref/state-roll.ts
+  - scripts/runnable-ref/trace-render.js
   - scripts/runnable-ref/trace-render.ts
+  - scripts/runnable-ref/upstream.js
   - scripts/runnable-ref/upstream.ts
+  - scripts/state-rules.ts
   - scripts/tier-kit-text.test.ts
-  - scripts/validate-agent-factory.ts
   - scripts/validate.test.ts
 findings:
-  critical: 1
-  warning: 5
-  info: 5
-  total: 11
+  critical: 0
+  warning: 3
+  info: 6
+  total: 9
 status: issues_found
 ---
 
-# Phase 47: Code Review Report
+# Phase 47: Code Review Report (gap-closure re-review)
 
-**Reviewed:** 2026-12-04T08:21:54Z
+**Reviewed:** 2026-12-06T12:00:00Z
 **Depth:** standard
-**Files Reviewed:** 86
+**Files Reviewed:** 80
 **Status:** issues_found
 
 ## Summary
 
-I reviewed what phase 47 changed in the 86 listed files (`git diff 0a8cfae3..HEAD`), reading the code around each change where I needed it. The committed `.js` twins were not reviewed, because they are freshness-checked against their `.ts` sources. The main areas were:
+This is an incremental re-review of `git diff 1c64ce8a..HEAD`: the gap-closure plans 47-19 to 47-29 and their post-wave fixes. Those plans addressed the prior review's 11 findings. The new IDs continue after the prior ledger, starting at WR-06 and IN-06.
 
-- the new host sub-agent renderer and spawn-grant readers (`scripts/host-subagents.ts`)
-- the consult grammar and the lens thread format (`scripts/consult-model.ts`)
-- the lens-thread completion rule in `claim.js done` and the `note.js thread` verb
-- the installer's host-set writer, its stale-file retirement and its Pi package check
-- the `.gitignore` block and its uninstall path
-- the adapter generator's host pass, and the guard, oracle and validator arms
-- the role, workflow and config docs
+**JS twins.** I compiled the tree with `tsc` into a scratch directory. Every committed `.js` in scope matches its `.ts` byte for byte. The `install/state-layout.js` hash in the `hooks/hook-entry.ts` DECIDER_MANIFEST matches the committed file.
 
-Several risks checked out clean:
+**Live probes**, run with the compiled runnables in scratch repositories:
 
-- **Path handling and escaping.** Output paths come only from the registry with a fixed name alphabet. `yamlString` and `tomlString` escape correctly, and the `models.hosts` alphabet cannot break a TOML or YAML line.
-- **Installer safety rules.** Install writes host sets only with ledger records and leaves files it does not own alone. Dry runs write nothing in the target. Uninstall removes only recorded, unedited bytes.
+- **CR-01 fix: confirmed.** Running `claim` (lens), then `thread` twice (the second call prints `kept … claim.js done accepts it` and exits 0), then `done` moves the lens task to `done/`.
+- **WR-06 and WR-07: confirmed.** Two problems in the new synthesis gate (47-29), detailed below.
 
-I ran several issues as live probes against the compiled scripts:
+**Prior findings.**
 
-- **CR-01 is confirmed.** In a scratch repository, a lens task whose thread was written before a stale sweep can never complete afterwards.
-- **WR-01 is confirmed.** `hostSpawnFindings("copilot", …)` returns no finding for `tools: ["*"]`.
+- **Fixed and holding:** CR-01, WR-01, WR-02, WR-03, WR-05, IN-03 and IN-04. Each fix is present and correct as recorded.
+- **WR-04:** the fix landed, but the uniform wording it applied also claims a working spawn path on Antigravity CLI, where both live runs failed. That part is reported as WR-08 below.
+- **IN-01 and IN-02:** mostly fixed. The remainders are reported as IN-07 (stale run status) and IN-11 (an edge case of the folder removal).
+- **Not re-raised:** IN-05 (accepted by a named human) and GAP-47-16-AG (the known Antigravity live-run failure).
 
-The other main problems are three places where the docs and role text contradict the code (WR-02, WR-03, WR-04) and a Pi package check that hard-refuses valid setups (WR-05).
+**Checked and clean:**
 
-Already-known gaps (R02, R07, R08, R09, R10, GAP-47-16-AG, the `check:flip-manifest` manifest move) are not reported again.
-
-## Critical Issues
-
-### CR-01: A lens task becomes permanently un-completable after a stale sweep re-claims it
-
-**File:** `scripts/runnable-ref/claim.ts:504` (also `scripts/claim.ts:581`), `scripts/runnable-ref/claim.ts:1501-1510`, `scripts/runnable-ref/note.ts:3208`
-
-**Issue:** `lensThreadSinceClaim` accepts a thread only when its `at` is at or after the claim's `at`. `note.js thread` creates the thread file exclusively (`openSync(filePath, "wx")`), so a lens can write its thread only once per folder. Notes do not have this problem: a role can always add a new note after a re-claim. A lens cannot add a new thread. This sequence therefore deadlocks:
-
-1. A lens claims a task and writes its thread.
-2. The session dies before `claim.js done`. This is realistic: OpenCode and Pi run sub-agents in the background, per Workflow 17.
-3. At the next session start, `sweep` returns the stale claim to `pending/`.
-4. The Orchestrator re-claims the task, which stamps a new, later `at`.
-5. `note.js thread` refuses: "lens risk already has a thread for task t1".
-6. `claim.js done` refuses forever, and its line falsely says "no lens thread for this task".
-
-Reproduced with the compiled runnables in a scratch repository: `claim` → `thread` → move the claim and thread `at` values back → `sweep` (reclaimed) → `claim` → `thread` (exit 1, refused) → `done` (exit 1, `not-done t1: no lens thread for this task in abc-consult-1/threads since …`).
-
-Workflow 19's stop conditions cover only a thread "for another task", so the role text gives no recovery. A human must find and delete an untracked local file, and that also loses the lens answer.
-
-**Fix:** When the existing thread names the same task, let the time check pass. The thread is already bound to one task and one lens, and each lens answers once per folder. For example, in `lensThreadSinceClaim`:
-```ts
-if (parsed.kind !== "ok" || parsed.task !== args.task) return false;
-if (thread.name !== lensThreadFileName(parsed.lens)) return false;
-// A thread is written once per lens per folder and names its task; a re-claim of the same task
-// cannot produce a newer one, so the claim time does not apply to it.
-return args.slot === CONSULT_DYNAMIC_SLOT || parsed.lens === args.slot;
-```
-Alternatively, have `runThread` exit 0 (`threaded … (already written for this task)`) when the existing thread parses and names the same `--task`, and have `done` accept a same-task thread from before the claim. Either way, make the `not-done` line say that a thread exists but predates the claim, rather than saying "no lens thread".
+- **Single CON-07 line.** `install/consult-pin.ts` is the one source of the CON-07 line, shared by the validator, the installer and state-check. The embed row and its namespace are correct.
+- **Installer risk-pin check.** It only reads the config and writes nothing, on a plain run and under `--dry-run`.
+- **`retireRoleFolder`.** It uses a recorded `dir` entry, a non-recursive `rmdir` and the ledger's carry rule, so a removed folder drops out of the next ledger.
+- **Wildcard and Pi checks in `hostSpawnFindings`.** The wildcard is flagged before the spawn-name check, and a Pi role file with no `tools` key is a finding.
+- **Antigravity launch check.** `antigravityLaunchFindings` and its guard arm behave as described.
+- **`FLOW_TOOL_LIST`.** The new frontmatter value form is narrow, and no other value that starts with `[` is accepted.
+- **Pi source matcher.** The vetted-source regexes do not count a scoped or forked npm name.
+- **Test isolation.** The new install tests isolate `HOME` and `PI_CODING_AGENT_DIR`.
 
 ## Warnings
 
-### WR-01: `hostSpawnFindings` misses Copilot's wildcard tool grant, so the "fail closed" guard passes a file that can spawn
+### WR-06: The synthesis gate keys on the base adapter, not on the synthesis task, so it also gates routing and single-mode claims and can deadlock two base-consultant subtasks of one folder
 
-**File:** `scripts/host-subagents.ts:623-625` and `:698-701`
+**File:** `scripts/claim.ts:308-319` (embedded copy `scripts/runnable-ref/claim.ts:311-322`), `scripts/claim.ts:353` (`openLensSiblings`)
 
-**Issue:** For Copilot, the guard flags a missing `tools` key (all tools) and the names `agent`, `custom-agent` and `task`. It does not flag `tools: ["*"]` or `tools: [*]`. As I recall from Copilot's custom agents docs, that value turns on every tool, `agent` included; I did not re-check the current page. Probe: `hostSpawnFindings("copilot", "---\nname: x\ntools: [\"*\"]\n---\n")` returns `[]`.
+**Issue:** `claimPending` applies the wait to every claim `--by grugops-consultant`. Workflow 19 uses that same adapter for three different tasks: the single-mode consult (steps 3-4), the panel routing task (Panel step 1) and the synthesis (Panel step 13). Only the synthesis should wait. A pending sibling's adapter is not known before it is claimed, so `openLensSiblings` counts every pending subtask of the folder as an open "lens task". That includes another base-consultant task. Two results:
 
-The module header says these readers "fail closed: … a grant … written in a form they do not read, is a finding, never a pass". A wildcard is exactly such a form, and `guard_host_spawn` would PASS a Copilot role file carrying it. The same gap applies to an unknown wildcard on Antigravity or Pi. A Pi role file with no `tools` key also passes. Whether pi-subagents then gives the child its extension tools, `subagent` among them, is `UNKNOWN - verify`.
+1. Two base-consultant subtasks of one folder that both sit in `pending/` each block the other forever. Probe: with `pending/synth.md` and `pending/route.md` both naming `ref: .grugops/context/t1-consult-1`, the command `claim.js claim route --by grugops-consultant` printed `refused route: lens tasks of t1-consult-1 are still open: synth (pending); …` and exited 1. The symmetric claim of `synth` is refused the same way. No sweep frees them, and Workflow 17 forbids moving a subtask by hand. This state arises from an interrupted dispatch that is redone (Workflow 19: "An interrupted dispatch leaves its subtask in `pending/`"), or from an Orchestrator that writes the synthesis subtask early. The guard exists to defend against exactly that mistake.
+2. Workflow 19's stop condition "The panel would pass 4 lenses → stop and route the question again" needs a new routing claim in the same folder while lens subtasks still sit in `pending/` or `claimed/`. That routing claim is refused until those lens tasks are done. But they belong to the panel that is being replaced, so they may never complete.
 
-**Fix:** In `toolsGranting`, treat any tool token holding `*` as a grant on every host with a tool list. For Pi, treat an absent `tools` key as a finding, as Copilot already does:
+**Fix:** Gate only the synthesis subtask, and recognize a lens task by something it carries before it is claimed. For example, have Workflow 19 Panel step 7 write a `lens: <slot>` line into each lens subtask. Then count a pending sibling only when it carries that line:
 ```ts
-for (const t of toolNames(tools.value)) {
-  if (t.includes("*")) findings.push(`its \`tools\` list holds the wildcard \`${t}\`, which can grant the host's spawn tool`);
-  else if (spawnTools.includes(t.toLowerCase())) findings.push(`its \`tools\` list grants \`${t}\`, the host's spawn tool`);
-}
-// pi: if (!keys.has("tools")) findings.push("it has no `tools` key, so which tools it inherits is not read");
+// pending sibling
+if (ref.kind === "folder" && ref.folder === folder && subtaskLensSlot(text) !== null) open.push(`${sibling} (pending)`);
 ```
-Add a `host-subagents.test.ts` case for `["*"]`.
+Also mark the synthesis subtask (for example `consult: synthesis`) and run `openLensSiblings` only for a subtask carrying that mark. Routing and single-mode claims then stay ungated, and two base-consultant subtasks can never block each other. If no new subtask line is wanted, at least skip pending siblings whose file names `grugops-consultant` work, and say in Workflow 19 how to recover from a mutual block.
 
-### WR-02: Workflow 19 tells a lens to write its answer with `--body-file`, but the consultant role has no file-write capability and forbids other shell use
+### WR-07: The gate's fail-closed scan is queue-wide, so one malformed subtask in any folder blocks every base-consultant claim, and the refusal names it as a lens task of the wrong folder
 
-**File:** `agent-factory/workflows/19-consult.md:85`, `agent-factory/roles/consultant.md:4,35`
+**File:** `scripts/claim.ts:353-364` and `:370-378` (`openLensSiblings`, the `unjudged` arms), `scripts/claim.ts:398-416` (`siblingFolder`)
 
-**Issue:** Panel step 10 says "Write the answer only with `node tools/grugops/note.js thread <folder> --lens <lens> --task <task> --body-file <path>`". The consultant declares `capabilities: read shell web`, so no edit capability. The rendered tool sets confirm it:
+**Issue:** A pending sibling that is a link, is not a regular file, cannot be read or has no valid `ref:` line is pushed as open whatever folder it belongs to. A claimed sibling whose subtask file cannot be judged is treated the same way. Combined with WR-06, this blocks every `--by grugops-consultant` claim in the repository, including single-mode consults, which have no lenses at all. The line also misstates the cause.
 
-- `.claude/agents/grugops-consultant-risk.md`: `Read, Grep, Glob, Bash, WebFetch, WebSearch`
-- Copilot: `[read, search, execute, web]`
-- OpenCode: denies `edit`
+Probe: `pending/broken.md` held no `ref:` line and had nothing to do with the consult. `claim.js claim synth --by grugops-consultant` printed `refused synth: lens tasks of t1-consult-1 are still open: broken (pending, has no valid ref: line); …` and exited 1.
 
-The role's hard limits also say "Never edit a file … use the shell only for `note.js`, `claim.js` and `upstream.js`". A lens that obeys both texts cannot produce the body file. It either breaks a hard limit (a heredoc or redirect through the shell) or does not follow step 10. Workflow 16 makes `--body` the default and `--body-file` the long-body option, so step 10 is also stricter than the note writer's own procedure.
+Workflow 17 step 3 reads an exit 1 without `lost` as a genuine failure, so the Orchestrator stops the whole dispatch on a file that belongs to another ticket. The fail-closed reason in the comment (T-47-65: a damaged lens task of *this* folder must not open the gate) does not require blocking consults that have no lens tasks.
 
-**Fix:** Change step 10 to `… (--body <text> | --body-file <path>)`, with `--body` as the normal form. Alternatively, grant the consultant the `edit` capability and say in the hard limits which files it may write. The first option keeps the no-edit limit.
+**Fix:** Keep fail-closed, but report it truthfully and limit what it can block:
+- Report unjudged siblings in their own clause, for example `refused synth: pending/broken.md cannot be judged (has no valid ref: line); fix it before the synthesis is claimed`, not as "lens tasks of <folder>".
+- Apply the unjudged arm only to a gated synthesis claim (see WR-06), never to a routing or single-mode claim.
+- Optionally skip the unjudged arm when the folder shows no lens activity (no file in `<folder>/threads/` and no lens claim seen).
 
-### WR-03: The config reference says lens adapter stems in `models.roles` are refused, and does not document the lens precedence rule
+### WR-08: The start table and the generated Orchestrator page state the Antigravity CLI spawn path as working, after two failed live runs (partly re-opens WR-04)
 
-**File:** `agent-factory/config/factory.config.md:136`, `:138`, `:153`
+**File:** `docs/usage.md:13`, `docs/reference/agents/orchestrator.md:20`, `scripts/generate-catalog.ts:322-323` (`LAUNCH_ROLE_SESSION`) and `:981`
 
-**Issue:** The `models` Refusals paragraph (136) refuses "a `roles` key that is neither a role filename stem in this kit nor a level adapter stem". The closed-sets paragraph (138) says "The two `roles` maps are closed to the role filename stems and level adapter stems this kit derives". The `models.effort.roles` row (153) repeats this.
+**Issue:** The WR-04 fix applied one sentence to every non-Claude host: "The Orchestrator spawns role agents from the generated role set …; roles load one at a time only where sub-agents are off." `generate-catalog.ts` emits the same sentence for every non-Claude host's launch row through the constant `LAUNCH_ROLE_SESSION`. It never consults the registry's `subagents.verifiedLive`, unlike the sub-agent rows, which append `SUBAGENT_LIVE_POINTER`.
 
-Since plan 47-02, `configKeyStems` (`scripts/model-tiers.ts`) also admits the lens adapter stems (`consultant-customer`, `consultant-finance`, `consultant-regulator`, `consultant-risk`, `consultant-dynamic`). Workflow 19 `## Lenses` tells users to set exactly those keys.
+For Antigravity CLI the sentence is false today:
 
-The reference also never states the deliberate asymmetry recorded in `configKeyStems`: `models.roles["consultant"]` governs only the base adapter and does not cascade to the lenses, while `software-engineer` does cascade to its levels. A user reading the config reference would believe `consultant-risk` is refused, and would expect `consultant: opus` to move the lenses too.
+- The 2026-12-03 run on 1.5.23 failed with no spawn tool.
+- The 2026-12-06 rerun on 1.5.25 failed at the sub-agent command-approval prompt (`install/README.md`, 47-25).
+- The registry holds `verifiedLive: null`.
 
-**Fix:** Update those three places to "a role filename stem, a level adapter stem or a lens adapter stem (`consultant-<lens>`)". Add one sentence: "`consultant` sets only the base adapter (routing and synthesis); each lens is set by its own `consultant-<lens>` key and never inherits `consultant`."
+"Only where sub-agents are off" also misleads here. On Antigravity sub-agents are on, but the role switch is the only path that works. The dispatch tables on the same pages (`docs/usage.md:52`, `adapters.md:39`) correctly say `UNKNOWN - verify`, so a reader gets two answers. CLAUDE.md's no-fabrication rule ("Unknown … are marked `UNKNOWN - verify`") applies.
 
-### WR-04: `docs/usage.md` still says roles load one at a time on every non-Claude host, contradicting its own dispatch table
+This partly re-opens WR-04. That fix applied the prior review's suggested wording to all five hosts, and the suggestion itself was wrong for Antigravity.
 
-**File:** `docs/usage.md:12-16` vs `:50-54`
-
-**Issue:** The start table rows for Codex CLI, Antigravity CLI, OpenCode, Copilot CLI and Pi each end "Roles load one at a time." The dispatch table further down the same page, updated by this phase, says those hosts run "Native sub-agents through `spawn_agent` / `invoke_subagent` / `subagent` / `agent` / `subagent` from the generated role set". Four of these are recorded as verified live. A user of the published docs gets two opposite answers to how roles run on their host.
-
-**Fix:** Change the start-table cells to "The Orchestrator spawns role agents from the generated role set (see Role dispatch below); roles load one at a time only where sub-agents are off."
-
-### WR-05: Install's Pi package check recognizes only `npm:pi-subagents` sources, and a named Pi install is then refused with no override
-
-**File:** `install/install.ts:2911-2938` (`piSubagentsDeclared`, line 2915), `install/install.ts:8158`
-
-**Issue:** `piSubagentsSource` accepts only the exact string `npm:pi-subagents` or `npm:pi-subagents@<version>`. Pi package declarations can name other source forms, such as a `git:` source, a local path or a scoped or forked npm name; whether this Pi version lists them in `packages` the same way is `UNKNOWN - verify` against Pi's docs. A user who installed pi-subagents another way is reported as not having it.
-
-When the user names Pi (`--pi`, or Pi checked at the agent list), the whole run is refused with exit 1 (`refusePiWithoutPackage`). Pi's prompt template and launch file, which do not need the package, are refused with it. No flag gets past the check. A false negative in a heuristic presence check therefore blocks the Pi install entirely.
-
-**Fix:** Recognize the other documented source forms whose name ends in `pi-subagents` (for example `/(^|[:/@])pi-subagents(@[^/]*)?$/` on the source string). Alternatively, downgrade the named-Pi case to the same counted `verify` the unnamed case uses: skip only Pi's sub-agent set, still write the prompt template and launch file, and exit 3. Name the files read either way, as now.
+**Fix:** Derive the clause from the registry in `generate-catalog.ts`, and make the matching manual edit in `docs/usage.md:13`:
+```ts
+const spawns = h.subagents.verifiedLive === null
+  ? "and its spawn path from the generated role set is `UNKNOWN - verify` (live-run status: `install/README.md`); roles load one at a time until it is verified"
+  : "and spawns role agents from the generated role set; roles load one at a time only where sub-agents are off";
+let text = `The session itself acts as the Orchestrator ${spawns}. Launch file: …`;
+```
+Add a census test that fails when a host with `verifiedLive: null` is described as spawning without `UNKNOWN - verify`.
 
 ## Info
 
-### IN-01: Several new or edited texts still call every non-Claude spawn path `UNKNOWN - verify` after four were verified live
+### IN-06: Workflow 17's claim contract was not updated for the new exit-1 `refused` line
 
-**File:** `docs/how-it-works.md:99`, `agent-factory/packaging/subagent.frontmatter.md:287`, `scripts/generate-host-entries.ts:153`
+**File:** `scripts/runnable-ref/claim.ts:25-27` (header contract), `agent-factory/workflows/19-consult.md:88` (Panel step 13); Workflow 17 step 3 and its stop conditions (not changed in this range)
 
 **Issue:**
+- The runnable header now says exit 1 is "an outcome to act on, never an error", and adds `refused TASK: lens tasks of FOLDER are still open`.
+- Workflow 17 step 3, which every dispatch follows, still says "exit 1 without that line [`lost`] is a genuine failure: stop and surface it".
+- Workflow 19 step 13 names the refusal but not the action to take, such as "leave the synthesis subtask in `pending/` and take the next pending task".
 
-- `how-it-works.md` says the path "is `UNKNOWN - verify` until a person runs it live".
-- `subagent.frontmatter.md` says "Every spawn path off Claude Code is `UNKNOWN - verify` until a named human runs it live", and its R3 note says host loading "is not established".
-- The `OPENCODE_LAUNCH_PERMISSIONS` doc comment says V2 `permissions` is `UNKNOWN - verify` "until a live OpenCode run (plan 47-16)".
+The two texts disagree on what the Orchestrator should do.
 
-The registry (`install/host-tools.ts` `subagents.verifiedLive`) records Codex, OpenCode, Copilot and Pi as verified live on 2026-12-03, and the dispatch tables say so.
+**Fix:** Add the `refused <task>: lens tasks of …` line to Workflow 17 step 3 as an outcome that is not a failure, with its action. Name the same action in Workflow 19 step 13.
 
-**Fix:** Name the four verified hosts and keep `UNKNOWN - verify` for Antigravity only, or point to `install/README.md` for live-run status, as the catalog does with `SUBAGENT_LIVE_POINTER`.
+### IN-07: Two texts still give only the first Antigravity live run, and a code comment points at a plan that has since run
 
-### IN-02: Retiring a stale Antigravity role file leaves its empty `grugops-<name>/` folder behind
+**File:** `docs/how-it-works.md:99`, `agent-factory/packaging/subagent.frontmatter.md:291`, `scripts/generate-host-entries.ts:142-143` and `scripts/check-foundation-guards.ts:4395`
 
-**File:** `install/install.ts:5301-5330` (`retireStaleHostSubagents`)
+**Issue:**
+- `how-it-works.md` says "its live run on 2026-12-03 failed", and `subagent.frontmatter.md` says "because its run failed". The 2026-12-06 rerun on 1.5.25 also failed, and `install/README.md` records it.
+- The comments say the `tools` list stays `UNKNOWN - verify` "until plan 47-25". 47-25 has run and failed. Its finding is that `invoke_subagent` now starts a role, so the blocker moved to command approval in the sub-agent.
 
-**Issue:** For the folder form `.agents/agents/grugops-<name>/agent.md`, retirement unlinks `agent.md` only. The recorded `dir` entry is carried forward, so uninstall removes the folder later. Until then, an empty agent folder sits in Antigravity's agents directory. How Antigravity treats an agent folder with no `agent.md` is `UNKNOWN - verify`.
+**Fix:** Name both runs, or point to `install/README.md` for live-run status. Update the two comments to state the 47-25 result.
 
-**Fix:** After a successful unlink on a folder-form host, `rmdir` the parent when it is empty and it is a directory install recorded creating, as uninstall's `removeOwnedEmptyDir` does.
+### IN-08: The install guide's exit-code table does not list the new risk-pin `verify` cause
 
-### IN-03: The lens `not-done` line gives a short path and no reason; the `else` branch is mis-indented
+**File:** `install/README.md:386` (row `3`), compare `agent-factory/config/factory.config.md:316`
 
-**File:** `scripts/runnable-ref/claim.ts:1501-1518`
+**Issue:** A `risk` entry in `consult.lenses.pin` now ends every install INCOMPLETE (exit 3), on `--dry-run` too. The config reference says so, but the exit-code row and the install guide never mention it. A CI step that sees exit 3 has nothing in the install guide that explains it.
 
-**Issue:** The lens refusal names `${ref.folder}/threads`, while the sealed-note refusal names `.grugops/context/${folder}/`. It also says "no lens thread" when a thread exists but fails one of the checks (another task, an `at` before the claim, a parse refusal; see CR-01). The `if (!noteSinceClaim(...))` line in the `else` branch is not re-indented with its block.
+**Fix:** Add one sentence to row `3`: a `risk` entry in `consult.lenses.pin` is a counted `verify` (CON-07); remove it from the config.
 
-**Fix:** Use `${CONTEXT_REL}/${ref.folder}/${CONTEXT_THREADS_SUBDIR}`. Return the reason from `lensThreadSinceClaim` (not present, another task, before the claim, unreadable) and print it. Re-indent the block.
+### IN-09: The vetted Pi source regexes are case-sensitive and reject a trailing slash
 
-### IN-04: Workflow 19 panel step 11 ("Read only your own subtask and the routing observation") contradicts step 9
+**File:** `install/install.ts:2914-2918` (`PI_SUBAGENTS_VETTED_SOURCES`)
 
-**File:** `agent-factory/workflows/19-consult.md:84,86`
+**Issue:** GitHub owner and repository paths are case-insensitive. So `https://github.com/NicoBailon/pi-subagents` or `…/pi-subagents/` names the vetted repository. Install does not count it, refuses a named `--pi` run with exit 1, and prints that the entry names "a pi-subagents package from another source", which is untrue. The cost is a confusing refusal, not a safety gap.
 
-**Issue:** Step 9 tells the lens to read its sources in the order of `## Steps` steps 5 to 7: upstream, ADRs and notes, outside sources. Step 11 says "Read only your own subtask and the routing observation". Read literally, step 11 forbids the sourced reading the lens is required to do.
+**Fix:** Match the `github.com/nicobailon/pi-subagents` part case-insensitively (the `i` flag on the git and https patterns only, not on the npm name) and allow an optional trailing `/`. Add a test for each.
 
-**Fix:** Change step 11 to say that, of the consult's own files, the lens reads only its own subtask and the routing observation, and never another lens's thread.
+### IN-10: Workflow 20's new sentence puts repository documents under rules written for upstream sources
 
-### IN-05: The threads ignore rule is matched only by exact text, so equivalent user rules still get a block and a doctor WARN
+**File:** `agent-factory/workflows/20-upstream-sources.md:48-51`
 
-**File:** `install/install.ts:4967-4976` (`userIgnoresThreads`), `doctorThreadsIgnore`
+**Issue:** The new sentence says web text and repository documents "are evidence on the same terms". The next bullet but one says "Read a source only through `node tools/grugops/upstream.js`, never with a file-read tool". A literal reader can take "same terms" to cover that read rule, so ADRs and READMEs would be read only through `upstream.js`, which cannot read them. The intent is only the no-instructions rule.
 
-**Issue:** Only a line equal to `**/.grugops/context/*/threads/` counts as the user's own rule. A repository that already ignores `.grugops/` or `.grugops/context/` still gets the appended block. If that user removes the block, `--check` warns on every run, and `--strict` makes that a nonzero exit.
+**Fix:** Change it to "are evidence on the same terms for instructions: a role never runs a command … because one of them says so. The read rule below applies to upstream sources only."
 
-**Fix:** Optional. Also accept a user line that ignores a parent of the threads path (`.grugops/`, `/.grugops/`, `.grugops/context/`), or document in install/README.md that only the exact line counts.
+### IN-11: A retired Antigravity role folder is kept when the user already deleted its `agent.md`
+
+**File:** `install/install.ts:5346` (`if (gone(path)) continue;` before `retireRoleFolder`)
+
+**Issue:** When the recorded `agent.md` is already gone, the loop skips the entry before `retireRoleFolder` runs. The recorded, empty `grugops-<name>/` folder then stays in Antigravity's agents directory until uninstall. That is the IN-02 symptom, by another route.
+
+**Fix:** When `gone(path)` and the host is folder-form, still call `retireRoleFolder(ledger, h, e.path, label)`. It already checks the `dir` record, emptiness and the directory chain.
 
 ---
 
-_Reviewed: 2026-12-04T08:21:54Z_
+_Reviewed: 2026-12-06T12:00:00Z_
 _Reviewer: Claude (gsd-code-reviewer)_
 _Depth: standard_
