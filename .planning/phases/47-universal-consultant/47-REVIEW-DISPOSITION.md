@@ -5,48 +5,51 @@ titles: json
 findings:
   - id: CR-01
     severity: critical
-    disposition: open
+    disposition: fixed
     title: "A lens task becomes permanently un-completable after a stale sweep re-claims it"
   - id: WR-01
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "`hostSpawnFindings` misses Copilot's wildcard tool grant, so the \"fail closed\" guard passes a file that can spawn"
   - id: WR-02
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "Workflow 19 tells a lens to write its answer with `--body-file`, but the consultant role has no file-write capability and forbids other shell use"
   - id: WR-03
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "The config reference says lens adapter stems in `models.roles` are refused, and does not document the lens precedence rule"
   - id: WR-04
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "`docs/usage.md` still says roles load one at a time on every non-Claude host, contradicting its own dispatch table"
   - id: WR-05
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "Install's Pi package check recognizes only `npm:pi-subagents` sources, and a named Pi install is then refused with no override"
   - id: IN-01
     severity: info
-    disposition: open
+    disposition: fixed
     title: "Several new or edited texts still call every non-Claude spawn path `UNKNOWN - verify` after four were verified live"
   - id: IN-02
     severity: info
-    disposition: open
+    disposition: fixed
     title: "Retiring a stale Antigravity role file leaves its empty `grugops-<name>/` folder behind"
   - id: IN-03
     severity: info
-    disposition: open
+    disposition: fixed
     title: "The lens `not-done` line gives a short path and no reason; the `else` branch is mis-indented"
   - id: IN-04
     severity: info
-    disposition: open
+    disposition: fixed
     title: "Workflow 19 panel step 11 (\"Read only your own subtask and the routing observation\") contradicts step 9"
   - id: IN-05
     severity: info
     disposition: accepted
     title: "The threads ignore rule is matched only by exact text, so equivalent user rules still get a block and a doctor WARN"
+open: 0
+total: 11
+recorded: 2026-12-06T11:26:36Z
 ---
 
 # Phase 47 — code review disposition
@@ -56,3 +59,15 @@ Every finding starts `open`. The phase-47 gap plans (`/gsd-plan-phase 47 --gaps`
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
 | IN-05 | info | accepted | The exact-text match is install's contract for its own rule; judging whether another `.gitignore` line covers the threads folder would need gitignore's full matching rules (negation, anchors, order), and a wrong guess would drop the block where it is needed; the extra block is harmless and the doctor line says what it checks; accepted by Olger, 2026-12-06 (47-27 Task 1 reply, verbatim: "IN-05: accept; keep — Olger") |
+| CR-01 | critical | fixed | plan 47-21 Task 1, commit facd6630 (a lens thread completes the task its `task:` line names through its own lens file; the claim-time bound is dropped); replayed by plan 47-26 Task 1, commit 6cde6470 (claim, thread, sweep, re-claim, thread kept, done: the lens task reaches done/) |
+| WR-01 | warning | fixed | plan 47-19 Task 3, commits ac77465a (RED) and 170a1e5a (GREEN): any `tools` token holding `*` is a finding on Copilot, Antigravity and Pi, and a Pi role file with no `tools` key is a finding |
+| WR-02 | warning | fixed | plan 47-23 Task 3, commit 83a3737c: Workflow 19 Panel step 10 gives `--body <text>` as the usual form and `--body-file <path>` only for a body already in a file |
+| WR-03 | warning | fixed | plan 47-20 Task 3, commits c980cf4b (RED) and 07119663 (GREEN): the config reference names lens adapter stems (`consultant-<lens>`) as admitted and states the lens precedence rule |
+| WR-04 | warning | fixed | plan 47-20 Tasks 1-2, commits baa5cc48, 469fb40c and 79c0e5ba: the `docs/usage.md` start table, C-28-027 and C-28-029 say the Orchestrator spawns from the generated role set, with the role switch only where sub-agents are off |
+| WR-05 | warning | fixed | plan 47-28 Task 1, commit f5c21298 (with the post-wave census fix 8a1b0c1e): install counts the checked pi-subagents package in every documented source form (`npm:`, `git:` and https). The named-Pi refusal stays, because D-25 and HOST-04 require it; the review's name-suffix match was not used because it would count an unchecked fork |
+| IN-01 | info | fixed | plan 47-19 Task 3, commit 170a1e5a (the `OPENCODE_LAUNCH_PERMISSIONS` comment); plan 47-20 Task 2, commit 469fb40c (`docs/how-it-works.md` and `subagent.frontmatter.md` name the four hosts verified live and keep `UNKNOWN - verify` for Antigravity CLI); plan 47-27 Task 2, commit cafa5a59 (the R3 note that 47-20 deferred no longer calls host loading unknown) |
+| IN-02 | info | fixed | plan 47-28 Task 2, commit 08362233 (with the post-wave fixes b4a6a268, 0582a898 and b54cff56): a retired Antigravity role's empty `grugops-<name>/` folder is removed with its file |
+| IN-03 | info | fixed | plan 47-21 Task 2, commits 3f9e83be (RED) and 7a048873 (GREEN): the lens `not-done` line names the full threads path and the reason, and the `else` branch is indented correctly |
+| IN-04 | info | fixed | plan 47-23 Task 3, commit 83a3737c: Workflow 19 Panel step 11 limits only what the lens reads of the consult's own files and does not limit step 9's sources |
+
+Dispositions: `open` (recorded, not yet decided), `fixed` (the fix commit exists and its test or rerun passed), `accepted` (a named human accepted it, with the reply quoted).

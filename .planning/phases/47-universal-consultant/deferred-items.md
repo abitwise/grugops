@@ -93,11 +93,13 @@ Out-of-scope findings logged by executors. Not fixed by the plan that found them
 
 ## Resolved by 47-20
 
-- 47-08 item 1 (prose around the dispatch tables calling the other hosts non-spawning): `docs/usage.md` C-28-027,
-  C-28-029 and the start table, and `agent-factory/packaging/adapters.md` lines 18, 42-45, 54 and the Pi bullet, now
-  say the Orchestrator spawns from the generated role set with the role switch as the fallback.
+- 47-08 item 1 (prose around the dispatch tables calling the other hosts non-spawning): fixed by plan 47-20. `docs/usage.md`
+  C-28-027, C-28-029 and the start table, and `agent-factory/packaging/adapters.md` lines 18, 42-45, 54 and the Pi
+  bullet, now say the Orchestrator spawns from the generated role set with the role switch as the fallback. Commits
+  baa5cc48 (C-28-029 and its registry copy) and 469fb40c (C-28-027, the start table and adapters.md).
 - 47-08 item 2 (C-28-055's stale `line:` field): now `98-100`.
-- 47-18 item 2 (`docs/reference/agents/orchestrator.md` "no per-role adapter"): the generator cell is rewritten.
+- 47-18 item 2 (`docs/reference/agents/orchestrator.md` "no per-role adapter"): fixed by plan 47-20; the generator
+  cell is rewritten. Commits c980cf4b (RED) and 07119663 (GREEN).
 
 ## Found by 47-20 (not fixed, outside the plan's file list)
 
@@ -107,3 +109,5 @@ Out-of-scope findings logged by executors. Not fixed by the plan that found them
 2. **`agent-factory/packaging/subagent.frontmatter.md` R3 note** still says that a host acts on the emitted `model`
    field "is not established until a named human" runs it; review IN-01 lists it. Whether the 2026-12-03 live runs
    observed the per-role model is not in the 47-16 record, so it stays as written until a plan checks that record.
+   Resolved by plan 47-27, commit cafa5a59 (review IN-01): the 47-16 record has no per-role model, so R3 now says host
+   loading is settled per host by the live runs, and only the run-time honouring of fields stays `UNKNOWN - verify`.
