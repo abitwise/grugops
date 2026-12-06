@@ -469,3 +469,20 @@ Run by the plan 47-18 executor on 2026-12-03.
 | `VALIDATE_KIT_ROOT=. node scripts/validate-agent-factory.js` | 0 |
 | `node scripts/check-diff-disposition.js` | 0 |
 | `npm run typecheck` | 0 |
+
+## Antigravity scope decision
+
+Asked in plan 47-27 Task 1, part (b), because the `Antigravity CLI (rerun, 47-25)` row above is
+`failed`.
+
+- **Reply (verbatim), received 2026-12-06T11:23:01Z.** IN-05: accept; keep — Olger
+- **Decision.** `keep`: the Antigravity CLI spawn path stays in phase 47's goal. Decided by Olger,
+  2026-12-06. The reply gives no reason, and none is recorded for him.
+- **What follows.** No override is written in 47-VERIFICATION.md. GAP-47-16-AG stays open and
+  needs another `/gsd-plan-phase 47 --gaps` round; phase 47 cannot pass verification until an
+  Antigravity CLI live run passes on a named human's reply. Every page keeps `UNKNOWN - verify` for
+  the Antigravity spawn path until then.
+- **Orchestrator's note (context given to the human with the question, not part of the reply).**
+  On the 47-25 rerun the spawn worked, but the Designer's commands timed out on the sub-agent
+  approval prompt. A later live run could approve them with `ctrl+k` or from the sub-agent panel,
+  as Antigravity's docs describe (https://antigravity.google/docs/subagents?tab=cli).

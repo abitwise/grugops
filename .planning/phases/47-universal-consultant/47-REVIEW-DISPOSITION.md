@@ -45,10 +45,14 @@ findings:
     title: "Workflow 19 panel step 11 (\"Read only your own subtask and the routing observation\") contradicts step 9"
   - id: IN-05
     severity: info
-    disposition: open
+    disposition: accepted
     title: "The threads ignore rule is matched only by exact text, so equivalent user rules still get a block and a doctor WARN"
 ---
 
 # Phase 47 — code review disposition
 
 Every finding starts `open`. The phase-47 gap plans (`/gsd-plan-phase 47 --gaps`) decide each one; this file records what happened to it.
+
+| Finding | Severity | Disposition | Source |
+|---------|----------|-------------|--------|
+| IN-05 | info | accepted | The exact-text match is install's contract for its own rule; judging whether another `.gitignore` line covers the threads folder would need gitignore's full matching rules (negation, anchors, order), and a wrong guess would drop the block where it is needed; the extra block is harmless and the doctor line says what it checks; accepted by Olger, 2026-12-06 (47-27 Task 1 reply, verbatim: "IN-05: accept; keep — Olger") |
