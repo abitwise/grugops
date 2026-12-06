@@ -1193,8 +1193,10 @@ passes.
   an unattended install is for"). Whether it follows the route to the Orchestrator on a live run is
   `UNKNOWN - verify` until the live run queued as a human check for phase 34.1 passes
   (`.planning/phases/34.1-per-agent-installer/34.1-VALIDATION.md`, "Manual-Only Verifications").
-- **Safety on Antigravity CLI** is in §5, "Other tools": its approval behaviour is `UNKNOWN - verify`,
-  and the git host is the hard floor.
+- **Safety on Antigravity CLI** is in §5, "Other tools": Antigravity CLI keeps its permission rules
+  in a user-level file that grugops never writes, and whether they stop a governed command is
+  `UNKNOWN - verify`. For a role agent's command, see "Approving a role agent's commands" above.
+  The git host is the hard floor.
 
 ### Using grugops on OpenCode
 
@@ -2415,8 +2417,8 @@ CLI, OpenCode, GitHub Copilot CLI or Pi. (For OpenCode, install writes only the 
 `external_directory` rule in `opencode.json` described under "What the installer touches
 (per-repo), and only this". It is not an approval rule for the governed commands: it allows every
 tool call OpenCode gates by `external_directory` on the kit path, edits included.) Codex CLI, OpenCode and GitHub Copilot CLI each have their own approval mode,
-which you configure yourself; Pi has none (see its entry below); for Antigravity CLI it is
-`UNKNOWN - verify` (see its entry below). The notes below come from each tool's documentation and are **not
+which you configure yourself; Pi has none (see its entry below); Antigravity CLI keeps its own
+permission rules in a user-level file (see its entry below). The notes below come from each tool's documentation and are **not
 verified by grugops**; confirm them against the current docs before you rely on them. On every
 tool, the git host is the hard floor.
 
@@ -2426,11 +2428,16 @@ tool, the git host is the hard floor.
 - **GitHub Copilot CLI** — `--deny-tool` denies a tool or a shell command pattern (for example
   `--deny-tool='shell(git push)'`), and deny rules take precedence over allow rules
   (docs.github.com/en/copilot/how-tos/copilot-cli/allowing-tools). Not verified by grugops.
-- **Antigravity CLI** — whether it asks for approval before it runs a command, and how a rule
-  for a specific command would be written, is `UNKNOWN - verify`: grugops has not researched it.
-  Its settings file is user-level, `~/.gemini/antigravity-cli/settings.json`
-  (antigravity.google/docs/cli/gcli-migration/, retrieved 2026-10-11). Check the current Antigravity
-  documentation before relying on it.
+- **Antigravity CLI** — Antigravity documents `permissions` rules in `allow`, `ask` and `deny`
+  lists (for example `command(<prefix>)`) in the user-level file
+  `~/.gemini/antigravity-cli/settings.json`, and names no workspace file for them
+  (antigravity.google/docs/permissions/ and antigravity.google/docs/settings/, retrieved
+  2026-12-06). Its settings page also says the CLI combines those rules with a Project and a Shared
+  scope of its `/permissions` command, and where those two are kept is `UNKNOWN - verify`. An
+  `unsandboxed(...)` rule is for business and enterprise accounts only. grugops never writes that
+  file and generates no config for it. Whether such a rule stops a governed command is
+  `UNKNOWN - verify`. For approving a role agent's command, see "Using grugops on Antigravity CLI".
+  Not verified by grugops.
 - **Codex CLI** — approval policies and sandbox modes decide when Codex asks before it runs a
   command. The syntax for a rule that matches a specific command is `UNKNOWN - verify`; check the
   current Codex documentation before relying on it.

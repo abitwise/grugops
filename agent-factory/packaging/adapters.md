@@ -214,7 +214,7 @@ Per tool:
 | Claude Code, standalone install | git host | Claude Code ask rules the installer writes to `permissions.ask` in `.claude/settings.json`, from `checkpoints.protected_branch_merge` and `checkpoints.production_requires_human_confirmation` | role and workflow rules |
 | Claude Code, plugin form only | git host | none: a plugin cannot carry permission rules | role and workflow rules |
 | Codex CLI, OpenCode, GitHub Copilot CLI | git host | the tool's own approval mode, which you configure; grugops generates no config and documents each mode in `install/README.md` §5 | role and workflow rules |
-| Antigravity CLI | git host | `UNKNOWN - verify`: grugops has not researched Antigravity CLI's approval behaviour and generates no config for it (`install/README.md` §5) | role and workflow rules |
+| Antigravity CLI | git host | `UNKNOWN - verify` whether its rules stop a governed command: Antigravity CLI keeps its permission rules in a user-level settings file, which grugops never writes, and grugops generates no config for it (`install/README.md` §5) | role and workflow rules |
 | Pi | git host, the only hard control | none. Pi does not ask for approval before every tool call (`github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/security.md`, retrieved 2026-10-06). A Pi extension can block a tool call, but grugops ships none | role and workflow rules |
 
 grugops ships no Bash hook. The Bash command guard earlier releases shipped was retired by
