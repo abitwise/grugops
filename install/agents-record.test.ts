@@ -1915,8 +1915,12 @@ function productModules(): string[] {
  * constant) and install/grugops.ts (the npm bin launcher). None names the marker or its ledger, and none prints a
  * remedy; the launcher copies the whole environment for its child (ENV_READ_TABLE `launcher pass-through`). Re-derived
  * from `git ls-files -- install`, not incremented.
+ * 14 -> 15 on 2026-12-06, plan 47-24 (GAP-47-15-R07, CON-07): install/consult-pin.ts, the one CON-07 risk-pin line and
+ * its pure check. It prints nothing, reads no environment variable and names no marker; the verify line install.ts
+ * prints from it tells the user to remove `risk` from consult.lenses.pin (classed in REMOVAL_EXEMPT). Re-derived from
+ * `git ls-files -- install`, not incremented.
  */
-const PRODUCT_MODULE_COUNT = 14;
+const PRODUCT_MODULE_COUNT = 15;
 /** The census: every variant of every maximal string expression that touches the marker, its ledger or `agents`. */
 function remedyCensus(): CensusSite[] {
   const out: CensusSite[] = [];
@@ -4825,6 +4829,10 @@ const REMOVAL_EXEMPT: readonly ExemptRow[] = [
   // 2026-12-05, post-wave fix of plan 47-28 (IN-02): retireRoleFolder prints the same dry-run label for the empty folder
   // of a retired Antigravity role (measured: "install.ts :: retireRoleFolder :: remove (1)").
   ["install.ts", "retireRoleFolder", "remove", 1, "the `would-remove` dry-run label of the folder of a retired host role, empty once its file goes (a status word: the run changes nothing)"],
+  // 2026-12-06, plan 47-24 (GAP-47-15-R07, CON-07): reportConsultRiskPin's verify line tells the user to remove `risk`
+  // from consult.lenses.pin in their own config, which install reads and never edits (measured: "install.ts ::
+  // reportConsultRiskPin :: remove \"risk\" from consult (1)").
+  ["install.ts", "reportConsultRiskPin", 'remove "risk" from consult', 1, "a `risk` entry in the user's consult.lenses.pin, removed by the user by hand; install reads the config and never edits it (plan 47-24, CON-07)"],
   ["uninstall.ts", "unlinkPath", "remove it by hand if it is grugops's", 2, "a path still present after its removal"],
   ["uninstall.ts", "<module>", "remove", 3, "the agents this run removes (the `agents to remove` heading)"],
   ["uninstall.ts", "removalDecision", "remove it by hand if it is grugops's", 3, "a path the uninstaller left (a link that is not install's, or a path it could not examine)"],
@@ -4957,12 +4965,15 @@ describe("D-37: the widened removal-matcher census, by search over every printed
     // MOVED 154 -> 155, table 106 -> 107, install.ts 65 -> 66 ON 2026-12-05 (post-wave fix of plan 47-28, IN-02):
     // retireRoleFolder's `would-remove` label of a retired role's empty folder (measured: "install.ts :: retireRoleFolder ::
     // remove (1)").
-    expect(hits.length, "the hit count moved").toBe(155);
-    expect(REMOVAL_EXEMPT.length, "the exempt table size moved").toBe(107);
+    // MOVED 155 -> 156, table 107 -> 108, install.ts 66 -> 67 ON 2026-12-06 BY PLAN 47-24 (GAP-47-15-R07, CON-07):
+    // reportConsultRiskPin's verify line, the user removing `risk` from their own consult.lenses.pin (measured:
+    // "install.ts :: reportConsultRiskPin :: remove \"risk\" from consult (1)").
+    expect(hits.length, "the hit count moved").toBe(156);
+    expect(REMOVAL_EXEMPT.length, "the exempt table size moved").toBe(108);
     expect(countBy(hits, (h) => h.module), "per-module hits").toEqual({
       "checkpoint-ask-rules.ts": 1,
       "install-marker.ts": 2,
-      "install.ts": 66,
+      "install.ts": 67,
       "state-migrate.ts": 2,
       "uninstall.ts": 84,
     });

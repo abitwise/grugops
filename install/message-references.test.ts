@@ -95,8 +95,11 @@ afterAll(() => rmSync(SCRATCH, { recursive: true, force: true }));
  *  Re-derived from `git ls-files -- install`, not incremented.
  *  14 since 2026-11-28, plan 46-04 added node-floor (the Node floor sentence), npx-marker (one constant) and grugops
  *  (the npm bin launcher: two binary file names it joins into a path, and one start-failure message). Re-derived from
+ *  `git ls-files -- install`, not incremented.
+ *  15 since 2026-12-06, plan 47-24 added consult-pin (the one CON-07 risk-pin line and its pure check; install.ts
+ *  prints it as a counted verify line, which names no other line and no command). Re-derived from
  *  `git ls-files -- install`, not incremented. */
-const PRODUCT_MODULE_COUNT = 14;
+const PRODUCT_MODULE_COUNT = 15;
 
 /** Every tracked install/*.ts that is not a test, test-support or declaration file, from git. */
 function productModules(): string[] {

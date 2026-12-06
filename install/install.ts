@@ -327,6 +327,10 @@ import {
 // Phase 46 (plan 46-05, D-09, D-10): the npx-mode marker's name, its one validator and the source spelling an npx
 // install records. Imports nothing, so install/ still imports nothing from scripts/.
 import { NPX_VERSION_ENV, npxVersionProblem, npxSourceSpec } from "./npx-marker.js";
+// Phase 47 (plan 47-24, GAP-47-15-R07, CON-07): the one CON-07 risk-pin line and its pure check. It imports nothing, and
+// the structure validator and the host state checker print the same line from the same module, so install/ still
+// imports nothing from scripts/.
+import { consultRiskPinFindings } from "./consult-pin.js";
 
 // --- argument parsing (INSTALL-03), layered over the TARGET/INSTALL_MODE env overrides ---
 //   --check    run the non-mutating doctor (INSTALL-05): verify every referenced path resolves,
@@ -10308,6 +10312,36 @@ function reportRetiredConfigKeys(): void {
   }
 }
 
+// ── A `risk` pin in `consult.lenses.pin`: a counted verify, never a rewrite (plan 47-24, CON-07, S-08) ─────
+//
+// The risk lens joins a consult panel only when the routing pass says the question calls for it, so a config that
+// pins it would make it always-on. The structure validator refuses that from a grugops checkout; before plan 47-24 a
+// host accepted it without a line (GAP-47-15-R07). This check prints the validator's own line, taken from
+// install/consult-pin.ts, as a counted `verify` item, so the run ends INCOMPLETE (exit 3) until a human removes the pin.
+//
+// THIS FUNCTION READS AND PRINTS. IT WRITES NOTHING, on a plain run and a --dry-run alike: the config is the user's
+// declared intent, and the installer never edits it. An absent config has nothing to check. A config that cannot be
+// read, or does not parse as a JSON object, gives no line here: reportRetiredConfigKeys above already says its check
+// did not run for that file, and the structure validator reports the shape.
+function reportConsultRiskPin(): void {
+  const cfgRead = readUserFile(SEEDED_CONFIG);
+  if (cfgRead.state !== "ok") return;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(cfgRead.text);
+  } catch {
+    return;
+  }
+  if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) return;
+  if (!Object.prototype.hasOwnProperty.call(parsed, "consult")) return;
+  for (const line of consultRiskPinFindings((parsed as Record<string, unknown>).consult)) {
+    verify(
+      `.grugops/factory.config.json: ${line}\n` +
+        `                 Remove "risk" from consult.lenses.pin. This installer read the file and left it untouched.`,
+    );
+  }
+}
+
 // ---------------------------------------------------------------------------
 // writeAskRules (D-18, D-29) — translate the checkpoints configuration into Claude Code
 // `permissions.ask` rules in the target's .claude/settings.json.
@@ -11131,6 +11165,8 @@ retireStaleRunnables();
 
 // 7b. Report a retired configuration key in the target — read-only, never a rewrite (D-05).
 reportRetiredConfigKeys();
+// 7b'. A `risk` pin in consult.lenses.pin is a counted verify (CON-07, plan 47-24) — read-only, never a rewrite.
+reportConsultRiskPin();
 
 // 7c. Claude Code ask rules for the governed command spellings (D-18). After seedState(), so a
 // first install reads the seeded configuration; before writeMarker().

@@ -18,12 +18,16 @@
 // The lens adapters (plan 47-02) and the lens thread (plan 47-04) import the lens vocabulary from here, and the lens
 // thread format (plan 47-04) is defined at the end of this module: claim.js and note.js embed it.
 //
-// NO I/O AND NO IMPORTS. This module reads no file, runs no process, writes nothing and imports nothing, so any
-// generator can embed it unchanged.
+// NO I/O, ONE IMPORT. This module reads no file, runs no process and writes nothing. Its one import is the CON-07 line
+// from install/consult-pin.ts (plan 47-24, GAP-47-15-R07): the installer and the host state checker print that line
+// too, and install/ cannot import scripts/ (D-18, D-28), so the line lives there and is taken from there. Only
+// parseConsultConfig reaches the import, so a generator row whose roots do not reach parseConsultConfig embeds this
+// module unchanged, and a row that does reach it lists install/consult-pin.ts as an earlier authority.
 //
 // ONE NAME SPACE. Every top-level name here starts with `consult`, `Consult`, `CONSULT_`, `lens`, `Lens` or `LENS_`.
 //
 // Voice: clear professional voice (CLAUDE.md hard rule): these findings tell a human why a `consult` value is refused.
+import { consultRiskPinLine } from "../install/consult-pin.js";
 // ── Constants ───────────────────────────────────────────────────────────────────────────────────────────
 /** The keys of the `consult` object, a closed set (44 D-03, D-07). Both are optional. */
 export const CONSULT_KEYS = Object.freeze(["mode", "lenses"]);
@@ -148,8 +152,7 @@ export function parseConsultConfig(config) {
                 if (declared !== null) {
                     for (const lens of declared) {
                         if (lens === CONSULT_RISK_LENS) {
-                            findings.push(`consult.lenses.pin names "${CONSULT_RISK_LENS}", which can never be pinned: the risk lens joins ` +
-                                `only when the routing pass says the question calls for it (CON-07)`);
+                            findings.push(consultRiskPinLine());
                         }
                         else if (allowDeclared && !allow.includes(lens)) {
                             findings.push(`consult.lenses.pin names the lens ${consultQuote(lens)}, which consult.lenses.allow does not ` +

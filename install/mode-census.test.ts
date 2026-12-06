@@ -150,8 +150,11 @@ const SCRIPTS_DIR = join(INSTALL_DIR, "..", "scripts");
  * scratch package with stub children and compares their recorded argv and environment).
  * 2026-11-29, plan 46-05 (re-derived by listing install/, not incremented): INSTALL_TEST_FILE_COUNT 53 -> 54 for
  * npx-mode.test.ts, which has no chmod call and no expected mode (it runs the installers with the npx marker set and
- * compares their printed lines, exit codes, marker keys and snapshotTree manifests). */
-const INSTALL_TEST_FILE_COUNT = 54;
+ * compares their printed lines, exit codes, marker keys and snapshotTree manifests).
+ * 2026-12-06, plan 47-24 (re-derived by listing install/, not incremented): INSTALL_TEST_FILE_COUNT 54 -> 55 for
+ * consult-pin.test.ts, which has no chmod call and no expected mode (it calls the pure CON-07 risk-pin check and reads
+ * the module's import lines). */
+const INSTALL_TEST_FILE_COUNT = 55;
 // SCRIPTS_TEST_FILE_COUNT 80 -> 81 (2026-10-29, plan 39-05, re-derived by listing scripts/, not incremented) for
 // tier-kit-text.test.ts, which has no chmod call and no expected mode (it reads kit markdown and asserts phrases).
 // SCRIPTS_TEST_FILE_COUNT 81 -> 82 (2026-11-01, plan 40-01, re-derived by listing scripts/, not incremented) for
@@ -194,7 +197,9 @@ const SCRIPTS_TEST_FILE_COUNT = 94;
 // SOURCE_FILE_COUNT 11 -> 14 (2026-11-28, plan 46-04, re-derived by listing install/, not incremented) for
 // node-floor.ts, npx-marker.ts and grugops.ts, none of which renders a mode or compares a recorded mode (the floor
 // prints one sentence, the marker is one constant, and the launcher spawns its child with the caller's stdio).
-const SOURCE_FILE_COUNT = 14;
+// SOURCE_FILE_COUNT 14 -> 15 (2026-12-06, plan 47-24, re-derived by listing install/, not incremented) for
+// consult-pin.ts, the one CON-07 risk-pin line and its pure check, which renders no mode and compares no recorded mode.
+const SOURCE_FILE_COUNT = 15;
 
 /** Rule (a): the tagged raw chmod calls per kind, and the one untagged call (inside userModeEdit). access-denial
  * 10 -> 9 and restore 18 -> 16 on 2026-10-11 (plan 34.1-03, D-12): settings-json-provenance.test.ts lost B2 (a mode-000

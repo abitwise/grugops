@@ -58,6 +58,8 @@ import { pathToFileURL } from "node:url";
 // (Plan 34-06, D-11) The host registry the validator's dispatch-map check reads. The kits below
 // generate their dispatch table FROM it, so no host name is typed in this file.
 import { HOST_TOOLS } from "../install/host-tools.js";
+import { CONSULT_PIN_RISK_LENS, consultRiskPinLine } from "../install/consult-pin.js";
+import { CONSULT_RISK_LENS } from "./consult-model.js";
 import {
   BOARD_REL,
   BUDGET_COUNT,
@@ -4696,6 +4698,15 @@ describe("consult config arm (47-01)", () => {
     expect(r.status).not.toBe(0);
     expect(out(r)).toContain(`consult.lenses.pin names "risk", which can never be pinned`);
     expect(out(r)).toContain("(CON-07)");
+    // Plan 47-24 (GAP-47-15-R07): the line comes from install/consult-pin.ts, which the installer and the host state
+    // checker print too; the validator prints it whole, after the config file's path.
+    expect(out(r)).toContain(`factory.config.json: ${consultRiskPinLine()}`);
+  });
+
+  it("binds the risk lens of install/consult-pin.ts to CONSULT_RISK_LENS (plan 47-24, CON-07)", () => {
+    // install/ cannot import scripts/ (D-18, D-28), so install/consult-pin.ts names the risk lens itself. This binding
+    // keeps the two names one: a rename on either side fails here.
+    expect(CONSULT_PIN_RISK_LENS).toBe(CONSULT_RISK_LENS);
   });
 
   it("refuses consult.lenses.pin longer than 3, naming the cap", () => {

@@ -1188,6 +1188,60 @@ describe("install.js / uninstall.js — single-installer contract (folds install
     expect(readFileSync(cfgPath).equals(pre)).toBe(true);
   });
 
+  // ── A `risk` pin in consult.lenses.pin: a counted verify, never a rewrite (plan 47-24, GAP-47-15-R07, CON-07) ─
+  //
+  // A host used to accept a config that makes the risk lens always-on; only the structure validator refused it. The
+  // installer now prints the validator's own CON-07 line as a counted verify item and ends INCOMPLETE (exit 3), on a
+  // plain run and a --dry-run alike. The config's bytes are compared across the run, because the threat beside the
+  // missing line is an installer that "fixes" the user's declared intent.
+  const RISK_PIN_LINE =
+    '.grugops/factory.config.json: consult.lenses.pin names "risk", which can never be pinned: the risk lens joins ' +
+    "only when the routing pass says the question calls for it (CON-07)";
+  const riskPinTarget = (body: string): { target: string; home: string; cfgPath: string; pre: Buffer } => {
+    const target = makeFixture();
+    const home = mkTmp();
+    mkdirSync(join(target, ".grugops"), { recursive: true });
+    const cfgPath = join(target, ".grugops", "factory.config.json");
+    writeFileSync(cfgPath, body);
+    return { target, home, cfgPath, pre: readFileSync(cfgPath) };
+  };
+  const RISK_PIN_BODY = '{\n  "consult": { "mode": "panel", "lenses": { "pin": ["finance", "risk"] } }\n}\n';
+
+  it("risk pin: a plain run prints the CON-07 line as a verify item, exits 3 and leaves the config byte-identical", () => {
+    const { target, home, cfgPath, pre } = riskPinTarget(RISK_PIN_BODY);
+    const r = runInstall(target, home);
+    expect(r.status, r.stdout + r.stderr).toBe(3);
+    const lines = r.stdout.split("\n").filter((l) => l.includes("(CON-07)"));
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatch(/^ {2}verify {9}/);
+    expect(lines[0]).toContain(RISK_PIN_LINE);
+    expect(r.stdout).toContain("== install INCOMPLETE");
+    expect(readFileSync(cfgPath).equals(pre)).toBe(true);
+  });
+
+  it("risk pin: a --dry-run prints the same verify line, exits 3 and leaves the config byte-identical", () => {
+    const { target, home, cfgPath, pre } = riskPinTarget(RISK_PIN_BODY);
+    const r = runInstall(target, home, "--dry-run");
+    expect(r.status, r.stdout + r.stderr).toBe(3);
+    const lines = r.stdout.split("\n").filter((l) => l.includes("(CON-07)"));
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatch(/^ {2}verify {9}/);
+    expect(lines[0]).toContain(RISK_PIN_LINE);
+    expect(r.stdout).toContain("DRY_RUN");
+    expect(readFileSync(cfgPath).equals(pre)).toBe(true);
+  });
+
+  it("risk pin: a pin without risk, and a config with no consult, give no CON-07 line and exit 0", () => {
+    // The negative control: without it the cases above could pass against an installer that printed the line always.
+    for (const body of ['{ "consult": { "mode": "panel", "lenses": { "pin": ["finance"] } } }\n', '{ "mode": "lean" }\n']) {
+      const { target, home, cfgPath, pre } = riskPinTarget(body);
+      const r = runInstall(target, home);
+      expect(r.status, r.stdout + r.stderr).toBe(0);
+      expect(r.stdout).not.toContain("(CON-07)");
+      expect(readFileSync(cfgPath).equals(pre)).toBe(true);
+    }
+  });
+
   // ── copy-default: a default install (no INSTALL_MODE override) leaves NO symlinks (two-root [7], D-05) ─
   it("copy-default: a default install creates no symlinks in either root (copy is the default, D-05)", () => {
     const target = makeFixture();

@@ -3280,7 +3280,14 @@ const CLOSURE_BASELINES: readonly { readonly entry: string; readonly modules: re
     // which has one owner, and consult-model imports nothing), so the claim.js closure gained scripts/consult-model.js.
     // The one mirror of this closure, scripts/now-running-freshness.ts, copies jsImportClosure's answer, and
     // `npm run freshness:queue` passes. Taken from jsImportClosure, not typed.
-    { entry: "scripts/claim.js", modules: ["scripts/claim.js", "scripts/consult-model.js", "scripts/is-entry.js"] },
+    // 2026-12-06, plan 47-24 (GAP-47-15-R07, CON-07): consult-model.js now imports ../install/consult-pin.js, the one
+    // CON-07 risk-pin line the installer and the host state checker print too (install/ cannot import scripts/), so
+    // consult-model no longer imports nothing and the claim.js closure gained install/consult-pin.js, which imports
+    // nothing. Taken from jsImportClosure, not typed.
+    {
+      entry: "scripts/claim.js",
+      modules: ["install/consult-pin.js", "scripts/claim.js", "scripts/consult-model.js", "scripts/is-entry.js"],
+    },
     // 2026-11-02, plan 40-21: see the dated comment on the hooks/admission-guard.js row (CR-01). Taken
     // from jsImportClosure, not typed.
     {
