@@ -317,10 +317,18 @@ const UNKNOWN = "UNKNOWN - verify";
 const NO_WORKFLOW = "none — no workflow's `## Agents involved` names this role";
 // The launch role's row on a non-Claude host (plan 43.1-03, F-12): there the session itself is the
 // Orchestrator, so "loaded by the Orchestrator" would describe the role as loading itself. Plan 47-20
-// (deferred from 47-18, D-24): since plan 47-08 every such host has a generated role set, so the session
-// spawns role agents from it, and the role switch is the fallback where sub-agents are off.
-const LAUNCH_ROLE_SESSION =
+// (deferred from 47-18, D-24): since plan 47-08 every such host has a generated role set, and the role
+// switch is the fallback where sub-agents are off. Plan 47-30 (WR-08, D-26): the sentence is derived per
+// host from the registry's sub-agent live-run fact, subagents.verifiedLive. The page claims the spawn only
+// where a named human ran that path live, and says UNKNOWN - verify elsewhere, so a live pass changes the
+// page through the registry alone.
+const LAUNCH_ROLE_SPAWN_VERIFIED =
   "The session itself acts as the Orchestrator and spawns role agents from the generated role set; roles load one at a time only where sub-agents are off.";
+const LAUNCH_ROLE_SPAWN_UNVERIFIED = `The session itself acts as the Orchestrator. Whether it spawns role agents from the generated role set is \`${UNKNOWN}\`; roles load one at a time only where sub-agents are off.`;
+/** The launch role's opening sentence on a non-spawn host, picked from the host's subagents.verifiedLive. */
+function launchRoleSentence(h: (typeof HOST_TOOLS)[number]): string {
+  return h.subagents.verifiedLive !== null ? LAUNCH_ROLE_SPAWN_VERIFIED : LAUNCH_ROLE_SPAWN_UNVERIFIED;
+}
 // What follows a role's sub-agent files on a non-Claude host (plan 47-08, D-26): the page points at the
 // install guide for whether a person ran that path live, so it never states a live claim of its own and
 // never goes stale when a run is recorded there.
@@ -978,7 +986,7 @@ for (const r of roles) {
     }
     // The coordinator is never a host sub-agent (D-21): its page names the host's launch file, or the main
     // session on a host with none (Codex CLI), then the launch form.
-    let text = `${LAUNCH_ROLE_SESSION} Launch file: ${h.launchAgent === null ? "none; the main session is the Orchestrator." : `\`${h.launchAgent}\`.`}`;
+    let text = `${launchRoleSentence(h)} Launch file: ${h.launchAgent === null ? "none; the main session is the Orchestrator." : `\`${h.launchAgent}\`.`}`;
     if (h.launchAgent !== null) {
       // launchInvoke carries the live-run note when a human ran the form live; a form nobody ran live
       // gets the registry's not-live mark here, so no page states an unverified launch as fact.

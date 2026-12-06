@@ -1334,8 +1334,15 @@ describe("generate-catalog.js — the full role pages (plan 43-14, D-14)", () =>
   // The launch role's own row on a non-Claude host (plan 43.1-03, F-12): the session itself is the Orchestrator there.
   // Plan 47-20 (deferred from 47-18, D-24): it spawns role agents from the generated role set, and the role
   // switch is the fallback where sub-agents are off; "no per-role adapter" stopped being true in plan 47-08.
-  const LAUNCH_ROLE_CELL =
+  // Plan 47-30 (WR-08, D-26): the spawn claim stands only where a named human ran the host's sub-agent path
+  // live (subagents.verifiedLive); elsewhere whether the session spawns is UNKNOWN - verify. Both sentences are
+  // literals here, so the test does not borrow the generator's own text.
+  const LAUNCH_ROLE_VERIFIED =
     "The session itself acts as the Orchestrator and spawns role agents from the generated role set; roles load one at a time only where sub-agents are off.";
+  const LAUNCH_ROLE_UNVERIFIED =
+    "The session itself acts as the Orchestrator. Whether it spawns role agents from the generated role set is `UNKNOWN - verify`; roles load one at a time only where sub-agents are off.";
+  const launchRoleCell = (h: (typeof HOST_TOOLS)[number]): string =>
+    h.subagents.verifiedLive !== null ? LAUNCH_ROLE_VERIFIED : LAUNCH_ROLE_UNVERIFIED;
   // The derived Workflows cell of a role no workflow names (plan 43.1-03, D-05): derived, not unknown.
   const NO_WORKFLOW_CELL = "none — no workflow's `## Agents involved` names this role";
   const ROLE_FILES: readonly string[] = listRoles(ROOT);
@@ -1438,7 +1445,7 @@ describe("generate-catalog.js — the full role pages (plan 43-14, D-14)", () =>
         if (h.dispatch === "spawn") {
           for (const s of SPECS.filter((x) => x.roleFile === file)) expect(row, file).toContain(`\`${s.name}\``);
         } else if (SPECS.some((x) => x.roleFile === file && x.name === LAUNCH_AGENT_NAME)) {
-          expect(row.startsWith(`| ${h.name} | ${LAUNCH_ROLE_CELL}`), `${file}: ${h.name} row opens with the launch-role sentence`).toBe(true);
+          expect(row.startsWith(`| ${h.name} | ${launchRoleCell(h)}`), `${file}: ${h.name} row opens with its launch-role sentence`).toBe(true);
           expect(row, file).not.toContain(SUBAGENT_LIVE_POINTER);
         } else {
           expect(row, file).toBe(`| ${h.name} | ${subagentCell(h.id, file)} |`);
@@ -1544,27 +1551,77 @@ describe("generate-catalog.js — the full role pages (plan 43-14, D-14)", () =>
     const rows = section(page(m, launch.roleFile), "Adapters per host");
     const spawn = HOST_TOOLS.find((h) => h.dispatch === "spawn")!;
     const spawnRow = rows.find((l) => l.startsWith(`| ${spawn.name} | `)) ?? "";
-    expect(spawnRow).not.toContain(LAUNCH_ROLE_CELL);
+    expect(spawnRow).not.toContain(LAUNCH_ROLE_VERIFIED);
+    expect(spawnRow).not.toContain(LAUNCH_ROLE_UNVERIFIED);
     expect(spawnRow).not.toContain(SUBAGENT_LIVE_POINTER);
     const sequential = HOST_TOOLS.filter((h) => h.dispatch !== "spawn");
     expect(sequential.length, "PREMISE: there are non-spawn hosts").toBeGreaterThan(0);
     for (const h of sequential) {
       const row = rows.find((l) => l.startsWith(`| ${h.name} | `)) ?? "";
-      if (h.launchAgent === null) expect(row, h.name).toBe(`| ${h.name} | ${LAUNCH_ROLE_CELL}${launchFileText(h)} |`);
+      if (h.launchAgent === null) expect(row, h.name).toBe(`| ${h.name} | ${launchRoleCell(h)}${launchFileText(h)} |`);
       else {
         const note = launchLiveNote(h);
         const tail = ` Launch: ${launchInvoke(h)}${note === null ? ` (${LAUNCH_NOT_LIVE})` : ""}`.replace(/\\/g, "\\\\").replace(/\|/g, "\\|");
-        expect(row, h.name).toBe(`| ${h.name} | ${LAUNCH_ROLE_CELL}${launchFileText(h)}${tail} |`);
+        expect(row, h.name).toBe(`| ${h.name} | ${launchRoleCell(h)}${launchFileText(h)}${tail} |`);
       }
     }
     const pageText = page(m, launch.roleFile);
-    expect(pageText.split(LAUNCH_ROLE_CELL).length - 1).toBe(sequential.length);
+    // Each sentence appears once per non-spawn host of its kind, counted from the registry, never typed.
+    const verified = sequential.filter((h) => h.subagents.verifiedLive !== null).length;
+    const unverified = sequential.filter((h) => h.subagents.verifiedLive === null).length;
+    expect(pageText.split(LAUNCH_ROLE_VERIFIED).length - 1, "hosts with a sub-agent live run").toBe(verified);
+    expect(pageText.split(LAUNCH_ROLE_UNVERIFIED).length - 1, "hosts with no sub-agent live run").toBe(unverified);
     expect(pageText).not.toContain(SUBAGENT_LIVE_POINTER);
     for (const file of ROLE_FILES.filter((f) => f !== launch.roleFile)) {
       const other = page(m, file);
-      expect(other, file).not.toContain(LAUNCH_ROLE_CELL);
+      expect(other, file).not.toContain(LAUNCH_ROLE_VERIFIED);
+      expect(other, file).not.toContain(LAUNCH_ROLE_UNVERIFIED);
       expect(other.split(SUBAGENT_LIVE_POINTER).length - 1, file).toBe(sequential.length);
     }
+  });
+
+  it("flipping a host's subagents.verifiedLive is the only edit the catalog needs (plan 47-30, WR-08, D-26)", () => {
+    const m = mirror();
+    const launch = SPECS.find((s) => s.name === LAUNCH_AGENT_NAME)!;
+    const sequential = HOST_TOOLS.filter((h) => h.dispatch !== "spawn");
+    expect(sequential.length, "PREMISE: there are non-spawn hosts").toBeGreaterThan(0);
+    // The subject is the first non-spawn host with no sub-agent live run, which gains one; once every host has
+    // a run, the first non-spawn host loses its run instead, so the proof keeps running whatever the registry says.
+    const subject = sequential.find((h) => h.subagents.verifiedLive === null) ?? sequential[0];
+    const wasVerified = subject.subagents.verifiedLive !== null;
+    // The registry row's `subagents` literal as tsc writes it in the committed host-tools.js, built from the
+    // registry's own values, then the same literal with the live-run value flipped.
+    const runLiteral = (v: { date: string; hostVersion: string | null } | null): string =>
+      v === null ? "null" : `{ date: ${JSON.stringify(v.date)}, hostVersion: ${JSON.stringify(v.hostVersion)} }`;
+    const sa = subject.subagents;
+    const literal = (v: { date: string; hostVersion: string | null } | null): string =>
+      `subagents: { tool: ${JSON.stringify(sa.tool)}, adapterDir: ${JSON.stringify(sa.adapterDir)}, requires: ${JSON.stringify(sa.requires)}, verifiedLive: ${runLiteral(v)} }`;
+    const before = literal(sa.verifiedLive);
+    const after = literal(wasVerified ? null : { date: "2099-01-01", hostVersion: "9.9.9" });
+    const subjectRow = (): string =>
+      section(page(m, launch.roleFile), "Adapters per host").find((l) => l.startsWith(`| ${subject.name} | `)) ?? "";
+    // NOT VACUOUS: before the flip the subject's row carries the sentence its unflipped registry value gives, so
+    // a generator that ignored the registry and printed one sentence for every host fails one side or the other.
+    const base = run(m);
+    expect(base.status, base.text).toBe(0);
+    expect(subjectRow().startsWith(`| ${subject.name} | ${wasVerified ? LAUNCH_ROLE_VERIFIED : LAUNCH_ROLE_UNVERIFIED}`), subjectRow()).toBe(true);
+    const regPath = join(m, "install", "host-tools.js");
+    const reg = readFileSync(regPath, "utf8");
+    // NOT VACUOUS: the literal must occur exactly once, so a changed registry shape reds this case
+    // rather than letting an unapplied rewrite pass it.
+    expect(reg.split(before).length - 1, `the ${subject.name} subagents literal occurs once in the mirror's host-tools.js`).toBe(1);
+    writeFileSync(regPath, reg.replace(before, after));
+    expect(readFileSync(regPath, "utf8")).toContain(after);
+
+    const r = run(m);
+    expect(r.status, r.text).toBe(0);
+    const pageText = page(m, launch.roleFile);
+    const row = subjectRow();
+    expect(row.startsWith(`| ${subject.name} | ${wasVerified ? LAUNCH_ROLE_UNVERIFIED : LAUNCH_ROLE_VERIFIED}`), row).toBe(true);
+    // The counts follow the flipped registry: the subject moves from one sentence to the other.
+    const verifiedAfter = sequential.filter((h) => (h === subject ? !wasVerified : h.subagents.verifiedLive !== null)).length;
+    expect(pageText.split(LAUNCH_ROLE_VERIFIED).length - 1).toBe(verifiedAfter);
+    expect(pageText.split(LAUNCH_ROLE_UNVERIFIED).length - 1).toBe(sequential.length - verifiedAfter);
   });
 
   it("a role with `capabilities` removed reads UNKNOWN - verify; declared skills are listed; a refused declaration reads UNKNOWN - verify plus the reason", () => {
