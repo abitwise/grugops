@@ -1170,6 +1170,23 @@ out on Antigravity's sub-agent command permission prompt after 60 s, twice, so n
 Whether a live session spawns the role agents stays `UNKNOWN - verify`. Like the launch agent, the set is
 Antigravity CLI's alone: an install for Codex CLI does not write it.
 
+**Approving a role agent's commands.** A role agent that Antigravity CLI starts can stop on a
+permission prompt before it runs a shell command, and the prompt waits for the human. Antigravity
+documents that a sub-agent's permission request goes up to the main screen or the sub-agent panel.
+In the CLI, Ctrl+K approves the pending action shown in the inline status notification above the
+prompt box, and Alt+J opens the Detail View of the next sub-agent awaiting approval
+(antigravity.google/docs/subagents, retrieved 2026-12-06). In the rerun on 2026-12-06 on
+Antigravity CLI 1.5.25, an approval typed in the chat did not answer the prompt: the prompt for the
+Designer's `node tools/grugops/note.js add` timed out after 60 s, twice. The docs give no timeout,
+so watch for the prompt while a role agent runs. Antigravity documents its permission rules
+(`allow`, `ask` and `deny` lists) in the user-level file `~/.gemini/antigravity-cli/settings.json`,
+as the Global scope of its `/permissions` command, and names no workspace file for them. It also
+says the CLI combines those rules with a Project and a Shared scope, and where those two are kept is
+`UNKNOWN - verify` (antigravity.google/docs/permissions/ and antigravity.google/docs/settings/,
+retrieved 2026-12-06). grugops never writes that file. Whether approving with Ctrl+K or from the
+sub-agent panel lets the role agent finish its command is `UNKNOWN - verify` until a live run
+passes.
+
 - **What is not known.** Whether Antigravity CLI reads the kit outside the workspace, and whether it
   asks permission before each such read, is `UNKNOWN - verify`. The detect signal install uses for
   Antigravity CLI, a `.gemini` entry in the repository root, is `UNKNOWN - verify` (see "Which agents

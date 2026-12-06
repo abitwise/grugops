@@ -141,6 +141,13 @@ describe("Workflow 17 reads as one command per step (plan 41-04; RUN-05, D-01, D
     expect(step(WF17, 7)).toContain("completes on its lens thread per Workflow 19, not on a sealed note.");
   });
 
+  it("sends the human to the host's own approval prompt when a role agent's command waits, naming no host (plan 47-32; HOST-05)", () => {
+    expect(step(WF17, 4)).toContain(
+      "If the host holds a role agent's command for approval, tell the human to answer the host's own approval prompt. " +
+        "`install/README.md` says where each host shows that prompt, where that is known.",
+    );
+  });
+
   it("makes `done` the role's last act in step 7, with its refusal and no hand move", () => {
     const done = step(WF17, 7);
     expect(done).toContain("as the role's last act");

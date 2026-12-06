@@ -718,6 +718,25 @@ describe("install guide covers Pi (plan 34-08)", () => {
     }
   });
 
+  // Plan 47-32 (HOST-05, HOST-06; GAP-47-16-AG): the Antigravity CLI section says where a role agent's command
+  // waits for approval, with the vendor's documented keys and source, that grugops never writes the user-level
+  // settings file, and that the outcome of approving stays `UNKNOWN - verify` until a live run passes.
+  it("the Antigravity CLI usage section says how a human approves a role agent's command, with its source (plan 47-32)", () => {
+    const use = flat(section(GUIDE, "Using grugops on Antigravity CLI"));
+    for (const token of [
+      "**Approving a role agent's commands.**",
+      "Ctrl+K",
+      "Alt+J",
+      "antigravity.google/docs/subagents",
+      "retrieved 2026-12-06",
+      "`~/.gemini/antigravity-cli/settings.json`",
+      "grugops never writes",
+      "`UNKNOWN - verify`",
+    ]) {
+      expect(use, `the Antigravity CLI usage section does not carry ${token}`).toContain(token);
+    }
+  });
+
   it("every backticked token in the guide that starts with `.pi/prompts/` is PI_PROMPT_REL", () => {
     const tokens = [...readFileSync(GUIDE, "utf8").matchAll(/`([^`\n]+)`/g)]
       .map((m) => m[1])
