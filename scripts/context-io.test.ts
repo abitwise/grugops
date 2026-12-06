@@ -6466,6 +6466,10 @@ describe("31-15 — WR-15: the target repository's dial is read on every host", 
     // ./check-role-rules.js, which imports `../install/state-layout.js` (constants only, no node:fs
     // symbol). Only that pure-data module is copied, so the kit still gains no installer code.
     cpSync(join(ROOT, "install", "state-layout.js"), join(dir, "install", "state-layout.js"));
+    // (Plan 47-24, CON-07, post-wave fix 2026-12-06) scripts/check-uat-oracles.js reaches
+    // scripts/consult-model.js through ./claim.js, and consult-model.js imports `../install/consult-pin.js` (the one risk-pin line; no
+    // imports, no I/O). Only that module is copied, so the kit still gains no installer code.
+    cpSync(join(ROOT, "install", "consult-pin.js"), join(dir, "install", "consult-pin.js"));
     mkdirSync(join(dir, "agent-factory", "config"), { recursive: true });
     cpSync(
       join(ROOT, "agent-factory", "config", "factory.config.json"),

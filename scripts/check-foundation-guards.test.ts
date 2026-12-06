@@ -4334,6 +4334,9 @@ function scratchGuardFiles(
   // (Plan 47-10, HOST-02) The copied guard imports `../install/kit-source.js` (srcHostSubagentFiles) for
   // guard_host_spawn. That module imports node:fs, node:path and ./host-tools.js, copied above.
   cpSync(join(ROOT, "install", "kit-source.js"), join(dir, "install", "kit-source.js"));
+  // (Plan 47-24, CON-07, post-wave fix 2026-12-06) The copied guard imports ./consult-model.js (CONSULT_LENS_SLOTS),
+  // which imports `../install/consult-pin.js`, the one risk-pin line. That module imports nothing and does no I/O.
+  cpSync(join(ROOT, "install", "consult-pin.js"), join(dir, "install", "consult-pin.js"));
   for (const [name, mutate] of Object.entries(mutations)) {
     const path = join(scriptsDir, name);
     const before = readFileSync(path, "utf8");
