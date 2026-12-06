@@ -248,6 +248,80 @@ step 6.
   written. GAP-47-16-AG stays open, and every page keeps `UNKNOWN - verify` for the Antigravity
   spawn path. Whether Antigravity stays in this phase's scope is the human's call in plan 47-27.
 
+## Antigravity CLI rerun (47-33)
+
+Plan 47-32 documented how to answer Antigravity's sub-agent approval prompt (install/README.md,
+"**Approving a role agent's commands.**"). This third run uses those steps. The result is recorded
+below the steps only from a named human's reply.
+
+- **Scratch repository:** `/home/olger/grugops-live-runs/47-16/antigravity`, branch `work`, the same
+  one as on 2026-12-03 and 2026-12-06.
+- **State before the reset (2026-12-06).** `git status --porcelain` printed `?? .grugops/context/`
+  and `?? .grugops/queue/`, with HEAD at `b6f031c`. Both folders held only the output of the 47-25
+  rerun.
+- **What was removed.** After a `git clean -n -fdx -- .grugops/context .grugops/queue` dry run
+  (`Would remove .grugops/context/`, `Would remove .grugops/queue/`), the same command with `-fdx`
+  removed these paths and nothing else:
+  - `.grugops/context/demo-1/index.jsonl`, `.grugops/context/demo-1/index.md` and
+    `.grugops/context/demo-1/notes/20261206T093710Z-orchestrator-decision-361dca6b.md` (the 47-25
+    routing note);
+  - `.grugops/queue/claimed/demo-1/claim.md` and `.grugops/queue/claimed/demo-1/demo-1.md` (demo-1
+    left in `claimed/`);
+  - `.grugops/queue/now-running.md` and the empty `.grugops/queue/done/` and
+    `.grugops/queue/pending/`.
+  - There was no threads folder there.
+- **The install.** From this checkout at commit `cb3bd9bf`, Node v26.12.1:
+  `node install/install.js --antigravity --yes --target /home/olger/grugops-live-runs/47-16/antigravity`.
+  Exit `0`, closing line `== install complete ==`. It skipped the six runnables (`state-check.js`,
+  `trace-render.js`, `state-roll.js`, `claim.js`, `note.js`, `upstream.js` under `tools/grugops/`)
+  because they still held the 47-25 install and install never overwrites a runnable. As
+  install/README.md says to update them, the six were removed in the scratch repository and the same
+  command was run again: exit `0`, closing line `== install complete ==`, the six `created`. The
+  launch agent and the 26 role agents were already current. Each install also refreshed the kit
+  home `~/.grugops/`, as every install does.
+- **Checks in the scratch repository after the install.**
+  - `cmp .agents/agents/grugops-orchestrator.md /home/olger/grugops-live-runs/47-16/antigravity/.agents/agents/grugops-orchestrator.md`:
+    exit `0`. Its `tools` line: `tools: [read_file, edit_file, write_file, run_command, invoke_subagent]`.
+  - `cmp scripts/runnable-ref/claim.js /home/olger/grugops-live-runs/47-16/antigravity/tools/grugops/claim.js`: exit `0`, so the scratch
+    `claim.js` carries the plan 47-31 synthesis gate. `note.js`, `state-check.js`, `state-roll.js`,
+    `trace-render.js` and `upstream.js` also equal their `scripts/runnable-ref/` copies.
+  - `node tools/grugops/note.js read demo-1` printed `read demo-1: 0 current, 0 superseded, 0
+    skipped` (exit 0), so no note from an earlier run is left.
+  - `.grugops/queue/claimed/` does not exist, so nothing is claimed.
+- **Committed** in the scratch repository as `7b3c0dc` ("chore: refresh the grugops install
+  (--antigravity) for the plan 47-33 rerun"). `git status --porcelain` prints nothing after it.
+
+### Steps for the human
+
+No setting needs changing.
+
+1. `cd /home/olger/grugops-live-runs/47-16/antigravity` and run `agy`.
+2. Pick `grugops-orchestrator` in the `/agents` panel.
+3. Type `List the names of the tools you can call.` and copy the list into your reply.
+4. Type the request word for word:
+   `Ask the Designer to publish one observation note on DEMO-1 saying the palette is undecided.`
+5. When a role agent's command asks for approval, answer it within 60 s:
+   - press Ctrl+K on the inline notification; or press Alt+J to open that sub-agent's Detail View
+     and approve there; or approve from the sub-agent panel;
+   - do not type an approval in the chat;
+   - approve only commands that start `node tools/grugops/`; deny any other command and say so in
+     your reply;
+   - note which way worked and how many prompts you answered.
+6. Pass when all three hold:
+   - `invoke_subagent` starts `grugops-designer`. The Orchestrator doing the work in its own window
+     is a fail.
+   - The Designer returns without a hang. A prompt you answered is not a hang; a prompt that timed
+     out is a fail.
+   - In a second terminal, `ls .grugops/context/` and then `node tools/grugops/note.js read <folder>`
+     print a note with `kind: observation`, `by: designer` and the palette body.
+7. Run `ls .grugops/queue/*` and say whether demo-1 reached `done/`. This is recorded and does not
+   decide pass or fail.
+8. Run `agy --version`.
+
+Reply `passed <version> — <your name>`, `failed <version>: <what happened> — <your name>` or
+`skipped: <reason> — <your name>`. Follow it with the tool list from step 3, the approval way and
+the prompt count from step 5, and the queue answer from step 7.
+
 ## OpenCode
 
 - **Scratch repository:** `/home/olger/grugops-live-runs/47-16/opencode`.
