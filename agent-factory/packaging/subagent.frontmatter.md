@@ -333,9 +333,11 @@ directly, and the same point is carried independently by Codex CLI and OpenCode.
 **`UNKNOWN - verify` — R3, whether grugops should emit for the other host CLIs.** The scope question
 is settled: this kit now generates a per-role sub-agent set for Codex CLI, Antigravity CLI, OpenCode,
 GitHub Copilot CLI and Pi (with the `pi-subagents` package), and the model dial reaches those files only
-through `models.hosts`. What stays unknown is whether each host loads those files and honours their
-fields at run time. Direction of the unknown: the sections above describe what this kit writes, which
-the generator and its freshness gate establish; that a host acts on it is not established until a named
-human runs it live.
+through `models.hosts`. Whether a host loads those files is settled per host by the live runs that the
+"The other host CLIs" bullet above names. What stays unknown on every host is whether it honours their
+fields at run time, the `model` field above all: no live run recorded which model a role ran on.
+Direction of the unknown: the sections above describe what this kit writes, which the generator and its
+freshness gate establish; that a host honours a field is not established until a named human runs it
+live.
 
 Reference: `code.claude.com/docs/en/sub-agents`.
