@@ -8608,13 +8608,23 @@ describe("check-foundation-guards.js (SDLC-02 / SC2 fail-proof harness)", () => 
   // Orchestrator crossed its own FAIL, so the "no role fails on its own" claim broke. 0.02 keeps every role
   // under its per-file FAIL (the Orchestrator at about 6,511 B) and leaves the protocol about 3,000 B of
   // remainder against the WARN line, so both cases keep their claim.
-  const ROLE_GROWTH = 0.02;
+  //
+  // Plan 47-23, 2026-12-06: the Workflow 19 `Needs-human:` stop line went into five roles (GAP-47-15-R02).
+  // designer.md is 2,942 B against its per-file FAIL of 2,957 B (15 B, 0.5% headroom) and architect-design.md
+  // is 3,186 B against 3,242 B (56 B, 1.8%). At 0.02 both crossed their own FAIL, so the "no role fails on its
+  // own" claim broke, and no common fraction is left that both pads the smallest role by the 11 B comment
+  // overhead and keeps the Designer under its FAIL. So each role grows by the larger of the overhead and 0.004
+  // of its size (`roleGrowth`): every role still grows, the largest pad is the Orchestrator's 25 B, the
+  // Designer reaches 2,953 B and the Architect 3,198 B, and the protocol keeps about 3,300 B of remainder against
+  // the WARN line. Both cases keep their claim. No ceiling moved.
+  const ROLE_GROWTH = 0.004;
+  const roleGrowth = (bytes: number): number => Math.max(PAD_OVERHEAD, Math.floor(bytes * ROLE_GROWTH));
 
   it("corpus total: every role under its per-file FAIL and the protocol (total-only) carrying the rest WARNs (PLAIN-04, D-04)", () => {
     const m = consistentMirror();
     const sizes = corpusBytesIn(m);
     for (const [name, b] of Object.entries(sizes)) {
-      if (name !== PROTOCOL_NAME) padCorpusFile(m, name, Math.floor(b * ROLE_GROWTH));
+      if (name !== PROTOCOL_NAME) padCorpusFile(m, name, roleGrowth(b));
     }
     const rest = CORPUS_WARN + 1 - sumOf(corpusBytesIn(m));
     expect(rest).toBeGreaterThanOrEqual(PAD_OVERHEAD);
@@ -8635,7 +8645,7 @@ describe("check-foundation-guards.js (SDLC-02 / SC2 fail-proof harness)", () => 
     const m = consistentMirror();
     const sizes = corpusBytesIn(m);
     for (const [name, b] of Object.entries(sizes)) {
-      if (name !== PROTOCOL_NAME) padCorpusFile(m, name, Math.floor(b * ROLE_GROWTH));
+      if (name !== PROTOCOL_NAME) padCorpusFile(m, name, roleGrowth(b));
     }
     const rest = CORPUS_FAIL + 1 - sumOf(corpusBytesIn(m));
     expect(rest).toBeGreaterThanOrEqual(PAD_OVERHEAD);
