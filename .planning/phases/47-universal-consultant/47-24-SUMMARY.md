@@ -213,3 +213,12 @@ Plan 47-26 can rerun M7b: `install.js --dry-run` should exit 3 with the CON-07 v
 ---
 *Phase: 47-universal-consultant*
 *Completed: 2026-12-06*
+
+## Post-wave fix (2026-12-06)
+
+The full suite after wave 3 showed 39 new failures that trace to this plan: 38 in `scripts/check-foundation-guards.test.ts` and 1 in `scripts/context-io.test.ts` (31-15 IN-08). Two causes, two fixes, no guard loosened:
+
+- **The LANG-07 module count.** `NON_TEST_MODULE_COUNT` pinned the non-test module corpus at 130. `install/consult-pin.ts` is the one new non-test module in `91d4be2c..0a439c8f`, so the pin moves to 131 with a dated note. The owner and consumer sets are unchanged. 6 cases. Commit `60c6ef7f`.
+- **Scratch kits without the new module.** `scripts/consult-model.js` now imports `../install/consult-pin.js`. Two hand-listed scratch kits copy `scripts/*.js` and load `consult-model.js`, so they crashed with `ERR_MODULE_NOT_FOUND` before printing anything: `scratchGuardFiles` in the foundation-guards test (the guard imports `consult-model.js`; 32 cases) and the 31-15 `KIT` in the context-io test (`check-uat-oracles.js` reaches it through `claim.js`; 1 case). Both now copy `install/consult-pin.js`. The other scratch kits run entry points that never load `consult-model.js` and are unchanged. Commit `dd4e968e`.
+
+After the fix: `check-foundation-guards.test.ts` 381/381 passed, `context-io.test.ts` 759 passed and 1 skipped; `npm run typecheck`, `npm run freshness` and `node scripts/check-foundation-guards.js` pass.
