@@ -2584,8 +2584,18 @@ const SECTION_EXTENT_OWNER_COUNT = 1;
  *     bound, and reads no grant or spawn verdict. Its committed `.js` twin landed in the same commit as the module.
  *   Re-derived rather than incremented: `git ls-files '*.ts'` minus the `.test.ts` and `.d.ts` members reports 130
  *   with the module tracked (2026-12-03, plan 47-05).
+ *
+ * 130 -> 131 (plan 47-24, CON-07, GAP-47-15-R07, S-08), ONE MODULE:
+ *   - `install/consult-pin.ts` — the one CON-07 risk-pin check: CONSULT_PIN_RISK_LENS, consultRiskPinLine and
+ *     consultRiskPinFindings, imported by scripts/consult-model.ts and the installer and embedded into
+ *     state-check. It imports nothing and does no I/O.
+ *   BOTH OWNER ANSWERS ARE UNCHANGED: it declares no function named for the frontmatter parser, builds no section
+ *     bound, and reads no grant or spawn verdict. Its committed `.js` twin landed in the same commit as the module.
+ *   Re-derived rather than incremented: `git ls-files '*.ts'` minus the `.test.ts` and `.d.ts` members reports 131
+ *   with the module tracked, and `git diff 91d4be2c..0a439c8f --name-status` adds no other non-test module
+ *   (2026-12-06, post-wave fix of plan 47-24).
  */
-const NON_TEST_MODULE_COUNT = 130;
+const NON_TEST_MODULE_COUNT = 131;
 
 // ─────────────────────────────────────────────────────────────────────────────────────────────
 // (Plan 29-40, gap G-29-1 of 29-UAT.md, closing V-29-35-01) THE FRONTMATTER-PARSER NAME OWNER SET.
