@@ -539,8 +539,8 @@ describe("designer.md (TIER-05; D-23..D-27)", () => {
 
   it("D-26: it owns the principles, the token system, the style direction, the WCAG 2.2 AA bar and the tells to avoid", () => {
     const body = section(DESIGNER, "Responsibilities");
-    expect(body).toContain("Set the design principles and the style direction for the product.");
-    expect(body).toContain("Define the token system: the palette, the type scale and the spacing scale.");
+    expect(body).toContain("Set the product's design principles and style direction.");
+    expect(body).toContain("Define the token system: palette, type scale and spacing scale.");
     expect(body).toContain("Set the product-wide accessibility bar at WCAG 2.2 AA.");
     expect(body).toContain("Name the generated-design tells to avoid");
   });
@@ -824,7 +824,11 @@ describe("software-engineer.md plain rewrite (PLAIN-02, PLAIN-05; D-20..D-24)", 
       .filter((l) => l.startsWith("- "));
     expect(items.length).toBeGreaterThanOrEqual(2);
     expect(items.some((l) => l.includes("`BLOCKED`"))).toBe(true);
-    for (const l of items) {
+    // Plan 47-23 (GAP-47-15-R02, D-29): the Workflow 19 `Needs-human:` stop hands the work to a named
+    // human, not a role, and opens with "Before"; flow-guidance-text.test.ts pins it byte for byte.
+    const human = "- Before a `decision` cites a note marked `Needs-human:`, stop for a named human and record who accepted it (Workflow 19).";
+    expect(items[0]).toBe(human);
+    for (const l of items.filter((i) => i !== human)) {
       expect(l.startsWith("- When "), l).toBe(true);
       expect(/Tech Lead|QE\/E2E/.test(l), `no receiving role: ${l}`).toBe(true);
     }

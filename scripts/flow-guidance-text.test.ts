@@ -20,6 +20,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { APPROVED_STEP_VERBS } from "./check-imperative-lexicon.js";
 import { SAFETY_FLOORS } from "./audit-model.js";
+import { listRoles } from "./kit-model.js";
 
 const ROOT = join(import.meta.dirname, "..");
 const WF17 = readFileSync(join(ROOT, "agent-factory/workflows/17-task-claim.md"), "utf8");
@@ -2510,12 +2511,24 @@ describe("requester roles stop before a decision cites a Needs-human note (47-23
   const read = (rel: string): string => readFileSync(join(ROOT, rel), "utf8");
   const STOP =
     "- Before a `decision` cites a note marked `Needs-human:`, stop for a named human and record who accepted it (Workflow 19).";
-  const DECISION_ROLES = ["architect-design.md", "ba-pm.md"];
+  const DECISION_ROLES = ["architect-design.md", "ba-pm.md", "designer.md", "software-engineer.md", "tech-lead.md"];
 
   it("(a) each role that publishes `decision` notes holds the stop line once under `## Stop when`", () => {
     for (const role of DECISION_ROLES) {
       const stops = bullets(section(read(`agent-factory/roles/${role}`), "Stop when"));
       expect(stops.filter((b) => b === STOP), role).toHaveLength(1);
     }
+  });
+
+  it("(b) the list is complete: every real role whose `## Output` names the `decision` note kind is in it", () => {
+    // listRoles() is the role set (`.md`, not `_`-prefixed), so `_role-switch-protocol.md`, which mentions
+    // decisions but is not a role, is never read here. A future decision-writing role cannot skip the stop.
+    const roles = listRoles();
+    expect(roles.length).toBeGreaterThan(0);
+    const writers = roles.filter((role) => section(read(`agent-factory/roles/${role}`), "Output").includes("`decision`"));
+    for (const role of writers) {
+      expect(DECISION_ROLES, `${role} names \`decision\` in ## Output but is not in the 47-23 stop list`).toContain(role);
+    }
+    expect(writers).toEqual(DECISION_ROLES);
   });
 });

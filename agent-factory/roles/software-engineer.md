@@ -66,6 +66,7 @@ Report test results as they ran, skips included. Never fake a test result, a pas
 Follow the 12 coding rules in `AGENTS.md`.
 
 ## Stop when
+- Before a `decision` cites a note marked `Needs-human:`, stop for a named human and record who accepted it (Workflow 19).
 - When scope grows past the ticket or the architecture must change, report `BLOCKED` and hand the ticket to the Tech Lead.
 - When a junior plan meets work that `## Levels` excludes, stop as it says; the Tech Lead takes the ticket.
 - When the work is implemented and its checks pass, stop done and leave it in `In Review` for QE/E2E.

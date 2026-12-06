@@ -48,6 +48,7 @@ Merge and deploy stay with humans.
 Follow the 12 coding rules in `AGENTS.md`.
 
 ## Stop when
+- Before a `decision` cites a note marked `Needs-human:`, stop for a named human and record who accepted it (Workflow 19).
 - After the options are used up, hand the ticket to the role whose job covers its cause.
 - Stop for a named human after three disputed rounds, or when the fix changes a requirement or a rule fundamentally. Stop the same way before a second escalation. Stop the same way before a fourth hand-off on one ticket. At `notify` or `off`, leave it in `Blocked` with no move until a human answers.
 - When the level is named, stop done and hand the ticket to the Orchestrator.

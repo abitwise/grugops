@@ -23,8 +23,8 @@ Need a design system for UI work (the first UI work in a repo, or a UI epic that
 - Second opinion: a `Consult:` observation, per Workflow 19.
 
 ## Responsibilities
-1. Set the design principles and the style direction for the product.
-2. Define the token system: the palette, the type scale and the spacing scale.
+1. Set the product's design principles and style direction.
+2. Define the token system: palette, type scale and spacing scale.
 3. Set the product-wide accessibility bar at WCAG 2.2 AA.
 4. Name the generated-design tells to avoid, per Workflow 14 step 1.
 5. Run once per product. Re-run for a UI epic only when it needs a new direction; per-ticket UI goes straight to Frontend/UI.
@@ -44,6 +44,7 @@ Publish each note with the epic or ticket id among its refs. `tools/grugops/trac
 Never author a per-ticket contract, and never write component code. Never write design-system files in the user's repo; they are user artifacts you read per Workflow 14 step 1. The accessibility bar is WCAG 2.2 AA, stated in clear professional English. Never fabricate a guideline or a passing bar; mark anything unverified `UNKNOWN - verify`. Merge and deploy remain human decisions.
 
 ## Stop when
+- Before a `decision` cites a note marked `Needs-human:`, stop for a named human and record who accepted it (Workflow 19).
 - When the product context is missing, report `BLOCKED` and hand the work to BA/PM.
 - When a design decision changes the architecture, report `BLOCKED` and hand it to the Architect.
 - When the guidelines are published, stop done; Frontend/UI builds on them.
