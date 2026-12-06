@@ -1066,6 +1066,14 @@ describe("claim.js — claimPending: the synthesis claim waits for the lens task
     writeFileSync(join(root, "pending", `${task}.md`), `# subtask ${task}\nref: .grugops/context/${folder}/\n`);
   }
 
+  /** Writes the synthesis subtask pending/<task>.md of `folder`, marked `consult: synthesis` (47-31, WR-06). */
+  function synthIn(root: string, task: string, folder: string): void {
+    writeFileSync(
+      join(root, "pending", `${task}.md`),
+      `# subtask ${task}\nref: .grugops/context/${folder}/\nconsult: synthesis\n`,
+    );
+  }
+
   /** A panel queue in folder c-1: c-1-finance claimed by its lens adapter, c-1-risk and c-1-synth pending. */
   function panelRoot(prefix: string): string {
     const root = makeQueueRoot(prefix);
@@ -1073,7 +1081,7 @@ describe("claim.js — claimPending: the synthesis claim waits for the lens task
     pendingIn(root, "c-1-finance", "c-1");
     pendingIn(root, "c-1-risk", "c-1");
     expect(mod.claimPending(root, "c-1-finance", "grugops-consultant-finance").kind).toBe("claimed");
-    pendingIn(root, "c-1-synth", "c-1");
+    synthIn(root, "c-1-synth", "c-1");
     return root;
   }
 
@@ -1110,7 +1118,7 @@ describe("claim.js — claimPending: the synthesis claim waits for the lens task
 
   it("a claim record written before the agent line counts its by line (D-03)", () => {
     const root = makeQueueRoot("claim-synth-old-record-");
-    pendingIn(root, "c-1-synth", "c-1");
+    synthIn(root, "c-1-synth", "c-1");
     mkdirSync(join(root, "claimed", "c-1-risk"));
     writeFileSync(join(root, "claimed", "c-1-risk", "c-1-risk.md"), "# subtask c-1-risk\nref: .grugops/context/c-1/\n");
     writeFileSync(
@@ -1122,7 +1130,7 @@ describe("claim.js — claimPending: the synthesis claim waits for the lens task
 
   it("a subtask of another folder does not hold the synthesis", () => {
     const root = makeQueueRoot("claim-synth-other-folder-");
-    pendingIn(root, "c-1-synth", "c-1");
+    synthIn(root, "c-1-synth", "c-1");
     pendingIn(root, "c-2-risk", "c-2");
     expect(mod.claimPending(root, "c-2-other", "grugops-consultant-risk").kind).toBe("refused"); // no such subtask
     expect(mod.claimPending(root, "c-1-synth", BASE).kind).toBe("claimed");
@@ -1146,10 +1154,13 @@ describe("claim.js — claimPending: which siblings hold the synthesis claim (47
   const recordBy = (agent: string, task: string): string =>
     `---\nby: ${agent}\nagent: ${agent}\nat: 2026-12-05T10:00:00.000Z\ntask: ${task}\n---\n`;
 
-  /** A queue holding only the synthesis subtask c-1-synth of folder c-1. */
+  /** A queue holding only the synthesis subtask c-1-synth of folder c-1, marked `consult: synthesis` (47-31, WR-06). */
   function synthRoot(prefix: string): string {
     const root = makeQueueRoot(prefix);
-    pendingIn(root, "c-1-synth", "c-1");
+    writeFileSync(
+      join(root, "pending", "c-1-synth.md"),
+      "# subtask c-1-synth\nref: .grugops/context/c-1/\nconsult: synthesis\n",
+    );
     return root;
   }
 
@@ -1229,4 +1240,104 @@ describe("claim.js — claimPending: which siblings hold the synthesis claim (47
     claimedIn(root, "c-2-x", "c-2", null);
     expect(mod.claimPending(root, "c-1-synth", BASE).kind).toBe("claimed");
   });
+});
+
+describe("claim.js — claimPending: only a marked synthesis claim waits (47-31, WR-06, CON-06)", () => {
+  const BASE = "grugops-consultant";
+
+  /** pending/<task>.md of `folder`, with `extra` lines after the `ref:` line. */
+  function pendingIn(root: string, task: string, folder: string, extra = ""): void {
+    writeFileSync(join(root, "pending", `${task}.md`), `# subtask ${task}\nref: .grugops/context/${folder}/\n${extra}`);
+  }
+
+  const MARK = "consult: synthesis\n";
+
+  /** claimed/<task>/ of `folder` under `agent`, as claimPending writes it. */
+  function claimedBy(root: string, task: string, folder: string, agent: string): void {
+    pendingIn(root, task, folder);
+    expect(mod.claimPending(root, task, agent).kind).toBe("claimed");
+  }
+
+  function names(root: string): string {
+    return JSON.stringify([readdirSync(join(root, "pending")).sort(), readdirSync(join(root, "claimed")).sort()]);
+  }
+
+  const waitingFor = (open: string): string =>
+    `lens tasks of c-1 are still open: ${open}; claim it after every lens task is in done/ (Workflow 19 Panel step 13)`;
+
+  it("the review's WR-06 probe: two unmarked base consultant subtasks of one folder never hold each other", () => {
+    const root = makeQueueRoot("claim-wr06-probe-");
+    pendingIn(root, "synth", "t1-consult-1");
+    pendingIn(root, "route", "t1-consult-1");
+    expect(mod.claimPending(root, "route", BASE).kind).toBe("claimed");
+    expect(mod.claimPending(root, "synth", BASE).kind).toBe("claimed");
+  });
+
+  it("a single-mode subtask (no mark) claimed by the base adapter is claimed while a same-folder lens task is claimed", () => {
+    const root = makeQueueRoot("claim-wr06-single-");
+    claimedBy(root, "c-1-finance", "c-1", "grugops-consultant-finance");
+    pendingIn(root, "c-1-ask", "c-1");
+    expect(mod.claimPending(root, "c-1-ask", BASE).kind).toBe("claimed");
+  });
+
+  it("a marked synthesis still waits for a same-folder lens task in claimed/ and an unmarked one in pending/", () => {
+    const root = makeQueueRoot("claim-wr06-marked-");
+    claimedBy(root, "c-1-finance", "c-1", "grugops-consultant-finance");
+    pendingIn(root, "c-1-risk", "c-1");
+    pendingIn(root, "c-1-synth", "c-1", MARK);
+    const before = names(root);
+    expect(mod.claimPending(root, "c-1-synth", BASE)).toEqual({
+      kind: "waiting",
+      reason: waitingFor("c-1-finance (claimed), c-1-risk (pending)"),
+    });
+    expect(names(root)).toBe(before);
+  });
+
+  for (const [first, second] of [
+    ["c-1-synth-a", "c-1-synth-b"],
+    ["c-1-synth-b", "c-1-synth-a"],
+  ] as const) {
+    it(`two marked synthesis subtasks of one folder never hold each other (${first} first)`, () => {
+      const root = makeQueueRoot("claim-wr06-two-marked-");
+      pendingIn(root, "c-1-synth-a", "c-1", MARK);
+      pendingIn(root, "c-1-synth-b", "c-1", MARK);
+      expect(mod.claimPending(root, first, BASE).kind).toBe("claimed");
+      expect(mod.claimPending(root, second, BASE).kind).toBe("claimed");
+    });
+  }
+
+  it("a marked synthesis with no other subtask of its folder anywhere is claimed (the empty edge)", () => {
+    const root = makeQueueRoot("claim-wr06-empty-");
+    pendingIn(root, "c-1-synth", "c-1", MARK);
+    pendingIn(root, "c-2-risk", "c-2");
+    expect(mod.claimPending(root, "c-1-synth", BASE).kind).toBe("claimed");
+  });
+
+  for (const agent of ["grugops-consultant-finance", "grugops-ba-pm"]) {
+    it(`a marked file claimed by ${agent} is not gated`, () => {
+      const root = makeQueueRoot("claim-wr06-marked-other-");
+      pendingIn(root, "c-1-risk", "c-1");
+      pendingIn(root, "c-1-synth", "c-1", MARK);
+      expect(mod.claimPending(root, "c-1-synth", agent).kind).toBe("claimed");
+    });
+  }
+
+  for (const [label, extra] of [
+    ["consult: synth", "consult: synth\n"],
+    ["two consult: lines", "consult: synthesis\nconsult: synthesis\n"],
+    ["consult:synthesis", "consult:synthesis\n"],
+    ["a trailing space", "consult: synthesis \n"],
+  ] as const) {
+    for (const agent of [BASE, "grugops-consultant-risk", "grugops-ba-pm"]) {
+      it(`a subtask whose consult: line is bad (${label}) is refused for ${agent}, naming the file, and nothing moves`, () => {
+        const root = makeQueueRoot("claim-wr06-bad-mark-");
+        pendingIn(root, "c-1-synth", "c-1", extra);
+        const before = names(root);
+        const outcome = mod.claimPending(root, "c-1-synth", agent);
+        expect(outcome.kind).toBe("refused");
+        expect(outcome.kind === "refused" ? outcome.reason : "").toContain("pending/c-1-synth.md");
+        expect(names(root)).toBe(before);
+      });
+    }
+  }
 });

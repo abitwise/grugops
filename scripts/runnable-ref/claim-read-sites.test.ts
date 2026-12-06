@@ -222,9 +222,10 @@ function fixture(mode: Mode): string {
   const root = queueRepo();
   if (mode === "claim") writeFileSync(join(root, QUEUE_PENDING_REL, "t1.md"), subtask("t1"));
   if (mode === "claim-synth") {
-    // The synthesis t1 of folder c-1, a pending subtask of another folder, and a claimed subtask of c-1 under an adapter
-    // that is no lens: every sibling is read to the end, none holds the claim, and the claim succeeds unfaulted.
-    writeFileSync(join(root, QUEUE_PENDING_REL, "t1.md"), "# subtask t1\nref: .grugops/context/c-1/\n");
+    // The synthesis t1 of folder c-1, marked `consult: synthesis` so the gate runs (47-31, WR-06), a pending subtask of
+    // another folder, and a claimed subtask of c-1 under an adapter that is no lens: every sibling is read to the end,
+    // none holds the claim, and the claim succeeds unfaulted.
+    writeFileSync(join(root, QUEUE_PENDING_REL, "t1.md"), "# subtask t1\nref: .grugops/context/c-1/\nconsult: synthesis\n");
     writeFileSync(join(root, QUEUE_PENDING_REL, "p1.md"), "# subtask p1\nref: .grugops/context/c-2/\n");
     plantClaim(root, "k1", new Date().toISOString(), false, "grugops-qe-e2e");
     writeFileSync(join(root, QUEUE_CLAIMED_REL, "k1", "k1.md"), "# subtask k1\nref: .grugops/context/c-1/\n");

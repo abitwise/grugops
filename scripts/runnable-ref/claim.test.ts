@@ -1611,10 +1611,16 @@ describe("lens task after a stale sweep (47-21, CR-01)", () => {
 // ── the synthesis claim waits for the lens tasks (plan 47-29, GAP-47-15-R10, T-47-74) ────────────────────
 
 describe("synthesis claim waits for the lens tasks (47-29, R10)", () => {
-  /** Writes pending/<task>.md whose `ref:` line names `folder`. */
-  function pendingIn(root: string, task: string, folder: string): void {
-    writeFileSync(join(root, QUEUE_PENDING_REL, `${task}.md`), `# subtask ${task}\nref: .grugops/context/${folder}/\n`);
+  /** Writes pending/<task>.md whose `ref:` line names `folder`, with `extra` lines after it. */
+  function pendingIn(root: string, task: string, folder: string, extra = ""): void {
+    writeFileSync(
+      join(root, QUEUE_PENDING_REL, `${task}.md`),
+      `# subtask ${task}\nref: .grugops/context/${folder}/\n${extra}`,
+    );
   }
+
+  /** The mark Workflow 19 Panel step 13 gives the synthesis subtask; only a marked file is gated (47-31, WR-06). */
+  const MARK = "consult: synthesis\n";
 
   /**
    * A panel consult in folder `c-1`: the routing task in done/, lens task `c-1-finance` claimed by its lens adapter,
@@ -1628,7 +1634,7 @@ describe("synthesis claim waits for the lens tasks (47-29, R10)", () => {
     pendingIn(root, "c-1-risk", "c-1");
     const finance = run(root, "claim", "c-1-finance", "--by", "grugops-consultant-finance");
     expect(finance.status, finance.stderr).toBe(0);
-    pendingIn(root, "c-1-synth", "c-1");
+    pendingIn(root, "c-1-synth", "c-1", MARK);
     return root;
   }
 
@@ -1691,7 +1697,7 @@ describe("synthesis claim waits for the lens tasks (47-29, R10)", () => {
   it("a sibling subtask file that cannot be read holds it and is named, and nothing moves (fail closed)", () => {
     const root = repo();
     mkdirSync(join(root, QUEUE_CLAIMED_REL), { recursive: true });
-    pendingIn(root, "c-1-synth", "c-1");
+    pendingIn(root, "c-1-synth", "c-1", MARK);
     mkdirSync(join(root, QUEUE_PENDING_REL, "c-1-x.md"));
     writeFileSync(join(root, QUEUE_PENDING_REL, "c-1-y.md"), "# subtask c-1-y\nref: elsewhere\n");
     const before = queueSnapshot(root);
@@ -1701,6 +1707,38 @@ describe("synthesis claim waits for the lens tasks (47-29, R10)", () => {
       waiting("c-1-x (pending, is not a regular file), c-1-y (pending, has no valid ref: line)"),
     );
     expect(r.status).toBe(1);
+    expect(queueSnapshot(root)).toBe(before);
+  });
+
+  it("the review's WR-06 probe: a routing claim by the base adapter is not held by an unmarked same-folder subtask", () => {
+    const root = repo();
+    mkdirSync(join(root, QUEUE_CLAIMED_REL), { recursive: true });
+    pendingIn(root, "synth", "t1-consult-1");
+    pendingIn(root, "route", "t1-consult-1");
+    const r = run(root, "claim", "route", "--by", "grugops-consultant");
+    expect(r.stderr).toBe("");
+    expect(r.stdout).toBe("claimed route by grugops-consultant\n");
+    expect(r.status).toBe(0);
+  });
+
+  it("a single-mode claim by the base adapter is not held by a same-folder lens task in claimed/", () => {
+    const root = panelRepo();
+    pendingIn(root, "c-1-ask", "c-1");
+    const r = run(root, "claim", "c-1-ask", "--by", "grugops-consultant");
+    expect(r.stderr).toBe("");
+    expect(r.stdout).toBe("claimed c-1-ask by grugops-consultant\n");
+    expect(r.status).toBe(0);
+  });
+
+  it("a subtask whose consult: line is not exactly `consult: synthesis` is refused at exit 2 naming the file", () => {
+    const root = repo();
+    mkdirSync(join(root, QUEUE_CLAIMED_REL), { recursive: true });
+    pendingIn(root, "c-1-synth", "c-1", "consult: synth\n");
+    const before = queueSnapshot(root);
+    const r = run(root, "claim", "c-1-synth", "--by", "grugops-consultant");
+    expect(r.stdout).toBe("");
+    expect(r.stderr).toContain("pending/c-1-synth.md");
+    expect(r.status).toBe(2);
     expect(queueSnapshot(root)).toBe(before);
   });
 });
