@@ -111,6 +111,11 @@ export const DECISIONS_REL = `${MEMORY_BANK_REL}/50-decisions`;
 export const DECISIONS_ARCHIVE_REL = `${ARCHIVE_REL}/decisions`;
 /** The per-repo machine directory. */
 export const GRUGOPS_DIR_REL = ".grugops";
+/**
+ * The per-repo factory configuration: the user's declared intent, read by the installer and by state-check and never
+ * written by either (plan 47-24: both refuse a `risk` pin in consult.lenses.pin with the CON-07 line).
+ */
+export const FACTORY_CONFIG_REL = `${GRUGOPS_DIR_REL}/factory.config.json`;
 /** The live shared-context root. */
 export const CONTEXT_REL = `${GRUGOPS_DIR_REL}/context`;
 /** The local tier of one context folder, never committed: per-agent scratch and lens answers (Phase 47 D-28). */

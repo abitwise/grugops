@@ -43,6 +43,7 @@ import {
   BUDGETS,
   DECISIONS_ARCHIVE_REL,
   DECISIONS_REL,
+  FACTORY_CONFIG_REL,
   GRUGOPS_ARCHIVE_REL,
   GRUGOPS_DIR_REL,
   LAYOUT_MARKER_CONTENT,
@@ -63,6 +64,7 @@ import { renderTraceIndex } from "../trace-model.js";
 import { RUNNABLE_STAMP_LINE, readRunnableStamp } from "../runnable-stamp.js";
 import { ciWorkflow, ubuntuBlockCommands } from "../ci-workflow.testkit.js";
 import { EMBED_CLOSE } from "../generate-runnable-embeds.js";
+import { consultRiskPinLine } from "../../install/consult-pin.js";
 
 /**
  * The zero-row generated index (plan 37-09): a repository with no published note renders exactly this, so a
@@ -768,6 +770,92 @@ const REFUSED_BUILD_REQUESTS: readonly { readonly what: string; readonly name: s
   { what: "a file named BR-01.md", name: "BR-01.md", text: buildRequestDoc(), code: "bad-file-name" },
   { what: "a frontmatter id that differs from the file name", name: "BR-1.md", text: buildRequestDoc({ id: "BR-2" }), code: "id-mismatch" },
 ];
+
+// ── A `risk` pin in consult.lenses.pin (plan 47-24, GAP-47-15-R07, CON-07, S-08) ────────────────────────────────
+//
+// The risk lens joins a consult panel only when the routing pass says the question calls for it. Run M7b of the 47-15
+// red team showed a host's state-check printing `No findings.` over a config that pins it. state-check now reads the
+// factory config and reports the CON-07 line of install/consult-pin.ts, the line the structure validator and the
+// installer print, as a `consult-risk-pin` finding under the marker's severity. A config it cannot read as a regular
+// file, or that does not parse, gives no such finding: state-check is not the config's validator.
+
+/** A factory config whose `consult.lenses.pin` is `pin`. */
+function consultConfig(pin: readonly string[]): string {
+  return `${JSON.stringify({ consult: { mode: "panel", lenses: { pin } } }, null, 2)}\n`;
+}
+
+/** The findings and warnings of a run, by their line prefix. */
+function findingLines(stdout: string): string[] {
+  return stdout.split("\n").filter((l) => l.startsWith("FINDING  ") || l.startsWith("WARN     "));
+}
+
+describe("state-check.js — a `risk` pin in consult.lenses.pin is a consult-risk-pin finding (plan 47-24, CON-07)", () => {
+  const RISK_PIN_FINDING = `${FACTORY_CONFIG_REL}: ${consultRiskPinLine()} (consult-risk-pin)`;
+
+  it("with a valid marker, a risk pin is one FINDING carrying the CON-07 line, and the run exits 1", () => {
+    const root = cleanRepo(LAYOUT_MARKER_CONTENT);
+    plant(root, FACTORY_CONFIG_REL, consultConfig(["finance", "risk"]));
+    const r = run(root);
+    expect(r.status, `${r.stdout}${r.stderr}`).toBe(1);
+    expect(findingLines(r.stdout), r.stdout).toEqual([`FINDING  ${RISK_PIN_FINDING}`]);
+    const j = runJson(root);
+    expect(j.status).toBe(1);
+    expect(j.report.findings.filter((f) => f.key === "consult-risk-pin")).toEqual([
+      { rel: FACTORY_CONFIG_REL, key: "consult-risk-pin", measured: null, budget: null, unit: null, line: null, note: consultRiskPinLine() },
+    ]);
+  });
+
+  it("without the marker the same risk pin is a WARN line and the run exits 0", () => {
+    const root = cleanRepo();
+    plant(root, FACTORY_CONFIG_REL, consultConfig(["risk"]));
+    const r = run(root);
+    expect(r.status, `${r.stdout}${r.stderr}`).toBe(0);
+    expect(findingLines(r.stdout), r.stdout).toEqual([`WARN     ${RISK_PIN_FINDING}`]);
+  });
+
+  it.each([
+    { what: "no config file", body: null },
+    { what: "a config with no consult key", body: '{ "mode": "lean" }\n' },
+    { what: "a pin without risk", body: consultConfig(["finance"]) },
+    { what: "a pin naming Risk (not the risk lens; the validator reports it)", body: consultConfig(["Risk"]) },
+  ])("$what gives no consult-risk-pin finding: `No findings.`, exit 0", ({ body }) => {
+    const root = cleanRepo(LAYOUT_MARKER_CONTENT);
+    if (body !== null) plant(root, FACTORY_CONFIG_REL, body);
+    const r = run(root);
+    expect(r.status, `${r.stdout}${r.stderr}`).toBe(0);
+    expect(withoutCounts(r.stdout)).toBe("No findings.\n");
+  });
+
+  it("a config that is not JSON, or is a directory, is not parsed and gives no consult-risk-pin finding", () => {
+    for (const shape of ["not json", "directory"] as const) {
+      const root = cleanRepo(LAYOUT_MARKER_CONTENT);
+      if (shape === "not json") plant(root, FACTORY_CONFIG_REL, '{ "consult": { "lenses": { "pin": ["risk"] } }\n');
+      else mkdirSync(join(root, ...FACTORY_CONFIG_REL.split("/")), { recursive: true });
+      const r = run(root);
+      expect(r.status, `${shape}: ${r.stdout}${r.stderr}`).toBe(0);
+      expect(r.stdout, shape).not.toContain("consult-risk-pin");
+    }
+  });
+
+  it("a config that is a symbolic link to a risk-pin file is not followed and gives no consult-risk-pin finding", () => {
+    const root = cleanRepo(LAYOUT_MARKER_CONTENT);
+    plant(root, `${STATE_ROOT_REL}/elsewhere/factory.config.json`, consultConfig(["risk"]));
+    mkdirSync(join(root, GRUGOPS_DIR_REL), { recursive: true });
+    const skipped = stageSymlinkOrSkip(
+      join(root, ...STATE_ROOT_REL.split("/"), "elsewhere", "factory.config.json"),
+      join(root, ...FACTORY_CONFIG_REL.split("/")),
+      "symlink to a regular file",
+      "scripts/runnable-ref/state-check.test.ts: a link at the factory config (plan 47-24)",
+    );
+    if (skipped !== null) {
+      console.warn(skipLine(skipped, "the not-JSON and directory case beside this one (the same read rule)"));
+      return;
+    }
+    const r = run(root);
+    expect(r.status, `${r.stdout}${r.stderr}`).toBe(0);
+    expect(r.stdout).not.toContain("consult-risk-pin");
+  });
+});
 
 describe("state-check.js — reads no clock and runs no process (plan 45-04 prohibition)", () => {
   it("the committed state-check.js imports no process module and names no clock: build-request ages and answers are upstream.js requests' job", () => {
