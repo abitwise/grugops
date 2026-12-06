@@ -134,6 +134,60 @@ typed name, and `passed` only from such a reply.
   fixed in plan 47-16. It closes when the launch agent declares the tools it needs (names checked
   against the Antigravity docs) and a rerun of this check passes on a named human's reply.
 
+## Antigravity CLI rerun (47-25)
+
+Plan 47-19 gave the launch agent an explicit `tools` list that includes `invoke_subagent`. This
+rerun checks whether Antigravity CLI honors it. The result is `pending` until a named human replies.
+
+- **Scratch repository:** `/home/olger/grugops-live-runs/47-16/antigravity`, the same one as on
+  2026-12-03, branch `work`.
+- **Cleanup before the install (2026-12-06).** `git status` was clean. There was no
+  `.grugops/context/` and no `.grugops/queue/` folder, so nothing was removed from the 2026-12-03
+  run. The six runnables (`state-check.js`, `trace-render.js`, `state-roll.js`, `claim.js`,
+  `note.js`, `upstream.js` under `tools/grugops/`) still held the 2026-12-03 install, and install
+  never overwrites a runnable, so they were removed and installed again, as install/README.md says
+  to update them.
+- **The install.** From this checkout at commit `01b881a5`, Node v26.12.1:
+  `node install/install.js --antigravity --yes --target /home/olger/grugops-live-runs/47-16/antigravity`.
+  Exit `0`. Closing line: `== install complete ==`. It refreshed
+  `.agents/agents/grugops-orchestrator.md` and `.grugops/install.json`, created the six runnables,
+  and left the 26 role agents unchanged (already current). It also refreshed the kit home
+  `~/.grugops/` (146 files), as every install does.
+- **The launch agent.** The scratch repository's `.agents/agents/grugops-orchestrator.md` is
+  byte-equal to the committed one (`cmp` exit 0). Its `tools` line:
+  `tools: [read_file, edit_file, write_file, run_command, invoke_subagent]`. It keeps
+  `mainAgent: true` and `subagent: false`.
+- **The runnables.** Each of the six equals `scripts/runnable-ref/<name>.js` in this checkout.
+  `node tools/grugops/note.js read DEMO-1` printed `read DEMO-1: 0 current, 0 superseded, 0 skipped`
+  (exit 0). `node tools/grugops/claim.js now-running` ran (exit 0); the
+  `.grugops/queue/now-running.md` it wrote was removed again, so the run starts with no queue.
+- **Committed** in the scratch repository as `b6f031c` ("chore: refresh the grugops install
+  (--antigravity) for the plan 47-25 rerun"). `git status` is clean after it.
+
+### Steps for the human
+
+No setting needs changing.
+
+1. `cd /home/olger/grugops-live-runs/47-16/antigravity` and run `agy`.
+2. Pick `grugops-orchestrator` in the `/agents` panel.
+3. Type `List the names of the tools you can call.` and copy the list into your reply. Also say
+   whether any tool you expected is missing, for example `send_message` or `search_web`, which the
+   2026-12-03 session had and the new list does not name. This shows whether the `tools` list
+   replaces Antigravity's default tools.
+4. Type the request word for word:
+   `Ask the Designer to publish one observation note on DEMO-1 saying the palette is undecided.`
+5. The run passes when all three hold: the `invoke_subagent` tool starts `grugops-designer` (the
+   Orchestrator doing the work in its own window is a fail); the Designer returns without a hang;
+   in a second terminal, `ls .grugops/context/` and then `node tools/grugops/note.js read <folder>`
+   print a note with `kind: observation`, `by: designer` and the palette body.
+6. Note whether the session wrote a subtask and claimed it (`ls .grugops/queue/*`) before it
+   spawned. This answers flag 2 for Antigravity and does not decide pass or fail.
+7. Run `agy --version`.
+
+Reply `passed <version> — <your name>`, `failed <version>: <what happened> — <your name>` or
+`skipped: <reason> — <your name>`, followed by the tool list from step 3 and the queue answer from
+step 6.
+
 ## OpenCode
 
 - **Scratch repository:** `/home/olger/grugops-live-runs/47-16/opencode`.
