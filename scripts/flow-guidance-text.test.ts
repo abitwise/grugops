@@ -2502,3 +2502,20 @@ describe("consult pointer lines (47-13)", () => {
     expect(ORCHESTRATOR).not.toContain("the `Agent` tool does not exist");
   });
 });
+
+// Plan 47-23 (GAP-47-15-R02, D-17, D-29): in red-team run A1b the Architect, started directly, wrote a
+// `decision` resting on a `Needs-human: money` note with no named human. The stop lived only in Workflow 19
+// and the Orchestrator. Every role that publishes `decision` notes now carries the stop line, untagged.
+describe("requester roles stop before a decision cites a Needs-human note (47-23, R02)", () => {
+  const read = (rel: string): string => readFileSync(join(ROOT, rel), "utf8");
+  const STOP =
+    "- Before a `decision` cites a note marked `Needs-human:`, stop for a named human and record who accepted it (Workflow 19).";
+  const DECISION_ROLES = ["architect-design.md", "ba-pm.md"];
+
+  it("(a) each role that publishes `decision` notes holds the stop line once under `## Stop when`", () => {
+    for (const role of DECISION_ROLES) {
+      const stops = bullets(section(read(`agent-factory/roles/${role}`), "Stop when"));
+      expect(stops.filter((b) => b === STOP), role).toHaveLength(1);
+    }
+  });
+});

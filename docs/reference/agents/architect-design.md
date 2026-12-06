@@ -43,6 +43,7 @@ You own `In Design → Ready for Dev` when the design is settled.
 Never gold-plate the design past what the change needs. Never write production code. Never fake or invent a constraint, a measurement or a decision. Mark anything unverified `UNKNOWN - verify`.
 
 ## Stop when
+- Before a `decision` cites a note marked `Needs-human:`, stop for a named human and record who accepted it (Workflow 19).
 - When a decision is one-way and costly to undo, record an ADR, report `BLOCKED` and hand the decision to a named human.
 - When the design depends on a behavior the analysis left open, report `BLOCKED` and return the ticket to the System Analyst.
 - When the design notes and ADRs are published, stop done and leave the ticket in `Ready for Dev` for the Tech Lead.
