@@ -54,7 +54,7 @@
 
 - [ ] **CON-01**: One parameterized consultant role (topic and lens) exists within the role-corpus byte budget, with its procedure in a new workflow.
 - [ ] **CON-02**: Only the Orchestrator dispatches the consultant, on a `CONSULT` request from BA/PM, the System Analyst, the Architect or the Designer, or on a human's request; with no config it runs only on request.
-- [ ] **CON-03**: The consultant answers from declared sources first, citing them; beyond them it answers only questions outside the upstream owner's scope, with sources or `UNKNOWN - verify`.
+- [x] **CON-03**: The consultant answers from declared sources first, citing them; beyond them it answers only questions outside the upstream owner's scope, with sources or `UNKNOWN - verify`.
 - [ ] **CON-04**: Consultant output is only `claim` or `observation`; a decision resting on it cites it, and compliance, privacy or money claims go to a named human.
 - [ ] **CON-05**: A question in the upstream owner's scope becomes a build request, never a consultant answer.
 - [ ] **CON-06**: In panel mode the lenses answer independently, and one synthesis ends with where they disagree and why, with no vote; a dial sets single (lean) or panel (enterprise).
@@ -143,7 +143,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | ARCH-02 | Phase 45 | Complete |
 | CON-01 | Phase 47 | Pending |
 | CON-02 | Phase 47 | Pending |
-| CON-03 | Phase 47 | Pending |
+| CON-03 | Phase 47 | Complete |
 | CON-04 | Phase 47 | Pending |
 | CON-05 | Phase 47 | Pending |
 | CON-06 | Phase 47 | Pending |

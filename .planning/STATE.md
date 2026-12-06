@@ -5,16 +5,16 @@ milestone_name: Upstream design, consultation and one-command install
 current_phase: 47
 current_phase_name: Universal consultant
 status: executing
-stopped_at: Completed 47-29-PLAN.md
-last_updated: "2026-12-05T23:05:06.374Z"
+stopped_at: Completed 47-23-PLAN.md
+last_updated: "2026-12-06T07:06:57.278Z"
 last_activity: 2026-12-05
 last_activity_desc: Phase 47 execution started
-state_head: a68da104e904353882bce2d67df843083b8cc9f3
+state_head: 3c1aca7e3a6f05d48001a3c6b2f9f9e95aa76545
 progress:
   total_phases: 6
   completed_phases: 3
   total_plans: 85
-  completed_plans: 80
+  completed_plans: 81
   percent: 50
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-02 after Phase 46)
 ## Current Position
 
 Phase: 47 (Universal consultant) — EXECUTING
-Plan: 25 of 29
+Plan: 26 of 29
 Status: Ready to execute
 Last activity: 2026-12-05 — Phase 47 execution started
 
@@ -985,6 +985,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 47 P22 | 2 min | 3 tasks | 3 files |
 | Phase 47 P28 | 12 min | 2 tasks | 6 files |
 | Phase 47 P29 | 17 min | 2 tasks | 17 files |
+| Phase 47 P23 | 27 min | 3 tasks | 18 files |
 
 ## Accumulated Context
 
@@ -2800,6 +2801,8 @@ Recent decisions affecting current work:
 - [Phase 47]: 47-28: a retired Antigravity role folder is removed only when empty, real and ledger-recorded (non-recursive rmdirSync)
 - [Phase 47]: 47-29: the synthesis refusal is a new ClaimOutcome kind waiting; claim.js prints refused TASK: <reason> at exit 1, every other refusal stays exit 2
 - [Phase 47]: 47-29: a sibling the scan cannot judge (link, non-regular, failed read, no valid ref: line, or an unreadable claim record for a same-folder claimed sibling) holds the synthesis claim and is named; a failed listing is exit 2
+- [Phase 47]: 47-23: every role whose ## Output names `decision` carries the Needs-human stop line; a listRoles()-derived guard in flow-guidance-text.test.ts reds a new decision-writing role without it
+- [Phase 47]: 47-23: Workflow 20 ## Untrusted upstream text names web text and repository documents as evidence; WF19 and the Consultant point at it
 
 ### Pending Todos
 
@@ -3213,8 +3216,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-05T23:05:05.474Z
-Stopped at: Completed 47-29-PLAN.md
+Last session: 2026-12-06T07:06:56.381Z
+Stopped at: Completed 47-23-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
