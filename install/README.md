@@ -1164,7 +1164,10 @@ there, and the consultant's web reading on Antigravity CLI is `UNKNOWN - verify`
 2026-12-03 on Antigravity CLI 1.5.23 failed: the session started from the launch agent had no
 sub-agent, file-write or shell tool (it listed `search_web` among the tools it had), so the
 Orchestrator could not enqueue, claim or start a role agent, and nothing was written (gap
-GAP-47-16-AG). Whether a live session spawns the role agents stays `UNKNOWN - verify`. Like the launch agent, the set is
+GAP-47-16-AG). A rerun on 2026-12-06 on Antigravity CLI 1.5.25, with the `tools` list in place,
+also failed: `invoke_subagent` started the Designer, but the Designer's `note.js add` command timed
+out on Antigravity's sub-agent command permission prompt after 60 s, twice, so no note was written.
+Whether a live session spawns the role agents stays `UNKNOWN - verify`. Like the launch agent, the set is
 Antigravity CLI's alone: an install for Codex CLI does not write it.
 
 - **What is not known.** Whether Antigravity CLI reads the kit outside the workspace, and whether it
