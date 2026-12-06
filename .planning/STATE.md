@@ -5,16 +5,16 @@ milestone_name: Upstream design, consultation and one-command install
 current_phase: 47
 current_phase_name: Universal consultant
 status: executing
-stopped_at: Completed 47-26-PLAN.md
-last_updated: "2026-12-06T08:40:25.166Z"
+stopped_at: Completed 47-25-PLAN.md
+last_updated: "2026-12-06T10:05:54.945Z"
 last_activity: 2026-12-05
 last_activity_desc: Phase 47 execution started
-state_head: 13b76301245b68c80f6f68fa219500c52efe8f47
+state_head: fd451cd38d92b0c2d30d36326a3e0345a1a96c0e
 progress:
   total_phases: 6
   completed_phases: 3
   total_plans: 85
-  completed_plans: 83
+  completed_plans: 84
   percent: 50
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-02 after Phase 46)
 ## Current Position
 
 Phase: 47 (Universal consultant) — EXECUTING
-Plan: 28 of 29
+Plan: 29 of 29
 Status: Ready to execute
 Last activity: 2026-12-05 — Phase 47 execution started
 
@@ -988,6 +988,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 47 P23 | 27 min | 3 tasks | 18 files |
 | Phase 47 P24 | 34 min | 2 tasks | 36 files |
 | Phase 47 P26 | 4min | 2 tasks | 1 files |
+| Phase 47 P25 | 2 min | 3 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -2810,6 +2811,7 @@ Recent decisions affecting current work:
 - [Phase 47]: 47-24: READ-1 overrides the plan's no-finding rule for a failed config read: a present regular config that fails to read is a consult-risk-pin finding saying the check did not run
 - [Phase 47]: 47-26: all five 47-15 gap reruns (M2c R09, A3 incidental R10, M7b R07, CR-01, live A1b R02) recorded caught from their own output in 47-15-RED-TEAM.md
 - [Phase 47]: 47-26: the A1b live run went through the Orchestrator text before its Architect role switch (the A1 prompt starts with /grugops); R-11 still covers repeat runs and other hosts
+- [Phase 47]: 47-25: Antigravity CLI rerun failed on 1.5.25 (Olger, 2026-12-06): invoke_subagent started grugops-designer, but its note.js add timed out on the sub-agent command permission prompt after 60 s, twice; verifiedLive stays null, docs keep UNKNOWN - verify; scope goes to 47-27
 
 ### Pending Todos
 
@@ -3223,8 +3225,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-06T08:40:24.285Z
-Stopped at: Completed 47-26-PLAN.md
+Last session: 2026-12-06T10:05:54.052Z
+Stopped at: Completed 47-25-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
