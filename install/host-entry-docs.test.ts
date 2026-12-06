@@ -46,6 +46,13 @@
 //           <date> on <host name> <host version>". Every "verified live on" in the scan set starts one of those
 //           notes exactly. LIVE-1 and LIVE-3 read a unit with those notes taken out, so a sub-agent note is never
 //           read as a launch-form claim, and a launch-form claim beside it is still held to its own note.
+//   LIVE-5: (phase 47, D-26, plan 47-30, review WR-08) no table row states an unverified host's spawn path as working.
+//           The rule applies to a table row whose first cell, with `**` removed and trimmed, is the `name` or
+//           `shortName` of a registry host whose `dispatch` is not `spawn` and whose `subagents.verifiedLive` is null.
+//           Such a row is split into clauses on a full stop or semicolon followed by whitespace, and each clause that
+//           claims a spawn must contain `UNKNOWN - verify`. A spawn claim is a `spawn`, `spawns`, `spawned` or
+//           `spawning` word not preceded by "no ", or the host's `subagents.tool` name. Residual: prose outside
+//           tables, and a sentence that speaks of several hosts at once, are not held by LIVE-5.
 // Each rule has a mutation proof built from registry values, run through the same scanner function.
 //
 // PATH LISTS, START FORMS AND THE LAUNCH CAUTION (quick task 261019-mq1, 261018-hs8 review WR-04, WR-02). Four more
@@ -516,6 +523,51 @@ function scanSubagentClaims(file: string, body: string): { findings: LiveFinding
   return { findings, examined };
 }
 
+/** LIVE-5: a host the rule reads, by the names a table row's first cell may give and its spawn tool. */
+interface SpawnSubject {
+  readonly names: readonly string[];
+  readonly tool: string;
+}
+const spawnSubject = (h: (typeof HOST_TOOLS)[number]): SpawnSubject => ({ names: [...new Set([h.name, h.shortName])], tool: h.subagents.tool });
+/** LIVE-5: every host that does not spawn by default; a row naming one of these is examined. */
+const NON_SPAWN_HOSTS = HOST_TOOLS.filter((h) => h.dispatch !== "spawn");
+/** LIVE-5 default subjects: the non-spawn hosts whose own sub-agent path no named human ran live (verifiedLive === null). */
+const UNVERIFIED_SPAWN_SUBJECTS: readonly SpawnSubject[] = NON_SPAWN_HOSTS.filter((h) => h.subagents.verifiedLive === null).map(spawnSubject);
+/** LIVE-5: a spawn word, not preceded by "no " (so "no spawn tool" is not a claim). */
+const SPAWN_WORD_RE = /(?<!\bno )\bspawn(?:s|ed|ing)?\b/i;
+
+/** The first cell of a table-row line, with `**` removed and trimmed. */
+const firstCell = (row: string): string => (row.split(/(?<!\\)\|/)[1] ?? "").replace(/\*\*/g, "").trim();
+
+/**
+ * LIVE-5: in a table row whose first cell names a subject host, every clause (split on a full stop or semicolon
+ * followed by whitespace) that claims a spawn, by a spawn word or the host's spawn tool, holds `UNKNOWN - verify`.
+ * `examined` counts the table rows whose first cell names any non-spawn host, whatever the subjects are.
+ */
+function scanUnverifiedSpawnRows(
+  file: string,
+  body: string,
+  subjects: readonly SpawnSubject[] = UNVERIFIED_SPAWN_SUBJECTS,
+): { findings: LiveFinding[]; examined: number } {
+  const findings: LiveFinding[] = [];
+  let examined = 0;
+  for (const u of markdownUnits(body, true)) {
+    if (u.row !== true) continue;
+    const { text, line } = u.parts[0];
+    const first = firstCell(text);
+    if (NON_SPAWN_HOSTS.some((h) => h.name === first || h.shortName === first)) examined++;
+    const subject = subjects.find((s) => s.names.includes(first));
+    if (subject === undefined) continue;
+    const toolRe = new RegExp(`(?<![\\w-])${escapeRe(subject.tool)}(?![\\w-])`);
+    for (const clause of text.split(/[.;]\s+/)) {
+      if (!SPAWN_WORD_RE.test(clause) && !toolRe.test(clause)) continue;
+      if (clause.includes(UNKNOWN_MARK)) continue;
+      findings.push({ file, line, sentence: clause, why: `a spawn claim for ${first}, whose sub-agent path nobody ran live, without ${UNKNOWN_MARK} in the same clause` });
+    }
+  }
+  return { findings, examined };
+}
+
 /** LIVE-2: a unit that gives a token of an unverified launch form also says `UNKNOWN - verify`. */
 function scanUnverifiedForms(file: string, body: string): { findings: LiveFinding[]; examined: number } {
   const findings: LiveFinding[] = [];
@@ -689,6 +741,47 @@ describe("verified-live claims and launch forms are bound to the registry (quick
       `# T\n\n${u!.name} role agents were verified live on ${run.date} on ${u!.name} 9.9.9.\n`,
     ];
     for (const b of bad) expect(scanSubagentClaims("t.md", b).findings.map((f) => f.line), b).toEqual([3]);
+  });
+
+  it("LIVE-5: no table row in the tracked markdown scan set claims a spawn for a host whose sub-agent path nobody ran live, and the scan examined some row", () => {
+    let examined = 0;
+    const findings = trackedMarkdown(REPO).flatMap((f) => {
+      const r = scanUnverifiedSpawnRows(f, readRel(f));
+      examined += r.examined;
+      return r.findings;
+    });
+    expect(findings.map(showLive)).toEqual([]);
+    // The examined count is over every non-spawn host, so it stays above zero once every host has a live run.
+    expect(examined, "LIVE-5 examined no row").toBeGreaterThanOrEqual(1);
+  });
+
+  it("LIVE-5 by mutation: an unqualified spawn clause, a split qualifier and a bare spawn tool are findings; a qualified clause, \"no spawn tool\" and a verified host's row are not", () => {
+    // The subject is the first non-spawn registry host, passed explicitly, so the proof runs whatever its live status is.
+    expect(NON_SPAWN_HOSTS.length, "premise: a non-spawn host").toBeGreaterThanOrEqual(2);
+    const [s, other] = NON_SPAWN_HOSTS;
+    const subjects = [spawnSubject(s)];
+    const at = (row: string): number[] => scanUnverifiedSpawnRows("t.md", `# T\n\n| Host | Start |\n| --- | --- |\n${row}\n`, subjects).findings.map((f) => f.line);
+    const bad = [
+      `| ${s.name} | Pick it in the panel. The Orchestrator spawns role agents from the generated role set; roles load one at a time |`,
+      `| **${s.shortName}** | The Orchestrator spawns role agents from the generated role set; roles load one at a time |`,
+      `| ${s.name} | The launch form is \`${UNKNOWN_MARK}\`. The Orchestrator spawns role agents from the generated role set |`,
+      `| ${s.name} | Native sub-agents through \`${s.subagents.tool}\` from the generated role set |`,
+    ];
+    for (const b of bad) expect(at(b), b).toEqual([5]);
+    const good = [
+      `| ${s.name} | Whether the Orchestrator spawns role agents from the generated role set is \`${UNKNOWN_MARK}\`; roles load one at a time |`,
+      `| ${s.name} | The session has no spawn tool; roles load one at a time |`,
+      `| ${other.name} | The Orchestrator spawns role agents from the generated role set; roles load one at a time |`,
+    ];
+    for (const g of good) expect(at(g), g).toEqual([]);
+    // A row of prose outside a table is not held (the residual), and a row naming a non-spawn host is counted.
+    expect(scanUnverifiedSpawnRows("t.md", `# T\n\n${s.name}: the Orchestrator spawns role agents.\n`, subjects).findings).toEqual([]);
+    expect(scanUnverifiedSpawnRows("t.md", `| ${other.name} | x |\n`, subjects).examined).toBe(1);
+    // With the default subjects, a host that has a sub-agent live run is not a subject.
+    const verified = NON_SPAWN_HOSTS.find((h) => h.subagents.verifiedLive !== null);
+    if (verified !== undefined) {
+      expect(scanUnverifiedSpawnRows("t.md", `| ${verified.name} | The Orchestrator spawns role agents |\n`).findings).toEqual([]);
+    }
   });
 
   it("LIVE-1 by mutation: two verified hosts in one unit, an unverified host, and a dated unit with no host are findings; an undated one is not", () => {
