@@ -2462,6 +2462,31 @@ describe("Workflow 19 (47-13)", () => {
     expect(section(WF19, "Done condition")).toContain("Every consult note is a `claim` or an `observation`.");
     expect(section(WF19, "Commit")).toContain("Never commit `threads/`.");
   });
+
+  // Plan 47-34 (WR-06, WR-07, CON-06; plan 47-31): the Orchestrator writes the mark the claim gate reads.
+  it("(o) Panel step 13 gives the synthesis subtask the mark `claim.js` reads, and names the cannot-judge clause (WR-06, WR-07)", () => {
+    expect(panelStep(13)).toContain(
+      "Give it a third line, `consult: synthesis`, below the two lines of Workflow 17 step 1. " +
+        "Without that line, `claim.js` does not hold the claim for the lens tasks.",
+    );
+    expect(panelStep(13)).toContain(
+      "A subtask file `claim.js` cannot judge gets its own clause in the `refused` line, `<path> cannot be judged (<why>)`. " +
+        "Fix that file, then claim again.",
+    );
+    // The literal the workflow names is the literal the gate compares against, so the two cannot drift apart.
+    const mark = /a third line, `([^`]+)`/.exec(panelStep(13))?.[1];
+    expect(mark).toBe("consult: synthesis");
+    const CLAIM = readFileSync(join(ROOT, "scripts/claim.ts"), "utf8");
+    expect(CLAIM).toContain(`marks[0] !== ${JSON.stringify(mark)}`);
+    expect(CLAIM).toContain("cannot be judged (");
+  });
+
+  it("(p) Workflow 17 step 1 says a consult synthesis subtask takes one more line, and keeps the two exact lines (WR-06)", () => {
+    expect(step(WF17, 1)).toContain(
+      "A consult synthesis subtask takes one more line, per Workflow 19 Panel step 13.",
+    );
+    expect(occurrences(WF17, "exactly two lines")).toBe(1);
+  });
 });
 
 // Plan 47-13 (D-03, D-24, D-29): the four requester roles point at Workflow 19 in one line each, and the

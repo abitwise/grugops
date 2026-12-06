@@ -48,7 +48,7 @@ Width is how many role agents run at once. Depth is how many layers a spawned ag
 ## Steps
 Run these in order, from the repository root. `<task>` is the subtask id. If `tools/grugops/claim.js` or `tools/grugops/note.js` is absent, stop and name the scripted install.
 
-1. Write each subtask to `pending/<task>.md` as exactly two lines (Orchestrator). A re-queued subtask takes a new id, such as `abc-104-r2`, and keeps the `ref:` of its per-task context. The `claim` command refuses an id already in `done/`.
+1. Write each subtask to `pending/<task>.md` as exactly two lines (Orchestrator). A re-queued subtask takes a new id, such as `abc-104-r2`, and keeps the `ref:` of its per-task context. The `claim` command refuses an id already in `done/`. A consult synthesis subtask takes one more line, per Workflow 19 Panel step 13.
    - Set line one to `# subtask <task>`.
    - Set line two to the task's context folder: `ref: .grugops/context/abc-104/` for task `abc-104`.
 
