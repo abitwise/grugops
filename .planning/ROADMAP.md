@@ -374,7 +374,7 @@ Plans:
   8. The installer writes and removes each host's sub-agent set per host flag by the installer contract, and `install --pi` refuses with `pi install npm:pi-subagents` when that package is not declared, never installing it (HOST-04)
   9. Workflow 17 spawns with each host's own tool and falls back to the role switch, the docs and gates read the registry's separate `subagents` fact, and every non-Claude sub-agent path stays `UNKNOWN - verify` until a named human runs it live, one live-run check per host (HOST-05, HOST-06)
 
-**Plans:** 32/34 plans executed (5 gap-closure plans planned 2026-12-06 from the re-verification and the re-review: GAP-47-16-AG, WR-06, WR-07, WR-08)
+**Plans:** 33/34 plans executed (5 gap-closure plans planned 2026-12-06 from the re-verification and the re-review: GAP-47-16-AG, WR-06, WR-07, WR-08)
 
 Plans:
 **Wave 1**
@@ -450,7 +450,7 @@ Plans:
 - [x] 47-32-PLAN.md — Antigravity sub-agent command approval documented (Ctrl+K, Alt+J, sub-agent panel); Workflow 17 step 4 approval sentence (GAP-47-16-AG part a)
 
 **Gap round 2, wave 2** *(blocked on wave 1 completion)*
-- [ ] 47-34-PLAN.md — the `consult: synthesis` mark in Workflow 19 Panel step 13 and Workflow 17 step 1, pinned; WR-06 and WR-07 recorded fixed (split from 47-31)
+- [x] 47-34-PLAN.md — the `consult: synthesis` mark in Workflow 19 Panel step 13 and Workflow 17 step 1, pinned; WR-06 and WR-07 recorded fixed (split from 47-31)
 
 **Gap round 2, wave 3** *(blocked on wave 2 completion)*
 - [ ] 47-33-PLAN.md — Antigravity CLI third live run by a named human, with the approval step, and its result in the registry and docs (GAP-47-16-AG part b)
@@ -491,7 +491,7 @@ Plans:
 | 44. Upstream source declaration and pin check | v3.1 | 14/14 | Complete    | 2026-11-25 |
 | 45. Traceability, build requests and architecture as input | v3.1 | 16/16 | Complete    | 2026-11-27 |
 | 46. One-command install and install --migrate docs | v3.1 | 26/26 | Complete    | 2026-12-02 |
-| 47. Universal consultant | v3.1 | 32/34 | In Progress | - |
+| 47. Universal consultant | v3.1 | 33/34 | In Progress | - |
 | 47.1. Configurable fast flow to local main | v3.1 | 0/TBD | Not started | - |
 | 48. Feature docs and the 3.1.0 release | v3.1 | 0/TBD | Not started | - |
 
