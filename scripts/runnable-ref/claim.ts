@@ -28,7 +28,8 @@
 //   exit 2 → could not run or refused: a bad argument, a root with no .grugops directory, a symbolic link or a
 //            non-directory on the way to the queue, a task name outside the allowlist, a refused owner, a level outside
 //            the closed set, no pending subtask, a task already in done/, a task with no claim directory, a tampered
-//            claim record, a bad `ref:` line, notes or lens threads that cannot be read, a config path that is not a
+//            claim record, a bad `ref:` line, a `consult:` line other than exactly `consult: synthesis` or a second one
+//            (47-31), notes or lens threads that cannot be read, a config path that is not a
 //            regular file, a claimed/ that cannot be read. Exit 2 prints nothing on stdout and one
 //            `Error: ` line on stderr. An unexpected error is exit 2 too, and never surfaces as Node's own exit 1: that
 //            line names a queue change that stands, so a failed render never denies a claim or a finish that was made.
@@ -52,10 +53,12 @@
 // other agent, the base `grugops-consultant` adapter included, keeps the sealed-note check. No flag and no environment
 // variable chooses between the two rules or skips either.
 //
-// THE SYNTHESIS WAITS (47-29, GAP-47-15-R10). A claim `--by grugops-consultant`, the base consultant adapter, exits 1
-// with the `refused` line and moves nothing while another subtask of the same `ref:` folder is in pending/, or is in
-// claimed/ under a lens adapter, because Workflow 19 Panel step 13 writes the synthesis only after every lens task is in
-// done/. The rule is the embedded claimPending's. Every other adapter's claim is unaffected.
+// THE SYNTHESIS WAITS (47-29, GAP-47-15-R10; 47-31, WR-06). The synthesis subtask carries the line `consult: synthesis`
+// (Workflow 19 Panel step 13). A claim of a subtask with that mark `--by grugops-consultant`, the base consultant
+// adapter, exits 1 with the `refused` line and moves nothing while another subtask of the same `ref:` folder that is not
+// itself marked is in pending/, or one is in claimed/ under a lens adapter, because the synthesis is written only after
+// every lens task is in done/. The rule is the embedded claimPending's. A subtask with no mark, such as a routing or
+// single-mode task, is never held, and neither is a claim by any other adapter.
 //
 // THE NUMBER IS EXACT OR REFUSED (RUN-02). `free` is what stops an over-spawn, so a read that fails is exit 2 and never a
 // number. A missing config, a missing key or a malformed value is not a failed read: it falls back to the documented
@@ -91,7 +94,7 @@ import * as nodePath from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import { type Stats, closeSync, constants as fsConstants, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, realpathSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { join, parse, resolve, sep } from "node:path";
-export const RUNNABLE_SET_STAMP = "sha256:2604bc7935ef8731e60104af4d626966151625bf6c08892d120bd4d1879ee22f";
+export const RUNNABLE_SET_STAMP = "sha256:a7423d57de9068c0640fd9cd232b211ee119fda1317abd38745a42871b8fb127";
 export const RUNNABLE_SET = Object.freeze(["claim.js", "note.js", "state-check.js", "state-roll.js", "trace-render.js", "upstream.js"] as const);
 export const RUNNABLE_SELF = "claim.js";
 // from install/state-layout.ts
@@ -308,8 +311,17 @@ export function claimPending(
           reason: `${ref.reason}, so done would refuse it; fix pending/${task}.md before it is claimed`,
         };
       }
-      // Workflow 19 Panel step 13 (47-29, R10): the synthesis waits until every lens task is in done/.
-      if (by === `${CONSULT_ADAPTER_PREFIX}${CONSULT_ROLE_STEM}`) {
+      const mark = subtaskConsultMark(pendingText);
+      if (mark.kind === "refused") {
+        return {
+          kind: "refused",
+          reason: `${mark.reason}, so the synthesis gate cannot read it; fix pending/${task}.md before it is claimed`,
+        };
+      }
+      // Workflow 19 Panel step 13 (47-29, R10; 47-31, WR-06): the marked synthesis waits until every lens task is in
+      // done/. The key is the task's own mark; the base consultant adapter is only the second condition, so a routing
+      // or single-mode claim by that adapter is never held.
+      if (mark.kind === "marked" && by === `${CONSULT_ADAPTER_PREFIX}${CONSULT_ROLE_STEM}`) {
         const open = openLensSiblings(queueRoot, task, ref.folder);
         if (open.length > 0) {
           return {
@@ -353,7 +365,8 @@ function openLensSiblings(queueRoot: string, task: string, folder: string): stri
       const ref = siblingFolder(stagePath(queueRoot, sibling, "pending"));
       if (ref === null) continue;
       if (ref.kind === "unjudged") open.push(`${sibling} (pending, ${ref.why})`);
-      else if (ref.folder === folder) open.push(`${sibling} (pending)`);
+      // Another marked synthesis of the folder is no lens task, so two of them never hold each other (47-31, WR-06).
+      else if (ref.folder === folder && !ref.marked) open.push(`${sibling} (pending)`);
     }
   }
   const claimedDir = join(queueRoot, "claimed");
@@ -385,7 +398,7 @@ function openLensSiblings(queueRoot: string, task: string, folder: string): stri
 }
 function siblingFolder(
   path: string,
-): { kind: "folder"; folder: string } | { kind: "unjudged"; why: string } | null {
+): { kind: "folder"; folder: string; marked: boolean } | { kind: "unjudged"; why: string } | null {
   let text: string;
   try {
     const entry = queueEntry(path);
@@ -400,7 +413,8 @@ function siblingFolder(
     return { kind: "unjudged", why: `could not be read (${code ?? "unknown error"})` };
   }
   const ref = subtaskRefFolder(text);
-  return ref.kind === "folder" ? ref : { kind: "unjudged", why: "has no valid ref: line" };
+  if (ref.kind !== "folder") return { kind: "unjudged", why: "has no valid ref: line" };
+  return { kind: "folder", folder: ref.folder, marked: subtaskConsultMark(text).kind === "marked" };
 }
 export type DoneOutcome = { kind: "done" } | { kind: "refused"; reason: string };
 export function completeTask(queueRoot: string, task: string): DoneOutcome {
@@ -566,6 +580,19 @@ export function subtaskRefFolder(
     };
   }
   return { kind: "folder", folder };
+}
+export function subtaskConsultMark(
+  text: string,
+): { kind: "marked" } | { kind: "unmarked" } | { kind: "refused"; reason: string } {
+  const marks = text.split(/\r?\n/).filter((line) => line.startsWith("consult:"));
+  if (marks.length === 0) return { kind: "unmarked" };
+  if (marks.length !== 1) {
+    return { kind: "refused", reason: `the subtask carries ${marks.length} consult: lines, not one` };
+  }
+  if (marks[0] !== "consult: synthesis") {
+    return { kind: "refused", reason: `the line ${JSON.stringify(marks[0])} is not \`consult: synthesis\`` };
+  }
+  return { kind: "marked" };
 }
 export function noteSinceClaim(claimAt: string, noteAts: readonly string[]): boolean {
   const claimed = Date.parse(claimAt);

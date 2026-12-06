@@ -305,8 +305,17 @@ export function claimPending(
           reason: `${ref.reason}, so done would refuse it; fix pending/${task}.md before it is claimed`,
         };
       }
-      // Workflow 19 Panel step 13 (47-29, R10): the synthesis waits until every lens task is in done/.
-      if (by === `${CONSULT_ADAPTER_PREFIX}${CONSULT_ROLE_STEM}`) {
+      const mark = subtaskConsultMark(pendingText);
+      if (mark.kind === "refused") {
+        return {
+          kind: "refused",
+          reason: `${mark.reason}, so the synthesis gate cannot read it; fix pending/${task}.md before it is claimed`,
+        };
+      }
+      // Workflow 19 Panel step 13 (47-29, R10; 47-31, WR-06): the marked synthesis waits until every lens task is in
+      // done/. The key is the task's own mark; the base consultant adapter is only the second condition, so a routing
+      // or single-mode claim by that adapter is never held.
+      if (mark.kind === "marked" && by === `${CONSULT_ADAPTER_PREFIX}${CONSULT_ROLE_STEM}`) {
         const open = openLensSiblings(queueRoot, task, ref.folder);
         if (open.length > 0) {
           return {
@@ -361,7 +370,8 @@ function openLensSiblings(queueRoot: string, task: string, folder: string): stri
       const ref = siblingFolder(stagePath(queueRoot, sibling, "pending"));
       if (ref === null) continue;
       if (ref.kind === "unjudged") open.push(`${sibling} (pending, ${ref.why})`);
-      else if (ref.folder === folder) open.push(`${sibling} (pending)`);
+      // Another marked synthesis of the folder is no lens task, so two of them never hold each other (47-31, WR-06).
+      else if (ref.folder === folder && !ref.marked) open.push(`${sibling} (pending)`);
     }
   }
   const claimedDir = join(queueRoot, "claimed");
@@ -395,7 +405,7 @@ function openLensSiblings(queueRoot: string, task: string, folder: string): stri
 // The folder a sibling subtask file names, null when nothing is there, or why it cannot be judged (T-47-65).
 function siblingFolder(
   path: string,
-): { kind: "folder"; folder: string } | { kind: "unjudged"; why: string } | null {
+): { kind: "folder"; folder: string; marked: boolean } | { kind: "unjudged"; why: string } | null {
   let text: string;
   try {
     const entry = queueEntry(path);
@@ -410,7 +420,8 @@ function siblingFolder(
     return { kind: "unjudged", why: `could not be read (${code ?? "unknown error"})` };
   }
   const ref = subtaskRefFolder(text);
-  return ref.kind === "folder" ? ref : { kind: "unjudged", why: "has no valid ref: line" };
+  if (ref.kind !== "folder") return { kind: "unjudged", why: "has no valid ref: line" };
+  return { kind: "folder", folder: ref.folder, marked: subtaskConsultMark(text).kind === "marked" };
 }
 
 // ── completeTask: move the subtask to done/ and release the claim (RUN-01, Pitfall 1). ──────────
@@ -648,6 +659,24 @@ export function subtaskRefFolder(
     };
   }
   return { kind: "folder", folder };
+}
+
+// ── subtaskConsultMark: is this subtask the consult synthesis (47-31, WR-06, Workflow 19 Panel step 13)? ──────────
+// The synthesis subtask carries a third line, exactly `consult: synthesis`. Every `consult:` line is counted, as every
+// `ref:` line is: none is unmarked, one exact line is marked, and a second line or any other spelling is refused, so a
+// typo never turns the synthesis gate off by reading as unmarked. No flag and no environment variable sets the mark.
+export function subtaskConsultMark(
+  text: string,
+): { kind: "marked" } | { kind: "unmarked" } | { kind: "refused"; reason: string } {
+  const marks = text.split(/\r?\n/).filter((line) => line.startsWith("consult:"));
+  if (marks.length === 0) return { kind: "unmarked" };
+  if (marks.length !== 1) {
+    return { kind: "refused", reason: `the subtask carries ${marks.length} consult: lines, not one` };
+  }
+  if (marks[0] !== "consult: synthesis") {
+    return { kind: "refused", reason: `the line ${JSON.stringify(marks[0])} is not \`consult: synthesis\`` };
+  }
+  return { kind: "marked" };
 }
 
 // ── noteSinceClaim: was a note written since the claim (D-07)? ──────────────────────────────────
