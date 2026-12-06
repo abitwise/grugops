@@ -1694,7 +1694,7 @@ describe("synthesis claim waits for the lens tasks (47-29, R10)", () => {
     );
   });
 
-  it("a sibling subtask file that cannot be read holds it and is named, and nothing moves (fail closed)", () => {
+  it("a sibling subtask file that cannot be read holds it and is named by its path, and nothing moves (fail closed)", () => {
     const root = repo();
     mkdirSync(join(root, QUEUE_CLAIMED_REL), { recursive: true });
     pendingIn(root, "c-1-synth", "c-1", MARK);
@@ -1704,7 +1704,8 @@ describe("synthesis claim waits for the lens tasks (47-29, R10)", () => {
     const r = run(root, "claim", "c-1-synth", "--by", "grugops-consultant");
     expect(r.stderr).toBe("");
     expect(r.stdout).toBe(
-      waiting("c-1-x (pending, is not a regular file), c-1-y (pending, has no valid ref: line)"),
+      "refused c-1-synth: pending/c-1-x.md cannot be judged (is not a regular file); " +
+        "pending/c-1-y.md cannot be judged (has no valid ref: line); fix them before the synthesis is claimed\n",
     );
     expect(r.status).toBe(1);
     expect(queueSnapshot(root)).toBe(before);
@@ -1727,6 +1728,32 @@ describe("synthesis claim waits for the lens tasks (47-29, R10)", () => {
     const r = run(root, "claim", "c-1-ask", "--by", "grugops-consultant");
     expect(r.stderr).toBe("");
     expect(r.stdout).toBe("claimed c-1-ask by grugops-consultant\n");
+    expect(r.status).toBe(0);
+  });
+
+  it("the review's WR-07 probe: a ref-less sibling holds the marked synthesis at exit 1 and is named in its own clause", () => {
+    const root = repo();
+    mkdirSync(join(root, QUEUE_CLAIMED_REL), { recursive: true });
+    pendingIn(root, "synth", "t1-consult-1", MARK);
+    writeFileSync(join(root, QUEUE_PENDING_REL, "broken.md"), "# subtask broken\n");
+    const before = queueSnapshot(root);
+    const r = run(root, "claim", "synth", "--by", "grugops-consultant");
+    expect(r.stderr).toBe("");
+    expect(r.stdout).toBe(
+      "refused synth: pending/broken.md cannot be judged (has no valid ref: line); fix it before the synthesis is claimed\n",
+    );
+    expect(r.status).toBe(1);
+    expect(queueSnapshot(root)).toBe(before);
+  });
+
+  it("the same broken file does not hold a routing claim by the base adapter", () => {
+    const root = repo();
+    mkdirSync(join(root, QUEUE_CLAIMED_REL), { recursive: true });
+    pendingIn(root, "route", "t1-consult-1");
+    writeFileSync(join(root, QUEUE_PENDING_REL, "broken.md"), "# subtask broken\n");
+    const r = run(root, "claim", "route", "--by", "grugops-consultant");
+    expect(r.stderr).toBe("");
+    expect(r.stdout).toBe("claimed route by grugops-consultant\n");
     expect(r.status).toBe(0);
   });
 

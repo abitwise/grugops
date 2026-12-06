@@ -1167,6 +1167,9 @@ describe("claim.js — claimPending: which siblings hold the synthesis claim (47
   const waitingFor = (open: string): string =>
     `lens tasks of c-1 are still open: ${open}; claim it after every lens task is in done/ (Workflow 19 Panel step 13)`;
 
+  /** The clause for one sibling file the scan cannot judge (47-31, WR-07). */
+  const unjudgedFor = (file: string): string => `${file}; fix it before the synthesis is claimed`;
+
   it("a sibling of the folder claimed by grugops-ba-pm does not hold it", () => {
     const root = synthRoot("claim-synth-bapm-");
     claimedIn(root, "c-1-ask", "c-1", recordBy("grugops-ba-pm", "c-1-ask"));
@@ -1191,32 +1194,32 @@ describe("claim.js — claimPending: which siblings hold the synthesis claim (47
     expect(mod.claimPending(root, "c-1-synth", BASE).kind).toBe("claimed");
   });
 
-  it("a pending sibling that is not a regular file holds it and is named (fail closed)", () => {
+  it("a pending sibling that is not a regular file holds it and is named by its path (fail closed)", () => {
     const root = synthRoot("claim-synth-unreadable-");
     mkdirSync(join(root, "pending", "c-1-x.md"));
     expect(mod.claimPending(root, "c-1-synth", BASE)).toEqual({
       kind: "waiting",
-      reason: waitingFor("c-1-x (pending, is not a regular file)"),
+      reason: unjudgedFor("pending/c-1-x.md cannot be judged (is not a regular file)"),
     });
     expect(existsSync(join(root, "claimed", "c-1-synth"))).toBe(false);
   });
 
-  it("a pending sibling with no valid ref: line holds it and is named (fail closed)", () => {
+  it("a pending sibling with no valid ref: line holds it and is named by its path (fail closed)", () => {
     const root = synthRoot("claim-synth-noref-");
     writeFileSync(join(root, "pending", "c-1-x.md"), "# subtask c-1-x\nref: somewhere else\n");
     expect(mod.claimPending(root, "c-1-synth", BASE)).toEqual({
       kind: "waiting",
-      reason: waitingFor("c-1-x (pending, has no valid ref: line)"),
+      reason: unjudgedFor("pending/c-1-x.md cannot be judged (has no valid ref: line)"),
     });
   });
 
-  it("a claimed sibling whose subtask carries two ref: lines holds it and is named (fail closed)", () => {
+  it("a claimed sibling whose subtask carries two ref: lines, one of them this folder, holds it and is named (fail closed)", () => {
     const root = synthRoot("claim-synth-tworefs-");
     claimedIn(root, "c-1-x", "c-1", recordBy("grugops-ba-pm", "c-1-x"));
     writeFileSync(join(root, "claimed", "c-1-x", "c-1-x.md"), "ref: .grugops/context/c-1/\nref: .grugops/context/c-9/\n");
     expect(mod.claimPending(root, "c-1-synth", BASE)).toEqual({
       kind: "waiting",
-      reason: waitingFor("c-1-x (claimed, has no valid ref: line)"),
+      reason: unjudgedFor("claimed/c-1-x/c-1-x.md cannot be judged (has no valid ref: line)"),
     });
   });
 
@@ -1230,7 +1233,7 @@ describe("claim.js — claimPending: which siblings hold the synthesis claim (47
       claimedIn(root, "c-1-x", "c-1", record);
       expect(mod.claimPending(root, "c-1-synth", BASE)).toEqual({
         kind: "waiting",
-        reason: waitingFor("c-1-x (claimed, its claim record cannot be read)"),
+        reason: unjudgedFor("claimed/c-1-x/claim.md cannot be judged (the claim record cannot be read)"),
       });
     });
   }
@@ -1239,6 +1242,135 @@ describe("claim.js — claimPending: which siblings hold the synthesis claim (47
     const root = synthRoot("claim-synth-record-other-");
     claimedIn(root, "c-2-x", "c-2", null);
     expect(mod.claimPending(root, "c-1-synth", BASE).kind).toBe("claimed");
+  });
+});
+
+describe("claim.js — claimPending: the fail-closed scan is scoped and names the file it cannot judge (47-31, WR-07)", () => {
+  const BASE = "grugops-consultant";
+  const MARK = "consult: synthesis\n";
+
+  function pendingIn(root: string, task: string, folder: string, extra = ""): void {
+    writeFileSync(join(root, "pending", `${task}.md`), `# subtask ${task}\nref: .grugops/context/${folder}/\n${extra}`);
+  }
+
+  function pendingText(root: string, task: string, text: string): void {
+    writeFileSync(join(root, "pending", `${task}.md`), text);
+  }
+
+  const waitingFor = (open: string): string =>
+    `lens tasks of c-1 are still open: ${open}; claim it after every lens task is in done/ (Workflow 19 Panel step 13)`;
+
+  it("the review's WR-07 probe: a ref-less sibling holds the marked synthesis and is named in its own clause", () => {
+    const root = makeQueueRoot("claim-wr07-probe-");
+    pendingIn(root, "synth", "t1-consult-1", MARK);
+    pendingText(root, "broken", "# subtask broken\n");
+    expect(mod.claimPending(root, "synth", BASE)).toEqual({
+      kind: "waiting",
+      reason: "pending/broken.md cannot be judged (has no valid ref: line); fix it before the synthesis is claimed",
+    });
+    expect(existsSync(join(root, "claimed", "synth"))).toBe(false);
+  });
+
+  it("the same broken file does not hold an unmarked routing or single-mode claim by the base adapter", () => {
+    const root = makeQueueRoot("claim-wr07-route-");
+    pendingIn(root, "route", "t1-consult-1");
+    pendingText(root, "broken", "# subtask broken\n");
+    expect(mod.claimPending(root, "route", BASE).kind).toBe("claimed");
+  });
+
+  it("the same broken file holds a marked synthesis of another folder, because its folder is unknown", () => {
+    const root = makeQueueRoot("claim-wr07-other-synth-");
+    pendingIn(root, "c-2-synth", "c-2", MARK);
+    pendingText(root, "broken", "# subtask broken\n");
+    expect(mod.claimPending(root, "c-2-synth", BASE)).toEqual({
+      kind: "waiting",
+      reason: "pending/broken.md cannot be judged (has no valid ref: line); fix it before the synthesis is claimed",
+    });
+  });
+
+  it("a readable pending sibling whose every ref: line names another valid folder does not hold it", () => {
+    const root = makeQueueRoot("claim-wr07-two-other-");
+    pendingIn(root, "c-1-synth", "c-1", MARK);
+    pendingText(root, "c-2-x", "# subtask c-2-x\nref: .grugops/context/c-2/\nref: .grugops/context/c-3\n");
+    expect(mod.claimPending(root, "c-1-synth", BASE).kind).toBe("claimed");
+  });
+
+  it("a claimed sibling whose every ref: line names another valid folder does not hold it", () => {
+    const root = makeQueueRoot("claim-wr07-claimed-two-other-");
+    pendingIn(root, "c-1-synth", "c-1", MARK);
+    mkdirSync(join(root, "claimed", "c-2-x"));
+    writeFileSync(join(root, "claimed", "c-2-x", "c-2-x.md"), "ref: .grugops/context/c-2/\nref: .grugops/context/c-3/\n");
+    expect(mod.claimPending(root, "c-1-synth", BASE).kind).toBe("claimed");
+  });
+
+  for (const [label, text] of [
+    ["this folder beside a bad line", "# subtask c-1-x\nref: .grugops/context/c-1/\nref: elsewhere\n"],
+    ["another folder beside a bad line", "# subtask c-1-x\nref: .grugops/context/c-2/\nref: elsewhere\n"],
+    ["this folder twice", "# subtask c-1-x\nref: .grugops/context/c-1/\nref: .grugops/context/c-1/\n"],
+    ["this folder beside another folder", "# subtask c-1-x\nref: .grugops/context/c-2/\nref: .grugops/context/c-1/\n"],
+  ] as const) {
+    it(`a pending sibling with ref: lines naming ${label} holds it and is named`, () => {
+      const root = makeQueueRoot("claim-wr07-mixed-");
+      pendingIn(root, "c-1-synth", "c-1", MARK);
+      pendingText(root, "c-1-x", text);
+      expect(mod.claimPending(root, "c-1-synth", BASE)).toEqual({
+        kind: "waiting",
+        reason: "pending/c-1-x.md cannot be judged (has no valid ref: line); fix it before the synthesis is claimed",
+      });
+    });
+  }
+
+  it("a pending sibling that is a symbolic link holds it and is named, even when its target names another folder", () => {
+    const root = makeQueueRoot("claim-wr07-link-");
+    pendingIn(root, "c-1-synth", "c-1", MARK);
+    const target = join(freshTmp("claim-wr07-link-target-"), "c-2-x.md");
+    writeFileSync(target, "# subtask c-2-x\nref: .grugops/context/c-2/\n");
+    symlinkSync(target, join(root, "pending", "c-2-x.md"));
+    expect(mod.claimPending(root, "c-1-synth", BASE)).toEqual({
+      kind: "waiting",
+      reason: "pending/c-2-x.md cannot be judged (is a symbolic link); fix it before the synthesis is claimed",
+    });
+  });
+
+  it("a claimed sibling whose subtask file cannot be judged is named by its path in claimed/", () => {
+    const root = makeQueueRoot("claim-wr07-claimed-noref-");
+    pendingIn(root, "c-1-synth", "c-1", MARK);
+    mkdirSync(join(root, "claimed", "c-1-x"));
+    writeFileSync(join(root, "claimed", "c-1-x", "c-1-x.md"), "# subtask c-1-x\n");
+    expect(mod.claimPending(root, "c-1-synth", BASE)).toEqual({
+      kind: "waiting",
+      reason: "claimed/c-1-x/c-1-x.md cannot be judged (has no valid ref: line); fix it before the synthesis is claimed",
+    });
+  });
+
+  it("two or more files it cannot judge are joined with '; ' in code-unit order, and the clause says them", () => {
+    const root = makeQueueRoot("claim-wr07-many-");
+    pendingIn(root, "c-1-synth", "c-1", MARK);
+    pendingText(root, "c-1-a", "# subtask c-1-a\n");
+    pendingText(root, "C-1-b", "# subtask C-1-b\n");
+    mkdirSync(join(root, "claimed", "c-1-x"));
+    writeFileSync(join(root, "claimed", "c-1-x", "c-1-x.md"), "# subtask c-1-x\n");
+    expect(mod.claimPending(root, "c-1-synth", BASE)).toEqual({
+      kind: "waiting",
+      reason:
+        "claimed/c-1-x/c-1-x.md cannot be judged (has no valid ref: line); " +
+        "pending/C-1-b.md cannot be judged (has no valid ref: line); " +
+        "pending/c-1-a.md cannot be judged (has no valid ref: line); fix them before the synthesis is claimed",
+    });
+  });
+
+  it("files it cannot judge and open lens tasks give the cannot-be-judged clause, then the open-lens clause", () => {
+    const root = makeQueueRoot("claim-wr07-both-");
+    pendingIn(root, "c-1-synth", "c-1", MARK);
+    pendingIn(root, "c-1-risk", "c-1");
+    pendingIn(root, "C-1-finance", "c-1");
+    pendingText(root, "broken", "# subtask broken\n");
+    expect(mod.claimPending(root, "c-1-synth", BASE)).toEqual({
+      kind: "waiting",
+      reason:
+        "pending/broken.md cannot be judged (has no valid ref: line); fix it before the synthesis is claimed; " +
+        waitingFor("C-1-finance (pending), c-1-risk (pending)"),
+    });
   });
 });
 
