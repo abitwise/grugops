@@ -22,10 +22,10 @@ progress:
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-12-02 after Phase 46)
+See: .planning/PROJECT.md (updated 2026-12-07 after Phase 47)
 
 **Core value:** A user installs grugops on top of the coding-agent CLI they already run, types `/grugops`, and gets a disciplined delivery team — a visible board, a shared context where nothing is written until it is *verified*, and an auditable requirement→code→test→release trail — entirely as readable markdown, with humans always holding merge and deploy. The v2.0 differentiator: **"verified" means passed the §14 behavior gate**, recorded as a `verified_by` stamp the writing agent cannot forge or self-set.
-**Current focus:** Phase 47 — Universal consultant
+**Current focus:** Phase 47.1 — Configurable fast flow to local main
 
 ## Current Position
 
@@ -2853,6 +2853,8 @@ Recent decisions affecting current work:
 - **[Phase 45] Graft protection unrun on Windows** — `upstreamGitDescends` sets `GIT_GRAFT_FILE` to the null device; the case ran on Linux only (45-UAT test 5, deferred with Windows support).
 - **[Phase 44] `InstructionsLoaded` hook silent on Claude Code 2.1.329** — the UP-05 nested-load item was accepted on transcript evidence; later red-team rounds need another instrument.
 - ~~**[v3.1] npm name `grugops` unclaimed**~~ Resolved in Phase 46: `grugops` is published (3.1.0-rc.0 by hand, then rc.1 and rc.2 through trusted publishing; dist-tags latest 3.1.0-rc.1, next 3.1.0-rc.2 on 2026-12-02).
+
+- **[Phase 47] Stale Antigravity text (WR-09, advisory)** — install/README.md's "Degraded" tier (about line 2500) and CLAUDE.md lines 104 and 136 still say the Antigravity CLI sub-agent path failed and stays `UNKNOWN - verify`, after its live pass on 2026-12-07 (1.5.25). The registry, catalog and usage table are correct. CLAUDE.md is the user's instruction file: its wording needs Olger's approval (47-REVIEW.md, 47-REVIEW-DISPOSITION.md).
 
 **Open — carried into the next milestone:**
 
