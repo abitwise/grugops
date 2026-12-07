@@ -132,6 +132,19 @@ created: "2026-12-04"
 | T-47-74 | Spoofing | synthesis claimed before the lens answers exist (re-mitigates T-47-09) | medium | mitigate | claimPending `waiting` (scripts/claim.ts:308-318); openLensSiblings (:353); the runnable exits 1 (runnable-ref/claim.ts:1453); test claim.test.ts:1061; 47-26 A3-incidental caught | closed |
 | T-47-SC (47-22) | Tampering | Pi package removal | high | mitigate | The human ran `pi remove` in his own shell; the agent only read the settings file (flag 1, confirmed by typed name) | closed |
 | T-47-SC (47-19 to 47-21, 47-23 to 47-29, ×10) | Tampering | npm installs | high | accept | No package installed and no dependency changed: package.json and package-lock.json are unchanged over 5d61add4..HEAD; 47-27's `npm ci` installed only the committed lockfile, in a scratch worktree. See AR-47-11 | closed |
+| T-47-75 | Repudiation | Antigravity spawn claim in docs/usage.md and the generated Orchestrator page | medium | mitigate | launchRoleSentence picks the sentence from `subagents.verifiedLive` (scripts/generate-catalog.ts:325-330); LIVE-5 scanUnverifiedSpawnRows (install/host-entry-docs.test.ts:547, :751) | closed |
+| T-47-76 | Tampering | the mutation case rewriting the mirror's host-tools.js | low | mitigate | The case runs in a temp mirror (scripts/generate-catalog.test.ts:1353) and asserts the replaced literal occurs once before rewriting (:1612) | closed |
+| T-47-77 | Tampering | a planted or damaged sibling and the synthesis gate (re-mitigates T-47-65) | medium | mitigate | `<path> cannot be judged (<why>)` clause (scripts/claim.ts:376); tests scripts/claim.test.ts (14 cases) and runnable-ref/claim.test.ts:1734 (WR-07 probe) | closed |
+| T-47-78 | Denial of service | base-consultant routing and single-mode claims | medium | mitigate | The gate runs only for a `consult: synthesis` subtask (scripts/claim.ts:40-45); WR-06 probe runnable-ref/claim.test.ts:1714 | closed |
+| T-47-79 | Repudiation | a synthesis subtask written without the mark | low | accept | AR-47-12 | closed |
+| T-47-80 | Elevation of privilege | pre-approving role agents' shell commands on Antigravity CLI | high | mitigate | No hook, permission rule or `commandExecutionPolicy` value shipped: install.ts, install.js, hooks/ and settings files unchanged over 287b14a3..HEAD; approval stays with the human (agent-factory/workflows/17-task-claim.md step 4, install/README.md) | closed |
+| T-47-81 | Tampering | user-level `~/.gemini/antigravity-cli/settings.json` | medium | mitigate | The docs name the file only to say grugops never writes it (install/README.md:1188); the installer is unchanged over 287b14a3..HEAD | closed |
+| T-47-82 | Repudiation | the Antigravity verified-live claim (re-mitigates T-47-61) | high | mitigate | `verifiedLive` written from the 47-33 `passed` row whose reply ends in the typed name (47-16-LIVE-RUNS.md:327, :527); LIVE-4 binds each doc note to the registry (install/host-entry-docs.test.ts:429) | closed |
+| T-47-83 | Elevation of privilege | commands a role agent asks to run during the live run | medium | mitigate | The 47-33 Task 2 steps told the human to approve only `node tools/grugops/` commands and deny any other; the human ran the approvals; denied commands were not reported | closed |
+| T-47-84 | Tampering | resetting the scratch repository | low | mitigate | Commit 5f896248: only the 47-25 run output (.grugops/context, .grugops/queue) of the scratch path removed, after a dry run; nothing in this checkout cleaned | closed |
+| T-47-85 | Tampering | the mark in Workflow 19 Panel step 13 and the literal `claim.js` reads | medium | mitigate | Pin in scripts/flow-guidance-text.test.ts:2469-2478; 19-consult.md:88 holds `consult: synthesis` | closed |
+| T-47-86 | Repudiation | the WR-06 and WR-07 rows in 47-REVIEW-DISPOSITION.md | low | mitigate | All 7 cited SHAs resolve to commits (`git cat-file -t`, 2026-12-07) | closed |
+| T-47-SC (47-30 to 47-34) | Tampering | npm installs | high | accept | AR-47-13 | closed |
 
 *Status: open · closed · open — below high threshold (non-blocking)*
 *Severity: critical > high > medium > low — only open threats at or above workflow.security_block_on count toward threats_open*
@@ -175,6 +188,8 @@ None open. The threats this table tracked closed with the gap plans:
 | AR-47-09 | T-47-38 (R-06) | No path boundary between lenses (RESEARCH A2); the prose stop fired in A4b | Olger (47-15 ruling) | 2026-12-03 |
 | AR-47-10 | T-47-55 | A same-task thread already present completes the task. It can only be that lens's own earlier answer or a hand-written file, and the hand-written case is the residual of AR-47-08 | plan-time disposition in the plan's threat model (planner); not a human acceptance; rests on AR-47-08, accepted by Olger | 2026-12-06 |
 | AR-47-11 | T-47-SC (47-19 to 47-21, 47-23 to 47-29) | These plans install no package and change no dependency (package.json and package-lock.json unchanged over 5d61add4..HEAD); 47-27's `npm ci` used the committed lockfile in a scratch worktree | plan-time disposition in the plan's threat model (planner); not a human acceptance | 2026-12-06 |
+| AR-47-12 | T-47-79 | An Orchestrator that omits `consult: synthesis` leaves that claim ungated, as any plain claim is; Workflow 19 Panel step 13 now gives the mark (plan 47-34) | plan 47-31 threat model (plan-time disposition) | at planning, before execution |
+| AR-47-13 | T-47-SC (47-30 to 47-34) | These plans install no package and change no dependency (package.json and package-lock.json unchanged over 287b14a3..HEAD) | plan threat models (plan-time) | at planning, before execution |
 
 *Accepted risks do not resurface in future audit runs. The threats the 47-15 ruling queued as fixes closed with plans 47-21, 47-23, 47-24 and 47-29.*
 
@@ -185,6 +200,7 @@ None open. The threats this table tracked closed with the gap plans:
 | Audit Date | Threats Total | Closed | Open | Run By |
 |------------|---------------|--------|------|--------|
 | 2026-12-04 | 68 | 62 | 6 (3 blocking) | gsd-security-auditor (agent) |
+| 2026-12-07 | 13 new (T-47-75 to T-47-86, T-47-SC for 47-30 to 47-34) | 13 | 0 | secure-phase audit, L1 grep depth (orchestrator) |
 
 ---
 
@@ -197,10 +213,20 @@ None open. The threats this table tracked closed with the gap plans:
 
 **Approval:** verified 2026-12-06 by the secure-phase audit (gsd-security-auditor, agent): 0 blocking threats; GAP-47-16-AG stays open as a phase-verification gap, not a security threat.
 
+**Re-audit 2026-12-07 (gap plans 47-30 to 47-34):** 13 new register rows, all closed: 11 mitigations found in the code and tests at L1 grep depth, and 2 plan-time accepts (AR-47-12, AR-47-13). threats_open stays 0. GAP-47-16-AG is closed by the 47-33 live pass, recorded from a reply ending in Olger's typed name.
+
 ## Security Audit 2026-12-06
 
 | Metric | Count |
 |---|---|
 | Threats found | 103 |
 | Closed | 103 |
+| Open | 0 |
+
+## Security Audit 2026-12-07
+
+| Metric | Count |
+|---|---|
+| Threats found | 13 |
+| Closed | 13 |
 | Open | 0 |
