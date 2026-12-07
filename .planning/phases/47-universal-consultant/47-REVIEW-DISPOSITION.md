@@ -99,8 +99,12 @@ findings:
     severity: info
     disposition: fixed
     title: "Workflow 19 panel step 11 (\"Read only your own subtask and the routing observation\") contradicts step 9"
+  - id: IN-05
+    severity: info
+    disposition: accepted
+    title: "The threads ignore rule is matched only by exact text, so equivalent user rules still get a block and a doctor WARN"
 open: 11
-total: 24
+total: 25
 recorded: 2026-12-07T23:44:05.735Z
 ---
 
@@ -132,7 +136,10 @@ recorded: 2026-12-07T23:44:05.735Z
 | IN-02 | info | fixed | plan 47-28 Task 2, commit 08362233 (with the post-wave fixes b4a6a268, 0582a898 and b54cff56): a retired Antigravity role's empty `grugops-<name>/` folder is removed with its file (not in the current review) |
 | IN-03 | info | fixed | plan 47-21 Task 2, commits 3f9e83be (RED) and 7a048873 (GREEN): the lens `not-done` line names the full threads path and the reason, and the `else` branch is indented correctly (not in the current review) |
 | IN-04 | info | fixed | plan 47-23 Task 3, commit 83a3737c: Workflow 19 Panel step 11 limits only what the lens reads of the consult's own files and does not limit step 9's sources (not in the current review) |
+| IN-05 | info | accepted | The exact-text match is install's contract for its own rule; judging whether another `.gitignore` line covers the threads folder would need gitignore's full matching rules (negation, anchors, order), and a wrong guess would drop the block where it is needed; the extra block is harmless and the doctor line says what it checks; accepted by Olger, 2026-12-06 (47-27 Task 1 reply, verbatim: "IN-05: accept; keep — Olger") (not in the current review) |
 
-Dispositions: `open` (recorded, not yet triaged), `fixed`, `skipped`, `deferred`.
+Dispositions: `open` (recorded, not yet triaged), `fixed` (the fix commit exists and its test or rerun passed), `skipped`, `deferred`, and `accepted` (a named human accepted it, with the reply quoted).
+
+WR-09 and IN-12 to IN-15 come from the 2026-12-07 incremental review of gap-closure plans 47-30 to 47-34 (47-REVIEW.md, commit cccb95ac, diff since 287b14a3). WR-06 to WR-08 and IN-06 to IN-11 come from the 2026-12-06 re-review (commit 287b14a3), and CR-01, WR-01 to WR-05 and IN-01 to IN-05 from the first review (commit 1c64ce8a). IDs are numbered on so none is reused. Rows marked "not in the current review" keep their recorded disposition. IN-05's `accepted` row was dropped by the GSD disposition script on 2026-12-07, because its parser knows only `open`, `fixed`, `skipped` and `deferred`; it was restored by hand from the 2026-12-06 ledger, word for word. Check IN-05 after any rerun of that script.
 Set `deferred` by hand and put the reason in the Source cell; both are preserved. A `|` in the reason is kept as prose and escaped on the next run.
 Re-running the gate keeps every row it can. A row the current review no longer reports is kept and its Source cell flagged, so a finding does not leave this record silently. ONE exception: when a finding id is REUSED by a different finding, the earlier decision cannot keep a row — the id is taken — and it is dropped. A RECORDED decision (anything but `open`) is named on the console when that happens; a row still at `open` is replaced silently, because `open` records no decision to lose.
