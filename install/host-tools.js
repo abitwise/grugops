@@ -231,9 +231,8 @@ export const HOST_TOOLS = [
         dispatch: "sequential",
         // Antigravity CLI spawns with `invoke_subagent` and reads workspace custom agents from `.agents/agents/`
         // (antigravity.google/docs/subagents, retrieved 2026-12-02).
-        // Live run 2026-12-03 on Antigravity CLI 1.5.23 failed: the launch agent had no spawn, write or shell tool
-        // (GAP-47-16-AG, 47-16-LIVE-RUNS.md), so the path stays unverified.
-        subagents: { tool: "invoke_subagent", adapterDir: ".agents/agents/", requires: null, verifiedLive: null },
+        // Live runs: 2026-12-03 on 1.5.23 failed (no spawn tool), 2026-12-06 on 1.5.25 failed (approval timeout), 2026-12-07 on 1.5.25 passed (47-16-LIVE-RUNS.md).
+        subagents: { tool: "invoke_subagent", adapterDir: ".agents/agents/", requires: null, verifiedLive: { date: "2026-12-07", hostVersion: "1.5.25" } },
         // A workspace skill is invoked as a slash command by its name (antigravity.google/docs/skills/, retrieved
         // 2026-10-11).
         invoke: "type `/grugops <request>`",

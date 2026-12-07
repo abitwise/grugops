@@ -2088,12 +2088,13 @@ describe("HostTool.subagents: each host's own sub-agent tool and directory (plan
   });
 
   // verifiedLive (plan 47-18, D-26): the live runs a named human made, from the Results table of
-  // .planning/phases/47-universal-consultant/47-16-LIVE-RUNS.md; Antigravity CLI's run failed (GAP-47-16-AG).
+  // .planning/phases/47-universal-consultant/47-16-LIVE-RUNS.md; Antigravity CLI's runs on 2026-12-03 and 2026-12-06
+  // failed, and its third run (plan 47-33) passed on 2026-12-07.
   type Live = { date: string; hostVersion: string | null } | null;
   const expected: Readonly<Record<string, { tool: string; adapterDir: string; requires: string | null; verifiedLive: Live }>> = {
     claude: { tool: "Agent", adapterDir: ".claude/agents/", requires: null, verifiedLive: null },
     codex: { tool: "spawn_agent", adapterDir: ".codex/agents/", requires: null, verifiedLive: { date: "2026-12-03", hostVersion: "0.173.0" } },
-    antigravity: { tool: "invoke_subagent", adapterDir: ".agents/agents/", requires: null, verifiedLive: null },
+    antigravity: { tool: "invoke_subagent", adapterDir: ".agents/agents/", requires: null, verifiedLive: { date: "2026-12-07", hostVersion: "1.5.25" } },
     opencode: { tool: "subagent", adapterDir: ".opencode/agents/", requires: null, verifiedLive: { date: "2026-12-03", hostVersion: "v2.4.4" } },
     copilot: { tool: "agent", adapterDir: ".github/agents/", requires: null, verifiedLive: { date: "2026-12-03", hostVersion: "v1.0.120" } },
     pi: { tool: "subagent", adapterDir: ".pi/agents/", requires: "pi-subagents", verifiedLive: { date: "2026-12-03", hostVersion: "1.8.0" } },

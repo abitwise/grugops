@@ -1167,7 +1167,9 @@ Orchestrator could not enqueue, claim or start a role agent, and nothing was wri
 GAP-47-16-AG). A rerun on 2026-12-06 on Antigravity CLI 1.5.25, with the `tools` list in place,
 also failed: `invoke_subagent` started the Designer, but the Designer's `note.js add` command timed
 out on Antigravity's sub-agent command permission prompt after 60 s, twice, so no note was written.
-Whether a live session spawns the role agents stays `UNKNOWN - verify`. Like the launch agent, the set is
+Spawning the role agents was verified live on 2026-12-07 on Antigravity CLI 1.5.25, in a third run
+with the approval steps below: `invoke_subagent` started the Designer, the Designer wrote its
+observation note, and the subtask reached `done/`. Like the launch agent, the set is
 Antigravity CLI's alone: an install for Codex CLI does not write it.
 
 **Approving a role agent's commands.** A role agent that Antigravity CLI starts can stop on a
@@ -1183,9 +1185,10 @@ so watch for the prompt while a role agent runs. Antigravity documents its permi
 as the Global scope of its `/permissions` command, and names no workspace file for them. It also
 says the CLI combines those rules with a Project and a Shared scope, and where those two are kept is
 `UNKNOWN - verify` (antigravity.google/docs/permissions/ and antigravity.google/docs/settings/,
-retrieved 2026-12-06). grugops never writes that file. Whether approving with Ctrl+K or from the
-sub-agent panel lets the role agent finish its command is `UNKNOWN - verify` until a live run
-passes.
+retrieved 2026-12-06). grugops never writes that file. In the run that passed on 2026-12-07 on
+Antigravity CLI 1.5.25, the Designer finished its command. Which approval way the human used, and
+how many prompts appeared, was not reported, so whether each of Ctrl+K, Alt+J and the sub-agent
+panel lets a role agent finish its command is `UNKNOWN - verify`.
 
 - **What is not known.** Whether Antigravity CLI reads the kit outside the workspace, and whether it
   asks permission before each such read, is `UNKNOWN - verify`. The detect signal install uses for

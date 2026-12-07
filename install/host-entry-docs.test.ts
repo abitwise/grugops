@@ -727,8 +727,10 @@ describe("verified-live claims and launch forms are bound to the registry (quick
 
   it("LIVE-4 by mutation: a changed date, a changed version or a host with no live run is a finding; the exact note is not, and LIVE-1 does not read it as a launch claim", () => {
     const v = HOST_TOOLS.find((h) => h.subagents.verifiedLive !== null)!;
-    const u = HOST_TOOLS.find((h) => h.dispatch !== "spawn" && h.subagents.verifiedLive === null);
-    expect(u, "premise: a non-Claude host whose sub-agent path nobody ran live").toBeDefined();
+    // Since plan 47-33 every non-spawn host has a sub-agent live run, so the subject is any registry host with none
+    // (Claude Code's row); the scan matches the phrase against the registry notes alone, whatever the host.
+    const u = HOST_TOOLS.find((h) => h.subagents.verifiedLive === null);
+    expect(u, "premise: a host whose sub-agent path nobody ran live").toBeDefined();
     const note = subagentLiveNote(v)!;
     const run = v.subagents.verifiedLive!;
     const exact = `# T\n\n${v.name} role agents were ${note}.\n`;

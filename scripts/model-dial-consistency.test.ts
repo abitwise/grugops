@@ -399,11 +399,12 @@ const RESIDUAL_ANCHORS = [
  * THE SPAWN-PATH CLAUSE (plan 47-07, D-26), verbatim, in "The other host CLIs" bullet of the authority: every other
  * host now gets a generated role sub-agent set. Plan 47-20 (review IN-01) rewrote it: a named human ran the spawn path
  * live on 2026-12-03, it passed on Codex, OpenCode, Copilot and Pi (each named with its registry sub-agent live note, held by
- * install/host-entry-docs.test.ts LIVE-4), and the Antigravity path alone stays `UNKNOWN - verify` because its run
- * failed. It still carries one marker, counted below.
+ * install/host-entry-docs.test.ts LIVE-4), and the Antigravity path alone stayed `UNKNOWN - verify` because its run
+ * failed. Plan 47-33 rewrote it again after the third Antigravity run passed: the clause now gives that run's
+ * registry note, so it carries no marker, and the count below drops by one through the occurrences() term.
  */
 const SPAWN_PATH_CLAUSE =
-  "and Pi (verified live on 2026-12-03 on Pi 1.8.0); the\n  Antigravity path is `UNKNOWN - verify` because its run failed.";
+  "and Pi (verified live on 2026-12-03 on Pi 1.8.0). The\n  Antigravity path failed on 2026-12-03 and 2026-12-06, then passed a third run (verified live on\n  2026-12-07 on Antigravity CLI 1.5.25).";
 
 /**
  * Every `UNKNOWN - verify` marker in the authority document, pinned as a NUMBER.
@@ -985,9 +986,9 @@ describe("model dial — one authority for the Claude-Code-only scope statement 
     for (const alias of MODEL_ALIASES) expect(line, `CLAUDE.md line ${cited![1]} does not carry ${alias}`).toContain(`\`${alias}\``);
   });
 
-  it("the authority's spawn-path clause is present exactly once and carries one marker (plan 47-07, D-26)", () => {
+  it("the authority's spawn-path clause is present exactly once and carries no marker since plan 47-33 (plan 47-07, D-26)", () => {
     expect(occurrences(readSurface("authority"), SPAWN_PATH_CLAUSE)).toBe(1);
-    expect(occurrences(SPAWN_PATH_CLAUSE, "UNKNOWN - verify")).toBe(1);
+    expect(occurrences(SPAWN_PATH_CLAUSE, "UNKNOWN - verify")).toBe(0);
   });
 
   it("the authority's `UNKNOWN - verify` markers are pinned at the disclosed count", () => {
