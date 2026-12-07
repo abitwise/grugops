@@ -374,7 +374,7 @@ Plans:
   8. The installer writes and removes each host's sub-agent set per host flag by the installer contract, and `install --pi` refuses with `pi install npm:pi-subagents` when that package is not declared, never installing it (HOST-04)
   9. Workflow 17 spawns with each host's own tool and falls back to the role switch, the docs and gates read the registry's separate `subagents` fact, and every non-Claude sub-agent path stays `UNKNOWN - verify` until a named human runs it live, one live-run check per host (HOST-05, HOST-06)
 
-**Plans:** 33/34 plans executed (5 gap-closure plans planned 2026-12-06 from the re-verification and the re-review: GAP-47-16-AG, WR-06, WR-07, WR-08)
+**Plans:** 34/34 plans executed (5 gap-closure plans planned 2026-12-06 from the re-verification and the re-review: GAP-47-16-AG, WR-06, WR-07, WR-08)
 
 Plans:
 **Wave 1**
@@ -453,7 +453,7 @@ Plans:
 - [x] 47-34-PLAN.md — the `consult: synthesis` mark in Workflow 19 Panel step 13 and Workflow 17 step 1, pinned; WR-06 and WR-07 recorded fixed (split from 47-31)
 
 **Gap round 2, wave 3** *(blocked on wave 2 completion)*
-- [ ] 47-33-PLAN.md — Antigravity CLI third live run by a named human, with the approval step, and its result in the registry and docs (GAP-47-16-AG part b)
+- [x] 47-33-PLAN.md — Antigravity CLI third live run by a named human, with the approval step, and its result in the registry and docs (GAP-47-16-AG part b)
 
 **Notes**: Scope widened by the human on 2026-12-02 (47-CONTEXT.md D-20 to D-27): native sub-agents on every host, requirements HOST-01 to HOST-06 added 2026-12-03. Plan-time decisions D-28 to D-33 (2026-12-03): lens answers in the local threads tier, a prose human stop, a separate `subagents` registry field, one phase in two waves meeting in one registration task, nine role headings, no effort off Claude Code. The last kit change: its byte budget depends on what Phases 44 and 45 spent (the role corpus is near 61 KB against a 64,000 B warning). Registering a 20th role and a new workflow moves many pins (role and workflow counts, ceilings, model tiers, generated adapters, hook manifest, catalog, install census tests); plan one task that regenerates everything. S-08: no always-on skeptic lens. Out of scope: multi-round debate, a judge that picks a winner, one role per domain. Research flag: CON-08 reverses the research default of one consultant adapter, so how lenses reach different model tiers (role schema tier values in `scripts/canonical-frontmatter.ts` are `UNKNOWN - verify`), and panel isolation (one context folder per lens, then one synthesis task). Budget one adversarial red-team round on the new advisory output. Domain packs stay in backlog 999.13. Names settled in Phase 44 (S-06, 44-CONTEXT.md), to build here: the dial is `consult.mode` with values `single` and `panel`, lean `single` and enterprise `panel`, an object so `consult.lenses` can join; with no config a consult runs only on request (D-03); a role asks with an `observation` whose body opens with `Consult:` (D-05).
 
@@ -491,7 +491,7 @@ Plans:
 | 44. Upstream source declaration and pin check | v3.1 | 14/14 | Complete    | 2026-11-25 |
 | 45. Traceability, build requests and architecture as input | v3.1 | 16/16 | Complete    | 2026-11-27 |
 | 46. One-command install and install --migrate docs | v3.1 | 26/26 | Complete    | 2026-12-02 |
-| 47. Universal consultant | v3.1 | 33/34 | In Progress | - |
+| 47. Universal consultant | v3.1 | 34/34 | In Progress | - |
 | 47.1. Configurable fast flow to local main | v3.1 | 0/TBD | Not started | - |
 | 48. Feature docs and the 3.1.0 release | v3.1 | 0/TBD | Not started | - |
 

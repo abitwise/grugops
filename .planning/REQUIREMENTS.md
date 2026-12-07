@@ -69,8 +69,8 @@ Added 2026-12-03 by the Phase 47 planner, as the human directed in 47-CONTEXT.md
 - [ ] **HOST-02**: The Orchestrator is the only spawner on every host: no role adapter carries a spawn grant in its host's syntax, OpenCode's launch agent may spawn only `grugops-*` agents, Copilot role agents are not user-selectable, and where a host cannot restrict tools (Codex CLI) the gap is stated (D-21, D-23).
 - [ ] **HOST-03**: At zero config no non-Claude adapter writes a model; an optional closed `models.hosts.<host>` map translates each resolved alias to a user-chosen host model string, unknown hosts, aliases and unsafe values are refused by name, and no reasoning effort is written on a non-Claude host (D-22, D-33).
 - [ ] **HOST-04**: The installer writes each chosen host's sub-agent set and removes only what it wrote (idempotent, additive, dry-run, reversible), and `install --pi` refuses with the remedy `pi install npm:pi-subagents` when the package is not declared; grugops never installs it (D-20, D-25).
-- [ ] **HOST-05**: Workflow 17 spawns through a host's sub-agent tool where it exists and falls back to the sequential role switch otherwise; the host registry carries the sub-agent fact apart from `dispatch`, and the dispatch tables, the catalog and the WR-05 oracle read it (D-24, D-30).
-- [ ] **HOST-06**: Every non-Claude sub-agent path stays `UNKNOWN - verify` in the docs until a named human runs it live on that host, and the phase runs one live-run check per host (D-26).
+- [x] **HOST-05**: Workflow 17 spawns through a host's sub-agent tool where it exists and falls back to the sequential role switch otherwise; the host registry carries the sub-agent fact apart from `dispatch`, and the dispatch tables, the catalog and the WR-05 oracle read it (D-24, D-30).
+- [x] **HOST-06**: Every non-Claude sub-agent path stays `UNKNOWN - verify` in the docs until a named human runs it live on that host, and the phase runs one live-run check per host (D-26).
 
 ### One-command install
 
@@ -153,8 +153,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | HOST-02 | Phase 47 | Gaps Found |
 | HOST-03 | Phase 47 | Pending |
 | HOST-04 | Phase 47 | Gaps Found |
-| HOST-05 | Phase 47 | Gaps Found |
-| HOST-06 | Phase 47 | Gaps Found |
+| HOST-05 | Phase 47 | Complete |
+| HOST-06 | Phase 47 | Complete |
 | INST-01 | Phase 46 | Complete |
 | INST-02 | Phase 46 | Complete |
 | INST-03 | Phase 46 | Complete |

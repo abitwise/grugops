@@ -4,17 +4,17 @@ milestone: v3.1
 milestone_name: Upstream design, consultation and one-command install
 current_phase: 47
 current_phase_name: Universal consultant
-status: executing
-stopped_at: Completed 47-34-PLAN.md
-last_updated: "2026-12-06T23:10:46.719Z"
+status: verifying
+stopped_at: Completed 47-33-PLAN.md
+last_updated: "2026-12-07T22:52:04.540Z"
 last_activity: 2026-12-05
 last_activity_desc: Phase 47 execution started
-state_head: f51fed82a474ed2c9eeabdf9110caf7a03f0b22f
+state_head: ef669934e111e3de13a4ce78b6099a184917a9bd
 progress:
   total_phases: 6
   completed_phases: 3
   total_plans: 90
-  completed_plans: 89
+  completed_plans: 90
   percent: 50
 ---
 
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-12-02 after Phase 46)
 
 Phase: 47 (Universal consultant) — READY TO EXECUTE
 Plan: 29 of 29
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-12-05 — Phase 47 execution started
 
 ## Gap-closure round 7 — PLANNED 2026-08-06, ready to execute
@@ -994,6 +994,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 47 P31 | 18 min | 2 tasks | 17 files |
 | Phase 47 P32 | 6 min | 2 tasks | 6 files |
 | Phase 47 P34 | 3 min | 2 tasks | 5 files |
+| Phase 47 P33 | 22min | 3 tasks | 13 files |
 
 ## Accumulated Context
 
@@ -2828,6 +2829,8 @@ Recent decisions affecting current work:
 - [Phase 47]: 47-32: Antigravity permission rules are described as documented in the user-level settings.json, not kept 'only' there; the CLI settings page names Project and Shared /permissions scopes whose location is UNKNOWN - verify
 - [Phase 47]: 47-34: Panel step 13 says the cannot-judge file gets its own clause in the refused line, not its own line, because claim.js joins it with the open-lens clause when both apply
 - [Phase 47]: 47-34: the drift pin reads the mark from Panel step 13 and asserts scripts/claim.ts compares that exact literal
+- [Phase 47]: 47-33: the third Antigravity CLI live run passed on 1.5.25 (2026-12-07, typed by Olger); subagents.verifiedLive is set and the spawn-path docs carry the registry note; the approval way was not reported, so which approval key works stays UNKNOWN - verify
+- [Phase 47]: 47-33: CLAUDE.md's two Antigravity lines (host table row, Stack Patterns sentence) were not edited by the executor and are left for the human
 
 ### Pending Todos
 
@@ -3241,8 +3244,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-06T23:10:45.735Z
-Stopped at: Completed 47-34-PLAN.md
+Last session: 2026-12-07T22:52:03.492Z
+Stopped at: Completed 47-33-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
