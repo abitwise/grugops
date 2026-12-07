@@ -322,6 +322,53 @@ Reply `passed <version> — <your name>`, `failed <version>: <what happened> —
 `skipped: <reason> — <your name>`. Follow it with the tool list from step 3, the approval way and
 the prompt count from step 5, and the queue answer from step 7.
 
+### Live run, 2026-12-07 (Antigravity CLI 1.5.25, rerun 47-33, run by Olger): passed
+
+- **Reply (verbatim).** passed 1.5.25 — Olger
+- **Result.** Passed on Antigravity CLI 1.5.25, as the human ruled. The session's notes are
+  timestamped 2026-12-07T22:20:42Z and 2026-12-07T22:22:02Z.
+- **Step 3, the tool list (in the human's words):**
+  > I can call the following tools: read_file, edit_file, write_file, run_command, manage_task, invoke_subagent
+
+  Observation by the orchestrator, not a failure: `manage_task` is not in the launch agent's
+  `tools` line (`[read_file, edit_file, write_file, run_command, invoke_subagent]`). The human
+  reported it, as on 2026-12-06, so it reads as a host built-in. Whether the `tools` list restricts
+  the tool set to exactly the listed tools stays `UNKNOWN - verify`.
+- **Step 5, the spawn (in the human's words):** "subagent was spawned: Agent(grugops-designer:
+  Designer)". The Orchestrator's routing note (below) names `grugops-designer`.
+- **Step 5, the approval.**
+  - The approval way that worked (Ctrl+K, Alt+J or the sub-agent panel): not reported.
+  - How many prompts were answered: not reported.
+  - Any denied command: not reported.
+- **Step 6, the note (output the human gave).** `ls .grugops/context/` printed `demo-1`.
+  `node tools/grugops/note.js read demo-1` printed:
+  - `read demo-1: 2 current, 0 superseded, 0 skipped`
+  - note `20261207T222042Z-orchestrator-decision-673a423b` (kind: decision, by: orchestrator, at
+    2026-12-07T22:20:42.915Z), the routing decision to the Designer;
+  - note `20261207T222202Z-designer-observation-dccfc3a2` (kind: observation, by: designer, at
+    2026-12-07T22:22:02.912Z), body: "The colour palette for the Lantern Notes reading view is
+    undecided. Product context (memory-bank/20-product.md) and architecture
+    (memory-bank/30-architecture.md) are empty, so no palette decision has been made yet; any future
+    palette choice will need to meet the WCAG 2.2 AA contrast bar."
+- **Pass conditions (step 6).**
+  - `invoke_subagent` started `grugops-designer`: yes, per the human's step 5 line above.
+  - The Designer returned without a hang: yes, per the human's `passed` verdict. The human did not
+    report a timed-out prompt. The Designer's note was written and demo-1 reached `done/`
+    (step 7), the routing note's last step. The human gave no separate statement on this
+    condition beyond the verdict.
+  - A note with `kind: observation`, `by: designer` and the palette body: yes, per the step 6
+    output above.
+- **Step 7, the queue (in the human's words).** `ls .grugops/queue/*`: `claimed/` is empty, `done/`
+  holds `demo-1.md`, `pending/` is empty, and `now-running.md` is present. So demo-1 reached
+  `done/`.
+- **Step 8, version:** `agy --version` printed `1.5.25`.
+- **The orchestrator's own read-only check of the scratch repository (2026-12-07).** It agrees
+  with the reply: both notes are present as quoted, `.grugops/queue/done/demo-1.md` exists, and
+  `claimed/` and `pending/` are empty.
+- **What this changes.** The Antigravity CLI spawn path passed a live run by a named human on
+  2026-12-07 on Antigravity CLI 1.5.25. Part (b) of `GAP-47-16-AG` closes, and plan 47-33 Task 3
+  writes the registry value and the doc lines.
+
 ## OpenCode
 
 - **Scratch repository:** `/home/olger/grugops-live-runs/47-16/opencode`.
@@ -477,6 +524,7 @@ too new). grugops never installs it; the human installs it on their own machine.
 | Codex CLI | passed | 0.173.0 | 2026-12-03 | Olger |
 | Antigravity CLI | failed | 1.5.23 | 2026-12-03 | Olger |
 | Antigravity CLI (rerun, 47-25) | failed | 1.5.25 | 2026-12-06 | Olger |
+| Antigravity CLI (rerun, 47-33) | passed | 1.5.25 | 2026-12-07 | Olger |
 | OpenCode | passed | v2.4.4 | 2026-12-03 | Olger |
 | GitHub Copilot CLI | passed | v1.0.120 | 2026-12-03 | Olger |
 | Pi | passed | 1.8.0 (pi-subagents 0.90.0) | 2026-12-03 | Olger |
@@ -495,6 +543,9 @@ the Pi section, confirmed with "confirm, Olger".
 
 The Antigravity CLI rerun row (plan 47-25) comes from Olger's typed reply of 2026-12-06, quoted in
 full in the `## Antigravity CLI rerun (47-25)` section. `GAP-47-16-AG` stays open.
+
+The Antigravity CLI rerun row (plan 47-33) comes from Olger's typed reply of 2026-12-07, quoted in
+full in the `## Antigravity CLI rerun (47-33)` section. It closes part (b) of `GAP-47-16-AG`.
 
 ## Full-suite comparison
 
