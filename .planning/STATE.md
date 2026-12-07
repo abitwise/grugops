@@ -2,20 +2,20 @@
 gsd_state_version: "1.0"
 milestone: v3.1
 milestone_name: Upstream design, consultation and one-command install
-current_phase: 47
-current_phase_name: Universal consultant
-status: verifying
-stopped_at: Completed 47-33-PLAN.md
-last_updated: "2026-12-07T22:52:04.540Z"
-last_activity: 2026-12-05
-last_activity_desc: Phase 47 execution started
-state_head: ef669934e111e3de13a4ce78b6099a184917a9bd
+current_phase: "47.1"
+current_phase_name: Configurable fast flow to local main
+status: planning
+stopped_at: Phase 47 complete, ready to plan Phase 47.1
+last_updated: "2026-12-07T23:51:54.752Z"
+last_activity: 2026-12-07
+last_activity_desc: Phase 47 complete, transitioned to Phase 47.1
+state_head: ef03f3ecb4de5e69fe0e7d2b4b7a768d77c8774e
 progress:
   total_phases: 6
-  completed_phases: 3
+  completed_phases: 4
   total_plans: 90
   completed_plans: 90
-  percent: 50
+  percent: 67
 ---
 
 # Project State
@@ -29,10 +29,10 @@ See: .planning/PROJECT.md (updated 2026-12-02 after Phase 46)
 
 ## Current Position
 
-Phase: 47 (Universal consultant) — READY TO EXECUTE
-Plan: 29 of 29
-Status: Phase complete — ready for verification
-Last activity: 2026-12-05 — Phase 47 execution started
+Phase: 47.1 — Configurable fast flow to local main
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-12-07 — Phase 47 complete, transitioned to Phase 47.1
 
 ## Gap-closure round 7 — PLANNED 2026-08-06, ready to execute
 
@@ -101,7 +101,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 
 **Velocity:**
 
-- Total plans completed: 633
+- Total plans completed: 667
 - Average duration: -
 - Total execution time: 0 hours
 
@@ -154,6 +154,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | 44 | 14 | - | - |
 | 45 | 16 | - | - |
 | 46 | 26 | - | - |
+| 47 | 34 | - | - |
 
 **Recent Trend:**
 
@@ -3245,7 +3246,7 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 ## Session Continuity
 
 Last session: 2026-12-07T22:52:03.492Z
-Stopped at: Completed 47-33-PLAN.md
+Stopped at: Phase 47 complete, ready to plan Phase 47.1
 Resume file: None
 
 ## Operator Next Steps

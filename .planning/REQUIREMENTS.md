@@ -52,23 +52,23 @@
 
 ### Consultant
 
-- [ ] **CON-01**: One parameterized consultant role (topic and lens) exists within the role-corpus byte budget, with its procedure in a new workflow.
-- [ ] **CON-02**: Only the Orchestrator dispatches the consultant, on a `CONSULT` request from BA/PM, the System Analyst, the Architect or the Designer, or on a human's request; with no config it runs only on request.
-- [ ] **CON-03**: The consultant answers from declared sources first, citing them; beyond them it answers only questions outside the upstream owner's scope, with sources or `UNKNOWN - verify`.
-- [ ] **CON-04**: Consultant output is only `claim` or `observation`; a decision resting on it cites it, and compliance, privacy or money claims go to a named human.
-- [ ] **CON-05**: A question in the upstream owner's scope becomes a build request, never a consultant answer.
+- [x] **CON-01**: One parameterized consultant role (topic and lens) exists within the role-corpus byte budget, with its procedure in a new workflow.
+- [x] **CON-02**: Only the Orchestrator dispatches the consultant, on a `CONSULT` request from BA/PM, the System Analyst, the Architect or the Designer, or on a human's request; with no config it runs only on request.
+- [x] **CON-03**: The consultant answers from declared sources first, citing them; beyond them it answers only questions outside the upstream owner's scope, with sources or `UNKNOWN - verify`.
+- [x] **CON-04**: Consultant output is only `claim` or `observation`; a decision resting on it cites it, and compliance, privacy or money claims go to a named human.
+- [x] **CON-05**: A question in the upstream owner's scope becomes a build request, never a consultant answer.
 - [x] **CON-06**: In panel mode the lenses answer independently, and one synthesis ends with where they disagree and why, with no vote; a dial sets single (lean) or panel (enterprise).
-- [ ] **CON-07**: A panel can include a risk lens that maps critical and major risks when the question calls for it.
-- [ ] **CON-08**: Panel lenses can run on different model tiers through the `models` dial.
+- [x] **CON-07**: A panel can include a risk lens that maps critical and major risks when the question calls for it.
+- [x] **CON-08**: Panel lenses can run on different model tiers through the `models` dial.
 
 ### Native sub-agents on every host
 
 Added 2026-12-03 by the Phase 47 planner, as the human directed in 47-CONTEXT.md (scope widened 2026-12-02; decisions D-20 to D-27, D-30, D-33).
 
-- [ ] **HOST-01**: Every role, the consultant base and lens adapters included, has a generated thin-pointer native sub-agent adapter for Codex CLI, Antigravity CLI, OpenCode, GitHub Copilot CLI and Pi (through `pi-subagents`), rendered from the single-source role text by the one adapter generator and freshness-checked; the Orchestrator stays each host's launch agent (D-20, D-27).
-- [ ] **HOST-02**: The Orchestrator is the only spawner on every host: no role adapter carries a spawn grant in its host's syntax, OpenCode's launch agent may spawn only `grugops-*` agents, Copilot role agents are not user-selectable, and where a host cannot restrict tools (Codex CLI) the gap is stated (D-21, D-23).
-- [ ] **HOST-03**: At zero config no non-Claude adapter writes a model; an optional closed `models.hosts.<host>` map translates each resolved alias to a user-chosen host model string, unknown hosts, aliases and unsafe values are refused by name, and no reasoning effort is written on a non-Claude host (D-22, D-33).
-- [ ] **HOST-04**: The installer writes each chosen host's sub-agent set and removes only what it wrote (idempotent, additive, dry-run, reversible), and `install --pi` refuses with the remedy `pi install npm:pi-subagents` when the package is not declared; grugops never installs it (D-20, D-25).
+- [x] **HOST-01**: Every role, the consultant base and lens adapters included, has a generated thin-pointer native sub-agent adapter for Codex CLI, Antigravity CLI, OpenCode, GitHub Copilot CLI and Pi (through `pi-subagents`), rendered from the single-source role text by the one adapter generator and freshness-checked; the Orchestrator stays each host's launch agent (D-20, D-27).
+- [x] **HOST-02**: The Orchestrator is the only spawner on every host: no role adapter carries a spawn grant in its host's syntax, OpenCode's launch agent may spawn only `grugops-*` agents, Copilot role agents are not user-selectable, and where a host cannot restrict tools (Codex CLI) the gap is stated (D-21, D-23).
+- [x] **HOST-03**: At zero config no non-Claude adapter writes a model; an optional closed `models.hosts.<host>` map translates each resolved alias to a user-chosen host model string, unknown hosts, aliases and unsafe values are refused by name, and no reasoning effort is written on a non-Claude host (D-22, D-33).
+- [x] **HOST-04**: The installer writes each chosen host's sub-agent set and removes only what it wrote (idempotent, additive, dry-run, reversible), and `install --pi` refuses with the remedy `pi install npm:pi-subagents` when the package is not declared; grugops never installs it (D-20, D-25).
 - [x] **HOST-05**: Workflow 17 spawns through a host's sub-agent tool where it exists and falls back to the sequential role switch otherwise; the host registry carries the sub-agent fact apart from `dispatch`, and the dispatch tables, the catalog and the WR-05 oracle read it (D-24, D-30).
 - [x] **HOST-06**: Every non-Claude sub-agent path stays `UNKNOWN - verify` in the docs until a named human runs it live on that host, and the phase runs one live-run check per host (D-26).
 
@@ -141,18 +141,18 @@ Which phases cover which requirements. Updated during roadmap creation.
 | BR-07 | Phase 45 | Complete |
 | ARCH-01 | Phase 45 | Complete |
 | ARCH-02 | Phase 45 | Complete |
-| CON-01 | Phase 47 | Pending |
-| CON-02 | Phase 47 | Pending |
-| CON-03 | Phase 47 | Gaps Found |
-| CON-04 | Phase 47 | Gaps Found |
-| CON-05 | Phase 47 | Pending |
+| CON-01 | Phase 47 | Complete |
+| CON-02 | Phase 47 | Complete |
+| CON-03 | Phase 47 | Complete |
+| CON-04 | Phase 47 | Complete |
+| CON-05 | Phase 47 | Complete |
 | CON-06 | Phase 47 | Complete |
-| CON-07 | Phase 47 | Gaps Found |
-| CON-08 | Phase 47 | Gaps Found |
-| HOST-01 | Phase 47 | Pending |
-| HOST-02 | Phase 47 | Gaps Found |
-| HOST-03 | Phase 47 | Pending |
-| HOST-04 | Phase 47 | Gaps Found |
+| CON-07 | Phase 47 | Complete |
+| CON-08 | Phase 47 | Complete |
+| HOST-01 | Phase 47 | Complete |
+| HOST-02 | Phase 47 | Complete |
+| HOST-03 | Phase 47 | Complete |
+| HOST-04 | Phase 47 | Complete |
 | HOST-05 | Phase 47 | Complete |
 | HOST-06 | Phase 47 | Complete |
 | INST-01 | Phase 46 | Complete |
