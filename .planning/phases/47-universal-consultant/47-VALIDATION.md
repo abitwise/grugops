@@ -123,6 +123,16 @@ The planner fills this table with one row per task. Requirement coverage from 47
 | 47-28-T2 | HOST-04 | `npx vitest run install/install.test.ts -t "47-28"` (retired Antigravity role folder) | ✅ | ✅ |
 | 47-29-T1 | CON-06 | `npx vitest run scripts/runnable-ref/claim.test.ts scripts/claim.test.ts scripts/runnable-ref/claim-read-sites.test.ts` (synthesis waits, R10) | ✅ | ✅ |
 | 47-29-T2 | CON-06 | `npx vitest run scripts/claim.test.ts scripts/runnable-ref/claim.test.ts` (siblings holding the synthesis claim, fail-closed, T-47-65) | ✅ | ✅ |
+| 47-30-T1 | HOST-05, HOST-06 | `npm run typecheck && npm run freshness:catalog && npx vitest run scripts/generate-catalog.test.ts` (launch-role sentence from `subagents.verifiedLive`, WR-08) | ✅ | ✅ |
+| 47-30-T2 | HOST-05, HOST-06 | `npx vitest run install/host-entry-docs.test.ts install/host-tools-prose.test.ts` (LIVE-5) | ✅ | ✅ |
+| 47-30-T3 | HOST-05, HOST-06 | WR-08 row in 47-REVIEW-DISPOSITION.md (a planning record; no guard test) | n/a | ✅ |
+| 47-31-T1, T2 | CON-06 | `npx vitest run scripts/claim.test.ts scripts/runnable-ref/claim.test.ts scripts/runnable-ref/claim-read-sites.test.ts scripts/runnable-ref/runnable-exit-contract.test.ts`; `npm run freshness`; `node scripts/check-foundation-guards.js` (gate keyed on `consult: synthesis`, cannot-judge clause, WR-06, WR-07) | ✅ | ✅ |
+| 47-32-T1, T2 | HOST-05, HOST-06 | `npx vitest run scripts/flow-guidance-text.test.ts install/host-tools.test.ts install/host-entry-docs.test.ts install/host-tools-prose.test.ts`; `npm run check:diff-disposition && npm run check:imperative-lexicon && npm run check:role-rules` (host-neutral approval sentence) | ✅ | ✅ |
+| 47-33-T1 | HOST-06 | `cmp` of the scratch install with the committed launch agent and `claim.js` (this machine only) | ✅ | ✅ |
+| 47-33-T2 | HOST-06 | Antigravity CLI live rerun, passed 1.5.25, reply ending in the typed name (47-16-LIVE-RUNS.md) | n/a | manual-only |
+| 47-33-T3 | HOST-05, HOST-06 | `npx vitest run install/host-tools.test.ts install/host-tools-prose.test.ts install/host-entry-docs.test.ts scripts/check-uat-oracles.test.ts scripts/generate-catalog.test.ts`; `npm run check:claim-anchors`; `node scripts/check-uat-oracles.js` | ✅ | ✅ |
+| 47-34-T1 | CON-06 | `npx vitest run scripts/flow-guidance-text.test.ts scripts/runnable-ref/claim.test.ts` (cases (o), (p)); `grep -c "consult: synthesis" agent-factory/workflows/19-consult.md` | ✅ | ✅ |
+| 47-34-T2 | CON-06 | WR-06 and WR-07 rows in 47-REVIEW-DISPOSITION.md (a planning record; no guard test) | n/a | ✅ |
 
 ---
 
@@ -159,6 +169,8 @@ The planner fills this table with one row per task. Requirement coverage from 47
 
 **Re-audit 2026-12-06 (gap plans 47-19 to 47-29):** validated by the validate-phase audit (agent). Every automated task is COVERED by a passing test or gate (targeted runs: 13 files, 1585 tests, plus `install/install.test.ts` 47-28 and risk-pin cases, 24 tests; full suite at 84b4658d has only the 5 pre-phase reds). Seven tasks are manual-only: the human rulings (47-22, 47-27 Task 1), the Antigravity live rerun (47-25 Task 2) and the red-team reruns (47-26). GAP-47-15-R02, R07, R08, R09 and R10 are closed by plans 47-21 to 47-24 and 47-29; GAP-47-16-AG stays open (Antigravity rerun failed on 1.5.25, kept in scope by Olger).
 
+**Re-audit 2026-12-07 (gap plans 47-30 to 47-34):** validated by the validate-phase audit (orchestrator, no auditor needed: zero gaps). Every automated task is COVERED by a passing test or gate (targeted run: 10 files, 957 tests; diff-disposition, imperative-lexicon, role-rules, claim-anchors, foundation guards and UAT oracles all pass). The full suite at 1a7c2f18 has 16 failures in 5 files: 3 files fail only because of an untracked file outside the phase (they pass in a clean checkout of HEAD), and 2 already failed at baseline e602262a. One task is manual-only: the Antigravity live rerun (47-33 Task 2), which passed on 1.5.25 on 2026-12-07 with a reply ending in Olger's typed name. GAP-47-16-AG is closed by it.
+
 ## Validation Audit 2026-12-04
 
 | Metric | Count |
@@ -175,3 +187,11 @@ The planner fills this table with one row per task. Requirement coverage from 47
 | Resolved | 0 |
 | Escalated | 0 |
 | Manual-only (gap plans) | 7 |
+
+## Validation Audit 2026-12-07
+
+| Metric | Count |
+|---|---|
+| Gaps found | 0 |
+| Resolved | 0 |
+| Escalated | 0 |
