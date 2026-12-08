@@ -460,12 +460,44 @@ Plans:
 ### Phase 47.1: Configurable fast flow to local main (INSERTED)
 
 **Goal:** A human can choose, when a project starts and at any time after, a fast flow in which agents merge straight to the local `main` branch with no requirement that `main` is protected on the git host; the choice is a `factory.config.json` setting, bootstrap/map asks it, and production deploy confirmation is unchanged
-**Requirements**: TBD
+**Requirements**: DLV-01, DLV-02, DLV-03, DLV-04, DLV-05, DLV-06, DLV-07, DLV-08, DLV-09, DLV-10, DLV-11
 **Depends on:** Phase 46 (the installer and its Claude Code `permissions.ask` merge rules)
-**Plans:** 0 plans
+**Plans:** 13 plans
 
 Plans:
-- [ ] TBD (run /gsd-plan-phase 47.1 to break down)
+
+**Wave 1**
+- [ ] 47.1-01-PLAN.md — the `delivery` grammar in `install/delivery.ts`, the validator arm and the config reference (DLV-01)
+- [ ] 47.1-02-PLAN.md — the D-15 Safety text in the 27 generated adapters and the seven skills, twins and catalog (DLV-10)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 47.1-03-PLAN.md — the installer's ask rules follow `delivery.merger` and `delivery.push_main` (DLV-07)
+- [ ] 47.1-04-PLAN.md — Workflow 05: agent code review, manual review stop, and the landing (DLV-04, DLV-05, DLV-06)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 47.1-05-PLAN.md — retire `checkpoints.open_pr`: named refusal, three floors, registry remap, narrowed merge floor (DLV-02, DLV-03)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 47.1-06-PLAN.md — installer retired-key report; install guide, packaging doc and examples corrected (DLV-02, DLV-10)
+- [ ] 47.1-07-PLAN.md — two protected sets in the commit convention, Workflow 04, DoD, board, every Commit line (DLV-03, DLV-10, DLV-02)
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [ ] 47.1-08-PLAN.md — Workflows 00, 01 and 17: ask once, change only with a named human, tell existing installs once (DLV-08)
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [ ] 47.1-09-PLAN.md — a ticket's stricter `## Delivery` route, refused when looser (DLV-09)
+
+**Wave 7** *(blocked on Wave 6 completion)*
+- [ ] 47.1-10-PLAN.md — roles: landing pointers on the Ready for UAT exits, the narrowed limits (DLV-05, DLV-08, DLV-10)
+
+**Wave 8** *(blocked on Wave 7 completion)*
+- [ ] 47.1-11-PLAN.md — AGENTS.md, READMEs, plugin description, CLAUDE.md and PROJECT.md with their registry rows (DLV-10)
+
+**Wave 9** *(blocked on Wave 8 completion)*
+- [ ] 47.1-12-PLAN.md — the user guides with their registry rows, and the shipped-text guard (DLV-10)
+
+**Wave 10** *(blocked on Wave 9 completion)*
+- [ ] 47.1-13-PLAN.md — one red-team round on the five D-18 targets, ruled by a named human (DLV-11)
 
 **Notes**: Promoted from backlog 999.15 (2026-11-28, human). Found by the human while testing grugops 3.0, which refused the fast flow on local `main`. It conflicts with the hard Safety constraint (agents never merge a protected branch; the git host is the hard floor; the installer writes Claude Code `permissions.ask` rules for merges), so discuss-phase must record a human decision that narrows or supersedes that rule, for example: the rule binds only the branches the human declared protected.
 
@@ -492,7 +524,7 @@ Plans:
 | 45. Traceability, build requests and architecture as input | v3.1 | 16/16 | Complete    | 2026-11-27 |
 | 46. One-command install and install --migrate docs | v3.1 | 26/26 | Complete    | 2026-12-02 |
 | 47. Universal consultant | v3.1 | 34/34 | Complete    | 2026-12-07 |
-| 47.1. Configurable fast flow to local main | v3.1 | 0/TBD | Not started | - |
+| 47.1. Configurable fast flow to local main | v3.1 | 0/13 | Not started | - |
 | 48. Feature docs and the 3.1.0 release | v3.1 | 0/TBD | Not started | - |
 
 ## Backlog
