@@ -138,6 +138,43 @@ describe("checkpoint ask rules: the delivery gate (47.1 D-13)", () => {
     expect(plan.omitted.map((o) => [o.key, [...o.rules]])).toEqual([["delivery.merger", GH_MERGE]]);
   });
 
+  it("push_main true: 52 rules with no git push form; both gates open: the 49 deploy rules alone", () => {
+    const push = rulesToWrite({ delivery: { push_main: true } });
+    expect(push.rules.length).toBe(52);
+    for (const rule of GIT_PUSH) expect(push.rules).not.toContain(rule);
+    for (const rule of GH_MERGE) expect(push.rules).toContain(rule);
+    expect(push.omitted.map((o) => [o.key, [...o.rules]])).toEqual([["delivery.push_main", GIT_PUSH]]);
+    const both = rulesToWrite({ delivery: { flow: "local-main", merger: "agent", push_main: true } });
+    expect(both.rules).toEqual(DEPLOY);
+    expect(both.rules.length).toBe(49);
+    expect(both.omitted.map((o) => o.key)).toEqual(["delivery.merger", "delivery.push_main"]);
+  });
+
+  it("a delivery setting the grammar refuses opens no gate: all 55 rules (threat T-47.1-06)", () => {
+    const refused: unknown[] = [
+      { delivery: { flow: "local-main" } }, // local-main with an absent (human) merger
+      { delivery: { merger: "agent", push_main: "true" } }, // push_main is a string
+      { delivery: { merger: "agent", push_main: 1 } },
+      { delivery: { merger: "agent", extra: true } }, // an unknown key
+      { delivery: "agent" },
+      { delivery: null },
+      { delivery: [] },
+      { delivery: { push_main: true, target: "../x" } },
+    ];
+    expect(refused.length).toBe(8);
+    for (const cfg of refused) {
+      const plan = rulesToWrite(cfg);
+      expect(`${JSON.stringify(cfg)}: ${plan.rules.length}`).toBe(`${JSON.stringify(cfg)}: 55`);
+      expect(plan.omitted).toEqual([]);
+    }
+  });
+
+  it("a lowered merge checkpoint lists no delivery omission: the checkpoint already removed the rows", () => {
+    const plan = rulesToWrite({ checkpoints: { protected_branch_merge: "off" }, delivery: { merger: "agent", push_main: true } });
+    expect(plan.rules).toEqual(DEPLOY);
+    expect(plan.omitted).toEqual([]);
+  });
+
   it("no delivery, and a wrong-case merger, give all 55 rules in allAskRules order and omit nothing", () => {
     for (const cfg of [undefined, {}, { checkpoints: {} }, { delivery: { merger: "Agent" } }]) {
       const plan = rulesToWrite(cfg);

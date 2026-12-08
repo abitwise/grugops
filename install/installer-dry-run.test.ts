@@ -488,6 +488,19 @@ describe("DRY_RUN preview never over-claims: would-rmdir is a subset of the real
 });
 
 // ── The `--dry-run` argument (plan 38-09, MIGRATE-01): the argument spelling of DRY_RUN=1, for every mode ─────
+describe("DRY_RUN with a delivery setting (phase 47.1, plan 47.1-03, D-13)", () => {
+  it("DRY_RUN=1 with delivery.push_main true writes nothing, says it would add 52 rules, and names the git push skip", () => {
+    const target = makeFixture();
+    const home = join(mkTmp(), "home-never-created");
+    mkdirSync(join(target, ".grugops"), { recursive: true });
+    writeFileSync(join(target, ".grugops", "factory.config.json"), JSON.stringify({ delivery: { push_main: true } }) + "\n");
+    const r = expectDryRunUnchanged(target, home, () => runInstall(target, home, true), 0, INSTALL_BANNER);
+    expect(existsSync(join(target, ".claude", "settings.json"))).toBe(false);
+    expect(r.stdout).toMatch(/would-add\s+\.claude\/settings\.json \(52 ask rule\(s\)/);
+    expect(r.stdout).toMatch(/skipped\s+delivery\.push_main is true in the factory configuration, so no `git push` ask rule was written/);
+  });
+});
+
 describe("--dry-run is DRY_RUN=1 spelled as an argument (plan 38-09)", () => {
   it("a plain install with --dry-run writes nothing and prints the stdout DRY_RUN=1 prints", () => {
     const target = makeFixture();

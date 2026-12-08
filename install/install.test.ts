@@ -7558,6 +7558,7 @@ function writeCheckpointConfig(t: string, checkpoints: Record<string, unknown>):
 const MERGE_RULES = askRulesFor("protected_branch_merge");
 // The two delivery-gated rows' rules (47.1 D-13).
 const GH_MERGE_RULES = MERGE_RULES.filter((rule) => rule.startsWith("Bash(gh "));
+const GIT_PUSH_RULES = MERGE_RULES.filter((rule) => rule.startsWith("Bash(git "));
 function writeFactoryConfig(t: string, config: Record<string, unknown>): void {
   mkdirSync(join(t, ".grugops"), { recursive: true });
   writeFileSync(join(t, ".grugops", "factory.config.json"), JSON.stringify(config, null, 2) + "\n");
@@ -7717,6 +7718,70 @@ describe("ask rules: install side (D-18)", () => {
     expect(readAskLedger(target).added.length).toBe(55);
     expect(r.stdout).toMatch(/6 ask rule\(s\) an earlier install added for protected_branch_merge remain/);
     expect(r.stdout).toContain("uninstall");
+  });
+
+  it("ask rules: delivery loosened after an install (merger agent, push_main true) — a re-run removes nothing and a left line per row names the key and the uninstall (47.1 D-13)", () => {
+    const target = makeFixture();
+    const home = mkTmp();
+    expect(runInstall(target, home).status).toBe(0);
+    writeFactoryConfig(target, { delivery: { merger: "agent", push_main: true } });
+    const r = runInstall(target, home);
+    expect(r.status, r.stdout).toBe(0);
+    expect(readAsk(target)).toEqual(allAskRules());
+    expect(readAskLedger(target).added.length).toBe(55);
+    const left = r.stdout.split("\n").filter((l) => /^ {2}left\s/.test(l) && l.includes("ask rule(s) an earlier install added for"));
+    expect(left.length, r.stdout).toBe(2);
+    expect(left[0]).toMatch(/3 ask rule\(s\) an earlier install added for `gh pr merge` \(delivery\.merger is "agent" in the factory configuration, so this run did not write them\) remain in \.claude\/settings\.json;/);
+    expect(left[1]).toMatch(/3 ask rule\(s\) an earlier install added for `git push` \(delivery\.push_main is true in the factory configuration, so this run did not write them\) remain in \.claude\/settings\.json;/);
+    for (const line of left) {
+      expect(line).toContain("the installer never removes a rule");
+      expect(line).toMatch(/uninstall\.js/);
+    }
+  });
+
+  it("ask rules: delivery tightened after an install (push_main removed) — a re-run adds the 3 git push rules (47.1 D-13)", () => {
+    const target = makeFixture();
+    const home = mkTmp();
+    writeFactoryConfig(target, { delivery: { push_main: true } });
+    const r1 = runInstall(target, home);
+    expect(r1.status, r1.stdout).toBe(0);
+    expect(readAsk(target).length).toBe(52);
+    for (const rule of GIT_PUSH_RULES) expect(readAsk(target)).not.toContain(rule);
+    expect(r1.stdout).toMatch(/skipped\s+delivery\.push_main is true in the factory configuration, so no `git push` ask rule was written/);
+    writeFactoryConfig(target, {});
+    const r2 = runInstall(target, home);
+    expect(r2.status, r2.stdout).toBe(0);
+    const ask = readAsk(target);
+    expect(ask.length).toBe(55);
+    for (const rule of GIT_PUSH_RULES) expect(ask).toContain(rule);
+    expect(readAskLedger(target).added.length).toBe(55);
+    expect(r2.stdout).toMatch(/created\s+\.claude\/settings\.json \(3 ask rule\(s\) added to permissions\.ask\)/);
+    expect(r2.stdout).not.toContain("delivery.push_main");
+  });
+
+  it("ask rules: both merge rows dropped by delivery and the deploy checkpoint lowered — no rule written, and the notes do not blame the checkpoints (47.1 D-13)", () => {
+    const target = makeFixture();
+    const home = mkTmp();
+    writeFactoryConfig(target, {
+      checkpoints: { production_requires_human_confirmation: "off" },
+      delivery: { flow: "local-main", merger: "agent", push_main: true },
+    });
+    const r = runInstall(target, home);
+    expect(r.status, r.stdout).toBe(0);
+    expect(existsSync(settingsFile(target))).toBe(false);
+    expect(r.stdout).not.toContain("no checkpoint is at block");
+    expect(r.stdout).toMatch(/No ask rule was written: the delivery setting drops the merge rules, and no other checkpoint is at block/);
+    expect(r.stdout).toContain("the git host is the only floor");
+  });
+
+  it("ask rules: the closing line follows the delivery rule, not 'only a human merges' (47.1 D-15)", () => {
+    const target = makeFixture();
+    const home = mkTmp();
+    const r = runInstall(target, home);
+    expect(r.status, r.stdout).toBe(0);
+    expect(r.stdout).not.toContain("Only a human merges to a protected branch");
+    expect(r.stdout).toContain("Agents merge only where the delivery setting a named human chose allows them to;");
+    expect(r.stdout).toContain("only a named human approves a production deploy.");
   });
 
   it("ask rules: --check reports each ledger rule present or absent and writes nothing", () => {

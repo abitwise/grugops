@@ -35,7 +35,8 @@
 //   - NEVER touches agent-factory/, the per-repo state roots (STATE_ROOTS in state-layout.ts), or user data
 //   - writes Claude Code ask rules for the governed command spellings (D-18) — a speed bump that is
 //     not a security boundary; the git host (branch protection, deployment environments) is the
-//     hard floor, and only a human merges to a protected branch or approves a production deploy
+//     hard floor; agents merge only where the delivery setting a named human chose allows them to, and only a
+//     named human approves a production deploy (47.1 D-15). Two merge rows follow `delivery` (47.1 D-13)
 //
 // Usage:
 //   node install/install.js --target /path/to/repo
@@ -9317,12 +9318,18 @@ let ASK_LEDGER = null;
 // nextLedgerEntries records ASK_LEDGER only then; otherwise it carries the previous ask-rules entry verbatim (D-04).
 let ASK_RULES_RAN = false;
 const ASK_REFUSED = { kind: "refused" };
+// The command a row the delivery setting dropped governs, for example `gh pr merge` (47.1 D-13).
+function deliveryRowCommand(omission) {
+    return `${omission.row.tool} ${omission.row.verbs.join(", ")}`;
+}
+// The permissive value that dropped the row, as the factory configuration spells it.
+function deliveryKeyValue(omission) {
+    return omission.key === "delivery.merger" ? `"agent"` : "true";
+}
 // The `skipped` line for a row the delivery setting dropped (47.1 D-13): which setting, which value, which rule.
 function deliverySkipText(omission) {
-    const value = omission.key === "delivery.merger" ? `"agent"` : "true";
-    const command = `${omission.row.tool} ${omission.row.verbs.join(", ")}`;
-    return (`${omission.key} is ${value} in the factory configuration, so no \`${command}\` ask rule was written ` +
-        `(${omission.rules.length} rule(s))`);
+    return (`${omission.key} is ${deliveryKeyValue(omission)} in the factory configuration, so no ` +
+        `\`${deliveryRowCommand(omission)}\` ask rule was written (${omission.rules.length} rule(s))`);
 }
 function writeAskRules() {
     const rel = ".claude/settings.json";
@@ -9469,12 +9476,25 @@ function writeAskRules() {
     // The agents that own the ask-rules entry (entryOwners, the one ownership answer), so the `left` line's remedy names
     // their per-agent uninstall (agentCommand, D-26, brief MSG-1) and never a flag-less one, which removes every agent.
     const askRuleOwners = HOST_TOOLS.filter((h) => entryOwners({ path: ASK_RULES_REL, kind: "ask-rules" }).includes(h.id));
+    // One `left` line per lowered checkpoint, then one per row the delivery setting now drops (47.1 D-13), all through
+    // the one template below: the subject names the checkpoint, or the command and the delivery value that dropped it.
+    const leftRows = [];
     for (const checkpoint of ASK_RULE_CHECKPOINTS) {
         if (toWrite.includes(checkpoint))
             continue;
-        const left = askRulesFor(checkpoint).filter((r) => present.has(r) && prevAdded.has(r)).length;
+        leftRows.push({ subject: checkpoint, rules: askRulesFor(checkpoint) });
+    }
+    for (const omission of askPlan.omitted) {
+        leftRows.push({
+            subject: `\`${deliveryRowCommand(omission)}\` (${omission.key} is ${deliveryKeyValue(omission)} in the factory ` +
+                `configuration, so this run did not write them)`,
+            rules: omission.rules,
+        });
+    }
+    for (const { subject: checkpoint, rules: rowRules } of leftRows) {
+        const left = rowRules.filter((r) => present.has(r) && prevAdded.has(r)).length;
         leftTotal += left;
-        loweredUsers += askRulesFor(checkpoint).filter((r) => present.has(r) && !prevAdded.has(r)).length;
+        loweredUsers += rowRules.filter((r) => present.has(r) && !prevAdded.has(r)).length;
         if (left > 0) {
             report("left", `${left} ask rule(s) an earlier install added for ${checkpoint} remain in ${rel}; the installer never ` +
                 `removes a rule — delete them by hand, or \`${agentCommand("uninstall.js", TARGET, askRuleOwners, COMMAND_CONTEXT)}\` removes ` +
@@ -9500,8 +9520,13 @@ function writeAskRules() {
     };
     if (toAdd.length === 0) {
         if (rules.length === 0) {
-            report("skipped", `${rel} (no checkpoint is at block — no ask rule to write)`);
-            return { kind: "none-wanted", remaining: leftTotal, users: loweredUsers };
+            // A checkpoint still at block whose every row the delivery setting dropped (47.1 D-13) is not "no checkpoint
+            // at block": the notes say which of the two emptied the list.
+            const byDelivery = toWrite.length > 0;
+            report("skipped", byDelivery
+                ? `${rel} (the delivery setting drops the merge rules and no other checkpoint is at block — no ask rule to write)`
+                : `${rel} (no checkpoint is at block — no ask rule to write)`);
+            return { kind: "none-wanted", remaining: leftTotal, users: loweredUsers, byDelivery };
         }
         return { kind: "present", carried, users: rules.filter((r) => present.has(r) && !prevAdded.has(r)).length };
     }
@@ -9834,7 +9859,11 @@ function askRulesNotes(outcome) {
             return out;
         }
         case "none-wanted": {
-            const out = [`${at}No ask rule was written: no checkpoint is at block in the factory configuration.`];
+            const out = [
+                outcome.byDelivery
+                    ? `${at}No ask rule was written: the delivery setting drops the merge rules, and no other checkpoint is at block in the factory configuration.`
+                    : `${at}No ask rule was written: no checkpoint is at block in the factory configuration.`,
+            ];
             if (outcome.remaining > 0) {
                 out.push(`${at}The ${outcome.remaining} ask rule(s) an earlier install added remain (see the \`left\` lines above).`);
             }
@@ -10028,7 +10057,9 @@ for (const line of askRulesNotes(askOutcome))
 console.log("          Claude Code ask rules are a speed bump, not a security boundary: other spellings of the");
 console.log("          same command are not matched. The Claude Code plugin form cannot carry permission");
 console.log("          rules, so a plugin-only install gets none.");
-console.log("  Only a human merges to a protected branch or approves a production deploy.");
+// The D-15 rule (47.1): the delivery setting a named human chose decides where an agent may merge.
+console.log("  Agents merge only where the delivery setting a named human chose allows them to;");
+console.log("  only a named human approves a production deploy.");
 // One line per chosen agent, what the install record holds for it and how its documentation says to start grugops,
 // then the agents left installed (plan 34.1-08, D-04, D-21).
 for (const line of agentClosingLines())
