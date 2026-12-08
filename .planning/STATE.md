@@ -3,17 +3,17 @@ gsd_state_version: "1.0"
 milestone: v3.1
 milestone_name: Upstream design, consultation and one-command install
 current_phase: "47.1"
-current_phase_name: Configurable fast flow to local main
-status: planning
+current_phase_name: Configurable fast flow to local main (INSERTED)
+status: executing
 stopped_at: Phase 47.1 context gathered
-last_updated: "2026-12-08T13:54:44.031Z"
+last_updated: "2026-12-08T20:36:21.252Z"
 last_activity: 2026-12-07
 last_activity_desc: Phase 47 complete, transitioned to Phase 47.1
-state_head: 4f02b76760bb3480ffef381601a1102fa9f69c33
+state_head: 7af25f50e325f36c625bb3bd8c9704f91064b94f
 progress:
   total_phases: 6
   completed_phases: 4
-  total_plans: 90
+  total_plans: 103
   completed_plans: 90
   percent: 67
 ---
@@ -29,9 +29,9 @@ See: .planning/PROJECT.md (updated 2026-12-07 after Phase 47)
 
 ## Current Position
 
-Phase: 47.1 — Configurable fast flow to local main
+Phase: 47.1 (Configurable fast flow to local main (INSERTED)) — READY TO EXECUTE
 Plan: Not started
-Status: Ready to plan
+Status: Ready to execute
 Last activity: 2026-12-07 — Phase 47 complete, transitioned to Phase 47.1
 
 ## Gap-closure round 7 — PLANNED 2026-08-06, ready to execute
