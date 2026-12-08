@@ -6,13 +6,15 @@ cadence: both
 # Workflow: PR quality gate
 
 ## When to use
-When a change is implemented and needs to pass the gate before a human reviews it. grug no merge on a green guess — the gate runs, the result is recorded, a human decides. This workflow is the single source of the backpressure loop. When an implementation is ready, the change flows implementation -> QE/E2E -> Security/NFR -> Architect/Design (if structure changed) -> Orchestrator recommendation. Every other workflow that needs the gate references this file rather than restating the loop.
+When a change is implemented and needs to pass the gate and the agent code review before it lands. It lands only as `delivery` allows. grug no merge on a green guess — the gate runs, the result is recorded, a human decides. This workflow is the single source of the backpressure loop. When an implementation is ready, the change flows implementation -> QE/E2E -> Security/NFR -> Architect/Design (if structure changed) -> Orchestrator recommendation. The agent code review and the landing follow it (steps 6 to 8). Every other workflow that needs the gate references this file rather than restating the loop.
 
 ## Agents involved
 - QE/E2E — breaks the feature, reports coverage and gaps.
 - Security/NFR — reviews risk when triggered.
 - Architect/Design — only if the change altered structure.
-- Orchestrator — runs the deterministic prefetch and emits the recommendation. The Orchestrator recommends; it never auto-merges.
+- Orchestrator — runs the deterministic prefetch, records the result and enqueues the review. It never merges itself.
+- Software Engineer (senior) — reviews the change in its own context against the PR review checklist (step 6).
+- The role that owns the exit to `Ready for UAT` — QE/E2E, or Security/NFR when triggered. It applies the landing (step 8).
 
 Each role reads the shared verified context before it works. Each role records its results as typed notes (finding / decision / artifact-ref, with trace ids on refs) per `agent-factory/workflows/16-context-read-write.md`. Roles activate via the role-switch protocol (`agent-factory/roles/_role-switch-protocol.md`): one window, drop prior context; the shared verified context is the memory.
 
@@ -22,6 +24,7 @@ Each role reads the shared verified context before it works. Each role records i
 - Gate commands pulled from the root `AGENTS.md` command slots at runtime.
 - Quality knobs from `.grugops/factory.config.json#quality`.
 - `agent-factory/checklists/pr-review-checklist.md`.
+- `delivery`, read from `.grugops/factory.config.json` (absent means a pull request, a human merge and an agent review).
 
 ## Steps
 The backpressure loop, in clear voice. Run it in this order:
@@ -61,10 +64,14 @@ The backpressure loop, in clear voice. Run it in this order:
 7. Hand the reviewed change to a named human when `delivery.review` is `manual`. After `Review: pass`, the board row's owner becomes `named human`. The change waits as `AWAITING_HUMAN_REVIEW` until a named human reviews it against the same checklist. The Orchestrator records the approval in a `decision` note per Workflow 16, stamped `human:<name>` and naming S. With `delivery.review: agent`, the default, skip this step.
 8. Apply the landing that `delivery` names, on the exit to `Ready for UAT`. The role that owns that exit runs it: QE/E2E, or Security/NFR when the change triggered it. Read `delivery` from `.grugops/factory.config.json`. An absent setting is the default posture. Every check names the same commit S, or nothing merges. The gate verdict for S is green. A `Review: pass` decision note names S. A triggered Security/NFR review passed on S. When `delivery.review` is `manual`, a named human approved S. The working branch tip equals S, and the working tree is clean. If any one of these is missing, do not merge.
 
+   **`delivery.flow: pr` with `delivery.merger: human`, the default.** Do not merge. The pull request stays open for a human to review and merge. The result is `AWAITING_HUMAN_MERGE`. The ticket moves on to `Ready for UAT` as before. `Done` waits for the human merge.
+
    **`delivery.flow: local-main`.** Compare the local `target` branch with the working branch's base. If `target` moved past that base, rebase the working branch onto `target`. Run the gate again, and the review too when the diff changed. The new tip is S. Switch to the local `target`. Merge per `delivery.merge_style`. `squash` is `git merge --squash`, then one commit in the commit-convention form naming the ticket. `merge` is `git merge --no-ff`. `ff` is `git merge --ff-only`. On a conflict, run `git merge --abort` and switch back to the working branch. Hand the branch back to the Software Engineer to rebase and resolve. The gate and the review then run again. A conflict the engineer cannot resolve moves the ticket to `Blocked`, with a `## Blocked` bullet. This merge, or the squash commit, is the one write an agent makes to `target`. After the merge, record the landed commit and the ticket id per Workflow 16. Write an `artifact-ref` where step 3 of Workflow 16 admits one, and otherwise an `observation`. Push `target` only when `delivery.push_main` is `true`. Push it to the remote that `target` tracks, and never with `--force`. Switch back to the working branch before any other commit. The result is `LANDED`.
 
+   **`delivery.flow: pr` with `delivery.merger: agent`.** Merge the pull request through the host with `gh pr merge <n> --match-head-commit <S>`. Add `--squash` for `squash`, `--merge` for `merge` and `--rebase` for `ff`. The host has no fast-forward method, so `--rebase` gives the landed commits new hashes. Never pass `--admin`, never use `--auto`, and never approve your own pull request. When the host refuses for any reason, do not work around it. The result is then `AWAITING_HUMAN_MERGE`, and a human merges. On success the result is `LANDED`. Record the landed commit as in the local-main branch above.
+
 ## Board moves
-On `memory-bank/plans/board.md`, the gate runs while the ticket sits in `In Review`. When a triggered Security/NFR review is needed, the QE/E2E exit moves it on to `In Security/NFR`. The gate does not move work to `Done` — only a human-approved merge (and release, in enterprise mode) does.
+On `memory-bank/plans/board.md`, the gate and the agent code review run while the ticket sits in `In Review`. The row names the role doing the work, or `named human` while a human holds it. When a triggered Security/NFR review is needed, the QE/E2E exit moves it on to `In Security/NFR`. The landing happens on the exit to `Ready for UAT`. The gate does not move work to `Done`. `Done` still waits for UAT and release, and for the human merge under the default `delivery`.
 
 ## Trace updates
 QE/E2E publishes the QE result and the tests as refs on a note per Workflow 16. The Software Engineer publishes the PR and the files changed the same way. Each note names the ticket identifier among its refs. The render step in Step 3 turns those refs into the ticket's trace file and its index line. No step edits a trace file or the index by hand.
@@ -78,9 +85,10 @@ Record `Gate pass rate` in `memory-bank/plans/metrics.md`.
 - The ticket is too large to land cleanly through the gate -> `SPLIT_REQUIRED`. Stop and route it back for splitting. A state-check result is never a stop condition; Step 3 records it.
 - `delivery.review` is `manual` and no named human has recorded approval for S -> `AWAITING_HUMAN_REVIEW`. Stop; the landing waits.
 - A landing conflict survives the Software Engineer's rebase -> no merge is made. Stop and move the ticket to `Blocked`.
+- The host refuses the agent merge -> `AWAITING_HUMAN_MERGE`. Stop and leave the merge to a human.
 
 ## Done condition
-The gate produces one of the three terminal results — `READY_FOR_HUMAN_REVIEW`, `BLOCKED_NEEDS_FIX`, or `SPLIT_REQUIRED`. This workflow emits a recommendation that a human reviews; it never auto-merges and never deploys. Humans hold merge and deploy.
+The gate produces one of the three terminal results — `READY_FOR_HUMAN_REVIEW`, `BLOCKED_NEEDS_FIX`, or `SPLIT_REQUIRED`. An agent lands the change only where `delivery` lets agents merge. It lands only after the gate, the review and any triggered Security/NFR review passed on one commit. Otherwise a human merges the pull request. This workflow never deploys.
 
 ## Commit
-Commit the artifacts this workflow wrote per `agent-factory/_commit-convention.md` — branch guard first (never a protected branch; switch to `grugops/pr-quality-gate-<id>`), then `type(scope): summary`. The artifacts are the gate result and recommendation, the gate-pass-rate metric, the board move and the rendered trace files. They also include the QE and security-nfr context notes recorded per Workflow 16. Where `emitVerdict` runs, on a `READY_FOR_HUMAN_REVIEW` result they include the green `§14-gate` verdict context note that `emitVerdict` in `scripts/context-io.ts` produced. The gate recommends only — never merge, never deploy; humans hold both.
+Commit the artifacts this workflow wrote per `agent-factory/_commit-convention.md` — branch guard first (never a protected branch; switch to `grugops/pr-quality-gate-<id>`), then `type(scope): summary`. The artifacts are the gate result and recommendation, the gate-pass-rate metric, the board move and the rendered trace files. They also include the QE and security-nfr context notes recorded per Workflow 16. Where `emitVerdict` runs, on a `READY_FOR_HUMAN_REVIEW` result they include the green `§14-gate` verdict context note that `emitVerdict` in `scripts/context-io.ts` produced. This workflow merges only in step 8, where `delivery` allows, and never deploys.

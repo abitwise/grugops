@@ -52,7 +52,7 @@ result. Any unverified field reads `UNKNOWN - verify` rather than an invented va
 | 2 | Idea to epics | both | When a raw idea or request needs to become epics the team can plan against. | [agent-factory/workflows/02-idea-to-epics.md](../../agent-factory/workflows/02-idea-to-epics.md) |
 | 3 | Epic to tickets | both | When an epic needs to become small, ready, traceable tickets. | [agent-factory/workflows/03-epic-to-tickets.md](../../agent-factory/workflows/03-epic-to-tickets.md) |
 | 4 | Ticket to PR | both | When a ready ticket needs to become a pull request a human can review. | [agent-factory/workflows/04-ticket-to-pr.md](../../agent-factory/workflows/04-ticket-to-pr.md) |
-| 5 | PR quality gate | both | When a change is implemented and needs to pass the gate before a human reviews it. | [agent-factory/workflows/05-pr-quality-gate.md](../../agent-factory/workflows/05-pr-quality-gate.md) |
+| 5 | PR quality gate | both | When a change is implemented and needs to pass the gate and the agent code review before it lands. | [agent-factory/workflows/05-pr-quality-gate.md](../../agent-factory/workflows/05-pr-quality-gate.md) |
 | 6 | UAT pack | both | When a feature is complete and a named human must accept it before release. | [agent-factory/workflows/06-uat-pack.md](../../agent-factory/workflows/06-uat-pack.md) |
 | 7 | Backlog refinement | both | Run this regularly to keep the `Ready` column stocked, or right before planning. | [agent-factory/workflows/07-backlog-refinement.md](../../agent-factory/workflows/07-backlog-refinement.md) |
 | 8 | Sprint planning | scrum | At the start of a sprint, when the team works in time-boxed iterations. | [agent-factory/workflows/08-sprint-planning.md](../../agent-factory/workflows/08-sprint-planning.md) |

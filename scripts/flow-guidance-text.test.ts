@@ -2717,4 +2717,41 @@ describe("the landing in Workflow 05 (47.1-04)", () => {
     expect(CHECKLIST).toContain("The senior Software Engineer applies this checklist in the agent code review of every gate");
     expect(CHECKLIST).toContain("A named human applies it when `delivery.review` is `manual`, or when a human merges.");
   });
+
+  it("the landing step merges a pull request through the host pinned to S, and falls back to a human (D-04, D-11)", () => {
+    for (const word of ["gh pr merge", "--match-head-commit", "--rebase", "AWAITING_HUMAN_MERGE", "LANDED"]) {
+      expect(landing(), `the landing step does not name ${word}`).toContain(word);
+    }
+    expect(landing()).toContain("Never pass `--admin`, never use `--auto`, and never approve your own pull request.");
+  });
+
+  it("the default landing leaves the pull request open for a human (D-11)", () => {
+    expect(landing()).toContain("**`delivery.flow: pr` with `delivery.merger: human`, the default.** Do not merge.");
+  });
+
+  it("a host that refuses the agent merge has an untagged stop bullet ending at a human merge", () => {
+    const refused = stops().filter((b) => b.includes("host refuses the agent merge"));
+    expect(refused).toHaveLength(1);
+    expect(refused[0]).toContain("`AWAITING_HUMAN_MERGE`");
+    expect(refused[0]).not.toContain("checkpoint");
+  });
+
+  it("Workflow 05 keeps none of the claims D-17 marks false", () => {
+    for (const claim of ["Humans hold merge", "This step is human-only", "never auto-merges", "humans hold both"]) {
+      expect(WF05, `Workflow 05 still says "${claim}"`).not.toContain(claim);
+    }
+  });
+
+  it("the Done condition and the Commit section say the workflow merges only in step 8 as `delivery` allows, and never deploys", () => {
+    expect(section(WF05, "Done condition")).toContain("This workflow never deploys.");
+    expect(section(WF05, "Commit")).toContain("This workflow merges only in step 8, where `delivery` allows, and never deploys.");
+  });
+
+  it("Inputs required names `delivery` and its absent reading; Agents involved names the reviewer and the landing role", () => {
+    expect(section(WF05, "Inputs required")).toContain(
+      "`delivery`, read from `.grugops/factory.config.json` (absent means a pull request, a human merge and an agent review).",
+    );
+    expect(section(WF05, "Agents involved")).toContain("never merges itself");
+    expect(section(WF05, "Agents involved")).toContain("Software Engineer (senior)");
+  });
 });

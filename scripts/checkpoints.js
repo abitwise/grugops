@@ -330,8 +330,16 @@ export const WORKFLOW_STOP_HEADING = "## Stop conditions";
  * chose `review: manual`; no checkpoint value lets an agent stand in for that human, so a tag would say
  * something false. The `exhaust_self_fix_budget` bullet now also names a review that still asks for
  * changes; it keeps its one tag, so the tagged sites do not move. RECORDED_TOTAL_SITES stays 19.
+ *
+ * MEASURED AGAIN, WITH THE REASON IT MOVED (47.1-04, 2026-12-08): 67 -> 68. Plan `47.1-04` gave Workflow 05
+ * a third `## Stop conditions` bullet: the git host refuses the agent's pull-request merge, so the result
+ * is `AWAITING_HUMAN_MERGE` and a human merges (47.1 D-04). The derivation printed "the live stop corpus
+ * holds 68 bullet(s) against the recorded 67" before this line moved. THE TAGGING LIST WAS RE-WALKED: the
+ * new bullet is UNTAGGED. The host decides, and grugops never works around a host refusal (no `--admin`,
+ * no `--auto`); no dial value could let the agent merge past it, so a tag would say something false.
+ * Workflow 05 now holds six stop bullets, two of them tagged. RECORDED_TOTAL_SITES stays 19.
  */
-export const WORKFLOW_STOP_BULLET_COUNT = 67;
+export const WORKFLOW_STOP_BULLET_COUNT = 68;
 /**
  * The tag keyword, declared ONCE. Both patterns below are built from it, so the allow-list and the
  * scope selector can never come to disagree about which word they are talking about.
