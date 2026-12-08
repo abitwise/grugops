@@ -5,16 +5,16 @@ milestone_name: Upstream design, consultation and one-command install
 current_phase: "47.1"
 current_phase_name: Configurable fast flow to local main (INSERTED)
 status: executing
-stopped_at: Completed 47.1-03-PLAN.md
-last_updated: "2026-12-08T22:06:21.482Z"
+stopped_at: Completed 47.1-04-PLAN.md
+last_updated: "2026-12-08T22:32:13.727Z"
 last_activity: 2026-12-08
 last_activity_desc: Phase 47.1 execution started
-state_head: f4f764ad5a67dd854c28a247246adcecee6439d4
+state_head: 0d3d541bfdab75ef085245599002fa3cdf495622
 progress:
   total_phases: 6
   completed_phases: 4
   total_plans: 103
-  completed_plans: 93
+  completed_plans: 94
   percent: 67
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-07 after Phase 47)
 ## Current Position
 
 Phase: 47.1 (Configurable fast flow to local main (INSERTED)) — EXECUTING
-Plan: 4 of 13
+Plan: 5 of 13
 Status: Ready to execute
 Last activity: 2026-12-08 — Phase 47.1 execution started
 
@@ -999,6 +999,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 47.1 P01 | 11 min | 3 tasks | 12 files |
 | Phase 47.1 P02 | 17 min | 2 tasks | 51 files |
 | Phase 47.1 P03 | 16 min | 3 tasks | 9 files |
+| Phase 47.1 P04 | 24 min | 3 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -2840,6 +2841,9 @@ Recent decisions affecting current work:
 - [Phase 47.1]: A row of a lowered checkpoint is not a delivery omission; it gets the checkpoint's skipped and left lines only
 - [Phase 47.1]: The delivery left line reuses the one left-line template with the delivery reason in its subject, so the message census needs no new row
 - [Phase 47.1]: none-wanted carries byDelivery so the notes do not say no checkpoint is at block when delivery emptied the merge rows
+- [Phase 47.1]: 47.1-04: Workflow 05 step 8 lands a change only when the gate verdict, Review: pass, a triggered Security/NFR pass and any manual approval all name the branch tip S on a clean tree; the default leaves the PR for a human (AWAITING_HUMAN_MERGE)
+- [Phase 47.1]: 47.1-04: the agent PR merge runs gh pr merge --match-head-commit S with --squash/--merge/--rebase (ff), never --admin or --auto; any host refusal ends in AWAITING_HUMAN_MERGE
+- [Phase 47.1]: 47.1-04: the exhaust_self_fix_budget stop bullet now also names a review still asking for changes (tag unchanged); the landing record is an artifact-ref where WF16 step 3 admits one, otherwise an observation
 
 ### Pending Todos
 
@@ -3255,8 +3259,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-08T22:06:20.245Z
-Stopped at: Completed 47.1-03-PLAN.md
+Last session: 2026-12-08T22:32:12.462Z
+Stopped at: Completed 47.1-04-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
