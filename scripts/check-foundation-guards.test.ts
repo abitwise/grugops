@@ -2594,8 +2594,18 @@ const SECTION_EXTENT_OWNER_COUNT = 1;
  *   Re-derived rather than incremented: `git ls-files '*.ts'` minus the `.test.ts` and `.d.ts` members reports 131
  *   with the module tracked, and `git diff 91d4be2c..0a439c8f --name-status` adds no other non-test module
  *   (2026-12-06, post-wave fix of plan 47-24).
+ *
+ * 131 -> 132 (plan 47.1-01, DLV-01, 47.1 D-10), ONE MODULE:
+ *   - `install/delivery.ts` — the one grammar of the `delivery` setting: its six keys, closed value sets and
+ *     defaults, parseDeliveryConfig and the fail-closed predicates, imported by the structure validator's
+ *     `delivery` arm. It imports nothing and does no I/O.
+ *   BOTH OWNER ANSWERS ARE UNCHANGED: it declares no function named for the frontmatter parser, builds no section
+ *     bound, and reads no grant or spawn verdict. Its committed `.js` twin landed in the same commit as the module.
+ *   Re-derived rather than incremented: `git ls-files '*.ts'` minus the `.test.ts` and `.d.ts` members reports 132
+ *   with the module tracked, and `git diff 924aae2f..7101b365 --name-status` adds no other non-test module
+ *   (2026-12-08, post-wave fix of plan 47.1-01).
  */
-const NON_TEST_MODULE_COUNT = 131;
+const NON_TEST_MODULE_COUNT = 132;
 
 // ─────────────────────────────────────────────────────────────────────────────────────────────
 // (Plan 29-40, gap G-29-1 of 29-UAT.md, closing V-29-35-01) THE FRONTMATTER-PARSER NAME OWNER SET.
