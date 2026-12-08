@@ -5,11 +5,11 @@ milestone_name: Upstream design, consultation and one-command install
 current_phase: "47.1"
 current_phase_name: Configurable fast flow to local main
 status: planning
-stopped_at: Phase 47 complete, ready to plan Phase 47.1
-last_updated: "2026-12-07T23:51:54.752Z"
+stopped_at: Phase 47.1 context gathered
+last_updated: "2026-12-08T13:54:44.031Z"
 last_activity: 2026-12-07
 last_activity_desc: Phase 47 complete, transitioned to Phase 47.1
-state_head: ef03f3ecb4de5e69fe0e7d2b4b7a768d77c8774e
+state_head: 4f02b76760bb3480ffef381601a1102fa9f69c33
 progress:
   total_phases: 6
   completed_phases: 4
@@ -3247,9 +3247,9 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-07T22:52:03.492Z
-Stopped at: Phase 47 complete, ready to plan Phase 47.1
-Resume file: None
+Last session: 2026-12-08T13:54:42.960Z
+Stopped at: Phase 47.1 context gathered
+Resume file: .planning/phases/47.1-configurable-fast-flow-to-local-main/47.1-CONTEXT.md
 
 ## Operator Next Steps
 
