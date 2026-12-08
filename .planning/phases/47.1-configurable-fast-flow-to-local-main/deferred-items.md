@@ -9,3 +9,11 @@
 - Old Safety text outside plan 47.1-02's files: `.claude-plugin/plugin.json` and `docs/dogfood-human-runbook.md` still say "humans always hold merge and deploy"
   status: open
   **What:** plan 47.1-11 owns `.claude-plugin/plugin.json` (claim C-28-038). No 47.1 plan names `docs/dogfood-human-runbook.md` (line 65: "These constraints uphold V14: humans always hold merge and deploy."); plan 47.1-12's shipped-text guard will report it if the file is in the packed set. Listed so that is not a surprise.
+- install/README.md §5(c) still says "a named human performs the merge and the production deploy (workflow 12)"
+  status: open
+  **Found during:** plan 47.1-03, Task 3 (§5 and §5(b) were in scope; §5(c) was not)
+  **What:** with `delivery.merger: agent` an agent performs the merge, so the §5(c) sentence is true only of the default. It describes the roles' prose; the plan that rewrites the Orchestrator and Release Manager merge text (47.1-04 or 47.1-08) is the natural owner. No 47.1 plan names this sentence.
+- docs/audit/28-claim-registry.md annotation (plan 43.1-08) quotes the old §5 opening sentence of install/README.md
+  status: open
+  **Found during:** plan 47.1-03, Task 3
+  **What:** the annotation near line 1780 quotes "The hard rule never changes: grugops never merges a protected branch and never deploys to production without named human confirmation." as the unregistered §5 opening. Plan 47.1-03 replaced that sentence with the D-15 text. The quote is a dated record (the sentence is not anchored, and check-claim-anchors passes), so it is not wrong as history, but a reader may take it as current. Plans 47.1-05 and 47.1-12 edit this file; either can add a dated line.
