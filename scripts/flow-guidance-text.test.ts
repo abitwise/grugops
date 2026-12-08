@@ -2668,4 +2668,53 @@ describe("the landing in Workflow 05 (47.1-04)", () => {
     expect(conflict[0].trimEnd()).toMatch(/`Blocked`\.$/);
     expect(conflict[0]).not.toContain("checkpoint");
   });
+
+  it("step 6 is the agent code review: the senior engineer in its own context, one decision note tied to one commit (D-05)", () => {
+    const review = step(WF05, 6);
+    expect(review.startsWith("6. Run the agent code review")).toBe(true);
+    for (const word of [
+      "grugops-software-engineer-senior",
+      "pr-review-checklist.md",
+      "Review: pass",
+      "Review: changes",
+      "Commit:",
+      "self_fix_attempts",
+      "Context: role switch",
+    ]) {
+      expect(review, `step 6 does not name ${word}`).toContain(word);
+    }
+  });
+
+  it("step 7 is the manual review stop: a named human approves the same commit (D-06)", () => {
+    const manual = step(WF05, 7);
+    for (const word of ["delivery.review", "manual", "human:", "AWAITING_HUMAN_REVIEW"]) {
+      expect(manual, `step 7 does not name ${word}`).toContain(word);
+    }
+  });
+
+  it("the landing is step 8, after the review and the manual stop", () => {
+    expect(step(WF05, 8).startsWith("8. Apply the landing")).toBe(true);
+  });
+
+  it("step 5 keeps READY_FOR_HUMAN_REVIEW and defines it as every gate check passed (D-25)", () => {
+    const verdict = step(WF05, 5);
+    expect(verdict).toContain("All checks pass → `READY_FOR_HUMAN_REVIEW`.");
+    expect(section(WF05, "Steps")).toContain("Publish `READY_FOR_HUMAN_REVIEW` only after `emit-verdict` exits `0`.");
+    expect(verdict).toContain(
+      "The name `READY_FOR_HUMAN_REVIEW` is kept for the verdict tools. It means every gate check passed. Steps 6 to 8 decide what happens next.",
+    );
+  });
+
+  it("the stop section has an untagged AWAITING_HUMAN_REVIEW bullet for the manual review stop", () => {
+    const waiting = stops().filter((b) => b.includes("AWAITING_HUMAN_REVIEW"));
+    expect(waiting).toHaveLength(1);
+    expect(waiting[0]).toContain("delivery.review");
+    expect(waiting[0]).not.toContain("checkpoint");
+  });
+
+  it("the PR review checklist says who applies it: the senior engineer in every gate, a named human when manual or merging", () => {
+    const CHECKLIST = readFileSync(join(ROOT, "agent-factory/checklists/pr-review-checklist.md"), "utf8");
+    expect(CHECKLIST).toContain("The senior Software Engineer applies this checklist in the agent code review of every gate");
+    expect(CHECKLIST).toContain("A named human applies it when `delivery.review` is `manual`, or when a human merges.");
+  });
 });

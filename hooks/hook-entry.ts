@@ -257,7 +257,7 @@ const DECIDER_MANIFEST: Readonly<Record<string, Readonly<Record<string, string>>
     "scripts/audit-prepass.js": "4a6906e19cfdc885f838ef429854d09cd5786b4a78d490e3ccc38dd9491c98d2",
     "scripts/check-diff-disposition.js": "2f9362840df4b4810c2af8293ef91cb3ce25a547d8387f3aa1dfae83dc04804d",
     "scripts/check-role-rules.js": "3aa61f4e6372581c5ca1ff08758f01fd9b0c4e09428d610a6fe8407c8f78d22a",
-    "scripts/checkpoints.js": "512af632e047f442a0610fa42131effd2da2e43b08e4f4b926f31ac034f6318a",
+    "scripts/checkpoints.js": "8ab38716e8d2bcb89f96fe5b9f1f2be145d811752833b5f6ee3331d9eae2d299",
     "scripts/context-io.js": "ffe36789b74664086a43dc81d256daa9c2fd6100dfa60fe61dcaf8c4a1e87fe3",
     "scripts/dead-vocabulary.js": "30bcf47c67b0713c3d1fd42aff76cf60cd74ece10b6cd2c7490602ce7eaf37bc",
     "scripts/frontmatter.js": "6d49e535272b457411277ff963f92722b0de38d15e0761dcb8ec93ca44878623",

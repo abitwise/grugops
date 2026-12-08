@@ -437,8 +437,17 @@ export const WORKFLOW_STOP_HEADING = "## Stop conditions";
  * untagged, and the new bullet is UNTAGGED. A conflict is resolved by an engineer or held in `Blocked`
  * for a human; no dial value lets the landing merge past it, so a tag would say something false. No
  * checkpoint id or tagged site is added, so the roster and RECORDED_TOTAL_SITES (19) do not move.
+ *
+ * MEASURED AGAIN, WITH THE REASON IT MOVED (47.1-04, 2026-12-08): 66 -> 67. Plan `47.1-04` gave Workflow 05
+ * a second `## Stop conditions` bullet: `delivery.review` is `manual` and no named human has recorded
+ * approval for S, so the change waits as `AWAITING_HUMAN_REVIEW` and the landing waits (47.1 D-06). The
+ * derivation printed "the live stop corpus holds 67 bullet(s) against the recorded 66" before this line
+ * moved. THE TAGGING LIST WAS RE-WALKED: the new bullet is UNTAGGED. The stop exists because a named human
+ * chose `review: manual`; no checkpoint value lets an agent stand in for that human, so a tag would say
+ * something false. The `exhaust_self_fix_budget` bullet now also names a review that still asks for
+ * changes; it keeps its one tag, so the tagged sites do not move. RECORDED_TOTAL_SITES stays 19.
  */
-export const WORKFLOW_STOP_BULLET_COUNT = 66;
+export const WORKFLOW_STOP_BULLET_COUNT = 67;
 
 /**
  * The tag keyword, declared ONCE. Both patterns below are built from it, so the allow-list and the

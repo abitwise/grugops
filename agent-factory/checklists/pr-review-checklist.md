@@ -4,8 +4,9 @@ tier: lean
 ---
 # PR Review Checklist
 
-Apply this checklist when reviewing a pull request. The `(enterprise)` bullet applies only in
-enterprise mode.
+The senior Software Engineer applies this checklist in the agent code review of every gate (Workflow 05 step 6).
+A named human applies it when `delivery.review` is `manual`, or when a human merges. The `(enterprise)` bullet
+applies only in enterprise mode.
 
 - small enough diff; no unrelated refactor
 - acceptance criteria met
