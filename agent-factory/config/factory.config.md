@@ -32,6 +32,7 @@ This document is the human-readable twin of the JSON. Each top-level field has o
 | `blocked_escalation_days` | integer | `2` | Days a work item may stay blocked before it is escalated. A `## Blocked` bullet that names an open or carried build request waits on `upstream.escalation_days` instead (Workflow 20). |
 | `upstream` | object (keys: `sources`, `escalation_days`) | absent (no upstream source) | Read-only upstream design sources outside this repository, each pinned by a commit and by the blob of its entry manifest, and read only through `node tools/grugops/upstream.js`. See *`upstream` sub-fields* below. |
 | `consult` | object (keys: `mode`, `lenses`); `consult.mode` is `single` or `panel` | absent (`single`, on request only) | How a consult runs. A consult runs only when a role or a human asks for one with a `Consult:` observation (CON-02). `single` (the lean default) seats one consultant. `panel` (the enterprise setting) runs one routing pass, independent lenses and one synthesis, as Workflow 19 (`agent-factory/workflows/19-consult.md`) describes (CON-06). See *`consult` sub-fields* below. |
+| `delivery` | object (keys: `flow`, `merger`, `review`, `merge_style`, `push_main`, `target`) | absent (a pull request, a human merge, an agent review) | How finished work lands. With no `delivery` key, work lands as a pull request that a human merges, after an agent code review in the gate. See *delivery sub-fields* below. |
 
 ### `default_stack` sub-fields
 

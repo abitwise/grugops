@@ -76,6 +76,10 @@ import { parseUpstreamConfig, sourcePathFindings, upstreamCitationFindings, upst
 // (Plan 47-01, CON-02, CON-06, CON-07) THE CONSULT GRAMMAR IS IMPORTED, NEVER RESTATED. scripts/consult-model.ts is the
 // one authority on what a `consult` declaration is and on the consult lens vocabulary.
 import { parseConsultConfig } from "./consult-model.js";
+// (Plan 47.1-01, DLV-01, 47.1 D-10) THE delivery GRAMMAR IS IMPORTED, NEVER RESTATED. install/delivery.ts is the one
+// authority on the `delivery` keys, values and defaults; the installer reads it too, and install/ never imports scripts/,
+// so the grammar lives there and this file imports it (the direction scripts/consult-model.ts already uses).
+import { parseDeliveryConfig } from "../install/delivery.js";
 // (Plan 47-06, HOST-03, D-22) THE models.hosts GRAMMAR IS IMPORTED, NEVER RESTATED. scripts/host-subagents.ts is the one
 // authority on the host keys, the alias keys and the model-string alphabet.
 import { parseModelsHosts } from "./host-subagents.js";
@@ -834,6 +838,19 @@ function checkConfigForm(rel, raw, requireBaseKeys, base, stateOwn) {
     // effect is the safe default.
     if ("consult" in cfgObj) {
         const declared = parseConsultConfig(cfgObj);
+        if (declared.kind === "invalid") {
+            for (const finding of declared.findings)
+                err(`${rel}: ${finding}`);
+        }
+    }
+    // ── The `delivery` setting — form-checked through the IMPORTED grammar (Plan 47.1-01, DLV-01, 47.1 D-10, D-11) ────
+    // ACTIVE-WHEN-PRESENT and LENIENT-WHEN-ABSENT, like the `consult` arm above. A config with no `delivery` key is
+    // today's posture: a pull request a human merges (D-11); that is never a finding. Only a PRESENT setting is judged,
+    // and an unknown key or value is refused by name with the allowed set quoted back. No rule is written here: the six
+    // keys, their closed values, the target branch-name rule and the `local-main` needs `merger: agent` rule live in
+    // install/delivery.ts. No `mode` or `compliance_regime` check is made (D-16): no mode limits the setting.
+    if ("delivery" in cfgObj) {
+        const declared = parseDeliveryConfig(cfgObj);
         if (declared.kind === "invalid") {
             for (const finding of declared.findings)
                 err(`${rel}: ${finding}`);

@@ -4727,6 +4727,77 @@ describe("consult config arm (47-01)", () => {
 });
 
 // ─────────────────────────────────────────────────────────────────────────────────────────────
+// (Plan 47.1-01, DLV-01, 47.1 D-10, D-11, D-16) THE `delivery` SETTING, FORM-CHECKED THROUGH THE ONE AUTHORITY.
+//
+// The validator imports parseDeliveryConfig from install/delivery.ts and restates no rule, so the cases below drive
+// that module's grammar through the validator's exit code and output, at the kit config and at the repository's own
+// `.grugops/factory.config.json`. An absent `delivery` key is today's posture and changes nothing (D-11); a present but
+// malformed setting is refused and the finding names the offending key or value (D-10).
+// ─────────────────────────────────────────────────────────────────────────────────────────────
+
+/** A good kit whose in-kit config carries `delivery` set to `value`. */
+function kitWithDelivery(value: unknown): string {
+  return kitWithConfig((c) => {
+    c.delivery = value;
+  });
+}
+
+describe("delivery config arm (47.1-01)", () => {
+  it("the shipped good-fixture config carries no delivery key, so absence is the default", () => {
+    const c = JSON.parse(
+      readFileSync(join(FIX, "good", "agent-factory/config/factory.config.json"), "utf8"),
+    ) as Record<string, unknown>;
+    expect("delivery" in c).toBe(false);
+  });
+
+  it("an absent delivery key gives exactly the baseline output (D-11)", () => {
+    const baseKit = kitWithConfig(() => {});
+    const base = runFixture(baseKit);
+    const absentKit = kitWithConfig((c) => {
+      delete c.delivery;
+    });
+    const absent = runFixture(absentKit);
+    expect(absent.status).toBe(base.status);
+    expect(outAt(absentKit, absent)).toBe(outAt(baseKit, base));
+    expect(out(absent)).toContain("ALL CHECKS PASSED");
+    expect(out(absent)).not.toMatch(/delivery/);
+  });
+
+  it("local-main with no merger in the repository's .grugops config is refused, naming the file and the keys", () => {
+    const kit = kitWithDroppedConfig(
+      JSON.stringify({ mode: "lean", cadence: "kanban", delivery: { flow: "local-main" } }),
+    );
+    const r = runSplit(kit, kit);
+    expect(r.status).not.toBe(0);
+    const lines = out(r).split("\n").filter((l) => l.includes(".grugops/factory.config.json:"));
+    const line = lines.find((l) => l.includes("delivery.flow"));
+    expect(line, out(r)).toBeDefined();
+    expect(line).toContain('delivery.flow "local-main" needs delivery.merger "agent"');
+    expect(line).toContain("delivery.merger");
+    expect(line).toContain('Set delivery.merger to "agent", or set delivery.flow to "pr"');
+  });
+
+  it("local-main with merger human in the kit config is refused, naming the kit config", () => {
+    const r = runFixture(kitWithDelivery({ flow: "local-main", merger: "human" }));
+    expect(r.status).not.toBe(0);
+    const lines = out(r).split("\n").filter((l) => l.includes("agent-factory/config/factory.config.json:"));
+    expect(lines.join("\n")).toContain('delivery.flow "local-main" needs delivery.merger "agent"');
+  });
+
+  it("local-main with merger agent passes, in the kit config and in the .grugops config", () => {
+    const kitR = runFixture(kitWithDelivery({ flow: "local-main", merger: "agent" }));
+    expect(out(kitR)).toContain("ALL CHECKS PASSED");
+    expect(kitR.status).toBe(0);
+    const dropped = kitWithDroppedConfig(
+      JSON.stringify({ mode: "lean", cadence: "kanban", delivery: { flow: "local-main", merger: "agent" } }),
+    );
+    const droppedR = runSplit(dropped, dropped);
+    expect(out(droppedR)).toContain("ALL CHECKS PASSED");
+    expect(droppedR.status).toBe(0);
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────────────────────
 // (Plan 47-06, HOST-03, D-22) THE `models.hosts` MAP, FORM-CHECKED THROUGH THE ONE AUTHORITY.
 //
 // The validator imports parseModelsHosts from scripts/host-subagents.ts and restates no rule. An absent `models.hosts`
