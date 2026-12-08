@@ -1,7 +1,7 @@
 <!-- GENERATED — do not hand-edit. Re-run: node scripts/generate-catalog.js -->
 # ticket
 
-Drive a ready ticket to a pull request with the grugops factory — implement on a branch, run the gate, stop at the PR.
+Drive a ready ticket with the grugops factory — implement on a branch, run the gate and the agent code review. The change lands as the delivery setting says; by default a PR a human merges.
 
 ## Invocation
 

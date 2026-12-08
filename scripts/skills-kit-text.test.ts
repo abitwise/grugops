@@ -604,6 +604,41 @@ function skillBody(text: string): string {
 
 describe("the skills state the D-15 Safety rule and promise only what `delivery` allows (47.1-02; DLV-10, D-15, D-17)", () => {
   const GATE = readFileSync(join(ROOT, "skills/gate/SKILL.md"), "utf8");
+  const TICKET = readFileSync(join(ROOT, "skills/ticket/SKILL.md"), "utf8");
+  const RELEASE = readFileSync(join(ROOT, "skills/release/SKILL.md"), "utf8");
+  /** Every plugin skill source, derived from the skills/ directory rather than listed. */
+  const SKILLS = readdirSync(join(ROOT, "skills"), { withFileTypes: true })
+    .filter((e) => e.isDirectory() && existsSync(join(ROOT, "skills", e.name, "SKILL.md")))
+    .map((e) => e.name)
+    .sort();
+
+  it("every plugin skill and every standalone twin carries the D-15 text once and not the old Safety line", () => {
+    expect(SKILLS.length, "PREMISE: the plugin skill sources").toBe(7);
+    const files = [
+      ...SKILLS.map((n) => `skills/${n}/SKILL.md`),
+      ...readdirSync(join(ROOT, ".claude/skills"), { withFileTypes: true })
+        .filter((e) => e.isDirectory() && existsSync(join(ROOT, ".claude/skills", e.name, "SKILL.md")))
+        .map((e) => `.claude/skills/${e.name}/SKILL.md`),
+    ];
+    expect(files.length, "PREMISE: seven sources and seven twins").toBe(14);
+    for (const f of files) {
+      const text = readFileSync(join(ROOT, f), "utf8");
+      expect(occurrences(text, D15_SAFETY), `${f}: the D-15 Safety text`).toBe(1);
+      expect(text, `${f}: the old Safety line`).not.toContain("always hold merge");
+    }
+  });
+
+  it("the release skill keeps its named-human production line, in front of the D-15 text", () => {
+    const named = "A named human must approve the production deploy.";
+    expect(occurrences(skillBody(RELEASE), named)).toBe(1);
+    expect(RELEASE.indexOf(named)).toBeLessThan(RELEASE.indexOf(D15_SAFETY));
+    expect(RELEASE.indexOf(named), "the named-human line is not in the body").toBeGreaterThan(RELEASE.indexOf("\n---\n"));
+  });
+
+  it("the ticket skill's description names `delivery` and no longer promises a stop at the pull request", () => {
+    expect(skillDescription(TICKET)).toContain("delivery");
+    expect(TICKET).not.toContain("stop at the PR");
+  });
 
   it("the gate skill carries the D-15 text once and not the old Safety line", () => {
     expect(occurrences(GATE, D15_SAFETY)).toBe(1);

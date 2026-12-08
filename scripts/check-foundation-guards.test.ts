@@ -6676,13 +6676,15 @@ describe("check-foundation-guards.js (SDLC-02 / SC2 fail-proof harness)", () => 
   it("a one-BYTE body change in a plugin form fails red and NAMES the pair", () => {
     const m = mirror();
     const f = join(m, "skills/plan/SKILL.md");
-    writeFileSync(
-      f,
-      readFileSync(f, "utf8").replace(
-        "Never merge to a protected branch.",
-        "Never merge to a protected branch!",
-      ),
+    // (Plan 47.1-02) The planted byte moved with the Safety line (D-15): the old "Never merge to a protected
+    // branch." no longer occurs, so the replace below would have planted nothing. The change is asserted to land.
+    const before = readFileSync(f, "utf8");
+    const planted = before.replace(
+      "Agents never deploy to production without named human confirmation.",
+      "Agents never deploy to production without named human confirmation!",
     );
+    expect(planted, "PREMISE: the one-byte change must land in the mirror's plugin form").not.toBe(before);
+    writeFileSync(f, planted);
     const r = runIn(m);
     expect(r.status).not.toBe(0);
     const o = out(r);

@@ -64,8 +64,7 @@ thinking; this adapter only points at it.
 
 Publish your typed notes per `agent-factory/workflows/16-context-read-write.md`. The shared verified context is the only memory — read what earlier roles published, publish your own, and expect nothing to have been passed to you by whoever activated you.
 
-Never merge to a protected branch. Never deploy to prod. Humans always hold merge and
-deploy.
+Agents merge only where the delivery setting a named human chose allows them to, and never merge a branch that setting leaves protected. Agents never deploy to production without named human confirmation. The git host is the hard floor for every branch and environment protected there.
 ```
 
 That is the complete list: the invariant blockquote, the resolver block, "read one named role
@@ -146,7 +145,7 @@ runtime ignores, and never claim an enforcement you lack.
   `agent-factory/roles/_role-switch-protocol.md` — one window, prior context dropped between
   roles — and announce it.
 
-Never merge to a protected branch. Never deploy to prod. Humans always hold merge and deploy.
+Agents merge only where the delivery setting a named human chose allows them to, and never merge a branch that setting leaves protected. Agents never deploy to production without named human confirmation. The git host is the hard floor for every branch and environment protected there.
 ```
 
 The three tiers are stated in clear professional voice because they are a capability and

@@ -35,12 +35,12 @@ result. Any unverified field reads `UNKNOWN - verify` rather than an invented va
 
 | Skill | What it does | Page | Source |
 | --- | --- | --- | --- |
-| gate | Run the grugops PR quality gate — install, lint, typecheck, unit, build, e2e, bounded self-fix, the agent code review, then report. The change lands as `delivery` allows; by default a human merges the PR. | [gate](skills/gate.md) | [skills/gate/SKILL.md](https://github.com/abitwise/grugops/blob/main/skills/gate/SKILL.md) |
+| gate | Run the grugops PR quality gate — install, lint, typecheck, unit, build, e2e, bounded self-fix, the agent code review, then report. The change lands as the delivery setting allows; by default a human merges the PR. | [gate](skills/gate.md) | [skills/gate/SKILL.md](https://github.com/abitwise/grugops/blob/main/skills/gate/SKILL.md) |
 | grugops | The grugops factory dispatcher — route any software-delivery request through the Orchestrator (bootstrap, plan, implement, gate, UAT, release). | [grugops](skills/grugops.md) | [skills/grugops/SKILL.md](https://github.com/abitwise/grugops/blob/main/skills/grugops/SKILL.md) |
 | map | Map or bootstrap a repo with the grugops factory — greenfield scaffold or brownfield survey, then seed the factory state. | [map](skills/map.md) | [skills/map/SKILL.md](https://github.com/abitwise/grugops/blob/main/skills/map/SKILL.md) |
 | plan | Plan work with the grugops factory — turn an idea into epics, or turn an epic into ready tickets. | [plan](skills/plan.md) | [skills/plan/SKILL.md](https://github.com/abitwise/grugops/blob/main/skills/plan/SKILL.md) |
 | release | Cut a release with the grugops Release Manager. Human-confirmed deploy only — a named human must approve the production deploy. | [release](skills/release.md) | [skills/release/SKILL.md](https://github.com/abitwise/grugops/blob/main/skills/release/SKILL.md) |
-| ticket | Drive a ready ticket to a pull request with the grugops factory — implement on a branch, run the gate, stop at the PR. | [ticket](skills/ticket.md) | [skills/ticket/SKILL.md](https://github.com/abitwise/grugops/blob/main/skills/ticket/SKILL.md) |
+| ticket | Drive a ready ticket with the grugops factory — implement on a branch, run the gate and the agent code review. The change lands as the delivery setting says; by default a PR a human merges. | [ticket](skills/ticket.md) | [skills/ticket/SKILL.md](https://github.com/abitwise/grugops/blob/main/skills/ticket/SKILL.md) |
 | uat | Build a UAT pack with the grugops factory — assemble the acceptance scenarios a human runs before sign-off. | [uat](skills/uat.md) | [skills/uat/SKILL.md](https://github.com/abitwise/grugops/blob/main/skills/uat/SKILL.md) |
 
 ## Workflows

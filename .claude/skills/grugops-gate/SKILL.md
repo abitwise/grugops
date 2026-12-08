@@ -1,6 +1,6 @@
 ---
 name: grugops-gate
-description: Run the grugops PR quality gate — install, lint, typecheck, unit, build, e2e, bounded self-fix, the agent code review, then report. The change lands as `delivery` allows; by default a human merges the PR.
+description: Run the grugops PR quality gate — install, lint, typecheck, unit, build, e2e, bounded self-fix, the agent code review, then report. The change lands as the delivery setting allows; by default a human merges the PR.
 argument-hint: "<request>"
 allowed-tools:
   - Read
