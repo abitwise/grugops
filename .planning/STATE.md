@@ -5,16 +5,16 @@ milestone_name: Upstream design, consultation and one-command install
 current_phase: "47.1"
 current_phase_name: Configurable fast flow to local main (INSERTED)
 status: executing
-stopped_at: Phase 47.1 context gathered
-last_updated: "2026-12-08T20:36:21.252Z"
-last_activity: 2026-12-07
-last_activity_desc: Phase 47 complete, transitioned to Phase 47.1
-state_head: 7af25f50e325f36c625bb3bd8c9704f91064b94f
+stopped_at: Completed 47.1-01-PLAN.md
+last_updated: "2026-12-08T21:26:53.774Z"
+last_activity: 2026-12-08
+last_activity_desc: Phase 47.1 execution started
+state_head: b1cc9ff058e0605800a8c66cd52e9f67f5a5ffc7
 progress:
   total_phases: 6
   completed_phases: 4
   total_plans: 103
-  completed_plans: 90
+  completed_plans: 91
   percent: 67
 ---
 
@@ -25,14 +25,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-07 after Phase 47)
 
 **Core value:** A user installs grugops on top of the coding-agent CLI they already run, types `/grugops`, and gets a disciplined delivery team — a visible board, a shared context where nothing is written until it is *verified*, and an auditable requirement→code→test→release trail — entirely as readable markdown, with humans always holding merge and deploy. The v2.0 differentiator: **"verified" means passed the §14 behavior gate**, recorded as a `verified_by` stamp the writing agent cannot forge or self-set.
-**Current focus:** Phase 47.1 — Configurable fast flow to local main
+**Current focus:** Phase 47.1 — Configurable fast flow to local main (INSERTED)
 
 ## Current Position
 
-Phase: 47.1 (Configurable fast flow to local main (INSERTED)) — READY TO EXECUTE
-Plan: Not started
+Phase: 47.1 (Configurable fast flow to local main (INSERTED)) — EXECUTING
+Plan: 2 of 13
 Status: Ready to execute
-Last activity: 2026-12-07 — Phase 47 complete, transitioned to Phase 47.1
+Last activity: 2026-12-08 — Phase 47.1 execution started
 
 ## Gap-closure round 7 — PLANNED 2026-08-06, ready to execute
 
@@ -996,6 +996,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 47 P32 | 6 min | 2 tasks | 6 files |
 | Phase 47 P34 | 3 min | 2 tasks | 5 files |
 | Phase 47 P33 | 22min | 3 tasks | 13 files |
+| Phase 47.1 P01 | 11 min | 3 tasks | 12 files |
 
 ## Accumulated Context
 
@@ -2832,6 +2833,7 @@ Recent decisions affecting current work:
 - [Phase 47]: 47-34: the drift pin reads the mark from Panel step 13 and asserts scripts/claim.ts compares that exact literal
 - [Phase 47]: 47-33: the third Antigravity CLI live run passed on 1.5.25 (2026-12-07, typed by Olger); subagents.verifiedLive is set and the spawn-path docs carry the registry note; the approval way was not reported, so which approval key works stays UNKNOWN - verify
 - [Phase 47]: 47-33: CLAUDE.md's two Antigravity lines (host table row, Stack Patterns sentence) were not edited by the executor and are left for the human
+- [Phase 47.1]: 47.1-01: the delivery grammar lives in install/delivery.ts (pure, no imports); findings carry no planning IDs; target subset also refuses dot-led parts and HEAD
 
 ### Pending Todos
 
@@ -3247,9 +3249,9 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-08T13:54:42.960Z
-Stopped at: Phase 47.1 context gathered
-Resume file: .planning/phases/47.1-configurable-fast-flow-to-local-main/47.1-CONTEXT.md
+Last session: 2026-12-08T21:26:52.804Z
+Stopped at: Completed 47.1-01-PLAN.md
+Resume file: None
 
 ## Operator Next Steps
 
