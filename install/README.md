@@ -2143,8 +2143,10 @@ contract as the scripts above, driven by the agent instead of your shell.
 
 ## 5. Safety: where each rule is enforced (please read this in plain English)
 
-The hard rule never changes: **grugops never merges a protected branch and never deploys to
-production without named human confirmation. Humans decide; agents execute.** How that rule is
+The rule: **Agents merge only where the delivery setting a named human chose allows them to, and
+never merge a branch that setting leaves protected. Agents never deploy to production without named
+human confirmation. The git host is the hard floor for every branch and environment protected
+there. Humans decide; agents execute.** How that rule is
 *enforced* is a separate question, and this section answers it honestly. There are three tiers.
 Only the first one holds whatever command an agent types.
 
@@ -2349,6 +2351,15 @@ Claude Code ask rules to `permissions.ask` in your repository's `.claude/setting
 - `production_requires_human_confirmation` → rules for the deploy and publish tools (kubectl, helm,
   terraform, gcloud, aws, serverless, fly, `vercel --prod`, and the npm, yarn and pnpm publish
   forms).
+
+The installer also reads `delivery` from the same file. `delivery.merger: agent` drops the
+`gh pr merge` rules, and `delivery.push_main: true` drops the `git push` rules; each dropped rule
+group is reported as `skipped` with the setting that dropped it. The deploy and publish rules never
+change, whatever `delivery` says. An absent `delivery`, or one the configuration grammar refuses
+(for example `push_main: "true"`, or `flow: local-main` without `merger: agent`), writes every rule.
+A re-run adds the rules a stricter setting needs and never removes one: when a looser setting drops
+rules an earlier install wrote, they stay, the installer reports how many remain as `left`, and
+uninstall removes them.
 
 At `block` (the default), and at any value the installer does not recognise, the rules are
 written. At `notify` or `off`, no rules are written. Lowering a checkpoint later does not remove
