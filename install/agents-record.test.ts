@@ -1919,8 +1919,11 @@ function productModules(): string[] {
  * its pure check. It prints nothing, reads no environment variable and names no marker; the verify line install.ts
  * prints from it tells the user to remove `risk` from consult.lenses.pin (classed in REMOVAL_EXEMPT). Re-derived from
  * `git ls-files -- install`, not incremented.
+ * 15 -> 16 on 2026-12-08, 47.1-01: install/delivery.ts, the one grammar of the `delivery` setting. It prints nothing,
+ * reads no environment variable, names no marker and offers no removal; its findings name a config key and quote the
+ * allowed set. Re-derived from `git ls-files -- install`, not incremented.
  */
-const PRODUCT_MODULE_COUNT = 15;
+const PRODUCT_MODULE_COUNT = 16;
 /** The census: every variant of every maximal string expression that touches the marker, its ledger or `agents`. */
 function remedyCensus(): CensusSite[] {
   const out: CensusSite[] = [];

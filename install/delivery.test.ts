@@ -5,6 +5,11 @@
 //   - `flow: local-main` with an effective human merger (an absent merger counts as human) is refused by one finding
 //     that names `delivery.flow`, `local-main` and `delivery.merger` and says how to fix it (D-10);
 //   - `flow: local-main` with `merger: agent` reads as ok, with the other keys at their D-10 defaults;
+//   - every value outside its closed set, an unknown key, a non-boolean `push_main`, a `target` outside the safe
+//     branch-name subset and a non-object `delivery` are refused by name, and the finding quotes the allowed set back;
+//   - the three predicates read only a parsed-ok result and only its exact permissive spelling, so an absent or invalid
+//     config reads as the un-lowered posture (D-11; threat T-47.1-02);
+//   - no `mode` or `compliance_regime` value changes the reading (D-16);
 //   - the module imports nothing, so the installer can import it on a host and the validator can import it from
 //     scripts/ (install/ never imports scripts/).
 // The validator arm that reports these findings is driven in scripts/validate.test.ts, `delivery config arm (47.1-01)`.
@@ -15,7 +20,20 @@ import { describe, it, expect } from "vitest";
 import ts from "typescript";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { DELIVERY_DEFAULTS, DELIVERY_FLOWS, DELIVERY_KEYS, DELIVERY_MERGERS, parseDeliveryConfig } from "./delivery.js";
+import {
+  DELIVERY_DEFAULTS,
+  DELIVERY_FLOWS,
+  DELIVERY_KEYS,
+  DELIVERY_MERGE_STYLES,
+  DELIVERY_MERGERS,
+  DELIVERY_REVIEWS,
+  DELIVERY_TARGET_MAX,
+  deliveryAgentMerges,
+  deliveryFlowIsLocalMain,
+  deliveryPushesTarget,
+  parseDeliveryConfig,
+  type DeliveryConfigResult,
+} from "./delivery.js";
 
 /** The findings of an invalid reading; fails the case when the reading is not invalid. */
 function findingsOf(config: unknown): readonly string[] {
@@ -61,7 +79,7 @@ describe("delivery: local-main needs an agent merger (D-10)", () => {
     expect(findings).toHaveLength(1);
     expect(findings[0]).toBe(
       'delivery.flow "local-main" needs delivery.merger "agent", but delivery.merger is absent, which reads as ' +
-        '"human"; with a human merger, local-main is only a manual local merge (D-10). Set delivery.merger to ' +
+        '"human"; with a human merger, local-main is only a manual local merge. Set delivery.merger to ' +
         '"agent", or set delivery.flow to "pr"',
     );
   });
@@ -99,6 +117,211 @@ describe("delivery: local-main needs an agent merger (D-10)", () => {
     expect(findingsOf({ delivery: { merger: "bot" } })).toEqual([
       'delivery.merger "bot" is not a known merger; the allowed mergers are: human, agent',
     ]);
+  });
+});
+
+describe("delivery: every key has a closed set (D-10)", () => {
+  it("the reviews and merge styles are the D-10 spellings", () => {
+    expect([...DELIVERY_REVIEWS]).toEqual(["agent", "manual"]);
+    expect([...DELIVERY_MERGE_STYLES]).toEqual(["squash", "merge", "ff"]);
+  });
+
+  it("a whole valid setting reads as ok, every key as written", () => {
+    const value = {
+      flow: "local-main",
+      merger: "agent",
+      review: "manual",
+      merge_style: "ff",
+      push_main: true,
+      target: "develop",
+    } as const;
+    expect(parseDeliveryConfig({ delivery: value })).toEqual({ kind: "ok", value });
+  });
+
+  for (const review of ["agent", "manual"]) {
+    it(`review ${review} is ok`, () => {
+      expect(parseDeliveryConfig({ delivery: { review } }).kind).toBe("ok");
+    });
+  }
+
+  for (const merge_style of ["squash", "merge", "ff"]) {
+    it(`merge_style ${merge_style} is ok`, () => {
+      expect(parseDeliveryConfig({ delivery: { merge_style } }).kind).toBe("ok");
+    });
+  }
+
+  for (const [key, value, finding] of [
+    ["flow", "PR", 'delivery.flow "PR" is not a known flow; the allowed flows are: pr, local-main'],
+    ["flow", 1, "delivery.flow 1 is not a known flow; the allowed flows are: pr, local-main"],
+    ["merger", "Agent", 'delivery.merger "Agent" is not a known merger; the allowed mergers are: human, agent'],
+    ["merger", null, "delivery.merger null is not a known merger; the allowed mergers are: human, agent"],
+    ["review", "none", 'delivery.review "none" is not a known review; the allowed reviews are: agent, manual'],
+    ["review", "human", 'delivery.review "human" is not a known review; the allowed reviews are: agent, manual'],
+    [
+      "merge_style",
+      "rebase",
+      'delivery.merge_style "rebase" is not a known merge style; the allowed merge styles are: squash, merge, ff',
+    ],
+    [
+      "merge_style",
+      "",
+      'delivery.merge_style "" is not a known merge style; the allowed merge styles are: squash, merge, ff',
+    ],
+  ] as const) {
+    it(`refuses delivery.${key} ${JSON.stringify(value)}, naming the key, the value and the allowed set`, () => {
+      expect(findingsOf({ delivery: { [key]: value } })).toEqual([finding]);
+    });
+  }
+
+  it("an unknown key is refused by name with the six allowed keys quoted", () => {
+    expect(findingsOf({ delivery: { flow_mode: "pr" } })).toEqual([
+      "delivery.flow_mode is not a known key; the allowed keys are: flow, merger, review, merge_style, push_main, target",
+    ]);
+  });
+
+  for (const [why, value] of [
+    ["a string", "pr"],
+    ["an array", [{ flow: "pr" }]],
+    ["null", null],
+    ["a number", 1],
+  ] as const) {
+    it(`a non-object delivery (${why}) is refused`, () => {
+      expect(findingsOf({ delivery: value })).toEqual([
+        "delivery must be an object with the optional keys: flow, merger, review, merge_style, push_main, target",
+      ]);
+    });
+  }
+
+  for (const value of [true, false]) {
+    it(`push_main ${value} is ok`, () => {
+      const r = parseDeliveryConfig({ delivery: { push_main: value } });
+      expect(r).toEqual({ kind: "ok", value: { ...DELIVERY_DEFAULTS, push_main: value } });
+    });
+  }
+
+  for (const value of ["true", "false", 1, 0, null, "yes"] as const) {
+    it(`push_main ${JSON.stringify(value)} is refused: only JSON true and false are legal`, () => {
+      expect(findingsOf({ delivery: { push_main: value } })).toEqual([
+        `delivery.push_main ${JSON.stringify(value)} is not a boolean; the allowed values are: true, false`,
+      ]);
+    });
+  }
+
+  it("several bad keys give one finding each", () => {
+    expect(findingsOf({ delivery: { flow: "x", review: "y", push_main: "true", extra: 1 } })).toHaveLength(4);
+  });
+});
+
+describe("delivery: the target is a safe branch-name subset (threat T-47.1-01)", () => {
+  for (const target of ["main", "develop", "release/2.0", "trunk_1", "a", "feature/x-y.z", "a".repeat(DELIVERY_TARGET_MAX)]) {
+    it(`target ${JSON.stringify(target.length > 20 ? `${target.length} characters` : target)} is legal`, () => {
+      const r = parseDeliveryConfig({ delivery: { target } });
+      expect(r).toEqual({ kind: "ok", value: { ...DELIVERY_DEFAULTS, target } });
+    });
+  }
+
+  it("the longest legal target is 200 characters", () => {
+    expect(DELIVERY_TARGET_MAX).toBe(200);
+  });
+
+  for (const [target, why] of [
+    ["-x", "it starts with \"-\""],
+    ["--force", "it starts with \"-\""],
+    ["a..b", 'it holds ".."'],
+    ["a//b", 'it holds "//"'],
+    ["/a", 'it starts with "/"'],
+    ["a/", 'it ends with "/"'],
+    ["a.", 'it ends with "."'],
+    ["a.lock", 'it ends with ".lock"'],
+    ["a b", "it holds a character outside the allowed set"],
+    ["a~1", "it holds a character outside the allowed set"],
+    ["a^", "it holds a character outside the allowed set"],
+    ["a:b", "it holds a character outside the allowed set"],
+    ["main@{1}", "it holds a character outside the allowed set"],
+    ["a\\b", "it holds a character outside the allowed set"],
+    ["ma\u00efn", "it holds a character outside the allowed set"],
+    ["", "it is empty"],
+    ["a".repeat(256), "it is longer than 200 characters"],
+    ["a".repeat(DELIVERY_TARGET_MAX + 1), "it is longer than 200 characters"],
+    [".hidden", 'a part of it starts with "."'],
+    ["a/.b", 'a part of it starts with "."'],
+    ["HEAD", 'it is "HEAD"'],
+  ] as const) {
+    const shown = target.length > 20 ? `${target.length} characters` : JSON.stringify(target);
+    it(`target ${shown} is refused (${why})`, () => {
+      const findings = findingsOf({ delivery: { target } });
+      expect(findings).toHaveLength(1);
+      expect(findings[0]).toContain(`delivery.target ${JSON.stringify(target)} is not an allowed branch name: ${why}`);
+      expect(findings[0]).toContain('A target is 1 to 200 characters from A-Z, a-z, 0-9, ".", "_", "/" and "-"');
+    });
+  }
+
+  for (const value of [1, null, true, ["main"], { name: "main" }] as const) {
+    it(`a non-string target ${JSON.stringify(value)} is refused`, () => {
+      const findings = findingsOf({ delivery: { target: value } });
+      expect(findings).toHaveLength(1);
+      expect(findings[0]).toContain(`delivery.target ${JSON.stringify(value)} is not an allowed branch name: it is not a string`);
+    });
+  }
+});
+
+describe("delivery: the predicates fail closed (D-11; threat T-47.1-02)", () => {
+  const absent = parseDeliveryConfig({});
+  const invalidAgent = parseDeliveryConfig({ delivery: { merger: "agent", push_main: "true", flow: "local-main", review: "x" } });
+  const invalidPush = parseDeliveryConfig({ delivery: { push_main: true, merger: "Agent" } });
+  const permissive = parseDeliveryConfig({ delivery: { flow: "local-main", merger: "agent", push_main: true } });
+  const strict = parseDeliveryConfig({ delivery: { flow: "pr", merger: "human", push_main: false } });
+
+  it("the fixtures read as intended", () => {
+    expect(absent.kind).toBe("absent");
+    expect(invalidAgent.kind).toBe("invalid");
+    expect(invalidPush.kind).toBe("invalid");
+    expect(permissive.kind).toBe("ok");
+    expect(strict.kind).toBe("ok");
+  });
+
+  it("deliveryAgentMerges is true only for an ok reading with merger agent", () => {
+    expect(deliveryAgentMerges(permissive)).toBe(true);
+    expect(deliveryAgentMerges(parseDeliveryConfig({ delivery: { merger: "agent" } }))).toBe(true);
+    expect(deliveryAgentMerges(strict)).toBe(false);
+    expect(deliveryAgentMerges(absent)).toBe(false);
+    expect(deliveryAgentMerges(invalidAgent)).toBe(false);
+    expect(deliveryAgentMerges(invalidPush)).toBe(false);
+  });
+
+  it("deliveryPushesTarget is true only for an ok reading with push_main true", () => {
+    expect(deliveryPushesTarget(permissive)).toBe(true);
+    expect(deliveryPushesTarget(parseDeliveryConfig({ delivery: { push_main: true } }))).toBe(true);
+    expect(deliveryPushesTarget(strict)).toBe(false);
+    expect(deliveryPushesTarget(absent)).toBe(false);
+    expect(deliveryPushesTarget(invalidAgent)).toBe(false);
+    expect(deliveryPushesTarget(invalidPush)).toBe(false);
+  });
+
+  it("deliveryFlowIsLocalMain is true only for an ok reading with flow local-main", () => {
+    expect(deliveryFlowIsLocalMain(permissive)).toBe(true);
+    expect(deliveryFlowIsLocalMain(strict)).toBe(false);
+    expect(deliveryFlowIsLocalMain(absent)).toBe(false);
+    expect(deliveryFlowIsLocalMain(invalidAgent)).toBe(false);
+    expect(deliveryFlowIsLocalMain(parseDeliveryConfig({ delivery: { flow: "local-main" } }))).toBe(false);
+  });
+
+  it("a hand-built result that is not ok never reads as permissive", () => {
+    const forged = { kind: "invalid", findings: [] } as DeliveryConfigResult;
+    expect(deliveryAgentMerges(forged)).toBe(false);
+    expect(deliveryPushesTarget(forged)).toBe(false);
+    expect(deliveryFlowIsLocalMain(forged)).toBe(false);
+  });
+});
+
+describe("delivery: no mode limits the setting (D-16)", () => {
+  it("enterprise mode with a compliance regime reads the same as lean", () => {
+    const delivery = { flow: "local-main", merger: "agent", push_main: true };
+    const lean = parseDeliveryConfig({ mode: "lean", delivery });
+    const enterprise = parseDeliveryConfig({ mode: "enterprise", compliance_regime: ["SOC2", "GDPR"], delivery });
+    expect(enterprise).toEqual(lean);
+    expect(enterprise.kind).toBe("ok");
+    expect(deliveryAgentMerges(enterprise)).toBe(true);
   });
 });
 

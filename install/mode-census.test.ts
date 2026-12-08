@@ -153,8 +153,11 @@ const SCRIPTS_DIR = join(INSTALL_DIR, "..", "scripts");
  * compares their printed lines, exit codes, marker keys and snapshotTree manifests).
  * 2026-12-06, plan 47-24 (re-derived by listing install/, not incremented): INSTALL_TEST_FILE_COUNT 54 -> 55 for
  * consult-pin.test.ts, which has no chmod call and no expected mode (it calls the pure CON-07 risk-pin check and reads
- * the module's import lines). */
-const INSTALL_TEST_FILE_COUNT = 55;
+ * the module's import lines).
+ * 2026-12-08, 47.1-01: install/delivery.ts (re-derived by listing install/, not incremented): INSTALL_TEST_FILE_COUNT
+ * 55 -> 56 for delivery.test.ts, which has no chmod call and no expected mode (it calls the pure delivery grammar and
+ * reads the module's import lines). */
+const INSTALL_TEST_FILE_COUNT = 56;
 // SCRIPTS_TEST_FILE_COUNT 80 -> 81 (2026-10-29, plan 39-05, re-derived by listing scripts/, not incremented) for
 // tier-kit-text.test.ts, which has no chmod call and no expected mode (it reads kit markdown and asserts phrases).
 // SCRIPTS_TEST_FILE_COUNT 81 -> 82 (2026-11-01, plan 40-01, re-derived by listing scripts/, not incremented) for
@@ -199,7 +202,10 @@ const SCRIPTS_TEST_FILE_COUNT = 94;
 // prints one sentence, the marker is one constant, and the launcher spawns its child with the caller's stdio).
 // SOURCE_FILE_COUNT 14 -> 15 (2026-12-06, plan 47-24, re-derived by listing install/, not incremented) for
 // consult-pin.ts, the one CON-07 risk-pin line and its pure check, which renders no mode and compares no recorded mode.
-const SOURCE_FILE_COUNT = 15;
+// SOURCE_FILE_COUNT 15 -> 16 (2026-12-08, 47.1-01: install/delivery.ts, re-derived by listing install/, not
+// incremented) for delivery.ts, the one grammar of the `delivery` setting, which renders no mode and compares no
+// recorded mode.
+const SOURCE_FILE_COUNT = 16;
 
 /** Rule (a): the tagged raw chmod calls per kind, and the one untagged call (inside userModeEdit). access-denial
  * 10 -> 9 and restore 18 -> 16 on 2026-10-11 (plan 34.1-03, D-12): settings-json-provenance.test.ts lost B2 (a mode-000

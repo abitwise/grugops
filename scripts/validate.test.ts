@@ -4795,6 +4795,36 @@ describe("delivery config arm (47.1-01)", () => {
     expect(out(droppedR)).toContain("ALL CHECKS PASSED");
     expect(droppedR.status).toBe(0);
   });
+
+  it("enterprise mode with a compliance regime and local-main with an agent merger passes: no mode limits it (D-16)", () => {
+    const kit = kitWithConfig((c) => {
+      c.mode = "enterprise";
+      c.compliance_regime = ["SOC2", "GDPR"];
+      c.delivery = { flow: "local-main", merger: "agent", review: "agent", merge_style: "squash", push_main: true, target: "main" };
+    });
+    const r = runFixture(kit);
+    expect(out(r)).toContain("ALL CHECKS PASSED");
+    expect(out(r)).not.toMatch(/delivery/);
+    expect(r.status).toBe(0);
+  });
+
+  it("refuses an unknown delivery key by name and quotes the six allowed keys", () => {
+    const r = runFixture(kitWithDelivery({ flow: "pr", flow_mode: "fast" }));
+    expect(r.status).not.toBe(0);
+    expect(out(r)).toContain(
+      "delivery.flow_mode is not a known key; the allowed keys are: flow, merger, review, merge_style, push_main, target",
+    );
+  });
+
+  it("refuses an option-shaped target by name in the .grugops config (threat T-47.1-01)", () => {
+    const kit = kitWithDroppedConfig(
+      JSON.stringify({ mode: "lean", cadence: "kanban", delivery: { target: "--force" } }),
+    );
+    const r = runSplit(kit, kit);
+    expect(r.status).not.toBe(0);
+    const lines = out(r).split("\n").filter((l) => l.includes(".grugops/factory.config.json:"));
+    expect(lines.join("\n")).toContain('delivery.target "--force" is not an allowed branch name: it starts with "-"');
+  });
 });
 
 // ─────────────────────────────────────────────────────────────────────────────────────────────
