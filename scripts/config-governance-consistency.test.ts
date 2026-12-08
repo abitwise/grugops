@@ -236,3 +236,115 @@ describe("the `checkpoints` matrix — the twin documents the roster the module 
     expect(twin).toMatch(/Absence is the lean default, and it is never an error/i);
   });
 });
+
+// ─────────────────────────────────────────────────────────────────────────────────────────────
+// (Plan 47.1-01, DLV-01, 47.1 D-10, D-11, D-28) THE `delivery` OBJECT — the twin documents the grammar the module
+// declares. install/delivery.ts is the one authority on the six keys, their closed values and their defaults; the
+// `### delivery sub-fields` table in the twin is compared to it in both directions, so a key, a value or a default
+// added on one side alone is red here. The slice is bounded by an explicit closing heading and checked non-vacuous,
+// the Phase 29 lesson the roster comparison above also follows.
+// ─────────────────────────────────────────────────────────────────────────────────────────────
+
+const dl: typeof import("../install/delivery.js") = await import(
+  pathToFileURL(join(ROOT, "install", "delivery.js")).href
+);
+
+const DELIVERY_TABLE_OPEN = "### delivery sub-fields";
+const DELIVERY_TABLE_CLOSE = "## Config-dial contract";
+
+function deliverySlice(twin: string): string {
+  const from = twin.indexOf(DELIVERY_TABLE_OPEN);
+  const to = twin.indexOf(DELIVERY_TABLE_CLOSE);
+  if (from < 0 || to < 0 || to <= from) {
+    throw new Error(
+      `the delivery section is not bounded by ${DELIVERY_TABLE_OPEN} … ${DELIVERY_TABLE_CLOSE} ` +
+        `(open at ${from}, close at ${to}) — refusing to parse an unbounded slice`,
+    );
+  }
+  return twin.slice(from, to);
+}
+
+/** The rows of the delivery table: key → the allowed-values cell and the default cell, as written. */
+function deliveryRows(twin: string): Map<string, { allowed: string; def: string }> {
+  const rows = new Map<string, { allowed: string; def: string }>();
+  const re = /^\|\s*`([a-z_]+)`\s*\|\s*([^|]*?)\s*\|\s*([^|]*?)\s*\|/gm;
+  for (const m of deliverySlice(twin).matchAll(re)) rows.set(m[1], { allowed: m[2], def: m[3] });
+  return rows;
+}
+
+/** The backticked tokens of one cell, in order. */
+function ticked(cell: string): string[] {
+  return [...cell.matchAll(/`([^`]+)`/g)].map((m) => m[1]);
+}
+
+describe("the delivery object — the twin documents the grammar the module declares (47.1-01)", () => {
+  const twin = readFileSync(TWIN_MD, "utf8");
+  const rows = deliveryRows(twin);
+
+  it("the parsed slice is a bounded, non-empty part of the document — not the whole file", () => {
+    const slice = deliverySlice(twin);
+    expect(slice.length).toBeGreaterThan(0);
+    expect(slice.length).toBeLessThan(twin.length);
+    expect(slice).not.toContain(DELIVERY_TABLE_CLOSE);
+    // The roster table above has the same row shape and must be outside the slice.
+    expect(slice).not.toContain("`protected_branch_merge`");
+    expect(rows.size).toBeGreaterThan(0);
+  });
+
+  it("the table names exactly DELIVERY_KEYS, no more and no fewer", () => {
+    expect([...rows.keys()].sort()).toEqual([...dl.DELIVERY_KEYS].sort());
+    expect(rows.size).toBe(dl.DELIVERY_KEYS.length);
+  });
+
+  it("every documented default is DELIVERY_DEFAULTS for that key", () => {
+    for (const key of dl.DELIVERY_KEYS) {
+      expect(ticked(rows.get(key)?.def ?? ""), `documented default for ${key}`).toEqual([
+        String(dl.DELIVERY_DEFAULTS[key]),
+      ]);
+    }
+  });
+
+  it("every allowed-values cell names exactly the module's closed set", () => {
+    const sets: Record<string, readonly string[]> = {
+      flow: dl.DELIVERY_FLOWS,
+      merger: dl.DELIVERY_MERGERS,
+      review: dl.DELIVERY_REVIEWS,
+      merge_style: dl.DELIVERY_MERGE_STYLES,
+      push_main: ["true", "false"],
+    };
+    // Every key but `target` has a closed set; the denominator is the module's key list, not the rows parsed.
+    expect(Object.keys(sets).sort()).toEqual(dl.DELIVERY_KEYS.filter((k) => k !== "target").sort());
+    for (const [key, set] of Object.entries(sets)) {
+      expect(ticked(rows.get(key)?.allowed ?? ""), `allowed values for ${key}`).toEqual([...set]);
+    }
+    const target = rows.get("target")?.allowed ?? "";
+    expect(target).toContain("a branch name");
+    expect(ticked(target)).toEqual([]);
+  });
+
+  it("the section names the cross-key rule, the one module, and no mode limit (D-10, D-16)", () => {
+    const slice = deliverySlice(twin);
+    expect(slice).toContain("`install/delivery.ts`");
+    expect(slice).toMatch(/`flow: local-main` needs `merger: agent`/);
+    expect(slice).toMatch(/No mode or compliance setting limits/);
+  });
+
+  it("the section discloses the prose-tier residual, as the checkpoint tiers do (D-28)", () => {
+    const slice = deliverySlice(twin);
+    expect(slice).toMatch(/agent that can write the configuration can change the delivery setting/i);
+    expect(slice).toContain("`human:<name>`");
+    expect(slice).toMatch(/not on a mechanism/);
+  });
+
+  it("neither JSON twin carries a delivery key: delivery is seeded as absent (DLV-01)", () => {
+    for (const [label, p] of [["kit", KIT_JSON], ["seed", SEED_JSON]] as const) {
+      expect(Object.prototype.hasOwnProperty.call(loadJson(p), "delivery"), `${label} config`).toBe(false);
+    }
+  });
+
+  it("the zero-config defaults name the absent delivery reading (D-11)", () => {
+    const from = twin.indexOf("## Zero-config defaults");
+    expect(from).toBeGreaterThan(0);
+    expect(twin.slice(from)).toMatch(/A missing `delivery` object means/);
+  });
+});

@@ -316,6 +316,37 @@ The `consult` object sets how a consult runs. It takes `mode` and, optionally, `
 
 The structure validator checks this shape through `scripts/consult-model.ts`, the one module that defines the `consult` grammar and the lens names, and refuses an unknown sub-key or value by name with the allowed set quoted back. On a host, `install.js` and `tools/grugops/state-check.js` print the same CON-07 line for a `risk` pin: the installer as a `verify` item that ends the run INCOMPLETE (exit 3), and state-check as a `consult-risk-pin` finding. Neither edits the file. The file's top-level key set is open (see *What is closed, and what is not* above), so a misspelled top-level key such as `consul` is not refused: its effect is the absent default, `single` on request only.
 
+### delivery sub-fields
+
+The `delivery` object sets how finished work lands. Every key is optional; any other key is refused by name, with the allowed set quoted back. The shipped configuration file carries no `delivery` key, so absence is the default: a pull request that a human merges, after an agent code review in the gate. A present `delivery` object reads each missing key as its default below.
+
+| Key | Allowed values | Default | Meaning |
+|-----|----------------|---------|---------|
+| `flow` | `pr`, `local-main` | `pr` | `pr` lands work as a pull request. `local-main` has the agent merge the working branch into the local `target` branch. |
+| `merger` | `human`, `agent` | `human` | Who merges. With `agent`, the agent merges once the gate and the review pass, where the git host allows it. |
+| `review` | `agent`, `manual` | `agent` | `agent` is the agent code review alone. `manual` adds a named-human review stop after the agent review passes, in either flow. |
+| `merge_style` | `squash`, `merge`, `ff` | `squash` | How the branch is merged: one squashed commit, a merge commit (`--no-ff`), or a fast-forward only. |
+| `push_main` | `true`, `false` | `false` | Whether the agent pushes the `target` branch to the remote after a local merge. |
+| `target` | a branch name | `main` | The branch work lands on. 1 to 200 characters from A-Z, a-z, 0-9, `.`, `_`, `/` and `-`; it does not start with `-` or `/`, does not end with `/`, `.` or `.lock`, holds no `..` or `//`, has no part that starts with `.`, and is not `HEAD`. The rule is narrower than git's own, so a value can never read as a command option or a revision expression. |
+
+The setting changes only how finished work lands. Agents still work on a `grugops/<workflow>-<id>` branch, and Workflow 05 runs the gate and the agent code review before any merge.
+
+With no `delivery` key, work lands as before: a pull request that a human merges. The one change is that the agent code review now runs in every gate.
+
+`flow: local-main` needs `merger: agent`. With a human merger it is only a manual local merge, so the structure validator refuses that pairing and says how to fix it.
+
+`push_main` is the separate opt-in for pushing the target branch to the remote. A local merge does not push.
+
+No mode or compliance setting limits these values. `mode: enterprise` and a set `compliance_regime` accept every value above, and the setting behaves the same in every mode.
+
+Only a named human chooses or changes `delivery`. An agent writes it only when a named human asks for the change in the session, and the change is recorded as a `decision` note stamped `human:<name>` per Workflow 16. Workflows 00 and 01 hold the steps for asking.
+
+Be precise about what this rests on. An agent that can write the configuration can change the delivery setting. The named-human rule rests on that prose rule, a `human:<name>` decision note and git history, not on a mechanism. No ask rule guards an edit of the file. This is the same prose-tier residual the checkpoint tiers describe above.
+
+The git host stays the hard floor for every branch it protects.
+
+The structure validator checks this shape through `install/delivery.ts`, the one module that defines the `delivery` grammar, and refuses an unknown key or value by name with the allowed set quoted back.
+
 ## Config-dial contract (lean → enterprise)
 
 This is the escalation contract for the gate / test-first / security dials. Each row states the key, its allowed values, the **lean default** (what zero-config gives you), and the **Enterprise escalation** (the direction a regulated team turns the dial). Phase 10 documents this contract; the behaviour behind each key is wired in later milestones (BDD/TDD, UI/E2E, ASVS) — turning a dial up does not, by itself, change behaviour until that capability ships.
@@ -347,6 +378,8 @@ grugops runs with zero configuration. When no `factory.config.json` is present, 
 The same holds for the gate / test-first / security / memory dials documented above: every one of the keys enumerated here — `bdd`, `quality.tdd`, `quality.lint`, `quality.ui_e2e`, `quality.test_integrity`, `quality.gate_enforcement`, `security.asvs_level`, `security.block_on`, `context.compaction`, and every cell of the `checkpoints` object — degrades to its documented lean default when the key, its enclosing object, or the whole file is absent. The enumeration is the inventory; no separate count is kept beside it, because a hand-maintained numeral drifts the moment a key is added and this sentence had already drifted once. A missing key is never an error; it is read as its lean default. So a missing `context.compaction` reads as `aggressive`, exactly the read-at-use, default-on-absent precedent the compactor relies on (D-06). (The safety floors are not one key. The canonical floor list is `SAFETY_FLOORS` in `scripts/audit-model.ts`, and the roster table in *`checkpoints` sub-fields* above marks each floor-tier member; each defaults to `block`, so none of them is lowered by an absent configuration. Two values are refused outright rather than dialled: `quality.test_integrity` has no `off` in any mode, and `checkpoints.test_integrity` refuses `off` for the same TINT-03 reason. The carve-out behind `context.compaction` is un-dialable on that same trace-integrity argument — D-05.)
 
 A missing `consult` object means a consult runs in `single` mode, and only when a role or a human asks for one. A missing `consult` key is never an error.
+
+A missing `delivery` object means today's posture: `flow: pr`, `merger: human`, `review: agent`, `merge_style: squash`, `push_main: false` and `target: main`, so work lands as a pull request that a human merges. A missing `delivery` key is never an error.
 
 A missing `upstream` object means grugops reads no upstream source, which is the behavior of a repository that declares none. With no `upstream` key, `node tools/grugops/upstream.js requests` uses the default of 10 days, and prints an `UNKNOWN - verify` line for any build request on file, because its source is not declared.
 
