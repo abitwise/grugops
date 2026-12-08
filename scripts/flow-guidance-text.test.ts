@@ -2626,3 +2626,46 @@ describe("repository documents are evidence, and Workflow 19 matches the runnabl
     expect(bullets(section(WF19, "Stop conditions"))).toHaveLength(6);
   });
 });
+
+// Plan 47.1-04 (DLV-04, DLV-05, DLV-06, 2026-12-08): Workflow 05 gains the agent code review, the manual review stop
+// and the landing that follows `delivery` (47.1 D-01 to D-09, D-11, D-17). The landing step is found by its opening
+// words, not its number, so renumbering the steps moves no case here. No hook reads these words; they are the control.
+describe("the landing in Workflow 05 (47.1-04)", () => {
+  /** The `## Steps` item whose text opens with `opening`, with its indented continuation lines. */
+  const stepOpening = (text: string, opening: string): string => {
+    const lines = section(text, "Steps").split("\n");
+    const at = lines.findIndex((l) => /^\d+\. /.test(l) && l.replace(/^\d+\. /, "").startsWith(opening));
+    expect(at, `no step opening "${opening}"`).toBeGreaterThanOrEqual(0);
+    const rest = lines.slice(at + 1);
+    const end = rest.findIndex((l) => /^\d+\. /.test(l));
+    return [lines[at], ...(end === -1 ? rest : rest.slice(0, end))].join("\n");
+  };
+  const landing = (): string => stepOpening(WF05, "Apply the landing");
+  const stops = (): string[] => bullets(section(WF05, "Stop conditions"));
+
+  it("the landing step names the local-main flow, its target, the three merge styles, the push opt-in and the Blocked route", () => {
+    for (const word of ["delivery.flow", "local-main", "target", "--ff-only", "--no-ff", "--squash", "push_main", "Blocked"]) {
+      expect(landing(), `the landing step does not name ${word}`).toContain(word);
+    }
+  });
+
+  it("the landing step says every check names the same commit, or nothing merges (D-02)", () => {
+    expect(landing()).toContain("Every check names the same commit S, or nothing merges.");
+  });
+
+  it("the landing step pushes `target` only when `delivery.push_main` is `true`, and never with `--force` (D-03)", () => {
+    expect(landing()).toContain("Push `target` only when `delivery.push_main` is `true`.");
+    expect(landing()).toContain("never with `--force`");
+  });
+
+  it("Workflow 05 no longer says a step is human-only for the merge", () => {
+    expect(WF05).not.toContain("This step is human-only");
+  });
+
+  it("a landing conflict the Software Engineer cannot resolve has an untagged stop bullet ending in `Blocked` (D-08)", () => {
+    const conflict = stops().filter((b) => b.includes("landing conflict"));
+    expect(conflict).toHaveLength(1);
+    expect(conflict[0].trimEnd()).toMatch(/`Blocked`\.$/);
+    expect(conflict[0]).not.toContain("checkpoint");
+  });
+});

@@ -427,8 +427,18 @@ export const WORKFLOW_STOP_HEADING = "## Stop conditions";
  * This count moves anyway because it is two-sided on every workflow stop bullet, tagged or not
  * (`assertLiveCorpusCardinality` above). D-29's parenthetical lists this count as not moving; the intent
  * it protects (no new checkpoint) holds, and the movement is the mechanical count.
+ *
+ * MEASURED AGAIN, WITH THE REASON IT MOVED (47.1-04, 2026-12-08): 65 -> 66. Plan `47.1-04` gave
+ * `agent-factory/workflows/05-pr-quality-gate.md` (Workflow 05) one `## Stop conditions` bullet: a
+ * landing conflict survives the Software Engineer's rebase, so no merge is made and the ticket moves to
+ * `Blocked` (47.1 D-08). The derivation printed "the live stop corpus holds 66 bullet(s) against the
+ * recorded 65" before this line moved. THE TAGGING LIST WAS RE-WALKED: Workflow 05's two tagged bullets
+ * (`exhaust_self_fix_budget`, `accept_human_only_failure`) are unchanged, `SPLIT_REQUIRED` stays
+ * untagged, and the new bullet is UNTAGGED. A conflict is resolved by an engineer or held in `Blocked`
+ * for a human; no dial value lets the landing merge past it, so a tag would say something false. No
+ * checkpoint id or tagged site is added, so the roster and RECORDED_TOTAL_SITES (19) do not move.
  */
-export const WORKFLOW_STOP_BULLET_COUNT = 65;
+export const WORKFLOW_STOP_BULLET_COUNT = 66;
 
 /**
  * The tag keyword, declared ONCE. Both patterns below are built from it, so the allow-list and the
