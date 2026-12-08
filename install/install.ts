@@ -119,7 +119,14 @@ import {
 // checkpoints configuration. A pure sibling module inside install/ (the kit-source.ts precedent), so
 // install/ still imports nothing from scripts/. The rules are a speed bump, not a security boundary;
 // the git host is the hard floor (see the module header).
-import { ASK_RULE_CHECKPOINTS, askRulesFor, checkpointsToWrite, createdSettingsText } from "./checkpoint-ask-rules.js";
+import {
+  ASK_RULE_CHECKPOINTS,
+  askRulesFor,
+  checkpointsToWrite,
+  createdSettingsText,
+  rulesToWrite,
+  type AskRuleOmission,
+} from "./checkpoint-ask-rules.js";
 // D-33 (b), plan 33.1-36: the ONE reader of the install marker and of the one install ledger it carries
 // (readLedger), and the one serializer of that ledger (ledgerJson), shared with uninstall.ts so the two
 // binaries cannot read one malformed record two ways again (WR-05). Node stdlib only, read-only, sibling
@@ -10354,7 +10361,11 @@ function reportConsultRiskPin(): void {
 // CONFIGURATION. Read from .grugops/factory.config.json, else agent-factory/config/
 // factory.config.json; the first existing file wins whole. An unparseable file is treated as absent,
 // and an absent configuration writes every rule (fail closed). Only an exact `notify` or `off` lowers
-// a checkpoint, and each lowered checkpoint is reported.
+// a checkpoint, and each lowered checkpoint is reported. The same file's `delivery` setting drops the
+// two merge rows (47.1 D-13): `delivery.merger: "agent"` the `gh pr merge` rules, `delivery.push_main:
+// true` the `git push` rules. It is read through install/delivery.ts, so only an exact permissive value
+// in a valid setting drops a row; each dropped row is reported, and the deploy and publish rules never
+// change (rulesToWrite in checkpoint-ask-rules.ts).
 //
 // CONTRACT. Additive: only rules not already present (exact string) are appended, and every other
 // key keeps its value and order. A settings file that does not parse, or whose root, `permissions`
@@ -10435,6 +10446,16 @@ type AskRulesOutcome =
 
 const ASK_REFUSED: AskRulesOutcome = { kind: "refused" };
 
+// The `skipped` line for a row the delivery setting dropped (47.1 D-13): which setting, which value, which rule.
+function deliverySkipText(omission: AskRuleOmission): string {
+  const value = omission.key === "delivery.merger" ? `"agent"` : "true";
+  const command = `${omission.row.tool} ${omission.row.verbs.join(", ")}`;
+  return (
+    `${omission.key} is ${value} in the factory configuration, so no \`${command}\` ask rule was written ` +
+    `(${omission.rules.length} rule(s))`
+  );
+}
+
 function writeAskRules(): AskRulesOutcome {
   const rel = ".claude/settings.json";
   const file = join(TARGET, ".claude", "settings.json");
@@ -10484,12 +10505,13 @@ function writeAskRules(): AskRulesOutcome {
 
   const config = readCheckpointConfig();
   const toWrite = checkpointsToWrite(config);
-  const rules: string[] = [];
+  // The rule list for this configuration (47.1 D-13): the kept checkpoints' rules minus the rows the
+  // `delivery` setting drops. rulesToWrite reads `delivery` through install/delivery.ts, so an absent or
+  // invalid setting drops nothing (threat T-47.1-06).
+  const askPlan = rulesToWrite(config);
+  const rules: string[] = [...askPlan.rules];
   for (const checkpoint of ASK_RULE_CHECKPOINTS) {
-    if (toWrite.includes(checkpoint)) {
-      rules.push(...askRulesFor(checkpoint));
-      continue;
-    }
+    if (toWrite.includes(checkpoint)) continue;
     const cps =
       config !== null && typeof config === "object" && !Array.isArray(config)
         ? (config as Record<string, unknown>).checkpoints
@@ -10499,6 +10521,9 @@ function writeAskRules(): AskRulesOutcome {
       "skipped",
       `${checkpoint} is set to ${String(value)} in the factory configuration — no ask rule was written for it`,
     );
+  }
+  for (const omission of askPlan.omitted) {
+    report("skipped", deliverySkipText(omission));
   }
 
   // Parse and type-check the existing file. Nothing is written unless every level has the right type.

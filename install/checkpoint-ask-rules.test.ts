@@ -13,6 +13,7 @@ import {
   allAskRules,
   canonicalizeCheckpointDisposition,
   checkpointsToWrite,
+  rulesToWrite,
 } from "./checkpoint-ask-rules.js";
 
 // The four rule shapes measured against Claude Code's matcher (33.1-RESEARCH § Q1). `<tool>` is one
@@ -106,6 +107,43 @@ describe("checkpoint ask rules: which checkpoints are written", () => {
     expect(canonicalizeCheckpointDisposition("off")).toBe("off");
     for (const v of ["OFF", "Notify", " off", true, null, undefined, {}, []]) {
       expect(canonicalizeCheckpointDisposition(v)).toBe("block");
+    }
+  });
+});
+
+// THE DELIVERY GATE (phase 47.1, plan 47.1-03, DLV-07; 47.1 D-11, D-13). The rule strings and the pins
+// above do not change; only which rows rulesToWrite keeps for a given `delivery` setting.
+describe("checkpoint ask rules: the delivery gate (47.1 D-13)", () => {
+  const GH_MERGE = ["Bash(gh pr merge *)", "Bash(gh * pr merge *)", "Bash(gh * pr merge)"];
+  const GIT_PUSH = ["Bash(git push *)", "Bash(git * push *)", "Bash(git * push)"];
+  const DEPLOY = askRulesFor("production_requires_human_confirmation");
+
+  it("only the gh pr merge row and the git push row carry a delivery gate", () => {
+    const gated = ASK_RULE_ROWS.filter((row) => row.deliveryGate !== undefined).map((row) => [row.tool, row.deliveryGate]);
+    expect(gated).toEqual([
+      ["gh", "merger"],
+      ["git", "push_main"],
+    ]);
+    for (const row of ASK_RULE_ROWS) {
+      if (row.checkpoint === "production_requires_human_confirmation") expect(row.deliveryGate).toBeUndefined();
+    }
+  });
+
+  it("merger agent: 52 rules, none of the 3 gh pr merge forms, the 3 git push forms and all 49 deploy rules kept", () => {
+    const plan = rulesToWrite({ delivery: { merger: "agent" } });
+    expect(plan.rules.length).toBe(52);
+    for (const rule of GH_MERGE) expect(plan.rules).not.toContain(rule);
+    for (const rule of GIT_PUSH) expect(plan.rules).toContain(rule);
+    expect(plan.rules.filter((r) => DEPLOY.includes(r))).toEqual(DEPLOY);
+    expect(plan.omitted.map((o) => [o.key, [...o.rules]])).toEqual([["delivery.merger", GH_MERGE]]);
+  });
+
+  it("no delivery, and a wrong-case merger, give all 55 rules in allAskRules order and omit nothing", () => {
+    for (const cfg of [undefined, {}, { checkpoints: {} }, { delivery: { merger: "Agent" } }]) {
+      const plan = rulesToWrite(cfg);
+      expect(plan.rules).toEqual(allAskRules());
+      expect(plan.rules.length).toBe(55);
+      expect(plan.omitted).toEqual([]);
     }
   });
 });

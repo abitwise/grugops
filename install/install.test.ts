@@ -7556,6 +7556,12 @@ function writeCheckpointConfig(t: string, checkpoints: Record<string, unknown>):
   writeFileSync(join(t, ".grugops", "factory.config.json"), JSON.stringify({ checkpoints }, null, 2) + "\n");
 }
 const MERGE_RULES = askRulesFor("protected_branch_merge");
+// The two delivery-gated rows' rules (47.1 D-13).
+const GH_MERGE_RULES = MERGE_RULES.filter((rule) => rule.startsWith("Bash(gh "));
+function writeFactoryConfig(t: string, config: Record<string, unknown>): void {
+  mkdirSync(join(t, ".grugops"), { recursive: true });
+  writeFileSync(join(t, ".grugops", "factory.config.json"), JSON.stringify(config, null, 2) + "\n");
+}
 const USER_SETTINGS =
   '{"model":"x","permissions":{"ask":["Bash(git push *)","Bash(rm -rf *)"],"deny":["Read(.env)"]}}';
 
@@ -7642,6 +7648,19 @@ describe("ask rules: install side (D-18)", () => {
     expect(ask.length).toBe(49);
     for (const rule of MERGE_RULES) expect(ask).not.toContain(rule);
     expect(r.stdout).toMatch(/protected_branch_merge is set to off in the factory configuration — no ask rule was written for it/);
+  });
+
+  it("ask rules: delivery.merger agent writes no gh pr merge rule, every other rule, and a skipped line naming delivery.merger (47.1 D-13)", () => {
+    const target = makeFixture();
+    const home = mkTmp();
+    writeFactoryConfig(target, { delivery: { merger: "agent" } });
+    const r = runInstall(target, home);
+    expect(r.status, r.stdout).toBe(0);
+    const ask = readAsk(target);
+    expect(ask).toEqual(allAskRules().filter((rule) => !GH_MERGE_RULES.includes(rule)));
+    expect(ask.length).toBe(52);
+    for (const rule of GH_MERGE_RULES) expect(ask).not.toContain(rule);
+    expect(r.stdout).toMatch(/skipped\s+delivery\.merger is "agent" in the factory configuration, so no `gh pr merge` ask rule was written/);
   });
 
   it("ask rules: OFF, true and null are not a lowering — the merge rules are written (fail closed)", () => {

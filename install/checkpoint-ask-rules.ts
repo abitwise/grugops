@@ -39,7 +39,17 @@
 // DERIVE THE SET, ASSERT THE COUNT. Nothing below lists a rule string. Every rule is derived from
 // ASK_RULE_ROWS by askRulesFor(), and the test pins the derived count AND the literal number, so the
 // table and its expectation cannot shrink together unnoticed.
+//
+// THE DELIVERY GATE (phase 47.1, plan 47.1-03, DLV-07; 47.1 D-11, D-13). The two merge rows also follow
+// the `delivery` setting: `delivery.merger: "agent"` drops the `gh pr merge` row, and
+// `delivery.push_main: true` drops the `git push` row, because a prompt before every agent merge or
+// push would make those settings unusable. No deploy or publish row has a gate, so those 49 rules never
+// change. The setting is read through install/delivery.ts, whose predicates are true only for a
+// parsed-ok setting with the exact permissive value: an absent or invalid `delivery` opens no gate and
+// writes every rule (threat T-47.1-06). The git host stays the hard floor whatever this module writes.
 // ---------------------------------------------------------------------------
+
+import { parseDeliveryConfig, deliveryAgentMerges, deliveryPushesTarget } from "./delivery.js";
 
 /** The two checkpoints the installer translates into ask rules, in table order. */
 export const ASK_RULE_CHECKPOINTS = ["protected_branch_merge", "production_requires_human_confirmation"] as const;
@@ -49,6 +59,9 @@ export type AskRuleCheckpoint = (typeof ASK_RULE_CHECKPOINTS)[number];
 /** A checkpoint disposition as the factory configuration spells it. */
 export type CheckpointDisposition = "block" | "notify" | "off";
 
+/** The `delivery` keys that can drop a merge row (47.1 D-13). */
+export type AskRuleDeliveryGate = "merger" | "push_main";
+
 export interface AskRuleRow {
   readonly checkpoint: AskRuleCheckpoint;
   readonly tool: string;
@@ -56,6 +69,11 @@ export interface AskRuleRow {
   readonly verbs: readonly string[];
   /** Governing flags that apply wherever they appear after the tool. Each yields one rule. */
   readonly flags: readonly string[];
+  /**
+   * The `delivery` key whose permissive value drops this row (47.1 D-13): `merger` (`"agent"`) or
+   * `push_main` (`true`). Absent on every deploy and publish row, so those rules never change.
+   */
+  readonly deliveryGate?: AskRuleDeliveryGate;
 }
 
 const PROD: AskRuleCheckpoint = "production_requires_human_confirmation";
@@ -79,8 +97,8 @@ export const ASK_RULE_ROWS: readonly AskRuleRow[] = [
   { checkpoint: PROD, tool: "npm", verbs: ["publish"], flags: [] },
   { checkpoint: PROD, tool: "yarn", verbs: ["publish"], flags: [] },
   { checkpoint: PROD, tool: "pnpm", verbs: ["publish"], flags: [] },
-  { checkpoint: MERGE, tool: "gh", verbs: ["pr merge"], flags: [] },
-  { checkpoint: MERGE, tool: "git", verbs: ["push"], flags: [] },
+  { checkpoint: MERGE, tool: "gh", verbs: ["pr merge"], flags: [], deliveryGate: "merger" },
+  { checkpoint: MERGE, tool: "git", verbs: ["push"], flags: [], deliveryGate: "push_main" },
 ];
 
 /**
@@ -99,14 +117,21 @@ export function askRulesFor(checkpoint: AskRuleCheckpoint): string[] {
   const out: string[] = [];
   for (const row of ASK_RULE_ROWS) {
     if (row.checkpoint !== checkpoint) continue;
-    for (const verb of row.verbs) {
-      out.push(`Bash(${row.tool} ${verb} *)`);
-      out.push(`Bash(${row.tool} * ${verb} *)`);
-      out.push(`Bash(${row.tool} * ${verb})`);
-    }
-    for (const flag of row.flags) {
-      out.push(`Bash(${row.tool} *${flag}*)`);
-    }
+    out.push(...askRulesForRow(row));
+  }
+  return out;
+}
+
+/** The ask rules of one row, in the form order askRulesFor documents. */
+export function askRulesForRow(row: AskRuleRow): string[] {
+  const out: string[] = [];
+  for (const verb of row.verbs) {
+    out.push(`Bash(${row.tool} ${verb} *)`);
+    out.push(`Bash(${row.tool} * ${verb} *)`);
+    out.push(`Bash(${row.tool} * ${verb})`);
+  }
+  for (const flag of row.flags) {
+    out.push(`Bash(${row.tool} *${flag}*)`);
   }
   return out;
 }
@@ -144,6 +169,51 @@ export function checkpointsToWrite(config: unknown): AskRuleCheckpoint[] {
   return ASK_RULE_CHECKPOINTS.filter(
     (id) => canonicalizeCheckpointDisposition(Object.prototype.hasOwnProperty.call(checkpoints, id) ? checkpoints[id] : undefined) === "block",
   );
+}
+
+/** One row the delivery setting dropped: the row, the `delivery` key path that dropped it, and its rules. */
+export interface AskRuleOmission {
+  readonly row: AskRuleRow;
+  readonly key: "delivery.merger" | "delivery.push_main";
+  readonly rules: readonly string[];
+}
+
+/** What rulesToWrite decided for one configuration. */
+export interface AskRulePlan {
+  /** The rules to write, in ASK_RULE_CHECKPOINTS order and table order within each checkpoint. */
+  readonly rules: readonly string[];
+  /** The rows of a checkpoint at block that the delivery setting dropped, in table order. */
+  readonly omitted: readonly AskRuleOmission[];
+}
+
+/**
+ * The rules the installer writes for one parsed configuration (47.1 D-13): the rules of every checkpoint
+ * checkpointsToWrite keeps, minus the rows whose delivery gate the setting opens. A gate opens only
+ * through the fail-closed predicates of install/delivery.ts, so an absent, non-object or invalid
+ * `delivery`, or a wrong spelling such as `"Agent"` or `"true"`, drops nothing (threat T-47.1-06). A row
+ * of a lowered checkpoint is not listed as omitted: the checkpoint already removed it.
+ */
+export function rulesToWrite(config: unknown): AskRulePlan {
+  const delivery = parseDeliveryConfig(config);
+  const open: Record<AskRuleDeliveryGate, boolean> = {
+    merger: deliveryAgentMerges(delivery),
+    push_main: deliveryPushesTarget(delivery),
+  };
+  const kept = checkpointsToWrite(config);
+  const rules: string[] = [];
+  const omitted: AskRuleOmission[] = [];
+  for (const checkpoint of ASK_RULE_CHECKPOINTS) {
+    if (!kept.includes(checkpoint)) continue;
+    for (const row of ASK_RULE_ROWS) {
+      if (row.checkpoint !== checkpoint) continue;
+      if (row.deliveryGate !== undefined && open[row.deliveryGate]) {
+        omitted.push({ row, key: `delivery.${row.deliveryGate}`, rules: askRulesForRow(row) });
+        continue;
+      }
+      rules.push(...askRulesForRow(row));
+    }
+  }
+  return { rules, omitted };
 }
 
 /**
