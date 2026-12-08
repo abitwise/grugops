@@ -5,16 +5,16 @@ milestone_name: Upstream design, consultation and one-command install
 current_phase: "47.1"
 current_phase_name: Configurable fast flow to local main (INSERTED)
 status: executing
-stopped_at: Completed 47.1-01-PLAN.md
-last_updated: "2026-12-08T21:26:53.774Z"
+stopped_at: Completed 47.1-02-PLAN.md
+last_updated: "2026-12-08T21:45:39.911Z"
 last_activity: 2026-12-08
 last_activity_desc: Phase 47.1 execution started
-state_head: b1cc9ff058e0605800a8c66cd52e9f67f5a5ffc7
+state_head: 30e0ae6108d450e4d0d26fe6daca5170c77df87c
 progress:
   total_phases: 6
   completed_phases: 4
   total_plans: 103
-  completed_plans: 91
+  completed_plans: 92
   percent: 67
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-07 after Phase 47)
 ## Current Position
 
 Phase: 47.1 (Configurable fast flow to local main (INSERTED)) — EXECUTING
-Plan: 2 of 13
+Plan: 3 of 13
 Status: Ready to execute
 Last activity: 2026-12-08 — Phase 47.1 execution started
 
@@ -997,6 +997,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 47 P34 | 3 min | 2 tasks | 5 files |
 | Phase 47 P33 | 22min | 3 tasks | 13 files |
 | Phase 47.1 P01 | 11 min | 3 tasks | 12 files |
+| Phase 47.1 P02 | 17 min | 2 tasks | 51 files |
 
 ## Accumulated Context
 
@@ -2834,6 +2835,7 @@ Recent decisions affecting current work:
 - [Phase 47]: 47-33: the third Antigravity CLI live run passed on 1.5.25 (2026-12-07, typed by Olger); subagents.verifiedLive is set and the spawn-path docs carry the registry note; the approval way was not reported, so which approval key works stays UNKNOWN - verify
 - [Phase 47]: 47-33: CLAUDE.md's two Antigravity lines (host table row, Stack Patterns sentence) were not edited by the executor and are left for the human
 - [Phase 47.1]: 47.1-01: the delivery grammar lives in install/delivery.ts (pure, no imports); findings carry no planning IDs; target subset also refuses dot-led parts and HEAD
+- [Phase 47.1]: The D-15 Safety text has one source per surface: HARD_LIMIT renders both adapter bodies, and each skill source feeds its twin and the catalog; skill descriptions name the delivery setting without backticks (the canonical frontmatter form refuses U+0060)
 
 ### Pending Todos
 
@@ -3249,8 +3251,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-08T21:26:52.804Z
-Stopped at: Completed 47.1-01-PLAN.md
+Last session: 2026-12-08T21:45:38.960Z
+Stopped at: Completed 47.1-02-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
