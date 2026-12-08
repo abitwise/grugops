@@ -35,7 +35,7 @@ result. Any unverified field reads `UNKNOWN - verify` rather than an invented va
 
 | Skill | What it does | Page | Source |
 | --- | --- | --- | --- |
-| gate | Run the grugops PR quality gate — install, lint, typecheck, unit, build, e2e, bounded self-fix, then report. Recommendation only; never merges. | [gate](skills/gate.md) | [skills/gate/SKILL.md](https://github.com/abitwise/grugops/blob/main/skills/gate/SKILL.md) |
+| gate | Run the grugops PR quality gate — install, lint, typecheck, unit, build, e2e, bounded self-fix, the agent code review, then report. The change lands as `delivery` allows; by default a human merges the PR. | [gate](skills/gate.md) | [skills/gate/SKILL.md](https://github.com/abitwise/grugops/blob/main/skills/gate/SKILL.md) |
 | grugops | The grugops factory dispatcher — route any software-delivery request through the Orchestrator (bootstrap, plan, implement, gate, UAT, release). | [grugops](skills/grugops.md) | [skills/grugops/SKILL.md](https://github.com/abitwise/grugops/blob/main/skills/grugops/SKILL.md) |
 | map | Map or bootstrap a repo with the grugops factory — greenfield scaffold or brownfield survey, then seed the factory state. | [map](skills/map.md) | [skills/map/SKILL.md](https://github.com/abitwise/grugops/blob/main/skills/map/SKILL.md) |
 | plan | Plan work with the grugops factory — turn an idea into epics, or turn an epic into ready tickets. | [plan](skills/plan.md) | [skills/plan/SKILL.md](https://github.com/abitwise/grugops/blob/main/skills/plan/SKILL.md) |

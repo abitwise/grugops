@@ -40,4 +40,4 @@ runtime ignores, and never claim an enforcement you lack.
   `agent-factory/roles/_role-switch-protocol.md` — one window, prior context dropped between
   roles — and announce it.
 
-Never merge to a protected branch. Never deploy to prod. Humans always hold merge and deploy.
+Agents merge only where the delivery setting a named human chose allows them to, and never merge a branch that setting leaves protected. Agents never deploy to production without named human confirmation. The git host is the hard floor for every branch and environment protected there.

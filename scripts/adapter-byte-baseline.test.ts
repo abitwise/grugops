@@ -261,6 +261,50 @@ const RECORDED_COORDINATOR_BODY: readonly { readonly from: string; readonly to: 
   },
 ];
 
+/**
+ * (Plan 47.1-02, 2026-12-08, D-15) The Safety line EVERY adapter ends with, recorded once for all of them. The pinned
+ * tree carries the old line in two wrappings: the role body broke it across two lines, and the coordinator body
+ * rendered the generator constant on one. Each record is a literal `from` -> `to`. Every baseline adapter, and the
+ * baseline base adapter a level adapter is compared against, must carry exactly one occurrence of exactly one `from`
+ * before the record applies, so a stale record, a missing line or a doubled line fails loudly. Every other byte stays
+ * the baseline's. No comparison was deleted or weakened to admit this change (D-3).
+ */
+const D15_SAFETY_LINE =
+  "Agents merge only where the delivery setting a named human chose allows them to, and never merge a branch that " +
+  "setting leaves protected. Agents never deploy to production without named human confirmation. The git host is the " +
+  "hard floor for every branch and environment protected there.";
+const SAFETY_LINE_REASON =
+  "Plan 47.1-02 (D-15): the Safety line narrowed to the delivery setting a named human chose";
+const RECORDED_SAFETY_LINE: readonly { readonly from: string; readonly to: string; readonly reason: string }[] = [
+  {
+    // The role body: the old line hand-wrapped across two lines. The generator now renders its one constant here too.
+    from: "Never merge to a protected branch. Never deploy to prod. Humans always hold merge and\ndeploy.",
+    to: D15_SAFETY_LINE,
+    reason: SAFETY_LINE_REASON,
+  },
+  {
+    // The coordinator body: the old generator constant on one line.
+    from: "Never merge to a protected branch. Never deploy to prod. Humans always hold merge and deploy.",
+    to: D15_SAFETY_LINE,
+    reason: SAFETY_LINE_REASON,
+  },
+];
+
+/**
+ * Apply the one RECORDED_SAFETY_LINE record whose `from` occurs in `text`. Exactly one record must occur, exactly
+ * once; anything else returns a finding instead of a text, so the caller reports it as a difference.
+ */
+const applySafetyLine = (label: string, text: string): { text: string } | { finding: string } => {
+  const hits = RECORDED_SAFETY_LINE.map((r) => ({ r, n: text.split(r.from).length - 1 })).filter((h) => h.n > 0);
+  if (hits.length !== 1 || (hits[0] as { n: number }).n !== 1) {
+    return {
+      finding: `${label} — RECORDED_SAFETY_LINE: expected exactly one occurrence of exactly one recorded \`from\`, found ${JSON.stringify(hits.map((h) => h.n))}`,
+    };
+  }
+  const { r } = hits[0] as { r: (typeof RECORDED_SAFETY_LINE)[number] };
+  return { text: text.replace(r.from, r.to) };
+};
+
 const recordedAddedNames = (): string[] => RECORDED_ADDED.map((r) => r.name).sort();
 const recordedLevelAdapters = (): Extract<RecordedAdded, { kind: "level" }>[] =>
   RECORDED_ADDED.filter((r): r is Extract<RecordedAdded, { kind: "level" }> => r.kind === "level");
@@ -390,6 +434,17 @@ describe("MODEL-01: the adapters are byte-identical to the Phase 39 start baseli
     for (const r of RECORDED_CHANGED) {
       expect(r.from, `${r.name}: a change record whose from and to are equal admits nothing`).not.toBe(r.to);
     }
+    // (Plan 47.1-02) The Safety-line records: each changes something, the two `from`s cannot both match one line, and
+    // every record names its reason.
+    for (const r of RECORDED_SAFETY_LINE) {
+      expect(r.from, "a RECORDED_SAFETY_LINE record whose from and to are equal admits nothing").not.toBe(r.to);
+      expect(r.reason, "a RECORDED_SAFETY_LINE record without its reason").toContain("47.1-02");
+    }
+    for (const r of RECORDED_SAFETY_LINE) {
+      for (const other of RECORDED_SAFETY_LINE) {
+        if (r !== other) expect(r.from.includes(other.from), "one RECORDED_SAFETY_LINE `from` contains another").toBe(false);
+      }
+    }
     for (const r of recordedLevelAdapters()) {
       expect(r.effort, `${r.name}: a level record carries an empty effort literal`).not.toBe("");
       expect(r.model, `${r.name}: a level record carries an empty model literal`).not.toBe("");
@@ -501,6 +556,13 @@ describe("MODEL-01: the adapters are byte-identical to the Phase 39 start baseli
         lines[at] = (lines[at] as string).replace(change.from, change.to);
         expected = Buffer.from(lines.join("\n"), "utf8");
       }
+      // (Plan 47.1-02) The recorded Safety-line change, which every shared adapter carries.
+      const safety = applySafetyLine(name, expected.toString("utf8"));
+      if ("finding" in safety) {
+        differing.push(safety.finding);
+        continue;
+      }
+      expected = Buffer.from(safety.text, "utf8");
       if (!expected.equals(work)) {
         differing.push(`${name} — baseline ${String(base.length)} bytes (expected ${String(expected.length)} after the recorded changes), working tree ${String(work.length)} bytes`);
       }
@@ -511,7 +573,7 @@ describe("MODEL-01: the adapters are byte-identical to the Phase 39 start baseli
     ).toEqual([]);
   });
 
-  it("a level adapter is the baseline base adapter of its role with exactly five transforms: the name, the description's use-when clause and level suffix, the model, one inserted effort line and the inserted level body line (D-3, D-13, D-14)", () => {
+  it("a level adapter is the baseline base adapter of its role with exactly five transforms: the name, the description's use-when clause and level suffix, the model, one inserted effort line and the inserted level body line, plus the recorded Safety-line change of plan 47.1-02 (D-3, D-13, D-14, D-15)", () => {
     const levels = recordedLevelAdapters();
     expect(levels.length, "PREMISE: at least one level record, or this case holds over nothing").toBeGreaterThan(0);
     const working = workingAdapterNames();
@@ -557,10 +619,16 @@ describe("MODEL-01: the adapters are byte-identical to the Phase 39 start baseli
         `${desc.slice(0, desc.indexOf(useWhen) + useWhen.length)}` +
         `the Tech Lead's plan names ${record.name}; never for unscored work. Level: ${record.level}."`;
       out[nameAt] = `name: ${record.name}`;
-      const expected = Buffer.from(out.join("\n"), "utf8");
+      // (Plan 47.1-02) The sixth transform: the recorded Safety-line change, which the base adapter carries too.
+      const safety = applySafetyLine(`${record.name} from ${baseName}`, out.join("\n"));
+      if ("finding" in safety) {
+        differing.push(safety.finding);
+        continue;
+      }
+      const expected = Buffer.from(safety.text, "utf8");
       const work = readFileSync(join(ROOT, ADAPTER_DIR, `${record.name}${MD}`));
       if (!expected.equals(work)) {
-        differing.push(`${record.name} — expected ${String(expected.length)} bytes from ${baseName} at the baseline with the five recorded transforms, working tree ${String(work.length)} bytes`);
+        differing.push(`${record.name} — expected ${String(expected.length)} bytes from ${baseName} at the baseline with the five recorded transforms and the recorded Safety-line change, working tree ${String(work.length)} bytes`);
       }
     }
     expect(

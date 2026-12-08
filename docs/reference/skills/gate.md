@@ -1,7 +1,7 @@
 <!-- GENERATED — do not hand-edit. Re-run: node scripts/generate-catalog.js -->
 # gate
 
-Run the grugops PR quality gate — install, lint, typecheck, unit, build, e2e, bounded self-fix, then report. Recommendation only; never merges.
+Run the grugops PR quality gate — install, lint, typecheck, unit, build, e2e, bounded self-fix, the agent code review, then report. The change lands as `delivery` allows; by default a human merges the PR.
 
 ## Invocation
 

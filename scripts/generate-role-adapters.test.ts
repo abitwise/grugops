@@ -538,6 +538,30 @@ describe("generate-role-adapters.js (SPAWN-01 adapter generator)", () => {
     }
   });
 
+  // ── (3b) The Safety line (plan 47.1-02, D-15) — one generator constant, every adapter ────────
+  // The D-15 text is written here in full rather than imported: the generator writes its adapters when
+  // imported, so it exports nothing, and a copy read from the generator would move with the generator.
+  it("every adapter, scratch and live, ends with the D-15 Safety text on one line and none says `always hold merge` (47.1-02)", () => {
+    const D15 =
+      "Agents merge only where the delivery setting a named human chose allows them to, and never merge a branch " +
+      "that setting leaves protected. Agents never deploy to production without named human confirmation. The git " +
+      "host is the hard floor for every branch and environment protected there.";
+    const m = scratch(SAMPLE_ROLES);
+    expect(runIn(m).status).toBe(0);
+    const bodies: [string, string][] = [
+      ...Object.entries(snapshot(agentsDir(m))).map(([n, b]): [string, string] => [`scratch ${n}`, b]),
+      ...readdirSync(LIVE_AGENTS)
+        .filter((f) => f.endsWith(".md"))
+        .map((f): [string, string] => [`live ${f}`, readFileSync(join(LIVE_AGENTS, f), "utf8")]),
+    ];
+    expect(bodies.length, "PREMISE: adapters to check").toBeGreaterThan(SAMPLE_ROLES.length);
+    for (const [name, body] of bodies) {
+      expect(body.split(D15).length - 1, `${name}: the D-15 Safety text occurs exactly once`).toBe(1);
+      expect(body, `${name}: the old Safety line survives`).not.toContain("always hold merge");
+      expect(body.trimEnd().endsWith(D15), `${name}: the D-15 Safety text is the adapter's last line`).toBe(true);
+    }
+  });
+
   // ── (4) Grant arithmetic (D-09/D-10) — asserted against the LIVE committed adapters ──────────
   it("exactly one live adapter carries the coordinator marker and its grant closes over the set", () => {
     const files = readdirSync(LIVE_AGENTS).filter((f) => f.endsWith(".md")).sort();

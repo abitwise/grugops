@@ -578,3 +578,41 @@ describe("phase 42 SKILL-02 evaluation record structure", () => {
     expect(problems(noTrigger)).toContain("no security-advisory revisit trigger");
   });
 });
+
+// Plan 47.1-02 (DLV-10; D-15, D-17): the Safety line every skill restates is the D-15 text, written here in
+// full so a drifted skill cannot move this expectation with it. The gate skill no longer promises it never
+// merges: whether the change lands is the `delivery` setting's call, a pull request a human merges by default.
+const D15_SAFETY =
+  "Agents merge only where the delivery setting a named human chose allows them to, and never merge a branch " +
+  "that setting leaves protected. Agents never deploy to production without named human confirmation. The git " +
+  "host is the hard floor for every branch and environment protected there.";
+
+/** The `description:` value of a skill's frontmatter. */
+function skillDescription(text: string): string {
+  const line = text.split("\n").find((l) => l.startsWith("description: "));
+  expect(line, "a skill without a description line").toBeDefined();
+  return (line as string).slice("description: ".length);
+}
+
+/** A skill's body: everything after the closing frontmatter fence. */
+function skillBody(text: string): string {
+  const lines = text.split("\n");
+  const close = lines.indexOf("---", 1);
+  expect(close, "a skill without a closed frontmatter block").toBeGreaterThan(0);
+  return lines.slice(close + 1).join("\n");
+}
+
+describe("the skills state the D-15 Safety rule and promise only what `delivery` allows (47.1-02; DLV-10, D-15, D-17)", () => {
+  const GATE = readFileSync(join(ROOT, "skills/gate/SKILL.md"), "utf8");
+
+  it("the gate skill carries the D-15 text once and not the old Safety line", () => {
+    expect(occurrences(GATE, D15_SAFETY)).toBe(1);
+    expect(GATE).not.toContain("always hold merge");
+  });
+
+  it("the gate skill's description and body name `delivery` and no longer say the gate never merges", () => {
+    expect(skillDescription(GATE)).toContain("delivery");
+    expect(skillBody(GATE)).toContain("`delivery`");
+    expect(GATE).not.toContain("never merges");
+  });
+});

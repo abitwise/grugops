@@ -259,7 +259,12 @@ function yamlQuote(s) {
 // The move was proven behavior-preserving before anything depended on it: `npm run
 // freshness:adapters` regenerated all seventeen adapters into a temp mirror and byte-compared them
 // against the committed ones, exiting 0.
-const HARD_LIMIT = "Never merge to a protected branch. Never deploy to prod. Humans always hold merge and deploy.";
+// The Safety line every adapter ends with: the D-15 text of plan 47.1-02, the narrowed hard Safety
+// constraint, verbatim. It is the ONE source both adapter bodies render (the role body used to carry a
+// hand-wrapped copy), and scripts/adapter-byte-baseline.test.ts records the change from the old line.
+const HARD_LIMIT = "Agents merge only where the delivery setting a named human chose allows them to, and never merge a " +
+    "branch that setting leaves protected. Agents never deploy to production without named human " +
+    "confirmation. The git host is the hard floor for every branch and environment protected there.";
 // The lens slot whose lens the routing pass names at run time (D-05). A literal rather than an import
 // of scripts/consult-model.js, because that module is outside this generator's import closure, which
 // install.ts GENERATOR_TWINS mirrors by a hand-kept list. guard_kit_counts compares every declared lens
@@ -508,8 +513,7 @@ function specialistBody(a) {
         "",
         "Publish your typed notes per `agent-factory/workflows/16-context-read-write.md`. The shared verified context is the only memory — read what earlier roles published, publish your own, and expect nothing to have been passed to you by whoever activated you.",
         "",
-        "Never merge to a protected branch. Never deploy to prod. Humans always hold merge and",
-        "deploy.",
+        HARD_LIMIT,
     ];
 }
 // The board path below is a literal, not an import of install/state-layout.js: this file is copied by
