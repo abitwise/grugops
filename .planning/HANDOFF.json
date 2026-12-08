@@ -1,0 +1,44 @@
+{
+  "version": "1.0",
+  "timestamp": "2026-12-08T22:33:18.041Z",
+  "phase": "47.1",
+  "phase_name": "Configurable fast flow to local main (INSERTED)",
+  "phase_dir": ".planning/phases/47.1-configurable-fast-flow-to-local-main",
+  "plan": 5,
+  "task": 0,
+  "total_tasks": 13,
+  "status": "paused",
+  "completed_tasks": [
+    {"id": 1, "name": "47.1-01 delivery grammar module, validator arm, config reference", "status": "done", "commit": "ad8fe6ef"},
+    {"id": 2, "name": "47.1-02 D-15 Safety line in adapters and skills", "status": "done", "commit": "7101b365"},
+    {"id": 3, "name": "orchestrator post-wave-1 fix: LANG-07 NON_TEST_MODULE_COUNT 131 -> 132", "status": "done", "commit": "46a08d67"},
+    {"id": 4, "name": "47.1-03 installer ask rules follow delivery (DLV-07)", "status": "done", "commit": "444f8ba0"},
+    {"id": 5, "name": "47.1-04 Workflow 05 agent code review, manual review stop, landing", "status": "done", "commit": "f4344331"}
+  ],
+  "remaining_tasks": [
+    {"id": 6, "name": "47.1-05 retire checkpoints.open_pr into delivery.merger (wave 3)", "status": "not_started"},
+    {"id": 7, "name": "47.1-06 finish open_pr retirement outside workflows (wave 4)", "status": "not_started"},
+    {"id": 8, "name": "47.1-07 protected sets in commit convention (wave 4)", "status": "not_started"},
+    {"id": 9, "name": "47.1-08 one place to choose delivery (wave 5)", "status": "not_started"},
+    {"id": 10, "name": "47.1-09 per-ticket stricter route (wave 6)", "status": "not_started"},
+    {"id": 11, "name": "47.1-10 roles reach the landing (wave 7)", "status": "not_started"},
+    {"id": 12, "name": "47.1-11 headline safety claims in substrate and front doors (wave 8)", "status": "not_started"},
+    {"id": 13, "name": "47.1-12 remaining public claims (wave 9)", "status": "not_started"},
+    {"id": 14, "name": "47.1-13 red-team round, autonomous:false checkpoint (wave 10)", "status": "not_started"},
+    {"id": 15, "name": "post-phase: full suite in a clean worktree of final HEAD, compared by test name to the baseline; then verify_phase_goal", "status": "not_started"}
+  ],
+  "blockers": [],
+  "async_jobs": [],
+  "human_actions_pending": [
+    {"action": "Take part in plan 47.1-13's red-team checkpoint (autonomous: false)", "context": "Wave 10; the executor will return a checkpoint that needs the human", "blocking": false}
+  ],
+  "decisions": [
+    {"decision": "Executors run sequentially on main, one plan at a time", "rationale": "workflow.use_worktrees=false resolves ISOLATION=none; branching_strategy none", "phase": "47.1"},
+    {"decision": "Executors run targeted tests only; the full suite runs once after plan 13", "rationale": "The suite takes over 20 minutes and can fail falsely on the shared /tmp quota", "phase": "47.1"},
+    {"decision": "Executor prompts pass the execute-plan, summary, checkpoints, worktree-path-safety and executor-examples files as paths to Read, and the bound root-pin guard as a script path", "rationale": "Inlining about 128 KB per dispatch would exhaust the orchestrator context", "phase": "47.1"},
+    {"decision": "Orchestrator moved the LANG-07 pin to 132 between waves rather than deferring it", "rationale": "No later plan owned it, and six foundation-guard tests were red on main", "phase": "47.1"}
+  ],
+  "uncommitted_files": ["?? grugops-roadmap-proposal.md"],
+  "next_action": "Run /gsd-execute-phase 47.1; it skips plans 01-04 (SUMMARY present) and dispatches 47.1-05 (wave 3)",
+  "context_notes": "Baseline full suite at 924aae2f (clean checkout without the untracked proposal file): 15524 tests, 4 failed; names are in .continue-here.md. check:flip-manifest fails at 924aae2f too (pre-existing). check:public-docs, check:banned-claims and check:state-paths fail only on the untracked grugops-roadmap-proposal.md, which belongs to the user and must never be staged."
+}
