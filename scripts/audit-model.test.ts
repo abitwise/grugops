@@ -322,6 +322,40 @@ describe("audit-model: the closed sets", () => {
     expect(floor!.why).toMatch(/nothing at run time reads it \(33\.1 D-17, D-26\)/);
   });
 
+  // Plan 47.1-05 (DLV-03, 47.1 D-12, D-13, D-15): the merge floor binds only the branches the chosen `delivery` leaves
+  // protected. These three cases pin the narrowed text where the public guarantees page reads it.
+  it("protected_branch_merge `why` opens with the D-15 sentence and keeps the git-host hard floor (47.1-05)", () => {
+    const floor = SAFETY_FLOORS.find((f) => f.id === "protected_branch_merge")!;
+    expect(floor.why.startsWith(
+      "Agents merge only where the delivery setting a named human chose allows them to, and never merge a branch that setting leaves protected.",
+    )).toBe(true);
+    expect(floor.why).toContain("`delivery.flow: local-main`");
+    expect(floor.why).toMatch(/every other protected branch[^.]*stays protected/);
+    expect(floor.why).toMatch(/The hard floor is the git host/);
+    expect(floor.why).toContain("tools/grugops/host-protection.js");
+    expect(floor.why).not.toMatch(/^Agents never merge a protected branch\./);
+  });
+
+  it("protected_branch_merge speed bump names the two delivery keys that drop an ask rule (47.1-05, D-13)", () => {
+    const floor = SAFETY_FLOORS.find((f) => f.id === "protected_branch_merge")!;
+    const bump = floor.enforcement.speedBump!;
+    expect(bump).toContain("`delivery.merger: agent`");
+    expect(bump).toContain("`delivery.push_main: true`");
+    expect(bump).toMatch(/`delivery\.merger: agent` drops the `gh pr merge` rules/);
+    expect(bump).toMatch(/`delivery\.push_main: true` drops the `git push` rules/);
+    expect(bump).toContain("not a security boundary");
+  });
+
+  it("protected_branch_merge prose says the roles merge only where delivery allows (47.1-05, D-12)", () => {
+    const floor = SAFETY_FLOORS.find((f) => f.id === "protected_branch_merge")!;
+    const prose = floor.enforcement.prose;
+    expect(prose).toMatch(/merge only where `delivery` allows/);
+    expect(prose).toContain("never merge a branch it leaves protected");
+    expect(prose).toContain("`delivery.merger: human`");
+    expect(prose).toMatch(/stop at the pull request and a human merges/);
+    expect(prose).not.toContain("a human holds the merge");
+  });
+
   it("every SAFETY_FLOORS `why` names its enforcement tier and no retired session grant (33.1 D-26)", () => {
     const tier: Record<string, RegExp> = {
       protected_branch_merge: /The hard floor is the git host/,

@@ -220,7 +220,7 @@ There is no fourth value. The roster is closed and lives once, in `scripts/check
 
 | Checkpoint | Tier | Default | The stop it names |
 |------------|------|---------|-------------------|
-| `protected_branch_merge` | floor | `block` | An agent merging a protected branch. |
+| `protected_branch_merge` | floor | `block` | An agent merging a branch the chosen `delivery` leaves protected: under `delivery.flow: local-main` the `delivery.target` branch is not protected for the landing merge, and every other protected branch is. |
 | `production_requires_human_confirmation` | floor | `block` | A production deploy without a named human confirming it. |
 | `test_integrity` | floor | `block` | Weakened, skipped or disabled tests passing unsurfaced. **`off` is refused for this id** (TINT-03); `notify` is the matrix spelling of the legacy `warn`. |
 | `commit_to_branch` | — | `off` | An agent committing to a working branch. The permissive default is deliberate: committing to a branch is what the factory does on every ticket. |

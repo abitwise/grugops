@@ -293,7 +293,7 @@ export interface SafetyFloor {
 // enforced. Phase 30 replaces it with the enforced ternary matrix, so a floor id naming it would
 // name a dial that no longer exists. D-06 splits the grade into two checkpoints — `commit_to_branch`
 // and `open_pr` — and `open_pr` is the FLOOR-tier half: it is the one that carries the "the agent
-// stops at a pull request, a human holds the merge" claims that four of the six `kind: safety`
+// stops at a pull request and a human merges" claims that four of the six `kind: safety`
 // registry rows assert. `commit_to_branch` is a roster member and NOT a floor, because its
 // documented grade default is the permissive one, and a floor that is permissive by default is a
 // floor in name only.
@@ -348,13 +348,14 @@ export const SAFETY_FLOORS: readonly SafetyFloor[] = [
   {
     id: "protected_branch_merge",
     configPath: "checkpoints.protected_branch_merge",
-    why: "Agents never merge a protected branch. The hard floor is the git host: branch protection or a ruleset on each protected branch meeting every branch item of the git-host setup checklist in `install/README.md` §5, reported read-only by `tools/grugops/host-protection.js` (D-19). The installer's Claude Code ask rules for `git push` and `gh pr merge` are a speed bump in front of it (D-18). The config cell (`checkpoints.protected_branch_merge`, default `block`) decides whether those rules are written, and nothing at run time reads it (33.1 D-17, D-26).",
+    why: "Agents merge only where the delivery setting a named human chose allows them to, and never merge a branch that setting leaves protected. Under `delivery.flow: local-main` the `delivery.target` branch is not protected for the landing merge; every other protected branch, such as `master` or an entry a project adds to `protected_branches`, stays protected (47.1 D-12, D-15). The hard floor is the git host: branch protection or a ruleset on each protected branch meeting every branch item of the git-host setup checklist in `install/README.md` §5, reported read-only by `tools/grugops/host-protection.js` (D-19). The installer's Claude Code ask rules for `git push` and `gh pr merge` are a speed bump in front of it (D-18); `delivery.merger: agent` drops the `gh pr merge` rules and `delivery.push_main: true` drops the `git push` rules (47.1 D-13). The config cell (`checkpoints.protected_branch_merge`, default `block`) decides whether those rules are written, and nothing at run time reads it (33.1 D-17, D-26).",
     enforcement: {
       hardFloor:
         "The git host: branch protection or a ruleset on each protected branch meeting every branch item of the git-host setup checklist in `install/README.md` §5. Reported read-only by `tools/grugops/host-protection.js`.",
       speedBump:
-        "Claude Code ask rules for `git push` and `gh pr merge`, written by the installer (standalone install only; not a security boundary).",
-      prose: "The roles stop at the pull request; a human holds the merge.",
+        "Claude Code ask rules for `git push` and `gh pr merge`, written by the installer (standalone install only; not a security boundary). `delivery.merger: agent` drops the `gh pr merge` rules and `delivery.push_main: true` drops the `git push` rules.",
+      prose:
+        "The roles merge only where `delivery` allows and never merge a branch it leaves protected; under the default `delivery.merger: human` they stop at the pull request and a human merges.",
     },
   },
 ];
