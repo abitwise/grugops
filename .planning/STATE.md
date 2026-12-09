@@ -4,17 +4,17 @@ milestone: v3.1
 milestone_name: Upstream design, consultation and one-command install
 current_phase: "47.1"
 current_phase_name: Configurable fast flow to local main (INSERTED)
-status: verifying
-stopped_at: Completed 47.1-13-PLAN.md
-last_updated: "2026-12-09T11:51:48.810Z"
+status: executing
+stopped_at: Completed 47.1-14-PLAN.md
+last_updated: "2026-12-09T12:03:15.529Z"
 last_activity: 2026-12-09
 last_activity_desc: Phase 47.1 execution started
-state_head: b6a21457214036d142ad81265903f24accee8522
+state_head: a901e72d0e2f34761d173927a1be04c40ea8d604
 progress:
   total_phases: 6
   completed_phases: 4
   total_plans: 106
-  completed_plans: 103
+  completed_plans: 104
   percent: 67
 ---
 
@@ -29,9 +29,9 @@ See: .planning/PROJECT.md (updated 2026-12-07 after Phase 47)
 
 ## Current Position
 
-Phase: 47.1 (Configurable fast flow to local main (INSERTED)) — READY TO EXECUTE
-Plan: 13 of 16
-Status: Gap plans 47.1-14 to 47.1-16 planned (12 red-team fix-now items) — run /gsd-execute-phase 47.1 --gaps-only
+Phase: 47.1 (Configurable fast flow to local main (INSERTED)) — EXECUTING
+Plan: 15 of 16
+Status: Ready to execute
 Last activity: 2026-12-09 — Phase 47.1 execution started
 
 ## Gap-closure round 7 — PLANNED 2026-08-06, ready to execute
@@ -1009,6 +1009,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 47.1 P11 | 12 min | 3 tasks | 8 files |
 | Phase 47.1 P12 | 14 min | 3 tasks | 8 files |
 | Phase 47.1 P13 | 24 min | 3 tasks | 2 files |
+| Phase 47.1 P14 | 5min | 3 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -2877,6 +2878,9 @@ Recent decisions affecting current work:
 - [Phase 47.1]: 47.1-12: every changed guide claim (C-28-001, -052, -054, -059, -060, -064, -065, -072) stays true; no banned-claims list concerns merging
 - [Phase 47.1]: 47.1-12: install/package-manifest.test.ts bans six retired merge sentences from every packed .md (CHANGELOG.md exempt) and the plugin manifests
 - [Phase 47.1]: 47.1-13 red-team ruling (accepted by Olger, 2026-12-09): proposals as listed. Fix now via /gsd-plan-phase 47.1 --gaps: R-02, R-03, R-04, R-06 (high), R-07, R-10, R-11, R-12, R-13, R-15, R-17, R-18 (own board). Accept: R-01, R-05, R-08, R-09, R-14. Transfer: R-16 to Phase 48, R-19 to the release that ships 47.1.
+- [Phase 47.1]: 47.1-14: R-06 — an agent merges a pull request only when gh pr view --json baseRefName equals delivery.target; a wrong base is never changed by the agent and ends AWAITING_HUMAN_MERGE
+- [Phase 47.1]: 47.1-14: R-11 — under delivery.merger: agent, a PASS_WITH_RISKS risk or overridden severity lands only after a human:<name> decision note naming S; Security/NFR role and Workflow 15 unchanged
+- [Phase 47.1]: 47.1-14: R-04 — %(upstream:remotename) empty or . means no remote: no push, no remote picked, no upstream set, observation plus a message to the human
 
 ### Pending Todos
 
@@ -3293,8 +3297,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-09T11:09:35.584Z
-Stopped at: Completed 47.1-13-PLAN.md
+Last session: 2026-12-09T12:03:14.109Z
+Stopped at: Completed 47.1-14-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
