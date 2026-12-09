@@ -409,6 +409,8 @@ const RETIRED_MERGE_SENTENCES: readonly string[] = [
   "merge and deploy stay with humans",
   "a human holds the merge",
   "agents never merge",
+  // Plan 47.1-16 (R-15, D-17): false under an agent merge or `delivery.flow: local-main`.
+  "merge and deploy remain human decisions",
 ];
 
 /** The one shipped file the guard does not read, by name only: it records history. */
