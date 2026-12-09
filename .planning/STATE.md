@@ -5,16 +5,16 @@ milestone_name: Upstream design, consultation and one-command install
 current_phase: "47.1"
 current_phase_name: Configurable fast flow to local main (INSERTED)
 status: executing
-stopped_at: Completed 47.1-14-PLAN.md
-last_updated: "2026-12-09T12:03:15.529Z"
+stopped_at: Completed 47.1-15-PLAN.md
+last_updated: "2026-12-09T12:09:51.355Z"
 last_activity: 2026-12-09
 last_activity_desc: Phase 47.1 execution started
-state_head: a901e72d0e2f34761d173927a1be04c40ea8d604
+state_head: 48388641bf8b66cea417cdc9dfdc6c7f3407152c
 progress:
   total_phases: 6
   completed_phases: 4
   total_plans: 106
-  completed_plans: 104
+  completed_plans: 105
   percent: 67
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-07 after Phase 47)
 ## Current Position
 
 Phase: 47.1 (Configurable fast flow to local main (INSERTED)) — EXECUTING
-Plan: 15 of 16
+Plan: 16 of 16
 Status: Ready to execute
 Last activity: 2026-12-09 — Phase 47.1 execution started
 
@@ -1010,6 +1010,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 47.1 P12 | 14 min | 3 tasks | 8 files |
 | Phase 47.1 P13 | 24 min | 3 tasks | 2 files |
 | Phase 47.1 P14 | 5min | 3 tasks | 4 files |
+| Phase 47.1 P15 | 8min | 3 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -2881,6 +2882,8 @@ Recent decisions affecting current work:
 - [Phase 47.1]: 47.1-14: R-06 — an agent merges a pull request only when gh pr view --json baseRefName equals delivery.target; a wrong base is never changed by the agent and ends AWAITING_HUMAN_MERGE
 - [Phase 47.1]: 47.1-14: R-11 — under delivery.merger: agent, a PASS_WITH_RISKS risk or overridden severity lands only after a human:<name> decision note naming S; Security/NFR role and Workflow 15 unchanged
 - [Phase 47.1]: 47.1-14: R-04 — %(upstream:remotename) empty or . means no remote: no push, no remote picked, no upstream set, observation plus a message to the human
+- [Phase 47.1]: 47.1-15: R-02/R-07 fixed in text only; protected_branch_merge keeps floor/block, installer unchanged; lowering the cell drops only the speed bump and the record
+- [Phase 47.1]: 47.1-15: a disposition file for files the diff-disposition gate does not watch carries inert record rows, since a zero-row file is refused
 
 ### Pending Todos
 
@@ -3297,8 +3300,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-09T12:03:14.109Z
-Stopped at: Completed 47.1-14-PLAN.md
+Last session: 2026-12-09T12:09:49.770Z
+Stopped at: Completed 47.1-15-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
