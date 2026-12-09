@@ -62,7 +62,7 @@ This dogfood runs at `autonomy=pr`. It NEVER deploys to production.
   deploy or publish command. They do not stop a command that is not matched, and the plugin form
   carries none.
 
-These constraints uphold V14: humans always hold merge and deploy.
+These constraints uphold V14: a named human chooses how work lands and confirms every production deploy.
 
 ## Prerequisites
 

@@ -84,7 +84,7 @@ limit (default from `factory.config.json#wip_limits`):
 | In Design | structure/ADR being decided | Architect/Design | 2 |
 | Ready for Dev | analysis and design recorded as typed notes per Workflow 16, ticket sized | Orchestrator | 6 |
 | In Development | code being written | Software Engineer | 3 (== max parallel tickets) |
-| In Review | PR + QE running | QE/E2E | 3 |
+| In Review | gate, agent review + QE running | QE/E2E | 3 |
 | In Security/NFR | risk/compliance gate | Security/NFR | 2 |
 | Ready for UAT | gates passed | UAT Planner | 4 |
 | In UAT | business acceptance | UAT Planner | 4 |

@@ -3168,4 +3168,24 @@ describe("the last shipped merge claims and the own board (47.1-16; R-15, R-17, 
     expect(when).toContain("the gate runs, the result is recorded, `delivery` decides who merges.");
     expect(when).not.toContain("the result is recorded, a human decides.");
   });
+
+  const RUNBOOK = readFileSync(join(ROOT, "docs/dogfood-human-runbook.md"), "utf8");
+  const inReview = (rel: string): string | undefined =>
+    readFileSync(join(ROOT, rel), "utf8")
+      .split(/\r?\n/)
+      .find((l) => l.startsWith("| In Review |"));
+
+  it("R-17: the runbook says a named human chooses how work lands, not that humans always hold the merge", () => {
+    expect(RUNBOOK).not.toContain("always hold merge");
+    expect(RUNBOOK).toContain(
+      "These constraints uphold V14: a named human chooses how work lands and confirms every production deploy.",
+    );
+  });
+
+  it("R-18: grugops's own board gives `In Review` the seed board's text", () => {
+    const own = inReview("memory-bank/plans/board.md");
+    const seed = inReview("agent-factory/seed/memory-bank/plans/board.md");
+    expect(seed).toBeDefined();
+    expect(own).toBe(seed);
+  });
 });
