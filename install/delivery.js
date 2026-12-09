@@ -254,15 +254,35 @@ function ticketDeliveryFence(line) {
     return m === null ? null : m[1];
 }
 /**
+ * What one line is as a ticket heading: "exact" for `## Delivery` (trailing whitespace aside); "near" for another
+ * spelling that renders as the same level-two heading, `delivery` in any letter case after 0 to 3 leading spaces, one
+ * or more spaces or tabs after `##`, and an optional closing `#` sequence (plan 47.1-18, WR-05); "other" for every other
+ * level-one or level-two ATX heading, a bare `##` included; null when the line is no such heading. A line indented four
+ * spaces, a `###` line and any line not starting with `#` give null, as the closer this replaces did.
+ */
+function ticketDeliveryHeading(line) {
+    const m = /^ {0,3}(#{1,2})(?:$|[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$)/s.exec(line);
+    if (m === null)
+        return null;
+    if (line.trimEnd() === TICKET_DELIVERY_HEADING)
+        return "exact";
+    if (m[1] === "##" && (m[2] ?? "").toLowerCase() === "delivery")
+        return "near";
+    return "other";
+}
+/**
  * The findings for a ticket's `## Delivery` section, given the ticket's whole text; empty when the section is absent or
  * holds only allowed lines, each at most once (D-14). The section runs from the heading to the next level-one or
- * level-two heading; blank lines are ignored, and a heading inside a fenced block is not a heading. Each finding is one
- * line that names the section, quotes the line and lists the four allowed lines.
+ * level-two heading; blank lines are ignored, and a heading inside a fenced block is not a heading. A near-miss spelling
+ * of the heading (see `ticketDeliveryHeading`) opens the section as the exact one does, so its lines are checked, and
+ * is itself one finding (plan 47.1-18, WR-05). Each finding is one line that names the section, quotes the line and
+ * lists the four allowed lines.
  */
 export function ticketDeliveryFindings(ticketText) {
     const lines = ticketText.replace(/\r\n?/g, "\n").split("\n");
     const findings = [];
     const held = [];
+    const nearMisses = [];
     let headings = 0;
     let inSection = false;
     let fence = null;
@@ -281,12 +301,15 @@ export function ticketDeliveryFindings(ticketText) {
                 held.push(line.trim());
             continue;
         }
-        if (line.trimEnd() === TICKET_DELIVERY_HEADING) {
+        const heading = ticketDeliveryHeading(line);
+        if (heading === "exact" || heading === "near") {
             headings += 1;
             inSection = true;
+            if (heading === "near")
+                nearMisses.push(line);
             continue;
         }
-        if (/^ {0,3}#{1,2}(?:[ \t]|$)/.test(line)) {
+        if (heading === "other") {
             inSection = false;
             continue;
         }
@@ -295,6 +318,10 @@ export function ticketDeliveryFindings(ticketText) {
     }
     if (headings === 0)
         return findings;
+    for (const line of nearMisses) {
+        findings.push(`the "${TICKET_DELIVERY_HEADING}" heading is spelled ${ticketDeliveryQuote(line)}; write it exactly as ` +
+            `"${TICKET_DELIVERY_HEADING}". ${TICKET_DELIVERY_ALLOWED}`);
+    }
     if (headings > 1) {
         findings.push(`"${TICKET_DELIVERY_HEADING}" appears more than once; a ticket has at most one "${TICKET_DELIVERY_HEADING}" ` +
             `section. ${TICKET_DELIVERY_ALLOWED}`);
