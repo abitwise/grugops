@@ -74,7 +74,7 @@ const WF06_SIGN_OFF =
   "The `In UAT -> Ready to Release` move waits for the named human's sign-off at every value of `sign_off_acceptance`.";
 const WF06_LEAN_CLOSE = "In lean mode, the Orchestrator's close to `Done` waits for the same sign-off.";
 const WF06_DIAL =
-  "The dial governs only how the Orchestrator records the lean close, and it never removes the human merge or the named human's sign-off.";
+  "The dial governs only how the Orchestrator records the lean close, and it never removes the landing `delivery` allows or the named human's sign-off.";
 
 /** The body of the `## <heading>` section (prefix match), up to the next `## ` heading. */
 function section(text: string, heading: string): string {
@@ -2705,7 +2705,8 @@ describe("the lean close keeps its human conditions (CR-02, WR-02; D-33)", () =>
   it("WR-02: Workflow 06 `## Board moves` and `## Done condition` name the Orchestrator's lean close", () => {
     const moves = section(WF06, "Board moves");
     expect(moves).toContain("Orchestrator");
-    expect(moves).toContain("merged");
+    // Plan 47.1-16 (R-15 sibling, D-17): the close waits for the landing `delivery` allows, not a human merge.
+    expect(moves).toContain("landed as `delivery` allows");
     expect(section(WF06, "Done condition")).toContain("Orchestrator");
   });
 
@@ -2725,8 +2726,21 @@ describe("the lean close waits for the named human (WR-03, WR-08, WR-09; human d
     expect(section(WF06, "Board moves")).toContain(WF06_LEAN_CLOSE);
   });
 
-  it("WR-03: Workflow 06 says the dial never removes the human merge", () => {
-    expect(section(WF06, "Board moves")).toContain("never removes the human merge");
+  it("WR-03, R-15: Workflow 06 says the dial never removes the landing `delivery` allows", () => {
+    expect(section(WF06, "Board moves")).toContain("never removes the landing `delivery` allows");
+  });
+
+  it("R-15 sibling, D-17 (plan 47.1-16): Workflow 06's lean close waits for the landing `delivery` allows, not a human merge", () => {
+    expect(section(WF06, "Board moves")).toContain(
+      "The Orchestrator closes it to `Done` once the change has landed as `delivery` allows and the lean Definition of Done holds.",
+    );
+  });
+
+  it("R-15 (plan 47.1-16): Workflow 06 says neither retired human-merge phrase", () => {
+    const text = WF06.toLowerCase();
+    for (const phrase of ["never removes the human merge", "once a human has merged the pr"]) {
+      expect(text, `Workflow 06 says "${phrase}"`).not.toContain(phrase);
+    }
   });
 
   it("WR-03: Workflow 06 names what `notify` and `off` do, and the `observation` an unstamped record becomes", () => {

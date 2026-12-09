@@ -3156,3 +3156,16 @@ describe("the ticket route in Workflow 05 (47.1-09)", () => {
     expect(landing.indexOf("## Delivery")).toBeLessThan(landing.indexOf("Every check names the same commit S"));
   });
 });
+
+// Plan 47.1-16 (R-15, R-17, R-18; Phase 47.1 D-17), the named human's ruling of 2026-12-09: the last shipped
+// sentences that said a human always merges. Under `delivery.merger: agent` or `delivery.flow: local-main` an agent
+// lands the change, so each sentence now states what holds under every `delivery` value. The bare phrase "a human
+// decides" is too common to ban across the kit, so Workflow 05's closing clause is pinned here instead of in the
+// shipped-text guard.
+describe("the last shipped merge claims and the own board (47.1-16; R-15, R-17, R-18)", () => {
+  it("R-15: Workflow 05 `## When to use` says `delivery` decides who merges, not that a human decides", () => {
+    const when = section(WF05, "When to use");
+    expect(when).toContain("the gate runs, the result is recorded, `delivery` decides who merges.");
+    expect(when).not.toContain("the result is recorded, a human decides.");
+  });
+});

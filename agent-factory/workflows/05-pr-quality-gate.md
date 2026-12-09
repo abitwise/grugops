@@ -6,7 +6,7 @@ cadence: both
 # Workflow: PR quality gate
 
 ## When to use
-When a change is implemented and needs to pass the gate and the agent code review before it lands. It lands only as `delivery` allows. grug no merge on a green guess — the gate runs, the result is recorded, a human decides. This workflow is the single source of the backpressure loop. When an implementation is ready, the change flows implementation -> QE/E2E -> Security/NFR -> Architect/Design (if structure changed) -> Orchestrator recommendation. The agent code review and the landing follow it (steps 6 to 8). Every other workflow that needs the gate references this file rather than restating the loop.
+When a change is implemented and needs to pass the gate and the agent code review before it lands. It lands only as `delivery` allows. grug no merge on a green guess — the gate runs, the result is recorded, `delivery` decides who merges. This workflow is the single source of the backpressure loop. When an implementation is ready, the change flows implementation -> QE/E2E -> Security/NFR -> Architect/Design (if structure changed) -> Orchestrator recommendation. The agent code review and the landing follow it (steps 6 to 8). Every other workflow that needs the gate references this file rather than restating the loop.
 
 ## Agents involved
 - QE/E2E — breaks the feature, reports coverage and gaps.
