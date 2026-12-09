@@ -31,6 +31,7 @@ field. Only per-repo files are written into the sample:
   `grugops-tech-lead` and the three engineer levels, the `/grugops` skills under
   `.claude/skills/`, and ask rules in `.claude/settings.json`.
 - `.grugops/factory.config.json`, the config dial.
+- `.grugops/test-skips.md`, the empty test skip registry, which a human owns.
 - The seeded state: `memory-bank/` with `memory-bank/plans/board.md`, the empty `tickets/`,
   `epics/`, `features/`, `nfr/` and `traceability/` folders, `nfr-catalog.md`, `traceability.md`
   and `metrics.md`.

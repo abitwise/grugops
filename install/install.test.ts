@@ -1022,6 +1022,55 @@ describe("install.js / uninstall.js — single-installer contract (folds install
     expect(again2.stdout.split("\n").filter((l) => l.includes(`${BUILD_REQUESTS_REL}/BR-1.md`) && /^\s+(created|updated|overwrote)\s/.test(l)), again2.stdout).toEqual([]);
   });
 
+  // Plan 47.1-23 (UAT gap G-47.1-1, maintainer ruling "registry yes", 2026-12-09): Workflow 05 step 3 runs the
+  // installed skip-integrity checker against .grugops/test-skips.md, and a missing registry exits 2, which stops the
+  // gate before any landing. The seed now carries an empty registry (header and separator, no data row). A fresh
+  // install writes it, the installed checker accepts it at a skip count of 0 and refuses a skip count of 1, a re-install
+  // keeps a registry a human wrote byte for byte, and a target that lost the file gets it back on the next install.
+  it("a fresh install seeds an empty test skip registry that the installed checker accepts, and a re-install keeps a human's registry (plan 47.1-23, G-47.1-1)", () => {
+    const registryAt = (target: string): string => join(target, ".grugops", "test-skips.md");
+    const checkerAt = (target: string): string => join(target, "tools", "grugops", "skip-integrity.js");
+    const seeded = seedBytes(".grugops/test-skips.md");
+    // Fresh: the install writes the seed's bytes.
+    const fresh = mkTmp();
+    const freshHome = mkTmp();
+    const first = markerRun(fresh, freshHome);
+    expect(first.status, first.stdout + first.stderr).toBe(0);
+    expect(lstatSync(registryAt(fresh)).isFile(), first.stdout).toBe(true);
+    expect(readFileSync(registryAt(fresh))).toEqual(seeded);
+    // Accepted: the installed checker finds nothing to report when the run skipped no test...
+    const clean = runNode([checkerAt(fresh), registryAt(fresh), "--skip-count", "0"], fresh);
+    expect(clean.error).toBeUndefined();
+    expect(clean.status, clean.stdout + clean.stderr).toBe(0);
+    expect(clean.stdout.trimEnd().split("\n").at(-1), clean.stdout).toBe("No findings.");
+    // ...and refuses one skip, because an empty registry justifies no skip.
+    const oneSkip = runNode([checkerAt(fresh), registryAt(fresh), "--skip-count", "1"], fresh);
+    expect(oneSkip.error).toBeUndefined();
+    expect(oneSkip.status, oneSkip.stdout + oneSkip.stderr).toBe(1);
+    // Kept: a registry a human wrote survives a re-install byte for byte, and no write line names it.
+    const kept = mkTmp();
+    const keptHome = mkTmp();
+    expect(markerRun(kept, keptHome).status).toBe(0);
+    const humanBytes = Buffer.from(
+      "| Test ID | Reason | Owner | Ticket/REQ | Expiry (YYYY-MM-DD) | Category |\n" +
+        "|---------|--------|-------|------------|---------------------|----------|\n" +
+        "| tests/net.test.ts > fetches the feed | upstream sandbox is down | Jane Doe | TKT-7 | 2099-01-31 | external-dependency |\n",
+      "utf8",
+    );
+    writeFileSync(registryAt(kept), humanBytes);
+    const again = markerRun(kept, keptHome);
+    expect(again.status, again.stdout + again.stderr).toBe(0);
+    expect(readFileSync(registryAt(kept))).toEqual(humanBytes);
+    const writeLines = [...labelledLines(again.stdout, "created"), ...labelledLines(again.stdout, "updated"), ...labelledLines(again.stdout, "overwrote")];
+    expect(writeLines.filter((l) => l.includes("test-skips.md")), again.stdout).toEqual([]);
+    // Restored: a target that lost the registry gets the seed back on the next install.
+    rmSync(registryAt(fresh));
+    expect(existsSync(registryAt(fresh))).toBe(false);
+    const restored = markerRun(fresh, freshHome);
+    expect(restored.status, restored.stdout + restored.stderr).toBe(0);
+    expect(readFileSync(registryAt(fresh))).toEqual(seeded);
+  });
+
   it("layout marker: an install into a target that holds the board and no marker leaves the marker absent and prints one skipped line naming it (research Pitfall 1)", () => {
     const target = makeFixture();
     const kitHome = mkTmp();

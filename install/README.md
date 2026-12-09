@@ -60,7 +60,8 @@ separated:
   `docs/design/`, `docs/initial/`, the maintainer runbook (`docs/dogfood-human-runbook.md`) and the
   pre-v3 layout page (`docs/pre-v3-state-layout.md`).
 - **Per-repo, writable state** → seeded into the target repo (`.grugops/factory.config.json`,
-  the install marker, `memory-bank/plans/`, and `memory-bank/`).
+  the install marker, the empty test skip registry `.grugops/test-skips.md` that a human owns,
+  `memory-bank/plans/`, and `memory-bank/`).
 
 The flags name the agents to install for: one flag per supported agent (`--claude`, `--codex`,
 `--antigravity`, `--opencode`, `--copilot`, `--pi`), and there is no all-agents flag. Each run writes
@@ -659,7 +660,8 @@ are written only when that agent is chosen.
   prints a `runnable-version-skew` line for each other program built apart from it, at session
   start. The remedy is the same: remove the six programs and install again.
 - **seeded per-repo state** (skip-if-exists, never clobbered): `.grugops/factory.config.json`,
-  the `.grugops/install.json` marker, `memory-bank/plans/`, and `memory-bank/`
+  the `.grugops/install.json` marker, the empty test skip registry `.grugops/test-skips.md`,
+  `memory-bank/plans/`, and `memory-bank/`
 - `.gemini/settings.json` — install never reads or writes it (34.1 D-12: Gemini CLI is
   discontinued, and its registry row is now Antigravity CLI, which reads `AGENTS.md` with no settings
   entry). An install made before that change may have added `"AGENTS.md"` to the file's
