@@ -328,7 +328,7 @@ The `delivery` object sets how finished work lands. Every key is optional; any o
 | `review` | `agent`, `manual` | `agent` | `agent` is the agent code review alone. `manual` adds a named-human review stop after the agent review passes, in either flow. |
 | `merge_style` | `squash`, `merge`, `ff` | `squash` | How the branch is merged: one squashed commit, a merge commit (`--no-ff`), or a fast-forward only. |
 | `push_main` | `true`, `false` | `false` | Whether the agent pushes the `target` branch to the remote after a local merge. |
-| `target` | a branch name | `main` | The branch work lands on. 1 to 200 characters from A-Z, a-z, 0-9, `.`, `_`, `/` and `-`; it does not start with `-` or `/`, does not end with `/`, `.` or `.lock`, holds no `..` or `//`, has no part that starts with `.`, and is not `HEAD`. The rule is narrower than git's own, so a value can never read as a command option or a revision expression. |
+| `target` | a branch name | `main` | The branch work lands on. 1 to 200 characters from A-Z, a-z, 0-9, `.`, `_`, `/` and `-`; it does not start with `-` or `/`, does not end with `/`, `.` or `.lock`, holds no `..` or `//`, has no part that starts with `.` or ends with `.lock`, and is not `HEAD`. The rule is narrower than git's own, so a value can never read as a command option or a revision expression. |
 
 The setting changes only how finished work lands. Agents still work on a `grugops/<workflow>-<id>` branch, and Workflow 05 runs the gate and the agent code review before any merge.
 

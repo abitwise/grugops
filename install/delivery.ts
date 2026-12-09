@@ -145,8 +145,8 @@ const DELIVERY_TARGET_CHARS = /^[A-Za-z0-9._/-]+$/;
 /** The target rule, stated once for every target finding. */
 const DELIVERY_TARGET_RULE =
   `A target is 1 to ${DELIVERY_TARGET_MAX} characters from A-Z, a-z, 0-9, ".", "_", "/" and "-"; it does not start ` +
-  `with "-" or "/", does not end with "/", "." or ".lock", holds no ".." or "//", has no part that starts with ".", ` +
-  `and is not "HEAD"`;
+  `with "-" or "/", does not end with "/", "." or ".lock", holds no ".." or "//", has no part that starts with "." ` +
+  `or ends with ".lock", and is not "HEAD"`;
 
 /**
  * Why `value` is not a legal `target`, or null when it is.
@@ -155,6 +155,9 @@ const DELIVERY_TARGET_RULE =
  * commands. A value that could read as an option (a leading `-`) or as a revision expression (`..`, `~`, `^`, `@{`,
  * `:`) must never parse, so the alphabet is a short allowlist and every other character is refused, rather than
  * git's denylist (`git check-ref-format`) being restated here. Every name this rule admits is also a name git admits.
+ * install/delivery.test.ts checks that against `git check-ref-format --branch` over a bounded set of names (plan
+ * 47.1-18, WR-06). A part that ends with "." stays legal, because git admits it (`a./b` passed
+ * `git check-ref-format --branch` on git 2.53.0, 2026-12-09); the rule stays no narrower than it needs to be.
  */
 function deliveryTargetProblem(value: unknown): string | null {
   if (typeof value !== "string") return "it is not a string";
@@ -169,6 +172,7 @@ function deliveryTargetProblem(value: unknown): string | null {
   if (value.endsWith(".lock")) return 'it ends with ".lock"';
   if (value.endsWith(".")) return 'it ends with "."';
   if (value.split("/").some((part) => part.startsWith("."))) return 'a part of it starts with "."';
+  if (value.split("/").some((part) => part.endsWith(".lock"))) return 'a part of it ends with ".lock"';
   if (value === "HEAD") return 'it is "HEAD"';
   return null;
 }
