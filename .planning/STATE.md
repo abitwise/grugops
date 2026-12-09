@@ -5,16 +5,16 @@ milestone_name: Upstream design, consultation and one-command install
 current_phase: "47.1"
 current_phase_name: Configurable fast flow to local main (INSERTED)
 status: executing
-stopped_at: Completed 47.1-09-PLAN.md
-last_updated: "2026-12-09T09:57:31.720Z"
+stopped_at: Completed 47.1-10-PLAN.md
+last_updated: "2026-12-09T10:12:40.980Z"
 last_activity: 2026-12-09
 last_activity_desc: Phase 47.1 execution started
-state_head: f9be02ad5c6c2abecd36e1c10691ca1aea3c058d
+state_head: e2547e25b5e459c489c21d6b8f5a6fe7e9c26fba
 progress:
   total_phases: 6
   completed_phases: 4
   total_plans: 103
-  completed_plans: 99
+  completed_plans: 100
   percent: 67
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-07 after Phase 47)
 ## Current Position
 
 Phase: 47.1 (Configurable fast flow to local main (INSERTED)) — EXECUTING
-Plan: 10 of 13
+Plan: 11 of 13
 Status: Ready to execute
 Last activity: 2026-12-09 — Phase 47.1 execution started
 
@@ -1005,6 +1005,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 47.1 P07 | 20 min | 3 tasks | 27 files |
 | Phase 47.1 P08 | 12min | 2 tasks | 5 files |
 | Phase 47.1 P09 | 15min | 2 tasks | 10 files |
+| Phase 47.1 P10 | 13 min | 2 tasks | 17 files |
 
 ## Accumulated Context
 
@@ -2863,6 +2864,9 @@ Recent decisions affecting current work:
 - [Phase 47.1]: Plan 47.1-09: a ticket's ## Delivery section admits only flow: pr, merger: human, review: manual, push_main: false, each at most once; checkTickets refuses any other line as an ERROR naming the ticket (install/delivery.ts ticketDeliveryFindings)
 - [Phase 47.1]: Plan 47.1-09: Workflow 05 step 7 reads the ticket's ## Delivery section before the manual-review check and applies the stricter value key by key; step 8 points at step 7; steps 7 and 8 read delivery as the combined value
 - [Phase 47.1]: Plan 47.1-09: ticket route names use a second stated name space in install/delivery.ts (ticketDelivery / TICKET_DELIVERY_); findings carry no planning ID
+- [Phase 47.1]: Plan 47.1-10: the role that owns the exit to Ready for UAT (QE/E2E, or Security/NFR when triggered) points that exit at Workflow 05 step 8, worded "as delivery allows" because step 8 runs under every value
+- [Phase 47.1]: Plan 47.1-10: the Orchestrator's lean close and Stop-when hold wait for "the change landed as delivery allows" and the named human's sign-off; its hard limit never merges a branch delivery leaves protected, never deploys without named human confirmation, and changes delivery only per Workflow 00 step 12
+- [Phase 47.1]: Plan 47.1-10: Tech Lead and Designer keep the human-merge-deploy fact as "Merge and deploy stay/remain outside your job"; consultant.md and Workflow 06's dial sentence still claim a human merge and are logged open in deferred-items.md
 
 ### Pending Todos
 
@@ -3278,8 +3282,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-09T09:57:30.364Z
-Stopped at: Completed 47.1-09-PLAN.md
+Last session: 2026-12-09T10:12:39.623Z
+Stopped at: Completed 47.1-10-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
