@@ -370,6 +370,12 @@ describe("the merge floor cell narrows only the speed bump (47.1-15; R-02, R-07)
     expect(row).toContain("never permits a merge or a push that `delivery` does not allow");
   });
 
+  it("the gate_enforcement row says advisory mode never lands a change whose gate did not pass (R-13, D-17)", () => {
+    const row = twin.split("\n").find((l) => l.startsWith("| `gate_enforcement` |"));
+    expect(row).toBeDefined();
+    expect(row).toContain("Advisory mode never lands a change whose gate did not pass");
+  });
+
   it("the roster row keeps its floor tier and block default", () => {
     expect(twinRosterRows(twin).get("protected_branch_merge")).toEqual({ tier: "floor", def: "block" });
   });
