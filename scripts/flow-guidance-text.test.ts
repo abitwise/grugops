@@ -2660,9 +2660,10 @@ describe("the landing in Workflow 05 (47.1-04)", () => {
     expect(landing()).toContain("Every check names the same commit S, or nothing merges.");
   });
 
-  it("the landing step pushes `target` only when `delivery.push_main` is `true`, and never with `--force` (D-03)", () => {
+  it("the landing step pushes `target` only when `delivery.push_main` is `true`, and never force-push, in any form (D-03, 47.1-14 R-03)", () => {
     expect(landing()).toContain("Push `target` only when `delivery.push_main` is `true`.");
-    expect(landing()).toContain("never with `--force`");
+    expect(landing()).toContain("never force-push, in any form");
+    expect(landing()).not.toContain("never with `--force`");
   });
 
   it("Workflow 05 no longer says a step is human-only for the merge", () => {
@@ -2838,6 +2839,29 @@ describe("the landing closes the 47.1 red-team residuals (47.1-14)", () => {
     expect(waiting[0]).toContain("`delivery.merger` is `agent`");
     expect(waiting[0]).toContain("Security/NFR risk");
     expect(waiting[0]).not.toContain("checkpoint");
+  });
+
+  it("R-04: the landing reads the tracked remote, and does not push, pick a remote or set an upstream when there is none", () => {
+    expect(landing()).toContain("`git for-each-ref --format='%(upstream:remotename)' refs/heads/<target>`");
+    expect(landing()).toContain("Empty output, or `.`, means `target` tracks no remote.");
+    expect(landing()).toContain("When `target` tracks no remote, do not push");
+    expect(landing()).toContain("never pick a remote or set an upstream");
+    expect(landing()).toContain("Record the skipped push in an `observation` per Workflow 16.");
+    expect(landing()).toContain("The Orchestrator tells the human that `target` was not pushed.");
+  });
+
+  it("R-03: the push forbids every forced form", () => {
+    expect(landing()).toContain("Push `target` to the remote it tracks, and never force-push, in any form.");
+  });
+
+  it("R-13: step 5's advisory composition says advisory mode never lands a change whose gate did not pass", () => {
+    // The advisory paragraph is an indented continuation of step 5, so `step()` (the numbered line alone) misses it.
+    const advisory = stepOpening(WF05, "Emit exactly one terminal result")
+      .split("\n")
+      .find((l) => l.includes("**Advisory composition**"));
+    expect(advisory, "no advisory composition paragraph in step 5").toBeDefined();
+    expect(advisory).toContain("Advisory mode never lands a change whose gate did not pass.");
+    expect(advisory).toContain("Step 8 still needs a green gate verdict for S.");
   });
 
   it("Workflow 05 keeps six stop bullets", () => {
