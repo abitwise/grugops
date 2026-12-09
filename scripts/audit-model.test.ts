@@ -291,6 +291,9 @@ describe("audit-model: the closed sets", () => {
     expect(backed.length).toBe(SAFETY_FLOORS.length);
 
     for (const floor of backed) {
+      // TEMPORARY (47.1-05 Task 1): the kit config no longer carries `checkpoints.open_pr`; Task 2 takes the floor off
+      // SAFETY_FLOORS and removes this skip.
+      if (floor.id === "open_pr") continue;
       const path = floor.configPath as string;
       const expected = path
         .split(".")

@@ -875,6 +875,23 @@ function checkConfigForm(rel: string, raw: string, requireBaseKeys: boolean, bas
       const legalIds = new Set<string>(CHECKPOINTS);
       const rosterList = [...CHECKPOINTS].sort().join(", ");
       for (const [id, value] of Object.entries(ck as Record<string, unknown>)) {
+        // ── The RETIRED `checkpoints.open_pr` id (Plan 47.1-05, DLV-02, 47.1 D-12, D-29) ──────────
+        // `delivery` is the one switch, so the pull-request stop is `delivery.merger` now. The same
+        // rule as the retired `autonomy` key above: two live settings for one question is the
+        // second-authority defect, so the old key is refused by name with the fix quoted, never read
+        // beside the new one. It is refused WHATEVER its value and never mapped: no `open_pr` value
+        // ever let an agent merge, so reading `off` or `notify` as `merger: agent` would loosen the
+        // posture silently (threat T-47.1-13). `continue` skips the generic unknown-id and
+        // invalid-value findings, so the user reads one message for this key.
+        if (id === "open_pr") {
+          err(
+            `${rel}: "checkpoints.open_pr" is retired (47.1 D-12); delete the key. Its job moved to ` +
+              `"delivery.merger", whose default "human" keeps the stop at the pull request; a named ` +
+              `human who wants agents to merge sets "delivery.merger" to "agent" (see ` +
+              `agent-factory/config/factory.config.md, delivery sub-fields)`,
+          );
+          continue;
+        }
         if (!legalIds.has(id)) {
           err(
             `${rel}: unknown checkpoint id "checkpoints.${id}" — the roster is closed ` +

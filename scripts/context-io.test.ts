@@ -3848,13 +3848,13 @@ describe("30-10 — governanceConfigCandidates is the ONE published answer to `w
     mkdirSync(join(base, ".grugops"), { recursive: true });
     writeFileSync(
       join(base, ".grugops", "factory.config.json"),
-      JSON.stringify({ checkpoints: { not_a_real_checkpoint: "off", open_pr: "OFF" } }),
+      JSON.stringify({ checkpoints: { not_a_real_checkpoint: "off", proceed_past_blocked_risk: "OFF" } }),
     );
     const res = mod.readGovernanceConfig(base);
     expect(res.checkpointRefusals.join("\n")).toMatch(/not_a_real_checkpoint/);
-    expect(res.checkpointRefusals.join("\n")).toMatch(/open_pr/);
+    expect(res.checkpointRefusals.join("\n")).toMatch(/proceed_past_blocked_risk/);
     // …and the drop is fail-CLOSED in both cases: neither entry lowered anything.
-    expect(res.config.checkpoints.open_pr).toBe("block");
+    expect(res.config.checkpoints.proceed_past_blocked_risk).toBe("block");
     expect(Object.keys(res.config.checkpoints)).not.toContain("not_a_real_checkpoint");
   });
 });

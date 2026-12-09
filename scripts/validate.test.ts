@@ -551,7 +551,9 @@ function kitWithConfig(mutate: (c: Record<string, unknown>) => void): string {
 
 /** Every roster id at one disposition — built from the IMPORTED roster, never from a list here. */
 function wholeMatrix(d: string): Record<string, string> {
-  return Object.fromEntries(cp.CHECKPOINTS.map((id) => [id, d]));
+  // TEMPORARY (47.1-05 Task 1): `open_pr` is refused by name while it is still a roster member; Task 2 takes it off
+  // the roster and removes this filter.
+  return Object.fromEntries(cp.CHECKPOINTS.filter((id) => id !== "open_pr").map((id) => [id, d]));
 }
 
 describe("validate-agent-factory.js — the retired `autonomy` scalar (D-05)", () => {
@@ -606,14 +608,14 @@ describe("validate-agent-factory.js — the `checkpoints` matrix form check (D-0
 
   it("a PARTIAL `checkpoints` object → exit 0 (an omitted id is never an error)", () => {
     const kit = kitWithConfig((c) => {
-      c.checkpoints = { open_pr: "notify" };
+      c.checkpoints = { commit_to_branch: "notify" };
     });
     expect(runFixture(kit).status).toBe(0);
   });
 
   it("an UNKNOWN checkpoint id → nonzero, and the message names the offending id", () => {
     const kit = kitWithConfig((c) => {
-      c.checkpoints = { open_pr: "block", not_a_real_checkpoint: "block" };
+      c.checkpoints = { commit_to_branch: "block", not_a_real_checkpoint: "block" };
     });
     const r = runFixture(kit);
     expect(r.status).not.toBe(0);
@@ -622,11 +624,11 @@ describe("validate-agent-factory.js — the `checkpoints` matrix form check (D-0
 
   it("a NON-CANONICAL disposition → nonzero, naming the key and listing the allowed values", () => {
     const kit = kitWithConfig((c) => {
-      c.checkpoints = { open_pr: "warn" };
+      c.checkpoints = { commit_to_branch: "warn" };
     });
     const r = runFixture(kit);
     expect(r.status).not.toBe(0);
-    expect(out(r)).toMatch(/checkpoints\.open_pr/);
+    expect(out(r)).toMatch(/checkpoints\.commit_to_branch/);
     for (const d of cp.DISPOSITIONS) expect(out(r)).toMatch(new RegExp(d));
   });
 
@@ -822,7 +824,9 @@ describe("validate-agent-factory.js — the dispatch map is checked against the 
 describe("validate-agent-factory.ts — the legal key set is IMPORTED, never restated", () => {
   it("no roster id is written as a literal in the validator except the two that are ALSO config keys", () => {
     const src = readFileSync(join(ROOT, "scripts", "validate-agent-factory.ts"), "utf8");
-    const spelled = cp.CHECKPOINTS.filter((id) => src.includes(id)).sort();
+    // TEMPORARY (47.1-05 Task 1): the validator spells `open_pr` to refuse it by name; Task 2 takes it off the roster
+    // and removes this filter.
+    const spelled = cp.CHECKPOINTS.filter((id) => id !== "open_pr" && src.includes(id)).sort();
     // `test_integrity` is also the legacy `quality.test_integrity` enum key AND the TINT-03
     // carve-out this file states by name; `production_requires_human_confirmation` is also the
     // top-level WR-01 safety-floor boolean. Every OTHER roster id must reach this file only through
@@ -924,8 +928,8 @@ describe("30-10 B-1 — the config form check is asked at EVERY position the rea
     ],
     [
       "a non-canonical disposition",
-      '{"mode":"m","cadence":"c","checkpoints":{"open_pr":"OFF"}}',
-      /open_pr/,
+      '{"mode":"m","cadence":"c","checkpoints":{"commit_to_branch":"OFF"}}',
+      /commit_to_branch/,
     ],
     [
       "a checkpoints value a matrix cannot come out of",
@@ -1062,7 +1066,7 @@ const SIX_ERROR_PAYLOAD = JSON.stringify({
   mode: "lean",
   cadence: "kanban",
   autonomy: "pr",
-  checkpoints: { test_integrity: "off", open_pr: "OFF", not_a_real_checkpoint: "off" },
+  checkpoints: { test_integrity: "off", commit_to_branch: "OFF", not_a_real_checkpoint: "off" },
   production_requires_human_confirmation: false,
   security: { asvs_level: "L4" },
 });
@@ -1298,7 +1302,7 @@ describe("30-10 R3 — reviewer 4 obs. 4: a checkpoints-only repo override is no
     mkdirSync(join(kit, ".grugops"), { recursive: true });
     writeFileSync(
       join(kit, ".grugops", "factory.config.json"),
-      JSON.stringify({ checkpoints: { open_pr: "notify" } }),
+      JSON.stringify({ checkpoints: { commit_to_branch: "notify" } }),
     );
     const r = runSplit(kit, kit);
     expect(out(r), "a checkpoints-only override was refused").toContain("ALL CHECKS PASSED");
@@ -4824,6 +4828,46 @@ describe("delivery config arm (47.1-01)", () => {
     expect(r.status).not.toBe(0);
     const lines = out(r).split("\n").filter((l) => l.includes(".grugops/factory.config.json:"));
     expect(lines.join("\n")).toContain('delivery.target "--force" is not an allowed branch name: it starts with "-"');
+  });
+
+  // (Plan 47.1-05, DLV-02, 47.1 D-12, D-29) `checkpoints.open_pr` is retired into `delivery.merger`. An install seeded
+  // before this phase carries `"open_pr": "block"` in `.grugops/factory.config.json`, so the refusal is driven at that
+  // position. No value is mapped: `off` and `notify` are refused exactly like `block`, because no `open_pr` value ever
+  // let an agent merge and reading `off` as `merger: agent` would loosen silently (threat T-47.1-13).
+  it.each(["block", "off", "notify"])(
+    "refuses checkpoints.open_pr %s in the .grugops config by name, once, with the fix quoted (47.1-05)",
+    (value) => {
+      const kit = kitWithDroppedConfig(
+        JSON.stringify({ mode: "lean", cadence: "kanban", checkpoints: { open_pr: value } }),
+      );
+      const r = runSplit(kit, kit);
+      expect(r.status).not.toBe(0);
+      const lines = out(r)
+        .split("\n")
+        .filter((l) => l.includes(".grugops/factory.config.json:") && l.includes("open_pr"));
+      expect(lines, out(r)).toHaveLength(1);
+      const line = lines[0];
+      expect(line).toContain("checkpoints.open_pr");
+      expect(line).toContain("retired");
+      expect(line).toContain("delete");
+      expect(line).toContain("delivery.merger");
+      expect(line).toContain('"human"');
+      // the one message, never also the generic unknown-id or invalid-value finding
+      expect(out(r)).not.toMatch(/unknown checkpoint id "checkpoints\.open_pr"/);
+      expect(out(r)).not.toMatch(/invalid "checkpoints\.open_pr" value/);
+    },
+  );
+
+  it("refuses checkpoints.open_pr in the kit config too, beside a legal checkpoint id (47.1-05)", () => {
+    const r = runFixture(
+      kitWithConfig((c) => {
+        c.checkpoints = { commit_to_branch: "block", open_pr: "off" };
+      }),
+    );
+    expect(r.status).not.toBe(0);
+    const lines = out(r).split("\n").filter((l) => l.includes("agent-factory/config/factory.config.json:"));
+    expect(lines.join("\n")).toContain("checkpoints.open_pr");
+    expect(lines.join("\n")).toContain("delivery.merger");
   });
 });
 
