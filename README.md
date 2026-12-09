@@ -11,7 +11,7 @@
 # grugops — Specialist agents. Shared context. Coordinated work.
 
 <!-- claim: C-28-070 -->
-grugops gives the coding agent you already use a team of specialist roles for software delivery. One Orchestrator splits each request into subtasks on a shared queue and claims each one for a role agent, which does one job within hard limits and publishes what it found as notes to a shared verified context. A quality gate checks the work and makes a recommendation, and the workflows stop at a pull request and leave merge and deploy to a person. The roles, workflows, board and trace are plain markdown files you can read and diff.
+grugops gives the coding agent you already use a team of specialist roles for software delivery. One Orchestrator splits each request into subtasks on a shared queue and claims each one for a role agent, which does one job within hard limits and publishes what it found as notes to a shared verified context. A quality gate checks the work and makes a recommendation, and the workflows land a change only as the delivery setting a named human chose allows and leave every production deploy to a person. The roles, workflows, board and trace are plain markdown files you can read and diff.
 
 ## Quickstart
 

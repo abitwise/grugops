@@ -12,10 +12,10 @@ release), while a few single-job "grug" agents claim that work and execute withi
 limits. No agent hands data to another — the shared verified context is the only channel.
 The intelligence lives in the host coding agent; grugops only supplies
 <!-- claim: C-28-023 -->
-the role, the guardrail, the memory, the state, the dial, the proof, and the gates. Merge and
-deploy are human decisions. Your git host enforces them through branch protection and required
-reviewers, which you set up. A required reviewer gates a deploy only when
-every production deploy runs as a job that references the production environment
+the role, the guardrail, the memory, the state, the dial, the proof, and the gates. A named
+human chooses how finished work lands and confirms every production deploy. Your git host enforces
+them through branch protection and required reviewers, which you set up. A required reviewer
+gates a deploy only when every production deploy runs as a job that references the production environment
 and the deploy credentials live solely in that environment:
 a stored deploy secret lives only in its secrets, and an OIDC trust policy
 accepts only tokens whose subject names this repository and that environment. On Claude Code,
