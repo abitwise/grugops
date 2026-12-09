@@ -5,16 +5,16 @@ milestone_name: Upstream design, consultation and one-command install
 current_phase: "47.1"
 current_phase_name: Configurable fast flow to local main (INSERTED)
 status: executing
-stopped_at: Completed 47.1-05-PLAN.md
-last_updated: "2026-12-09T08:50:55.228Z"
+stopped_at: Completed 47.1-06-PLAN.md
+last_updated: "2026-12-09T09:03:49.586Z"
 last_activity: 2026-12-09
 last_activity_desc: Phase 47.1 execution started
-state_head: 7e108a7d184c55f53bcd839d9a33d3f21b310729
+state_head: f668ce421d81596c607c09a51ec6a77e289ad1ed
 progress:
   total_phases: 6
   completed_phases: 4
   total_plans: 103
-  completed_plans: 95
+  completed_plans: 96
   percent: 67
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-07 after Phase 47)
 ## Current Position
 
 Phase: 47.1 (Configurable fast flow to local main (INSERTED)) — EXECUTING
-Plan: 6 of 13
+Plan: 7 of 13
 Status: Ready to execute
 Last activity: 2026-12-09 — Phase 47.1 execution started
 
@@ -1001,6 +1001,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 47.1 P03 | 16 min | 3 tasks | 9 files |
 | Phase 47.1 P04 | 24 min | 3 tasks | 9 files |
 | Phase 47.1 P05 | 34 min | 3 tasks | 34 files |
+| Phase 47.1 P06 | 11 min | 2 tasks | 16 files |
 
 ## Accumulated Context
 
@@ -2848,6 +2849,8 @@ Recent decisions affecting current work:
 - [Phase 47.1]: Plan 47.1-05: checkpoints.open_pr is retired into delivery.merger and refused by name whatever its value (never mapped); SAFETY_FLOORS has three floors, and the five registry rows that depended on open_pr rest on protected_branch_merge — D-12/D-29; mapping off or notify to merger: agent would loosen silently (T-47.1-13)
 - [Phase 47.1]: Plan 47.1-05: the registry remap and the floor removal landed in one commit, because check-claim-anchors refuses both halfway states (measured red naming [open_pr] with the remap alone) — D-14 two-sided completeness is checked in both directions
 - [Phase 47.1]: Plan 47.1-05: protected_branch_merge binds only the branches the chosen delivery leaves protected (D-15 words); its speed bump names delivery.merger: agent and delivery.push_main: true, and its rendered prose tier carries the leaves-protected clause — GUARANTEES renders the enforcement tiers, not why
+- [Phase 47.1]: 47.1-06: the retired checkpoints.open_pr sentence is DELIVERY_OPEN_PR_RETIRED in install/delivery.ts (DELIVERY_ name space), printed by the validator and by the installer's read-only retired-key report
+- [Phase 47.1]: 47.1-06: the shared sentence carries no planning ID, because install/ product modules print none
 
 ### Pending Todos
 
@@ -3263,8 +3266,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-09T08:50:53.977Z
-Stopped at: Completed 47.1-05-PLAN.md
+Last session: 2026-12-09T09:03:48.353Z
+Stopped at: Completed 47.1-06-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
