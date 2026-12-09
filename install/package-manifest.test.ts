@@ -21,8 +21,9 @@
 // imported explicitly.
 
 import { describe, it, expect } from "vitest";
-import { readFileSync } from "node:fs";
-import { join, resolve, win32 } from "node:path";
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve, win32 } from "node:path";
 import { spawnSync } from "node:child_process";
 import { pathText } from "./installer-paths.test-support.js";
 import { SOURCE_MARKERS, SHIPPED_DOCS_ROOTS, CHECKOUT_ONLY_DOCS, shippedDocs } from "./kit-source.js";
@@ -379,6 +380,109 @@ describe("the real grugops package", () => {
     for (const target of binTargets(readManifest())) {
       const first = readFileSync(join(REPO_ROOT, target), "utf8").split("\n")[0];
       expect(first, target).toBe("#!/usr/bin/env node");
+    }
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------
+// The retired merge sentences (plan 47.1-12, DLV-10, Phase 47.1 D-15 and D-17).
+//
+// With `delivery`, a named human may let agents merge, and under `delivery.flow: local-main` no pull
+// request exists. So a shipped sentence saying humans always hold the merge, or that agents never
+// merge, is true only of the default, and D-17 says no shipped doc is false. Plans 47.1-02 to 47.1-12
+// rewrote every such sentence; this guard keeps them out of what grugops ships.
+//
+// THE SCAN SET IS DERIVED from the same `npm pack --dry-run --json` report the package guard above
+// reads (realPacked, parsed by parsePackReport): every packed `.md` file, plus the two Claude Code
+// plugin manifests, which the plugin form ships from the repository rather than from the tarball.
+// No path list is kept by hand. CHANGELOG.md is the one exemption, by name: it records history, and
+// a past release's entry may quote a sentence that was true when it shipped.
+//
+// Each literal was run over the packed set before it was admitted and had 0 hits after plan 47.1-12's
+// Tasks 1 and 2. A literal that would require deleting correct text does not belong in this list.
+// ---------------------------------------------------------------------------------------------------
+
+const RETIRED_MERGE_SENTENCES: readonly string[] = [
+  "always hold merge",
+  "humans hold both",
+  "humans hold merge",
+  "merge and deploy stay with humans",
+  "a human holds the merge",
+  "agents never merge",
+];
+
+/** The one shipped file the guard does not read, by name only: it records history. */
+const RETIRED_SENTENCE_EXEMPT: readonly string[] = ["CHANGELOG.md"];
+
+/** The plugin manifests, read from the repository: the plugin form ships them, the tarball does not. */
+const PLUGIN_MANIFESTS: readonly string[] = [".claude-plugin/plugin.json", ".claude-plugin/marketplace.json"];
+
+/** Every packed `.md` path except the exemption, plus the plugin manifests, sorted. */
+function shippedTextSet(packed: readonly string[]): string[] {
+  const md = packed.filter((p) => p.endsWith(".md") && !RETIRED_SENTENCE_EXEMPT.includes(p));
+  return [...new Set([...md, ...PLUGIN_MANIFESTS])].sort();
+}
+
+/** One `<file>:<line>: "<sentence>"` finding per retired sentence found, matched case-insensitively. */
+function retiredSentenceFindings(root: string, rels: readonly string[]): string[] {
+  const findings: string[] = [];
+  for (const rel of rels) {
+    const lines = readFileSync(join(root, rel), "utf8").split(/\r?\n/);
+    lines.forEach((line, i) => {
+      const lower = line.toLowerCase();
+      for (const sentence of RETIRED_MERGE_SENTENCES) {
+        if (lower.includes(sentence)) findings.push(`${rel}:${i + 1}: "${sentence}"`);
+      }
+    });
+  }
+  return findings;
+}
+
+describe("no shipped document states a retired merge sentence (47.1-12, DLV-10, D-17)", () => {
+  it(
+    "derives a scan set that is not short: AGENTS.md and agent-factory/_commit-convention.md are in it, CHANGELOG.md is not",
+    () => {
+      const packed = realPacked();
+      expect(typeof packed === "string" ? packed : "parsed").toBe("parsed");
+      const rels = shippedTextSet(packed as string[]);
+      expect(rels.filter((p) => p.endsWith(".md")).length).toBeGreaterThan(0);
+      expect(rels).toContain("AGENTS.md");
+      expect(rels).toContain("agent-factory/_commit-convention.md");
+      for (const manifest of PLUGIN_MANIFESTS) expect(rels).toContain(manifest);
+      expect(rels).not.toContain("CHANGELOG.md");
+      // The exemption is a packed file: an exemption for a file that does not ship would hide nothing.
+      expect(packed as string[]).toContain("CHANGELOG.md");
+    },
+    SPAWN_TIMEOUT_MS,
+  );
+
+  it(
+    "finds no retired sentence in any shipped document",
+    () => {
+      const packed = realPacked();
+      expect(typeof packed === "string" ? packed : "parsed").toBe("parsed");
+      expect(retiredSentenceFindings(REPO_ROOT, shippedTextSet(packed as string[]))).toEqual([]);
+    },
+    SPAWN_TIMEOUT_MS,
+  );
+
+  it("finds a planted sentence in a temp copy of a packed file, naming the file, the line and the sentence", () => {
+    const rel = "agent-factory/_commit-convention.md";
+    const original = readFileSync(join(REPO_ROOT, rel), "utf8").split("\n");
+    const planted = [...original.slice(0, 3), "Humans always hold merge and deploy.", ...original.slice(3)];
+    const root = mkdtempSync(join(tmpdir(), "grugops-retired-merge-"));
+    try {
+      mkdirSync(dirname(join(root, rel)), { recursive: true });
+      writeFileSync(join(root, rel), planted.join("\n"));
+      expect(retiredSentenceFindings(root, [rel])).toEqual([`${rel}:4: "always hold merge"`]);
+      // Case-insensitive: the same sentence in capitals is found too.
+      writeFileSync(join(root, rel), [...original, "AGENTS NEVER MERGE."].join("\n"));
+      expect(retiredSentenceFindings(root, [rel])).toEqual([`${rel}:${original.length + 1}: "agents never merge"`]);
+      // The untouched copy is clean, so the two findings above came from the planted lines.
+      writeFileSync(join(root, rel), original.join("\n"));
+      expect(retiredSentenceFindings(root, [rel])).toEqual([]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
     }
   });
 });
