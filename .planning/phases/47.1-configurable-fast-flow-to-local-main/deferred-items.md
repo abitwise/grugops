@@ -10,7 +10,8 @@
   status: open
   **What:** plan 47.1-11 owns `.claude-plugin/plugin.json` (claim C-28-038). No 47.1 plan names `docs/dogfood-human-runbook.md` (line 65: "These constraints uphold V14: humans always hold merge and deploy."); plan 47.1-12's shipped-text guard will report it if the file is in the packed set. Listed so that is not a surprise.
 - install/README.md §5(c) still says "a named human performs the merge and the production deploy (workflow 12)"
-  status: open
+  status: resolved
+  **Resolved:** plan 47.1-06, Task 2 (commit 90b571ac): §5(c) now says the roles land a change only as `delivery` allows, that the default (`delivery.merger: human`) keeps the stop at a pull request and a named human merge, and that a named human always performs the production deploy (workflow 12).
   **Found during:** plan 47.1-03, Task 3 (§5 and §5(b) were in scope; §5(c) was not)
   **What:** with `delivery.merger: agent` an agent performs the merge, so the §5(c) sentence is true only of the default. It describes the roles' prose; the plan that rewrites the Orchestrator and Release Manager merge text (47.1-04 or 47.1-08) is the natural owner. No 47.1 plan names this sentence.
 - docs/audit/28-claim-registry.md annotation (plan 43.1-08) quotes the old §5 opening sentence of install/README.md
