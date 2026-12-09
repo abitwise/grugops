@@ -3195,6 +3195,16 @@ describe("the last shipped merge claims and the own board (47.1-16; R-15, R-17, 
 // seventh the gated ticket's file) are committed before the landing; the tip T is S or a records-only descendant of S.
 describe("the landing binds the tip to S and the gate's records (47.1-17; CR-01, WR-01, WR-03)", () => {
   const CONVENTION = readFileSync(join(ROOT, "agent-factory/_commit-convention.md"), "utf8");
+  /** The `## Steps` item whose text opens with `opening`, with its indented continuation lines. */
+  const stepOpening = (text: string, opening: string): string => {
+    const lines = section(text, "Steps").split("\n");
+    const at = lines.findIndex((l) => /^\d+\. /.test(l) && l.replace(/^\d+\. /, "").startsWith(opening));
+    expect(at, `no step opening "${opening}"`).toBeGreaterThanOrEqual(0);
+    const rest = lines.slice(at + 1);
+    const end = rest.findIndex((l) => /^\d+\. /.test(l));
+    return [lines[at], ...(end === -1 ? rest : rest.slice(0, end))].join("\n");
+  };
+  const landing = (): string => stepOpening(WF05, "Apply the landing");
   const RECORDS = [
     "`.grugops/context/`",
     "`.grugops/queue/`",
@@ -3262,5 +3272,77 @@ describe("the landing binds the tip to S and the gate's records (47.1-17; CR-01,
 
   it("CR-01: the Done condition says later commits hold only the gate's records", () => {
     expect(section(WF05, "Done condition")).toContain("Later commits on the branch hold only the gate's records.");
+  });
+
+  it("WR-03: a landing-records paragraph follows the numbered step 8 line", () => {
+    const lines = section(WF05, "Steps").split("\n");
+    const eight = lines.findIndex((l) => l.startsWith("8. "));
+    const records = lines.findIndex((l) => l.startsWith("   **The landing records.**"));
+    const human = lines.findIndex((l) => l.includes("**`delivery.flow: pr` with `delivery.merger: human`, the default.**"));
+    expect(eight, "no step 8").toBeGreaterThanOrEqual(0);
+    expect(records, "no landing-records paragraph").toBeGreaterThan(eight);
+    expect(records).toBeLessThan(human);
+    const paragraph = lines[records];
+    for (const phrase of [
+      "`Ready for UAT`",
+      "`observation`",
+      "names the ticket, S, `target` and `delivery.merge_style`",
+      "The new tip is T.",
+      "`git push <remote> <branch>`",
+      "never force-push, in any form",
+      "never `target`",
+    ]) {
+      expect(paragraph, `the landing-records paragraph does not say ${phrase}`).toContain(phrase);
+    }
+  });
+
+  it("WR-01: step 8 names the pull request number before it reads the base", () => {
+    const head = step(WF05, 8);
+    const base = head.indexOf("Under `delivery.flow: pr`, the pull request's base is `delivery.target`.");
+    expect(base).toBeGreaterThanOrEqual(0);
+    for (const phrase of ["`<branch>` is the working branch.", "`gh pr view <branch> --json number --jq .number`"]) {
+      expect(head, `step 8 does not say ${phrase}`).toContain(phrase);
+      expect(head.indexOf(phrase)).toBeLessThan(base);
+    }
+  });
+
+  it("WR-01: the agent merge checks the head is T and pins T", () => {
+    const text = landing();
+    expect(text).toContain("`gh pr view <n> --json headRefOid`");
+    expect(text.indexOf("`gh pr view <n> --json headRefOid`")).toBeLessThan(text.indexOf("gh pr merge <n>"));
+    expect(text).toContain("gh pr merge <n> --match-head-commit <T>");
+    expect(text).not.toContain("--match-head-commit" + " <S>");
+  });
+
+  it("WR-03: the local merge lands T and names the ticket and S", () => {
+    const text = landing();
+    for (const phrase of [
+      "Merge T per `delivery.merge_style`.",
+      "naming the ticket and S",
+      "which lands T itself",
+      "Move the ticket back to `In Development`",
+    ]) {
+      expect(text, `the landing does not say ${phrase}`).toContain(phrase);
+    }
+  });
+
+  it("WR-03: no landing record is written after the merge", () => {
+    const text = landing();
+    expect(text).toContain("write no landing record after it");
+    expect(text).toContain("A note written after the landing stays on the working branch.");
+    expect(text).not.toContain("After the merge, record the landed commit and the ticket id per Workflow 16.");
+    expect(text).not.toContain("Record the landed commit as in the local-main branch above.");
+  });
+
+  it("WR-03: Board moves and Commit say the move is committed before the landing", () => {
+    expect(section(WF05, "Board moves")).toContain(
+      "Step 8 commits the move to `Ready for UAT` on the working branch before the landing, so it reaches `target` with the change.",
+    );
+    const commit = section(WF05, "Commit");
+    expect(commit).toContain("Commit them on the working branch before step 8's landing, so they reach `target` with the change.");
+    expect(commit).toContain(
+      "For a ticket, that is the ticket's own branch, never a new `grugops/pr-quality-gate-<id>` branch.",
+    );
+    expect(commit).toContain("This workflow merges only in step 8, where `delivery` allows, and never deploys.");
   });
 });
