@@ -3002,3 +3002,46 @@ describe("the delivery question reaches brownfield, and existing installs hear o
     }
   });
 });
+
+// Plan 47.1-09 (DLV-09, 2026-12-09): a ticket may ask for a stricter landing than the project `delivery`, never a
+// looser one, in a `## Delivery` body section (agent-factory/contracts/board.md, Ticket body sections; 47.1 D-14). The
+// structure validator refuses every line but the four tightening ones (install/delivery.ts TICKET_DELIVERY_LINES);
+// these cases pin that Workflow 05 reads the section before the manual-review check and the landing, key by key.
+describe("the ticket route in Workflow 05 (47.1-09)", () => {
+  const PAIRS = [
+    ["`flow: pr`", "`local-main`"],
+    ["`merger: human`", "`agent`"],
+    ["`review: manual`", "`agent`"],
+    ["`push_main: false`", "`true`"],
+  ] as const;
+
+  it("Inputs required names the ticket's `## Delivery` section and the board contract", () => {
+    const inputs = bullets(section(WF05, "Inputs required")).filter((b) => b.includes("## Delivery"));
+    expect(inputs).toHaveLength(1);
+    expect(inputs[0]).toContain("agent-factory/contracts/board.md");
+  });
+
+  it("step 7 reads the ticket's `## Delivery` section before its manual-review check", () => {
+    const manual = step(WF05, 7);
+    const read = manual.indexOf("## Delivery");
+    expect(read, "step 7 does not name ## Delivery").toBeGreaterThanOrEqual(0);
+    expect(read).toBeLessThan(manual.indexOf("Hand the reviewed change to a named human"));
+  });
+
+  it("step 7 applies the stricter value key by key, names the four pairs, and never lets a ticket line loosen a key", () => {
+    const manual = step(WF05, 7);
+    expect(manual).toContain("key by key");
+    expect(manual).toContain("stricter");
+    for (const [strict, loose] of PAIRS) {
+      expect(manual, `step 7 does not say ${strict} over ${loose}`).toContain(`${strict} over ${loose}`);
+    }
+    expect(manual).toContain("A ticket line never loosens a key.");
+  });
+
+  it("step 8 applies the ticket's `## Delivery` lines too, pointing at step 7", () => {
+    const landing = step(WF05, 8);
+    expect(landing).toContain("## Delivery");
+    expect(landing).toContain("step 7");
+    expect(landing.indexOf("## Delivery")).toBeLessThan(landing.indexOf("Every check names the same commit S"));
+  });
+});
