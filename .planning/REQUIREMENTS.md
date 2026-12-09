@@ -95,7 +95,7 @@ Added 2026-12-03 by the Phase 47 planner, as the human directed in 47-CONTEXT.md
 - [x] **DLV-06**: Under `flow: pr` with `merger: agent`, the agent merges the PR through the host, never past the host's requirements.
 - [x] **DLV-07**: The installer omits the `gh pr merge` rule when `merger: agent` and the `git push` rule when `push_main: true`. Deploy and publish rules are unchanged. A re-run adds missing rules and reports leftover rules.
 - [x] **DLV-08**: Workflows 00 and 01 (and so the map skill) ask "How should finished work land?" once. A later change is written only at a named human's request, through a `human:<name>` decision note. Existing installs are told once. Nothing is shown at session start.
-- [ ] **DLV-09**: A ticket may carry a stricter route, never a looser one.
+- [x] **DLV-09**: A ticket may carry a stricter route, never a looser one.
 - [ ] **DLV-10**: The narrowed Safety text (47.1 D-15) replaces the old text everywhere it is restated, and every claim the phase makes false is fixed in the same phase: kit, generated adapters and skills, public docs, claim registry and GUARANTEES.
 - [ ] **DLV-11**: One adversarial red-team round on the five 47.1 D-18 targets. Residuals are recorded and ruled on by a named human.
 
@@ -190,7 +190,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | DLV-06 | Phase 47.1 | Complete |
 | DLV-07 | Phase 47.1 | Complete |
 | DLV-08 | Phase 47.1 | Complete |
-| DLV-09 | Phase 47.1 | Pending |
+| DLV-09 | Phase 47.1 | Complete |
 | DLV-10 | Phase 47.1 | Pending |
 | DLV-11 | Phase 47.1 | Pending |
 

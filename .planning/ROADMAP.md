@@ -462,7 +462,7 @@ Plans:
 **Goal:** A human can choose, when a project starts and at any time after, a fast flow in which agents merge straight to the local `main` branch with no requirement that `main` is protected on the git host; the choice is a `factory.config.json` setting, bootstrap/map asks it, and production deploy confirmation is unchanged
 **Requirements**: DLV-01, DLV-02, DLV-03, DLV-04, DLV-05, DLV-06, DLV-07, DLV-08, DLV-09, DLV-10, DLV-11
 **Depends on:** Phase 46 (the installer and its Claude Code `permissions.ask` merge rules)
-**Plans:** 8/13 plans executed
+**Plans:** 9/13 plans executed
 
 Plans:
 
@@ -485,7 +485,7 @@ Plans:
 - [x] 47.1-08-PLAN.md — Workflows 00, 01 and 17: ask once, change only with a named human, tell existing installs once (DLV-08)
 
 **Wave 6** *(blocked on Wave 5 completion)*
-- [ ] 47.1-09-PLAN.md — a ticket's stricter `## Delivery` route, refused when looser (DLV-09)
+- [x] 47.1-09-PLAN.md — a ticket's stricter `## Delivery` route, refused when looser (DLV-09)
 
 **Wave 7** *(blocked on Wave 6 completion)*
 - [ ] 47.1-10-PLAN.md — roles: landing pointers on the Ready for UAT exits, the narrowed limits (DLV-05, DLV-08, DLV-10)
@@ -524,7 +524,7 @@ Plans:
 | 45. Traceability, build requests and architecture as input | v3.1 | 16/16 | Complete    | 2026-11-27 |
 | 46. One-command install and install --migrate docs | v3.1 | 26/26 | Complete    | 2026-12-02 |
 | 47. Universal consultant | v3.1 | 34/34 | Complete    | 2026-12-07 |
-| 47.1. Configurable fast flow to local main | v3.1 | 8/13 | In Progress | - |
+| 47.1. Configurable fast flow to local main | v3.1 | 9/13 | In Progress | - |
 | 48. Feature docs and the 3.1.0 release | v3.1 | 0/TBD | Not started | - |
 
 ## Backlog
