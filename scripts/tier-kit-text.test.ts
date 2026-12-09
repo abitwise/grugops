@@ -2840,3 +2840,28 @@ describe("WR-09 (plan 40-23): the UAT Planner's named-human sign-off is uncondit
     }
   });
 });
+
+// Plan 47.1-10 (D-09, DLV-05), 2026-12-09: the role that owns the exit to `Ready for UAT` runs the landing in
+// Workflow 05 step 8. Without these pointers no role reaches that step, so a fast-flow ticket never lands.
+describe("the Ready for UAT exits point at the landing (plan 47.1-10; D-09, DLV-05)", () => {
+  const QE = readFileSync(join(ROOT, "agent-factory/roles/qe-e2e.md"), "utf8");
+  const SECURITY = readFileSync(join(ROOT, "agent-factory/roles/security-nfr.md"), "utf8");
+
+  it("D-09: QE/E2E's `In Review → Ready for UAT` line lands the change per Workflow 05 step 8 as `delivery` allows", () => {
+    const exit = section(QE, "Board moves")
+      .split("\n")
+      .filter((l) => l.includes("`In Review → Ready for UAT`"));
+    expect(exit).toHaveLength(1);
+    expect(exit[0]).toContain("Workflow 05 step 8");
+    expect(exit[0]).toContain("`delivery`");
+  });
+
+  it("D-09: Security/NFR's `In Security/NFR → Ready for UAT` line lands the change per Workflow 05 step 8 as `delivery` allows", () => {
+    const exit = section(SECURITY, "Board moves")
+      .split("\n")
+      .filter((l) => l.includes("`In Security/NFR → Ready for UAT`"));
+    expect(exit).toHaveLength(1);
+    expect(exit[0]).toContain("Workflow 05 step 8");
+    expect(exit[0]).toContain("`delivery`");
+  });
+});

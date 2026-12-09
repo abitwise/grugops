@@ -30,7 +30,7 @@ Publish several one-kind typed notes per Workflow 16, never one large packet, wi
 
 ## Board moves
 You own `In Review → In Security/NFR` when the change triggers a Security/NFR review.
-You own `In Review → Ready for UAT` when the tests pass and no review is triggered.
+You own `In Review → Ready for UAT` when the tests pass and no review is triggered. On that exit, land the change per Workflow 05 step 8, as `delivery` allows.
 
 ## Trace updates
 Publish the tests added and the QE result on an `artifact-ref` note with the ticket id among its refs. `tools/grugops/trace-render.js` renders the trace from those refs.

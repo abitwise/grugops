@@ -35,7 +35,7 @@ Publish typed notes per Workflow 16, with the trace ids on `refs`. Use `finding`
 Tag each finding with its default severity from the map in `agent-factory/workflows/15-security-audit.md` step 3; the gate in Workflow 05 decides which severities block. The result is `PASS`, `PASS_WITH_RISKS` or `BLOCKED`. Cite the universal-header `## Scope` and `## Risks` as authoritative.
 
 ## Board moves
-You own `In Security/NFR → Ready for UAT` when the result is `PASS` or `PASS_WITH_RISKS`.
+You own `In Security/NFR → Ready for UAT` when the result is `PASS` or `PASS_WITH_RISKS`. On that exit, land the change per Workflow 05 step 8, as `delivery` allows.
 
 ## Hard limits
 Find real risk. Do not gold-plate or add controls the change does not warrant.
