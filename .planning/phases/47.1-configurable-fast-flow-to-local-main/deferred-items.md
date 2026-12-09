@@ -19,3 +19,7 @@
   **Resolved:** plan 47.1-05, Task 2 (commit 6da9736e) added a dated line after that annotation saying the quoted sentence is history and plan 47.1-03 replaced it with the D-15 text.
   **Found during:** plan 47.1-03, Task 3
   **What:** the annotation near line 1780 quotes "The hard rule never changes: grugops never merges a protected branch and never deploys to production without named human confirmation." as the unregistered §5 opening. Plan 47.1-03 replaced that sentence with the D-15 text. The quote is a dated record (the sentence is not anchored, and check-claim-anchors passes), so it is not wrong as history, but a reader may take it as current. Plans 47.1-05 and 47.1-12 edit this file; either can add a dated line.
+- The Orchestrator's lean close still requires "a human merged the PR" (agent-factory/roles/orchestrator.md:68) and its `## Stop when` hold item says "no human merge or no named human's sign-off" (pinned in scripts/tier-kit-text.test.ts:2644)
+  status: open
+  **Found during:** plan 47.1-07 hand-off, re-checked in plan 47.1-08
+  **What:** plan 47.1-07 named this role text for plan 47.1-08, but plan 47.1-08's files are Workflows 00, 01 and 17 only, and it does not touch agent-factory/roles/orchestrator.md. Under `delivery.merger: agent` or `flow: local-main` there is no human merge, so the lean close as written would hold the ticket in `In UAT`. The owner is the plan that edits the Orchestrator role text (or the phase verifier's gap list).
