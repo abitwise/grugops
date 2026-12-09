@@ -3428,6 +3428,9 @@ describe("a missing step-8 check has a result, and the push of `target` handles 
 describe("the ticket route reaches Workflow 04, and the working branch is pushed (47.1-19; CR-02, WR-01, WR-05, IN-01)", () => {
   const WF04 = readFileSync(join(ROOT, "agent-factory/workflows/04-ticket-to-pr.md"), "utf8");
   const ENGINEER = readFileSync(join(ROOT, "agent-factory/roles/software-engineer.md"), "utf8");
+  const WF00 = readFileSync(join(ROOT, "agent-factory/workflows/00-bootstrap-greenfield.md"), "utf8");
+  /** The board contract with each line break and its indent read as one space, so a wrapped sentence reads whole. */
+  const BOARD = readFileSync(join(ROOT, "agent-factory/contracts/board.md"), "utf8").replace(/[ \t]*\n[ \t]*/g, " ");
   const READ_SECTION = "Read the ticket's `## Delivery` section, when it has one.";
   const COMBINE = "Combine it with the project `delivery` setting key by key, as Workflow 05 step 7 says.";
 
@@ -3478,5 +3481,31 @@ describe("the ticket route reaches Workflow 04, and the working branch is pushed
     expect(implement).toContain("When `target` tracks no remote, do not push, and never pick a remote or set an upstream.");
     expect(implement).toContain("Open no pull request then.");
     expect(implement).toContain("`AWAITING_HUMAN_MERGE`");
+  });
+
+  it("CR-02: the board contract says Workflows 04 and 05 apply the section", () => {
+    expect(BOARD).toContain(
+      "Workflows 04 and 05 apply the section: Workflow 04 before it opens a pull request, Workflow 05 before its manual-review step and its landing.",
+    );
+    // The clause at HEAD before plan 47.1-19 named Workflow 05 alone.
+    expect(BOARD).not.toContain("line, and Workflow 05 applies the section before its manual-review step and its landing.");
+  });
+
+  it("WR-05: the board contract names the exact heading and the near-miss reading", () => {
+    expect(BOARD).toContain("Write the heading exactly as `## Delivery`.");
+    expect(BOARD).toContain(
+      "The validator also reads a near-miss spelling, such as `## delivery` or `## Delivery ##`, as this section, and refuses the spelling.",
+    );
+  });
+
+  it("IN-01: step 12 checks the suggested branch against the `target` rule", () => {
+    const s = step(WF00, 12);
+    const check = "When the suggestion breaks the `target` rule in `factory.config.md`, tell the human.";
+    const ask = "Then ask the human for a branch name that meets the rule.";
+    expect(s).toContain(check);
+    expect(s).toContain(ask);
+    expect(s.indexOf(check)).toBeGreaterThan(s.indexOf("else `main`."));
+    expect(s.indexOf(check)).toBeLessThan(s.indexOf(ask));
+    expect(s.indexOf(ask)).toBeLessThan(s.indexOf("Each answer maps onto the keys"));
   });
 });

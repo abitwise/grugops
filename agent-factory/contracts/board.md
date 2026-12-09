@@ -168,7 +168,10 @@ not belong on the board row goes in the ticket body, under one of four level-two
   stricter than the project `delivery` setting, key by key, and never looser (D-14). BA/PM may add
   it when writing the ticket, the Tech Lead when planning it, or a named human at any time. Only a
   named human removes the section or a line of it. The structure validator refuses any other
-  line, and Workflow 05 applies the section before its manual-review step and its landing.
+  line. Workflows 04 and 05 apply the section: Workflow 04 before it opens a pull request,
+  Workflow 05 before its manual-review step and its landing. Write the heading exactly as
+  `## Delivery`. The validator also reads a near-miss spelling, such as `## delivery` or
+  `## Delivery ##`, as this section, and refuses the spelling.
 
 The board grammar reads none of these sections. The structure validator reads `## Upstream` when
 `upstream` is declared (upstream contract, Citation check), and reads `## Delivery` in every
