@@ -8780,6 +8780,31 @@ describe("check-foundation-guards.js (SDLC-02 / SC2 fail-proof harness)", () => 
     expect(out(r)).toContain("ALL CHECKS PASSED");
   });
 
+  // (Plan 47.1-17) A placeholder's closing `>` is not a redirect. Workflow 05 step 8 names
+  // `.grugops/context/` on the same line as `memory-bank/plans/tickets/<ID>.md` and `human:<name>`.
+  it("guard_context_writes a `<placeholder>` on a line naming the context path stays GREEN (47.1-17)", () => {
+    const m = consistentMirror();
+    appendFileSync(
+      join(m, "agent-factory/workflows/03-epic-to-tickets.md"),
+      "\nThe records are `.grugops/context/` and `memory-bank/plans/tickets/<ID>.md`, stamped `human:<name>`.\n",
+    );
+    const r = runIn(m);
+    expect(r.status).toBe(0);
+    expect(out(r)).toContain("ALL CHECKS PASSED");
+  });
+
+  // The placeholder skip never hides a redirect that follows a placeholder: its `>` follows a space.
+  it("guard_context_writes a redirect after a `<placeholder>` still fires (47.1-17)", () => {
+    const m = mirror();
+    appendFileSync(
+      join(m, "agent-factory/workflows/04-ticket-to-pr.md"),
+      "\ncat <file> > .grugops/context/task-x/index.md\n",
+    );
+    const r = runIn(m);
+    expect(r.status).not.toBe(0);
+    expect(out(r)).toContain("SCTX-05");
+  });
+
   // ── guard_referential_integrity (KIT-03 / D-09) — both directions pinned to FIXTURES. ─────────
   //
   // These cases assert against CONSTRUCTED mirrors, never the live tree, which is what makes them
