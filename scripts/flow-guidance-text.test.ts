@@ -3613,3 +3613,41 @@ describe("the gate verdict on a host, and `delivery` read from `target` (47.1-21
     expect(bullets(section(WF05, "Stop conditions"))).toHaveLength(7);
   });
 });
+
+// Plan 47.1-22 (UAT gap G-47.1-4; round-2 review CR-01, the Workflow 04 half). The named human ruled "4 fix" on
+// 2026-12-09. Plan 47.1-21 made Workflow 05 step 7 read `delivery` and the ticket's `## Delivery` section on `target`
+// and on the working branch. Workflow 04 step 5 still read only the branch copy, so a `flow: pr` line a human added on
+// `target` after the branch was cut never reached the pull-request decision. This describe pins the two-copy read in
+// Workflow 04 and the Software Engineer, and the contracts kept in step with it. No text here restates the
+// stricter-wins rule: Workflow 05 step 7 owns it.
+describe("the two-copy read reaches Workflow 04, the board contract, the Software Engineer, Workflow 00 and the config reference (47.1-22; CR-01, G-47.1-4)", () => {
+  const WF04 = readFileSync(join(ROOT, "agent-factory/workflows/04-ticket-to-pr.md"), "utf8");
+  const ENGINEER = readFileSync(join(ROOT, "agent-factory/roles/software-engineer.md"), "utf8");
+  const READ_SECTION = "Read the ticket's `## Delivery` section, when it has one.";
+  const READ_BOTH = "Read it, and the project `delivery`, on `target` and on the working branch.";
+  const COMBINE = "Combine it with the project `delivery` setting key by key, as Workflow 05 step 7 says.";
+  const ONE_JOB_1919 =
+    "You deliver a tested branch for review, with a PR when `delivery.flow` or the ticket's `## Delivery` section says `pr`; you never merge.";
+  const ONE_JOB_BOTH = "Read both on `target` and on your branch.";
+
+  it("G-47.1-4: Workflow 04 step 5 reads the section and `delivery` on `target` and on the working branch before it combines them", () => {
+    const s = step(WF04, 5);
+    const read = s.indexOf(READ_SECTION);
+    const both = s.indexOf(READ_BOTH);
+    const combine = s.indexOf(COMBINE);
+    expect(read, "step 5 lost its read sentence").toBeGreaterThanOrEqual(0);
+    expect(both, "step 5 does not read both copies").toBeGreaterThan(read);
+    expect(combine, "step 5 does not combine after reading both copies").toBeGreaterThan(both);
+  });
+
+  it("G-47.1-4: Workflow 04's Inputs bullet names both copies", () => {
+    const inputs = bullets(section(WF04, "Inputs required")).filter((b) => b.includes("## Delivery"));
+    expect(inputs).toHaveLength(1);
+    expect(inputs[0]).toContain("on `target` and on the working branch");
+    expect(inputs[0]).toContain("agent-factory/contracts/board.md");
+  });
+
+  it("G-47.1-4: the Software Engineer reads both copies", () => {
+    expect(section(ENGINEER, "One job")).toContain(`${ONE_JOB_1919} ${ONE_JOB_BOTH}`);
+  });
+});
