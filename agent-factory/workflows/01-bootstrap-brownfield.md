@@ -28,6 +28,7 @@ Each role reads the shared verified context before it works. Each role records i
 4. Run a high-risk scan of the repo (Security/NFR). Record the scan result — `PASS`, `PASS_WITH_RISKS` or `BLOCKED` — as a typed note per Workflow 16.
 5. Write a small set of safe first tickets into `memory-bank/plans/tickets/` (BA/PM) — only after the scan result is understood.
 6. Seed `memory-bank/plans/board.md`.
+7. Confirm how finished work lands, per Workflow 00 step 12.
 
 ## Board moves
 On `memory-bank/plans/board.md`, seed the board with its columns and per-column WIP limits. Security/NFR owns the `In Security/NFR` exit for the high-risk scan; the safe first tickets enter `Backlog`.

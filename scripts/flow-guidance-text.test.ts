@@ -467,12 +467,15 @@ describe("Workflow 17 sweeps only at session start (plan 41-04; RUN-02, D-11, D-
     const ordered = section(WF17, "Session start")
       .split("\n")
       .filter((l) => /^\d+\. /.test(l));
-    expect(ordered).toHaveLength(5);
+    // Moved 5 -> 6 steps by plan 47.1-08 (D-21, 2026-12-09): the one-time delivery notice is appended as step 6,
+    // after the refill; steps 1 to 5 keep their numbers and their text.
+    expect(ordered).toHaveLength(6);
     expect(ordered[0]).toContain("`now-running.md`");
     expect(ordered[1]).toContain("claim.js sweep");
     expect(ordered[2]).toContain("Re-spawn the adapter named in `by`");
     expect(ordered[3]).toContain("`node tools/grugops/upstream.js check`");
     expect(ordered[4]).toContain("`## Keep capacity full`");
+    expect(ordered[5]).toContain("`delivery-notice: shown`");
   });
 
   it("session start step 4 reports the pin check and routes untrusted sources to BLOCKED per Workflow 20 (D-14)", () => {
@@ -2943,5 +2946,59 @@ describe("asking and changing delivery (47.1-08)", () => {
 
   it("spells no `agent-factory/config/` path", () => {
     expect(WF00).not.toContain("agent-factory/config/");
+  });
+});
+
+// Plan 47.1-08 (DLV-08, D-19, D-21, D-22, 2026-12-09): Workflow 01, and through it the map skill, reaches the one
+// delivery question in Workflow 00 step 12. Workflow 17 tells an existing install about `delivery` once, keyed on a
+// `delivery-notice: shown` line in the progress file or its archive, and shows nothing else about it at session start.
+describe("the delivery question reaches brownfield, and existing installs hear once (47.1-08)", () => {
+  const WF01 = readFileSync(join(ROOT, "agent-factory/workflows/01-bootstrap-brownfield.md"), "utf8");
+  const MAP_SKILL = readFileSync(join(ROOT, "skills/map/SKILL.md"), "utf8");
+  const startSteps = (): string[] =>
+    section(WF17, "Session start")
+      .split("\n")
+      .filter((l) => /^\d+\. /.test(l));
+  const step6 = (): string => {
+    const line = startSteps().find((l) => l.startsWith("6. "));
+    expect(line, "no session-start step 6").toBeDefined();
+    return line as string;
+  };
+
+  it("Workflow 01 step 7 points at Workflow 00 step 12, so the question has one home (D-19)", () => {
+    expect(step(WF01, 7)).toBe("7. Confirm how finished work lands, per Workflow 00 step 12.");
+    expect(WF01).not.toContain("How should finished work land?");
+  });
+
+  it("the map skill names both Workflow 00 and Workflow 01, so it reaches the question too (D-19)", () => {
+    expect(MAP_SKILL).toContain("agent-factory/workflows/00-bootstrap-greenfield.md");
+    expect(MAP_SKILL).toContain("agent-factory/workflows/01-bootstrap-brownfield.md");
+  });
+
+  it("session start step 6 gives the notice only with no `delivery` key and no marker in either progress file (D-21)", () => {
+    const s = step6();
+    expect(s.startsWith("6. Record the delivery notice once.")).toBe(true);
+    expect(s).toContain("Give it only when `.grugops/factory.config.json` has no `delivery` key.");
+    expect(s).toContain(
+      "Give it only when neither `memory-bank/60-progress.md` nor `memory-bank/plans/archive/progress.md` holds a `delivery-notice: shown` line.",
+    );
+  });
+
+  it("session start step 6 says what changed, where to choose, and appends the marker (D-21, D-11)", () => {
+    const s = step6();
+    expect(s).toContain("Then tell the human in two sentences.");
+    expect(s).toContain("nothing changed except the agent code review in every gate");
+    expect(s).toContain("Workflow 00 step 12");
+    expect(s).toContain("Then append `delivery-notice: shown <date>` to `memory-bank/60-progress.md`.");
+  });
+
+  it("session start names `delivery` only in step 6, and step 6 shows no value (D-22)", () => {
+    const lines = section(WF17, "Session start").split("\n").filter((l) => l.includes("delivery"));
+    expect(lines).toHaveLength(1);
+    expect(lines[0].startsWith("6. ")).toBe(true);
+    expect(step6()).toContain("Say nothing else about `delivery` at session start, and never show its values.");
+    for (const value of ["local-main", "merger", "push_main", "merge_style", "`target`"]) {
+      expect(step6(), value).not.toContain(value);
+    }
   });
 });
