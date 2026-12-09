@@ -485,8 +485,15 @@ export function governedCorpus() {
  * and `agent-factory/roles/consultant.md` enters the roles part (20 → 21, ROLE_PART_COUNT derives from
  * ROLE_COUNT). Both are hand-authored and SCANNED by existing. The run that moved it reported "derived 74
  * document(s), expected exactly 72 (workflows 21, checklists 15, seedTemplates 12, contracts 5, roles 21)".
+ *
+ * MOVED 74 → 75 ON 2026-12-09 BY PLAN 47.1-23 (G-47.1-1), AND THE ENTRANT IS NAMED:
+ * `agent-factory/seed/.grugops/test-skips.md`, the empty test skip registry, enters the seedTemplates part
+ * (12 → 13). It is hand-authored and SCANNED by existing. The run that moved it reported "the governed
+ * corpus derived 75 document(s), expected exactly 74 (workflows 21, checklists 15, seedTemplates 13,
+ * contracts 5, roles 21)", zero findings over 75/75 elements for guard_sentence_form and zero over 21/21
+ * for guard_imperative_lexicon, because the registry carries no `## Steps` section.
  */
-export const GOVERNED_CORPUS_COUNT = 74;
+export const GOVERNED_CORPUS_COUNT = 75;
 // ---------------------------------------------------------------------------
 // APPROVED_STEP_VERBS — the CLOSED verb set (WP-01).
 //

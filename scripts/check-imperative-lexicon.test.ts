@@ -895,7 +895,9 @@ describe("check-imperative-lexicon — exported pins and cost", () => {
     // contract, is hand-authored and enters the contracts part by existing (4 → 5) (BR-01).
     // (Plan 47-14, 2026-12-03, D-27) 72 → 74: agent-factory/workflows/19-consult.md enters the workflows part
     // (20 → 21) and agent-factory/roles/consultant.md enters the roles part (20 → 21) (CON-01).
-    expect(GOVERNED_CORPUS_COUNT).toBe(74);
+    // (Plan 47.1-23, 2026-12-09, G-47.1-1) 74 → 75: agent-factory/seed/.grugops/test-skips.md, the empty test skip
+    // registry, enters the seedTemplates part (12 → 13).
+    expect(GOVERNED_CORPUS_COUNT).toBe(75);
     expect(ROLE_PART_COUNT).toBe(21);
     expect(ROLE_CORPUS_N).toBe(ROLE_PART_COUNT);
     expect(GOVERNED_CORPUS_PARTS.map((p) => p.name)).toEqual([

@@ -1795,8 +1795,19 @@ export function bannedClaimScanOverlap(
  *   FAIL  the banned-claim scan set derived 303 document(s), expected exactly 164 (kit 84,
  *         publicDocs 46, installReadme 1, skillSources 7, claudeAdapters 34, hostAdapters 130,
  *         pluginManifests 2, guarantees 1, skills 1, overlap 3)
+ *
+ * MOVED 303 → 304 ON 2026-12-09 BY PLAN 47.1-23 (G-47.1-1), AND THE ENTRANT IS NAMED. `kit` 84 → 85 with
+ * `agent-factory/seed/.grugops/test-skips.md`, the empty test skip registry. Read off this gate's own refusal with
+ * the file in place and the pin not yet moved, verbatim (run in a detached worktree at the task's HEAD, so the main
+ * tree's untracked files were not in the scan set):
+ *
+ *   FAIL  the banned-claim scan set derived 304 document(s), expected exactly 303 (kit 85,
+ *         publicDocs 46, installReadme 1, skillSources 7, claudeAdapters 34, hostAdapters 130,
+ *         pluginManifests 2, guarantees 1, skills 1, overlap 3)
+ *
+ * The same run reported 0 findings over 304/304 elements.
  */
-export const BANNED_CLAIM_SCAN_COUNT = 303;
+export const BANNED_CLAIM_SCAN_COUNT = 304;
 
 // ---------------------------------------------------------------------------
 // The exemption region, located by EXACT heading line.
