@@ -2755,3 +2755,58 @@ describe("the landing in Workflow 05 (47.1-04)", () => {
     expect(section(WF05, "Agents involved")).toContain("Software Engineer (senior)");
   });
 });
+
+// Plan 47.1-07 (DLV-03, DLV-10, 2026-12-09): the commit convention states two protected sets and keeps them apart
+// (47.1 D-01, D-12, D-15). The commit side still redirects every commit to a working branch, now also away from
+// `delivery.target`; the merge side follows `delivery`. Workflow 04 delivers a tested branch that Workflow 05 lands.
+// Narrowing the commit guard would let an agent commit straight to `main` (RESEARCH pitfall 1), so both sides are pinned.
+describe("the two protected sets and Workflow 04 (47.1-07)", () => {
+  const CONVENTION = readFileSync(join(ROOT, "agent-factory/_commit-convention.md"), "utf8");
+  const WF04 = readFileSync(join(ROOT, "agent-factory/workflows/04-ticket-to-pr.md"), "utf8");
+  const D15 =
+    "Agents merge only where the delivery setting a named human chose allows them to, and never merge a branch that setting leaves protected. Agents never deploy to production without named human confirmation. The git host is the hard floor for every branch and environment protected there.";
+
+  it("the convention states the D-15 text verbatim (D-15)", () => {
+    expect(CONVENTION.replace(/\n/g, " ")).toContain(D15);
+  });
+
+  it("the commit-side set keeps `main` and `master` and adds `delivery.target`; every commit goes to a working branch (D-01)", () => {
+    const guard = section(CONVENTION, "(a) Branch guard");
+    expect(guard).toContain("`{ main, master }`");
+    expect(guard).toContain("`delivery.target`");
+    expect(guard).toContain("Agents commit to a **working branch only**");
+  });
+
+  it("the convention names the Workflow 05 step 8 landing merge as the one agent write to `target`", () => {
+    const guard = section(CONVENTION, "(a) Branch guard").replace(/\n/g, " ");
+    expect(guard).toContain("The one write an agent makes to `target` is the landing merge of Workflow 05 step 8");
+  });
+
+  it("the convention no longer says humans hold both, nor carries the heading `Humans hold merge and deploy`", () => {
+    expect(CONVENTION).not.toContain("Humans hold both");
+    expect(CONVENTION).not.toMatch(/^## \(c\) Humans hold merge and deploy/m);
+  });
+
+  it("§(c) states the merge side: human by default, an agent only into `target`, every other branch protected (D-12)", () => {
+    const merge = section(CONVENTION, "(c) ").replace(/\n/g, " ");
+    for (const word of ["delivery.merger: human", "merger: agent", "flow: local-main", "delivery.push_main", "every other branch stays protected"]) {
+      expect(merge, `§(c) does not name ${word}`).toContain(word);
+    }
+  });
+
+  it("Workflow 04 reads `delivery.flow` and points at Workflow 05 steps 6 to 8 for the review and the landing", () => {
+    expect(WF04).toContain("delivery.flow");
+    expect(WF04).toContain("steps 6 to 8");
+  });
+
+  it("Workflow 04 names neither `checkpoints.open_pr` nor an unconditional human merge", () => {
+    for (const claim of ["checkpoints.open_pr", "humans hold both", "Humans hold merge and deploy"]) {
+      expect(WF04, `Workflow 04 still says "${claim}"`).not.toContain(claim);
+    }
+  });
+
+  it("Workflow 04's Done condition and Commit section say it never merges", () => {
+    expect(section(WF04, "Done condition")).toContain("it never merges");
+    expect(section(WF04, "Commit")).toContain("This workflow never merges and never deploys.");
+  });
+});

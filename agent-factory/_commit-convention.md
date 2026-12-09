@@ -22,7 +22,8 @@ git rev-parse --abbrev-ref HEAD
 Compare it to the **protected list**. There is no `protected_branches` key in
 `.grugops/factory.config.json` today, so the DEFAULT protected set is
 `{ main, master }`. If a project adds a `protected_branches` array to that config, union
-those names into the default set.
+those names into the default set. Add the delivery target as well: `delivery.target` in
+the same config (default `main`) is always in the set, whatever `delivery.flow` says.
 
 If the current branch is protected, **do NOT commit.** Create or switch to a working
 branch first, named `grugops/<workflow>-<id>` (for example `grugops/idea-to-epics-ABC`,
@@ -33,6 +34,11 @@ git switch -c grugops/<workflow>-<id>   # then stage and commit on this branch
 ```
 
 Agents commit to a **working branch only** — never to a protected branch.
+
+This set is the **commit side**, and it does not change with `delivery`. Every commit goes to
+a working branch. The one write an agent makes to `target` is the landing merge of Workflow 05
+step 8 (`agent-factory/workflows/05-pr-quality-gate.md`), and only when `delivery` allows it.
+§(c) states which merges that is.
 
 ## (b) Commit message format
 
@@ -54,13 +60,25 @@ Examples (grug commit small, grug commit clear):
 
 Keep the format line itself precise; the caveman flavor lives only in the summary text.
 
-## (c) Humans hold merge and deploy
+## (c) Who merges and who deploys
 
 This part is stated in **clear voice — it is a safety topic.**
 
-Agents never merge a protected branch and never deploy to production. **Humans hold both.**
-The factory's job ends at a committed working branch and a pull request a human reviews;
-a named human merges, and a named human (or a human-confirmed pipeline) deploys.
+**Agents merge only where the delivery setting a named human chose allows them to, and never merge a branch that setting leaves protected. Agents never deploy to production without named human confirmation. The git host is the hard floor for every branch and environment protected there.**
+
+This is the **merge side**. The `delivery` setting in `.grugops/factory.config.json` decides
+it; the commit side in §(a) stays as it is.
+
+- With `delivery.merger: human`, the default, agents merge nothing. The factory's job ends at
+  a committed working branch and a pull request, and a named human merges it.
+- With `flow: pr` and `merger: agent`, an agent merges only the ticket's pull request into
+  `delivery.target`. It merges through the git host, never around its rules.
+- With `flow: local-main`, an agent merges only into the local `target`. It pushes `target`
+  only when `delivery.push_main` is `true`.
+- Under every setting, every other branch stays protected. The git host is the hard floor for
+  every branch it protects.
+
+A named human (or a human-confirmed pipeline) deploys to production.
 
 This is enforced by two complementary layers:
 
@@ -69,8 +87,9 @@ This is enforced by two complementary layers:
   can redirect; that is why the commit-side safety lives here.
 - **The push side (the git host).** Branch protection or rulesets on the protected branches
   (`main`, `master`, `release/…`) refuse a direct push, a force push and a merge without an
-  approving review; that is the hard floor. The installer's Claude Code `git push` ask rule is
-  a speed bump in front of it: it covers the usual spellings and is not a security boundary.
+  approving review; that is the hard floor. The installer's Claude Code `git push` and
+  `gh pr merge` ask rules are a speed bump in front of it, and they follow `delivery`
+  (`install/README.md` §5(b)): they cover the usual spellings and are not a security boundary.
   Neither can redirect a commit onto a safe branch; both can only stop it.
 
 For a deploy, the hard floor is the production deployment environment, and only while
