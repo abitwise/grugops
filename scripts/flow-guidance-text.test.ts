@@ -3189,3 +3189,78 @@ describe("the last shipped merge claims and the own board (47.1-16; R-15, R-17, 
     expect(own).toBe(seed);
   });
 });
+
+// Plan 47.1-17 (CR-01, WR-01, WR-03; DLV-05, DLV-06, 2026-12-09): step 8 asked for the tip to equal S on a clean tree,
+// but the gate's own records are written after S, so the landing could never hold. The records (seven paths, the
+// seventh the gated ticket's file) are committed before the landing; the tip T is S or a records-only descendant of S.
+describe("the landing binds the tip to S and the gate's records (47.1-17; CR-01, WR-01, WR-03)", () => {
+  const CONVENTION = readFileSync(join(ROOT, "agent-factory/_commit-convention.md"), "utf8");
+  const RECORDS = [
+    "`.grugops/context/`",
+    "`.grugops/queue/`",
+    "`memory-bank/plans/board.md`",
+    "`memory-bank/plans/metrics.md`",
+    "`memory-bank/plans/traceability.md`",
+    "`memory-bank/plans/traceability/`",
+    "`memory-bank/plans/tickets/<ID>.md`",
+  ];
+  const ANY_MISSING = "If any one of these is missing, do not merge.";
+
+  it("CR-01: step 8 names the gate's records, and no other state path", () => {
+    const head = step(WF05, 8);
+    const from = head.indexOf("The gate's records are");
+    const to = head.indexOf("Commit them on the working branch");
+    expect(from, "no records sentence in step 8").toBeGreaterThanOrEqual(0);
+    expect(to, "no commit sentence after the records sentence").toBeGreaterThan(from);
+    const records = head.slice(from, to);
+    for (const path of RECORDS) {
+      expect(records, `the records sentence does not name ${path}`).toContain(path);
+    }
+    expect(records.match(/`[^`]+`/g)).toHaveLength(7);
+    expect(records).toContain("the gated ticket's file, `memory-bank/plans/tickets/<ID>.md`");
+    for (const outside of ["factory.config.json", "test-skips.md", "`.grugops/`"]) {
+      expect(records, `the records sentence names ${outside}`).not.toContain(outside);
+    }
+  });
+
+  it("CR-01: the records are committed before the landing, and the tip is S or a records-only descendant", () => {
+    const head = step(WF05, 8);
+    for (const sentence of [
+      "Commit them on the working branch before the landing, so `git status --porcelain` prints nothing.",
+      "Call the working branch tip T.",
+      "T is S, or a descendant of S whose commits after S change only the gate's records.",
+      "`git merge-base --is-ancestor S T` exits `0`.",
+      "`git diff --name-only S T`, with one `:(exclude)` pathspec per record, prints nothing.",
+    ]) {
+      expect(head, `step 8 does not say "${sentence}"`).toContain(sentence);
+      expect(head.indexOf(sentence)).toBeLessThan(head.indexOf(ANY_MISSING));
+    }
+  });
+
+  it("CR-01: the precondition that asked for the tip to equal S on a clean tree is gone", () => {
+    const head = step(WF05, 8);
+    expect(head).not.toContain("The working branch tip equals S, and the working tree is clean.");
+    expect(head).toContain("Every check names the same commit S, or nothing merges.");
+  });
+
+  it("CR-01, DLV-09: a `## Delivery` line removed after S stops the landing", () => {
+    const removed = "No line of the ticket's `## Delivery` section was removed after S.";
+    expect(step(WF05, 8)).toContain(removed);
+    expect(step(WF05, 8).indexOf(removed)).toBeLessThan(step(WF05, 8).indexOf(ANY_MISSING));
+  });
+
+  it("CR-01: Workflow 16 and the commit convention point at the rule", () => {
+    expect(section(WF16, "Commit")).toContain(
+      "During a Workflow 05 landing, these notes count among the gate's records, which its step 8 admits after the gate commit S.",
+    );
+    const convention = CONVENTION.replace(/\n/g, " ");
+    expect(convention).toContain(
+      "The gate's records are committed on the working branch before that merge, so they land with it (Workflow 05 step 8).",
+    );
+    expect(convention).toContain("The one write an agent makes to `target` is the landing merge of Workflow 05 step 8");
+  });
+
+  it("CR-01: the Done condition says later commits hold only the gate's records", () => {
+    expect(section(WF05, "Done condition")).toContain("Later commits on the branch hold only the gate's records.");
+  });
+});
