@@ -88,8 +88,8 @@ Added 2026-12-03 by the Phase 47 planner, as the human directed in 47-CONTEXT.md
 ### Delivery flow
 
 - [x] **DLV-01**: A `delivery` object with the six keys and defaults of 47.1 D-10 is documented, seeded as absent and form-checked by the validator. The validator refuses unknown keys and values by name, and refuses `flow: local-main` with `merger: human`. Zero config keeps today's posture, and no mode limits the setting.
-- [ ] **DLV-02**: `checkpoints.open_pr` is retired into `delivery.merger`: off the roster, off `SAFETY_FLOORS` (4 to 3), off the legacy `autonomy` table and off every registry `depends_on`. A config that still carries it gets a defined reading (refusal with the fix quoted, plus an installer report).
-- [ ] **DLV-03**: `protected_branch_merge` binds only branches that the chosen delivery leaves protected, while the commit-side branch guard still redirects every commit away from `main`, `master` and the configured protected names.
+- [x] **DLV-02**: `checkpoints.open_pr` is retired into `delivery.merger`: off the roster, off `SAFETY_FLOORS` (4 to 3), off the legacy `autonomy` table and off every registry `depends_on`. A config that still carries it gets a defined reading (refusal with the fix quoted, plus an installer report).
+- [x] **DLV-03**: `protected_branch_merge` binds only branches that the chosen delivery leaves protected, while the commit-side branch guard still redirects every commit away from `main`, `master` and the configured protected names.
 - [x] **DLV-04**: Every Workflow 05 gate runs an agent code review by the senior engineer in a separate context, against `pr-review-checklist.md`. `review: manual` adds a named-human stop after it.
 - [ ] **DLV-05**: Under `flow: local-main`, the last passing check merges the working branch into the local `target` with `merge_style`, only after the gate, the review and (when triggered) Security/NFR all pass on the same commit. It rebases and re-runs on drift, moves the ticket to `Blocked` on a conflict it cannot resolve, and pushes only when `push_main: true`.
 - [x] **DLV-06**: Under `flow: pr` with `merger: agent`, the agent merges the PR through the host, never past the host's requirements.
@@ -183,8 +183,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | DOC-02 | Phase 48 | Pending |
 | DOC-03 | Phase 48 | Pending |
 | DLV-01 | Phase 47.1 | Complete |
-| DLV-02 | Phase 47.1 | Pending |
-| DLV-03 | Phase 47.1 | Pending |
+| DLV-02 | Phase 47.1 | Complete |
+| DLV-03 | Phase 47.1 | Complete |
 | DLV-04 | Phase 47.1 | Complete |
 | DLV-05 | Phase 47.1 | Pending |
 | DLV-06 | Phase 47.1 | Complete |

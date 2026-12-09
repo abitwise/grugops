@@ -5,16 +5,16 @@ milestone_name: Upstream design, consultation and one-command install
 current_phase: "47.1"
 current_phase_name: Configurable fast flow to local main (INSERTED)
 status: executing
-stopped_at: Completed 47.1-06-PLAN.md
-last_updated: "2026-12-09T09:03:49.586Z"
+stopped_at: Completed 47.1-07-PLAN.md
+last_updated: "2026-12-09T09:25:57.606Z"
 last_activity: 2026-12-09
 last_activity_desc: Phase 47.1 execution started
-state_head: f668ce421d81596c607c09a51ec6a77e289ad1ed
+state_head: 8cbe574beec3f864db9e9a1109cd9add82809ab7
 progress:
   total_phases: 6
   completed_phases: 4
   total_plans: 103
-  completed_plans: 96
+  completed_plans: 97
   percent: 67
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-07 after Phase 47)
 ## Current Position
 
 Phase: 47.1 (Configurable fast flow to local main (INSERTED)) — EXECUTING
-Plan: 7 of 13
+Plan: 8 of 13
 Status: Ready to execute
 Last activity: 2026-12-09 — Phase 47.1 execution started
 
@@ -1002,6 +1002,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 47.1 P04 | 24 min | 3 tasks | 9 files |
 | Phase 47.1 P05 | 34 min | 3 tasks | 34 files |
 | Phase 47.1 P06 | 11 min | 2 tasks | 16 files |
+| Phase 47.1 P07 | 20 min | 3 tasks | 27 files |
 
 ## Accumulated Context
 
@@ -2851,6 +2852,9 @@ Recent decisions affecting current work:
 - [Phase 47.1]: Plan 47.1-05: protected_branch_merge binds only the branches the chosen delivery leaves protected (D-15 words); its speed bump names delivery.merger: agent and delivery.push_main: true, and its rendered prose tier carries the leaves-protected clause — GUARANTEES renders the enforcement tiers, not why
 - [Phase 47.1]: 47.1-06: the retired checkpoints.open_pr sentence is DELIVERY_OPEN_PR_RETIRED in install/delivery.ts (DELIVERY_ name space), printed by the validator and by the installer's read-only retired-key report
 - [Phase 47.1]: 47.1-06: the shared sentence carries no planning ID, because install/ product modules print none
+- [Phase 47.1]: 47.1-07: delivery.target joins the commit-side protected set always, whatever delivery.flow says; the Workflow 05 step 8 landing merge is the one agent write to target
+- [Phase 47.1]: 47.1-07: the commit convention §(c) is retitled Who merges and who deploys, opens with the D-15 text, and states the merge side per delivery; the ask-rule sentence says the rules follow delivery
+- [Phase 47.1]: 47.1-07: workflow Commit lines say This workflow never merges and never deploys (D-27); Workflows 12 and 13 keep the production action human-confirmed
 
 ### Pending Todos
 
@@ -3266,8 +3270,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-09T09:03:48.353Z
-Stopped at: Completed 47.1-06-PLAN.md
+Last session: 2026-12-09T09:25:56.294Z
+Stopped at: Completed 47.1-07-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
