@@ -253,7 +253,7 @@ const DECIDER_MANIFEST: Readonly<Record<string, Readonly<Record<string, string>>
   "hooks/admission-guard.js": {
     "hooks/admission-guard.js": "e0f15b62d26b0b1f435ea32b8a3540b9987b09901937c6d79f47dac349e8ad85",
     "install/state-layout.js": "3be140cbfc5262460172420e078e06c5d4287acde62706b6d7a0676fe2109ea5",
-    "scripts/audit-model.js": "13340c967ea1c81f3b157d0c0cb0140e4e17890135e7b08d37366eddcbacbd13",
+    "scripts/audit-model.js": "3919cf24675c5889c930fcbd35f7bea123f2d645e965ffd5d27862367cd25456",
     "scripts/audit-prepass.js": "4a6906e19cfdc885f838ef429854d09cd5786b4a78d490e3ccc38dd9491c98d2",
     "scripts/check-diff-disposition.js": "2f9362840df4b4810c2af8293ef91cb3ce25a547d8387f3aa1dfae83dc04804d",
     "scripts/check-role-rules.js": "3aa61f4e6372581c5ca1ff08758f01fd9b0c4e09428d610a6fe8407c8f78d22a",

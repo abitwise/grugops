@@ -356,6 +356,19 @@ describe("audit-model: the closed sets", () => {
     expect(prose).not.toContain("a human holds the merge");
   });
 
+  // Plan 47.1-15 (R-02, R-07, restated under 47.1 D-17): the `why` names the `pr` + `agent` landing the roster row
+  // and `_commit-convention.md` §(c) name, and says lowering the cell never widens `delivery`.
+  it("protected_branch_merge `why` names the pr + agent landing and the lowering limit (47.1-15; R-02, R-07)", () => {
+    const floor = SAFETY_FLOORS.find((f) => f.id === "protected_branch_merge")!;
+    expect(floor.why).toContain(
+      "for the ticket's pull request under `delivery.flow: pr` with `delivery.merger: agent`",
+    );
+    expect(floor.why).toContain("drops only the speed bump and the record");
+    expect(floor.why).toContain("never permits a merge or a push that `delivery` does not allow");
+    expect(floor.why).toMatch(/every other protected branch[^.]*stays protected/);
+    expect(floor.why).toMatch(/nothing at run time reads it \(33\.1 D-17, D-26\)/);
+  });
+
   it("every SAFETY_FLOORS `why` names its enforcement tier and no retired session grant (33.1 D-26)", () => {
     const tier: Record<string, RegExp> = {
       protected_branch_merge: /The hard floor is the git host/,
