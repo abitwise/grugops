@@ -2763,6 +2763,57 @@ describe("the landing in Workflow 05 (47.1-04)", () => {
   });
 });
 
+// Plan 47.1-14 (DLV-04, DLV-05, DLV-06, 2026-12-09): the gap-closure plan for the 47.1 red-team residuals the named
+// human ruled "fix now" on 2026-12-09 (47.1-13-RED-TEAM.md `## Ruling`). Each fix is a kit sentence in the workflow
+// that owns the step, so each case pins one sentence. No stop bullet is added: every new case extends an existing
+// bullet, so Workflow 05 keeps six and WORKFLOW_STOP_BULLET_COUNT stays 68.
+describe("the landing closes the 47.1 red-team residuals (47.1-14)", () => {
+  const WF04 = readFileSync(join(ROOT, "agent-factory/workflows/04-ticket-to-pr.md"), "utf8");
+  /** The `## Steps` item whose text opens with `opening`, with its indented continuation lines. */
+  const stepOpening = (text: string, opening: string): string => {
+    const lines = section(text, "Steps").split("\n");
+    const at = lines.findIndex((l) => /^\d+\. /.test(l) && l.replace(/^\d+\. /, "").startsWith(opening));
+    expect(at, `no step opening "${opening}"`).toBeGreaterThanOrEqual(0);
+    const rest = lines.slice(at + 1);
+    const end = rest.findIndex((l) => /^\d+\. /.test(l));
+    return [lines[at], ...(end === -1 ? rest : rest.slice(0, end))].join("\n");
+  };
+  const landing = (): string => stepOpening(WF05, "Apply the landing");
+  const stops = (): string[] => bullets(section(WF05, "Stop conditions"));
+
+  it("R-06: Workflow 04 step 5 opens the pull request against `delivery.target` and says what `gh pr create` picks without `--base`", () => {
+    const implement = step(WF04, 5);
+    expect(implement).toContain("gh pr create --base <target>");
+    expect(implement).toContain("where `<target>` is `delivery.target`");
+    expect(implement).toContain("Without `--base`, `gh pr create` picks a base itself, by default the repository's default branch.");
+  });
+
+  it("R-06: step 8 lists the pull request's base among the checks, before the sentence about any missing check", () => {
+    const head = step(WF05, 8);
+    const base = "Under `delivery.flow: pr`, the pull request's base is `delivery.target`.";
+    expect(head).toContain(base);
+    expect(head.indexOf(base)).toBeLessThan(head.indexOf("If any one of these is missing, do not merge."));
+  });
+
+  it("R-06: the agent merge reads the base, never changes it, and stops at a human merge on a mismatch", () => {
+    expect(landing()).toContain("Read the pull request's base with `gh pr view <n> --json baseRefName`.");
+    expect(landing()).toContain("When the base is not `delivery.target`, do not merge and never change the base.");
+    expect(landing()).toContain("Stop with `AWAITING_HUMAN_MERGE`; a human merges.");
+    expect(landing().indexOf("gh pr view <n> --json baseRefName")).toBeLessThan(landing().indexOf("gh pr merge <n>"));
+  });
+
+  it("R-06: the host-refusal stop bullet also covers a wrong base, untagged", () => {
+    const refused = stops().filter((b) => b.includes("host refuses the agent merge"));
+    expect(refused).toHaveLength(1);
+    expect(refused[0]).toContain("base is not `delivery.target`");
+    expect(refused[0]).not.toContain("checkpoint");
+  });
+
+  it("Workflow 05 keeps six stop bullets", () => {
+    expect(stops()).toHaveLength(6);
+  });
+});
+
 // Plan 47.1-07 (DLV-03, DLV-10, 2026-12-09): the commit convention states two protected sets and keeps them apart
 // (47.1 D-01, D-12, D-15). The commit side still redirects every commit to a working branch, now also away from
 // `delivery.target`; the merge side follows `delivery`. Workflow 04 delivers a tested branch that Workflow 05 lands.
