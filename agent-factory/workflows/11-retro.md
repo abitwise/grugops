@@ -40,4 +40,4 @@ The retro reads `memory-bank/plans/metrics.md` rather than closing work. It surf
 The retro is recorded as typed notes per Workflow 16 — the metrics snapshot, the top 1–3 wastes, and Keep / Stop / Start. 1–3 improvement tickets tagged `factory` are created in `memory-bank/plans/tickets/`. Every finding cites a value in `memory-bank/plans/metrics.md`; in lean mode the retro is kept light.
 
 ## Commit
-Commit the artifacts this workflow wrote per `agent-factory/_commit-convention.md` — branch guard first (never a protected branch; switch to `grugops/retro-<id>`), then `type(scope): summary`. The artifacts are the retro notes recorded per Workflow 16, the `factory`-tagged improvement tickets and the rendered trace files. Never merge, never deploy; humans hold both.
+Commit the artifacts this workflow wrote per `agent-factory/_commit-convention.md` — branch guard first (never a protected branch; switch to `grugops/retro-<id>`), then `type(scope): summary`. The artifacts are the retro notes recorded per Workflow 16, the `factory`-tagged improvement tickets and the rendered trace files. This workflow never merges and never deploys.

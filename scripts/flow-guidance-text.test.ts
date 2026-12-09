@@ -205,7 +205,7 @@ describe("Workflow 17 reads as one command per step (plan 41-04; RUN-05, D-01, D
 
   it("leaves the frozen `## Commit` section word for word", () => {
     expect(section(WF17, "Commit").trim()).toBe(
-      "Commit the queue and context state this workflow advanced per `agent-factory/_commit-convention.md` — branch guard first (never a protected branch), then `type(scope): summary`. The artifacts are the moved subtask records and any `notes/` / derived `index.*` that `context-io.ts` produced. This workflow claims and schedules work; it never merges and never deploys — humans hold both.",
+      "Commit the queue and context state this workflow advanced per `agent-factory/_commit-convention.md` — branch guard first (never a protected branch), then `type(scope): summary`. The artifacts are the moved subtask records and any `notes/` / derived `index.*` that `context-io.ts` produced. This workflow claims and schedules work; it never merges and never deploys.",
     );
   });
 });
@@ -2845,6 +2845,29 @@ describe("the Definition of Done, the board owner and the retired open_pr in Wor
       const done = section(read(rel), "Done condition");
       expect(done, rel).toContain("lands only as `delivery` allows");
       expect(done, rel).not.toContain("Humans hold merge and deploy");
+    }
+  });
+});
+
+// Plan 47.1-07 (DLV-10, D-27, 2026-12-09): no workflow `## Commit` line promises that humans hold every merge.
+// Each line still says its workflow never merges and never deploys (D-23: only ticket branches land, through
+// Workflow 05). Workflows 12 and 13 keep their production clause. The Workflow 17 pin above reads the new line.
+describe("no workflow Commit line says humans hold both (47.1-07)", () => {
+  const dir = join(ROOT, "agent-factory/workflows");
+  const workflows = readdirSync(dir).filter((f) => f.endsWith(".md"));
+
+  it("no file in agent-factory/workflows/ contains `humans hold both`", () => {
+    expect(workflows.length).toBeGreaterThan(20);
+    for (const f of workflows) {
+      expect(readFileSync(join(dir, f), "utf8").toLowerCase(), f).not.toContain("humans hold both");
+    }
+  });
+
+  it("Workflows 12 and 13 keep the production action human-confirmed and say they never merge", () => {
+    for (const f of ["12-release.md", "13-incident.md"]) {
+      const commit = section(readFileSync(join(dir, f), "utf8"), "Commit");
+      expect(commit, f).toContain("human-confirmed");
+      expect(commit, f).toContain("never merges and never deploys");
     }
   });
 });

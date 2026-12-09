@@ -49,4 +49,4 @@ Record `Lead time` in `memory-bank/plans/metrics.md` as the ticket clears accept
 The scenarios, test data, pass/fail criteria, signoff checklist, and known limitations exist. The named human has signed off. In enterprise mode the ticket moves to `Ready to Release`; in lean mode it waits in `In UAT` for the Orchestrator's close.
 
 ## Commit
-Commit the artifacts this workflow wrote per `agent-factory/_commit-convention.md` — branch guard first (never a protected branch; switch to `grugops/uat-pack-<id>`), then `type(scope): summary`. The artifacts are the UAT pack notes recorded per Workflow 16, the recorded human signoff, the board move, the metrics and the rendered trace files. Never merge, never deploy; humans hold both.
+Commit the artifacts this workflow wrote per `agent-factory/_commit-convention.md` — branch guard first (never a protected branch; switch to `grugops/uat-pack-<id>`), then `type(scope): summary`. The artifacts are the UAT pack notes recorded per Workflow 16, the recorded human signoff, the board move, the metrics and the rendered trace files. This workflow never merges and never deploys.

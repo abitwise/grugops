@@ -44,4 +44,4 @@ Security/NFR publishes the audit result and the reviewed ASVS requirement ids as
 The filtered checklist is walked, and every pass cites evidence or reads `UNKNOWN - verify`. The findings carry their default-or-overridden severity, and the report is handed off for enforcement at the gate. A code change the findings lead to goes through workflow 04 and lands only as `delivery` allows; this workflow never merges.
 
 ## Commit
-Commit the artifacts this workflow wrote per `agent-factory/_commit-convention.md` — branch guard first (never a protected branch; switch to `grugops/security-audit-<id>`), then `type(scope): summary`. The artifacts are the board context, the security-nfr audit notes recorded per Workflow 16, and the rendered trace files. Never merge, never deploy; humans hold both.
+Commit the artifacts this workflow wrote per `agent-factory/_commit-convention.md` — branch guard first (never a protected branch; switch to `grugops/security-audit-<id>`), then `type(scope): summary`. The artifacts are the board context, the security-nfr audit notes recorded per Workflow 16, and the rendered trace files. This workflow never merges and never deploys.

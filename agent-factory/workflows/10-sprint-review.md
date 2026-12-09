@@ -46,4 +46,4 @@ Record `Velocity` in `memory-bank/plans/metrics.md` — the scrum size points co
 The review notes are appended to `memory-bank/plans/sprints/SPRINT-xx.md`. Velocity is filled, the Carried out items carry reasons, and the demo / release notes and Notes-for-retro are captured. Every accepted item genuinely met its acceptance criteria.
 
 ## Commit
-Commit the artifacts this workflow wrote per `agent-factory/_commit-convention.md` — branch guard first (never a protected branch; switch to `grugops/sprint-review-<id>`), then `type(scope): summary`. The artifacts are the review notes appended to `memory-bank/plans/sprints/SPRINT-xx.md`, the velocity metric and the rendered trace files. Never merge, never deploy; humans hold both.
+Commit the artifacts this workflow wrote per `agent-factory/_commit-convention.md` — branch guard first (never a protected branch; switch to `grugops/sprint-review-<id>`), then `type(scope): summary`. The artifacts are the review notes appended to `memory-bank/plans/sprints/SPRINT-xx.md`, the velocity metric and the rendered trace files. This workflow never merges and never deploys.
