@@ -9,7 +9,7 @@ Definition of Done in `mode: lean`; in `mode: enterprise` it applies the superse
 `definition-of-done-enterprise.md` instead.
 
 - ticket scope implemented
-- the PR merged by a human; agents never merge
+- the change landed as `delivery` allows: merged by a named human, or by an agent where `delivery` lets one merge. The gate, the agent review and any triggered Security/NFR review passed first, all on the same commit
 - tests added/updated
 - lint/typecheck/build run, or reason documented
 - e2e run when relevant

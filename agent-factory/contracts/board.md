@@ -237,6 +237,8 @@ the Rows section admits, and the Bounds section is unchanged.
 
 - Each ticket has one row, under the column it is in, written `- [ID] title  (owner, since)`.
   Nothing follows the parenthetical, so the row carries no trailer.
+- The owner names who does the work now. It is the role when a sub-agent works the ticket, and
+  `named human` when a human holds it: a manual review, a human merge or a sign-off.
 - The whole board carries at most one `_Updated:` line.
 - A blocked ticket's reasons go in the ticket body, and so does every other ticket detail. The
   Ticket body sections subsection names where each kind of detail goes.

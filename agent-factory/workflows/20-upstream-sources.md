@@ -66,7 +66,7 @@ A source whose `owns.areas` lists `architecture` owns the stack and architecture
 - A deviation from an upstream decision is a build request. The Architect records a `Build-request:` observation, and BA/PM files or merges the request per this workflow.
 - The affected tickets go to `Blocked`, naming the request. Nobody builds the deviation until a new pin answers the request. Each affected ticket also carries the human-stop bullet, and only a named human's word removes it. When a named human withdraws the request instead, re-plan the tickets without the deviation.
 
-The floors are the safety floors that the `checkpoints` roster in the config reference, `factory.config.md`, marks `floor`: `open_pr`, `test_integrity`, `production_requires_human_confirmation` and `protected_branch_merge`. In this workflow, the §14 gate and the security and NFR gates count as floors too. No upstream decision moves a floor. A floor cell is set only in `.grugops/factory.config.json`.
+The floors are the safety floors that the `checkpoints` roster in the config reference, `factory.config.md`, marks `floor`: `test_integrity`, `production_requires_human_confirmation` and `protected_branch_merge`. In this workflow, the §14 gate and the security and NFR gates count as floors too. No upstream decision moves a floor. A floor cell is set only in `.grugops/factory.config.json`.
 
 An upstream decision that conflicts with a floor is not taken as input and gets no `Accepted (upstream)` ADR. It is a build request plus a human stop, in this order:
 

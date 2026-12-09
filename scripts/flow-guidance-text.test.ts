@@ -2810,3 +2810,41 @@ describe("the two protected sets and Workflow 04 (47.1-07)", () => {
     expect(section(WF04, "Commit")).toContain("This workflow never merges and never deploys.");
   });
 });
+
+// Plan 47.1-07 (DLV-10, DLV-02, 2026-12-09): the Definition of Done, the board owner rule and the `open_pr`
+// sentences of Workflows 14, 15 and 20 say what the kit now does (47.1 D-09, D-12, D-17). `checkpoints.open_pr`
+// is retired into `delivery.merger`, so no workflow names it, and the Workflow 20 floor list names the floors
+// SAFETY_FLOORS holds (case (c) of the 45-02 describe reads them from there).
+describe("the Definition of Done, the board owner and the retired open_pr in Workflows 14, 15 and 20 (47.1-07)", () => {
+  const read = (rel: string): string => readFileSync(join(ROOT, rel), "utf8");
+
+  it("the Definition of Done says the change landed as `delivery` allows, and no longer that agents never merge", () => {
+    const dod = read("agent-factory/checklists/definition-of-done.md");
+    expect(dod).toContain("delivery");
+    expect(dod).not.toContain("agents never merge");
+    expect(dod).toContain("agent review");
+  });
+
+  it("the board contract's row form says the owner names the role, or `named human` when a human holds the ticket (D-09)", () => {
+    const body = section(read("agent-factory/contracts/board.md"), "Overview and budgets");
+    expect(body).toContain("`named human`");
+  });
+
+  it("Workflows 14, 15 and 20 name no `open_pr`", () => {
+    for (const rel of [
+      "agent-factory/workflows/14-ui-design-to-build.md",
+      "agent-factory/workflows/15-security-audit.md",
+      "agent-factory/workflows/20-upstream-sources.md",
+    ]) {
+      expect(read(rel), rel).not.toContain("open_pr");
+    }
+  });
+
+  it("Workflows 14 and 15 say the change goes through Workflow 04 and lands only as `delivery` allows", () => {
+    for (const rel of ["agent-factory/workflows/14-ui-design-to-build.md", "agent-factory/workflows/15-security-audit.md"]) {
+      const done = section(read(rel), "Done condition");
+      expect(done, rel).toContain("lands only as `delivery` allows");
+      expect(done, rel).not.toContain("Humans hold merge and deploy");
+    }
+  });
+});

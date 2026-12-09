@@ -2645,9 +2645,22 @@ describe("the lean close keeps its human conditions (CR-02, WR-02; D-33)", () =>
     expect(leanCloseViolations(ORCHESTRATOR), `no \`## Stop when\` item is "${HOLD_ITEM}"`).not.toContain("hold");
   });
 
-  it("CR-02: the lean Definition of Done needs the PR merged by a human", () => {
+  // Plan 47.1-07 (D-12, D-17), 2026-12-09: the pin read "merged by a human" and named the PR. With `delivery`
+  // an agent may land the change, so the one bullet now says the change landed as `delivery` allows and keeps
+  // the named-human merge as the default; the case still finds exactly one such bullet.
+  it("CR-02: the lean Definition of Done needs the change landed as `delivery` allows, a named human merging by default", () => {
     const bullets = LEAN_DOD.split("\n").filter((l) => l.startsWith("- "));
-    expect(bullets.filter((l) => l.includes("merged by a human"))).toHaveLength(1);
+    const landed = bullets.filter((l) => l.includes("merged by a named human"));
+    expect(landed).toHaveLength(1);
+    expect(landed[0]).toContain("landed as `delivery` allows");
+  });
+
+  // Plan 47.1-07 (D-09), 2026-12-09: the agent code review runs while a ticket is in `In Review`, and QE/E2E
+  // still owns that column's exit.
+  it("D-09: the seed board's In Review entry names the gate and the agent review, and its exit owner stays QE/E2E", () => {
+    const row = SEED_BOARD.split("\n").filter((l) => l.startsWith("| In Review |"));
+    expect(row).toHaveLength(1);
+    expect(row[0]).toBe("| In Review | gate, agent review + QE running | QE/E2E | 3 |");
   });
 
   it("D-33: the seed board's Done entry is unchanged", () => {

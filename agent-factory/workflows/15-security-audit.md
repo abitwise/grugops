@@ -41,7 +41,7 @@ Security/NFR publishes the audit result and the reviewed ASVS requirement ids as
 - `security.asvs_level` is unreadable or holds a value outside `L1 | L2 | L3` → stop and get it fixed. Auditing at a guessed level misreports the coverage.
 
 ## Done condition
-The filtered checklist is walked, and every pass cites evidence or reads `UNKNOWN - verify`. The findings carry their default-or-overridden severity, and the report is handed off for enforcement at the gate. This workflow honors `checkpoints.open_pr` — the agent opens a branch and a PR; it never merges. Humans hold merge and deploy.
+The filtered checklist is walked, and every pass cites evidence or reads `UNKNOWN - verify`. The findings carry their default-or-overridden severity, and the report is handed off for enforcement at the gate. A code change the findings lead to goes through workflow 04 and lands only as `delivery` allows; this workflow never merges.
 
 ## Commit
 Commit the artifacts this workflow wrote per `agent-factory/_commit-convention.md` — branch guard first (never a protected branch; switch to `grugops/security-audit-<id>`), then `type(scope): summary`. The artifacts are the board context, the security-nfr audit notes recorded per Workflow 16, and the rendered trace files. Never merge, never deploy; humans hold both.
