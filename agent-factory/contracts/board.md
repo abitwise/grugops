@@ -145,7 +145,7 @@ example; this paragraph is the authority it points at.
 ### Ticket body sections
 
 The eight keys above stay the closed set, and no key is added for ticket detail. Detail that does
-not belong on the board row goes in the ticket body, under one of three level-two headings:
+not belong on the board row goes in the ticket body, under one of four level-two headings:
 
 - `## Blocked` holds a blocked ticket's reasons, one bullet per reason. Each bullet gives the date,
   who raised it, the reason and the owner who can clear it, for example
@@ -163,10 +163,17 @@ not belong on the board row goes in the ticket body, under one of three level-tw
   `upstream` and the ticket implements no upstream ID. A ticket that implements an upstream ID
   cites it on its BA/PM ticket note instead (Workflow 03 step 8). A repository with no `upstream`
   key needs no `## Upstream` section.
+- `## Delivery` holds one or more of the four lines `flow: pr`, `merger: human`,
+  `review: manual` and `push_main: false`, each at most once. It makes this ticket's landing
+  stricter than the project `delivery` setting, key by key, and never looser (D-14). BA/PM may add
+  it when writing the ticket, the Tech Lead when planning it, or a named human at any time. Only a
+  named human removes the section or a line of it. The structure validator refuses any other
+  line, and Workflow 05 applies the section before its manual-review step and its landing.
 
 The board grammar reads none of these sections. The structure validator reads `## Upstream` when
-`upstream` is declared (upstream contract, Citation check). Section order carries no meaning, and
-a ticket with none of them is admitted the same way as one with all three.
+`upstream` is declared (upstream contract, Citation check), and reads `## Delivery` in every
+ticket. Section order carries no meaning, and a ticket with none of them is admitted the same way
+as one with all four.
 
 ## Rows
 

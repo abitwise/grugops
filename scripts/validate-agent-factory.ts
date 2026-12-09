@@ -95,7 +95,7 @@ import { parseConsultConfig } from "./consult-model.js";
 // (Plan 47.1-01, DLV-01, 47.1 D-10) THE delivery GRAMMAR IS IMPORTED, NEVER RESTATED. install/delivery.ts is the one
 // authority on the `delivery` keys, values and defaults; the installer reads it too, and install/ never imports scripts/,
 // so the grammar lives there and this file imports it (the direction scripts/consult-model.ts already uses).
-import { DELIVERY_OPEN_PR_RETIRED, parseDeliveryConfig } from "../install/delivery.js";
+import { DELIVERY_OPEN_PR_RETIRED, parseDeliveryConfig, ticketDeliveryFindings } from "../install/delivery.js";
 // (Plan 47-06, HOST-03, D-22) THE models.hosts GRAMMAR IS IMPORTED, NEVER RESTATED. scripts/host-subagents.ts is the one
 // authority on the host keys, the alias keys and the model-string alphabet.
 import { parseModelsHosts } from "./host-subagents.js";
@@ -1071,6 +1071,10 @@ function checkTickets(): void {
     const { column, status } = admission.value;
     // Ticket id = filename without extension, as the traceability check below keys it.
     admittedTickets.push({ id: f.replace(/\.md$/, ""), rel, text, done: status === "done" });
+    // (Plan 47.1-09, DLV-09, 47.1 D-14) A ticket's `## Delivery` section may only make its landing stricter than the
+    // project `delivery`. The four legal lines and the findings are install/delivery.ts's (ticketDeliveryFindings);
+    // every other line is an ERROR naming the ticket. The board grammar does not read the section; Workflow 05 does.
+    for (const finding of ticketDeliveryFindings(text)) err(`${rel}: ${finding}`);
     if (column && !boardHasColumn(boardModel, column)) {
       err(`${rel}: column "${column}" is not a board column`);
     }

@@ -21,7 +21,16 @@
 // NO I/O AND NO IMPORTS. It reads no file, runs no process and imports nothing, so the installer can import it on a
 // host with nothing installed.
 //
-// ONE NAME SPACE. Every top-level name here starts with `delivery`, `Delivery` or `DELIVERY_`.
+// TWO NAME SPACES. Every top-level name here starts with `delivery`, `Delivery` or `DELIVERY_`, except the ticket
+// route (plan 47.1-09), whose names start with `ticketDelivery` or `TICKET_DELIVERY_`, after the ticket's
+// `## Delivery` section.
+//
+// THE TICKET ROUTE (plan 47.1-09, DLV-09; 47.1 D-14). A ticket may ask for a stricter landing than the project
+// `delivery`, never a looser one, in a `## Delivery` body section (agent-factory/contracts/board.md, Ticket body
+// sections). Only the four tightening lines parse: `flow: pr`, `merger: human`, `review: manual`, `push_main: false`,
+// each at most once. `target` and `merge_style` have no stricter value, so no line names them. The structure validator
+// reports each finding of ticketDeliveryFindings as an error; Workflow 05 applies the stricter value key by key. The
+// board grammar does not read this section.
 //
 // Voice: clear professional voice (CLAUDE.md hard rule): these findings tell a human why a `delivery` value is refused.
 // ── Constants ───────────────────────────────────────────────────────────────────────────────────────────
@@ -214,4 +223,100 @@ export function deliveryPushesTarget(result) {
 /** True only when the setting parsed ok and names `flow: "local-main"`: work lands by a local merge (D-01). */
 export function deliveryFlowIsLocalMain(result) {
     return result.kind === "ok" && result.value.flow === "local-main";
+}
+// ── The ticket route: a `## Delivery` section that only tightens (plan 47.1-09, DLV-09; 47.1 D-14) ─────────
+/** The ticket body heading of the stricter route (D-14). */
+export const TICKET_DELIVERY_HEADING = "## Delivery";
+/**
+ * The only lines a ticket's `## Delivery` section may hold, each at most once: the stricter value of each key that has
+ * one (D-14). A pull request is stricter than a local merge, a human merger than an agent, a manual review than the
+ * agent review alone, and no push than a push. A line that loosens a key, or names `target` or `merge_style`, is
+ * refused.
+ */
+export const TICKET_DELIVERY_LINES = Object.freeze([
+    "flow: pr",
+    "merger: human",
+    "review: manual",
+    "push_main: false",
+]);
+/** The longest part of a refused line a finding quotes, in characters. */
+const TICKET_DELIVERY_QUOTE_MAX = 120;
+/** The allowed lines, stated once for every finding. */
+const TICKET_DELIVERY_ALLOWED = `The allowed lines are: ${TICKET_DELIVERY_LINES.join(", ")}`;
+/** One refused line quoted for a finding: JSON-quoted, so a control character prints escaped, and cut when long. */
+function ticketDeliveryQuote(line) {
+    const cut = line.length > TICKET_DELIVERY_QUOTE_MAX ? `${line.slice(0, TICKET_DELIVERY_QUOTE_MAX)}...` : line;
+    return JSON.stringify(cut);
+}
+/** The fence marker a line opens or closes (three or more backticks or tildes), or null. */
+function ticketDeliveryFence(line) {
+    const m = /^ {0,3}(`{3,}|~{3,})/.exec(line);
+    return m === null ? null : m[1];
+}
+/**
+ * The findings for a ticket's `## Delivery` section, given the ticket's whole text; empty when the section is absent or
+ * holds only allowed lines, each at most once (D-14). The section runs from the heading to the next level-one or
+ * level-two heading; blank lines are ignored, and a heading inside a fenced block is not a heading. Each finding is one
+ * line that names the section, quotes the line and lists the four allowed lines.
+ */
+export function ticketDeliveryFindings(ticketText) {
+    const lines = ticketText.replace(/\r\n?/g, "\n").split("\n");
+    const findings = [];
+    const held = [];
+    let headings = 0;
+    let inSection = false;
+    let fence = null;
+    for (const line of lines) {
+        const marker = ticketDeliveryFence(line);
+        if (fence !== null) {
+            if (marker !== null && marker[0] === fence[0] && marker.length >= fence.length)
+                fence = null;
+            if (inSection && line.trim() !== "")
+                held.push(line.trim());
+            continue;
+        }
+        if (marker !== null) {
+            fence = marker;
+            if (inSection)
+                held.push(line.trim());
+            continue;
+        }
+        if (line.trimEnd() === TICKET_DELIVERY_HEADING) {
+            headings += 1;
+            inSection = true;
+            continue;
+        }
+        if (/^ {0,3}#{1,2}(?:[ \t]|$)/.test(line)) {
+            inSection = false;
+            continue;
+        }
+        if (inSection && line.trim() !== "")
+            held.push(line.trim());
+    }
+    if (headings === 0)
+        return findings;
+    if (headings > 1) {
+        findings.push(`"${TICKET_DELIVERY_HEADING}" appears more than once; a ticket has at most one "${TICKET_DELIVERY_HEADING}" ` +
+            `section. ${TICKET_DELIVERY_ALLOWED}`);
+    }
+    if (held.length === 0) {
+        findings.push(`the "${TICKET_DELIVERY_HEADING}" section is empty; it holds one or more allowed lines. ` +
+            TICKET_DELIVERY_ALLOWED);
+        return findings;
+    }
+    const seen = new Set();
+    for (const line of held) {
+        if (!TICKET_DELIVERY_LINES.includes(line)) {
+            findings.push(`the "${TICKET_DELIVERY_HEADING}" line ${ticketDeliveryQuote(line)} is refused: a ticket may only make ` +
+                `delivery stricter than the project's delivery setting, never looser. ${TICKET_DELIVERY_ALLOWED}`);
+        }
+        else if (seen.has(line)) {
+            findings.push(`the "${TICKET_DELIVERY_HEADING}" line ${ticketDeliveryQuote(line)} appears more than once; each ` +
+                `allowed line appears at most once. ${TICKET_DELIVERY_ALLOWED}`);
+        }
+        else {
+            seen.add(line);
+        }
+    }
+    return findings;
 }

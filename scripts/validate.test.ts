@@ -5036,6 +5036,47 @@ function citationLines(r: SpawnSyncReturns<string>, tag: "ERROR" | "WARNING"): s
 
 const NO_ERRORS_LINE = (n: number): string => `NO ERRORS, ${n} UNKNOWN - verify: an unread source is not a pass\n`;
 
+describe("ticket delivery section (47.1-09, DLV-09, D-14)", () => {
+  // A ticket may make its own landing stricter than the project `delivery`, never looser. The four legal lines are
+  // install/delivery.ts TICKET_DELIVERY_LINES; checkTickets reports every other line as an ERROR naming the ticket.
+  it("ticket delivery: `merger: agent` under `## Delivery` is one ERROR naming the ticket file, the line and the heading", () => {
+    const { root } = citationProduct();
+    declareUpstream(root, null);
+    citeTicket(root, "ABC-001", "Backlog", "\n## Delivery\nmerger: agent\n");
+    const r = runCitation(root);
+    const errors = citationLines(r, "ERROR");
+    expect(errors, out(r)).toHaveLength(1);
+    expect(errors[0]).toContain(`${TICKETS_REL}/ABC-001.md`);
+    expect(errors[0]).toContain("merger: agent");
+    expect(errors[0]).toContain("## Delivery");
+    expect(errors[0]).toContain("flow: pr, merger: human, review: manual, push_main: false");
+    expect(r.status).not.toBe(0);
+  });
+
+  it("ticket delivery: `merger: human` and `review: manual` pass with no finding", () => {
+    const { root } = citationProduct();
+    declareUpstream(root, null);
+    citeTicket(root, "ABC-001", "Backlog", "\n## Delivery\nmerger: human\nreview: manual\n");
+    const r = runCitation(root);
+    expect(r.stdout, out(r)).toBe("ALL CHECKS PASSED\n");
+    expect(r.status).toBe(0);
+  });
+
+  for (const line of ["flow: local-main", "push_main: true", "target: dev", "merge_style: ff"]) {
+    it(`ticket delivery: \`${line}\` is one ERROR naming the ticket and the line`, () => {
+      const { root } = citationProduct();
+      declareUpstream(root, null);
+      citeTicket(root, "ABC-001", "Backlog", `\n## Delivery\n${line}\n`);
+      const r = runCitation(root);
+      const errors = citationLines(r, "ERROR");
+      expect(errors, out(r)).toHaveLength(1);
+      expect(errors[0]).toContain("ABC-001.md");
+      expect(errors[0]).toContain(line);
+      expect(r.status).toBe(1);
+    });
+  }
+});
+
 describe("upstream statement (plan 45-08, TRC-01)", () => {
   it("no upstream key: tickets, notes and a stray entry change nothing, and no git process runs", () => {
     const { parent, root } = citationProduct();

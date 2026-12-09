@@ -12,7 +12,11 @@
 //   - no `mode` or `compliance_regime` value changes the reading (D-16);
 //   - the module imports nothing, so the installer can import it on a host and the validator can import it from
 //     scripts/ (install/ never imports scripts/).
-// The validator arm that reports these findings is driven in scripts/validate.test.ts, `delivery config arm (47.1-01)`.
+//   - a ticket's `## Delivery` section may hold only the four tightening lines, each at most once (plan 47.1-09, DLV-09,
+//     D-14); every other line, a looser value, a `target` or `merge_style` line, a repeated line or a line that is not
+//     `key: value`, is one finding that quotes the line and lists the four allowed lines.
+// The validator arm that reports these findings is driven in scripts/validate.test.ts, `delivery config arm (47.1-01)`,
+// and the ticket check in `ticket delivery section (47.1-09)`.
 //
 // Vitest `globals: false` (the repo default) → the test functions are imported explicitly.
 
@@ -29,10 +33,13 @@ import {
   DELIVERY_OPEN_PR_RETIRED,
   DELIVERY_REVIEWS,
   DELIVERY_TARGET_MAX,
+  TICKET_DELIVERY_HEADING,
+  TICKET_DELIVERY_LINES,
   deliveryAgentMerges,
   deliveryFlowIsLocalMain,
   deliveryPushesTarget,
   parseDeliveryConfig,
+  ticketDeliveryFindings,
   type DeliveryConfigResult,
 } from "./delivery.js";
 
@@ -340,6 +347,74 @@ describe("delivery: the retired checkpoints.open_pr sentence (47.1-06, D-12, D-2
   it("is one line with no trailing full stop, so each reader can frame it", () => {
     expect(DELIVERY_OPEN_PR_RETIRED).not.toContain("\n");
     expect(DELIVERY_OPEN_PR_RETIRED.endsWith(".")).toBe(false);
+  });
+});
+
+describe("delivery: a ticket's stricter route, the `## Delivery` section (47.1-09, DLV-09, D-14)", () => {
+  /** A ticket's text: frontmatter, a title, then `body`. */
+  const ticket = (body: string): string => `---\ncolumn: Backlog\nstatus: backlog\n---\n# ABC-1 a ticket\n${body}`;
+  const allowed = "flow: pr, merger: human, review: manual, push_main: false";
+
+  it("the four legal lines are the tightening value of each key", () => {
+    expect(TICKET_DELIVERY_HEADING).toBe("## Delivery");
+    expect([...TICKET_DELIVERY_LINES]).toEqual(["flow: pr", "merger: human", "review: manual", "push_main: false"]);
+    expect(Object.isFrozen(TICKET_DELIVERY_LINES)).toBe(true);
+  });
+
+  it("a ticket with no `## Delivery` section gives no finding", () => {
+    expect(ticketDeliveryFindings(ticket(""))).toEqual([]);
+    expect(ticketDeliveryFindings(ticket("\n## Blocked\n- 2026-12-01, raised by BA/PM: x (owner: named human)\n"))).toEqual([]);
+  });
+
+  it("`merger: human` and `review: manual` give no finding, blank lines ignored, up to the next level-two heading", () => {
+    const body = "\n## Delivery\n\nmerger: human\n\nreview: manual\n\n## Board notes\nmerger: agent\n";
+    expect(ticketDeliveryFindings(ticket(body))).toEqual([]);
+    expect(ticketDeliveryFindings(ticket(`\n## Delivery\n${TICKET_DELIVERY_LINES.join("\n")}\n`))).toEqual([]);
+  });
+
+  it("`merger: agent` gives one finding naming the line and the four allowed lines", () => {
+    const findings = ticketDeliveryFindings(ticket("\n## Delivery\nmerger: agent\n"));
+    expect(findings).toHaveLength(1);
+    expect(findings[0]).toContain('"merger: agent"');
+    expect(findings[0]).toContain("## Delivery");
+    expect(findings[0]).toContain("stricter");
+    expect(findings[0]).toContain(allowed);
+  });
+
+  for (const line of ["flow: local-main", "push_main: true", "target: dev", "merge_style: ff", "review: agent", "merger human", "- merger: human", "anything"]) {
+    it(`\`${line}\` gives one finding that quotes it and lists the four allowed lines`, () => {
+      const findings = ticketDeliveryFindings(ticket(`\n## Delivery\nflow: pr\n${line}\n`));
+      expect(findings).toHaveLength(1);
+      expect(findings[0]).toContain(JSON.stringify(line));
+      expect(findings[0]).toContain(allowed);
+    });
+  }
+
+  it("a repeated `review: manual` gives one finding that says each line appears at most once", () => {
+    const findings = ticketDeliveryFindings(ticket("\n## Delivery\nreview: manual\nreview: manual\n"));
+    expect(findings).toHaveLength(1);
+    expect(findings[0]).toContain('"review: manual"');
+    expect(findings[0]).toContain("at most once");
+  });
+
+  it("an empty section and a second `## Delivery` heading are each one finding", () => {
+    expect(ticketDeliveryFindings(ticket("\n## Delivery\n\n## Blocked\n- x\n"))).toHaveLength(1);
+    const twice = ticketDeliveryFindings(ticket("\n## Delivery\nflow: pr\n\n## Delivery\nmerger: human\n"));
+    expect(twice).toHaveLength(1);
+    expect(twice[0]).toContain("more than once");
+  });
+
+  it("a `## Delivery` line inside a fenced block is not a heading, and CRLF reads as LF", () => {
+    expect(ticketDeliveryFindings(ticket("\n```\n## Delivery\nmerger: agent\n```\n"))).toEqual([]);
+    expect(ticketDeliveryFindings(ticket("\r\n## Delivery\r\nmerger: human\r\n"))).toEqual([]);
+    expect(ticketDeliveryFindings(ticket("\r\n## Delivery\r\nmerger: agent\r\n"))).toHaveLength(1);
+  });
+
+  it("a finding is one line and carries no planning ID", () => {
+    const [finding] = ticketDeliveryFindings(ticket("\n## Delivery\nmerger: agent\x1b[31m\n"));
+    expect(finding).not.toContain("\n");
+    expect(finding).not.toContain("\x1b");
+    expect(finding).not.toMatch(/\bD-\d+/);
   });
 });
 
