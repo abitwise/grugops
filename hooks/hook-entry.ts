@@ -253,11 +253,11 @@ const DECIDER_MANIFEST: Readonly<Record<string, Readonly<Record<string, string>>
   "hooks/admission-guard.js": {
     "hooks/admission-guard.js": "e0f15b62d26b0b1f435ea32b8a3540b9987b09901937c6d79f47dac349e8ad85",
     "install/state-layout.js": "3be140cbfc5262460172420e078e06c5d4287acde62706b6d7a0676fe2109ea5",
-    "scripts/audit-model.js": "35e78bedf8d17156b6cc374bcd131cffaba0417e7409191652b3e69252bdf790",
+    "scripts/audit-model.js": "6c3be781551ca2401440fee14ef63523b4759919ce1717e2dce7737d7868b7b3",
     "scripts/audit-prepass.js": "4a6906e19cfdc885f838ef429854d09cd5786b4a78d490e3ccc38dd9491c98d2",
     "scripts/check-diff-disposition.js": "2f9362840df4b4810c2af8293ef91cb3ce25a547d8387f3aa1dfae83dc04804d",
     "scripts/check-role-rules.js": "3aa61f4e6372581c5ca1ff08758f01fd9b0c4e09428d610a6fe8407c8f78d22a",
-    "scripts/checkpoints.js": "3e90e8fb944a5b30a182a44260cd5271acc055720ecfde9af4072c095db8d5ba",
+    "scripts/checkpoints.js": "62971df751acb12f90abdd084a2e2fcf4e0988dfbf8ff28effe27e6415f356d8",
     "scripts/context-io.js": "ffe36789b74664086a43dc81d256daa9c2fd6100dfa60fe61dcaf8c4a1e87fe3",
     "scripts/dead-vocabulary.js": "30bcf47c67b0713c3d1fd42aff76cf60cd74ece10b6cd2c7490602ce7eaf37bc",
     "scripts/frontmatter.js": "6d49e535272b457411277ff963f92722b0de38d15e0761dcb8ec93ca44878623",

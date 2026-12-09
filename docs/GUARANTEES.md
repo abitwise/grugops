@@ -8,7 +8,7 @@
 
 - **Safety claims joined:** 6
 - **Derived from:** `docs/audit/28-claim-registry.md` (rows with `kind: safety`) joined to the live per-checkpoint matrix through each row's `depends_on` floors
-- **Safety floors:** `open_pr`, `production_requires_human_confirmation`, `protected_branch_merge`, `test_integrity`
+- **Safety floors:** `production_requires_human_confirmation`, `protected_branch_merge`, `test_integrity`
 
 ## What this document answers
 
@@ -51,7 +51,6 @@ that tier.
 
 | floor | hard floor | speed bump | prose |
 |---|---|---|---|
-| `open_pr` | none | none | The roles stop at a pull request instead of carrying the change further. No mechanism enforces it (33.1 D-26). |
 | `test_integrity` | none | none | The gate's test-integrity step surfaces weakened or skipped tests. No mechanism enforces it (33.1 D-26). |
 | `production_requires_human_confirmation` | The git host: a production deployment environment the human configures per the production items of the git-host setup checklist in `install/README.md` §5. It holds only when every production deploy runs as a job that references that environment and the deploy credentials live solely in that environment: a stored deploy secret lives only in that environment's secrets, and an OIDC trust policy for the deploy accepts only tokens whose subject names the deploying repository and that environment. A secret held anywhere else (a repository or organization secret, a CI variable, a runner, a developer machine), or a trust policy that also accepts a branch, the whole repository, or a wildcard over repositories or owners, can deploy without its reviewer. So can a deploy that no such job runs, such as a hosting platform's own Git integration or a pull-based GitOps controller. `tools/grugops/host-protection.js` does not report on it: its production line reads `UNKNOWN - verify` by design (33.1 D-31), and workflow 12's named human confirms the deploy. | Claude Code ask rules for the deploy and publish tools, written by the installer (standalone install only; not a security boundary). | Workflow 12 requires a named human to confirm the production action. |
 | `protected_branch_merge` | The git host: branch protection or a ruleset on each protected branch meeting every branch item of the git-host setup checklist in `install/README.md` §5. Reported read-only by `tools/grugops/host-protection.js`. | Claude Code ask rules for `git push` and `gh pr merge`, written by the installer (standalone install only; not a security boundary). | The roles stop at the pull request; a human holds the merge. |
@@ -60,12 +59,12 @@ that tier.
 
 | claim | file | measured status | floors, and where each is held | standing |
 |---|---|---|---|---|
-| `C-28-001` | `docs/concepts.md` | true | `open_pr` at `block`; `production_requires_human_confirmation` at `block`; `protected_branch_merge` at `block` | held |
-| `C-28-010` | `AGENTS.md` | overstated | `open_pr` at `block`; `production_requires_human_confirmation` at `block`; `protected_branch_merge` at `block` | held |
+| `C-28-001` | `docs/concepts.md` | true | `production_requires_human_confirmation` at `block`; `protected_branch_merge` at `block` | held |
+| `C-28-010` | `AGENTS.md` | overstated | `production_requires_human_confirmation` at `block`; `protected_branch_merge` at `block` | held |
 | `C-28-018` | `AGENTS.md` | overstated | `protected_branch_merge` at `block`; `production_requires_human_confirmation` at `block`; `test_integrity` at `block` | held |
-| `C-28-023` | `agent-factory/README.md` | true | `open_pr` at `block`; `production_requires_human_confirmation` at `block`; `protected_branch_merge` at `block` | held |
-| `C-28-032` | `agent-factory/README.md` | true | `open_pr` at `block`; `protected_branch_merge` at `block` | held |
-| `C-28-038` | `.claude-plugin/plugin.json` | overstated | `open_pr` at `block`; `production_requires_human_confirmation` at `block`; `protected_branch_merge` at `block` | held |
+| `C-28-023` | `agent-factory/README.md` | true | `production_requires_human_confirmation` at `block`; `protected_branch_merge` at `block` | held |
+| `C-28-032` | `agent-factory/README.md` | true | `protected_branch_merge` at `block` | held |
+| `C-28-038` | `.claude-plugin/plugin.json` | overstated | `production_requires_human_confirmation` at `block`; `protected_branch_merge` at `block` | held |
 
 ## The residuals this page does not close
 

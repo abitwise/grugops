@@ -58,7 +58,7 @@ import { fencedLineFlags, unfencedHeadingIndices, unfencedHeadingNearMisses, unf
  * NOT a floor (it is absent from `SAFETY_FLOORS`), and D-06 fixes its grade default at `off`:
  * committing to a working branch is what the factory does on every ticket, so a `block` default
  * would stop the kit's own documented flow at its first step rather than protect anything. AUTO-07
- * says no FLOOR is lowered by omission, and no floor is: the four `SAFETY_FLOORS` members below all
+ * says no FLOOR is lowered by omission, and no floor is: the three `SAFETY_FLOORS` members below all
  * read `block`, and scripts/checkpoints.test.ts asserts that mapping from `SAFETY_FLOORS` rather
  * than from this comment, so a floor added later with a permissive default is red.
  */
@@ -66,7 +66,6 @@ export const CHECKPOINT_DEFAULTS = {
     protected_branch_merge: "block",
     production_requires_human_confirmation: "block",
     test_integrity: "block",
-    open_pr: "block",
     commit_to_branch: "off",
     proceed_past_blocked_risk: "block",
     sign_off_acceptance: "block",
@@ -577,13 +576,16 @@ export function checkpointSites(root = DEFAULT_ROOT) {
  * interpretively so a user repo carrying `autonomy: branch` has ONE answer to migrate to.
  *
  * `satisfies` is doing real work in both directions: a grade with no row is a compile error, and a
- * row that omits one of the two checkpoints is a compile error, so the table cannot express a
- * partial migration that leaves one half of the old grade undecided.
+ * row that omits the checkpoint is a compile error, so the table cannot express a partial migration.
+ *
+ * 47.1-05 (D-12): each row lost its pull-request cell with the checkpoint. The old grades' second half
+ * (may the agent open a pull request) has no checkpoint now; the default `delivery.merger: human`
+ * keeps the stop at the pull request.
  */
 export const LEGACY_AUTONOMY_GRADES = {
-    diff: { commit_to_branch: "block", open_pr: "block" },
-    branch: { commit_to_branch: "off", open_pr: "block" },
-    pr: { commit_to_branch: "off", open_pr: "off" },
+    diff: { commit_to_branch: "block" },
+    branch: { commit_to_branch: "off" },
+    pr: { commit_to_branch: "off" },
 };
 /**
  * Arm three's ids, DERIVED from the table's rows rather than listed beside it. Adding a checkpoint
@@ -693,7 +695,6 @@ export const CHECKPOINT_SITE_COUNTS = {
     protected_branch_merge: 0,
     production_requires_human_confirmation: 2,
     test_integrity: 0,
-    open_pr: 0,
     commit_to_branch: 0,
     proceed_past_blocked_risk: 1,
     sign_off_acceptance: 2,

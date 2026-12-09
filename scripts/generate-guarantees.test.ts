@@ -181,9 +181,11 @@ function mirrorWith(registry: string, config?: string, residual = residualRegist
   return root;
 }
 
+// Plan 47.1-05 (D-12): `open_pr` was retired into `delivery.merger`; the rows that rested on it rest on
+// `protected_branch_merge`, as the live registry's do.
 const SIX_SAFETY: ClaimSpec[] = [
-  { id: "C-28-001", file: "README.md", kind: "safety", dependsOn: "open_pr" },
-  { id: "C-28-010", file: "AGENTS.md", kind: "safety", dependsOn: "open_pr" },
+  { id: "C-28-001", file: "README.md", kind: "safety", dependsOn: "protected_branch_merge" },
+  { id: "C-28-010", file: "AGENTS.md", kind: "safety", dependsOn: "protected_branch_merge" },
   {
     id: "C-28-018",
     file: "AGENTS.md",
@@ -200,7 +202,7 @@ const SIX_SAFETY: ClaimSpec[] = [
     id: "C-28-032",
     file: "agent-factory/README.md",
     kind: "safety",
-    dependsOn: "open_pr, protected_branch_merge",
+    dependsOn: "protected_branch_merge",
   },
   {
     id: "C-28-038",
@@ -255,8 +257,8 @@ describe("generate-guarantees — the count-asserted join (D-17)", () => {
   it("two rows depending on the SAME checkpoint are BOTH emitted; neither suppresses the other", () => {
     const root = mirrorWith(renderRegistry(SIX_SAFETY));
     const join = guaranteesJoin(root);
-    const onOpenPr = join.filter((r) => r.floors.some((f) => f.id === "open_pr"));
-    expect(onOpenPr.map((r) => r.claimId)).toEqual(["C-28-001", "C-28-010", "C-28-032"]);
+    const onMerge = join.filter((r) => r.floors.some((f) => f.id === "protected_branch_merge"));
+    expect(onMerge.map((r) => r.claimId)).toEqual(["C-28-001", "C-28-010", "C-28-023", "C-28-032"]);
   });
 
   it("rows are emitted in ASCENDING claim-id order, and two runs are byte-identical", () => {
@@ -283,21 +285,21 @@ describe("generate-guarantees — the count-asserted join (D-17)", () => {
     const root = mirrorWith(
       renderRegistry(
         SIX_SAFETY.map((c) =>
-          c.dependsOn.split(", ").includes("open_pr") ? { ...c, status: "dropped" } : c,
+          c.dependsOn.split(", ").includes("protected_branch_merge") ? { ...c, status: "dropped" } : c,
         ),
       ),
       JSON.stringify({
-        checkpoints: { ...CHECKPOINT_DEFAULTS, open_pr: "off" },
+        checkpoints: { ...CHECKPOINT_DEFAULTS, protected_branch_merge: "off" },
       }),
     );
     const text = renderGuarantees(root);
-    expect(text).toContain("open_pr");
+    expect(text).toContain("protected_branch_merge");
     expect(text).toContain("`off`");
     // Prohibition 2: a lowered floor must never be discoverable only by reading configuration — the
     // render names the checkpoint, the value it is held at and the default it sits below, so a
     // reader who opens neither the config nor the code still learns which guarantee stopped
     // holding. It names no grant: the two-key floor was retired in 33.1 (D-26), so there is none.
-    expect(text).toContain("| `open_pr` | `off` | `block` |");
+    expect(text).toContain("| `protected_branch_merge` | `off` | `block` |");
     expect(text).not.toContain("authorizing name");
     expect(text).toContain("LOWERED");
     expect(text).not.toContain("all checkpoints at default");
@@ -465,8 +467,9 @@ describe("generate-guarantees — where each floor is enforced (33.1 D-20 part (
     // The section sits after "Where the checkpoints are held" and before the claim table.
     expect(start).toBeGreaterThan(lines.indexOf("## Where the checkpoints are held"));
     expect(start).toBeLessThan(lines.indexOf("## Which public sentences rest on which floor"));
-    // The two prose-only floors print `none` in both mechanical tiers.
-    for (const id of ["open_pr", "test_integrity"]) {
+    // The prose-only floor prints `none` in both mechanical tiers. Plan 47.1-05 (D-12): two -> one,
+    // `open_pr` was retired.
+    for (const id of ["test_integrity"]) {
       const row = rows.find((r) => r.startsWith(`| \`${id}\` |`))!;
       expect(row, id).toMatch(/^\| `[a-z_]+` \| none \| none \| /);
     }
@@ -480,18 +483,18 @@ describe("generate-guarantees — where each floor is enforced (33.1 D-20 part (
     );
     expect(() => enforcementSection(planted)).toThrow(/`test_integrity` has an empty prose tier/);
     const blank = SAFETY_FLOORS.map((f) =>
-      f.id === "open_pr" ? { ...f, enforcement: { ...f.enforcement, prose: "   " } } : f,
+      f.id === "production_requires_human_confirmation" ? { ...f, enforcement: { ...f.enforcement, prose: "   " } } : f,
     );
-    expect(() => enforcementSection(blank)).toThrow(/`open_pr` has an empty prose tier/);
+    expect(() => enforcementSection(blank)).toThrow(/`production_requires_human_confirmation` has an empty prose tier/);
     // The live list renders: the refusal is the planted input's, not a render that always throws.
     expect(() => enforcementSection(SAFETY_FLOORS)).not.toThrow();
   });
 
   it("an unclassified floor, an empty-string tier, or a table-breaking cell also refuses by name", () => {
     const missing = SAFETY_FLOORS.map((f) =>
-      f.id === "open_pr" ? ({ ...f, enforcement: undefined } as unknown as typeof f) : f,
+      f.id === "production_requires_human_confirmation" ? ({ ...f, enforcement: undefined } as unknown as typeof f) : f,
     );
-    expect(() => enforcementSection(missing)).toThrow(/`open_pr` carries no enforcement/);
+    expect(() => enforcementSection(missing)).toThrow(/`production_requires_human_confirmation` carries no enforcement/);
     const emptyTier = SAFETY_FLOORS.map((f) =>
       f.id === "protected_branch_merge"
         ? { ...f, enforcement: { ...f.enforcement, speedBump: "" } }

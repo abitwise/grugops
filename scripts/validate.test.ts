@@ -551,9 +551,7 @@ function kitWithConfig(mutate: (c: Record<string, unknown>) => void): string {
 
 /** Every roster id at one disposition — built from the IMPORTED roster, never from a list here. */
 function wholeMatrix(d: string): Record<string, string> {
-  // TEMPORARY (47.1-05 Task 1): `open_pr` is refused by name while it is still a roster member; Task 2 takes it off
-  // the roster and removes this filter.
-  return Object.fromEntries(cp.CHECKPOINTS.filter((id) => id !== "open_pr").map((id) => [id, d]));
+  return Object.fromEntries(cp.CHECKPOINTS.map((id) => [id, d]));
 }
 
 describe("validate-agent-factory.js — the retired `autonomy` scalar (D-05)", () => {
@@ -681,11 +679,12 @@ describe("validate-agent-factory.js — the `checkpoints` matrix form check (D-0
     expect(r.status, out(r)).toBe(0);
   });
 
-  it("the roster the cases above drive is the FOURTEEN-member imported one, not a stale thirteen", () => {
+  it("the roster the cases above drive is the THIRTEEN-member imported one, not a stale twelve", () => {
     // Guards the guard: if `wholeMatrix` were ever fed a shrunken roster the runs above would pass
     // while covering less. The count is read from the module, and the floor is the roster size plan
     // 30-04 settled — a shrink is red here rather than silently narrowing the coverage above.
-    expect(cp.CHECKPOINTS.length).toBeGreaterThanOrEqual(14);
+    // Plan 47.1-05 (D-12): 14 -> 13, because `open_pr` was retired into `delivery.merger`.
+    expect(cp.CHECKPOINTS.length).toBeGreaterThanOrEqual(13);
     expect(new Set(cp.CHECKPOINTS).size).toBe(cp.CHECKPOINTS.length);
   });
 });
@@ -824,9 +823,7 @@ describe("validate-agent-factory.js — the dispatch map is checked against the 
 describe("validate-agent-factory.ts — the legal key set is IMPORTED, never restated", () => {
   it("no roster id is written as a literal in the validator except the two that are ALSO config keys", () => {
     const src = readFileSync(join(ROOT, "scripts", "validate-agent-factory.ts"), "utf8");
-    // TEMPORARY (47.1-05 Task 1): the validator spells `open_pr` to refuse it by name; Task 2 takes it off the roster
-    // and removes this filter.
-    const spelled = cp.CHECKPOINTS.filter((id) => id !== "open_pr" && src.includes(id)).sort();
+    const spelled = cp.CHECKPOINTS.filter((id) => src.includes(id)).sort();
     // `test_integrity` is also the legacy `quality.test_integrity` enum key AND the TINT-03
     // carve-out this file states by name; `production_requires_human_confirmation` is also the
     // top-level WR-01 safety-floor boolean. Every OTHER roster id must reach this file only through

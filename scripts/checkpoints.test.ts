@@ -372,9 +372,9 @@ describe("readGovernanceConfig — the checkpoint matrix", () => {
 // written to refuse.
 
 describe("30-02 — the floor set after the `autonomy` retirement (D-04 / D-05 / D-06)", () => {
-  it("SAFETY_FLOORS carries exactly the four decided ids, and every one is a roster member", () => {
+  it("SAFETY_FLOORS carries exactly the three decided ids, and every one is a roster member", () => {
+    // Plan 47.1-05 (D-12): four -> three. `open_pr` was retired into `delivery.merger`.
     expect(cp.sortedIds(am.SAFETY_FLOORS.map((f) => f.id))).toEqual([
-      "open_pr",
       "production_requires_human_confirmation",
       "protected_branch_merge",
       "test_integrity",
@@ -389,6 +389,19 @@ describe("30-02 — the floor set after the `autonomy` retirement (D-04 / D-05 /
     expect(cp.CHECKPOINTS).not.toContain("autonomy");
     // …and the roster derivation cannot be talked into producing it either.
     expect(cp.derivedCheckpointSet(ROOT)).not.toContain("autonomy");
+  });
+
+  it("47.1-05 — the retired `open_pr` resolves to nothing: no floor, no roster member, no default, no dependency (D-12)", () => {
+    // `delivery` is the one switch, so the pull-request stop is `delivery.merger` now. A retired id that still answers
+    // anywhere is one a later config, `depends_on` or legacy row can quietly re-acquire.
+    expect(am.SAFETY_FLOORS.find((f) => f.id === "open_pr")).toBeUndefined();
+    expect(cp.CHECKPOINTS).not.toContain("open_pr");
+    expect((cp.CHECKPOINT_DEFAULTS as Record<string, unknown>).open_pr).toBeUndefined();
+    expect(cp.derivedCheckpointSet(ROOT)).not.toContain("open_pr");
+    const named = new Set(am.readRegistry(ROOT).claims.flatMap((c) => c.dependsOn));
+    expect([...named]).not.toContain("open_pr");
+    // The merge dependency it carried passed to `protected_branch_merge`.
+    expect([...named]).toContain("protected_branch_merge");
   });
 
   it("no registry row depends on the retired scalar, and the live registry still parses", () => {
@@ -428,9 +441,6 @@ describe("30-02 — the floor set after the `autonomy` retirement (D-04 / D-05 /
   it("every floor's configPath is the dotted `checkpoints.<id>` form, and it resolves live", () => {
     for (const f of am.SAFETY_FLOORS) {
       expect(f.configPath, `floor ${f.id}`).toBe(`checkpoints.${f.id}`);
-      // TEMPORARY (47.1-05 Task 1): the kit config no longer carries `checkpoints.open_pr`; Task 2 takes the floor off
-      // SAFETY_FLOORS and removes this skip.
-      if (f.id === "open_pr") continue;
       // Reading it proves the cell EXISTS; safetyFloorLiveValue throws on a path that does not
       // resolve, so a floor pointing at an absent key cannot pass as a floor with a null value.
       expect(am.safetyFloorLiveValue(f, ROOT)).toBe(
@@ -743,19 +753,16 @@ describe("30-04 — the two-sided comparison names the ids, and each direction h
 
 describe("30-04 — the three arms of the derived set, each with ONE authority (C1-a)", () => {
   it("the legacy grade table is the authority for the diff/branch/pr mapping (D-06)", () => {
-    expect(cp.LEGACY_AUTONOMY_GRADES.diff).toEqual({
-      commit_to_branch: "block",
-      open_pr: "block",
-    });
-    expect(cp.LEGACY_AUTONOMY_GRADES.branch).toEqual({
-      commit_to_branch: "off",
-      open_pr: "block",
-    });
-    expect(cp.LEGACY_AUTONOMY_GRADES.pr).toEqual({ commit_to_branch: "off", open_pr: "off" });
+    // Plan 47.1-05 (D-12): the `open_pr` half of each row left with the checkpoint. The old grades' second half (may
+    // the agent open a pull request) has no checkpoint now; `delivery.merger` (default `human`) holds the stop.
+    expect(cp.LEGACY_AUTONOMY_GRADES.diff).toEqual({ commit_to_branch: "block" });
+    expect(cp.LEGACY_AUTONOMY_GRADES.branch).toEqual({ commit_to_branch: "off" });
+    expect(cp.LEGACY_AUTONOMY_GRADES.pr).toEqual({ commit_to_branch: "off" });
+    for (const row of Object.values(cp.LEGACY_AUTONOMY_GRADES)) expect(Object.keys(row)).toEqual(["commit_to_branch"]);
   });
 
   it("arm three is DERIVED from that table's keys, never listed beside it", () => {
-    expect(cp.sortedIds(cp.legacyGradeCheckpoints())).toEqual(["commit_to_branch", "open_pr"]);
+    expect(cp.sortedIds(cp.legacyGradeCheckpoints())).toEqual(["commit_to_branch"]);
   });
 
   it("the derived set is the UNION of the tag arm, the floor arm and the legacy arm", () => {
@@ -839,7 +846,6 @@ describe("30-04 — the live workflow corpus derives the roster, two-sided (D-01
     // The floor and legacy arms reach the roster without a tag; their recorded zero is a fact
     // about the corpus, not a placeholder, so it is asserted rather than assumed.
     expect(live.sites.has("commit_to_branch")).toBe(false);
-    expect(live.sites.has("open_pr")).toBe(false);
     // …and the one id that arrives through TWO arms at once carries both.
     expect(live.sites.get("production_requires_human_confirmation")?.length).toBe(2);
   });

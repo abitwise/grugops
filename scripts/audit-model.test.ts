@@ -236,9 +236,10 @@ describe("audit-model: the closed sets", () => {
     expect(RUBRIC_CATEGORIES.length).not.toBe(5);
     expect(RUBRIC_CATEGORIES.length).not.toBe(7);
 
-    expect(SAFETY_FLOORS.length).toBe(4);
-    expect(SAFETY_FLOORS.length).not.toBe(3);
-    expect(SAFETY_FLOORS.length).not.toBe(5);
+    // Plan 47.1-05 (D-12): `open_pr` was retired into `delivery.merger`, so the floor count moved 4 -> 3.
+    expect(SAFETY_FLOORS.length).toBe(3);
+    expect(SAFETY_FLOORS.length).not.toBe(2);
+    expect(SAFETY_FLOORS.length).not.toBe(4);
 
     // Plan 30-09 (D-18): the status vocabulary grew by one, `dropped`. Plan 43-01 (D-25) grew it by
     // one more, `retired`. It is pinned two-sided in the same shape as its siblings, so a sixth value
@@ -291,9 +292,6 @@ describe("audit-model: the closed sets", () => {
     expect(backed.length).toBe(SAFETY_FLOORS.length);
 
     for (const floor of backed) {
-      // TEMPORARY (47.1-05 Task 1): the kit config no longer carries `checkpoints.open_pr`; Task 2 takes the floor off
-      // SAFETY_FLOORS and removes this skip.
-      if (floor.id === "open_pr") continue;
       const path = floor.configPath as string;
       const expected = path
         .split(".")
@@ -328,10 +326,9 @@ describe("audit-model: the closed sets", () => {
     const tier: Record<string, RegExp> = {
       protected_branch_merge: /The hard floor is the git host/,
       production_requires_human_confirmation: /The hard floor is the git host/,
-      open_pr: /It is prose-tier/,
       test_integrity: /It is prose-tier/,
     };
-    // The denominator is the imported list, so a fifth floor with no tier sentence is red here.
+    // Plan 47.1-05 (D-12): `open_pr` left the list. The denominator is the imported list, so a fourth floor with no tier sentence is red here.
     expect(SAFETY_FLOORS.map((f) => f.id).sort()).toEqual(Object.keys(tier).sort());
     for (const f of SAFETY_FLOORS) {
       expect(f.why, f.id).toMatch(tier[f.id]!);
@@ -340,9 +337,10 @@ describe("audit-model: the closed sets", () => {
   });
 
   it("every SAFETY_FLOORS member carries an enforcement classification; only merge and deploy have a hard floor (33.1 D-20(b))", () => {
-    // The denominator is the imported list: a fifth floor with no classification is red here, and
+    // The denominator is the imported list: a fourth floor with no classification is red here, and
     // the generator refuses to render it (scripts/generate-guarantees.test.ts).
-    expect(SAFETY_FLOORS.length).toBe(4);
+    // Plan 47.1-05 (D-12): 4 -> 3, `open_pr` was retired into `delivery.merger`.
+    expect(SAFETY_FLOORS.length).toBe(3);
     for (const f of SAFETY_FLOORS) {
       expect(f.enforcement, f.id).toBeDefined();
       expect(typeof f.enforcement.prose, f.id).toBe("string");
@@ -970,12 +968,12 @@ describe("audit-model: readRegistry", () => {
       registryDoc(
         claimBlock("C-28-001", {
           kind: "safety",
-          dependsOn: "open_pr, protected_branch_merge",
+          dependsOn: "production_requires_human_confirmation, protected_branch_merge",
         }),
       ),
     );
     expect(readRegistry(dir).claims[0].dependsOn).toEqual([
-      "open_pr",
+      "production_requires_human_confirmation",
       "protected_branch_merge",
     ]);
   });
@@ -1043,7 +1041,7 @@ describe("audit-model: readRegistry", () => {
       registryDoc(
         claimBlock("C-28-001", {
           kind: "safety",
-          dependsOn: "open_pr",
+          dependsOn: "protected_branch_merge",
           status: "dropped",
         }),
       ),
@@ -1102,7 +1100,7 @@ describe("audit-model: readRegistry", () => {
       "- file: README.md",
       "- line: 3",
       "- kind: safety",
-      "- depends_on: open_pr",
+      "- depends_on: protected_branch_merge",
       "- status: false",
       "- status: true",
       "",
@@ -1302,7 +1300,7 @@ describe("audit-model: readRegistry's block boundaries come from the ONE authori
       "- file: README.md",
       "- line: 4",
       "- kind: architecture",
-      "- depends_on: open_pr",
+      "- depends_on: protected_branch_merge",
       "- status: true",
       "",
       FENCE, // 1 — the real claim's fence opens
@@ -1319,7 +1317,7 @@ describe("audit-model: readRegistry's block boundaries come from the ONE authori
       "- file: PHANTOM.md",
       "- line: 1",
       "- kind: safety",
-      "- depends_on: open_pr",
+      "- depends_on: protected_branch_merge",
       "- status: true",
       "",
       FENCE, // 4
@@ -1371,7 +1369,7 @@ describe("audit-model: readRegistry's block boundaries come from the ONE authori
       "- file: README.md",
       "- line: 4",
       "- kind: architecture",
-      "- depends_on: open_pr",
+      "- depends_on: protected_branch_merge",
       "- status: true",
       "",
       FENCE,
@@ -1392,7 +1390,7 @@ describe("audit-model: readRegistry's block boundaries come from the ONE authori
       "- file: AGENTS.md",
       "- line: 9",
       "- kind: architecture",
-      "- depends_on: open_pr",
+      "- depends_on: protected_branch_merge",
       "- status: true",
       "",
       FENCE,
@@ -1500,7 +1498,7 @@ describe("audit-model: parseClaimBlock answers the fence question ONCE (plan 29-
       "- file: README.md",
       "- line: 4",
       "- kind: architecture",
-      "- depends_on: open_pr",
+      "- depends_on: protected_branch_merge",
       "- status: true",
       "",
       open,
@@ -1652,7 +1650,7 @@ describe("audit-model: an unterminated fence cannot silently shorten the claim l
         "- file: README.md",
         "- line: 4",
         "- kind: architecture",
-        "- depends_on: open_pr",
+        "- depends_on: protected_branch_merge",
         "- status: true",
         "",
         FENCE,
@@ -1832,7 +1830,7 @@ describe("audit-model: a verbatim that swallowed a claim block is a NAMED refusa
       "- file: README.md",
       "- line: 4",
       "- kind: architecture",
-      "- depends_on: open_pr",
+      "- depends_on: protected_branch_merge",
       "- status: true",
       "",
       FENCE,
@@ -1842,7 +1840,7 @@ describe("audit-model: a verbatim that swallowed a claim block is a NAMED refusa
       "- file: README.md",
       "- line: 4",
       `- kind: ${secondKind}`,
-      "- depends_on: open_pr",
+      "- depends_on: protected_branch_merge",
       "- status: true",
       "",
       FENCE,
@@ -2250,7 +2248,7 @@ describe("audit-model: probe edges around the registry parse (plan 29-37)", () =
       "- file: README.md",
       "- line: 3",
       "- kind: architecture",
-      "- depends_on: open_pr",
+      "- depends_on: protected_branch_merge",
       "- status: true",
       "",
       FENCE,
@@ -2700,20 +2698,21 @@ function floorJoin(root: string): Map<string, string[]> {
 
 describe("30-02 (AUTO-05) — the floor→claims join, at its three edges", () => {
   it("ADJACENCY: rows sharing ONE depends_on value are disclosed independently, never merged", () => {
-    // The remap in this plan put FOUR rows on `open_pr`. Equal dependencies must not collapse two
+    // The remap in plan 30-02 put FOUR rows on `open_pr`; plan 47.1-05 (D-12) retired that floor, and
+    // `protected_branch_merge` carries the most rows now. Equal dependencies must not collapse two
     // claims into one entry, and must not suppress the second — an equal dependency is the shape a
     // merge bug hides behind, because the merged output still looks like a valid join.
     const join = floorJoin(REPO_ROOT);
-    const onOpenPr = join.get("open_pr") ?? [];
-    expect(onOpenPr.length).toBeGreaterThan(1);
+    const onMerge = join.get("protected_branch_merge") ?? [];
+    expect(onMerge.length).toBeGreaterThan(1);
     // Each is present under its OWN id, and no id appears twice.
-    expect(new Set(onOpenPr).size).toBe(onOpenPr.length);
+    expect(new Set(onMerge).size).toBe(onMerge.length);
     // …and the count is derived independently of the join, by scanning the parsed rows again.
     const independent = readRegistry(REPO_ROOT)
-      .claims.filter((c) => c.kind === "safety" && c.dependsOn.includes("open_pr"))
+      .claims.filter((c) => c.kind === "safety" && c.dependsOn.includes("protected_branch_merge"))
       .map((c) => c.id);
-    expect(onOpenPr).toEqual([...independent].sort());
-    expect(onOpenPr.length).toBe(independent.length);
+    expect(onMerge).toEqual([...independent].sort());
+    expect(onMerge.length).toBe(independent.length);
   });
 
   it("ADJACENCY, the other side: one claim naming N floors appears under EVERY one of them", () => {
@@ -2751,11 +2750,11 @@ describe("30-02 (AUTO-05) — the floor→claims join, at its three edges", () =
     // The other half of the empty edge: refusing zero must not accidentally refuse one.
     const dir = writeRegistryFixture(
       registryDoc(
-        claimBlock("C-28-001", { kind: "safety", dependsOn: "open_pr" }),
+        claimBlock("C-28-001", { kind: "safety", dependsOn: "protected_branch_merge" }),
       ),
     );
     const join = floorJoin(dir);
-    expect(join.get("open_pr")).toEqual(["C-28-001"]);
+    expect(join.get("protected_branch_merge")).toEqual(["C-28-001"]);
     expect(join.get("test_integrity")).toEqual([]);
   });
 

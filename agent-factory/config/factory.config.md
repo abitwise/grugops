@@ -223,7 +223,6 @@ There is no fourth value. The roster is closed and lives once, in `scripts/check
 | `protected_branch_merge` | floor | `block` | An agent merging a protected branch. |
 | `production_requires_human_confirmation` | floor | `block` | A production deploy without a named human confirming it. |
 | `test_integrity` | floor | `block` | Weakened, skipped or disabled tests passing unsurfaced. **`off` is refused for this id** (TINT-03); `notify` is the matrix spelling of the legacy `warn`. |
-| `open_pr` | floor | `block` | An agent carrying a change past the pull request instead of stopping there. |
 | `commit_to_branch` | — | `off` | An agent committing to a working branch. The permissive default is deliberate: committing to a branch is what the factory does on every ticket. |
 | `proceed_past_blocked_risk` | — | `block` | Cutting tickets that build on a high-risk finding the security review returned `BLOCKED`. |
 | `sign_off_acceptance` | — | `block` | Signing off acceptance when the criteria are missing, ambiguous or unmet. |
@@ -247,13 +246,13 @@ There is no fourth value. The roster is closed and lives once, in `scripts/check
 
 If `checkpoints.escalate_stale_blocker` is lowered too, nothing raises a parked ticket: it waits in `Blocked` until a human reads the board. Lowering the cell does not license an agent to write a `human:<name>` stamp for itself: Workflow 16 records a result that has no real stamp as a `claim` or an `observation`. Nor does lowering it license an agent to make a fundamental change to a requirement or a rule. Workflows 16 and 18 define no per-value behaviour beyond the three general meanings above.
 
-**Which members are floor-tier is not decided here.** The canonical floor list is `SAFETY_FLOORS` in `scripts/audit-model.ts`: the four claim floors that the project's public safety sentences rest on. The `Tier` column above reports that list rather than declaring it, and a test compares the column to it. A member added to the floor list later becomes floor-tier without this table being the thing that says so.
+**Which members are floor-tier is not decided here.** The canonical floor list is `SAFETY_FLOORS` in `scripts/audit-model.ts`: the three claim floors that the project's public safety sentences rest on. The `Tier` column above reports that list rather than declaring it, and a test compares the column to it. A member added to the floor list later becomes floor-tier without this table being the thing that says so.
 
 **Where each cell is enforced.** As of Phase 33.1, no hook reads a checkpoint cell (33.1 D-26). grugops retired its Bash command guard in that phase (D-17), and the two-key rule for lowering a floor-tier stop, its session environment variables and the run banner were retired with it. Each cell now sits in one of three tiers:
 
 - `protected_branch_merge` and `production_requires_human_confirmation` — **the hard floor is the git host.** Branch protection or rulesets on protected branches, and a deployment environment for production, each meeting every item of the git-host setup checklist in `install/README.md` §5. The production environment is the hard floor for a deploy only when every production deploy runs as a job that references it and the deploy credentials live solely in it: a stored deploy secret lives only in its secrets, and an OIDC trust policy for the deploy accepts only tokens whose subject names this repository and that environment. A secret held anywhere else (a repository or organization secret, a CI variable, a runner, a developer machine), or a trust policy that also accepts a branch, the whole repository, or a wildcard over repositories or owners, can deploy without its reviewer. So can a deploy that no such job runs, such as a hosting platform's own Git integration or a pull-based GitOps controller. grugops never configures the host; `tools/grugops/host-protection.js` reports, read-only, whether each protected branch is `protected`, `unprotected` or `UNKNOWN - verify`, and its production line reads `UNKNOWN - verify` by design (33.1 D-31); the gate and release workflows run it. The cell decides one thing: whether the installer writes Claude Code `permissions.ask` rules into `.claude/settings.json` for `git push`, `gh pr merge` and the deploy and publish tools. At `block` it writes them. The two merge rules also follow `delivery.merger` and `delivery.push_main` (47.1 D-13): `delivery.merger: agent` drops the `gh pr merge` rules and `delivery.push_main: true` drops the `git push` rules, while the deploy and publish rules never change; see `install/README.md` §5(b). **Those rules are a speed bump, not the guarantee.** They match the usual spellings of a command, and a wrapped or indirect spelling can pass them.
-- `open_pr` and `test_integrity` — **prose tier.** The roles read the cell and stop where it says. No mechanism refuses the action. Lowering either cell is a configuration decision, and git history records who made it.
-- Every non-floor cell — prose tier, the same as `open_pr` and `test_integrity`.
+- `test_integrity` — **prose tier.** The roles read the cell and stop where it says. No mechanism refuses the action. Lowering the cell is a configuration decision, and git history records who made it.
+- Every non-floor cell — prose tier, the same as `test_integrity`.
 
 Be precise about what this means. Lowering any cell, floor-tier or not, now takes only the configuration edit, so an agent that can write the configuration can lower a prose-tier stop. The merge and deploy stops still meet the git host, which no configuration value can lower.
 
@@ -261,15 +260,17 @@ Be precise about what this means. Lowering any cell, floor-tier or not, now take
 
 #### Translating a retired `autonomy` value
 
-If a repository still carries `autonomy`, the structure validator refuses the configuration and names the replacement. The translation is mechanical — the old grade split into two independent stops, "may the agent commit to a branch" and "may it open a pull request" — so there is one fixed answer per old value rather than an interpretation:
+If a repository still carries `autonomy`, the structure validator refuses the configuration and names the replacement. The translation is mechanical — the old grade split into two stops, "may the agent commit to a branch" and "may it open a pull request" — so there is one fixed answer per old value rather than an interpretation:
 
-| Old `autonomy` value | `checkpoints.commit_to_branch` | `checkpoints.open_pr` |
-|----------------------|--------------------------------|------------------------|
-| `diff` | `block` | `block` |
-| `branch` | `off` | `block` |
-| `pr` | `off` | `off` |
+| Old `autonomy` value | `checkpoints.commit_to_branch` |
+|----------------------|--------------------------------|
+| `diff` | `block` |
+| `branch` | `off` |
+| `pr` | `off` |
 
-Delete the `autonomy` key and write the two cells its row names. That reproduces the behaviour you had. Note that it is not the same as the kit's shipped defaults, which hold `open_pr` at `block`: translating `pr` preserves your previous posture, while the shipped default stops at the pull request. Choose deliberately rather than by inheritance.
+The old grades' second half (may the agent open a pull request) has no checkpoint now; the default `delivery.merger: human` keeps the stop at the pull request (see *delivery sub-fields* below).
+
+Delete the `autonomy` key and write the cell its row names. Choose deliberately rather than by inheritance.
 
 The installer never performs this edit for you. When it meets a configuration carrying the retired key it names the key, points at this table and leaves the file untouched — a tool that rewrites your declared intent without asking is the opposite of this project's posture.
 

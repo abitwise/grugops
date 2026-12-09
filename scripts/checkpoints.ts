@@ -95,24 +95,25 @@ export type Disposition = "block" | "notify" | "off";
  * fault the comparison is for.
  *
  * THE FLOOR HALF IS NOT DECLARED HERE. Which of these members are floor-tier is decided by
- * `SAFETY_FLOORS` in ./audit-model.js, which the derivation's floor arm reads (D-04). Four of
- * the fourteen members below are `SAFETY_FLOORS` ids; the other ten, `commit_to_branch` included,
- * are deliberately not.
+ * `SAFETY_FLOORS` in ./audit-model.js, which the derivation's floor arm reads (D-04). Three of
+ * the thirteen members below are `SAFETY_FLOORS` ids; the other ten, `commit_to_branch` included,
+ * are deliberately not. 47.1-05 (D-12): four of fourteen until the pull-request checkpoint was
+ * retired into `delivery.merger`.
  *
  * WHY `commit_to_branch` IS A ROSTER MEMBER AND NOT A FLOOR (D-06). The retired `autonomy` scalar
  * graded three steps — `diff`, `branch`, `pr` — and Phase 30 splits that grade into two independent
- * stops: may the agent commit to a branch, and may it open a pull request. `open_pr` is the
- * floor-tier half, because stopping at a pull request is what the public "a human holds the merge"
- * claims actually rest on. `commit_to_branch` is the other half and its documented grade default is
- * the permissive one, so making it a floor would give it a floor tier its own default contradicts —
- * a floor in name only.
+ * stops: may the agent commit to a branch, and may it open a pull request. The pull-request half was
+ * a floor-tier checkpoint until plan 47.1-05 retired it into `delivery.merger` (47.1 D-12):
+ * `delivery` is the one switch for how a change lands, and two live settings for one question is the
+ * second-authority defect. The validator refuses a config that still carries it, by name. So
+ * `commit_to_branch` is the only half left here. Its documented grade default is the permissive one,
+ * so making it a floor would give it a floor tier its own default contradicts — a floor in name only.
  */
 export type Checkpoint =
-  // ── the floor arm: SAFETY_FLOORS' four ids (D-04) ──────────────────────────────────────────
+  // ── the floor arm: SAFETY_FLOORS' three ids (D-04; four until 47.1-05, D-12) ────────────────
   | "protected_branch_merge"
   | "production_requires_human_confirmation"
   | "test_integrity"
-  | "open_pr"
   // ── the legacy-grade arm: the OTHER half of the retired `autonomy` scalar (D-06) ───────────
   | "commit_to_branch"
   // ── the tag arm: the ids carried by tagged workflow `## Stop conditions` bullets (D-01) ────
@@ -146,7 +147,7 @@ export type Checkpoint =
  * NOT a floor (it is absent from `SAFETY_FLOORS`), and D-06 fixes its grade default at `off`:
  * committing to a working branch is what the factory does on every ticket, so a `block` default
  * would stop the kit's own documented flow at its first step rather than protect anything. AUTO-07
- * says no FLOOR is lowered by omission, and no floor is: the four `SAFETY_FLOORS` members below all
+ * says no FLOOR is lowered by omission, and no floor is: the three `SAFETY_FLOORS` members below all
  * read `block`, and scripts/checkpoints.test.ts asserts that mapping from `SAFETY_FLOORS` rather
  * than from this comment, so a floor added later with a permissive default is red.
  */
@@ -154,7 +155,6 @@ export const CHECKPOINT_DEFAULTS = {
   protected_branch_merge: "block",
   production_requires_human_confirmation: "block",
   test_integrity: "block",
-  open_pr: "block",
   commit_to_branch: "off",
   proceed_past_blocked_risk: "block",
   sign_off_acceptance: "block",
@@ -755,21 +755,27 @@ export function checkpointSites(
 /** The retired `autonomy` scalar's three grades. */
 export type LegacyAutonomyGrade = "diff" | "branch" | "pr";
 
-/** The two checkpoints the retired grade split into. */
-export type LegacyGradeCheckpoint = "commit_to_branch" | "open_pr";
+/**
+ * The checkpoint the retired grade still maps to. It split into two stops; the pull-request half was
+ * retired into `delivery.merger` by plan 47.1-05 (D-12), so one remains.
+ */
+export type LegacyGradeCheckpoint = "commit_to_branch";
 
 /**
  * D-06's mapping from the retired `autonomy` grade to the matrix, stated mechanically rather than
  * interpretively so a user repo carrying `autonomy: branch` has ONE answer to migrate to.
  *
  * `satisfies` is doing real work in both directions: a grade with no row is a compile error, and a
- * row that omits one of the two checkpoints is a compile error, so the table cannot express a
- * partial migration that leaves one half of the old grade undecided.
+ * row that omits the checkpoint is a compile error, so the table cannot express a partial migration.
+ *
+ * 47.1-05 (D-12): each row lost its pull-request cell with the checkpoint. The old grades' second half
+ * (may the agent open a pull request) has no checkpoint now; the default `delivery.merger: human`
+ * keeps the stop at the pull request.
  */
 export const LEGACY_AUTONOMY_GRADES = {
-  diff: { commit_to_branch: "block", open_pr: "block" },
-  branch: { commit_to_branch: "off", open_pr: "block" },
-  pr: { commit_to_branch: "off", open_pr: "off" },
+  diff: { commit_to_branch: "block" },
+  branch: { commit_to_branch: "off" },
+  pr: { commit_to_branch: "off" },
 } as const satisfies Record<LegacyAutonomyGrade, Record<LegacyGradeCheckpoint, Disposition>>;
 
 /**
@@ -900,7 +906,6 @@ export const CHECKPOINT_SITE_COUNTS = {
   protected_branch_merge: 0,
   production_requires_human_confirmation: 2,
   test_integrity: 0,
-  open_pr: 0,
   commit_to_branch: 0,
   proceed_past_blocked_risk: 1,
   sign_off_acceptance: 2,

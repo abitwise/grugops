@@ -3857,6 +3857,15 @@ describe("30-10 — governanceConfigCandidates is the ONE published answer to `w
     expect(res.config.checkpoints.proceed_past_blocked_risk).toBe("block");
     expect(Object.keys(res.config.checkpoints)).not.toContain("not_a_real_checkpoint");
   });
+
+  it("a config still carrying the retired `open_pr` gets no `open_pr` cell: it is not a roster member (47.1-05, D-12)", () => {
+    const base = freshTmp("gov-open-pr-");
+    mkdirSync(join(base, ".grugops"), { recursive: true });
+    writeFileSync(join(base, ".grugops", "factory.config.json"), JSON.stringify({ checkpoints: { open_pr: "off" } }));
+    const res = mod.readGovernanceConfig(base);
+    expect(Object.keys(res.config.checkpoints)).not.toContain("open_pr");
+    expect(res.checkpointRefusals.join("\n")).toMatch(/open_pr/);
+  });
 });
 
 // ═══════════════════════════════════════════════════════════════════════════════════════════════

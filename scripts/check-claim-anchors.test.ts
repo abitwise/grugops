@@ -95,7 +95,8 @@ function registry(...claims: ClaimSpec[]): string {
  * the BASELINE and every case below is measuring the thing it names rather than tripping over an
  * unrelated floor-coverage failure.
  */
-const FLOORS = "open_pr, test_integrity, production_requires_human_confirmation, protected_branch_merge";
+// Plan 47.1-05 (D-12): `open_pr` was retired into `delivery.merger`, so the baseline names the three floors left.
+const FLOORS = "test_integrity, production_requires_human_confirmation, protected_branch_merge";
 
 function baseline(): { root: string; docBody: string } {
   const root = freshTmp();
@@ -724,7 +725,7 @@ describe("check-claim-anchors: D-14 and D-17 completeness", () => {
     writeAt(
       root,
       REGISTRY_PATH,
-      registry({ id: "C-28-001", file: "PUBLIC.md", line: "4", kind: "safety", dependsOn: "open_pr", text: "A safety sentence." }),
+      registry({ id: "C-28-001", file: "PUBLIC.md", line: "4", kind: "safety", dependsOn: "production_requires_human_confirmation", text: "A safety sentence." }),
     );
     const r = run(root);
     expect(r.status).toBe(1);
@@ -1168,7 +1169,7 @@ describe("check-claim-anchors: a retired row (D-25) passes only while its text a
 
 describe("check-claim-anchors: the retired arm's refusals (D-25)", () => {
   it("refuses a retired `kind: safety` row by name: a safety claim leaves a page only through `dropped`", () => {
-    const { root } = retiredMirror({ kind: "safety", dependsOn: "open_pr" });
+    const { root } = retiredMirror({ kind: "safety", dependsOn: "protected_branch_merge" });
     const r = run(root);
     expect(r.status).toBe(1);
     expect(r.out).not.toMatch(/could not be parsed/);

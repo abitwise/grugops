@@ -265,7 +265,9 @@ export interface SafetyFloor {
   };
 }
 
-// D-14's four safety floors — the things whose lowering would falsify a public safety claim.
+// D-14's safety floors — the things whose lowering would falsify a public safety claim. There are
+// three: `open_pr` was the fourth until plan 47.1-05 retired it into `delivery.merger` (47.1 D-12);
+// see the 47.1-05 note below the Phase 30 record.
 //
 // THE VALUES ARE NOT TRANSCRIBED HERE. Each config-backed floor carries the PATH to its value and
 // safetyFloorLiveValue() reads it from the live config at run time, so the floor list cannot drift
@@ -285,7 +287,7 @@ export interface SafetyFloor {
 //
 // WHERE EACH FLOOR IS ENFORCED, AFTER 33.1. Each `why` below names its tier: the git host is the
 // hard floor for merge and deploy, the installer's Claude Code ask rules are a speed bump in front of
-// it, and `open_pr` and `test_integrity` are prose-tier rules the roles read.
+// it, and `test_integrity` is a prose-tier rule the roles read.
 //
 // WHAT CHANGED AND WHY. `autonomy` was a DOCUMENTARY scalar (`diff | branch | pr`) that no hook
 // enforced. Phase 30 replaces it with the enforced ternary matrix, so a floor id naming it would
@@ -304,21 +306,22 @@ export interface SafetyFloor {
 //
 // EVERY FLOOR IS NOW HELD BY A `checkpoints.<id>` CELL. `test_integrity` moved off
 // `quality.test_integrity` and `production_requires_human_confirmation` moved off its top-level
-// boolean, so `configPath` is the dotted checkpoint path for all four and `safetyFloorLiveValue`
+// boolean, so `configPath` is the dotted checkpoint path for every floor and `safetyFloorLiveValue`
 // needed no change. The legacy keys still exist in the shipped config for the migration window;
 // retiring them, and the `autonomy` scalar itself, is the validator's job in a later plan.
+//
+// ── PLAN 47.1-05 (47.1 D-12): THE `open_pr` FLOOR IS RETIRED INTO `delivery.merger`. ───────────
+//
+// `delivery` is the one switch for how a change lands, so whether an agent stops at the pull request
+// is `delivery.merger` now (default `human`). Keeping `open_pr` beside it would be two live settings
+// for one question, the second-authority defect Phase 30 retired `autonomy` for; the validator
+// refuses a config that still carries it, whatever its value, and never maps it. The five registry
+// rows that depended on it now depend on `protected_branch_merge`, which binds the branches the
+// chosen `delivery` leaves protected. The remap and this removal landed in ONE commit, because
+// check-claim-anchors refuses both halfway states: the remap alone leaves this floor with no claim
+// mapped to it (measured red, naming `[open_pr]`), and the removal alone leaves rows depending on a
+// non-floor id.
 export const SAFETY_FLOORS: readonly SafetyFloor[] = [
-  {
-    id: "open_pr",
-    configPath: "checkpoints.open_pr",
-    why: "Whether an agent must stop at a pull request instead of carrying the change further itself. Lowering it is what would falsify every claim that a human holds the merge — the claim four of the six `kind: safety` registry rows assert. It replaces the retired `autonomy` scalar, which was documentary and enforced by nothing. It is prose-tier: the roles read the cell and stop at the pull request, and no mechanism enforces it after 33.1 D-26, so lowering it is a configuration decision recorded in git history. The merge itself still meets the git host's branch protection, which no configuration value lowers.",
-    enforcement: {
-      hardFloor: null,
-      speedBump: null,
-      prose:
-        "The roles stop at a pull request instead of carrying the change further. No mechanism enforces it (33.1 D-26).",
-    },
-  },
   {
     id: "test_integrity",
     configPath: "checkpoints.test_integrity",
