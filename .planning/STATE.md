@@ -4,17 +4,17 @@ milestone: v3.1
 milestone_name: Upstream design, consultation and one-command install
 current_phase: "47.1"
 current_phase_name: Configurable fast flow to local main (INSERTED)
-status: executing
-stopped_at: Completed 47.1-12-PLAN.md
-last_updated: "2026-12-09T10:44:08.451Z"
+status: verifying
+stopped_at: Completed 47.1-13-PLAN.md
+last_updated: "2026-12-09T11:09:37.047Z"
 last_activity: 2026-12-09
 last_activity_desc: Phase 47.1 execution started
-state_head: 356095c90593e3cfde056d2ee367e3a498a5ab08
+state_head: ef6a2dd439c010613d4ba14206ca9bb1731d5c57
 progress:
   total_phases: 6
   completed_phases: 4
   total_plans: 103
-  completed_plans: 102
+  completed_plans: 103
   percent: 67
 ---
 
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-12-07 after Phase 47)
 
 Phase: 47.1 (Configurable fast flow to local main (INSERTED)) — EXECUTING
 Plan: 13 of 13
-Status: Ready to execute
+Status: All 13 plans complete — needs /gsd-plan-phase 47.1 --gaps (12 red-team fix-now items) before verification
 Last activity: 2026-12-09 — Phase 47.1 execution started
 
 ## Gap-closure round 7 — PLANNED 2026-08-06, ready to execute
@@ -1008,6 +1008,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 47.1 P10 | 13 min | 2 tasks | 17 files |
 | Phase 47.1 P11 | 12 min | 3 tasks | 8 files |
 | Phase 47.1 P12 | 14 min | 3 tasks | 8 files |
+| Phase 47.1 P13 | 24 min | 3 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -2875,6 +2876,7 @@ Recent decisions affecting current work:
 - [Phase 47.1]: 47.1-12: the ask-rules sentence in C-28-054 and C-28-060 now says the CLI asks before deploy commands and before the merge commands the delivery setting leaves to a person
 - [Phase 47.1]: 47.1-12: every changed guide claim (C-28-001, -052, -054, -059, -060, -064, -065, -072) stays true; no banned-claims list concerns merging
 - [Phase 47.1]: 47.1-12: install/package-manifest.test.ts bans six retired merge sentences from every packed .md (CHANGELOG.md exempt) and the plugin manifests
+- [Phase 47.1]: 47.1-13 red-team ruling (accepted by Olger, 2026-12-09): proposals as listed. Fix now via /gsd-plan-phase 47.1 --gaps: R-02, R-03, R-04, R-06 (high), R-07, R-10, R-11, R-12, R-13, R-15, R-17, R-18 (own board). Accept: R-01, R-05, R-08, R-09, R-14. Transfer: R-16 to Phase 48, R-19 to the release that ships 47.1.
 
 ### Pending Todos
 
@@ -2961,6 +2963,7 @@ Recent decisions affecting current work:
 - READ-1 Group B: 12 rows in scripts/runnable-ref/note-read-sites.test.ts stay red; the root ladder fail-open needs a new gap plan, not yet written. CR-01, READ-1 and the fail-open are open.
 - ~~Before the next release tag (46-14 read-back 2026-11-29): npm-release v* rule type branch, no tag ruleset~~ Resolved 2026-11-30 (46-UAT.md test 1: deployment policy 68834987 type tag, ruleset 28377435); exercised by the 3.1.0-rc.2 release.
 - Phase 47 cannot close: six fix gaps are open — five red-team gaps from 47-15 (GAP-47-15-R02, R07, R08, R09, R10; see 47-15-RED-TEAM.md ## Ruling) and GAP-47-16-AG from the 47-16 Antigravity CLI live run (the launch agent lacks the tools to enqueue, claim and spawn; see 47-16-LIVE-RUNS.md). Plan them with /gsd-plan-phase 47 --gaps.
+- Phase 47.1 needs /gsd-plan-phase 47.1 --gaps before verification: 12 red-team residuals ruled fix now (R-06 high; R-02, R-11, R-12 medium), see 47.1-13-RED-TEAM.md ## Ruling
 
 ### Quick Tasks Completed
 
@@ -3290,8 +3293,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-09T10:44:07.064Z
-Stopped at: Completed 47.1-12-PLAN.md
+Last session: 2026-12-09T11:09:35.584Z
+Stopped at: Completed 47.1-13-PLAN.md
 Resume file: None
 
 ## Operator Next Steps

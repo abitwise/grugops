@@ -97,7 +97,7 @@ Added 2026-12-03 by the Phase 47 planner, as the human directed in 47-CONTEXT.md
 - [x] **DLV-08**: Workflows 00 and 01 (and so the map skill) ask "How should finished work land?" once. A later change is written only at a named human's request, through a `human:<name>` decision note. Existing installs are told once. Nothing is shown at session start.
 - [x] **DLV-09**: A ticket may carry a stricter route, never a looser one.
 - [x] **DLV-10**: The narrowed Safety text (47.1 D-15) replaces the old text everywhere it is restated, and every claim the phase makes false is fixed in the same phase: kit, generated adapters and skills, public docs, claim registry and GUARANTEES.
-- [ ] **DLV-11**: One adversarial red-team round on the five 47.1 D-18 targets. Residuals are recorded and ruled on by a named human.
+- [x] **DLV-11**: One adversarial red-team round on the five 47.1 D-18 targets. Residuals are recorded and ruled on by a named human.
 
 ### Docs and release
 
@@ -192,7 +192,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | DLV-08 | Phase 47.1 | Complete |
 | DLV-09 | Phase 47.1 | Complete |
 | DLV-10 | Phase 47.1 | Complete |
-| DLV-11 | Phase 47.1 | Pending |
+| DLV-11 | Phase 47.1 | Complete |
 
 **Coverage:**
 - v1 requirements: 56 total

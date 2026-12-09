@@ -462,7 +462,7 @@ Plans:
 **Goal:** A human can choose, when a project starts and at any time after, a fast flow in which agents merge straight to the local `main` branch with no requirement that `main` is protected on the git host; the choice is a `factory.config.json` setting, bootstrap/map asks it, and production deploy confirmation is unchanged
 **Requirements**: DLV-01, DLV-02, DLV-03, DLV-04, DLV-05, DLV-06, DLV-07, DLV-08, DLV-09, DLV-10, DLV-11
 **Depends on:** Phase 46 (the installer and its Claude Code `permissions.ask` merge rules)
-**Plans:** 12/13 plans executed
+**Plans:** 13/13 plans executed
 
 Plans:
 
@@ -497,7 +497,7 @@ Plans:
 - [x] 47.1-12-PLAN.md — the user guides with their registry rows, and the shipped-text guard (DLV-10)
 
 **Wave 10** *(blocked on Wave 9 completion)*
-- [ ] 47.1-13-PLAN.md — one red-team round on the five D-18 targets, ruled by a named human (DLV-11)
+- [x] 47.1-13-PLAN.md — one red-team round on the five D-18 targets, ruled by a named human (DLV-11)
 
 **Notes**: Promoted from backlog 999.15 (2026-11-28, human). Found by the human while testing grugops 3.0, which refused the fast flow on local `main`. It conflicts with the hard Safety constraint (agents never merge a protected branch; the git host is the hard floor; the installer writes Claude Code `permissions.ask` rules for merges), so discuss-phase must record a human decision that narrows or supersedes that rule, for example: the rule binds only the branches the human declared protected.
 
@@ -524,7 +524,7 @@ Plans:
 | 45. Traceability, build requests and architecture as input | v3.1 | 16/16 | Complete    | 2026-11-27 |
 | 46. One-command install and install --migrate docs | v3.1 | 26/26 | Complete    | 2026-12-02 |
 | 47. Universal consultant | v3.1 | 34/34 | Complete    | 2026-12-07 |
-| 47.1. Configurable fast flow to local main | v3.1 | 12/13 | In Progress | - |
+| 47.1. Configurable fast flow to local main | v3.1 | 13/13 | In Progress | - |
 | 48. Feature docs and the 3.1.0 release | v3.1 | 0/TBD | Not started | - |
 
 ## Backlog
