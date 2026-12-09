@@ -462,7 +462,7 @@ Plans:
 **Goal:** A human can choose, when a project starts and at any time after, a fast flow in which agents merge straight to the local `main` branch with no requirement that `main` is protected on the git host; the choice is a `factory.config.json` setting, bootstrap/map asks it, and production deploy confirmation is unchanged
 **Requirements**: DLV-01, DLV-02, DLV-03, DLV-04, DLV-05, DLV-06, DLV-07, DLV-08, DLV-09, DLV-10, DLV-11
 **Depends on:** Phase 46 (the installer and its Claude Code `permissions.ask` merge rules)
-**Plans:** 17/20 plans executed (3 gap-closure plans planned 2026-12-09 from the 47.1-13 red-team ruling: R-02, R-03, R-04, R-06, R-07, R-10, R-11, R-12, R-13, R-15, R-17, R-18; 4 more planned 2026-12-09 from 47.1-VERIFICATION.md and 47.1-REVIEW.md: CR-01, CR-02, WR-01 to WR-06, IN-01; 47.1-20 was split out of 47.1-17 at plan check to keep each plan in budget)
+**Plans:** 18/20 plans executed (3 gap-closure plans planned 2026-12-09 from the 47.1-13 red-team ruling: R-02, R-03, R-04, R-06, R-07, R-10, R-11, R-12, R-13, R-15, R-17, R-18; 4 more planned 2026-12-09 from 47.1-VERIFICATION.md and 47.1-REVIEW.md: CR-01, CR-02, WR-01 to WR-06, IN-01; 47.1-20 was split out of 47.1-17 at plan check to keep each plan in budget)
 
 Plans:
 
@@ -512,7 +512,7 @@ Plans:
 
 **Gap wave 3**
 - [x] 47.1-17-PLAN.md — Workflow 05 step 8 names the gate's records (the gated ticket's file only) and lands the tip that adds only them; the landing records reach `target` with the merge; the PR head check (CR-01, WR-01, WR-03; DLV-05, DLV-06) (gap wave 3)
-- [ ] 47.1-18-PLAN.md — near-miss `## Delivery` headings and `.lock` parts in `target` refused, with a bounded git-agreement test (WR-05, WR-06; DLV-09, DLV-01) (gap wave 3)
+- [x] 47.1-18-PLAN.md — near-miss `## Delivery` headings and `.lock` parts in `target` refused, with a bounded git-agreement test (WR-05, WR-06; DLV-09, DLV-01) (gap wave 3)
 
 **Gap wave 4** *(blocked on gap wave 3 completion)*
 - [ ] 47.1-20-PLAN.md — Workflow 05 step 8: the missing-check result and its stop bullet (`WORKFLOW_STOP_BULLET_COUNT` 69), the Security/NFR rerun after a rebase, the push of `target` over a moved or refusing remote, the head-not-T stop (WR-01, WR-02, WR-04; DLV-05, DLV-06) (gap wave 4)
@@ -545,7 +545,7 @@ Plans:
 | 45. Traceability, build requests and architecture as input | v3.1 | 16/16 | Complete    | 2026-11-27 |
 | 46. One-command install and install --migrate docs | v3.1 | 26/26 | Complete    | 2026-12-02 |
 | 47. Universal consultant | v3.1 | 34/34 | Complete    | 2026-12-07 |
-| 47.1. Configurable fast flow to local main | v3.1 | 17/20 | In Progress | - |
+| 47.1. Configurable fast flow to local main | v3.1 | 18/20 | In Progress | - |
 | 48. Feature docs and the 3.1.0 release | v3.1 | 0/TBD | Not started | - |
 
 ## Backlog

@@ -5,16 +5,16 @@ milestone_name: Upstream design, consultation and one-command install
 current_phase: "47.1"
 current_phase_name: Configurable fast flow to local main (INSERTED)
 status: executing
-stopped_at: Completed 47.1-17-PLAN.md
-last_updated: "2026-12-09T15:14:24.817Z"
+stopped_at: Completed 47.1-18-PLAN.md
+last_updated: "2026-12-09T15:21:49.288Z"
 last_activity: 2026-12-09
 last_activity_desc: Phase 47.1 execution started
-state_head: 748771d9e7c835fd929aa5c6bfe231dda4c6a741
+state_head: 16d78d8eeb4ba5a0ff52f718457356b24103c8fb
 progress:
   total_phases: 6
   completed_phases: 4
   total_plans: 110
-  completed_plans: 107
+  completed_plans: 108
   percent: 67
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-07 after Phase 47)
 ## Current Position
 
 Phase: 47.1 (Configurable fast flow to local main (INSERTED)) — EXECUTING
-Plan: 18 of 20
+Plan: 19 of 20
 Status: Ready to execute
 Last activity: 2026-12-09 — Phase 47.1 execution started
 
@@ -1013,6 +1013,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 47.1 P15 | 8min | 3 tasks | 9 files |
 | Phase 47.1 P16 | 6 min | 3 tasks | 10 files |
 | Phase 47.1 P17 | 10min | 2 tasks | 8 files |
+| Phase 47.1 P18 | 15min | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -2892,6 +2893,8 @@ Recent decisions affecting current work:
 - [Phase 47.1]: 47.1-16: R-18 changes only grugops's own board; install/fixtures/v3.0-blocked-board stays a v3.0 model
 - [Phase 47.1]: 47.1-17: the landing binds to S plus a closed list of seven record paths (the seventh the gated ticket's file) committed before the merge; the tip T is S or a records-only descendant
 - [Phase 47.1]: 47.1-17: guard_context_writes skips the > closing a <placeholder>; a redirect after a placeholder still fires
+- [Phase 47.1]: 47.1-18: a near-miss `## Delivery` heading opens the section and is one spelling finding (WR-05)
+- [Phase 47.1]: 47.1-18: a target part ending in .lock is refused; a part ending in . stays legal because git admits it (WR-06)
 
 ### Pending Todos
 
@@ -3308,8 +3311,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-09T15:14:23.301Z
-Stopped at: Completed 47.1-17-PLAN.md
+Last session: 2026-12-09T15:21:47.902Z
+Stopped at: Completed 47.1-18-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
