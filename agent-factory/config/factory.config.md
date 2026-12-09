@@ -342,6 +342,8 @@ No mode or compliance setting limits these values. `mode: enterprise` and a set 
 
 Only a named human chooses or changes `delivery`. An agent writes it only when a named human asks for the change in the session, and the change is recorded as a `decision` note stamped `human:<name>` per Workflow 16. Workflows 00 and 01 hold the steps for asking.
 
+Workflows 04 and 05 read `delivery` from the copy committed on the `target` branch and from the working branch, and use the stricter value key by key (Workflow 05 step 7). A looser setting therefore takes effect only once a commit carrying it is on `target`. An agent never lands a working branch that loosens `delivery` or changes its `target` or `merge_style` (Workflow 05 step 8).
+
 Be precise about what this rests on. An agent that can write the configuration can change the delivery setting. The named-human rule rests on that prose rule, a `human:<name>` decision note and git history, not on a mechanism. No ask rule guards an edit of the file. This is the same prose-tier residual the checkpoint tiers describe above.
 
 The git host stays the hard floor for every branch it protects.

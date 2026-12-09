@@ -169,7 +169,9 @@ not belong on the board row goes in the ticket body, under one of four level-two
   it when writing the ticket, the Tech Lead when planning it, or a named human at any time. Only a
   named human removes the section or a line of it. The structure validator refuses any other
   line. Workflows 04 and 05 apply the section: Workflow 04 before it opens a pull request,
-  Workflow 05 before its manual-review step and its landing. Write the heading exactly as
+  Workflow 05 before its manual-review step and its landing. Both read the section on `target`
+  and on the working branch, as Workflow 05 step 7 says. A working branch that removes a line of
+  it, or its heading, never lands by agent (Workflow 05 step 8). Write the heading exactly as
   `## Delivery`. The validator also reads a near-miss spelling, such as `## delivery` or
   `## Delivery ##`, as this section, and refuses the spelling.
 

@@ -3650,4 +3650,59 @@ describe("the two-copy read reaches Workflow 04, the board contract, the Softwar
   it("G-47.1-4: the Software Engineer reads both copies", () => {
     expect(section(ENGINEER, "One job")).toContain(`${ONE_JOB_1919} ${ONE_JOB_BOTH}`);
   });
+
+  // Task 2: the contracts kept in step with the two-copy read.
+  const WF00 = readFileSync(join(ROOT, "agent-factory/workflows/00-bootstrap-greenfield.md"), "utf8");
+  /** The board contract with each line break and its indent read as one space, as the 47.1-19 describe reads it. */
+  const BOARD = readFileSync(join(ROOT, "agent-factory/contracts/board.md"), "utf8").replace(/[ \t]*\n[ \t]*/g, " ");
+  const BOARD_BOTH = [
+    "Both read the section on `target` and on the working branch, as Workflow 05 step 7 says.",
+    "A working branch that removes a line of it, or its heading, never lands by agent (Workflow 05 step 8).",
+  ];
+  const TAKES_EFFECT = "Tell the human a looser `delivery` takes effect once its commit lands on `target`.";
+  const CONFIG_READ = [
+    "Workflows 04 and 05 read `delivery` from the copy committed on the `target` branch and from the working branch, and use the stricter value key by key (Workflow 05 step 7).",
+    "A looser setting therefore takes effect only once a commit carrying it is on `target`.",
+    "An agent never lands a working branch that loosens `delivery` or changes its `target` or `merge_style` (Workflow 05 step 8).",
+  ];
+
+  it("G-47.1-4: the board contract says both workflows read the section on `target` and on the working branch, and a branch that removes a line never lands by agent", () => {
+    const start = BOARD.indexOf("Workflow 05 before its manual-review step and its landing.");
+    const end = BOARD.indexOf("Write the heading exactly as");
+    expect(start, "the board contract lost the Workflow 05 clause").toBeGreaterThanOrEqual(0);
+    expect(BOARD).toContain(BOARD_BOTH.join(" "));
+    let at = start;
+    for (const sentence of BOARD_BOTH) {
+      const next = BOARD.indexOf(sentence);
+      expect(next, `the board contract does not say "${sentence}" after the one before it`).toBeGreaterThan(at);
+      at = next;
+    }
+    expect(at).toBeLessThan(end);
+  });
+
+  it("G-47.1-4: Workflow 00 step 12 tells the human when a looser `delivery` takes effect", () => {
+    const s = step(WF00, 12);
+    const commit = s.indexOf("Commit the configuration change with that note.");
+    const said = s.indexOf(TAKES_EFFECT);
+    expect(commit).toBeGreaterThanOrEqual(0);
+    expect(said, "step 12 does not say when a looser setting takes effect").toBeGreaterThan(commit);
+    expect(said).toBeLessThan(s.indexOf("After each write"));
+  });
+
+  it("G-47.1-4: the config reference says where Workflows 04 and 05 read `delivery`", () => {
+    const lines = CONFIG.split("\n");
+    const start = lines.findIndex((l) => l.startsWith("### delivery sub-fields"));
+    expect(start, "no `### delivery sub-fields` heading").toBeGreaterThanOrEqual(0);
+    const rest = lines.slice(start + 1);
+    const end = rest.findIndex((l) => l.startsWith("### "));
+    const body = (end === -1 ? rest : rest.slice(0, end)).join("\n");
+    let at = body.indexOf("Workflows 00 and 01 hold the steps for asking.");
+    expect(at).toBeGreaterThanOrEqual(0);
+    for (const sentence of CONFIG_READ) {
+      const next = body.indexOf(sentence);
+      expect(next, `the config reference does not say "${sentence}" after the one before it`).toBeGreaterThan(at);
+      at = next;
+    }
+    expect(at).toBeLessThan(body.indexOf("Be precise about what this rests on."));
+  });
 });
