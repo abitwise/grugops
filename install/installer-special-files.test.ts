@@ -152,7 +152,10 @@ const READ_PATHS: readonly string[] = [...new Set([...SET.files, ...READ_ONLY_IN
 // install asks its destination through readForWrite. Measured by this test's failing run (expected 85). 84 -> 85.
 // MOVED 85 -> 222 ON 2026-12-03 BY PLAN 47-14 (D-27): 137 written files entered, the six Consultant adapters under .claude/agents/ (the base adapter and five lens adapters), the 130 committed host role sub-agent files (26 under each of .codex/agents/, .agents/agents/, .opencode/agents/, .github/agents/ and .pi/agents/), and .gitignore (plan 47-09's threads rule block, which install creates in an empty target), each asked
 // through readForWrite. Measured by this test's failing run (expected 222).
-const READ_PATH_COUNT = 222;
+// 223 on 2026-12-09, plan 47.1-23 (G-47.1-1): `.grugops/test-skips.md` entered as a seeded file, because the seed now
+// carries the empty test skip registry and install asks its destination through readForWrite. Measured by this test's
+// failing run (expected 223). 222 -> 223.
+const READ_PATH_COUNT = 223;
 
 // A path that carries the run's timestamp names a rename or backup destination that does not exist
 // before the run, so nothing can be planted at it; the special file at its SOURCE (the in-repo

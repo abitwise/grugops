@@ -465,8 +465,10 @@ const EXCLUSION_CONTROLS: readonly ExclusionControl[] = [
  * to edit the trace by hand (measured: the case printed 88).
  * 2026-12-03, plan 47-14: 90 files; `agent-factory/roles/consultant.md` and `agent-factory/workflows/19-consult.md`
  * entered (D-27), and neither tells an agent to edit the trace by hand (measured: the case printed 90).
+ * 2026-12-09, plan 47.1-23: 91 files; `agent-factory/seed/.grugops/test-skips.md` entered, and it does not tell an
+ * agent to edit the trace by hand (measured: the case printed 91).
  */
-const SCAN_SET_SIZE = 90;
+const SCAN_SET_SIZE = 91;
 
 /**
  * The runtime ceiling for one pattern on one adversarial input. The expected time is a few milliseconds; the ceiling

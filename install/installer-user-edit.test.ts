@@ -185,8 +185,10 @@ const INSTALLED_FILES: readonly string[] = INSTALLED.map((e) => e.path);
  * seed now carries the build-request folder's keeper. Measured by this test's failing run (expected 83). 82 -> 83.
  * MOVED 83 -> 220 ON 2026-12-03 BY PLAN 47-14 (D-27): 137 files entered, the six Consultant adapters under .claude/agents/ (the base adapter and five lens adapters), the 130 committed host role sub-agent files (26 under each of .codex/agents/, .agents/agents/, .opencode/agents/, .github/agents/ and .pi/agents/), and .gitignore (plan 47-09's threads rule block, which install creates in an empty target). Measured by this
  * test's failing run (expected 220).
+ * 221 on 2026-12-09, plan 47.1-23 (G-47.1-1): `.grugops/test-skips.md` entered as a seeded file, because the seed now
+ * carries the empty test skip registry. Measured by this test's failing run (expected 221). 220 -> 221.
  */
-const INSTALLED_FILE_COUNT = 220;
+const INSTALLED_FILE_COUNT = 221;
 
 /** Every directory a copy-mode variant created, with the variant whose tree it is edited in. */
 const INSTALLED_DIRS: ReadonlyArray<{ readonly path: string; readonly variant: VariantName }> = SET.paths
