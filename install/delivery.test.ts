@@ -18,6 +18,8 @@
 //   - a heading that renders as the `## Delivery` section but is spelled otherwise (0 to 3 leading spaces, extra spaces
 //     or a tab after `##`, a closing `#` sequence, another letter case) opens the section and gives one spelling
 //     finding (plan 47.1-18, WR-05).
+//   - no part of a `target` ends with `.lock`, and a bounded test checks every admitted name against
+//     `git check-ref-format --branch` (plan 47.1-18, WR-06).
 // The validator arm that reports these findings is driven in scripts/validate.test.ts, `delivery config arm (47.1-01)`,
 // and the ticket check in `ticket delivery section (47.1-09)`.
 //
@@ -25,6 +27,7 @@
 
 import { describe, it, expect } from "vitest";
 import ts from "typescript";
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
@@ -224,7 +227,7 @@ describe("delivery: every key has a closed set (D-10)", () => {
 });
 
 describe("delivery: the target is a safe branch-name subset (threat T-47.1-01)", () => {
-  for (const target of ["main", "develop", "release/2.0", "trunk_1", "a", "feature/x-y.z", "a".repeat(DELIVERY_TARGET_MAX)]) {
+  for (const target of ["main", "develop", "release/2.0", "trunk_1", "a", "feature/x-y.z", "lock/a", "a.locks/b", "a.b/c", "a".repeat(DELIVERY_TARGET_MAX)]) {
     it(`target ${JSON.stringify(target.length > 20 ? `${target.length} characters` : target)} is legal`, () => {
       const r = parseDeliveryConfig({ delivery: { target } });
       expect(r).toEqual({ kind: "ok", value: { ...DELIVERY_DEFAULTS, target } });
@@ -256,6 +259,8 @@ describe("delivery: the target is a safe branch-name subset (threat T-47.1-01)",
     ["a".repeat(DELIVERY_TARGET_MAX + 1), "it is longer than 200 characters"],
     [".hidden", 'a part of it starts with "."'],
     ["a/.b", 'a part of it starts with "."'],
+    ["foo.lock/bar", 'a part of it ends with ".lock"'],
+    ["a/b.lock/c", 'a part of it ends with ".lock"'],
     ["HEAD", 'it is "HEAD"'],
   ] as const) {
     const shown = target.length > 20 ? `${target.length} characters` : JSON.stringify(target);
@@ -266,6 +271,34 @@ describe("delivery: the target is a safe branch-name subset (threat T-47.1-01)",
       expect(findings[0]).toContain('A target is 1 to 200 characters from A-Z, a-z, 0-9, ".", "_", "/" and "-"');
     });
   }
+
+  it("the rule text names the per-part `.lock` limit", () => {
+    const findings = findingsOf({ delivery: { target: "foo.lock/bar" } });
+    expect(findings).toHaveLength(1);
+    expect(findings[0]).toContain('has no part that starts with "." or ends with ".lock"');
+  });
+
+  it("every name the rule admits is a name git admits (bounded, WR-06)", () => {
+    const alphabet = ["a", ".", "/", "-", "_"];
+    const names: string[] = [];
+    let level = [""];
+    for (let length = 1; length <= 4; length += 1) {
+      level = level.flatMap((prefix) => alphabet.map((c) => prefix + c));
+      names.push(...level);
+    }
+    names.push("foo.lock/bar", "a/b.lock/c", "a.lock", "HEAD", "a./b", "lock/a", "release/2.0");
+    const admitted = names.filter((name) => parseDeliveryConfig({ delivery: { target: name } }).kind === "ok");
+    expect(admitted.length).toBeGreaterThan(100);
+    const refusedByGit = admitted.filter((name) => {
+      try {
+        execFileSync("git", ["check-ref-format", "--branch", name], { stdio: "ignore", cwd: join(import.meta.dirname, "..") });
+        return false;
+      } catch {
+        return true;
+      }
+    });
+    expect(refusedByGit).toEqual([]);
+  });
 
   for (const value of [1, null, true, ["main"], { name: "main" }] as const) {
     it(`a non-string target ${JSON.stringify(value)} is refused`, () => {
