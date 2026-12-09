@@ -87,17 +87,17 @@ Added 2026-12-03 by the Phase 47 planner, as the human directed in 47-CONTEXT.md
 
 ### Delivery flow
 
-- [x] **DLV-01**: A `delivery` object with the six keys and defaults of 47.1 D-10 is documented, seeded as absent and form-checked by the validator. The validator refuses unknown keys and values by name, and refuses `flow: local-main` with `merger: human`. Zero config keeps today's posture, and no mode limits the setting.
-- [x] **DLV-02**: `checkpoints.open_pr` is retired into `delivery.merger`: off the roster, off `SAFETY_FLOORS` (4 to 3), off the legacy `autonomy` table and off every registry `depends_on`. A config that still carries it gets a defined reading (refusal with the fix quoted, plus an installer report).
-- [x] **DLV-03**: `protected_branch_merge` binds only branches that the chosen delivery leaves protected, while the commit-side branch guard still redirects every commit away from `main`, `master` and the configured protected names.
-- [x] **DLV-04**: Every Workflow 05 gate runs an agent code review by the senior engineer in a separate context, against `pr-review-checklist.md`. `review: manual` adds a named-human stop after it.
-- [x] **DLV-05**: Under `flow: local-main`, the last passing check merges the working branch into the local `target` with `merge_style`, only after the gate, the review and (when triggered) Security/NFR all pass on the same commit. It rebases and re-runs on drift, moves the ticket to `Blocked` on a conflict it cannot resolve, and pushes only when `push_main: true`.
-- [x] **DLV-06**: Under `flow: pr` with `merger: agent`, the agent merges the PR through the host, never past the host's requirements.
-- [x] **DLV-07**: The installer omits the `gh pr merge` rule when `merger: agent` and the `git push` rule when `push_main: true`. Deploy and publish rules are unchanged. A re-run adds missing rules and reports leftover rules.
-- [x] **DLV-08**: Workflows 00 and 01 (and so the map skill) ask "How should finished work land?" once. A later change is written only at a named human's request, through a `human:<name>` decision note. Existing installs are told once. Nothing is shown at session start.
-- [x] **DLV-09**: A ticket may carry a stricter route, never a looser one.
-- [x] **DLV-10**: The narrowed Safety text (47.1 D-15) replaces the old text everywhere it is restated, and every claim the phase makes false is fixed in the same phase: kit, generated adapters and skills, public docs, claim registry and GUARANTEES.
-- [x] **DLV-11**: One adversarial red-team round on the five 47.1 D-18 targets. Residuals are recorded and ruled on by a named human.
+- [ ] **DLV-01**: A `delivery` object with the six keys and defaults of 47.1 D-10 is documented, seeded as absent and form-checked by the validator. The validator refuses unknown keys and values by name, and refuses `flow: local-main` with `merger: human`. Zero config keeps today's posture, and no mode limits the setting.
+- [ ] **DLV-02**: `checkpoints.open_pr` is retired into `delivery.merger`: off the roster, off `SAFETY_FLOORS` (4 to 3), off the legacy `autonomy` table and off every registry `depends_on`. A config that still carries it gets a defined reading (refusal with the fix quoted, plus an installer report).
+- [ ] **DLV-03**: `protected_branch_merge` binds only branches that the chosen delivery leaves protected, while the commit-side branch guard still redirects every commit away from `main`, `master` and the configured protected names.
+- [ ] **DLV-04**: Every Workflow 05 gate runs an agent code review by the senior engineer in a separate context, against `pr-review-checklist.md`. `review: manual` adds a named-human stop after it.
+- [ ] **DLV-05**: Under `flow: local-main`, the last passing check merges the working branch into the local `target` with `merge_style`, only after the gate, the review and (when triggered) Security/NFR all pass on the same commit. It rebases and re-runs on drift, moves the ticket to `Blocked` on a conflict it cannot resolve, and pushes only when `push_main: true`.
+- [ ] **DLV-06**: Under `flow: pr` with `merger: agent`, the agent merges the PR through the host, never past the host's requirements.
+- [ ] **DLV-07**: The installer omits the `gh pr merge` rule when `merger: agent` and the `git push` rule when `push_main: true`. Deploy and publish rules are unchanged. A re-run adds missing rules and reports leftover rules.
+- [ ] **DLV-08**: Workflows 00 and 01 (and so the map skill) ask "How should finished work land?" once. A later change is written only at a named human's request, through a `human:<name>` decision note. Existing installs are told once. Nothing is shown at session start.
+- [ ] **DLV-09**: A ticket may carry a stricter route, never a looser one.
+- [ ] **DLV-10**: The narrowed Safety text (47.1 D-15) replaces the old text everywhere it is restated, and every claim the phase makes false is fixed in the same phase: kit, generated adapters and skills, public docs, claim registry and GUARANTEES.
+- [ ] **DLV-11**: One adversarial red-team round on the five 47.1 D-18 targets. Residuals are recorded and ruled on by a named human.
 
 ### Docs and release
 
@@ -182,17 +182,17 @@ Which phases cover which requirements. Updated during roadmap creation.
 | DOC-01 | Phase 46 | Complete |
 | DOC-02 | Phase 48 | Pending |
 | DOC-03 | Phase 48 | Pending |
-| DLV-01 | Phase 47.1 | Complete |
-| DLV-02 | Phase 47.1 | Complete |
-| DLV-03 | Phase 47.1 | Complete |
-| DLV-04 | Phase 47.1 | Complete |
-| DLV-05 | Phase 47.1 | Complete |
-| DLV-06 | Phase 47.1 | Complete |
-| DLV-07 | Phase 47.1 | Complete |
-| DLV-08 | Phase 47.1 | Complete |
-| DLV-09 | Phase 47.1 | Complete |
-| DLV-10 | Phase 47.1 | Complete |
-| DLV-11 | Phase 47.1 | Complete |
+| DLV-01 | Phase 47.1 | Gaps Found |
+| DLV-02 | Phase 47.1 | Gaps Found |
+| DLV-03 | Phase 47.1 | Gaps Found |
+| DLV-04 | Phase 47.1 | Gaps Found |
+| DLV-05 | Phase 47.1 | Gaps Found |
+| DLV-06 | Phase 47.1 | Gaps Found |
+| DLV-07 | Phase 47.1 | Gaps Found |
+| DLV-08 | Phase 47.1 | Gaps Found |
+| DLV-09 | Phase 47.1 | Gaps Found |
+| DLV-10 | Phase 47.1 | Gaps Found |
+| DLV-11 | Phase 47.1 | Gaps Found |
 
 **Coverage:**
 - v1 requirements: 56 total
