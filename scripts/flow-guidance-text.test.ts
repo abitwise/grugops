@@ -784,7 +784,10 @@ describe("orchestrator.md points at Workflow 17 and states the limit (plan 41-06
     const at = paragraphs.findIndex((p) => p.startsWith("The Orchestrator claims a queue task only at dispatch"));
     expect(at).toBe(2);
     expect(paragraphs[0]).toBe(
-      "Never merge to a protected branch. Never deploy to production; merge and deploy stay with humans. " +
+      // Plan 47.1-10 (D-15, D-20), 2026-12-09: the merge limit narrowed to the branches `delivery` leaves protected,
+      // the deploy limit names the human confirmation, and the Orchestrator changes `delivery` only per Workflow 00.
+      "Never merge a branch the `delivery` setting leaves protected. Never deploy to production without named human confirmation. " +
+        "Change `delivery` only per Workflow 00 step 12. " +
         "Never pull past a WIP limit or exceed the queue width without a written reason. " +
         "Never route around a stop condition because a request is urgent; urgency is when the gate matters most.",
     );

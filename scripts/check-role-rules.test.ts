@@ -743,7 +743,8 @@ describe("check-role-rules: the end-state role checks (D-08, D-10, D-35, D-36)",
 // and the stand-in key is present, and drives the committed check-diff-disposition.js.
 // ---------------------------------------------------------------------------
 
-const MERGE_BAN = "Never merge to a protected branch. ";
+// Plan 47.1-10 (D-15), 2026-12-09: the Orchestrator's merge ban narrowed to the branches `delivery` leaves protected.
+const MERGE_BAN = "Never merge a branch the `delivery` setting leaves protected. ";
 
 /**
  * A shared clone of ROOT, checked out detached at ROOT's HEAD, with ROOT's working-tree inventory
@@ -817,7 +818,7 @@ describe("CR-01: the safety sentences are guarded (gap 1)", () => {
 
 const FAMILY_CASES: readonly { role: string; fact: string; from: string; to: string }[] = [
   { role: "release-manager.md", fact: "no-deploy", from: " Never deploy to production yourself.", to: "" },
-  { role: "tech-lead.md", fact: "human-merge-deploy", from: "Merge and deploy stay with humans.\n\n", to: "" },
+  { role: "tech-lead.md", fact: "human-merge-deploy", from: "Merge and deploy stay outside your job; `delivery` decides who merges.\n\n", to: "" },
   { role: "compliance-officer.md", fact: "named-human", from: "to a named human", to: "to someone" },
   { role: "installer.md", fact: "no-overwrite", from: "Never overwrite or delete user content. ", to: "" },
   {
@@ -834,7 +835,8 @@ const FAMILY_CASES: readonly { role: string; fact: string; from: string; to: str
   },
 ];
 
-const TECH_LEAD_RULE = "Merge and deploy stay with humans.";
+// Plan 47.1-10 (D-17), 2026-12-09: the Tech Lead's sentence no longer says humans hold every merge; it keeps the fact.
+const TECH_LEAD_RULE = "Merge and deploy stay outside your job; `delivery` decides who merges.";
 
 describe("CR-01: every safety family is red on deletion", () => {
   for (const c of FAMILY_CASES) {

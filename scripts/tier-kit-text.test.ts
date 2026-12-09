@@ -34,7 +34,7 @@
 // text is what this file pins.
 
 import { describe, it, expect } from "vitest";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -57,10 +57,12 @@ const WF06 = readFileSync(join(ROOT, "agent-factory/workflows/06-uat-pack.md"), 
  * sign-off is the named human's at every dial value, and the human merge is required too; neither
  * condition follows the dial (human decision 4, 2026-11-03). Dropping either condition breaks the match.
  */
+// Plan 47.1-10 (D-12, D-17), 2026-12-09: with `delivery` an agent may land the change, so "a human merged the PR"
+// became "the change landed as `delivery` allows" in both; the sign-off stays the named human's at every value.
 const CLOSE_SENTENCE =
-  "Close only after the named human signed off acceptance, a human merged the PR and `agent-factory/checklists/definition-of-done.md` holds.";
+  "Close only after the named human signed off acceptance, the change landed as `delivery` allows and `agent-factory/checklists/definition-of-done.md` holds.";
 const HOLD_ITEM =
-  "- If a human has not merged the PR or the named human has not signed off acceptance, leave the ticket in `In UAT`.";
+  "- If the change has not landed or the named human has not signed off acceptance, leave the ticket in `In UAT`.";
 
 /** Plan 40-17's close sentence and hold item, which WR-08 retired; the mutation cases keep them red. */
 const PLAN_40_17_CLOSE =
@@ -393,7 +395,9 @@ describe("tech-lead.md (TIER-01; D-01, D-04..D-07, D-10, D-12, D-17, D-19, D-21)
     ]) {
       expect(body).toContain(sentence);
     }
-    expect(section(TECH_LEAD, "Hard limits")).toContain("Merge and deploy stay with humans.");
+    // Plan 47.1-10 (D-17), 2026-12-09: with `delivery` an agent may merge, so the sentence no longer says humans
+    // hold every merge; it keeps the human-merge-deploy fact (`merge and deploy stay`).
+    expect(section(TECH_LEAD, "Hard limits")).toContain("Merge and deploy stay outside your job; `delivery` decides who merges.");
     for (const sentence of [
       "Stop the same way before a second escalation.",
       "After the options are used up, hand the ticket to the role whose job covers its cause.",
@@ -577,11 +581,13 @@ describe("designer.md (TIER-05; D-23..D-27)", () => {
     );
   });
 
-  it("Hard limits: the WCAG 2.2 AA bar in clear professional English, no fabrication, merge and deploy with humans", () => {
+  it("Hard limits: the WCAG 2.2 AA bar in clear professional English, no fabrication, merge and deploy outside its job", () => {
     const body = section(DESIGNER, "Hard limits");
     expect(body).toContain("The accessibility bar is WCAG 2.2 AA, stated in clear professional English.");
     expect(body).toContain("Never fabricate a guideline or a passing bar; mark anything unverified `UNKNOWN - verify`.");
-    expect(body).toContain("Merge and deploy remain human decisions.");
+    // Plan 47.1-10 (D-17), 2026-12-09: the sentence no longer says humans hold every merge; it keeps the
+    // human-merge-deploy fact (`merge and deploy remain`).
+    expect(body).toContain("Merge and deploy remain outside your job.");
   });
 });
 
@@ -2635,13 +2641,13 @@ describe("the lean close keeps its human conditions (CR-02, WR-02; D-33)", () =>
     return out.join(" ");
   }
 
-  it("CR-02, WR-03: the lean close is the exact sentence: the named human's sign-off, a human merge and the lean DoD", () => {
+  it("CR-02, WR-03: the lean close is the exact sentence: the named human's sign-off, the landing `delivery` allows and the lean DoD", () => {
     const close = leanClose();
     expect(close, "the lean close lost its owner sentence").toContain("You own `In UAT → Done`, the lean-mode close.");
     expect(leanCloseViolations(ORCHESTRATOR), `the lean close is not "${CLOSE_SENTENCE}"`).not.toContain("close");
   });
 
-  it("CR-02, WR-03: `## Stop when` holds the ticket in `In UAT` with the exact item: no human merge or no named human's sign-off", () => {
+  it("CR-02, WR-03: `## Stop when` holds the ticket in `In UAT` with the exact item: no landing or no named human's sign-off", () => {
     expect(leanCloseViolations(ORCHESTRATOR), `no \`## Stop when\` item is "${HOLD_ITEM}"`).not.toContain("hold");
   });
 
@@ -2773,8 +2779,8 @@ describe("WR-01: dropping a lean-close condition is red (mutation cases)", () =>
     expect(leanCloseViolations(mutated)).toEqual(["close"]);
   });
 
-  it("WR-01: dropping only the merge clause from the close is red", () => {
-    const mutated = mutate([[CLOSE_SENTENCE, CLOSE_SENTENCE.replace("a human merged the PR and ", "")]]);
+  it("WR-01: dropping only the landing clause from the close is red", () => {
+    const mutated = mutate([[CLOSE_SENTENCE, CLOSE_SENTENCE.replace("the change landed as `delivery` allows and ", "")]]);
     expect(leanCloseViolations(mutated)).toEqual(["close"]);
   });
 
@@ -2783,8 +2789,8 @@ describe("WR-01: dropping a lean-close condition is red (mutation cases)", () =>
     expect(leanCloseViolations(mutated)).toEqual(["hold"]);
   });
 
-  it("WR-01: dropping only the merge condition from the hold is red", () => {
-    const mutated = mutate([[HOLD_ITEM, HOLD_ITEM.replace("a human has not merged the PR or ", "")]]);
+  it("WR-01: dropping only the landing condition from the hold is red", () => {
+    const mutated = mutate([[HOLD_ITEM, HOLD_ITEM.replace("the change has not landed or ", "")]]);
     expect(leanCloseViolations(mutated)).toEqual(["hold"]);
   });
 
@@ -2863,5 +2869,46 @@ describe("the Ready for UAT exits point at the landing (plan 47.1-10; D-09, DLV-
     expect(exit).toHaveLength(1);
     expect(exit[0]).toContain("Workflow 05 step 8");
     expect(exit[0]).toContain("`delivery`");
+  });
+});
+
+// Plan 47.1-10 (D-15, D-17, D-20), 2026-12-09: the roles say only what `delivery` allows. No role claims that humans
+// hold every merge, the Orchestrator changes `delivery` only per Workflow 00 step 12, and the Software Engineer
+// opens a pull request only under `delivery.flow: pr` and never merges.
+describe("the roles state the narrowed merge rule (plan 47.1-10; D-15, D-17, D-20)", () => {
+  const ROLES_DIR = join(ROOT, "agent-factory/roles");
+  const ROLE_FILES = readdirSync(ROLES_DIR).filter((f) => f.endsWith(".md"));
+
+  for (const phrase of ["merge and deploy stay with humans", "a human merged the PR", "a human has not merged the PR"]) {
+    it(`no role file says "${phrase}"`, () => {
+      expect(ROLE_FILES.length).toBeGreaterThan(0);
+      for (const f of ROLE_FILES) {
+        const text = readFileSync(join(ROLES_DIR, f), "utf8").toLowerCase();
+        expect(text, `${f} says "${phrase}"`).not.toContain(phrase.toLowerCase());
+      }
+    });
+  }
+
+  it("D-15: the Orchestrator's hard limit never merges a branch `delivery` leaves protected and never deploys without named human confirmation", () => {
+    const limits = section(ORCHESTRATOR, "Hard limits");
+    expect(limits).toContain("Never merge a branch the `delivery` setting leaves protected.");
+    expect(limits).toContain("Never deploy to production without named human confirmation.");
+  });
+
+  it("D-20: the Orchestrator reads `delivery` and changes it only per Workflow 00 step 12", () => {
+    expect(section(ORCHESTRATOR, "Reads").split("\n")[0]).toContain("`delivery`");
+    expect(occurrences(ORCHESTRATOR, "Workflow 00 step 12")).toBe(1);
+    expect(section(ORCHESTRATOR, "Hard limits")).toContain("Change `delivery` only per Workflow 00 step 12.");
+  });
+
+  it("D-17: the Software Engineer opens a pull request only under `delivery.flow: pr` and never merges", () => {
+    const job = section(ENGINEER, "One job");
+    expect(job).toContain("`delivery.flow`");
+    expect(job).toContain("you never merge.");
+  });
+
+  it("D-17: the Tech Lead and the Designer keep the merge-and-deploy fact", () => {
+    expect(section(TECH_LEAD, "Hard limits")).toMatch(/merge and deploy (stay|remain)/i);
+    expect(section(DESIGNER, "Hard limits")).toMatch(/merge and deploy (stay|remain)/i);
   });
 });

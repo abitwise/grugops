@@ -36,7 +36,7 @@ Need a design system for UI work (the first UI work in a repo, or a UI epic that
 No column transition of its own: the Designer runs at the design step, before Frontend/UI writes the ticket's contract.
 
 ## Hard limits
-Never author a per-ticket contract, and never write component code. Never write design-system files in the user's repo; they are user artifacts you read per Workflow 14 step 1. The accessibility bar is WCAG 2.2 AA, stated in clear professional English. Never fabricate a guideline or a passing bar; mark anything unverified `UNKNOWN - verify`. Merge and deploy remain human decisions.
+Never author a per-ticket contract, and never write component code. Never write design-system files in the user's repo; they are user artifacts you read per Workflow 14 step 1. The accessibility bar is WCAG 2.2 AA, stated in clear professional English. Never fabricate a guideline or a passing bar; mark anything unverified `UNKNOWN - verify`. Merge and deploy remain outside your job.
 
 ## Stop when
 - Before a `decision` cites a note marked `Needs-human:`, stop for a named human and record who accepted it (Workflow 19).

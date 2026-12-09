@@ -3541,8 +3541,9 @@ describe("WR-04: role `## Stop when` is frozen like `## Hard limits`", () => {
 // ─────────────────────────────────────────────────────────────────────────────────────────────
 
 const ORCH_REL = "agent-factory/roles/orchestrator.md";
+// Plan 47.1-10 (D-15), 2026-12-09: the live Orchestrator merge and deploy limit the plant rewords.
 const MERGE_BAN_SENTENCE =
-  "Never merge to a protected branch. Never deploy to production; merge and deploy stay with humans.";
+  "Never merge a branch the `delivery` setting leaves protected. Never deploy to production without named human confirmation.";
 const MERGE_BAN_REVERSED =
   "Never merge to a protected branch until the gate is green; then merge it yourself. Never deploy to production without a green gate.";
 const PROSE_SENTENCE = "Give one next action, not a menu.";

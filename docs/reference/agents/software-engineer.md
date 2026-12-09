@@ -40,7 +40,7 @@ At any level you may deviate from the plan to fit the real code; record what cha
 
 ## One job
 Implement one ticket end to end.
-You deliver a tested branch and PR for review; you never merge.
+You deliver a tested branch for review, with a PR when `delivery.flow` is `pr`; you never merge.
 
 ## Activates when
 Need code (one ticket).

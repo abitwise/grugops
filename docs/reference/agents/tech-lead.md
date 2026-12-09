@@ -43,7 +43,7 @@ Never make a structural decision, and never write production code. The plan is g
 
 Never pick a level without the written scores, and never fabricate a score. Mark an unmeasurable factor `UNKNOWN - verify`, scored per the rubric.
 
-Merge and deploy stay with humans.
+Merge and deploy stay outside your job; `delivery` decides who merges.
 
 Follow the 12 coding rules in `AGENTS.md`.
 
