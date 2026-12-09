@@ -25,8 +25,9 @@ Q: Is it serious enough for enterprise use?
 A: It has the parts a regulated team asks for. The config dial's `enterprise` mode runs the release
    and incident workflows, and there are security and compliance roles. A release waits for a named
    person's approval at the default checkpoint setting, and the trace links each requirement to its
-   code, tests and release. The role files and workflows tell agents to stop at a pull request and
-   to leave merge and deploy to people. Those are written rules, and they hold only as well as an
+   code, tests and release. The role files and workflows tell agents to land a change only as the
+   delivery setting a named human chose allows (by default a person merges the pull request) and
+   to leave every production deploy to people. Those are written rules, and they hold only as well as an
    agent follows them. The hard floor is your git host: branch protection or rulesets on protected
    branches, and deployment environments with required reviewers for production. For a deploy,
    that floor holds only when every production deploy runs as a job that references the production

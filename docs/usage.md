@@ -80,8 +80,8 @@ Example commands (Claude Code), one per grugops skill:
 /grugops "add password reset by email"                      # dispatcher: the Orchestrator routes it
 /grugops-map "survey this repo and seed the factory board"  # greenfield scaffold or brownfield survey
 /grugops-plan "turn the checkout epic into ready tickets"   # idea to epics, or epic to tickets
-/grugops-ticket "T-042"                                     # ready ticket to branch, gate, PR; stops at the PR
-/grugops-gate "run the PR gate on the current branch"       # install, lint, typecheck, unit, build, e2e; recommendation only
+/grugops-ticket "T-042"                                     # ready ticket to branch, gate, review; lands as delivery allows
+/grugops-gate "run the PR gate on the current branch"       # install, lint, typecheck, unit, build, e2e, then the agent review
 /grugops-uat "build the UAT pack for the checkout epic"     # acceptance scenarios a human runs
 /grugops-release "cut v1.3.0"                               # a named human must approve any production deploy
 ```
@@ -89,7 +89,7 @@ Example commands (Claude Code), one per grugops skill:
 <!-- claim: C-28-007 -->
 In the versioned Claude Code plugin form the same operations are namespaced with a colon — `/grugops:<op>` (for example `/grugops:plan`, `/grugops:ticket`, `/grugops:release`). Both forms coexist; only the dispatch differs, never the content.
 
-The plugin-form equivalents are the same words after the colon — `/grugops:map`, `/grugops:ticket`, `/grugops:release`, and so on. Each one starts at the Orchestrator and ends at a pull request or a human approval; the workflows tell the agent to leave merge and deploy to you.
+The plugin-form equivalents are the same words after the colon — `/grugops:map`, `/grugops:ticket`, `/grugops:release`, and so on. Each one starts at the Orchestrator. The workflows tell the agent to land a change only as the delivery setting you chose allows, by default at a pull request you merge, and to leave every production deploy to you.
 
 The page for each command:
 
@@ -150,13 +150,13 @@ Each job below gives the request to type, the roles that act, what lands on disk
 
 **What lands on disk:**
 
-- a branch with the change and its tests, and a pull request
+- a branch with the change and its tests, and, under the default delivery setting, a pull request
 - a `## Tech Lead plan` section in the ticket file
 - the ticket's subtask records under `.grugops/queue/`, from pending through claimed to done
 - notes under `.grugops/context/<task>/notes/`, and the ticket's trace file under `memory-bank/plans/traceability/`
 
 <!-- claim: C-28-064 -->
-**Where you step in:** the workflow tells the agent to open a branch and a pull request and to stop there; you review and merge. If the gate still fails after its self-fix attempts, a named person confirms the Tech Lead's next move before the ticket leaves `Blocked`, at the default setting of the `exhaust_self_fix_budget` checkpoint.
+**Where you step in:** by default the workflow tells the agent to open a branch and a pull request and to stop there, and you review and merge; the delivery setting a named human chose may let an agent merge after the gate and the agent review pass. If the gate still fails after its self-fix attempts, a named person confirms the Tech Lead's next move before the ticket leaves `Blocked`, at the default setting of the `exhaust_self_fix_budget` checkpoint.
 
 **Example:** [Ticket to PR](../examples/03-ticket-to-pr.md).
 
@@ -183,7 +183,7 @@ run the PR quality gate for current changes
 - the run ends with `READY_FOR_HUMAN_REVIEW`
 
 <!-- claim: C-28-065 -->
-**Where you step in:** the result is a recommendation for a person, not a merge: you review the pull request against `agent-factory/checklists/pr-review-checklist.md` and decide whether to merge it.
+**Where you step in:** the result is a recommendation, not a merge. By default you review the pull request against `agent-factory/checklists/pr-review-checklist.md` and decide whether to merge it; the delivery setting a named human chose may let an agent merge after the gate and the agent review pass.
 
 ### Build a UAT pack
 

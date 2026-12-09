@@ -1,6 +1,6 @@
 # How grugops works
 
-This page follows one request through grugops, from the moment you type it to the point where a person decides whether to merge and release the change. Each section names the role or workflow file that does the work, so you can read the rule itself. For the ideas behind these steps, see [The core concept](concepts.md).
+This page follows one request through grugops, from the moment you type it to the point where the change lands as the delivery setting allows and a person decides whether to release it. Each section names the role or workflow file that does the work, so you can read the rule itself. For the ideas behind these steps, see [The core concept](concepts.md).
 
 ## The flow at a glance
 
@@ -11,7 +11,7 @@ flowchart LR
   queue --> roles["Role agents claim and do the work"]
   roles --> notes["Notes admitted to the shared verified context"]
   notes --> gate["Quality gate recommends"]
-  gate --> human["A person decides on merge and release"]
+  gate --> human["The change lands as the delivery setting allows; a person confirms the release"]
 ```
 
 The same steps as text:
@@ -21,7 +21,7 @@ The same steps as text:
 3. Each subtask goes on a queue, and the Orchestrator claims it for a role agent just before that agent starts.
 4. The role agent reads the shared verified context, does its one job, and publishes typed notes back into it.
 5. The quality gate runs its checks, renders the trace from the notes and returns a recommendation.
-6. A person reviews the pull request and decides whether to merge and release it.
+6. The change lands as the delivery setting a named human chose allows: by default a person reviews and merges the pull request. A person confirms every production deploy.
 
 ## You make a request
 
@@ -54,7 +54,7 @@ A role agent starts by reading the shared verified context for its task with `no
 ## The gate recommends
 
 <!-- claim: C-28-052 -->
-Before a ticket advances, the Orchestrator runs the [PR quality gate](../agent-factory/workflows/05-pr-quality-gate.md). It first runs a read-only check of the git host's branch protection, then install, lint, typecheck, unit tests, build and the end-to-end checks the config turns on, then a test-integrity check on skipped tests. When a check fails, the agent gets a small, fixed number of self-fix attempts (`self_fix_attempts`, two by default), then stops and hands the problem to a person. The gate ends in exactly one result: `READY_FOR_HUMAN_REVIEW`, `BLOCKED_NEEDS_FIX` or `SPLIT_REQUIRED`. That result is a recommendation. The gate itself never merges: its last step hands the change to a person.
+Before a ticket advances, the Orchestrator runs the [PR quality gate](../agent-factory/workflows/05-pr-quality-gate.md). It first runs a read-only check of the git host's branch protection, then install, lint, typecheck, unit tests, build and the end-to-end checks the config turns on, then a test-integrity check on skipped tests. When a check fails, the agent gets a small, fixed number of self-fix attempts (`self_fix_attempts`, two by default), then stops and hands the problem to a person. The gate ends in exactly one result: `READY_FOR_HUMAN_REVIEW`, `BLOCKED_NEEDS_FIX` or `SPLIT_REQUIRED`. That result is a recommendation. After `READY_FOR_HUMAN_REVIEW`, a senior Software Engineer agent runs the agent code review on the same commit, in its own context where the host can start one. The change then lands only as the delivery setting a named human chose allows: by default a person reviews and merges the pull request, and that setting may let an agent merge once the gate and the agent review pass.
 
 ## The trace
 
