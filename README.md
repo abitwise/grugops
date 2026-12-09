@@ -45,7 +45,7 @@ grugops version `3.1.0-rc.2`.
 - [The Orchestrator splits it](docs/how-it-works.md#the-orchestrator-splits-the-request) into subtasks on a [shared queue](docs/how-it-works.md#the-queue-and-claims).
 - [Role agents do one job each and publish notes](docs/how-it-works.md#role-agents-publish-notes) to the shared verified context.
 - [A gate checks the work](docs/how-it-works.md#the-gate-recommends) and makes a recommendation.
-- [A person decides on merge and deploy](docs/how-it-works.md#a-person-merges-and-deploys).
+- [The delivery setting you choose decides who merges](docs/how-it-works.md#who-merges-and-who-deploys), and a person confirms each production deploy.
 
 ## Where to go next
 
