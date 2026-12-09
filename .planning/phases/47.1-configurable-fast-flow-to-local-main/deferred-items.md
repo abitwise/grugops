@@ -8,6 +8,7 @@
   **Fix:** re-derive the count (`git ls-files '*.ts'` minus `.test.ts` and `.d.ts`) and move the pin 131 -> 132 with a recorded line naming plan 47.1-01 and install/delivery.ts, in the style of the 130 -> 131 record at scripts/check-foundation-guards.test.ts:2588.
 - Old Safety text outside plan 47.1-02's files: `.claude-plugin/plugin.json` and `docs/dogfood-human-runbook.md` still say "humans always hold merge and deploy"
   status: open
+  **Partly resolved:** plan 47.1-11, Task 2 (commit a0cbe645): the `.claude-plugin/plugin.json` description now ends "a named human chooses how work lands and confirms every production deploy.", with C-28-038 moved in the same commit. `docs/dogfood-human-runbook.md:65` is still open; no 47.1 plan names it.
   **What:** plan 47.1-11 owns `.claude-plugin/plugin.json` (claim C-28-038). No 47.1 plan names `docs/dogfood-human-runbook.md` (line 65: "These constraints uphold V14: humans always hold merge and deploy."); plan 47.1-12's shipped-text guard will report it if the file is in the packed set. Listed so that is not a surprise.
 - install/README.md §5(c) still says "a named human performs the merge and the production deploy (workflow 12)"
   status: resolved
