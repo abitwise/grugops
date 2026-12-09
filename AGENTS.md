@@ -103,7 +103,7 @@ Real commands only, with flags, preferring fast single-file variants. If a comma
 <!-- claim: C-28-018 -->
 - Do not read or expose secrets.
 - Do not run destructive commands.
-- Never merge a protected branch. Never deploy prod without human confirmation.
+- Agents merge only where the delivery setting a named human chose allows them to, and never merge a branch that setting leaves protected. Agents never deploy to production without named human confirmation. The git host is the hard floor for every branch and environment protected there.
 - Do not change dependencies without reason. No unrelated refactors. No fake results.
 - Enforcement: the git host (branch protection, deployment environments when every production deploy runs as a job that references them and the deploy credentials live solely in them: a stored deploy secret lives only in their secrets and an OIDC trust policy accepts only tokens whose subject names this repository and the environment) is the hard floor; the installer's Claude Code ask rules are a speed bump; see `install/README.md` §5.
 
