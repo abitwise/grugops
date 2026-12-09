@@ -15,6 +15,9 @@
 //   - a ticket's `## Delivery` section may hold only the four tightening lines, each at most once (plan 47.1-09, DLV-09,
 //     D-14); every other line, a looser value, a `target` or `merge_style` line, a repeated line or a line that is not
 //     `key: value`, is one finding that quotes the line and lists the four allowed lines.
+//   - a heading that renders as the `## Delivery` section but is spelled otherwise (0 to 3 leading spaces, extra spaces
+//     or a tab after `##`, a closing `#` sequence, another letter case) opens the section and gives one spelling
+//     finding (plan 47.1-18, WR-05).
 // The validator arm that reports these findings is driven in scripts/validate.test.ts, `delivery config arm (47.1-01)`,
 // and the ticket check in `ticket delivery section (47.1-09)`.
 //
@@ -412,6 +415,47 @@ describe("delivery: a ticket's stricter route, the `## Delivery` section (47.1-0
 
   it("a finding is one line and carries no planning ID", () => {
     const [finding] = ticketDeliveryFindings(ticket("\n## Delivery\nmerger: agent\x1b[31m\n"));
+    expect(finding).not.toContain("\n");
+    expect(finding).not.toContain("\x1b");
+    expect(finding).not.toMatch(/\bD-\d+/);
+  });
+
+  // WR-05 (plan 47.1-18): a heading that renders as the `## Delivery` section opens it in every spelling.
+  for (const heading of [" ## Delivery", "   ## Delivery", "##  Delivery", "##\tDelivery", "## Delivery ##", "## delivery", "## DELIVERY"]) {
+    it(`a near-miss heading ${JSON.stringify(heading)} opens the section and gives a spelling finding`, () => {
+      const spelling = (f: string): boolean =>
+        f.includes(JSON.stringify(heading)) && f.includes("write it exactly as") && f.includes('"## Delivery"');
+      const loose = ticketDeliveryFindings(ticket(`\n${heading}\nmerger: agent\n`));
+      expect(loose).toHaveLength(2);
+      expect(loose.filter(spelling)).toHaveLength(1);
+      expect(loose.filter((f) => !spelling(f))[0]).toContain('"merger: agent"');
+      const strict = ticketDeliveryFindings(ticket(`\n${heading}\nmerger: human\n`));
+      expect(strict).toHaveLength(1);
+      expect(spelling(strict[0] as string)).toBe(true);
+    });
+  }
+
+  it("a line indented four spaces, a level-three heading and a level-one heading do not open the section", () => {
+    for (const heading of ["    ## Delivery", "### Delivery", "# Delivery"]) {
+      expect(ticketDeliveryFindings(ticket(`\n${heading}\nmerger: agent\n`))).toEqual([]);
+    }
+  });
+
+  it("an exact and a near-miss heading count as two", () => {
+    const findings = ticketDeliveryFindings(ticket("\n## Delivery\nflow: pr\n\n## delivery\nmerger: human\n"));
+    expect(findings).toHaveLength(2);
+    expect(findings.filter((f) => f.includes("more than once"))).toHaveLength(1);
+    expect(findings.filter((f) => f.includes("write it exactly as"))).toHaveLength(1);
+  });
+
+  it("trailing whitespace after `## Delivery` is still the exact spelling", () => {
+    expect(ticketDeliveryFindings(ticket("\n## Delivery  \nmerger: human\n"))).toEqual([]);
+  });
+
+  it("the spelling finding is one line and carries no planning ID", () => {
+    const findings = ticketDeliveryFindings(ticket("\n## delivery\nmerger: human\n"));
+    expect(findings).toHaveLength(1);
+    const [finding] = findings as [string];
     expect(finding).not.toContain("\n");
     expect(finding).not.toContain("\x1b");
     expect(finding).not.toMatch(/\bD-\d+/);
