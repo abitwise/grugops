@@ -3509,3 +3509,21 @@ describe("the ticket route reaches Workflow 04, and the working branch is pushed
     expect(s.indexOf(ask)).toBeLessThan(s.indexOf("Each answer maps onto the keys"));
   });
 });
+
+// Plan 47.1-21 (UAT gaps G-47.1-1, G-47.1-3 and G-47.1-4; round-2 review WR-02 and CR-01). The named human ruled
+// twice on 2026-12-09. Ruling "3a": on a host, where the gate publishes `READY_FOR_HUMAN_REVIEW` with no gate stamp,
+// that result and its `observation` meet step 8's green-verdict check, stated once in step 8. Ruling "4 fix": steps 7
+// and 8 read `delivery` and the ticket's `## Delivery` section on `target` as well as on the working branch, the
+// stricter value wins, and a branch that loosens either against the merge base B is a missing step-8 check.
+describe("the gate verdict on a host, and `delivery` read from `target` (47.1-21; WR-02, CR-01, G-47.1-1, G-47.1-3, G-47.1-4)", () => {
+  const VERDICT = [
+    "The gate verdict for S is green.",
+    "On a host with no gate stamp, the gate's `READY_FOR_HUMAN_REVIEW` result for S meets this check.",
+    "That result comes with the gate's `observation` that no verdict stands behind the run (residual R-14).",
+  ];
+
+  it("G-47.1-3 (WR-02): step 8 says once what meets the green-verdict check on a host", () => {
+    expect(step(WF05, 8)).toContain(VERDICT.join(" "));
+    expect(occurrences(WF05, "On a host with no gate stamp")).toBe(1);
+  });
+});
