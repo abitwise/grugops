@@ -5,16 +5,16 @@ milestone_name: Upstream design, consultation and one-command install
 current_phase: "47.1"
 current_phase_name: Configurable fast flow to local main (INSERTED)
 status: executing
-stopped_at: Completed 47.1-11-PLAN.md
-last_updated: "2026-12-09T10:27:15.464Z"
+stopped_at: Completed 47.1-12-PLAN.md
+last_updated: "2026-12-09T10:44:08.451Z"
 last_activity: 2026-12-09
 last_activity_desc: Phase 47.1 execution started
-state_head: b010f3ec59373a5a7a0494770bed98b6a4c229b2
+state_head: 356095c90593e3cfde056d2ee367e3a498a5ab08
 progress:
   total_phases: 6
   completed_phases: 4
   total_plans: 103
-  completed_plans: 101
+  completed_plans: 102
   percent: 67
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-07 after Phase 47)
 ## Current Position
 
 Phase: 47.1 (Configurable fast flow to local main (INSERTED)) — EXECUTING
-Plan: 12 of 13
+Plan: 13 of 13
 Status: Ready to execute
 Last activity: 2026-12-09 — Phase 47.1 execution started
 
@@ -1007,6 +1007,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 47.1 P09 | 15min | 2 tasks | 10 files |
 | Phase 47.1 P10 | 13 min | 2 tasks | 17 files |
 | Phase 47.1 P11 | 12 min | 3 tasks | 8 files |
+| Phase 47.1 P12 | 14 min | 3 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -2870,6 +2871,10 @@ Recent decisions affecting current work:
 - [Phase 47.1]: Plan 47.1-10: Tech Lead and Designer keep the human-merge-deploy fact as "Merge and deploy stay/remain outside your job"; consultant.md and Workflow 06's dial sentence still claim a human merge and are logged open in deferred-items.md
 - [Phase 47.1]: 47.1-11: the D-15 text now heads AGENTS.md's safety bullets, CLAUDE.md and PROJECT.md; C-28-018 and C-28-038 stay overstated (absolutes the git host holds only where configured), C-28-023 and C-28-070 stay true
 - [Phase 47.1]: 47.1-11: front doors say a named human chooses how work lands and confirms every production deploy; C-28-023 rewrapped to keep ten lines so no later row's line moved
+- [Phase 47.1]: 47.1-12: how-it-works merge section renamed 'Who merges, and who deploys'; README and concepts links follow the new anchor
+- [Phase 47.1]: 47.1-12: the ask-rules sentence in C-28-054 and C-28-060 now says the CLI asks before deploy commands and before the merge commands the delivery setting leaves to a person
+- [Phase 47.1]: 47.1-12: every changed guide claim (C-28-001, -052, -054, -059, -060, -064, -065, -072) stays true; no banned-claims list concerns merging
+- [Phase 47.1]: 47.1-12: install/package-manifest.test.ts bans six retired merge sentences from every packed .md (CHANGELOG.md exempt) and the plugin manifests
 
 ### Pending Todos
 
@@ -3285,8 +3290,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-09T10:27:11.884Z
-Stopped at: Completed 47.1-11-PLAN.md
+Last session: 2026-12-09T10:44:07.064Z
+Stopped at: Completed 47.1-12-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
