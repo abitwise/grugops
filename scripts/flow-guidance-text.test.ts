@@ -1830,12 +1830,13 @@ describe("architecture as input (plan 45-02, ARCH-01, ARCH-02)", () => {
   const WF20_REL = "agent-factory/workflows/20-upstream-sources.md";
   const FLOOR_SENTENCE = "The floor does not move.";
 
-  it("(a) Workflow 00 holds 11 contiguous steps, and step 1 reads upstream decisions over `default_stack`", () => {
+  it("(a) Workflow 00 holds 12 contiguous steps, and step 1 reads upstream decisions over `default_stack`", () => {
     const numbers = section(WF00, "Steps")
       .split("\n")
       .filter((l) => /^\d+\. /.test(l))
       .map((l) => Number(l.slice(0, l.indexOf("."))));
-    expect(numbers).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+    // Moved 11 -> 12 steps by plan 47.1-08 (D-19, 2026-12-09): step 12 asks how finished work lands.
+    expect(numbers).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
     const first = step(WF00, 1);
     for (const needle of ["Workflow 20", "architecture", "default_stack"]) expect(first).toContain(needle);
   });
@@ -2869,5 +2870,78 @@ describe("no workflow Commit line says humans hold both (47.1-07)", () => {
       expect(commit, f).toContain("human-confirmed");
       expect(commit, f).toContain("never merges and never deploys");
     }
+  });
+});
+
+// Plan 47.1-08 (DLV-08, D-19, D-20, D-13, 2026-12-09): Workflow 00 step 12 is the one home of the delivery
+// question. It asks once, only when `delivery` is unset; it suggests the repository's default branch as `target`;
+// no answer writes nothing; and an agent writes `delivery` only from a named human's answer or request, recorded
+// as a `human:<name>` decision note and committed. The installer re-run keeps the ask rules in step.
+describe("asking and changing delivery (47.1-08)", () => {
+  const WF00 = readFileSync(join(ROOT, "agent-factory/workflows/00-bootstrap-greenfield.md"), "utf8");
+  const step12 = (): string => step(WF00, 12);
+
+  it("step 12 follows step 11 and opens with an approved step verb", () => {
+    expect(step(WF00, 11)).toContain("Confirm `.grugops/factory.config.json` is present.");
+    const first = step12().slice("12. ".length).split(" ")[0];
+    expect(APPROVED_STEP_VERBS).toContain(first);
+  });
+
+  it("asks the one question with four numbered answers (D-19)", () => {
+    const s = step12();
+    expect(s).toContain("Otherwise ask the human once the question quoted below this step, and offer four answers.");
+    // The question is a quoted line under step 12, not part of the step sentence: its "should" is the
+    // human-facing wording D-19 fixed, and WP-05 refuses a modal inside a procedural step line.
+    const lines = section(WF00, "Steps").split("\n");
+    const at = lines.findIndex((l) => l.startsWith("12. "));
+    expect(lines[at + 1]).toBe("   > How should finished work land?");
+    expect(WF00.split("How should finished work land?")).toHaveLength(2);
+    expect(s).toContain("(1) A pull request a human merges, the default.");
+    expect(s).toContain("(2) A pull request an agent merges, where the git host allows it.");
+    expect(s).toContain("(3) A fast flow, where an agent merges into the local `target` branch.");
+    expect(s).toContain("(4) Choose each `delivery` key in turn.");
+  });
+
+  it("after answer 3 asks only `push_main` and `merge_style`, with their defaults (D-19)", () => {
+    const s = step12();
+    expect(s).toContain("After answer 3, ask only two more questions");
+    expect(s).toContain("`push_main`, default no");
+    expect(s).toContain("`merge_style`, default squash");
+  });
+
+  it("suggests the repository's default branch as `target` (D-19)", () => {
+    const s = step12();
+    expect(s).toContain("Suggest the repository's default branch as `target`.");
+    expect(s).toContain("`git symbolic-ref --short refs/remotes/origin/HEAD`");
+    expect(s).toContain("`git config init.defaultBranch`");
+  });
+
+  it("writes nothing on no answer, and does not ask when `delivery` is already set (D-19)", () => {
+    const s = step12();
+    expect(s).toContain("No answer means the default, so write nothing.");
+    expect(s).toContain("When `.grugops/factory.config.json` already has a `delivery` key, skip this step and never ask again.");
+  });
+
+  it("maps answer 3 onto `flow: local-main` with `merger: agent`, the pairing the validator accepts", () => {
+    const s = step12();
+    expect(s).toContain("`factory.config.md`");
+    expect(s).toContain("Answer 3 always pairs `flow: local-main` with `merger: agent`");
+  });
+
+  it("writes only from a named human, records a `human:<name>` decision note and commits it (D-20)", () => {
+    const s = step12();
+    expect(s).toContain("Write `delivery` only from a named human's answer.");
+    expect(s).toContain("Later, change it only when a named human asks in the session and gives their name.");
+    expect(s).toContain("Never write or loosen `delivery` on your own initiative.");
+    expect(s).toContain("`decision` note stamped `human:<name>`, per Workflow 16.");
+    expect(s).toContain("Commit the configuration change with that note.");
+  });
+
+  it("tells the human to re-run the installer after a write, so the ask rules follow (D-13)", () => {
+    expect(step12()).toContain("tell the human to re-run the installer");
+  });
+
+  it("spells no `agent-factory/config/` path", () => {
+    expect(WF00).not.toContain("agent-factory/config/");
   });
 });
