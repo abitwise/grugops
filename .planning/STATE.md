@@ -5,16 +5,16 @@ milestone_name: Upstream design, consultation and one-command install
 current_phase: "47.1"
 current_phase_name: Configurable fast flow to local main (INSERTED)
 status: executing
-stopped_at: Completed 47.1-04-PLAN.md
-last_updated: "2026-12-08T22:32:13.727Z"
-last_activity: 2026-12-08
+stopped_at: Completed 47.1-05-PLAN.md
+last_updated: "2026-12-09T08:50:55.228Z"
+last_activity: 2026-12-09
 last_activity_desc: Phase 47.1 execution started
-state_head: 0d3d541bfdab75ef085245599002fa3cdf495622
+state_head: 7e108a7d184c55f53bcd839d9a33d3f21b310729
 progress:
   total_phases: 6
   completed_phases: 4
   total_plans: 103
-  completed_plans: 94
+  completed_plans: 95
   percent: 67
 ---
 
@@ -30,9 +30,9 @@ See: .planning/PROJECT.md (updated 2026-12-07 after Phase 47)
 ## Current Position
 
 Phase: 47.1 (Configurable fast flow to local main (INSERTED)) — EXECUTING
-Plan: 5 of 13
+Plan: 6 of 13
 Status: Ready to execute
-Last activity: 2026-12-08 — Phase 47.1 execution started
+Last activity: 2026-12-09 — Phase 47.1 execution started
 
 ## Gap-closure round 7 — PLANNED 2026-08-06, ready to execute
 
@@ -1000,6 +1000,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 47.1 P02 | 17 min | 2 tasks | 51 files |
 | Phase 47.1 P03 | 16 min | 3 tasks | 9 files |
 | Phase 47.1 P04 | 24 min | 3 tasks | 9 files |
+| Phase 47.1 P05 | 34 min | 3 tasks | 34 files |
 
 ## Accumulated Context
 
@@ -2844,6 +2845,9 @@ Recent decisions affecting current work:
 - [Phase 47.1]: 47.1-04: Workflow 05 step 8 lands a change only when the gate verdict, Review: pass, a triggered Security/NFR pass and any manual approval all name the branch tip S on a clean tree; the default leaves the PR for a human (AWAITING_HUMAN_MERGE)
 - [Phase 47.1]: 47.1-04: the agent PR merge runs gh pr merge --match-head-commit S with --squash/--merge/--rebase (ff), never --admin or --auto; any host refusal ends in AWAITING_HUMAN_MERGE
 - [Phase 47.1]: 47.1-04: the exhaust_self_fix_budget stop bullet now also names a review still asking for changes (tag unchanged); the landing record is an artifact-ref where WF16 step 3 admits one, otherwise an observation
+- [Phase 47.1]: Plan 47.1-05: checkpoints.open_pr is retired into delivery.merger and refused by name whatever its value (never mapped); SAFETY_FLOORS has three floors, and the five registry rows that depended on open_pr rest on protected_branch_merge — D-12/D-29; mapping off or notify to merger: agent would loosen silently (T-47.1-13)
+- [Phase 47.1]: Plan 47.1-05: the registry remap and the floor removal landed in one commit, because check-claim-anchors refuses both halfway states (measured red naming [open_pr] with the remap alone) — D-14 two-sided completeness is checked in both directions
+- [Phase 47.1]: Plan 47.1-05: protected_branch_merge binds only the branches the chosen delivery leaves protected (D-15 words); its speed bump names delivery.merger: agent and delivery.push_main: true, and its rendered prose tier carries the leaves-protected clause — GUARANTEES renders the enforcement tiers, not why
 
 ### Pending Todos
 
@@ -3259,8 +3263,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-08T22:32:12.462Z
-Stopped at: Completed 47.1-04-PLAN.md
+Last session: 2026-12-09T08:50:53.977Z
+Stopped at: Completed 47.1-05-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
