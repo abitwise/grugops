@@ -72,6 +72,19 @@ export const DELIVERY_DEFAULTS: Delivery = Object.freeze({
   target: "main",
 });
 
+/**
+ * The sentence for the retired `checkpoints.open_pr` key (plan 47.1-06, DLV-02; 47.1 D-12, D-29). Two readers print it
+ * and must say the same thing: the structure validator refuses a config that carries the key (scripts/
+ * validate-agent-factory.ts, after the config path), and the installer reports it read-only in its `retired-key` lines
+ * (install/install.ts reportRetiredConfigKeys), leaving the file untouched. It is one line with no trailing full stop,
+ * so each reader frames it, and it carries no planning ID, because install/ prints no planning IDs (install/
+ * message-references.test.ts). The name keeps this module's `DELIVERY_` name space.
+ */
+export const DELIVERY_OPEN_PR_RETIRED =
+  `"checkpoints.open_pr" is retired; delete the key. Its job moved to "delivery.merger", whose default "human" ` +
+  `keeps the stop at the pull request; a named human who wants agents to merge sets "delivery.merger" to "agent" ` +
+  `(see agent-factory/config/factory.config.md, delivery sub-fields)`;
+
 /** What parseDeliveryConfig found. `ok` carries the whole reading, defaults filled in. */
 export type DeliveryConfigResult =
   | { readonly kind: "absent" }

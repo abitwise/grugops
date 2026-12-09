@@ -129,6 +129,7 @@ import { NPX_VERSION_ENV, npxVersionProblem, npxSourceSpec } from "./npx-marker.
 // the structure validator and the host state checker print the same line from the same module, so install/ still
 // imports nothing from scripts/.
 import { consultRiskPinFindings } from "./consult-pin.js";
+import { DELIVERY_OPEN_PR_RETIRED } from "./delivery.js";
 // --- argument parsing (INSTALL-03), layered over the TARGET/INSTALL_MODE env overrides ---
 //   --check    run the non-mutating doctor (INSTALL-05): verify every referenced path resolves,
 //              name the FIRST failure with its referencing file, mutate nothing
@@ -9173,6 +9174,9 @@ noteStrandingCarriers();
 // A configuration that cannot be read or parsed produces a line saying the CHECK DID NOT RUN, never
 // silence. Silence here would be indistinguishable from a clean result, which is the one thing a
 // no-fabrication contract forbids.
+//
+// Since plan 47.1-06 the same report also looks one level into `checkpoints` for the retired
+// `open_pr` id, under the same contract, and prints the validator's sentence from install/delivery.ts.
 const RETIRED_CONFIG_KEYS = [
     [
         "autonomy",
@@ -9209,6 +9213,19 @@ function reportRetiredConfigKeys() {
         if (!Object.prototype.hasOwnProperty.call(obj, key))
             continue;
         report("retired-key", `${cfgPath} carries the retired "${key}" key — ${remedy}.`);
+        report("retired-key", `  This installer left the file untouched. Edit it yourself.`);
+    }
+    // One level down: the retired `checkpoints.open_pr` id (plan 47.1-06, DLV-02; 47.1 D-12, D-29). Every install seeded
+    // before phase 47.1 carries `"open_pr": "block"`; its job moved to `delivery.merger`. The line is the structure
+    // validator's own sentence, taken from install/delivery.ts, so the two readers say the same thing. The same contract
+    // as above: read only, the file is never written, the exit code does not move. A `checkpoints` value that is not an
+    // object gives no line: the validator reports that shape.
+    const ck = obj.checkpoints;
+    if (ck !== null &&
+        typeof ck === "object" &&
+        !Array.isArray(ck) &&
+        Object.prototype.hasOwnProperty.call(ck, "open_pr")) {
+        report("retired-key", `${cfgPath}: ${DELIVERY_OPEN_PR_RETIRED}.`);
         report("retired-key", `  This installer left the file untouched. Edit it yourself.`);
     }
 }

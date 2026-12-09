@@ -4899,6 +4899,9 @@ const REMOVAL_EXEMPT: readonly ExemptRow[] = [
   ["uninstall.ts", "<module>", "remove that install, run `${removeThere}`", 2, "the install in a folder inside the walk-up target, by its printed uninstall command (agentCommand with no agent flag, review IN-14, plan 46-16): the counted verify when the target holds no marker, and the stderr warning when it holds one"],
   // Plan 46-12 (review WR-02): install's stderr warning for the same install names the command that removes it.
   ["install.ts", "<module>", "remove that install, run `${agentCommand", 1, "the install in a folder inside the walk-up target, by its printed uninstall command (agentCommand)"],
+  // Plan 47.1-06 (2026-12-09, DLV-02, D-29): install/delivery.ts DELIVERY_OPEN_PR_RETIRED, the sentence the validator
+  // and the installer's read-only `retired-key` report both print, tells the user to delete a retired config key.
+  ["delivery.ts", "<module>", "delete the key", 1, "the retired `checkpoints.open_pr` key in the user's own .grugops/factory.config.json (the user deletes it; the installer never writes that file)"],
 ];
 const removalKey = (module: string, fn: string, clause: string): string => `${module} :: ${fn} :: ${clause}`;
 
@@ -4971,10 +4974,14 @@ describe("D-37: the widened removal-matcher census, by search over every printed
     // MOVED 155 -> 156, table 107 -> 108, install.ts 66 -> 67 ON 2026-12-06 BY PLAN 47-24 (GAP-47-15-R07, CON-07):
     // reportConsultRiskPin's verify line, the user removing `risk` from their own consult.lenses.pin (measured:
     // "install.ts :: reportConsultRiskPin :: remove \"risk\" from consult (1)").
-    expect(hits.length, "the hit count moved").toBe(156);
-    expect(REMOVAL_EXEMPT.length, "the exempt table size moved").toBe(108);
+    // MOVED 156 -> 157, table 108 -> 109, delivery.ts 0 -> 1 ON 2026-12-09 BY PLAN 47.1-06 (DLV-02, D-29): the shared
+    // retired-key sentence DELIVERY_OPEN_PR_RETIRED tells the user to delete `checkpoints.open_pr` from their own
+    // config (measured: "delivery.ts :: <module> :: delete the key (1)").
+    expect(hits.length, "the hit count moved").toBe(157);
+    expect(REMOVAL_EXEMPT.length, "the exempt table size moved").toBe(109);
     expect(countBy(hits, (h) => h.module), "per-module hits").toEqual({
       "checkpoint-ask-rules.ts": 1,
+      "delivery.ts": 1,
       "install-marker.ts": 2,
       "install.ts": 67,
       "state-migrate.ts": 2,

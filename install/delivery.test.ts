@@ -26,6 +26,7 @@ import {
   DELIVERY_KEYS,
   DELIVERY_MERGE_STYLES,
   DELIVERY_MERGERS,
+  DELIVERY_OPEN_PR_RETIRED,
   DELIVERY_REVIEWS,
   DELIVERY_TARGET_MAX,
   deliveryAgentMerges,
@@ -322,6 +323,23 @@ describe("delivery: no mode limits the setting (D-16)", () => {
     expect(enterprise).toEqual(lean);
     expect(enterprise.kind).toBe("ok");
     expect(deliveryAgentMerges(enterprise)).toBe(true);
+  });
+});
+
+describe("delivery: the retired checkpoints.open_pr sentence (47.1-06, D-12, D-29)", () => {
+  // One sentence, two readers: the structure validator refuses the key with it and the installer reports it with it
+  // (install/install.ts reportRetiredConfigKeys), so a user who meets the change in either place reads the same words.
+  it("names the key, says to delete it, and names delivery.merger and its default human", () => {
+    expect(DELIVERY_OPEN_PR_RETIRED).toContain('"checkpoints.open_pr"');
+    expect(DELIVERY_OPEN_PR_RETIRED).toContain("delete the key");
+    expect(DELIVERY_OPEN_PR_RETIRED).toContain('"delivery.merger"');
+    expect(DELIVERY_OPEN_PR_RETIRED).toContain('"human"');
+    expect(DELIVERY_OPEN_PR_RETIRED).toContain('"agent"');
+  });
+
+  it("is one line with no trailing full stop, so each reader can frame it", () => {
+    expect(DELIVERY_OPEN_PR_RETIRED).not.toContain("\n");
+    expect(DELIVERY_OPEN_PR_RETIRED.endsWith(".")).toBe(false);
   });
 });
 

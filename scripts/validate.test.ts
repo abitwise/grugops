@@ -58,6 +58,7 @@ import { pathToFileURL } from "node:url";
 // (Plan 34-06, D-11) The host registry the validator's dispatch-map check reads. The kits below
 // generate their dispatch table FROM it, so no host name is typed in this file.
 import { HOST_TOOLS } from "../install/host-tools.js";
+import { DELIVERY_OPEN_PR_RETIRED } from "../install/delivery.js";
 import { CONSULT_PIN_RISK_LENS, consultRiskPinLine } from "../install/consult-pin.js";
 import { CONSULT_RISK_LENS } from "./consult-model.js";
 import {
@@ -4854,6 +4855,21 @@ describe("delivery config arm (47.1-01)", () => {
       expect(out(r)).not.toMatch(/invalid "checkpoints\.open_pr" value/);
     },
   );
+
+  // (Plan 47.1-06, D-29) One sentence, two readers: the refusal is install/delivery.ts DELIVERY_OPEN_PR_RETIRED, the
+  // same words the installer prints in its `retired-key` report (install/install.test.ts drives that side).
+  it("the open_pr refusal is the shared sentence from install/delivery.ts, word for word (47.1-06)", () => {
+    const kit = kitWithDroppedConfig(
+      JSON.stringify({ mode: "lean", cadence: "kanban", checkpoints: { open_pr: "block" } }),
+    );
+    const r = runSplit(kit, kit);
+    expect(r.status).not.toBe(0);
+    const line = out(r)
+      .split("\n")
+      .find((l) => l.includes(".grugops/factory.config.json:") && l.includes("open_pr"));
+    expect(line, out(r)).toBeDefined();
+    expect(line).toContain(`.grugops/factory.config.json: ${DELIVERY_OPEN_PR_RETIRED}`);
+  });
 
   it("refuses checkpoints.open_pr in the kit config too, beside a legal checkpoint id (47.1-05)", () => {
     const r = runFixture(

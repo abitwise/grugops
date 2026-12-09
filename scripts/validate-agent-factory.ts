@@ -95,7 +95,7 @@ import { parseConsultConfig } from "./consult-model.js";
 // (Plan 47.1-01, DLV-01, 47.1 D-10) THE delivery GRAMMAR IS IMPORTED, NEVER RESTATED. install/delivery.ts is the one
 // authority on the `delivery` keys, values and defaults; the installer reads it too, and install/ never imports scripts/,
 // so the grammar lives there and this file imports it (the direction scripts/consult-model.ts already uses).
-import { parseDeliveryConfig } from "../install/delivery.js";
+import { DELIVERY_OPEN_PR_RETIRED, parseDeliveryConfig } from "../install/delivery.js";
 // (Plan 47-06, HOST-03, D-22) THE models.hosts GRAMMAR IS IMPORTED, NEVER RESTATED. scripts/host-subagents.ts is the one
 // authority on the host keys, the alias keys and the model-string alphabet.
 import { parseModelsHosts } from "./host-subagents.js";
@@ -884,12 +884,9 @@ function checkConfigForm(rel: string, raw: string, requireBaseKeys: boolean, bas
         // posture silently (threat T-47.1-13). `continue` skips the generic unknown-id and
         // invalid-value findings, so the user reads one message for this key.
         if (id === "open_pr") {
-          err(
-            `${rel}: "checkpoints.open_pr" is retired (47.1 D-12); delete the key. Its job moved to ` +
-              `"delivery.merger", whose default "human" keeps the stop at the pull request; a named ` +
-              `human who wants agents to merge sets "delivery.merger" to "agent" (see ` +
-              `agent-factory/config/factory.config.md, delivery sub-fields)`,
-          );
+          // The sentence lives in install/delivery.ts (plan 47.1-06), so the installer's read-only
+          // `retired-key` report prints the same words.
+          err(`${rel}: ${DELIVERY_OPEN_PR_RETIRED}`);
           continue;
         }
         if (!legalIds.has(id)) {

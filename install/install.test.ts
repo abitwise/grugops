@@ -157,6 +157,7 @@ const namesPath = (text: string, absPath: string): boolean => text.split("\n").s
 // count. install.ts itself still imports nothing from scripts/ (the spawn-not-import case pins it).
 import { canonicalizeDisposition } from "../scripts/checkpoints.js";
 import { allAskRules, askRulesFor, canonicalizeCheckpointDisposition } from "./checkpoint-ask-rules.js";
+import { DELIVERY_OPEN_PR_RETIRED } from "./delivery.js";
 // THE ONE INSTALL LEDGER, TEST SIDE (plan 33.1-36, D-33 (b)): the marker carries one `ledger` list in
 // place of six records. These views read and forge it from the marker JSON itself (no production
 // reader), and return the shapes the retired records had, so each converted assertion keeps its intent.
@@ -1185,6 +1186,56 @@ describe("install.js / uninstall.js — single-installer contract (folds install
     const r = runInstall(target, home);
     expect(r.stdout).toContain("retired-key check");
     expect(r.stdout).toMatch(/NOT performed/);
+    expect(readFileSync(cfgPath).equals(pre)).toBe(true);
+  });
+
+  // (Plan 47.1-06, DLV-02, 47.1 D-12, D-29) The retired key one level down: `checkpoints.open_pr`. Every install seeded
+  // before phase 47.1 carries `"open_pr": "block"`. The installer prints the validator's own sentence, taken from
+  // install/delivery.ts, and the same two guarantees as the `autonomy` case hold: the file keeps its bytes, and the exit
+  // code is the one the same install gives without the key (threat T-47.1-16).
+  it("retired key: a target carrying `checkpoints.open_pr` hears the validator's words, keeps its exit code and its bytes (47.1-06)", () => {
+    const run = (checkpoints: Record<string, string>) => {
+      const target = makeFixture();
+      const home = mkTmp();
+      mkdirSync(join(target, ".grugops"), { recursive: true });
+      const cfgPath = join(target, ".grugops", "factory.config.json");
+      const body = JSON.stringify({ mode: "lean", cadence: "kanban", checkpoints }, null, 2) + "\n";
+      writeFileSync(cfgPath, body);
+      const pre = readFileSync(cfgPath);
+      const r = runInstall(target, home);
+      return { r, cfgPath, pre, body };
+    };
+    const withKey = run({ commit_to_branch: "block", open_pr: "block" });
+    const without = run({ commit_to_branch: "block" });
+
+    const lines = withKey.r.stdout.split("\n").filter((l) => l.includes("retired-key"));
+    const keyLine = lines.find((l) => l.includes(DELIVERY_OPEN_PR_RETIRED));
+    expect(keyLine, withKey.r.stdout).toBeDefined();
+    expect(keyLine).toContain(withKey.cfgPath);
+    expect(withKey.r.stdout).toContain("This installer left the file untouched. Edit it yourself.");
+    // one report for the key, never also the top-level `autonomy` line
+    expect(lines.filter((l) => l.includes("checkpoints.open_pr"))).toHaveLength(1);
+    expect(withKey.r.stdout).not.toContain('carries the retired "autonomy" key');
+
+    // the same exit code as the same install without the key
+    expect(withKey.r.status).toBe(without.r.status);
+    expect(without.r.stdout).not.toContain("retired-key");
+
+    // the file did not move one byte
+    expect(readFileSync(withKey.cfgPath).equals(withKey.pre)).toBe(true);
+    expect(readFileSync(withKey.cfgPath, "utf8")).toBe(withKey.body);
+  });
+
+  it("retired key: a `checkpoints` value that is not an object gives no open_pr report (47.1-06)", () => {
+    // The validator refuses that shape; the installer reads only an object, so it neither crashes nor invents a key.
+    const target = makeFixture();
+    const home = mkTmp();
+    mkdirSync(join(target, ".grugops"), { recursive: true });
+    const cfgPath = join(target, ".grugops", "factory.config.json");
+    writeFileSync(cfgPath, '{ "mode": "lean", "cadence": "kanban", "checkpoints": ["open_pr"] }\n');
+    const pre = readFileSync(cfgPath);
+    const r = runInstall(target, home);
+    expect(r.stdout).not.toContain("checkpoints.open_pr");
     expect(readFileSync(cfgPath).equals(pre)).toBe(true);
   });
 
