@@ -29,15 +29,15 @@ refine the backlog and plan the next sprint; the goal is to show where the portf
 ## Orchestrator decision
 
 The Orchestrator reads `.grugops/factory.config.json` (`mode=lean`, `cadence=scrum`,
-`sprint_length_days=10`, `checkpoints.open_pr=block`) and `memory-bank/plans/board.md`. `Ready`
-holds too little to fill a sprint, so refinement runs first. The decision for the planning step:
+`sprint_length_days=10`) and `memory-bank/plans/board.md`. `Ready` holds too little to fill a
+sprint, so refinement runs first. The decision for the planning step:
 
 ```markdown
 # Orchestrator Decision
 ## Request type
 sprint-planning — commit a sprint goal and a set of Ready tickets.
 ## Mode/Cadence/Checkpoints
-mode=lean · cadence=scrum · checkpoints.open_pr=block
+mode=lean · cadence=scrum
 ## Activated agents
 BA/PM (refinement, sprint goal, Definition of Ready); Orchestrator (pull up to capacity)
 ## Why
@@ -152,9 +152,12 @@ On Claude Code it spawns that adapter by name with the task reference only, and 
 the level. On the other hosts the Software Engineer role reads the level from `## Tech Lead plan`.
 The engineer publishes its work as an `observation` with the pull request and files on the refs.
 QE/E2E records its result as a `claim` at `UNKNOWN - verify`, because this sample has a scripted
-install and no gate stamp exists here. The gate publishes `READY_FOR_HUMAN_REVIEW` and stops at
-the pull request. `checkpoints.open_pr=block`: Sam, the maintainer, reviews and merges each pull
-request. In this run, no agent merged.
+install and no gate stamp exists here. The gate publishes `READY_FOR_HUMAN_REVIEW`. Then the senior
+Software Engineer runs the agent code review, as Workflow 05 step 6 says; on Claude Code its
+adapter is `grugops-software-engineer-senior`. It publishes a `decision` note whose body opens
+`Review: pass` and names the commit it read. The sample's `.grugops/factory.config.json` has no
+`delivery` setting, so the default holds and each ticket stops at the pull request: Sam, the
+maintainer, reviews and merges each pull request. In this run, no agent merged.
 
 `ABC-015` bounced once: QE/E2E found that a holding name with a comma broke the CSV, so the ticket
 went back from `In Review` to `In Development` before it passed.

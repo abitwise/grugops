@@ -38,7 +38,7 @@ The Orchestrator classifies the request as `brownfield-bootstrap`, reads
 ## Request type
 brownfield-bootstrap — adopt an existing repo: map, document, scan for risk, cut safe first tickets.
 ## Mode/Cadence/Checkpoints
-mode=lean · cadence=kanban · checkpoints.open_pr=block
+mode=lean · cadence=kanban
 ## Activated agents
 Brownfield Mapper, AGENTS.md Scribe, Architect/Design, Security/NFR, BA/PM
 ## Why

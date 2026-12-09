@@ -2403,14 +2403,16 @@ form alone, the git host is your only mechanical tier.
 
 ### (c) Prose — the role and workflow rules
 
-Everything else is written rules that the roles read. The Orchestrator and the Release Manager stop
-at a pull request, and a named human performs the merge and the production deploy (workflow 12).
-Two checkpoints are prose only, and no mechanism enforces them (33.1 D-26):
+Everything else is written rules that the roles read. The roles land a change only as the
+`delivery` setting allows. Under the default delivery (`delivery.merger: human`), the Orchestrator
+and the Release Manager stop at a pull request, and a named human performs the merge. A named human
+always performs the production deploy (workflow 12). The roles read `delivery` itself as prose; the
+installer reads it only to choose the ask rules in (b) above.
+One checkpoint is prose only, and no mechanism enforces it (33.1 D-26):
 
-- `checkpoints.open_pr` — the agent stops at a pull request instead of carrying the change further;
 - `checkpoints.test_integrity` — weakened or skipped tests are surfaced at the gate.
 
-Lowering either one in configuration is a decision recorded in git history; nothing blocks it. The
+Lowering it in configuration is a decision recorded in git history; nothing blocks it. The
 `grugops-release` skill ships with `disable-model-invocation: true`, so Claude Code does not start a
 release on its own; a human invokes it.
 

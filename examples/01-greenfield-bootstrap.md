@@ -56,15 +56,14 @@ bootstrap this version-reporting API as greenfield and propose a safe first tick
 ## Orchestrator decision
 
 The Orchestrator reads `.grugops/factory.config.json` (`mode=lean`, `cadence=kanban`,
-`checkpoints.open_pr=block`, `default_stack` TypeScript, Node and Fastify) and the empty board,
-then writes its decision:
+`default_stack` TypeScript, Node and Fastify) and the empty board, then writes its decision:
 
 ```markdown
 # Orchestrator Decision
 ## Request type
 greenfield-bootstrap — stand up the project plane for the version-reporting API.
 ## Mode/Cadence/Checkpoints
-mode=lean · cadence=kanban · checkpoints.open_pr=block
+mode=lean · cadence=kanban
 ## Activated agents
 Greenfield Mapper, AGENTS.md Scribe, BA/PM, System Analyst, Architect/Design
 ## Why

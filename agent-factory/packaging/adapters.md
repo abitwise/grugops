@@ -180,9 +180,11 @@ A Pi extension can block a tool call, but grugops ships none.
 
 ## Safety enforcement — where each rule is held
 
-The hard safety rule is plain: **never merge a protected branch, never deploy to
-production without named human confirmation.** Where that rule is held differs by tier, and by
-tool. There are three tiers:
+The safety rule is plain: **Agents merge only where the delivery setting a named human chose
+allows them to, and never merge a branch that setting leaves protected. Agents never deploy to
+production without named human confirmation. The git host is the hard floor for every branch and
+environment protected there.** Where that rule is held differs by tier, and by tool. There are
+three tiers:
 
 - **Hard floor — the git host.** Branch protection or rulesets on protected branches, and a
   production deployment environment, each meeting every item of the git-host setup checklist in
@@ -203,15 +205,17 @@ tool. There are three tiers:
   can be seen, not only in the environment's settings.
 - **Speed bump — host CLI approval prompts.** They cover the usual command spellings and are
   not a security boundary.
-- **Prose — the role and workflow rules.** The Orchestrator and Release Manager stop at a pull
-  request, and a named human performs the merge and the production deploy. `checkpoints.open_pr`
-  and `checkpoints.test_integrity` are prose only; no mechanism enforces them (33.1 D-26).
+- **Prose — the role and workflow rules.** The roles land a change only as `delivery` allows.
+  Under the default `delivery.merger: human`, the Orchestrator and Release Manager stop at a pull
+  request and a named human performs the merge; a named human always performs the production
+  deploy. The roles read `delivery.merger` as prose; the git host holds a protected branch whatever
+  it says. `checkpoints.test_integrity` is prose only; no mechanism enforces it (33.1 D-26).
 
 Per tool:
 
 | Tool / install form | Hard floor | Speed bump | Prose |
 |---|---|---|---|
-| Claude Code, standalone install | git host | Claude Code ask rules the installer writes to `permissions.ask` in `.claude/settings.json`, from `checkpoints.protected_branch_merge` and `checkpoints.production_requires_human_confirmation` | role and workflow rules |
+| Claude Code, standalone install | git host | Claude Code ask rules the installer writes to `permissions.ask` in `.claude/settings.json`, from `checkpoints.protected_branch_merge` and `checkpoints.production_requires_human_confirmation`; the merge and push rules also follow `delivery` (`install/README.md` §5(b)) | role and workflow rules |
 | Claude Code, plugin form only | git host | none: a plugin cannot carry permission rules | role and workflow rules |
 | Codex CLI, OpenCode, GitHub Copilot CLI | git host | the tool's own approval mode, which you configure; grugops generates no config and documents each mode in `install/README.md` §5 | role and workflow rules |
 | Antigravity CLI | git host | `UNKNOWN - verify` whether its rules stop a governed command: Antigravity CLI keeps its permission rules in a user-level settings file, which grugops never writes, and grugops generates no config for it (`install/README.md` §5) | role and workflow rules |

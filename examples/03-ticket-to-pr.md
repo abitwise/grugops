@@ -31,8 +31,8 @@ implement ABC-001, the GET /version endpoint, as a pull request a human can revi
 
 ## Orchestrator decision
 
-The Orchestrator reads `.grugops/factory.config.json` (`mode=lean`, `cadence=kanban`,
-`checkpoints.open_pr=block`) and `memory-bank/plans/board.md`. It checks `ABC-001` against
+The Orchestrator reads `.grugops/factory.config.json` (`mode=lean`, `cadence=kanban`) and
+`memory-bank/plans/board.md`. It checks `ABC-001` against
 `agent-factory/checklists/definition-of-ready.md`: the ticket has acceptance criteria, size `XS`
 and priority `P2`. Then it writes its decision:
 
@@ -41,7 +41,7 @@ and priority `P2`. Then it writes its decision:
 ## Request type
 ticket-to-pr — implement ABC-001 (GET /version) as a pull request a human can review.
 ## Mode/Cadence/Checkpoints
-mode=lean · cadence=kanban · checkpoints.open_pr=block
+mode=lean · cadence=kanban
 ## Activated agents
 Tech Lead (score and plan), Software Engineer at the level the Tech Lead names, QE/E2E (try to break it)
 ## Why
@@ -261,6 +261,26 @@ READY_FOR_HUMAN_REVIEW
 no gate stamp on this host: no verdict stands behind this result
 ```
 
+Then the agent code review runs, as Workflow 05 step 6 says. The Orchestrator enqueues one review
+subtask for the senior Software Engineer. On Claude Code its adapter is
+`grugops-software-engineer-senior`, so the reviewer works in a context separate from the author's.
+It reads the diff of the pull request's commit against
+`agent-factory/checklists/pr-review-checklist.md` and publishes one `decision` note with the ticket
+id in its refs:
+
+```text
+$ node tools/grugops/note.js add abc-001 --kind decision --by software-engineer --confidence high \
+    --ref ABC-001 --ref '#12' --body-file /tmp/abc-001-review.md
+noted abc-001 20260604T113000Z-software-engineer-decision-3a4b5c6d
+```
+
+The note body opens with the result and names the commit the review read:
+
+```text
+Review: pass
+Commit: 7d3e9f1
+```
+
 The rendered trace, the board moves and `Cycle time`, `WIP` and `Gate pass rate` in
 `memory-bank/plans/metrics.md` are committed on the pull request branch.
 
@@ -277,7 +297,8 @@ The rendered trace, the board moves and `Cycle time`, `WIP` and `Gate pass rate`
 
 ## The human step
 
-`checkpoints.open_pr=block`: the agents opened a branch and a pull request, and stopped there.
+The sample's `.grugops/factory.config.json` has no `delivery` setting, so the default holds: a human
+merges the pull request. The agents opened a branch and a pull request, and stopped there.
 Sam, the sample's maintainer, reviews pull request `#12` against
 `agent-factory/checklists/pr-review-checklist.md` and decides whether to merge it. In this run, no agent
 merged and no agent deployed.
