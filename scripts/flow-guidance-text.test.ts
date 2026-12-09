@@ -3388,4 +3388,34 @@ describe("a missing step-8 check has a result, and the push of `target` handles 
     expect(missing[0]).not.toContain("checkpoint");
     expect(missing[0]).not.toContain("AWAITING_HUMAN_REVIEW");
   });
+
+  it("WR-04: a rebase reruns a triggered Security/NFR review and restarts step 8", () => {
+    const text = landing();
+    expect(text).toContain("After any rebase, a triggered Security/NFR review runs again on the new S.");
+    expect(text).toContain("Then start this step again from its first check.");
+    expect(text).toContain("`git rebase --abort`");
+  });
+
+  it("WR-01: the host-refusal stop bullet also covers a head that is not T", () => {
+    const refused = stops().filter((b) => b.includes("host refuses the agent merge"));
+    expect(refused).toHaveLength(1);
+    expect(refused[0]).toContain("or its head is not T");
+    expect(refused[0]).toContain("base is not `delivery.target`");
+  });
+
+  it("WR-02: the push of `target` fetches first, names the upstream branch and handles a rejected push", () => {
+    const text = landing();
+    for (const phrase of [
+      "run `git fetch <remote>` first",
+      // The placeholder sits inside the longer `git merge-base --is-ancestor` code span, so it is pinned without backticks.
+      "<target>@{upstream} <target>`",
+      "`git push <remote> <target>:<remoteref>`",
+      "%(upstream:remoteref)",
+      "When git rejects the push, do not retry it.",
+      "`target not pushed: rejected`",
+    ]) {
+      expect(text, `the landing does not say ${phrase}`).toContain(phrase);
+    }
+    expect(text.indexOf("run `git fetch <remote>` first")).toBeLessThan(text.indexOf("Compare the local `target` branch"));
+  });
 });
