@@ -14,6 +14,7 @@
   **Found during:** plan 47.1-03, Task 3 (§5 and §5(b) were in scope; §5(c) was not)
   **What:** with `delivery.merger: agent` an agent performs the merge, so the §5(c) sentence is true only of the default. It describes the roles' prose; the plan that rewrites the Orchestrator and Release Manager merge text (47.1-04 or 47.1-08) is the natural owner. No 47.1 plan names this sentence.
 - docs/audit/28-claim-registry.md annotation (plan 43.1-08) quotes the old §5 opening sentence of install/README.md
-  status: open
+  status: resolved
+  **Resolved:** plan 47.1-05, Task 2 (commit 6da9736e) added a dated line after that annotation saying the quoted sentence is history and plan 47.1-03 replaced it with the D-15 text.
   **Found during:** plan 47.1-03, Task 3
   **What:** the annotation near line 1780 quotes "The hard rule never changes: grugops never merges a protected branch and never deploys to production without named human confirmation." as the unregistered §5 opening. Plan 47.1-03 replaced that sentence with the D-15 text. The quote is a dated record (the sentence is not anchored, and check-claim-anchors passes), so it is not wrong as history, but a reader may take it as current. Plans 47.1-05 and 47.1-12 edit this file; either can add a dated line.
