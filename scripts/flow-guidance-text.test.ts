@@ -2758,8 +2758,9 @@ describe("the landing in Workflow 05 (47.1-04)", () => {
   });
 
   it("Inputs required names `delivery` and its absent reading; Agents involved names the reviewer and the landing role", () => {
+    // Plan 47.1-21 changed this bullet (G-47.1-4, ruling "4 fix"): `delivery` is read on `target` and on the branch.
     expect(section(WF05, "Inputs required")).toContain(
-      "`delivery`, read from `.grugops/factory.config.json` (absent means a pull request, a human merge and an agent review).",
+      "`delivery`, read from `.grugops/factory.config.json` on `target` and on the working branch (absent means a pull request, a human merge and an agent review).",
     );
     expect(section(WF05, "Agents involved")).toContain("never merges itself");
     expect(section(WF05, "Agents involved")).toContain("Software Engineer (senior)");
@@ -3525,5 +3526,90 @@ describe("the gate verdict on a host, and `delivery` read from `target` (47.1-21
   it("G-47.1-3 (WR-02): step 8 says once what meets the green-verdict check on a host", () => {
     expect(step(WF05, 8)).toContain(VERDICT.join(" "));
     expect(occurrences(WF05, "On a host with no gate stamp")).toBe(1);
+  });
+
+  // G-47.1-4 (CR-01, ruling "4 fix"): the eight sentences step 7 adds, in order.
+  const TWO_COPIES = [
+    "Read both inputs on `target` and on the working branch.",
+    "On `target`, run `git show <target>:memory-bank/plans/tickets/<ID>.md` and `git show <target>:.grugops/factory.config.json`.",
+    "A ticket file `target` lacks gives no lines.",
+    "A configuration file `target` lacks gives the default posture.",
+    "`<target>` is `delivery.target` as the working branch's copy names it.",
+    "A ticket line in either copy applies.",
+    "When the two copies of a `delivery` key differ, use the stricter value.",
+    "`delivery.merge_style` has no stricter value, so take it from `target`'s copy.",
+  ];
+  // The one sentence that replaces step 8's three read sentences.
+  const READ_BOTH = "Read `delivery` and the ticket's `## Delivery` lines on `target` and on the working branch, as step 7 says.";
+  // The first of the three step-8 sentences at HEAD 31208746 (line 66), the one that read `delivery` from the
+  // working tree alone. It lives in this test only, never in the workflow.
+  const READ_WORKING_TREE = "Read `delivery` from `.grugops/factory.config.json`.";
+  // The six step-8 merge-base sentences, in order.
+  const MERGE_BASE = [
+    "Call B the commit that `git merge-base <target> T` prints.",
+    "`git diff B T -- memory-bank/plans/tickets/<ID>.md` shows no removed `## Delivery` heading, and no removed line of that section.",
+    "This diff covers the commits after S and those before it.",
+    "`git show B:.grugops/factory.config.json` and `git show T:.grugops/factory.config.json` give two copies of `delivery`.",
+    "T's copy loosens no key against B's, by step 7's order, an absent key counting as its default.",
+    "T's copy keeps B's `delivery.target` and `delivery.merge_style`.",
+  ];
+  const REMOVED_AFTER_S = "No line of the ticket's `## Delivery` section was removed after S.";
+  const ANY_MISSING = "If any one of these is missing, do not merge.";
+  const INPUTS = [
+    "`delivery`, read from `.grugops/factory.config.json` on `target` and on the working branch (absent means a pull request, a human merge and an agent review).",
+    "The ticket's `## Delivery` section, when it has one, on `target` and on the working branch (`agent-factory/contracts/board.md`, Ticket body sections).",
+  ];
+
+  it("G-47.1-4 (CR-01): step 7 reads both inputs on `target` and on the working branch", () => {
+    const s = step(WF05, 7);
+    let at = s.indexOf("A ticket line never loosens a key.");
+    expect(at, "step 7 lost its no-loosening sentence").toBeGreaterThanOrEqual(0);
+    for (const sentence of TWO_COPIES) {
+      const next = s.indexOf(sentence);
+      expect(next, `step 7 does not say "${sentence}"`).toBeGreaterThan(at);
+      at = next;
+    }
+    expect(at).toBeLessThan(s.indexOf("Steps 7 and 8 read `delivery` as this combined value."));
+  });
+
+  it("G-47.1-4: step 8 reads the inputs as step 7 says", () => {
+    const s = step(WF05, 8);
+    expect(s).toContain(READ_BOTH);
+    expect(s.indexOf(READ_BOTH)).toBeLessThan(s.indexOf("Every check names the same commit S, or nothing merges."));
+    expect(s).not.toContain(READ_WORKING_TREE);
+    expect(s).not.toContain("An absent setting is the default posture.");
+  });
+
+  it("G-47.1-4: step 8 checks the branch against the merge base B", () => {
+    const s = step(WF05, 8);
+    expect(s).toContain(`${REMOVED_AFTER_S} ${MERGE_BASE[0]}`);
+    let at = s.indexOf(REMOVED_AFTER_S);
+    for (const sentence of MERGE_BASE) {
+      const next = s.indexOf(sentence);
+      expect(next, `step 8 does not say "${sentence}" after the one before it`).toBeGreaterThan(at);
+      at = next;
+    }
+    expect(at).toBeLessThan(s.indexOf(ANY_MISSING));
+  });
+
+  it("G-47.1-4: the removed-line check after S has a runnable command", () => {
+    const s = step(WF05, 8);
+    const removed = s.indexOf(REMOVED_AFTER_S);
+    const command = s.indexOf("git diff B T -- memory-bank/plans/tickets/<ID>.md");
+    const covers = s.indexOf("This diff covers the commits after S and those before it.");
+    expect(removed).toBeGreaterThanOrEqual(0);
+    expect(command).toBeGreaterThan(removed);
+    expect(covers).toBeGreaterThan(command);
+  });
+
+  it("G-47.1-4: Inputs required name the `target` copy and the branch copy", () => {
+    const inputs = section(WF05, "Inputs required");
+    for (const bullet of INPUTS) {
+      expect(inputs, `Inputs required does not say "${bullet}"`).toContain(bullet);
+    }
+  });
+
+  it("G-47.1-4: Workflow 05 keeps seven stop bullets", () => {
+    expect(bullets(section(WF05, "Stop conditions"))).toHaveLength(7);
   });
 });
