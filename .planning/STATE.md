@@ -4,17 +4,17 @@ milestone: v3.1
 milestone_name: Upstream design, consultation and one-command install
 current_phase: "47.1"
 current_phase_name: Configurable fast flow to local main (INSERTED)
-status: executing
-stopped_at: Completed 47.1-15-PLAN.md
-last_updated: "2026-12-09T12:09:51.355Z"
+status: verifying
+stopped_at: Completed 47.1-16-PLAN.md
+last_updated: "2026-12-09T12:16:14.961Z"
 last_activity: 2026-12-09
 last_activity_desc: Phase 47.1 execution started
-state_head: 48388641bf8b66cea417cdc9dfdc6c7f3407152c
+state_head: c8291371df3cc1738fbb4f7283d2063abd1b6b0a
 progress:
   total_phases: 6
   completed_phases: 4
   total_plans: 106
-  completed_plans: 105
+  completed_plans: 106
   percent: 67
 ---
 
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-12-07 after Phase 47)
 
 Phase: 47.1 (Configurable fast flow to local main (INSERTED)) — EXECUTING
 Plan: 16 of 16
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-12-09 — Phase 47.1 execution started
 
 ## Gap-closure round 7 — PLANNED 2026-08-06, ready to execute
@@ -1011,6 +1011,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 47.1 P13 | 24 min | 3 tasks | 2 files |
 | Phase 47.1 P14 | 5min | 3 tasks | 4 files |
 | Phase 47.1 P15 | 8min | 3 tasks | 9 files |
+| Phase 47.1 P16 | 6 min | 3 tasks | 10 files |
 
 ## Accumulated Context
 
@@ -2884,6 +2885,10 @@ Recent decisions affecting current work:
 - [Phase 47.1]: 47.1-14: R-04 — %(upstream:remotename) empty or . means no remote: no push, no remote picked, no upstream set, observation plus a message to the human
 - [Phase 47.1]: 47.1-15: R-02/R-07 fixed in text only; protected_branch_merge keeps floor/block, installer unchanged; lowering the cell drops only the speed bump and the record
 - [Phase 47.1]: 47.1-15: a disposition file for files the diff-disposition gate does not watch carries inert record rows, since a zero-row file is refused
+- [Phase 47.1]: 47.1-16: R-15 Consultant takes the Designer wording 'Merge and deploy remain outside your job.'; human-merge-deploy fact still matches, role 1935 B under 2016 B
+- [Phase 47.1]: 47.1-16: Workflow 06 lean close waits for the landing delivery allows (R-15 sibling, D-17), matching the Orchestrator role
+- [Phase 47.1]: 47.1-16: 'a human decides' stays out of the shipped-text guard; a flow-guidance case pins Workflow 05 When to use instead
+- [Phase 47.1]: 47.1-16: R-18 changes only grugops's own board; install/fixtures/v3.0-blocked-board stays a v3.0 model
 
 ### Pending Todos
 
@@ -3300,8 +3305,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-09T12:09:49.770Z
-Stopped at: Completed 47.1-15-PLAN.md
+Last session: 2026-12-09T12:16:13.612Z
+Stopped at: Completed 47.1-16-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
