@@ -2866,8 +2866,8 @@ describe("the landing closes the 47.1 red-team residuals (47.1-14)", () => {
     expect(advisory).toContain("Step 8 still needs a green gate verdict for S.");
   });
 
-  it("Workflow 05 keeps six stop bullets", () => {
-    expect(stops()).toHaveLength(6);
+  it("Workflow 05 keeps seven stop bullets (47.1-20 added the missing-check bullet)", () => {
+    expect(stops()).toHaveLength(7);
   });
 });
 
@@ -3344,5 +3344,48 @@ describe("the landing binds the tip to S and the gate's records (47.1-17; CR-01,
       "For a ticket, that is the ticket's own branch, never a new `grugops/pr-quality-gate-<id>` branch.",
     );
     expect(commit).toContain("This workflow merges only in step 8, where `delivery` allows, and never deploys.");
+  });
+});
+
+// Plan 47.1-20 (DLV-05, DLV-06, 2026-12-09) closes WR-02 and WR-04 from 47.1-REVIEW.md, and the head-not-T case
+// of the host-refusal stop bullet (WR-01). It was split out of plan 47.1-17 to keep each plan inside the context
+// budget; the design is unchanged. A failed step-8 check now ends in a named result with a recorded reason and a
+// `named human` owner, through a seventh, untagged stop bullet.
+describe("a missing step-8 check has a result, and the push of `target` handles a moved remote (47.1-20; WR-01, WR-02, WR-04)", () => {
+  /** The `## Steps` item whose text opens with `opening`, with its indented continuation lines. */
+  const stepOpening = (text: string, opening: string): string => {
+    const lines = section(text, "Steps").split("\n");
+    const at = lines.findIndex((l) => /^\d+\. /.test(l) && l.replace(/^\d+\. /, "").startsWith(opening));
+    expect(at, `no step opening "${opening}"`).toBeGreaterThanOrEqual(0);
+    const rest = lines.slice(at + 1);
+    const end = rest.findIndex((l) => /^\d+\. /.test(l));
+    return [lines[at], ...(end === -1 ? rest : rest.slice(0, end))].join("\n");
+  };
+  const landing = (): string => stepOpening(WF05, "Apply the landing");
+  const stops = (): string[] => bullets(section(WF05, "Stop conditions"));
+
+  it("WR-04: step 8 names a result for every missing check", () => {
+    const head = step(WF05, 8);
+    const missing = head.indexOf("If any one of these is missing, do not merge.");
+    expect(missing).toBeGreaterThanOrEqual(0);
+    for (const sentence of [
+      "A missing human approval or risk acceptance waits as `AWAITING_HUMAN_REVIEW`, as above.",
+      "Any other missing check ends `BLOCKED_NEEDS_FIX` under `delivery.flow: local-main`, and `AWAITING_HUMAN_MERGE` under `delivery.flow: pr`.",
+      "Record an `observation` per Workflow 16 naming the missing check.",
+      "The board row's owner becomes `named human`.",
+    ]) {
+      expect(head, `step 8 does not say ${sentence}`).toContain(sentence);
+      expect(head.lastIndexOf(sentence), `${sentence} does not follow the missing-check sentence`).toBeGreaterThan(missing);
+    }
+  });
+
+  it("WR-04: one untagged stop bullet covers a missing step-8 check", () => {
+    const missing = stops().filter((b) => b.includes("step-8 check is missing"));
+    expect(missing).toHaveLength(1);
+    for (const word of ["`BLOCKED_NEEDS_FIX`", "`AWAITING_HUMAN_MERGE`", "`named human`"]) {
+      expect(missing[0], `the missing-check bullet does not name ${word}`).toContain(word);
+    }
+    expect(missing[0]).not.toContain("checkpoint");
+    expect(missing[0]).not.toContain("AWAITING_HUMAN_REVIEW");
   });
 });

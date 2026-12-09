@@ -454,8 +454,17 @@ export const WORKFLOW_STOP_HEADING = "## Stop conditions";
  * new bullet is UNTAGGED. The host decides, and grugops never works around a host refusal (no `--admin`,
  * no `--auto`); no dial value could let the agent merge past it, so a tag would say something false.
  * Workflow 05 now holds six stop bullets, two of them tagged. RECORDED_TOTAL_SITES stays 19.
+ *
+ * MEASURED AGAIN, WITH THE REASON IT MOVED (47.1-20, 2026-12-09): 68 -> 69. Plan `47.1-20` gave Workflow 05
+ * a seventh `## Stop conditions` bullet: a step-8 check is missing, other than a named human's approval or
+ * risk acceptance, so no merge is made, an `observation` names the check, the result is `BLOCKED_NEEDS_FIX`
+ * under `delivery.flow: local-main` or `AWAITING_HUMAN_MERGE` under `delivery.flow: pr`, and the board row's
+ * owner becomes `named human` (47.1 CR-01 and WR-04). The derivation printed "the live stop corpus holds 69
+ * bullet(s) against the recorded 68" before this line moved. THE TAGGING LIST WAS RE-WALKED: the new bullet
+ * is UNTAGGED. No dial value lets an agent land past a missing check, so a tag would say something false
+ * (47.1 D-02). Workflow 05 now holds seven stop bullets, two of them tagged. RECORDED_TOTAL_SITES stays 19.
  */
-export const WORKFLOW_STOP_BULLET_COUNT = 68;
+export const WORKFLOW_STOP_BULLET_COUNT = 69;
 
 /**
  * The tag keyword, declared ONCE. Both patterns below are built from it, so the allow-list and the
