@@ -20,6 +20,7 @@ Each role reads the shared verified context before it works. Each role records i
 
 ## Inputs required
 - A ticket with acceptance criteria, size, and priority.
+- The ticket's `## Delivery` section, when it has one (`agent-factory/contracts/board.md`, Ticket body sections).
 - `agent-factory/checklists/definition-of-ready.md` — the readiness gate.
 - `agent-factory/checklists/complexity-rubric.md` — the scoring rules the Tech Lead applies.
 - The `checkpoints` matrix from `.grugops/factory.config.json`.
@@ -29,7 +30,7 @@ Each role reads the shared verified context before it works. Each role records i
 2. Assess the ticket per `agent-factory/checklists/complexity-rubric.md` (Tech Lead). Write the dev tasks first, then score them; the rubric reads the dev plan. Record the six scores, sum, level, adapter and dev tasks in a `decision` note per Workflow 16. Write a short `## Tech Lead plan` section into the ticket body.
 3. Pull the ticket into development once the plan note is published, respecting WIP limits (Orchestrator).
 4. Create one `pending/` subtask for the exact adapter the plan note names (Orchestrator). Run `node tools/grugops/claim.js claim <task> --by <adapter> --level <level>` per Workflow 17. Spawn that adapter by name as a non-fork sub-agent. Pass no `model` or `effort` parameter on the spawn call. Never re-decide the level. One engineer works one ticket. On hosts without the `Agent` tool, the engineer role reads its level from `## Tech Lead plan`.
-5. Implement the one ticket on a branch — a small diff, test-first (Software Engineer). Under `delivery.flow: pr`, open its pull request with `gh pr create --base <target>`, where `<target>` is `delivery.target`. Without `--base`, `gh pr create` picks a base itself, by default the repository's default branch.
+5. Implement the one ticket on a branch — a small diff, test-first (Software Engineer). Read the ticket's `## Delivery` section, when it has one. Combine it with the project `delivery` setting key by key, as Workflow 05 step 7 says. Under the combined `delivery.flow: pr`, open its pull request with `gh pr create --base <target>`, where `<target>` is `delivery.target`. Without `--base`, `gh pr create` picks a base itself, by default the repository's default branch.
 6. Run the **inner loop** per unit behavior. Write a FAILING unit test (red), add the minimal code to pass (green), then refactor while it stays green. Repeat per behavior.
 7. Apply the `quality.tdd` dial (`off` / `encouraged` / `required`, default `encouraged`).
 8. Meet the **double-loop rule** (D-08). The outer acceptance scenario is QE-owned and read from the shared verified context per Workflow 16. That scenario stays RED until the inner loop closes it. NO SECOND acceptance scenario goes red before the first is green.
@@ -59,7 +60,7 @@ Each role reads the shared verified context before it works. Each role records i
 On `memory-bank/plans/board.md`, the full path is `Ready for Dev -> In Development -> In Review (-> In Security/NFR)`. The ticket stays in `Ready for Dev` while the Tech Lead plans. The Orchestrator owns `Ready for Dev -> In Development`; the Software Engineer owns `In Development -> In Review`; QE/E2E owns the `In Review` exit; Security/NFR owns the `In Security/NFR` exit when triggered. The Orchestrator makes its move only once the Tech Lead's plan note is published. When the engineer reports `BLOCKED`, or the gate ends `BLOCKED_NEEDS_FIX`, the Software Engineer moves the ticket to `Blocked`. The Tech Lead owns its exit: `Ready for Dev` after an escalation or a re-plan, `Backlog` after a split, `In Design` after an Architect pass. On a hand-off the ticket stays in `Blocked`, and the receiving role owns its exit per step 17. The agent code review runs while the ticket is in `In Review`. The landing happens on the exit to `Ready for UAT`, per Workflow 05 step 8.
 
 ## Trace updates
-The Software Engineer publishes the branch, the pull request under `delivery.flow: pr` and the files changed as refs on notes per Workflow 16. QE/E2E publishes the tests the same way. Each note names the ticket identifier among its refs. The trace render in Workflow 05 turns those refs into the ticket's trace file and index line.
+The Software Engineer publishes the branch, the pull request under the combined `delivery.flow: pr` and the files changed as refs on notes per Workflow 16. QE/E2E publishes the tests the same way. Each note names the ticket identifier among its refs. The trace render in Workflow 05 turns those refs into the ticket's trace file and index line.
 <!-- The acceptance scenarios are carried forward to the UAT pack and release — they flow forward, NOT rewritten here. A deeper UAT-BDD treatment is its own later concern (D-13). -->
 
 
@@ -75,7 +76,7 @@ Record `Cycle time` and `WIP` in `memory-bank/plans/metrics.md`.
 - The Tech Lead's options are used up -> hand the ticket to the role whose job covers its cause; never retry in a loop. Used up means the one escalation is spent and the one other move is spent too. It also means the scores call for more than one level while the escalation is unspent. Stop for a named human after three disputed rounds, or when the fix changes a requirement or a rule fundamentally. The same stop applies before a fourth hand-off on one ticket. The same stop applies when the scores call for a raise past the spent escalation. At `notify` or `off`, that stop leaves the ticket in `Blocked` with no move and no re-enqueue until a human answers. `checkpoint: escalate_unadjudicable_result`
 
 ## Done condition
-Code is changed per the `checkpoints` matrix and tests are added. The gate commands have run. The implementation and QE results are recorded as typed notes per Workflow 16, with the security-nfr result when triggered. The trace is updated. This workflow delivers a tested branch, and a pull request under `delivery.flow: pr`, the default; it never merges. Workflow 05 lands the change where `delivery` allows.
+Code is changed per the `checkpoints` matrix and tests are added. The gate commands have run. The implementation and QE results are recorded as typed notes per Workflow 16, with the security-nfr result when triggered. The trace is updated. This workflow delivers a tested branch, and a pull request under the combined `delivery.flow: pr`, the default; it never merges. Workflow 05 lands the change where `delivery` allows.
 
 ## Commit
 Commit the artifacts this workflow wrote per `agent-factory/_commit-convention.md` — branch guard first, then `type(scope): summary`. Never a protected branch: the implementation already lives on a `grugops/ticket-to-pr-<id>` working branch. The artifacts are the board moves, the metrics and the rendered trace files. They also include the implementation, QE and security-nfr context notes recorded per Workflow 16. This workflow never merges and never deploys.

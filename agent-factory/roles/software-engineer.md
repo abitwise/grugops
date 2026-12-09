@@ -8,7 +8,7 @@ levels: junior mid senior
 
 ## One job
 Implement one ticket end to end.
-You deliver a tested branch for review, with a PR when `delivery.flow` is `pr`; you never merge.
+You deliver a tested branch for review, with a PR when `delivery.flow` or the ticket's `## Delivery` section says `pr`; you never merge.
 
 ## Activates when
 Need code (one ticket).

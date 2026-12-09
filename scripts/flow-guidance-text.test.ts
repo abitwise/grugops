@@ -3419,3 +3419,43 @@ describe("a missing step-8 check has a result, and the push of `target` handles 
     expect(text.indexOf("run `git fetch <remote>` first")).toBeLessThan(text.indexOf("Compare the local `target` branch"));
   });
 });
+
+// Plan 47.1-19 (CR-02, WR-01, WR-05, IN-01; DLV-06, DLV-08, DLV-09, 2026-12-09): a ticket a human tightened to
+// `flow: pr` got no pull request, because Workflow 04 and the Software Engineer read only the project `delivery`
+// value (CR-02). No step pushed the working branch before `gh pr create` (WR-01, the Workflow 04 half). The board
+// contract named Workflow 05 alone and no heading spelling (WR-05, the contract half). Workflow 00 step 12 suggested a
+// default branch without checking it against the `target` rule (IN-01).
+describe("the ticket route reaches Workflow 04, and the working branch is pushed (47.1-19; CR-02, WR-01, WR-05, IN-01)", () => {
+  const WF04 = readFileSync(join(ROOT, "agent-factory/workflows/04-ticket-to-pr.md"), "utf8");
+  const ENGINEER = readFileSync(join(ROOT, "agent-factory/roles/software-engineer.md"), "utf8");
+  const READ_SECTION = "Read the ticket's `## Delivery` section, when it has one.";
+  const COMBINE = "Combine it with the project `delivery` setting key by key, as Workflow 05 step 7 says.";
+
+  it("CR-02: Workflow 04's Inputs required names the ticket's `## Delivery` section and the board contract", () => {
+    const inputs = bullets(section(WF04, "Inputs required")).filter((b) => b.includes("## Delivery"));
+    expect(inputs).toHaveLength(1);
+    expect(inputs[0]).toContain("agent-factory/contracts/board.md");
+  });
+
+  it("CR-02: step 5 combines the ticket's `## Delivery` with the project setting before it decides on a pull request", () => {
+    const implement = step(WF04, 5);
+    expect(implement.slice("5. ".length).startsWith("Implement the one ticket on a branch")).toBe(true);
+    expect(implement).toContain(READ_SECTION);
+    expect(implement).toContain(COMBINE);
+    expect(implement).toContain("Under the combined `delivery.flow: pr`");
+    expect(implement.indexOf(COMBINE)).toBeLessThan(implement.indexOf("gh pr create --base <target>"));
+  });
+
+  it("CR-02: Trace updates and the Done condition name the combined value", () => {
+    expect(section(WF04, "Trace updates")).toContain("under the combined `delivery.flow: pr`");
+    const done = section(WF04, "Done condition");
+    expect(done).toContain("under the combined `delivery.flow: pr`");
+    expect(done).toContain("it never merges");
+  });
+
+  it("CR-02: the Software Engineer delivers a PR when the project or the ticket says `pr`", () => {
+    expect(section(ENGINEER, "One job")).toContain(
+      "You deliver a tested branch for review, with a PR when `delivery.flow` or the ticket's `## Delivery` section says `pr`; you never merge.",
+    );
+  });
+});
