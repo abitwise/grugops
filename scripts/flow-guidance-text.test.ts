@@ -2809,6 +2809,37 @@ describe("the landing closes the 47.1 red-team residuals (47.1-14)", () => {
     expect(refused[0]).not.toContain("checkpoint");
   });
 
+  it("R-10: step 8 counts a `Review: pass` note only from the senior engineer's review subtask or a labelled role switch", () => {
+    const head = step(WF05, 8);
+    expect(head).toContain("The senior Software Engineer wrote it in a review subtask per step 6, or it carries `Context: role switch`.");
+    expect(head).toContain("A `Review: pass` note the author's context wrote without that line does not count.");
+  });
+
+  it("R-11: under an agent merge, a named human accepts each Security/NFR risk before the landing", () => {
+    const head = step(WF05, 8);
+    expect(head).toContain(
+      "When `delivery.merger` is `agent`, a named human accepted each risk of a `PASS_WITH_RISKS` result and each overridden severity.",
+    );
+    for (const word of ["PASS_WITH_RISKS", "overridden severity", "human:<name>", "AWAITING_HUMAN_REVIEW", "lists each accepted risk"]) {
+      expect(head, `step 8 does not name ${word}`).toContain(word);
+    }
+  });
+
+  it("R-12: after any rebase the senior engineer reviews the new S, or records a note naming S that says the diff is unchanged", () => {
+    expect(landing()).toContain("After any rebase, the senior Software Engineer reviews S again per step 6.");
+    expect(landing()).toContain("When the rebase left the reviewed diff unchanged, it records a `Review: pass` note naming S instead.");
+    expect(landing()).toContain("states the reviewed diff is unchanged");
+    expect(landing()).not.toContain("and the review too when the diff changed");
+  });
+
+  it("R-11: the one AWAITING_HUMAN_REVIEW stop bullet also covers an unaccepted Security/NFR risk, untagged", () => {
+    const waiting = stops().filter((b) => b.includes("AWAITING_HUMAN_REVIEW"));
+    expect(waiting).toHaveLength(1);
+    expect(waiting[0]).toContain("`delivery.merger` is `agent`");
+    expect(waiting[0]).toContain("Security/NFR risk");
+    expect(waiting[0]).not.toContain("checkpoint");
+  });
+
   it("Workflow 05 keeps six stop bullets", () => {
     expect(stops()).toHaveLength(6);
   });
