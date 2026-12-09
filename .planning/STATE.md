@@ -4,16 +4,16 @@ milestone: v3.1
 milestone_name: Upstream design, consultation and one-command install
 current_phase: "47.1"
 current_phase_name: Configurable fast flow to local main (INSERTED)
-status: verifying
+status: executing
 stopped_at: Completed 47.1-19-PLAN.md
-last_updated: "2026-12-09T15:41:56.376Z"
+last_updated: "2026-12-09T19:16:23.340Z"
 last_activity: 2026-12-09
 last_activity_desc: Phase 47.1 execution started
-state_head: 214657729c5e9df994736a08bed61463c60ab95d
+state_head: 813b91230c4193eeb3ddf85e79d4c57dd6a6a743
 progress:
   total_phases: 6
   completed_phases: 4
-  total_plans: 110
+  total_plans: 113
   completed_plans: 110
   percent: 67
 ---
@@ -30,8 +30,8 @@ See: .planning/PROJECT.md (updated 2026-12-07 after Phase 47)
 ## Current Position
 
 Phase: 47.1 (Configurable fast flow to local main (INSERTED)) — EXECUTING
-Plan: 20 of 20
-Status: Phase complete — ready for verification
+Plan: 21 of 23
+Status: Executing Phase 47.1
 Last activity: 2026-12-09 — Phase 47.1 execution started
 
 ## Gap-closure round 7 — PLANNED 2026-08-06, ready to execute
