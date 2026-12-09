@@ -78,6 +78,9 @@ it; the commit side in §(a) stays as it is.
 - Under every setting, every other branch stays protected. The git host is the hard floor for
   every branch it protects.
 
+Lowering `checkpoints.protected_branch_merge` drops only the speed bump and the record. It never
+permits a merge or a push that `delivery` does not allow.
+
 A named human (or a human-confirmed pipeline) deploys to production.
 
 This is enforced by two complementary layers:

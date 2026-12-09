@@ -348,3 +348,43 @@ describe("the delivery object — the twin documents the grammar the module decl
     expect(twin.slice(from)).toMatch(/A missing `delivery` object means/);
   });
 });
+
+const COMMIT_CONVENTION_MD = join(ROOT, "agent-factory/_commit-convention.md");
+
+describe("the merge floor cell narrows only the speed bump (47.1-15; R-02, R-07)", () => {
+  const twin = readFileSync(TWIN_MD, "utf8");
+  const rosterLine = (id: string): string => {
+    const line = rosterTableSlice(twin)
+      .split("\n")
+      .find((l) => l.startsWith(`| \`${id}\` |`));
+    if (line === undefined) throw new Error(`no roster row for ${id}`);
+    return line;
+  };
+
+  it("the roster row names both agent landings into delivery.target and the lowering limit (R-07, R-02)", () => {
+    const row = rosterLine("protected_branch_merge");
+    expect(row).toContain("`delivery.flow: local-main`");
+    expect(row).toContain("`delivery.merger: agent`");
+    expect(row).toContain("`delivery.flow: pr`");
+    expect(row).toContain("drops only the speed bump and the record");
+    expect(row).toContain("never permits a merge or a push that `delivery` does not allow");
+  });
+
+  it("the roster row keeps its floor tier and block default", () => {
+    expect(twinRosterRows(twin).get("protected_branch_merge")).toEqual({ tier: "floor", def: "block" });
+  });
+
+  it("_commit-convention.md §(c) states the lowering limit after the D-15 rule and before the deploy sentence (R-02)", () => {
+    const conv = readFileSync(COMMIT_CONVENTION_MD, "utf8").replace(/\n/g, " ");
+    const lowering =
+      "Lowering `checkpoints.protected_branch_merge` drops only the speed bump and the record.";
+    const never = "It never permits a merge or a push that `delivery` does not allow.";
+    expect(conv).toContain(`${lowering} ${never}`);
+    const d15 = conv.indexOf("**Agents merge only where the delivery setting a named human chose allows them to");
+    const at = conv.indexOf(lowering);
+    const deploy = conv.indexOf("A named human (or a human-confirmed pipeline) deploys to production.");
+    expect(d15).toBeGreaterThan(0);
+    expect(at).toBeGreaterThan(d15);
+    expect(deploy).toBeGreaterThan(at);
+  });
+});
