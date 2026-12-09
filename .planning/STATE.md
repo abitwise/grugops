@@ -6,14 +6,14 @@ current_phase: "47.1"
 current_phase_name: Configurable fast flow to local main (INSERTED)
 status: verifying
 stopped_at: Completed 47.1-13-PLAN.md
-last_updated: "2026-12-09T11:09:37.047Z"
+last_updated: "2026-12-09T11:51:48.810Z"
 last_activity: 2026-12-09
 last_activity_desc: Phase 47.1 execution started
-state_head: ef6a2dd439c010613d4ba14206ca9bb1731d5c57
+state_head: b6a21457214036d142ad81265903f24accee8522
 progress:
   total_phases: 6
   completed_phases: 4
-  total_plans: 103
+  total_plans: 106
   completed_plans: 103
   percent: 67
 ---
@@ -29,9 +29,9 @@ See: .planning/PROJECT.md (updated 2026-12-07 after Phase 47)
 
 ## Current Position
 
-Phase: 47.1 (Configurable fast flow to local main (INSERTED)) — EXECUTING
-Plan: 13 of 13
-Status: All 13 plans complete — needs /gsd-plan-phase 47.1 --gaps (12 red-team fix-now items) before verification
+Phase: 47.1 (Configurable fast flow to local main (INSERTED)) — READY TO EXECUTE
+Plan: 13 of 16
+Status: Gap plans 47.1-14 to 47.1-16 planned (12 red-team fix-now items) — run /gsd-execute-phase 47.1 --gaps-only
 Last activity: 2026-12-09 — Phase 47.1 execution started
 
 ## Gap-closure round 7 — PLANNED 2026-08-06, ready to execute
@@ -2963,7 +2963,7 @@ Recent decisions affecting current work:
 - READ-1 Group B: 12 rows in scripts/runnable-ref/note-read-sites.test.ts stay red; the root ladder fail-open needs a new gap plan, not yet written. CR-01, READ-1 and the fail-open are open.
 - ~~Before the next release tag (46-14 read-back 2026-11-29): npm-release v* rule type branch, no tag ruleset~~ Resolved 2026-11-30 (46-UAT.md test 1: deployment policy 68834987 type tag, ruleset 28377435); exercised by the 3.1.0-rc.2 release.
 - Phase 47 cannot close: six fix gaps are open — five red-team gaps from 47-15 (GAP-47-15-R02, R07, R08, R09, R10; see 47-15-RED-TEAM.md ## Ruling) and GAP-47-16-AG from the 47-16 Antigravity CLI live run (the launch agent lacks the tools to enqueue, claim and spawn; see 47-16-LIVE-RUNS.md). Plan them with /gsd-plan-phase 47 --gaps.
-- Phase 47.1 needs /gsd-plan-phase 47.1 --gaps before verification: 12 red-team residuals ruled fix now (R-06 high; R-02, R-11, R-12 medium), see 47.1-13-RED-TEAM.md ## Ruling
+- Phase 47.1 needs /gsd-execute-phase 47.1 --gaps-only before verification: 12 red-team residuals ruled fix now (R-06 high; R-02, R-11, R-12 medium) are planned in 47.1-14 to 47.1-16, see 47.1-13-RED-TEAM.md ## Ruling
 
 ### Quick Tasks Completed
 
