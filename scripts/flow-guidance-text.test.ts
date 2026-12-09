@@ -3458,4 +3458,25 @@ describe("the ticket route reaches Workflow 04, and the working branch is pushed
       "You deliver a tested branch for review, with a PR when `delivery.flow` or the ticket's `## Delivery` section says `pr`; you never merge.",
     );
   });
+
+  it("WR-01: step 5 pushes the working branch, never forced and never `target`, before it opens the pull request", () => {
+    const implement = step(WF04, 5);
+    for (const sentence of [
+      "`git push <remote> <branch>`",
+      "Never force-push, in any form.",
+      "Push only the working branch here, never `target`.",
+      "`gh pr create --base <target> --head <branch>`",
+      "With `--head`, `gh pr create` pushes nothing itself.",
+    ]) {
+      expect(implement, `step 5 does not say ${sentence}`).toContain(sentence);
+    }
+    expect(implement.indexOf("`git push <remote> <branch>`")).toBeLessThan(implement.indexOf("gh pr create --base <target>"));
+  });
+
+  it("WR-01: with no tracked remote, step 5 pushes nothing and opens no pull request", () => {
+    const implement = step(WF04, 5);
+    expect(implement).toContain("When `target` tracks no remote, do not push, and never pick a remote or set an upstream.");
+    expect(implement).toContain("Open no pull request then.");
+    expect(implement).toContain("`AWAITING_HUMAN_MERGE`");
+  });
 });
