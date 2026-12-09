@@ -5,16 +5,16 @@ milestone_name: Upstream design, consultation and one-command install
 current_phase: "47.1"
 current_phase_name: Configurable fast flow to local main (INSERTED)
 status: executing
-stopped_at: Completed 47.1-19-PLAN.md
-last_updated: "2026-12-09T19:16:23.340Z"
+stopped_at: Completed 47.1-21-PLAN.md
+last_updated: "2026-12-09T19:23:06.293Z"
 last_activity: 2026-12-09
 last_activity_desc: Phase 47.1 execution started
-state_head: 813b91230c4193eeb3ddf85e79d4c57dd6a6a743
+state_head: 0c0cad67d46321a5a56320692cb1a60e567ee9a8
 progress:
   total_phases: 6
   completed_phases: 4
   total_plans: 113
-  completed_plans: 110
+  completed_plans: 111
   percent: 67
 ---
 
@@ -30,8 +30,8 @@ See: .planning/PROJECT.md (updated 2026-12-07 after Phase 47)
 ## Current Position
 
 Phase: 47.1 (Configurable fast flow to local main (INSERTED)) — EXECUTING
-Plan: 21 of 23
-Status: Executing Phase 47.1
+Plan: 22 of 23
+Status: Ready to execute
 Last activity: 2026-12-09 — Phase 47.1 execution started
 
 ## Gap-closure round 7 — PLANNED 2026-08-06, ready to execute
@@ -1016,6 +1016,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 47.1 P18 | 15min | 2 tasks | 5 files |
 | Phase 47.1 P20 | 6 min | 2 tasks | 7 files |
 | Phase 47.1 P19 | 9min | 3 tasks | 8 files |
+| Phase 47.1 P21 | 5 min | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -2901,6 +2902,8 @@ Recent decisions affecting current work:
 - [Phase 47.1]: 47.1-20: a moved remote target under push_main true is a missing step-8 check; a rejected push of target stays LANDED with 'target not pushed: rejected', never retried or forced
 - [Phase 47.1]: 47.1-19: Workflow 04 names Workflow 05 step 7 for the key-by-key ticket combination and restates no part of the stricter-wins rule
 - [Phase 47.1]: 47.1-19: the review disposition record is committed after the fix commits it cites, so no finding reads fixed before its commit exists
+- [Phase 47.1]: 47.1-21: on a host with no gate stamp, the gate's READY_FOR_HUMAN_REVIEW result for S with its observation (R-14) meets step 8's green-verdict check, stated once in step 8 (ruling 3a)
+- [Phase 47.1]: 47.1-21: Workflow 05 steps 7-8 read delivery and the ticket's ## Delivery on target and on the working branch, stricter wins, merge_style from target; a branch that loosens either against the merge base B is a missing step-8 check, no new stop bullet (ruling 4 fix)
 
 ### Pending Todos
 
@@ -3317,8 +3320,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-09T15:41:54.937Z
-Stopped at: Completed 47.1-19-PLAN.md
+Last session: 2026-12-09T19:23:04.811Z
+Stopped at: Completed 47.1-21-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
