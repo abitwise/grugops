@@ -3932,3 +3932,61 @@ describe("the agent merge waits for the host's required checks on T (47.1-26; G-
     expect(all).toHaveLength(7);
   });
 });
+
+describe("the required-check wait names its pause, reads the head as T before and after, and stops only where step 8 does (47.1-27; G-47.1-12)", () => {
+  // Plan 47.1-27 closes UAT gap G-47.1-12, found by UAT test 12, on the maintainer's ruling "12 fix all" (2026-12-11;
+  // no residual accepted). The ruling covers the round-5 findings WR-09, WR-10 and WR-11 in 47.1-REVIEW.md, on the
+  // required-check wait plan 47.1-26 wrote into Workflow 05 step 8; IN-03 is folded in. WR-10: `gh pr checks <n>` reads
+  // the pull request's current head, so the head is read as T before the wait as well as after it. WR-09: the pause is
+  // one the host allows, inside the 10-minute limit, and with no pause the first line counts as the second (the host
+  // decides at the merge). WR-11: the host-refusal stop bullet names exactly the wait outcomes step 8 stops on.
+  // IN-03: exit `0` is stated as what gh saw on T.
+  const agentMerge = (): string => {
+    const line = section(WF05, "Steps")
+      .split("\n")
+      .find((l) => l.startsWith("   **`delivery.flow: pr` with `delivery.merger: agent`.**"));
+    expect(line, "no agent-merge paragraph in `## Steps`").toBeDefined();
+    return line as string;
+  };
+  const RECORDS = "Write the landing records.";
+  const HEAD_READ = "Read the pull request's head with `gh pr view <n> --json headRefOid`.";
+  const HEAD_AGAIN = "Read the head again with `gh pr view <n> --json headRefOid`.";
+  const NOT_T = "When it is not T, stop with `AWAITING_HUMAN_MERGE`.";
+  const WAIT_START = "T is a new head, so wait until the host's required checks on T have finished.";
+  const EXIT_ZERO = "Exit `0` means no required check gh saw on T failed or is still pending.";
+  const PAUSE = [
+    "When it prints `no checks reported` or `no required checks reported`, pause about 30 seconds with a wait your host allows.",
+    "Then run it once more.",
+    "The 10-minute limit counts from the first run and covers the pause.",
+    "When your host allows no such pause, take the first line as the second.",
+    "When it prints either line again, go on: the host decides at the merge.",
+  ];
+
+  it("G-47.1-12 WR-10: the head is read as T right after the landing records, before the wait", () => {
+    expect(agentMerge()).toContain(`${RECORDS} ${HEAD_READ} ${NOT_T} ${WAIT_START}`);
+  });
+
+  it("G-47.1-12 WR-10: the order is head read, wait, head read again, merge", () => {
+    expect(occurrences(WF05, "--json headRefOid")).toBe(2);
+    const p = agentMerge();
+    expect(occurrences(p, NOT_T)).toBe(2);
+    const first = p.indexOf("--json headRefOid");
+    expect(first).toBeGreaterThanOrEqual(0);
+    expect(first).toBeLessThan(p.indexOf("gh pr checks"));
+    expect(p.indexOf("gh pr checks")).toBeLessThan(p.indexOf(HEAD_AGAIN));
+    expect(p.indexOf(HEAD_AGAIN)).toBeLessThan(p.indexOf("gh pr merge <n>"));
+    expect(p).toContain(`${HEAD_AGAIN} ${NOT_T} Merge the pull request`);
+  });
+
+  it("G-47.1-12 WR-09: a no-checks line gets one pause the host allows, inside the 10-minute limit, and no pause counts the first line as the second", () => {
+    const p = agentMerge();
+    expect(p).toContain(PAUSE.join(" "));
+    expect(p).not.toContain("30 seconds later");
+  });
+
+  it("G-47.1-12 IN-03 (folded): exit 0 is stated as what gh saw on T", () => {
+    const p = agentMerge();
+    expect(p).toContain(`${EXIT_ZERO} ${PAUSE[0]}`);
+    expect(p).not.toContain("every required check passed");
+  });
+});
