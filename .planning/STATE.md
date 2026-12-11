@@ -4,17 +4,17 @@ milestone: v3.1
 milestone_name: Upstream design, consultation and one-command install
 current_phase: "47.1"
 current_phase_name: Configurable fast flow to local main (INSERTED)
-status: executing
-stopped_at: Completed 47.1-24-PLAN.md
-last_updated: "2026-12-11T15:58:15.061Z"
+status: verifying
+stopped_at: Completed 47.1-25-PLAN.md
+last_updated: "2026-12-11T16:06:43.265Z"
 last_activity: 2026-12-11
 last_activity_desc: Phase 47.1 execution started
-state_head: c2f91bff23a8754a25a190047e7c458f5da4792b
+state_head: 828a8b2fac9fcbfc665200fc4b1eb53f21cbc3a0
 progress:
   total_phases: 6
   completed_phases: 4
   total_plans: 115
-  completed_plans: 114
+  completed_plans: 115
   percent: 67
 ---
 
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-12-07 after Phase 47)
 
 Phase: 47.1 (Configurable fast flow to local main (INSERTED)) — EXECUTING
 Plan: 25 of 25
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-12-11 — Phase 47.1 execution started
 
 ## Gap-closure round 7 — PLANNED 2026-08-06, ready to execute
@@ -1020,6 +1020,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 47.1 P23 | 9 min | 3 tasks | 13 files |
 | Phase 47.1 P22 | 7min | 3 tasks | 9 files |
 | Phase 47.1 P24 | 4min | 3 tasks | 7 files |
+| Phase 47.1 P25 | 7min | 2 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -2913,6 +2914,8 @@ Recent decisions affecting current work:
 - [Phase 47.1]: 47.1-22: round-2 review CR-01 and WR-02 recorded fixed by hand in 47.1-REVIEW-DISPOSITION.md (open: 5); WR-01, WR-03, WR-04, IN-01, IN-02 stay open
 - [Phase 47.1]: 47.1-24: a host gate result counts for S only when its observation names S as the commit the gate ran against (ruling 7 fix)
 - [Phase 47.1]: 47.1-24: the gate reads target's copy of .grugops/test-skips.md (git show to a temp file outside the repo; missing file = empty, justifies no skip), and step 8 refuses any branch that changed the registry since merge base B (ruling 6 fix)
+- [Phase 47.1]: 47.1-25: a Workflow 05 landing runs claim.js done after the landing observation and before the records commit that becomes T, so the release reaches target with the merge (G-47.1-8)
+- [Phase 47.1]: 47.1-25: a landing merge that does not go through leaves the landing subtask in done/; a later landing runs as a new subtask with a new id
 
 ### Pending Todos
 
@@ -3329,8 +3332,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-11T15:58:13.576Z
-Stopped at: Completed 47.1-24-PLAN.md
+Last session: 2026-12-11T16:06:41.789Z
+Stopped at: Completed 47.1-25-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
