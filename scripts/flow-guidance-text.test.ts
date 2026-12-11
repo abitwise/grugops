@@ -3884,16 +3884,23 @@ describe("the agent merge waits for the host's required checks on T (47.1-26; G-
     return line as string;
   };
   const RECORDS = "Write the landing records.";
+  // Moved by plan 47.1-27 under ruling "12 fix all" (2026-12-11; round-5 WR-09, WR-10, IN-03 folded; G-47.1-12): the
+  // exit-0 and pause sentences changed, and the head is now read before the wait and again after it.
   const WAIT = [
     "T is a new head, so wait until the host's required checks on T have finished.",
     "Run `gh pr checks <n> --required --watch --fail-fast`, with a time limit of 10 minutes.",
-    "Exit `0` means every required check passed.",
-    "When it prints `no checks reported` or `no required checks reported`, run it once more 30 seconds later.",
+    "Exit `0` means no required check gh saw on T failed or is still pending.",
+    "When it prints `no checks reported` or `no required checks reported`, pause about 30 seconds with a wait your host allows.",
+    "Then run it once more.",
+    "The 10-minute limit counts from the first run and covers the pause.",
+    "When your host allows no such pause, take the first line as the second.",
     "When it prints either line again, go on: the host decides at the merge.",
     "Any other result, or a wait that reaches the limit, means no merge, even when the checks pass later.",
     "Stop with `AWAITING_HUMAN_MERGE`, and never start the wait again.",
   ];
   const HEAD_READ = "Read the pull request's head with `gh pr view <n> --json headRefOid`.";
+  const HEAD_AGAIN = "Read the head again with `gh pr view <n> --json headRefOid`.";
+  const NOT_T = "When it is not T, stop with `AWAITING_HUMAN_MERGE`.";
   const KEPT = [
     "Never pass `--admin`, never use `--auto`, and never approve your own pull request.",
     "When the host refuses for any reason, do not work around it.",
@@ -3901,7 +3908,7 @@ describe("the agent merge waits for the host's required checks on T (47.1-26; G-
   ];
 
   it("G-47.1-11: the agent merge waits for the required checks on T between the landing records and the head read", () => {
-    expect(agentMerge()).toContain(`${RECORDS} ${WAIT.join(" ")} ${HEAD_READ}`);
+    expect(agentMerge()).toContain(`${RECORDS} ${HEAD_READ} ${NOT_T} ${WAIT.join(" ")} ${HEAD_AGAIN} ${NOT_T}`);
   });
 
   it("G-47.1-11: the wait comes before the head read and the merge, and no other paragraph names it", () => {
@@ -3909,8 +3916,9 @@ describe("the agent merge waits for the host's required checks on T (47.1-26; G-
     const p = agentMerge();
     const wait = p.indexOf("gh pr checks");
     expect(wait).toBeGreaterThanOrEqual(0);
-    expect(wait).toBeLessThan(p.indexOf("--json headRefOid"));
-    expect(p.indexOf("--json headRefOid")).toBeLessThan(p.indexOf("gh pr merge <n>"));
+    // Plan 47.1-27 (WR-10) added a head read before the wait, so the head read the merge relies on is the last one.
+    expect(wait).toBeLessThan(p.lastIndexOf("--json headRefOid"));
+    expect(p.lastIndexOf("--json headRefOid")).toBeLessThan(p.indexOf("gh pr merge <n>"));
   });
 
   it("G-47.1-11: the paragraph keeps its merge rules", () => {
