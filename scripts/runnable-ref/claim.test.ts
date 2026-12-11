@@ -1769,3 +1769,121 @@ describe("synthesis claim waits for the lens tasks (47-29, R10)", () => {
     expect(queueSnapshot(root)).toBe(before);
   });
 });
+
+// ── the landing subtask's release rides in T (plan 47.1-25, G-47.1-8) ──────────────────────────────────
+
+// UAT test 8 found gap G-47.1-8: every agent landing left `claimed/<task>/` on `target`, because Workflow 05 step 8
+// committed the landing records while the landing subtask was still claimed, and `done` ran after the merge on the
+// working branch. Workflow 05 step 8 now orders the landing as: the landing `observation`, then `done`, then the
+// records commit that becomes T, then the merge. These cases run that order with the committed claim.js and note.js
+// in a temporary git repository, for each merge style, and a control runs the old order to show the defect.
+
+// A git environment with no dependence on the developer's own config (copied from check-diff-disposition.test.ts):
+// no global or system config is read, and the identity comes from env.
+const GIT_ENV: NodeJS.ProcessEnv = {
+  ...process.env,
+  GIT_AUTHOR_NAME: "grugops harness",
+  GIT_AUTHOR_EMAIL: "harness@example.invalid",
+  GIT_COMMITTER_NAME: "grugops harness",
+  GIT_COMMITTER_EMAIL: "harness@example.invalid",
+  GIT_CONFIG_GLOBAL: "/dev/null",
+  GIT_CONFIG_SYSTEM: "/dev/null",
+};
+
+function gitIn(cwd: string, args: string[]): string {
+  const r = spawnSync("git", args, { cwd, encoding: "utf8", env: GIT_ENV });
+  if (r.status !== 0) {
+    throw new Error(
+      `harness: \`git ${args.join(" ")}\` failed in ${cwd} (status ${r.status})\n${r.stdout ?? ""}${r.stderr ?? ""}`,
+    );
+  }
+  return r.stdout ?? "";
+}
+
+describe("a landing that closes its subtask before the records commit leaves `target` with no claim (47.1-25; G-47.1-8)", () => {
+  type Style = "squash" | "merge" | "ff";
+  const TASK = "abc-001-land";
+  const BRANCH = "grugops/abc-001";
+
+  /** Merges the working branch into `main` per `style`, from a checkout of `main`. */
+  function mergeInto(root: string, style: Style): void {
+    gitIn(root, ["checkout", "-q", "main"]);
+    if (style === "squash") {
+      gitIn(root, ["merge", "-q", "--squash", BRANCH]);
+      gitIn(root, ["commit", "-q", "-m", "feat(abc-001): land abc-001 at S"]);
+    } else if (style === "merge") {
+      gitIn(root, ["merge", "-q", "--no-ff", "-m", "Merge abc-001 at S", BRANCH]);
+    } else {
+      gitIn(root, ["merge", "-q", "--ff-only", BRANCH]);
+    }
+  }
+
+  /** A landing on `main` per `style`, run in the order Workflow 05 step 8 writes (`new`) or in the old order (`old`). */
+  function landing(style: Style, order: "new" | "old"): string {
+    const root = repo(TASK);
+    gitIn(root, ["init", "-q", "-b", "main"]);
+    writeFileSync(join(root, "README.md"), "placeholder\n");
+    gitIn(root, ["add", "README.md"]);
+    gitIn(root, ["commit", "-q", "-m", "chore: base"]);
+
+    gitIn(root, ["checkout", "-q", "-b", BRANCH]);
+    writeFileSync(join(root, "code.txt"), "the ticket's change\n");
+    gitIn(root, ["add", "code.txt"]);
+    gitIn(root, ["commit", "-q", "-m", "feat(abc-001): the change"]);
+    const s = gitIn(root, ["rev-parse", "HEAD"]).trim();
+
+    const claimed = run(root, "claim", TASK, "--by", "grugops-qe-e2e");
+    expect(claimed.status, claimed.stderr).toBe(0);
+    gitIn(root, ["add", QUEUE_REL]);
+    gitIn(root, ["commit", "-q", "-m", "chore(abc-001): claim the landing"]);
+
+    const noted = runNote(
+      root, "add", TASK, "--kind", "observation", "--by", "qe-e2e", "--confidence", "high",
+      "--body", `landing: abc-001 at ${s}, target main, merge_style ${style}`,
+    );
+    expect(noted.status, noted.stderr).toBe(0);
+    if (order === "new") {
+      const done = run(root, "done", TASK);
+      expect(done.stderr).toBe("");
+      expect(done.status).toBe(0);
+    }
+    gitIn(root, ["add", "-A"]);
+    gitIn(root, ["commit", "-q", "-m", `docs(abc-001): landing records at ${s}`]);
+    const t = gitIn(root, ["rev-parse", "HEAD"]).trim();
+
+    // Workflow 05 step 8's gate's-records rule on T: S is an ancestor, and S..T changes only the gate's records.
+    gitIn(root, ["merge-base", "--is-ancestor", s, t]);
+    expect(gitIn(root, ["diff", "--name-only", s, t, "--", `:(exclude)${CONTEXT_REL}/`, `:(exclude)${QUEUE_REL}/`])).toBe("");
+
+    mergeInto(root, style);
+    if (order === "old") {
+      gitIn(root, ["checkout", "-q", BRANCH]);
+      const done = run(root, "done", TASK);
+      expect(done.status, done.stderr).toBe(0);
+      gitIn(root, ["add", "-A"]);
+      gitIn(root, ["commit", "-q", "-m", "chore(abc-001): release the landing claim"]);
+      gitIn(root, ["checkout", "-q", "main"]);
+    }
+    return root;
+  }
+
+  it.each(["squash", "merge", "ff"] as const)("%s: `target` holds no claim for the landing and keeps its full capacity", (style) => {
+    const root = landing(style, "new");
+    expect(gitIn(root, ["rev-parse", "--abbrev-ref", "HEAD"]).trim()).toBe("main");
+    expect(existsSync(join(root, QUEUE_CLAIMED_REL, TASK))).toBe(false);
+    expect(existsSync(join(root, QUEUE_DONE_REL, `${TASK}.md`))).toBe(true);
+    const free = run(root, "free");
+    expect(free.status, free.stderr).toBe(0);
+    expect(free.stdout.startsWith("free 3")).toBe(true);
+    expect(gitIn(root, ["status", "--porcelain"])).toBe("");
+  });
+
+  it("control: `done` after the merge leaves the claim on `target`", () => {
+    const root = landing("squash", "old");
+    expect(gitIn(root, ["rev-parse", "--abbrev-ref", "HEAD"]).trim()).toBe("main");
+    expect(existsSync(join(root, QUEUE_CLAIMED_REL, TASK))).toBe(true);
+    const free = run(root, "free");
+    expect(free.status, free.stderr).toBe(0);
+    expect(free.stdout.startsWith("free 2")).toBe(true);
+  });
+});

@@ -3790,3 +3790,60 @@ describe("the host gate result names its commit, and the gate reads `target`'s s
     expect(bullets(section(WF05, "Stop conditions"))).toHaveLength(7);
   });
 });
+
+describe("the landing subtask's claim release lands with the merge (47.1-25; G-47.1-8)", () => {
+  // Plan 47.1-25 closes UAT gap G-47.1-8, found by UAT test 8. All four agent landings in UAT (test 5 A, C and D under
+  // local-main, and test 2 PR #1 under pr) left `claimed/<task>/` and its `now-running.md` row on `target`: Workflow 05
+  // step 8 committed the landing records while the landing subtask was still claimed, and the release came after the
+  // merge, on the working branch. The landing role now runs `done` inside the landing records, before the commit that
+  // becomes T, so the release reaches `target` with the merge.
+  const records = (): string => {
+    const line = section(WF05, "Steps")
+      .split("\n")
+      .find((l) => l.startsWith("   **The landing records.**"));
+    expect(line, "no landing-records paragraph in `## Steps`").toBeDefined();
+    return line as string;
+  };
+  const NOTE_NAMES = "The note names the ticket, S, `target` and `delivery.merge_style`.";
+  const CLOSE_NOW = [
+    "When the landing runs as a queued subtask, close it now with `node tools/grugops/claim.js done <task>`.",
+    "That note is the sealed note `done` needs.",
+    "Commit them on the working branch, naming the ticket and S in the message.",
+  ];
+  /** The commit sentence Workflow 05 held at 496a8087, before the release moved into T. Test-only; never in the workflow. */
+  const OLD_COMMIT = "Commit both on the working branch, naming the ticket and S in the message.";
+  const NEW_TIP = "The new tip is T.";
+  const AFTER_T = [
+    "The release is then part of T, so `target` holds no claim for the landing after the merge.",
+    "When the merge does not go through, the landing subtask stays in `done/`.",
+    "A later landing runs as a new subtask with a new id (Workflow 17 step 1).",
+  ];
+  const READ_REMOTE = "Read the remote `target` tracks with";
+
+  it("G-47.1-8: the landing records close the landing subtask before the commit that becomes T", () => {
+    const p = records();
+    expect(p).toContain(`${NOTE_NAMES} ${CLOSE_NOW.join(" ")}`);
+    expect(p.indexOf(CLOSE_NOW[2])).toBeLessThan(p.indexOf(NEW_TIP));
+    expect(p).not.toContain(OLD_COMMIT);
+  });
+
+  it("G-47.1-8: the release reaches `target` with T, and a failed merge leaves the retry a new id", () => {
+    const p = records();
+    expect(p).toContain(`${NEW_TIP} ${AFTER_T.join(" ")}`);
+    expect(p.indexOf(AFTER_T[2])).toBeLessThan(p.indexOf(READ_REMOTE));
+  });
+
+  it("G-47.1-8: one paragraph serves every branch", () => {
+    expect(occurrences(WF05, "node tools/grugops/claim.js done")).toBe(1);
+    const steps = section(WF05, "Steps");
+    const release = steps.indexOf("node tools/grugops/claim.js done");
+    expect(release, "no claim release in `## Steps`").toBeGreaterThanOrEqual(0);
+    expect(release).toBeLessThan(steps.indexOf("**`delivery.flow: pr` with `delivery.merger: human`, the default.**"));
+  });
+
+  it("G-47.1-8: the local-main branch still writes no landing record after the merge", () => {
+    const steps = section(WF05, "Steps");
+    expect(steps).toContain("write no landing record after it");
+    expect(steps).toContain("A note written after the landing stays on the working branch.");
+  });
+});
