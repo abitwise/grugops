@@ -5,16 +5,16 @@ milestone_name: Upstream design, consultation and one-command install
 current_phase: "47.1"
 current_phase_name: Configurable fast flow to local main (INSERTED)
 status: verifying
-stopped_at: Completed 47.1-26-PLAN.md
-last_updated: "2026-12-11T20:53:28.541Z"
+stopped_at: Completed 47.1-27-PLAN.md
+last_updated: "2026-12-11T23:27:36.374Z"
 last_activity: 2026-12-11
 last_activity_desc: Phase 47.1 execution started
-state_head: b027f52b1773684432c92fa34014e8c9f1ce4983
+state_head: 6817c0f0ee0cb0f3db05b53f1af85d9ac53bf37b
 progress:
   total_phases: 6
   completed_phases: 4
-  total_plans: 116
-  completed_plans: 116
+  total_plans: 117
+  completed_plans: 117
   percent: 67
 ---
 
@@ -1022,6 +1022,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 47.1 P24 | 4min | 3 tasks | 7 files |
 | Phase 47.1 P25 | 7min | 2 tasks | 6 files |
 | Phase 47.1 P26 | 5 min | 2 tasks | 3 files |
+| Phase 47.1 P27 | 5min | 3 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -2919,6 +2920,9 @@ Recent decisions affecting current work:
 - [Phase 47.1]: 47.1-25: a landing merge that does not go through leaves the landing subtask in done/; a later landing runs as a new subtask with a new id
 - [Phase 47.1]: Under delivery.flow pr with delivery.merger agent, Workflow 05 step 8 waits for the host's required checks on T with `gh pr checks <n> --required --watch --fail-fast` (10-minute limit) after the landing records and before the headRefOid read; a failed, unreadable or timed-out wait is AWAITING_HUMAN_MERGE and is never restarted (G-47.1-11, plan 47.1-26)
 - [Phase 47.1]: Two 'no checks reported' lines 30 seconds apart let the agent merge go on, because the host decides at the merge; no dial was added for the wait limit (plan 47.1-26)
+- [Phase 47.1]: 47.1-27: agent PR merge order is head read, wait, head read again, merge; a first read that is not T stops AWAITING_HUMAN_MERGE (G-47.1-12 WR-10)
+- [Phase 47.1]: 47.1-27: no-checks pause named by what the host allows; no pause takes the first line as the second, host decides at the merge (WR-09, fail closed)
+- [Phase 47.1]: 47.1-27: host-refusal stop bullet names exactly the wait outcomes step 8 stops on (WR-11); IN-03 folded, IN-04 stays open
 
 ### Pending Todos
 
@@ -3335,8 +3339,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-11T20:53:26.996Z
-Stopped at: Completed 47.1-26-PLAN.md
+Last session: 2026-12-11T23:27:34.752Z
+Stopped at: Completed 47.1-27-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
