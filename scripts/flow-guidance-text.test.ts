@@ -1185,9 +1185,12 @@ describe("Workflow 05 says what a green run publishes on a host (plan 41-23; CR-
   });
 
   it("says a green run on a host records an observation and publishes READY_FOR_HUMAN_REVIEW with the no-stamp line", () => {
+    // Moved by plan 47.1-24 under ruling "7 fix" (2026-12-10, typed Olger; round-3 WR-02, G-47.1-7): the observation now
+    // names the commit the gate ran against. The two sentences the 2026-11-12 `advise, Olger` reply chose stay byte for byte.
     expect(steps).toContain(
       "On a host, when every check passes, the gate records an `observation` that no verdict stands behind the run. " +
         "It then publishes `READY_FOR_HUMAN_REVIEW` with the line `no gate stamp on this host: no verdict stands behind this result`. " +
+        "The `observation` names the commit the gate ran against. " +
         "Everywhere else the rule above holds.",
     );
   });
@@ -3704,5 +3707,27 @@ describe("the two-copy read reaches Workflow 04, the board contract, the Softwar
       at = next;
     }
     expect(at).toBeLessThan(body.indexOf("Be precise about what this rests on."));
+  });
+});
+
+describe("the host gate result names its commit, and the gate reads `target`'s skip registry (47.1-24; round-3 WR-02, CR-01, G-47.1-7, G-47.1-6)", () => {
+  // Plan 47.1-24 closes UAT gaps G-47.1-7 (round-3 review WR-02) and G-47.1-6 (round-3 review CR-01), under the
+  // maintainer's ruling "6 fix, 7 fix, Olger" (typed, 2026-12-10). A host gate result is bound to the commit it ran
+  // against, and step 8 accepts it only for S. The gate reads the human-owned skip registry from `target`, and step 8
+  // refuses a working branch that changed it since the merge base.
+  const HOST_PUBLISH =
+    "It then publishes `READY_FOR_HUMAN_REVIEW` with the line `no gate stamp on this host: no verdict stands behind this result`.";
+  const HOST_COMMIT = "The `observation` names the commit the gate ran against.";
+  const R14 = "That result comes with the gate's `observation` that no verdict stands behind the run (residual R-14).";
+  const ONLY_S = "It meets this check only when that `observation` names S as the commit the gate ran against.";
+
+  it("G-47.1-7 (WR-02): the host paragraph's observation names the commit the gate ran against", () => {
+    expect(section(WF05, "Steps")).toContain(`${HOST_PUBLISH} ${HOST_COMMIT} Everywhere else the rule above holds.`);
+    expect(occurrences(WF05, HOST_COMMIT)).toBe(1);
+  });
+
+  it("G-47.1-7 (WR-02): step 8 accepts the host result only when its observation names S", () => {
+    expect(step(WF05, 8)).toContain(`${R14} ${ONLY_S}`);
+    expect(occurrences(WF05, "On a host with no gate stamp")).toBe(1);
   });
 });
