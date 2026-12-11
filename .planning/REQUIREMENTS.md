@@ -187,7 +187,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | DLV-03 | Phase 47.1 | Gaps Found |
 | DLV-04 | Phase 47.1 | Gaps Found |
 | DLV-05 | Phase 47.1 | Gaps Found |
-| DLV-06 | Phase 47.1 | Complete |
+| DLV-06 | Phase 47.1 | Gaps Found |
 | DLV-07 | Phase 47.1 | Gaps Found |
 | DLV-08 | Phase 47.1 | Gaps Found |
 | DLV-09 | Phase 47.1 | Gaps Found |
