@@ -3730,6 +3730,7 @@ describe("the host gate result names its commit, and the gate reads `target`'s s
     expect(step(WF05, 8)).toContain(`${R14} ${ONLY_S}`);
     expect(occurrences(WF05, "On a host with no gate stamp")).toBe(1);
   });
+
   // Task 2 (G-47.1-6, round-3 CR-01): the checker reads `target`'s copy of the registry, and step 8 refuses a branch
   // that changed it since the merge base B.
   const INTEGRITY_FIRST = "Run test-integrity **after** unit and e2e, which produce the skip count.";

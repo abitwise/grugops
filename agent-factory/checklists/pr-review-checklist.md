@@ -11,6 +11,7 @@ applies only in enterprise mode.
 - small enough diff; no unrelated refactor
 - acceptance criteria met
 - tests meaningful, not flaky
+- the diff adds, edits or removes no row of `.grugops/test-skips.md`
 - error handling sane; logs safe (no secrets/PII)
 - no secrets committed
 - migration has a rollback if needed
