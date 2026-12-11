@@ -3997,4 +3997,25 @@ describe("the required-check wait names its pause, reads the head as T before an
     expect(p).toContain(`${EXIT_ZERO} ${PAUSE[0]}`);
     expect(p).not.toContain("every required check passed");
   });
+
+  // Task 2 (WR-11): the host-refusal stop bullet names exactly the wait outcomes step 8 stops on, untagged.
+  const STOP_WAIT = [
+    "It also holds when the wait for the required checks on T reaches its time limit.",
+    "It holds as well when that wait ends in any result step 8 does not go on from.",
+    "Step 8 goes on only after exit `0`, or after a `no checks reported` or `no required checks reported` line it takes as the second.",
+  ];
+
+  it("G-47.1-12 WR-11: the host-refusal stop bullet names exactly the wait outcomes step 8 stops on", () => {
+    const all = bullets(section(WF05, "Stop conditions"));
+    const refused = all.filter((b) => b.includes("host refuses the agent merge"));
+    expect(refused).toHaveLength(1);
+    expect(refused[0]).toContain(`or its head is not T. ${STOP_WAIT.join(" ")}`);
+    expect(refused[0].endsWith(STOP_WAIT[2])).toBe(true);
+    expect(refused[0]).not.toContain("cannot be read");
+    expect(refused[0]).not.toContain("checkpoint");
+    expect(all).toHaveLength(7);
+    const p = agentMerge();
+    expect(p).toContain("take the first line as the second");
+    expect(p).toContain("When it prints either line again, go on");
+  });
 });
