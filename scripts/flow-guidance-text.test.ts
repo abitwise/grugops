@@ -3919,4 +3919,16 @@ describe("the agent merge waits for the host's required checks on T (47.1-26; G-
       expect(p, `the agent-merge paragraph lost ${kept}`).toContain(kept);
     }
   });
+
+  // Task 2: the host-refusal stop bullet names the wait's failure, untagged, and the section keeps seven bullets.
+  const STOP_WAIT = "It also holds when a required check on T fails, cannot be read, or does not finish within the wait's time limit.";
+
+  it("G-47.1-11: the host-refusal stop bullet covers a required check that fails, cannot be read or does not finish", () => {
+    const all = bullets(section(WF05, "Stop conditions"));
+    const refused = all.filter((b) => b.includes("host refuses the agent merge"));
+    expect(refused).toHaveLength(1);
+    expect(refused[0]).toContain(`or its head is not T. ${STOP_WAIT}`);
+    expect(refused[0]).not.toContain("checkpoint");
+    expect(all).toHaveLength(7);
+  });
 });
