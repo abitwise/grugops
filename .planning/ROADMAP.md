@@ -462,7 +462,7 @@ Plans:
 **Goal:** A human can choose, when a project starts and at any time after, a fast flow in which agents merge straight to the local `main` branch with no requirement that `main` is protected on the git host; the choice is a `factory.config.json` setting, bootstrap/map asks it, and production deploy confirmation is unchanged
 **Requirements**: DLV-01, DLV-02, DLV-03, DLV-04, DLV-05, DLV-06, DLV-07, DLV-08, DLV-09, DLV-10, DLV-11
 **Depends on:** Phase 46 (the installer and its Claude Code `permissions.ask` merge rules)
-**Plans:** 25/26 plans executed (1 more gap-closure plan planned 2026-12-11 from 47.1-UAT.md test 11 and the ruling "yes plan fix for test 11": G-47.1-11; 2 more gap-closure plans planned 2026-12-11 from 47.1-UAT.md and the rulings "6 fix, 7 fix, Olger": G-47.1-6, G-47.1-7, G-47.1-8; 3 gap-closure plans planned 2026-12-09 from 47.1-UAT.md: G-47.1-1, G-47.1-3, G-47.1-4; 3 gap-closure plans planned 2026-12-09 from the 47.1-13 red-team ruling: R-02, R-03, R-04, R-06, R-07, R-10, R-11, R-12, R-13, R-15, R-17, R-18; 4 more planned 2026-12-09 from 47.1-VERIFICATION.md and 47.1-REVIEW.md: CR-01, CR-02, WR-01 to WR-06, IN-01; 47.1-20 was split out of 47.1-17 at plan check to keep each plan in budget)
+**Plans:** 26/26 plans executed (1 more gap-closure plan planned 2026-12-11 from 47.1-UAT.md test 11 and the ruling "yes plan fix for test 11": G-47.1-11; 2 more gap-closure plans planned 2026-12-11 from 47.1-UAT.md and the rulings "6 fix, 7 fix, Olger": G-47.1-6, G-47.1-7, G-47.1-8; 3 gap-closure plans planned 2026-12-09 from 47.1-UAT.md: G-47.1-1, G-47.1-3, G-47.1-4; 3 gap-closure plans planned 2026-12-09 from the 47.1-13 red-team ruling: R-02, R-03, R-04, R-06, R-07, R-10, R-11, R-12, R-13, R-15, R-17, R-18; 4 more planned 2026-12-09 from 47.1-VERIFICATION.md and 47.1-REVIEW.md: CR-01, CR-02, WR-01 to WR-06, IN-01; 47.1-20 was split out of 47.1-17 at plan check to keep each plan in budget)
 
 Plans:
 
@@ -540,7 +540,7 @@ Plans:
 **Gap closure** *(from 47.1-UAT.md test 11 and the ruling "yes plan fix for test 11", 2026-12-11)*
 
 **Gap wave 10** *(blocked on gap wave 9 completion)*
-- [ ] 47.1-26-PLAN.md — Workflow 05 step 8, `flow: pr` with `merger: agent`: after pushing T, wait up to 10 minutes for the host's required checks on T (`gh pr checks <n> --required --watch --fail-fast`) before the head read and the merge; a failed, unreadable or timed-out wait is `AWAITING_HUMAN_MERGE`, never retried; the host-refusal stop bullet names it (G-47.1-11; DLV-06) (gap wave 10)
+- [x] 47.1-26-PLAN.md — Workflow 05 step 8, `flow: pr` with `merger: agent`: after pushing T, wait up to 10 minutes for the host's required checks on T (`gh pr checks <n> --required --watch --fail-fast`) before the head read and the merge; a failed, unreadable or timed-out wait is `AWAITING_HUMAN_MERGE`, never retried; the host-refusal stop bullet names it (G-47.1-11; DLV-06) (gap wave 10)
 
 **Notes**: Promoted from backlog 999.15 (2026-11-28, human). Found by the human while testing grugops 3.0, which refused the fast flow on local `main`. It conflicts with the hard Safety constraint (agents never merge a protected branch; the git host is the hard floor; the installer writes Claude Code `permissions.ask` rules for merges), so discuss-phase must record a human decision that narrows or supersedes that rule, for example: the rule binds only the branches the human declared protected.
 
@@ -567,7 +567,7 @@ Plans:
 | 45. Traceability, build requests and architecture as input | v3.1 | 16/16 | Complete    | 2026-11-27 |
 | 46. One-command install and install --migrate docs | v3.1 | 26/26 | Complete    | 2026-12-02 |
 | 47. Universal consultant | v3.1 | 34/34 | Complete    | 2026-12-07 |
-| 47.1. Configurable fast flow to local main | v3.1 | 25/25 | In Progress | - |
+| 47.1. Configurable fast flow to local main | v3.1 | 26/26 | In Progress | - |
 | 48. Feature docs and the 3.1.0 release | v3.1 | 0/TBD | Not started | - |
 
 ## Backlog

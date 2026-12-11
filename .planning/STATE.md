@@ -5,16 +5,16 @@ milestone_name: Upstream design, consultation and one-command install
 current_phase: "47.1"
 current_phase_name: Configurable fast flow to local main (INSERTED)
 status: verifying
-stopped_at: Completed 47.1-25-PLAN.md
-last_updated: "2026-12-11T16:06:43.265Z"
+stopped_at: Completed 47.1-26-PLAN.md
+last_updated: "2026-12-11T20:53:28.541Z"
 last_activity: 2026-12-11
 last_activity_desc: Phase 47.1 execution started
-state_head: 828a8b2fac9fcbfc665200fc4b1eb53f21cbc3a0
+state_head: b027f52b1773684432c92fa34014e8c9f1ce4983
 progress:
   total_phases: 6
   completed_phases: 4
-  total_plans: 115
-  completed_plans: 115
+  total_plans: 116
+  completed_plans: 116
   percent: 67
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-07 after Phase 47)
 ## Current Position
 
 Phase: 47.1 (Configurable fast flow to local main (INSERTED)) — EXECUTING
-Plan: 25 of 25
+Plan: 26 of 26
 Status: Phase complete — ready for verification
 Last activity: 2026-12-11 — Phase 47.1 execution started
 
@@ -1021,6 +1021,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 47.1 P22 | 7min | 3 tasks | 9 files |
 | Phase 47.1 P24 | 4min | 3 tasks | 7 files |
 | Phase 47.1 P25 | 7min | 2 tasks | 6 files |
+| Phase 47.1 P26 | 5 min | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -2916,6 +2917,8 @@ Recent decisions affecting current work:
 - [Phase 47.1]: 47.1-24: the gate reads target's copy of .grugops/test-skips.md (git show to a temp file outside the repo; missing file = empty, justifies no skip), and step 8 refuses any branch that changed the registry since merge base B (ruling 6 fix)
 - [Phase 47.1]: 47.1-25: a Workflow 05 landing runs claim.js done after the landing observation and before the records commit that becomes T, so the release reaches target with the merge (G-47.1-8)
 - [Phase 47.1]: 47.1-25: a landing merge that does not go through leaves the landing subtask in done/; a later landing runs as a new subtask with a new id
+- [Phase 47.1]: Under delivery.flow pr with delivery.merger agent, Workflow 05 step 8 waits for the host's required checks on T with `gh pr checks <n> --required --watch --fail-fast` (10-minute limit) after the landing records and before the headRefOid read; a failed, unreadable or timed-out wait is AWAITING_HUMAN_MERGE and is never restarted (G-47.1-11, plan 47.1-26)
+- [Phase 47.1]: Two 'no checks reported' lines 30 seconds apart let the agent merge go on, because the host decides at the merge; no dial was added for the wait limit (plan 47.1-26)
 
 ### Pending Todos
 
@@ -3332,8 +3335,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-11T16:06:41.789Z
-Stopped at: Completed 47.1-25-PLAN.md
+Last session: 2026-12-11T20:53:26.996Z
+Stopped at: Completed 47.1-26-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
