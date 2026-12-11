@@ -3869,3 +3869,54 @@ describe("the landing subtask's claim release lands with the merge (47.1-25; G-4
     expect(step(WF16, 5).endsWith(WF16_STEP5)).toBe(true);
   });
 });
+
+describe("the agent merge waits for the host's required checks on T (47.1-26; G-47.1-11)", () => {
+  // Plan 47.1-26 closes UAT gap G-47.1-11, found by UAT test 11, on the maintainer's ruling "yes plan fix for test 11"
+  // (2026-12-11). Evidence: PR #4 on abitwise/grugops-uat-471. QE pushed T 296050d and merged at 20:17:05, while the
+  // required `test` run on T ran from 20:17:03 to 20:17:16. The host refused, and the landing ended
+  // `AWAITING_HUMAN_MERGE` although every check held. Under `delivery.flow: pr` with `delivery.merger: agent`, Workflow 05
+  // step 8 now waits, bounded, for the host's required checks on T after the landing records and before the head read.
+  const agentMerge = (): string => {
+    const line = section(WF05, "Steps")
+      .split("\n")
+      .find((l) => l.startsWith("   **`delivery.flow: pr` with `delivery.merger: agent`.**"));
+    expect(line, "no agent-merge paragraph in `## Steps`").toBeDefined();
+    return line as string;
+  };
+  const RECORDS = "Write the landing records.";
+  const WAIT = [
+    "T is a new head, so wait until the host's required checks on T have finished.",
+    "Run `gh pr checks <n> --required --watch --fail-fast`, with a time limit of 10 minutes.",
+    "Exit `0` means every required check passed.",
+    "When it prints `no checks reported` or `no required checks reported`, run it once more 30 seconds later.",
+    "When it prints either line again, go on: the host decides at the merge.",
+    "Any other result, or a wait that reaches the limit, means no merge, even when the checks pass later.",
+    "Stop with `AWAITING_HUMAN_MERGE`, and never start the wait again.",
+  ];
+  const HEAD_READ = "Read the pull request's head with `gh pr view <n> --json headRefOid`.";
+  const KEPT = [
+    "Never pass `--admin`, never use `--auto`, and never approve your own pull request.",
+    "When the host refuses for any reason, do not work around it.",
+    "gh pr merge <n> --match-head-commit <T>",
+  ];
+
+  it("G-47.1-11: the agent merge waits for the required checks on T between the landing records and the head read", () => {
+    expect(agentMerge()).toContain(`${RECORDS} ${WAIT.join(" ")} ${HEAD_READ}`);
+  });
+
+  it("G-47.1-11: the wait comes before the head read and the merge, and no other paragraph names it", () => {
+    expect(occurrences(WF05, "gh pr checks")).toBe(1);
+    const p = agentMerge();
+    const wait = p.indexOf("gh pr checks");
+    expect(wait).toBeGreaterThanOrEqual(0);
+    expect(wait).toBeLessThan(p.indexOf("--json headRefOid"));
+    expect(p.indexOf("--json headRefOid")).toBeLessThan(p.indexOf("gh pr merge <n>"));
+  });
+
+  it("G-47.1-11: the paragraph keeps its merge rules", () => {
+    const p = agentMerge();
+    for (const kept of KEPT) {
+      expect(p, `the agent-merge paragraph lost ${kept}`).toContain(kept);
+    }
+  });
+});
