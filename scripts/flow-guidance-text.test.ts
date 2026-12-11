@@ -3929,7 +3929,12 @@ describe("the agent merge waits for the host's required checks on T (47.1-26; G-
   });
 
   // Task 2: the host-refusal stop bullet names the wait's failure, untagged, and the section keeps seven bullets.
-  const STOP_WAIT = "It also holds when a required check on T fails, cannot be read, or does not finish within the wait's time limit.";
+  // Moved by plan 47.1-27 (WR-11): the bullet now names exactly the wait outcomes step 8 stops on, so the two no-checks
+  // lines step 8 goes on from no longer read as a stop.
+  const STOP_WAIT =
+    "It also holds when the wait for the required checks on T reaches its time limit. " +
+    "It holds as well when that wait ends in any result step 8 does not go on from. " +
+    "Step 8 goes on only after exit `0`, or after a `no checks reported` or `no required checks reported` line it takes as the second.";
 
   it("G-47.1-11: the host-refusal stop bullet covers a required check that fails, cannot be read or does not finish", () => {
     const all = bullets(section(WF05, "Stop conditions"));

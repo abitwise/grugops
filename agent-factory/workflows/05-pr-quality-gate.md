@@ -88,7 +88,7 @@ Record `Gate pass rate` in `memory-bank/plans/metrics.md`.
 - The ticket is too large to land cleanly through the gate -> `SPLIT_REQUIRED`. Stop and route it back for splitting. A state-check result is never a stop condition; Step 3 records it.
 - `delivery.review` is `manual` and no named human has recorded approval for S -> `AWAITING_HUMAN_REVIEW`. Stop; the landing waits. The same holds when `delivery.merger` is `agent` and no named human has accepted each Security/NFR risk (step 8).
 - A landing conflict survives the Software Engineer's rebase -> no merge is made. Stop and move the ticket to `Blocked`.
-- The host refuses the agent merge -> `AWAITING_HUMAN_MERGE`. Stop and leave the merge to a human. The same holds when the pull request's base is not `delivery.target`, or its head is not T. It also holds when a required check on T fails, cannot be read, or does not finish within the wait's time limit.
+- The host refuses the agent merge -> `AWAITING_HUMAN_MERGE`. Stop and leave the merge to a human. The same holds when the pull request's base is not `delivery.target`, or its head is not T. It also holds when the wait for the required checks on T reaches its time limit. It holds as well when that wait ends in any result step 8 does not go on from. Step 8 goes on only after exit `0`, or after a `no checks reported` or `no required checks reported` line it takes as the second.
 - A step-8 check is missing, other than a named human's approval or risk acceptance -> no merge. Record an `observation` naming the check. The result is `BLOCKED_NEEDS_FIX` under `delivery.flow: local-main`, or `AWAITING_HUMAN_MERGE` under `delivery.flow: pr`. The board row's owner becomes `named human`.
 
 ## Done condition
