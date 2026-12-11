@@ -3846,4 +3846,26 @@ describe("the landing subtask's claim release lands with the merge (47.1-25; G-4
     expect(steps).toContain("write no landing record after it");
     expect(steps).toContain("A note written after the landing stays on the working branch.");
   });
+
+  // Task 2: the claim protocol names the one landing exception where a reader looks for it.
+  const WF17_STEP7 = "A Workflow 05 landing runs `done` before it commits the landing records, so its release lands with the merge.";
+  const WF17_DONE =
+    "A Workflow 05 landing released it before its landing records were committed, so `target` holds no claim for the landed ticket.";
+  const WF16_STEP5 = "A Workflow 05 landing runs it earlier, as Workflow 17 step 7 says.";
+
+  it("G-47.1-8: Workflow 17 step 7 names the landing exception", () => {
+    const s = step(WF17, 7);
+    expect(s).toContain(`Never move a subtask by hand. ${WF17_STEP7}`);
+    expect(s).toContain("as the role's last act");
+  });
+
+  it("G-47.1-8: Workflow 17's Done condition says a landing released its claim before its records were committed", () => {
+    expect(section(WF17, "Done condition")).toContain(
+      `Its claim directory was released, so \`now-running.md\` shows only running work. ${WF17_DONE}`,
+    );
+  });
+
+  it("G-47.1-8: Workflow 16 step 5 points at the exception", () => {
+    expect(step(WF16, 5).endsWith(WF16_STEP5)).toBe(true);
+  });
 });
