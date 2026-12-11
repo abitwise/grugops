@@ -3730,4 +3730,62 @@ describe("the host gate result names its commit, and the gate reads `target`'s s
     expect(step(WF05, 8)).toContain(`${R14} ${ONLY_S}`);
     expect(occurrences(WF05, "On a host with no gate stamp")).toBe(1);
   });
+  // Task 2 (G-47.1-6, round-3 CR-01): the checker reads `target`'s copy of the registry, and step 8 refuses a branch
+  // that changed it since the merge base B.
+  const INTEGRITY_FIRST = "Run test-integrity **after** unit and e2e, which produce the skip count.";
+  const TARGET_COPY = [
+    "The checker reads `target`'s copy of `.grugops/test-skips.md`, so a row on the working branch justifies nothing.",
+    "Write that copy with `git show <target>:.grugops/test-skips.md` to a temporary file `<copy>` outside the repository.",
+    "`<target>` is the branch step 7 names.",
+    "When `target` lacks the file, make `<copy>` an empty file, which justifies no skip.",
+    "The gate invokes the materialized checker: `node tools/grugops/skip-integrity.js <copy> --skip-count <N>`.",
+  ];
+  /** The checker argument Workflow 05 named at 496a8087: the working tree's registry. Test-only; never in the workflow. */
+  const OLD_CHECKER_CALL = "`node tools/grugops/skip-integrity.js .grugops/test-skips.md --skip-count <N>`";
+  const MERGE_STYLE_KEPT = "T's copy keeps B's `delivery.target` and `delivery.merge_style`.";
+  const REGISTRY_CHECK = [
+    "`git diff --quiet B T -- .grugops/test-skips.md` exits `0`.",
+    "A working branch that changes the skip registry never lands by agent.",
+  ];
+  const CHECKLIST_ITEM = "- the diff adds, edits or removes no row of `.grugops/test-skips.md`";
+  const CONFIG_CELL = "checks `target`'s copy of the human-owned `.grugops/test-skips.md` registry (Workflow 05 step 3):";
+  const REVIEW_CHECKLIST = readFileSync(join(ROOT, "agent-factory/checklists/pr-review-checklist.md"), "utf8");
+
+  it("G-47.1-6 (CR-01): the test-integrity step runs the checker on `target`'s copy", () => {
+    const line = section(WF05, "Steps")
+      .split("\n")
+      .find((l) => l.startsWith(`   - ${INTEGRITY_FIRST}`));
+    expect(line, "no test-integrity bullet in `## Steps`").toBeDefined();
+    const bullet = line as string;
+    expect(bullet).toContain(`${INTEGRITY_FIRST} ${TARGET_COPY[0]}`);
+    let at = bullet.indexOf(TARGET_COPY[0]);
+    for (const sentence of TARGET_COPY.slice(1)) {
+      const next = bullet.indexOf(sentence);
+      expect(next, `the test-integrity bullet does not say "${sentence}" after the one before it`).toBeGreaterThan(at);
+      at = next;
+    }
+    expect(WF05).not.toContain(OLD_CHECKER_CALL);
+  });
+
+  it("G-47.1-6: step 8 refuses a branch that changes the skip registry", () => {
+    const s = step(WF05, 8);
+    expect(s).toContain(`${MERGE_STYLE_KEPT} ${REGISTRY_CHECK.join(" ")}`);
+    expect(s.indexOf(REGISTRY_CHECK[1])).toBeLessThan(s.indexOf("If any one of these is missing, do not merge."));
+  });
+
+  it("G-47.1-6: the review checklist asks about registry rows", () => {
+    const lines = REVIEW_CHECKLIST.split("\n");
+    const item = lines.indexOf(CHECKLIST_ITEM);
+    expect(item, "the checklist has no registry item").toBeGreaterThanOrEqual(0);
+    expect(item).toBeGreaterThan(lines.indexOf("- tests meaningful, not flaky"));
+    expect(item).toBeLessThan(lines.indexOf("## Lean lens (advisory)"));
+  });
+
+  it("G-47.1-6: the config reference names `target`'s copy", () => {
+    expect(CONFIG).toContain(CONFIG_CELL);
+  });
+
+  it("G-47.1-6: Workflow 05 keeps seven stop bullets", () => {
+    expect(bullets(section(WF05, "Stop conditions"))).toHaveLength(7);
+  });
 });
