@@ -4,17 +4,17 @@ milestone: v3.1
 milestone_name: Upstream design, consultation and one-command install
 current_phase: "47.1"
 current_phase_name: Configurable fast flow to local main (INSERTED)
-status: verifying
-stopped_at: Completed 47.1-22-PLAN.md
-last_updated: "2026-12-09T19:43:43.454Z"
-last_activity: 2026-12-09
+status: executing
+stopped_at: Completed 47.1-24-PLAN.md
+last_updated: "2026-12-11T15:58:15.061Z"
+last_activity: 2026-12-11
 last_activity_desc: Phase 47.1 execution started
-state_head: 4feec6ff0fb1851e38e334011086bb4fd0a0541f
+state_head: c2f91bff23a8754a25a190047e7c458f5da4792b
 progress:
   total_phases: 6
   completed_phases: 4
-  total_plans: 113
-  completed_plans: 113
+  total_plans: 115
+  completed_plans: 114
   percent: 67
 ---
 
@@ -30,9 +30,9 @@ See: .planning/PROJECT.md (updated 2026-12-07 after Phase 47)
 ## Current Position
 
 Phase: 47.1 (Configurable fast flow to local main (INSERTED)) — EXECUTING
-Plan: 23 of 23
-Status: Phase complete — ready for verification
-Last activity: 2026-12-09 — Phase 47.1 execution started
+Plan: 25 of 25
+Status: Ready to execute
+Last activity: 2026-12-11 — Phase 47.1 execution started
 
 ## Gap-closure round 7 — PLANNED 2026-08-06, ready to execute
 
@@ -1019,6 +1019,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 47.1 P21 | 5 min | 2 tasks | 3 files |
 | Phase 47.1 P23 | 9 min | 3 tasks | 13 files |
 | Phase 47.1 P22 | 7min | 3 tasks | 9 files |
+| Phase 47.1 P24 | 4min | 3 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -2910,6 +2911,8 @@ Recent decisions affecting current work:
 - [Phase 47.1]: 47.1-23: BANNED_CLAIM_SCAN_COUNT 303 -> 304 measured in a detached worktree at HEAD, because the untracked grugops-roadmap-proposal.md adds a publicDocs member in the main tree
 - [Phase 47.1]: 47.1-22: Workflow 04 step 5 reads the ticket's ## Delivery section and the project delivery on target and on the working branch before combining them as Workflow 05 step 7 says (ruling 4 fix); the board contract, Software Engineer, Workflow 00 step 12 and config reference say the same
 - [Phase 47.1]: 47.1-22: round-2 review CR-01 and WR-02 recorded fixed by hand in 47.1-REVIEW-DISPOSITION.md (open: 5); WR-01, WR-03, WR-04, IN-01, IN-02 stay open
+- [Phase 47.1]: 47.1-24: a host gate result counts for S only when its observation names S as the commit the gate ran against (ruling 7 fix)
+- [Phase 47.1]: 47.1-24: the gate reads target's copy of .grugops/test-skips.md (git show to a temp file outside the repo; missing file = empty, justifies no skip), and step 8 refuses any branch that changed the registry since merge base B (ruling 6 fix)
 
 ### Pending Todos
 
@@ -3326,8 +3329,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-09T19:43:41.952Z
-Stopped at: Completed 47.1-22-PLAN.md
+Last session: 2026-12-11T15:58:13.576Z
+Stopped at: Completed 47.1-24-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
