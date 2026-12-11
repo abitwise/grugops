@@ -253,8 +253,8 @@ None recorded.
 The index `memory-bank/plans/traceability.md` keeps one line for the ticket:
 `| ABC-001 | [ABC-001](traceability/ABC-001.md) |`.
 
-Every check passed. On a host repository no gate stamp exists, so the gate records an
-`observation` that no verdict stands behind the run, and publishes:
+Every check passed. On a host repository no gate stamp exists, so the gate records an `observation`,
+naming the commit it ran against, that no verdict stands behind the run, and publishes:
 
 ```text
 READY_FOR_HUMAN_REVIEW
