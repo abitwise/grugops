@@ -4095,4 +4095,51 @@ describe("the agent merge reports LANDED only on a merged pull request, retries 
     expect(b.endsWith(STOP_MERGED)).toBe(true);
     expect(b).not.toContain("checkpoint");
   });
+
+  // Task 2 (WR-12, WR-13): the first head read gets one bounded retry, the no-pause route is the host's refusal, and the
+  // result names the wait route.
+  const RECORDS = "Write the landing records.";
+  const HEAD_READ = "Read the pull request's head with `gh pr view <n> --json headRefOid`.";
+  const HEAD_AGAIN = "Read the head again with `gh pr view <n> --json headRefOid`.";
+  const NOT_T = "When it is not T, stop with `AWAITING_HUMAN_MERGE`.";
+  const WAIT_START = "T is a new head, so wait until the host's required checks on T have finished.";
+  const RETRY = [
+    "When it is not T, pause about 30 seconds with a wait your host allows, then read it once more.",
+    "When your host refuses that pause, read it once more at once.",
+    "When it is still not T, stop with `AWAITING_HUMAN_MERGE`.",
+  ];
+  const LIMIT = "The 10-minute limit counts from the first head read and covers every pause.";
+  const ROUTE = "When your host refuses a pause of about 30 seconds, take the first line as the second.";
+  const NEVER_AGAIN = "Stop with `AWAITING_HUMAN_MERGE`, and never start the wait again.";
+  const RECORD_ROUTE = [
+    "When the wait printed either line, the result carries the line `wait: paused <s> s`, with the seconds paused, or `wait: no pause`.",
+    "The Orchestrator tells the human that line.",
+  ];
+  const STOP_ROUTE = [
+    "Step 8 goes on only after exit `0`, or after a second `no checks reported` or `no required checks reported` line.",
+    "A first such line counts as the second only when the host refused the pause after it.",
+  ];
+
+  it("G-47.1-14 WR-12: a first head read that is not T gets one bounded retry, then stops", () => {
+    const p = agentMerge();
+    expect(p).toContain(`${RECORDS} ${HEAD_READ} ${RETRY.join(" ")} ${WAIT_START}`);
+    expect(p).toContain(LIMIT);
+    expect(p).not.toContain("counts from the first run");
+    expect(p).toContain(`${HEAD_AGAIN} ${NOT_T} Merge the pull request`);
+    expect(occurrences(p, NOT_T)).toBe(1);
+    expect(occurrences(WF05, "--json headRefOid")).toBe(2);
+  });
+
+  it("G-47.1-14 WR-13: the no-pause route is the host's refusal, and the result names the wait route", () => {
+    const p = agentMerge();
+    expect(p).toContain(ROUTE);
+    expect(p).not.toContain("allows no such pause");
+    expect(p).toContain(`${NEVER_AGAIN} ${RECORD_ROUTE.join(" ")} ${HEAD_AGAIN}`);
+  });
+
+  it("G-47.1-14 WR-13: the stop bullet counts a first no-checks line as the second only after a refused pause", () => {
+    const b = refusedBullet();
+    expect(b).toContain(`${STOP_ROUTE.join(" ")} ${STOP_MERGED}`);
+    expect(b).not.toContain("line it takes as the second");
+  });
 });
