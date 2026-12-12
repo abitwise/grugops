@@ -3886,17 +3886,27 @@ describe("the agent merge waits for the host's required checks on T (47.1-26; G-
   const RECORDS = "Write the landing records.";
   // Moved by plan 47.1-27 under ruling "12 fix all" (2026-12-11; round-5 WR-09, WR-10, IN-03 folded; G-47.1-12): the
   // exit-0 and pause sentences changed, and the head is now read before the wait and again after it.
+  // Moved again by plan 47.1-28 under ruling "14 fix all, Olger" (2026-12-12; round-6 WR-12, WR-13; G-47.1-14): the
+  // limit and no-pause sentences changed, and two route sentences follow the never-start-again sentence.
   const WAIT = [
     "T is a new head, so wait until the host's required checks on T have finished.",
     "Run `gh pr checks <n> --required --watch --fail-fast`, with a time limit of 10 minutes.",
     "Exit `0` means no required check gh saw on T failed or is still pending.",
     "When it prints `no checks reported` or `no required checks reported`, pause about 30 seconds with a wait your host allows.",
     "Then run it once more.",
-    "The 10-minute limit counts from the first run and covers the pause.",
-    "When your host allows no such pause, take the first line as the second.",
+    "The 10-minute limit counts from the first head read and covers every pause.",
+    "When your host refuses a pause of about 30 seconds, take the first line as the second.",
     "When it prints either line again, go on: the host decides at the merge.",
     "Any other result, or a wait that reaches the limit, means no merge, even when the checks pass later.",
     "Stop with `AWAITING_HUMAN_MERGE`, and never start the wait again.",
+    "When the wait printed either line, the result carries the line `wait: paused <s> s`, with the seconds paused, or `wait: no pause`.",
+    "The Orchestrator tells the human that line.",
+  ];
+  // Plan 47.1-28 (WR-12) gave the first head read one bounded retry.
+  const RETRY = [
+    "When it is not T, pause about 30 seconds with a wait your host allows, then read it once more.",
+    "When your host refuses that pause, read it once more at once.",
+    "When it is still not T, stop with `AWAITING_HUMAN_MERGE`.",
   ];
   const HEAD_READ = "Read the pull request's head with `gh pr view <n> --json headRefOid`.";
   const HEAD_AGAIN = "Read the head again with `gh pr view <n> --json headRefOid`.";
@@ -3907,8 +3917,10 @@ describe("the agent merge waits for the host's required checks on T (47.1-26; G-
     "gh pr merge <n> --match-head-commit <T>",
   ];
 
-  it("G-47.1-11: the agent merge waits for the required checks on T between the landing records and the head read", () => {
-    expect(agentMerge()).toContain(`${RECORDS} ${HEAD_READ} ${NOT_T} ${WAIT.join(" ")} ${HEAD_AGAIN} ${NOT_T}`);
+  it("G-47.1-11: the agent merge waits for the required checks on T between the two head reads", () => {
+    expect(agentMerge()).toContain(
+      `${RECORDS} ${HEAD_READ} ${RETRY.join(" ")} ${WAIT.join(" ")} ${HEAD_AGAIN} ${NOT_T}`,
+    );
   });
 
   it("G-47.1-11: the wait comes before the head read and the merge, and no other paragraph names it", () => {
@@ -3930,13 +3942,15 @@ describe("the agent merge waits for the host's required checks on T (47.1-26; G-
 
   // Task 2: the host-refusal stop bullet names the wait's failure, untagged, and the section keeps seven bullets.
   // Moved by plan 47.1-27 (WR-11): the bullet now names exactly the wait outcomes step 8 stops on, so the two no-checks
-  // lines step 8 goes on from no longer read as a stop.
+  // lines step 8 goes on from no longer read as a stop. Moved by plan 47.1-28 (WR-13): a first no-checks line counts
+  // only after a refused pause.
   const STOP_WAIT =
     "It also holds when the wait for the required checks on T reaches its time limit. " +
     "It holds as well when that wait ends in any result step 8 does not go on from. " +
-    "Step 8 goes on only after exit `0`, or after a `no checks reported` or `no required checks reported` line it takes as the second.";
+    "Step 8 goes on only after exit `0`, or after a second `no checks reported` or `no required checks reported` line. " +
+    "A first such line counts as the second only when the host refused the pause after it.";
 
-  it("G-47.1-11: the host-refusal stop bullet covers a required check that fails, cannot be read or does not finish", () => {
+  it("G-47.1-11: the host-refusal stop bullet covers a wait that reaches its limit or ends in a result step 8 does not go on from", () => {
     const all = bullets(section(WF05, "Stop conditions"));
     const refused = all.filter((b) => b.includes("host refuses the agent merge"));
     expect(refused).toHaveLength(1);
@@ -3967,22 +3981,29 @@ describe("the required-check wait names its pause, reads the head as T before an
   const NOT_T = "When it is not T, stop with `AWAITING_HUMAN_MERGE`.";
   const WAIT_START = "T is a new head, so wait until the host's required checks on T have finished.";
   const EXIT_ZERO = "Exit `0` means no required check gh saw on T failed or is still pending.";
+  // Moved by plan 47.1-28 (WR-12, WR-13; G-47.1-14)
   const PAUSE = [
     "When it prints `no checks reported` or `no required checks reported`, pause about 30 seconds with a wait your host allows.",
     "Then run it once more.",
-    "The 10-minute limit counts from the first run and covers the pause.",
-    "When your host allows no such pause, take the first line as the second.",
+    "The 10-minute limit counts from the first head read and covers every pause.",
+    "When your host refuses a pause of about 30 seconds, take the first line as the second.",
     "When it prints either line again, go on: the host decides at the merge.",
   ];
+  // Plan 47.1-28 (WR-12) gave the first head read one bounded retry.
+  const FIRST_STOP =
+    "When it is not T, pause about 30 seconds with a wait your host allows, then read it once more. " +
+    "When your host refuses that pause, read it once more at once. " +
+    "When it is still not T, stop with `AWAITING_HUMAN_MERGE`.";
 
   it("G-47.1-12 WR-10: the head is read as T right after the landing records, before the wait", () => {
-    expect(agentMerge()).toContain(`${RECORDS} ${HEAD_READ} ${NOT_T} ${WAIT_START}`);
+    expect(agentMerge()).toContain(`${RECORDS} ${HEAD_READ} ${FIRST_STOP} ${WAIT_START}`);
   });
 
   it("G-47.1-12 WR-10: the order is head read, wait, head read again, merge", () => {
     expect(occurrences(WF05, "--json headRefOid")).toBe(2);
     const p = agentMerge();
-    expect(occurrences(p, NOT_T)).toBe(2);
+    // Plan 47.1-28 (WR-12) gave the first read a retry, so the plain not-T stop now follows only the second read.
+    expect(occurrences(p, NOT_T)).toBe(1);
     const first = p.indexOf("--json headRefOid");
     expect(first).toBeGreaterThanOrEqual(0);
     expect(first).toBeLessThan(p.indexOf("gh pr checks"));
@@ -4004,10 +4025,12 @@ describe("the required-check wait names its pause, reads the head as T before an
   });
 
   // Task 2 (WR-11): the host-refusal stop bullet names exactly the wait outcomes step 8 stops on, untagged.
+  // Moved by plan 47.1-28 (WR-13; G-47.1-14): a first no-checks line counts as the second only after a refused pause.
   const STOP_WAIT = [
     "It also holds when the wait for the required checks on T reaches its time limit.",
     "It holds as well when that wait ends in any result step 8 does not go on from.",
-    "Step 8 goes on only after exit `0`, or after a `no checks reported` or `no required checks reported` line it takes as the second.",
+    "Step 8 goes on only after exit `0`, or after a second `no checks reported` or `no required checks reported` line.",
+    "A first such line counts as the second only when the host refused the pause after it.",
   ];
 
   it("G-47.1-12 WR-11: the host-refusal stop bullet names exactly the wait outcomes step 8 stops on", () => {
