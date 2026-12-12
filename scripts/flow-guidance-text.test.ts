@@ -4015,7 +4015,11 @@ describe("the required-check wait names its pause, reads the head as T before an
     const refused = all.filter((b) => b.includes("host refuses the agent merge"));
     expect(refused).toHaveLength(1);
     expect(refused[0]).toContain(`or its head is not T. ${STOP_WAIT.join(" ")}`);
-    expect(refused[0].endsWith(STOP_WAIT[2])).toBe(true);
+    // Moved by plan 47.1-28 (CR-03; G-47.1-14): the bullet now ends with the sentence on a pull request whose state is
+    // not `MERGED`, so the wait sentences no longer end it.
+    expect(
+      refused[0].endsWith("It holds too when the pull request's state is not `MERGED` after the merge command."),
+    ).toBe(true);
     expect(refused[0]).not.toContain("cannot be read");
     expect(refused[0]).not.toContain("checkpoint");
     expect(all).toHaveLength(7);
