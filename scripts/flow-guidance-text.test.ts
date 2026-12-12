@@ -4040,8 +4040,12 @@ describe("the required-check wait names its pause, reads the head as T before an
     expect(refused[0]).toContain(`or its head is not T. ${STOP_WAIT.join(" ")}`);
     // Moved by plan 47.1-28 (CR-03; G-47.1-14): the bullet now ends with the sentence on a pull request whose state is
     // not `MERGED`, so the wait sentences no longer end it.
+    // Moved again by plan 47.1-29 (WR-16; G-47.1-15): the bullet now ends with the sentence on a refused merge whose state
+    // reads `MERGED` with head T.
     expect(
-      refused[0].endsWith("It holds too when the pull request's state is not `MERGED` after the merge command."),
+      refused[0].endsWith(
+        "A refused merge does not stop the landing when the state then reads `MERGED` and the head is T.",
+      ),
     ).toBe(true);
     expect(refused[0]).not.toContain("cannot be read");
     expect(refused[0]).not.toContain("checkpoint");
@@ -4079,21 +4083,27 @@ describe("the agent merge reports LANDED only on a merged pull request, retries 
   const REFUSED =
     "When the host refuses for any reason, do not work around it. " +
     "The result is then `AWAITING_HUMAN_MERGE`, and a human merges.";
+  // Moved by plan 47.1-29 under ruling "15 fix all, WR-16 option a, Olger" (2026-12-12; round-7 WR-16; G-47.1-15): the
+  // state read takes the head too, `LANDED` needs head T, and a `MERGED` state with another head is AWAITING_HUMAN_MERGE.
   const MERGED_CHECK = [
-    "After the merge command, whatever it printed, read `gh pr view <n> --json state --jq .state`.",
-    "The result is `LANDED` only when it prints `MERGED`.",
+    "After the merge command, whatever it printed, read `gh pr view <n> --json state,headRefOid`.",
+    "The result is `LANDED` only when the state is `MERGED` and the head is T, even after a refusal.",
     "The landing records reached `target` with the merge.",
+    "When the state is `MERGED` and the head is not T, the result is `AWAITING_HUMAN_MERGE`, and the Orchestrator tells the human which head merged.",
     "Any other state means no merge yet, for example a pull request waiting in a merge queue.",
     "Then read `gh pr view <n> --json autoMergeRequest --jq .autoMergeRequest`.",
     "When it prints anything but `null`, run `gh pr merge <n> --disable-auto`.",
     "The result is `AWAITING_HUMAN_MERGE`, and the Orchestrator tells the human which state gh printed.",
   ];
-  const STOP_MERGED = "It holds too when the pull request's state is not `MERGED` after the merge command.";
+  // Moved by plan 47.1-29 (WR-16; G-47.1-15): the state clause names a head that is not T too.
+  const STOP_MERGED =
+    "It holds too when the pull request's state is not `MERGED`, or its head is not T, after the merge command.";
 
   it("G-47.1-14 CR-03: the result is LANDED only when the pull request's state reads MERGED after the merge command", () => {
     const p = agentMerge();
     expect(p).toContain(`${REFUSED} ${MERGED_CHECK.join(" ")}`);
-    expect(p.endsWith(MERGED_CHECK[6])).toBe(true);
+    // Moved by plan 47.1-29 (WR-15; G-47.1-15): the paragraph now ends with the merge-queue sentences.
+    expect(p.endsWith("The Orchestrator tells the human both.")).toBe(true);
     expect(occurrences(p, "`LANDED`")).toBe(1);
     const merge = p.indexOf("gh pr merge <n> --match-head-commit <T>");
     expect(merge).toBeGreaterThanOrEqual(0);
@@ -4103,7 +4113,10 @@ describe("the agent merge reports LANDED only on a merged pull request, retries 
   it("G-47.1-14 CR-03: the state and auto-merge reads appear once, and the merge rules stay byte for byte", () => {
     expect(occurrences(WF05, "--json state")).toBe(1);
     expect(occurrences(WF05, "--json autoMergeRequest")).toBe(1);
-    expect(occurrences(WF05, "--disable-auto")).toBe(1);
+    // Moved by plan 47.1-29 (WR-15; G-47.1-15): a second `--disable-auto` names the case where it fails; the command
+    // itself still occurs once.
+    expect(occurrences(WF05, "--disable-auto")).toBe(2);
+    expect(occurrences(WF05, "gh pr merge <n> --disable-auto")).toBe(1);
     for (const kept of [
       "Never pass `--admin`, never use `--auto`, and never approve your own pull request.",
       "When the host refuses for any reason, do not work around it.",
@@ -4115,7 +4128,11 @@ describe("the agent merge reports LANDED only on a merged pull request, retries 
 
   it("G-47.1-14 CR-03: the host-refusal stop bullet names a pull request whose state is not MERGED", () => {
     const b = refusedBullet();
-    expect(b.endsWith(STOP_MERGED)).toBe(true);
+    // Moved by plan 47.1-29 (WR-16; G-47.1-15): a sentence on a refused merge that reads `MERGED` with head T follows.
+    expect(b).toContain(STOP_MERGED);
+    expect(
+      b.endsWith("A refused merge does not stop the landing when the state then reads `MERGED` and the head is T."),
+    ).toBe(true);
     expect(b).not.toContain("checkpoint");
   });
 
