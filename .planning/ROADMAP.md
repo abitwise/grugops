@@ -465,7 +465,6 @@ Plans:
 **Plans:** 29/30 plans executed (1 more gap-closure plan planned 2026-12-12 from 47.1-UAT.md test 16 and the ruling "For rulings - use suggested fixes": G-47.1-16; 1 more gap-closure plan planned 2026-12-12 from 47.1-UAT.md test 15 and the ruling "15 fix all, WR-16 option a, Olger": G-47.1-15; 1 more gap-closure plan planned 2026-12-12 from 47.1-UAT.md test 14 and the ruling "14 fix all, Olger": G-47.1-14; 1 more gap-closure plan planned 2026-12-11 from 47.1-UAT.md test 12 and the ruling "12 fix all": G-47.1-12; 1 more gap-closure plan planned 2026-12-11 from 47.1-UAT.md test 11 and the ruling "yes plan fix for test 11": G-47.1-11; 2 more gap-closure plans planned 2026-12-11 from 47.1-UAT.md and the rulings "6 fix, 7 fix, Olger": G-47.1-6, G-47.1-7, G-47.1-8; 3 gap-closure plans planned 2026-12-09 from 47.1-UAT.md: G-47.1-1, G-47.1-3, G-47.1-4; 3 gap-closure plans planned 2026-12-09 from the 47.1-13 red-team ruling: R-02, R-03, R-04, R-06, R-07, R-10, R-11, R-12, R-13, R-15, R-17, R-18; 4 more planned 2026-12-09 from 47.1-VERIFICATION.md and 47.1-REVIEW.md: CR-01, CR-02, WR-01 to WR-06, IN-01; 47.1-20 was split out of 47.1-17 at plan check to keep each plan in budget)
 
 Plans:
-
 **Wave 1**
 - [x] 47.1-01-PLAN.md — the `delivery` grammar in `install/delivery.ts`, the validator arm and the config reference (DLV-01)
 - [x] 47.1-02-PLAN.md — the D-15 Safety text in the 27 generated adapters and the seven skills, twins and catalog (DLV-10)
@@ -498,6 +497,9 @@ Plans:
 
 **Wave 10** *(blocked on Wave 9 completion)*
 - [x] 47.1-13-PLAN.md — one red-team round on the five D-18 targets, ruled by a named human (DLV-11)
+
+**Cross-cutting constraints:** <!-- gsd:generated -->
+- No stop bullet changes: Workflow 05 keeps seven `## Stop conditions` bullets and `WORKFLOW_STOP_BULLET_COUNT` stays 69
 
 **Gap closure** *(from the 47.1-13-RED-TEAM.md ruling, 2026-12-09)*
 
