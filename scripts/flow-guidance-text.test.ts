@@ -4256,4 +4256,47 @@ describe("the agent merge lands only on MERGED with head T, names a queued pull 
     expect(b.endsWith(STOP_STATE.join(" "))).toBe(true);
     expect(b).not.toContain("checkpoint");
   });
+
+  // Task 2 (WR-14, IN-06, IN-07): the run gets what is left of the limit, the no-pause route ties to the pause after
+  // the no-checks line, every pause is recorded, and the stop bullet lets the first head read retry.
+  const WAIT_START = "T is a new head, so wait until the host's required checks on T have finished.";
+  const LIMIT_RUN =
+    "Run `gh pr checks <n> --required --watch --fail-fast`, with a time limit of what is left of the 10 minutes.";
+  const EXIT_ZERO = "Exit `0` means no required check gh saw on T failed or is still pending.";
+  const LIMIT = "The 10-minute limit counts from the first head read and covers every pause.";
+  const ROUTE = "When your host refuses the pause after that line, take the first line as the second.";
+  const NEVER_AGAIN = "Stop with `AWAITING_HUMAN_MERGE`, and never start the wait again.";
+  const RECORD_ROUTE = [
+    "When the head read was retried or the wait printed either line, the result carries a `wait:` line.",
+    "The line reads `wait: paused <s> s`, with the seconds of every pause, or `wait: no pause`.",
+    "The Orchestrator tells the human that line.",
+  ];
+  const HEAD_AGAIN = "Read the head again with `gh pr view <n> --json headRefOid`.";
+  const STOP_HEAD = "A first head read that is not T stops only when step 8's one more read is not T either.";
+
+  it("G-47.1-15 IN-07: the checks run gets only what is left of the 10 minutes counted from the first head read", () => {
+    const p = agentMerge();
+    expect(p).toContain(`${WAIT_START} ${LIMIT_RUN} ${EXIT_ZERO}`);
+    expect(p).toContain(LIMIT);
+    expect(p).not.toContain("with a time limit of 10 minutes");
+  });
+
+  it("G-47.1-15 WR-14 b: the no-pause route ties to the pause after the no-checks line", () => {
+    const p = agentMerge();
+    expect(p).toContain(`${LIMIT} ${ROUTE}`);
+    expect(p).not.toContain("refuses a pause of about 30 seconds");
+    expect(occurrences(p, "take the first line as the second")).toBe(1);
+  });
+
+  it("G-47.1-15 IN-06: the result records every pause, the head-read pause too", () => {
+    const p = agentMerge();
+    expect(p).toContain(`${NEVER_AGAIN} ${RECORD_ROUTE.join(" ")} ${HEAD_AGAIN}`);
+    expect(p).not.toContain("with the seconds paused");
+  });
+
+  it("G-47.1-15 WR-14 a: the stop bullet stops a first head read that is not T only when the one more read is not T either", () => {
+    const b = refusedBullet();
+    expect(b).toContain(`or its head is not T. ${STOP_HEAD} It also holds when the wait`);
+    expect(b).not.toContain("checkpoint");
+  });
 });
