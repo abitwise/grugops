@@ -4024,3 +4024,71 @@ describe("the required-check wait names its pause, reads the head as T before an
     expect(p).toContain("When it prints either line again, go on");
   });
 });
+
+describe("the agent merge reports LANDED only on a merged pull request, retries the first head read once, and records the wait route (47.1-28; G-47.1-14)", () => {
+  // Plan 47.1-28 closes UAT gap G-47.1-14, found by UAT test 14, on the maintainer's ruling "14 fix all, Olger" (typed
+  // 2026-12-12; no residual accepted). The ruling covers the round-6 findings CR-03, WR-12 and WR-13 in 47.1-REVIEW.md,
+  // with IN-05 riding along, on the agent-merge paragraph of Workflow 05 step 8 and the host-refusal stop bullet.
+  // CR-03: local gh 2.103.3's `gh pr merge --help` says gh turns on auto-merge or queues the pull request on a
+  // merge-queue target, so `LANDED` needs the state `MERGED`, and any auto-merge gh set up is turned off.
+  // WR-12: a first head read that is not T gets one bounded retry inside the 10-minute limit, then stops.
+  // WR-13: the no-pause route is the host's refusal, the stop bullet names that condition, and the result names the
+  // wait route for the human.
+  // IN-05: two 47.1-26 case names that stated the opposite of what they pin are renamed (no kit text).
+  const agentMerge = (): string => {
+    const line = section(WF05, "Steps")
+      .split("\n")
+      .find((l) => l.startsWith("   **`delivery.flow: pr` with `delivery.merger: agent`.**"));
+    expect(line, "no agent-merge paragraph in `## Steps`").toBeDefined();
+    return line as string;
+  };
+  const refusedBullet = (): string => {
+    const all = bullets(section(WF05, "Stop conditions"));
+    expect(all).toHaveLength(7);
+    const refused = all.filter((b) => b.includes("host refuses the agent merge"));
+    expect(refused).toHaveLength(1);
+    return refused[0];
+  };
+  const REFUSED =
+    "When the host refuses for any reason, do not work around it. " +
+    "The result is then `AWAITING_HUMAN_MERGE`, and a human merges.";
+  const MERGED_CHECK = [
+    "After the merge command, whatever it printed, read `gh pr view <n> --json state --jq .state`.",
+    "The result is `LANDED` only when it prints `MERGED`.",
+    "The landing records reached `target` with the merge.",
+    "Any other state means no merge yet, for example a pull request waiting in a merge queue.",
+    "Then read `gh pr view <n> --json autoMergeRequest --jq .autoMergeRequest`.",
+    "When it prints anything but `null`, run `gh pr merge <n> --disable-auto`.",
+    "The result is `AWAITING_HUMAN_MERGE`, and the Orchestrator tells the human which state gh printed.",
+  ];
+  const STOP_MERGED = "It holds too when the pull request's state is not `MERGED` after the merge command.";
+
+  it("G-47.1-14 CR-03: the result is LANDED only when the pull request's state reads MERGED after the merge command", () => {
+    const p = agentMerge();
+    expect(p).toContain(`${REFUSED} ${MERGED_CHECK.join(" ")}`);
+    expect(p.endsWith(MERGED_CHECK[6])).toBe(true);
+    expect(occurrences(p, "`LANDED`")).toBe(1);
+    const merge = p.indexOf("gh pr merge <n> --match-head-commit <T>");
+    expect(merge).toBeGreaterThanOrEqual(0);
+    expect(merge).toBeLessThan(p.indexOf(MERGED_CHECK[0]));
+  });
+
+  it("G-47.1-14 CR-03: the state and auto-merge reads appear once, and the merge rules stay byte for byte", () => {
+    expect(occurrences(WF05, "--json state")).toBe(1);
+    expect(occurrences(WF05, "--json autoMergeRequest")).toBe(1);
+    expect(occurrences(WF05, "--disable-auto")).toBe(1);
+    for (const kept of [
+      "Never pass `--admin`, never use `--auto`, and never approve your own pull request.",
+      "When the host refuses for any reason, do not work around it.",
+      "gh pr merge <n> --match-head-commit <T>",
+    ]) {
+      expect(occurrences(WF05, kept), `Workflow 05 must hold ${kept} exactly once`).toBe(1);
+    }
+  });
+
+  it("G-47.1-14 CR-03: the host-refusal stop bullet names a pull request whose state is not MERGED", () => {
+    const b = refusedBullet();
+    expect(b.endsWith(STOP_MERGED)).toBe(true);
+    expect(b).not.toContain("checkpoint");
+  });
+});
