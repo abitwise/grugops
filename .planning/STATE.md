@@ -5,16 +5,16 @@ milestone_name: Upstream design, consultation and one-command install
 current_phase: "47.1"
 current_phase_name: Configurable fast flow to local main (INSERTED)
 status: verifying
-stopped_at: Completed 47.1-27-PLAN.md
-last_updated: "2026-12-11T23:27:36.374Z"
-last_activity: 2026-12-11
+stopped_at: Completed 47.1-28-PLAN.md
+last_updated: "2026-12-12T12:27:30.207Z"
+last_activity: 2026-12-12
 last_activity_desc: Phase 47.1 execution started
-state_head: 6817c0f0ee0cb0f3db05b53f1af85d9ac53bf37b
+state_head: 0c7f6c1033f67d42024d24d9476bdf786152acdb
 progress:
   total_phases: 6
   completed_phases: 4
-  total_plans: 117
-  completed_plans: 117
+  total_plans: 118
+  completed_plans: 118
   percent: 67
 ---
 
@@ -30,9 +30,9 @@ See: .planning/PROJECT.md (updated 2026-12-07 after Phase 47)
 ## Current Position
 
 Phase: 47.1 (Configurable fast flow to local main (INSERTED)) — EXECUTING
-Plan: 26 of 26
+Plan: 28 of 28
 Status: Phase complete — ready for verification
-Last activity: 2026-12-11 — Phase 47.1 execution started
+Last activity: 2026-12-12 — Phase 47.1 execution started
 
 ## Gap-closure round 7 — PLANNED 2026-08-06, ready to execute
 
@@ -1023,6 +1023,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 47.1 P25 | 7min | 2 tasks | 6 files |
 | Phase 47.1 P26 | 5 min | 2 tasks | 3 files |
 | Phase 47.1 P27 | 5min | 3 tasks | 5 files |
+| Phase 47.1 P28 | 7 min | 3 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -2923,6 +2924,9 @@ Recent decisions affecting current work:
 - [Phase 47.1]: 47.1-27: agent PR merge order is head read, wait, head read again, merge; a first read that is not T stops AWAITING_HUMAN_MERGE (G-47.1-12 WR-10)
 - [Phase 47.1]: 47.1-27: no-checks pause named by what the host allows; no pause takes the first line as the second, host decides at the merge (WR-09, fail closed)
 - [Phase 47.1]: 47.1-27: host-refusal stop bullet names exactly the wait outcomes step 8 stops on (WR-11); IN-03 folded, IN-04 stays open
+- [Phase 47.1]: Agent merge reports LANDED only when the state read after the merge command prints MERGED; other states turn off auto-merge and end AWAITING_HUMAN_MERGE (G-47.1-14 CR-03)
+- [Phase 47.1]: First head read not T gets one bounded retry inside the 10-minute limit, which counts from the first head read (G-47.1-14 WR-12)
+- [Phase 47.1]: No-pause route is the host's refusal; result carries a wait: line the Orchestrator tells the human (G-47.1-14 WR-13)
 
 ### Pending Todos
 
@@ -3339,8 +3343,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-11T23:27:34.752Z
-Stopped at: Completed 47.1-27-PLAN.md
+Last session: 2026-12-12T12:27:28.552Z
+Stopped at: Completed 47.1-28-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
