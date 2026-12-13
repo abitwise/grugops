@@ -5,16 +5,16 @@ milestone_name: Upstream design, consultation and one-command install
 current_phase: "47.1"
 current_phase_name: Configurable fast flow to local main
 status: verifying
-stopped_at: Completed 47.1-30-PLAN.md
-last_updated: "2026-12-13T10:20:41.459Z"
+stopped_at: Completed 47.1-31-PLAN.md
+last_updated: "2026-12-13T18:16:03.014Z"
 last_activity: 2026-12-13
 last_activity_desc: Phase 47.1 execution started
-state_head: 267ee173658af0b5a2e2a06f4aaa09f4326b1b3a
+state_head: 38eaab5582fe7a77eaa64f9c78d68a96f4b705b9
 progress:
   total_phases: 6
   completed_phases: 4
-  total_plans: 120
-  completed_plans: 120
+  total_plans: 121
+  completed_plans: 121
   percent: 67
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-07 after Phase 47)
 ## Current Position
 
 Phase: 47.1 (Configurable fast flow to local main) — EXECUTING
-Plan: 30 of 30
+Plan: 31 of 31
 Status: Phase complete — ready for verification
 Last activity: 2026-12-13 — Phase 47.1 execution started
 
@@ -1026,6 +1026,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 47.1 P28 | 7 min | 3 tasks | 7 files |
 | Phase 47.1 P29 | 13 min | 3 tasks | 7 files |
 | Phase 47.1 P30 | 10min | 3 tasks | 6 files |
+| Phase 47.1 P31 | 6min | 3 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -2934,6 +2935,9 @@ Recent decisions affecting current work:
 - [Phase 47.1]: Phase 47.1 plan 30 (G-47.1-16 IN-13): the step-8 agent-merge paragraph and host-refusal stop bullet are pinned once in file-level AM_*/RB_* constants in scripts/flow-guidance-text.test.ts, with one agentMerge() and one refusedBullet(); the refactor landed first at the HEAD text
 - [Phase 47.1]: Phase 47.1 plan 30 (G-47.1-16 IN-09): Workflow 05 line 91 (host-refusal stop bullet) stays byte for byte; the suggested fix names step 8 only, so 47.1-30.md has no line-91 row
 - [Phase 47.1]: Phase 47.1 plan 30 (G-47.1-16 WR-17): the review example wait: head no pause; checks no pause sits in the disposition row and UAT test 13, not in kit text
+- [Phase 47.1]: Round-9 WR-18: MERGE_RULES_FROZEN holds the merge-refusal rules as literals before the AM_* constants, never built from them; a self-reading case guards their place and content
+- [Phase 47.1]: Round-9 IN-14: after a refused agent merge, the state-and-head read gives the result; every exit other than MERGED with head T still ends AWAITING_HUMAN_MERGE
+- [Phase 47.1]: Round-9 IN-16: after a merge at another head, once T reached target the human records the landing and Done no longer waits; the kit names no tool for that record
 
 ### Pending Todos
 
@@ -3350,8 +3354,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-13T10:20:39.848Z
-Stopped at: Completed 47.1-30-PLAN.md
+Last session: 2026-12-13T18:16:01.272Z
+Stopped at: Completed 47.1-31-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
