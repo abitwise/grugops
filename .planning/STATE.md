@@ -4,17 +4,17 @@ milestone: v3.1
 milestone_name: Upstream design, consultation and one-command install
 current_phase: "47.1"
 current_phase_name: Configurable fast flow to local main
-status: executing
-stopped_at: Completed 47.1-29-PLAN.md
-last_updated: "2026-12-12T22:12:28.546Z"
-last_activity: 2026-12-12
+status: verifying
+stopped_at: Completed 47.1-30-PLAN.md
+last_updated: "2026-12-13T10:20:41.459Z"
+last_activity: 2026-12-13
 last_activity_desc: Phase 47.1 execution started
-state_head: "0bfb64b7f379e2c58aef2e4191da93ba594b051d"
+state_head: 267ee173658af0b5a2e2a06f4aaa09f4326b1b3a
 progress:
   total_phases: 6
   completed_phases: 4
   total_plans: 120
-  completed_plans: 119
+  completed_plans: 120
   percent: 67
 ---
 
@@ -25,14 +25,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-07 after Phase 47)
 
 **Core value:** A user installs grugops on top of the coding-agent CLI they already run, types `/grugops`, and gets a disciplined delivery team — a visible board, a shared context where nothing is written until it is *verified*, and an auditable requirement→code→test→release trail — entirely as readable markdown, with humans always holding merge and deploy. The v2.0 differentiator: **"verified" means passed the §14 behavior gate**, recorded as a `verified_by` stamp the writing agent cannot forge or self-set.
-**Current focus:** Phase 47.1 — Configurable fast flow to local main (INSERTED)
+**Current focus:** Phase 47.1 — Configurable fast flow to local main
 
 ## Current Position
 
-Phase: 47.1 (Configurable fast flow to local main) — READY TO EXECUTE
-Plan: 29 of 29
-Status: Ready to execute
-Last activity: 2026-12-12 — Phase 47.1 execution started
+Phase: 47.1 (Configurable fast flow to local main) — EXECUTING
+Plan: 30 of 30
+Status: Phase complete — ready for verification
+Last activity: 2026-12-13 — Phase 47.1 execution started
 
 ## Gap-closure round 7 — PLANNED 2026-08-06, ready to execute
 
@@ -1025,6 +1025,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 47.1 P27 | 5min | 3 tasks | 5 files |
 | Phase 47.1 P28 | 7 min | 3 tasks | 7 files |
 | Phase 47.1 P29 | 13 min | 3 tasks | 7 files |
+| Phase 47.1 P30 | 10min | 3 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -2930,6 +2931,9 @@ Recent decisions affecting current work:
 - [Phase 47.1]: No-pause route is the host's refusal; result carries a wait: line the Orchestrator tells the human (G-47.1-14 WR-13)
 - [Phase 47.1]: Phase 47.1 plan 29 (G-47.1-15, WR-16 option a): after the merge command the agent merge reads `gh pr view <n> --json state,headRefOid`; LANDED only on MERGED with head T, even after a refusal; a MERGED state with another head ends AWAITING_HUMAN_MERGE
 - [Phase 47.1]: Phase 47.1 plan 29 (G-47.1-15 WR-15, WR-14, IN-06, IN-07): the human is told a still-open pull request may merge through a queue (UNKNOWN - verify) and a failed --disable-auto may leave auto-merge on; the stop bullet lets the first head read retry; the route ties to the pause after the no-checks line; every pause is recorded; the run gets what is left of the 10 minutes
+- [Phase 47.1]: Phase 47.1 plan 30 (G-47.1-16 IN-13): the step-8 agent-merge paragraph and host-refusal stop bullet are pinned once in file-level AM_*/RB_* constants in scripts/flow-guidance-text.test.ts, with one agentMerge() and one refusedBullet(); the refactor landed first at the HEAD text
+- [Phase 47.1]: Phase 47.1 plan 30 (G-47.1-16 IN-09): Workflow 05 line 91 (host-refusal stop bullet) stays byte for byte; the suggested fix names step 8 only, so 47.1-30.md has no line-91 row
+- [Phase 47.1]: Phase 47.1 plan 30 (G-47.1-16 WR-17): the review example wait: head no pause; checks no pause sits in the disposition row and UAT test 13, not in kit text
 
 ### Pending Todos
 
@@ -3346,8 +3350,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-12T15:51:06.862Z
-Stopped at: Completed 47.1-29-PLAN.md
+Last session: 2026-12-13T10:20:39.848Z
+Stopped at: Completed 47.1-30-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
