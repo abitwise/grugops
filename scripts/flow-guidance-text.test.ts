@@ -2639,6 +2639,16 @@ describe("repository documents are evidence, and Workflow 19 matches the runnabl
   });
 });
 
+// The safety rules of the agent merge in Workflow 05 step 8, frozen by plan 47.1-31 (round-9 WR-18; G-47.1-17).
+// Never re-pin these together with the AM_* or RB_* constants further down: a change here needs a human ruling.
+// They are literals, not built from AGENT_MERGE, so a commit that softens a rule in the kit and in a constant fails.
+const MERGE_RULES_FROZEN = [
+  "Never pass `--admin`, never use `--auto`, and never approve your own pull request.",
+  "When the host refuses for any reason, do not work around it.",
+  "gh pr merge <n> --match-head-commit <T>",
+  "Stop with `AWAITING_HUMAN_MERGE`, and never start the wait again.",
+];
+
 // Plan 47.1-04 (DLV-04, DLV-05, DLV-06, 2026-12-08): Workflow 05 gains the agent code review, the manual review stop
 // and the landing that follows `delivery` (47.1 D-01 to D-09, D-11, D-17). The landing step is found by its opening
 // words, not its number, so renumbering the steps moves no case here. No hook reads these words; they are the control.
@@ -3872,9 +3882,14 @@ describe("the landing subtask's claim release lands with the merge (47.1-25; G-4
 
 // The agent-merge paragraph of Workflow 05 step 8 and its host-refusal stop bullet, as the tree holds them now.
 // Plan 47.1-30 (round-8 IN-13; G-47.1-16) moved every current sentence of both into the constants below, so a wording
-// fix re-pins one constant. The describes of plans 47.1-26 to 47.1-30 check order, counts and absence against these
-// constants and hold no copy of a current sentence. Earlier wordings are in git history and in the 47.1-26 to 47.1-29
-// SUMMARYs.
+// fix re-pins one constant here. The 47.1-04 and 47.1-14 describes also pin the three base sentences and the
+// merge-rules sentence through `landing()`, on purpose. Plan 47.1-31 (round-9 WR-18, IN-18; G-47.1-17) keeps frozen
+// copies that are not built from these constants: the merge-refusal rules in MERGE_RULES_FROZEN, before the 47.1-04
+// describe, and the first-head-read stop in the 47.1-29 WR-14 a case. A change to a frozen copy needs a human ruling.
+// The describes of plans 47.1-26 to 47.1-31 check order, counts and absence against these constants. Their
+// assertions on agentMerge() and refusedBullet() repeat the two equality cases below; they stay as named anchors for
+// the SUMMARY coverage refs (round-9 IN-19). The whole-file occurrences(WF05, ...) counts are what add coverage.
+// Earlier wordings are in git history and in the 47.1-26 to 47.1-30 SUMMARYs.
 const AM_LEAD = "   **`delivery.flow: pr` with `delivery.merger: agent`.**";
 const AM_BASE = [
   "Read the pull request's base with `gh pr view <n> --json baseRefName`.",
@@ -4050,7 +4065,8 @@ describe("the agent merge waits for the host's required checks on T (47.1-26; G-
 
   it("G-47.1-11: the paragraph keeps its merge rules", () => {
     const p = agentMerge();
-    for (const kept of [AM_MERGE[3], AM_REFUSED[0], "gh pr merge <n> --match-head-commit <T>"]) {
+    // Plan 47.1-31 (round-9 WR-18; G-47.1-17): the frozen list, not the constants the paragraph is built from.
+    for (const kept of MERGE_RULES_FROZEN) {
       expect(p, `the agent-merge paragraph lost ${kept}`).toContain(kept);
     }
   });
@@ -4163,7 +4179,8 @@ describe("the agent merge reports LANDED only on a merged pull request, retries 
     // itself still occurs once.
     expect(occurrences(WF05, "--disable-auto")).toBe(2);
     expect(occurrences(WF05, "gh pr merge <n> --disable-auto")).toBe(1);
-    for (const kept of [AM_MERGE[3], AM_REFUSED[0], "gh pr merge <n> --match-head-commit <T>"]) {
+    // Plan 47.1-31 (round-9 WR-18; G-47.1-17): the frozen list, not the constants the paragraph is built from.
+    for (const kept of MERGE_RULES_FROZEN) {
       expect(occurrences(WF05, kept), `Workflow 05 must hold ${kept} exactly once`).toBe(1);
     }
   });
@@ -4270,6 +4287,8 @@ describe("the agent merge lands only on MERGED with head T, names a queued pull 
     const b = refusedBullet();
     expect(b).toContain([RB_BASE_HEAD, RB_HEAD_RETRY, RB_WAIT[0]].join(" "));
     expect(b).not.toContain("checkpoint");
+    // Frozen copy (plan 47.1-31, round-9 WR-18; G-47.1-17): a literal, not RB_HEAD_RETRY; a change needs a human ruling.
+    expect(b).toContain("A first head read that is not T stops only when step 8's one more read is not T either.");
   });
 });
 
@@ -4314,5 +4333,32 @@ describe("the agent merge says LANDED when and only when, names each pause, poin
     expect(occurrences(p, "the `wait:` line below")).toBe(1);
     expect(p).toContain(`${AM_RETRY[AM_RETRY.length - 1]} ${AM_WAIT_START}`);
     expect(p.indexOf(AM_RETRY[AM_RETRY.length - 1])).toBeLessThan(p.indexOf(AM_RECORD[0]));
+  });
+});
+
+describe("the agent merge keeps frozen merge rules, lets the state read give the result after a refusal, names the no-checks output a line, and gives a merge at another head a next step (47.1-31; G-47.1-17)", () => {
+  // Plan 47.1-31 closes UAT gap G-47.1-17, found by UAT test 17, on the maintainer's ruling "17 fix all, IN-19 by header
+  // note, Olger" (typed 2026-12-13; no residual accepted). The ruling covers the round-9 findings WR-18 and IN-14 to
+  // IN-19 in 47.1-REVIEW.md, each fixed by the fix that review suggests, and IN-19 by its second option.
+  // WR-18: a frozen list of the merge-refusal rules, not built from the AM_* constants.
+  // IN-14: after a refusal, the state read gives the result.
+  // IN-15: the no-checks output is named a line where it first appears.
+  // IN-16: once T reached `target`, the human records the landing and `Done` no longer waits.
+  // IN-17: a note in docs/audit/29-style-dispositions/47.1-28.md; no test.
+  // IN-18 and IN-19: the header comment of the file-level block; no test.
+
+  it("G-47.1-17 WR-18: the merge-refusal rules are frozen literals, not built from the AGENT_MERGE constants, and each occurs once in Workflow 05", () => {
+    const own = readFileSync(join(ROOT, "scripts/flow-guidance-text.test.ts"), "utf8");
+    const at = own.indexOf("const MERGE_RULES_FROZEN = [");
+    expect(at).toBeGreaterThanOrEqual(0);
+    const decl = own.slice(at, own.indexOf("];", at));
+    for (const name of ["AM_", "RB_", "AGENT_MERGE", "REFUSED_BULLET", "..."]) {
+      expect(decl, `MERGE_RULES_FROZEN must not use ${name}`).not.toContain(name);
+    }
+    expect(at).toBeLessThan(own.indexOf("const AM_LEAD = "));
+    expect(MERGE_RULES_FROZEN).toHaveLength(4);
+    for (const kept of MERGE_RULES_FROZEN) {
+      expect(occurrences(WF05, kept), `Workflow 05 must hold ${kept} exactly once`).toBe(1);
+    }
   });
 });
