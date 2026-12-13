@@ -3909,7 +3909,7 @@ const AM_RUN =
   "Run `gh pr checks <n> --required --watch --fail-fast`, with a time limit of what is left of the 10 minutes.";
 const AM_EXIT_ZERO = "Exit `0` means no required check gh saw on T failed or is still pending.";
 const AM_NO_CHECKS =
-  "When it prints `no checks reported` or `no required checks reported`, pause about 30 seconds with a wait your host allows.";
+  "When it prints the line `no checks reported` or `no required checks reported`, pause about 30 seconds with a wait your host allows.";
 const AM_LIMIT = "The 10-minute limit counts from the first head read and covers every pause.";
 const AM_ROUTE = "When your host refuses the pause after that line, take the first line as the second.";
 const AM_NEVER_AGAIN = "Stop with `AWAITING_HUMAN_MERGE`, and never start the wait again.";
@@ -3949,10 +3949,11 @@ const AM_REFUSED = [
 const AM_STATE_READ = "After the merge command, whatever it printed, read `gh pr view <n> --json state,headRefOid`.";
 const AM_LANDED =
   "The result is `LANDED` when, and only when, the state is `MERGED` and the head is T, even after a refusal.";
-// The result for a `MERGED` state with a head other than T.
+// The result for a `MERGED` state with a head other than T; the last entry is the human's next step.
 const AM_OTHER_HEAD = [
   "When the state is `MERGED` and the head is not T, the result is `AWAITING_HUMAN_MERGE`.",
   "The Orchestrator tells the human which head merged, so a human checks whether T reached `target`.",
+  "When T reached `target`, the human records the landing, and `Done` no longer waits for a merge.",
 ];
 const AM_WHICH_STATE =
   "The result is `AWAITING_HUMAN_MERGE`, and the Orchestrator tells the human which state gh printed.";
@@ -4368,5 +4369,25 @@ describe("the agent merge keeps frozen merge rules, lets the state read give the
     expect(occurrences(WF05, "The result is then")).toBe(0);
     expect(p).toContain([...AM_REFUSED, AM_STATE_READ, AM_LANDED].join(" "));
     expect(occurrences(p, "`LANDED`")).toBe(1);
+  });
+
+  it("G-47.1-17 IN-15: the no-checks output is named a line where it first appears, so the route sentence ties to that line", () => {
+    const p = agentMerge();
+    expect(p).not.toContain("When it prints `no checks");
+    expect(occurrences(WF05, "prints the line `no checks reported`")).toBe(1);
+    expect(p).toContain(`${AM_EXIT_ZERO} ${AM_NO_CHECKS}`);
+    const noChecks = p.indexOf(AM_NO_CHECKS);
+    expect(noChecks).toBeGreaterThanOrEqual(0);
+    expect(noChecks).toBeLessThan(p.indexOf(AM_ROUTE));
+    expect(p.slice(noChecks + AM_NO_CHECKS.length, p.indexOf(AM_ROUTE))).not.toContain("line");
+  });
+
+  it("G-47.1-17 IN-16: after a merge at another head, the human records the landing once T reached target, and Done no longer waits", () => {
+    const p = agentMerge();
+    expect(p).toContain(AM_OTHER_HEAD.join(" "));
+    expect(occurrences(WF05, "`Done` no longer waits")).toBe(1);
+    // The default landing keeps its own `Done` sentence, and the stop bullet keeps its instruction to the role.
+    expect(occurrences(WF05, "`Done` waits for the human merge")).toBe(1);
+    expect(refusedBullet()).toContain(`${RB_OPEN[1]} ${RB_BASE_HEAD}`);
   });
 });
