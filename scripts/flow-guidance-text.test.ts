@@ -3944,7 +3944,7 @@ const AM_MERGE = [
 ];
 const AM_REFUSED = [
   "When the host refuses for any reason, do not work around it.",
-  "The result is then `AWAITING_HUMAN_MERGE`, and a human merges.",
+  "The state read below then gives the result.",
 ];
 const AM_STATE_READ = "After the merge command, whatever it printed, read `gh pr view <n> --json state,headRefOid`.";
 const AM_LANDED =
@@ -4360,5 +4360,13 @@ describe("the agent merge keeps frozen merge rules, lets the state read give the
     for (const kept of MERGE_RULES_FROZEN) {
       expect(occurrences(WF05, kept), `Workflow 05 must hold ${kept} exactly once`).toBe(1);
     }
+  });
+
+  it("G-47.1-17 IN-14: after a refusal, the state read below gives the result", () => {
+    const p = agentMerge();
+    expect(p).not.toContain("The result is then");
+    expect(occurrences(WF05, "The result is then")).toBe(0);
+    expect(p).toContain([...AM_REFUSED, AM_STATE_READ, AM_LANDED].join(" "));
+    expect(occurrences(p, "`LANDED`")).toBe(1);
   });
 });
