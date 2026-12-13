@@ -3932,7 +3932,8 @@ const AM_REFUSED = [
   "The result is then `AWAITING_HUMAN_MERGE`, and a human merges.",
 ];
 const AM_STATE_READ = "After the merge command, whatever it printed, read `gh pr view <n> --json state,headRefOid`.";
-const AM_LANDED = "The result is `LANDED` only when the state is `MERGED` and the head is T, even after a refusal.";
+const AM_LANDED =
+  "The result is `LANDED` when, and only when, the state is `MERGED` and the head is T, even after a refusal.";
 // The result for a `MERGED` state with a head other than T.
 const AM_OTHER_HEAD = [
   "When the state is `MERGED` and the head is not T, the result is `AWAITING_HUMAN_MERGE`, and the Orchestrator tells the human which head merged.",
@@ -4268,5 +4269,24 @@ describe("the agent merge lands only on MERGED with head T, names a queued pull 
     const b = refusedBullet();
     expect(b).toContain([RB_BASE_HEAD, RB_HEAD_RETRY, RB_WAIT[0]].join(" "));
     expect(b).not.toContain("checkpoint");
+  });
+});
+
+describe("the agent merge says LANDED when and only when, names each pause, points the head-read stop at the record, and tells the human what to check after a merge at another head (47.1-30; G-47.1-16)", () => {
+  // Plan 47.1-30 closes UAT gap G-47.1-16, found by UAT test 16, on the maintainer's ruling "For rulings - use suggested
+  // fixes" (typed 2026-12-12; no residual accepted). The ruling covers the round-8 findings WR-17 and IN-09 to IN-13 in
+  // 47.1-REVIEW.md, each fixed by the fix that review suggests, on the agent-merge paragraph of Workflow 05 step 8.
+  // WR-17: the `wait:` line names each pause, `head` or `checks`.
+  // IN-09: after a merge at another head, the human checks whether T reached `target`.
+  // IN-10: `LANDED` when, and only when, the state is `MERGED` and the head is T.
+  // IN-11: the head-read stop after the retry points to the `wait:` line.
+  // IN-12: a count in docs/audit/29-style-dispositions/47.1-29.md; no test.
+  // IN-13: one home for the sentences, the file-level block above.
+
+  it("G-47.1-16 IN-10: the result is LANDED when, and only when, the state is MERGED and the head is T", () => {
+    const p = agentMerge();
+    expect(p).not.toContain("The result is `LANDED` only when");
+    expect(occurrences(p, "`LANDED`")).toBe(1);
+    expect(p).toContain([AM_REFUSED[1], AM_STATE_READ, AM_LANDED].join(" "));
   });
 });
