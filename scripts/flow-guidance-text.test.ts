@@ -3870,20 +3870,157 @@ describe("the landing subtask's claim release lands with the merge (47.1-25; G-4
   });
 });
 
+// The agent-merge paragraph of Workflow 05 step 8 and its host-refusal stop bullet, as the tree holds them now.
+// Plan 47.1-30 (round-8 IN-13; G-47.1-16) moved every current sentence of both into the constants below, so a wording
+// fix re-pins one constant. The describes of plans 47.1-26 to 47.1-30 check order, counts and absence against these
+// constants and hold no copy of a current sentence. Earlier wordings are in git history and in the 47.1-26 to 47.1-29
+// SUMMARYs.
+const AM_LEAD = "   **`delivery.flow: pr` with `delivery.merger: agent`.**";
+const AM_BASE = [
+  "Read the pull request's base with `gh pr view <n> --json baseRefName`.",
+  "When the base is not `delivery.target`, do not merge and never change the base.",
+  "Stop with `AWAITING_HUMAN_MERGE`; a human merges.",
+];
+const AM_RECORDS = "Write the landing records.";
+const AM_HEAD_READ = "Read the pull request's head with `gh pr view <n> --json headRefOid`.";
+// The first head read's one bounded retry; the last entry is the stop after it.
+const AM_RETRY = [
+  "When it is not T, pause about 30 seconds with a wait your host allows, then read it once more.",
+  "When your host refuses that pause, read it once more at once.",
+  "When it is still not T, stop with `AWAITING_HUMAN_MERGE`.",
+];
+const AM_WAIT_START = "T is a new head, so wait until the host's required checks on T have finished.";
+const AM_RUN =
+  "Run `gh pr checks <n> --required --watch --fail-fast`, with a time limit of what is left of the 10 minutes.";
+const AM_EXIT_ZERO = "Exit `0` means no required check gh saw on T failed or is still pending.";
+const AM_NO_CHECKS =
+  "When it prints `no checks reported` or `no required checks reported`, pause about 30 seconds with a wait your host allows.";
+const AM_LIMIT = "The 10-minute limit counts from the first head read and covers every pause.";
+const AM_ROUTE = "When your host refuses the pause after that line, take the first line as the second.";
+const AM_NEVER_AGAIN = "Stop with `AWAITING_HUMAN_MERGE`, and never start the wait again.";
+const AM_PAUSE = [
+  AM_NO_CHECKS,
+  "Then run it once more.",
+  AM_LIMIT,
+  AM_ROUTE,
+  "When it prints either line again, go on: the host decides at the merge.",
+];
+const AM_WAIT = [
+  AM_WAIT_START,
+  AM_RUN,
+  AM_EXIT_ZERO,
+  ...AM_PAUSE,
+  "Any other result, or a wait that reaches the limit, means no merge, even when the checks pass later.",
+  AM_NEVER_AGAIN,
+];
+// The route record: when it appears, what it says, and that the human is told.
+const AM_RECORD = [
+  "When the head read was retried or the wait printed either line, the result carries a `wait:` line.",
+  "The line reads `wait: paused <s> s`, with the seconds of every pause, or `wait: no pause`.",
+  "The Orchestrator tells the human that line.",
+];
+const AM_HEAD_AGAIN = "Read the head again with `gh pr view <n> --json headRefOid`.";
+const AM_NOT_T = "When it is not T, stop with `AWAITING_HUMAN_MERGE`.";
+const AM_MERGE = [
+  "Merge the pull request through the host with `gh pr merge <n> --match-head-commit <T>`.",
+  "Add `--squash` for `squash`, `--merge` for `merge` and `--rebase` for `ff`.",
+  "The host has no fast-forward method, so `--rebase` gives the landed commits new hashes.",
+  "Never pass `--admin`, never use `--auto`, and never approve your own pull request.",
+];
+const AM_REFUSED = [
+  "When the host refuses for any reason, do not work around it.",
+  "The result is then `AWAITING_HUMAN_MERGE`, and a human merges.",
+];
+const AM_STATE_READ = "After the merge command, whatever it printed, read `gh pr view <n> --json state,headRefOid`.";
+const AM_LANDED = "The result is `LANDED` only when the state is `MERGED` and the head is T, even after a refusal.";
+// The result for a `MERGED` state with a head other than T.
+const AM_OTHER_HEAD = [
+  "When the state is `MERGED` and the head is not T, the result is `AWAITING_HUMAN_MERGE`, and the Orchestrator tells the human which head merged.",
+];
+const AM_WHICH_STATE =
+  "The result is `AWAITING_HUMAN_MERGE`, and the Orchestrator tells the human which state gh printed.";
+const AM_STATE_HEAD = [
+  AM_STATE_READ,
+  AM_LANDED,
+  "The landing records reached `target` with the merge.",
+  ...AM_OTHER_HEAD,
+  "Any other state means no merge yet, for example a pull request waiting in a merge queue.",
+  "Then read `gh pr view <n> --json autoMergeRequest --jq .autoMergeRequest`.",
+  "When it prints anything but `null`, run `gh pr merge <n> --disable-auto`.",
+  AM_WHICH_STATE,
+];
+const AM_QUEUE = [
+  "A pull request that is still open may sit in a merge queue and merge with no human present; that is `UNKNOWN - verify`.",
+  "When `--disable-auto` fails, auto-merge may still be on.",
+  "The Orchestrator tells the human both.",
+];
+/** Every sentence of the agent-merge paragraph after its bold lead, in order. */
+const AGENT_MERGE = [
+  ...AM_BASE,
+  AM_RECORDS,
+  AM_HEAD_READ,
+  ...AM_RETRY,
+  ...AM_WAIT,
+  ...AM_RECORD,
+  AM_HEAD_AGAIN,
+  AM_NOT_T,
+  ...AM_MERGE,
+  ...AM_REFUSED,
+  ...AM_STATE_HEAD,
+  ...AM_QUEUE,
+];
+const RB_OPEN = ["The host refuses the agent merge -> `AWAITING_HUMAN_MERGE`.", "Stop and leave the merge to a human."];
+const RB_BASE_HEAD = "The same holds when the pull request's base is not `delivery.target`, or its head is not T.";
+const RB_HEAD_RETRY = "A first head read that is not T stops only when step 8's one more read is not T either.";
+const RB_WAIT = [
+  "It also holds when the wait for the required checks on T reaches its time limit.",
+  "It holds as well when that wait ends in any result step 8 does not go on from.",
+  "Step 8 goes on only after exit `0`, or after a second `no checks reported` or `no required checks reported` line.",
+  "A first such line counts as the second only when the host refused the pause after it.",
+];
+const RB_STATE = [
+  "It holds too when the pull request's state is not `MERGED`, or its head is not T, after the merge command.",
+  "A refused merge does not stop the landing when the state then reads `MERGED` and the head is T.",
+];
+/** Every sentence of the host-refusal stop bullet after its "- ", in order. */
+const REFUSED_BULLET = [...RB_OPEN, RB_BASE_HEAD, RB_HEAD_RETRY, ...RB_WAIT, ...RB_STATE];
+
+/** The agent-merge paragraph of Workflow 05 step 8: the line of `## Steps` that opens with `AM_LEAD`. */
+function agentMerge(): string {
+  const line = section(WF05, "Steps")
+    .split("\n")
+    .find((l) => l.startsWith(AM_LEAD));
+  expect(line, "no agent-merge paragraph in `## Steps`").toBeDefined();
+  return line as string;
+}
+
+/** The host-refusal bullet of Workflow 05 `## Stop conditions`, which keeps seven bullets. */
+function refusedBullet(): string {
+  const all = bullets(section(WF05, "Stop conditions"));
+  expect(all).toHaveLength(7);
+  const refused = all.filter((b) => b.includes("host refuses the agent merge"));
+  expect(refused).toHaveLength(1);
+  return refused[0];
+}
+
+describe("the agent-merge paragraph and the host-refusal stop bullet hold exactly the pinned sentences (47.1-30; G-47.1-16 IN-13)", () => {
+  // A sentence added, dropped or reordered anywhere in the paragraph or the bullet fails one of these two cases.
+  it("G-47.1-16 IN-13: the agent-merge paragraph is the bold lead and the AGENT_MERGE sentences in order, and nothing else", () => {
+    expect(agentMerge()).toBe(`${AM_LEAD} ${AGENT_MERGE.join(" ")}`);
+  });
+
+  it("G-47.1-16 IN-13: the host-refusal stop bullet is the REFUSED_BULLET sentences in order, and nothing else", () => {
+    expect(refusedBullet()).toBe(`- ${REFUSED_BULLET.join(" ")}`);
+  });
+});
+
 describe("the agent merge waits for the host's required checks on T (47.1-26; G-47.1-11)", () => {
   // Plan 47.1-26 closes UAT gap G-47.1-11, found by UAT test 11, on the maintainer's ruling "yes plan fix for test 11"
   // (2026-12-11). Evidence: PR #4 on abitwise/grugops-uat-471. QE pushed T 296050d and merged at 20:17:05, while the
   // required `test` run on T ran from 20:17:03 to 20:17:16. The host refused, and the landing ended
   // `AWAITING_HUMAN_MERGE` although every check held. Under `delivery.flow: pr` with `delivery.merger: agent`, Workflow 05
   // step 8 now waits, bounded, for the host's required checks on T after the landing records and before the head read.
-  const agentMerge = (): string => {
-    const line = section(WF05, "Steps")
-      .split("\n")
-      .find((l) => l.startsWith("   **`delivery.flow: pr` with `delivery.merger: agent`.**"));
-    expect(line, "no agent-merge paragraph in `## Steps`").toBeDefined();
-    return line as string;
-  };
-  const RECORDS = "Write the landing records.";
+  // Plan 47.1-30 (IN-13; G-47.1-16): the sentences live in the file-level constants; this describe checks order.
   // Moved by plan 47.1-27 under ruling "12 fix all" (2026-12-11; round-5 WR-09, WR-10, IN-03 folded; G-47.1-12): the
   // exit-0 and pause sentences changed, and the head is now read before the wait and again after it.
   // Moved again by plan 47.1-28 under ruling "14 fix all, Olger" (2026-12-12; round-6 WR-12, WR-13; G-47.1-14): the
@@ -3891,39 +4028,11 @@ describe("the agent merge waits for the host's required checks on T (47.1-26; G-
   // Moved again by plan 47.1-29 under ruling "15 fix all, WR-16 option a, Olger" (2026-12-12; round-7 WR-14, IN-06,
   // IN-07; G-47.1-15): the run sentence gets what is left of the 10 minutes, the route sentence ties to the pause after
   // the no-checks line, and the record sentence became two that cover the head-read retry and every pause.
-  const WAIT = [
-    "T is a new head, so wait until the host's required checks on T have finished.",
-    "Run `gh pr checks <n> --required --watch --fail-fast`, with a time limit of what is left of the 10 minutes.",
-    "Exit `0` means no required check gh saw on T failed or is still pending.",
-    "When it prints `no checks reported` or `no required checks reported`, pause about 30 seconds with a wait your host allows.",
-    "Then run it once more.",
-    "The 10-minute limit counts from the first head read and covers every pause.",
-    "When your host refuses the pause after that line, take the first line as the second.",
-    "When it prints either line again, go on: the host decides at the merge.",
-    "Any other result, or a wait that reaches the limit, means no merge, even when the checks pass later.",
-    "Stop with `AWAITING_HUMAN_MERGE`, and never start the wait again.",
-    "When the head read was retried or the wait printed either line, the result carries a `wait:` line.",
-    "The line reads `wait: paused <s> s`, with the seconds of every pause, or `wait: no pause`.",
-    "The Orchestrator tells the human that line.",
-  ];
   // Plan 47.1-28 (WR-12) gave the first head read one bounded retry.
-  const RETRY = [
-    "When it is not T, pause about 30 seconds with a wait your host allows, then read it once more.",
-    "When your host refuses that pause, read it once more at once.",
-    "When it is still not T, stop with `AWAITING_HUMAN_MERGE`.",
-  ];
-  const HEAD_READ = "Read the pull request's head with `gh pr view <n> --json headRefOid`.";
-  const HEAD_AGAIN = "Read the head again with `gh pr view <n> --json headRefOid`.";
-  const NOT_T = "When it is not T, stop with `AWAITING_HUMAN_MERGE`.";
-  const KEPT = [
-    "Never pass `--admin`, never use `--auto`, and never approve your own pull request.",
-    "When the host refuses for any reason, do not work around it.",
-    "gh pr merge <n> --match-head-commit <T>",
-  ];
 
   it("G-47.1-11: the agent merge waits for the required checks on T between the two head reads", () => {
     expect(agentMerge()).toContain(
-      `${RECORDS} ${HEAD_READ} ${RETRY.join(" ")} ${WAIT.join(" ")} ${HEAD_AGAIN} ${NOT_T}`,
+      [AM_RECORDS, AM_HEAD_READ, ...AM_RETRY, ...AM_WAIT, ...AM_RECORD, AM_HEAD_AGAIN, AM_NOT_T].join(" "),
     );
   });
 
@@ -3939,7 +4048,7 @@ describe("the agent merge waits for the host's required checks on T (47.1-26; G-
 
   it("G-47.1-11: the paragraph keeps its merge rules", () => {
     const p = agentMerge();
-    for (const kept of KEPT) {
+    for (const kept of [AM_MERGE[3], AM_REFUSED[0], "gh pr merge <n> --match-head-commit <T>"]) {
       expect(p, `the agent-merge paragraph lost ${kept}`).toContain(kept);
     }
   });
@@ -3948,21 +4057,13 @@ describe("the agent merge waits for the host's required checks on T (47.1-26; G-
   // Moved by plan 47.1-27 (WR-11): the bullet now names exactly the wait outcomes step 8 stops on, so the two no-checks
   // lines step 8 goes on from no longer read as a stop. Moved by plan 47.1-28 (WR-13): a first no-checks line counts
   // only after a refused pause.
-  const STOP_WAIT =
-    "It also holds when the wait for the required checks on T reaches its time limit. " +
-    "It holds as well when that wait ends in any result step 8 does not go on from. " +
-    "Step 8 goes on only after exit `0`, or after a second `no checks reported` or `no required checks reported` line. " +
-    "A first such line counts as the second only when the host refused the pause after it.";
   // Plan 47.1-29 (WR-14 a; G-47.1-15): a first head read that is not T stops only when the one more read is not T either.
-  const STOP_HEAD = "A first head read that is not T stops only when step 8's one more read is not T either.";
+  // The seven-bullet and one-match checks sit in `refusedBullet()`.
 
   it("G-47.1-11: the host-refusal stop bullet covers a wait that reaches its limit or ends in a result step 8 does not go on from", () => {
-    const all = bullets(section(WF05, "Stop conditions"));
-    const refused = all.filter((b) => b.includes("host refuses the agent merge"));
-    expect(refused).toHaveLength(1);
-    expect(refused[0]).toContain(`or its head is not T. ${STOP_HEAD} ${STOP_WAIT}`);
-    expect(refused[0]).not.toContain("checkpoint");
-    expect(all).toHaveLength(7);
+    const b = refusedBullet();
+    expect(b).toContain([RB_BASE_HEAD, RB_HEAD_RETRY, ...RB_WAIT].join(" "));
+    expect(b).not.toContain("checkpoint");
   });
 });
 
@@ -3974,92 +4075,53 @@ describe("the required-check wait names its pause, reads the head as T before an
   // one the host allows, inside the 10-minute limit, and with no pause the first line counts as the second (the host
   // decides at the merge). WR-11: the host-refusal stop bullet names exactly the wait outcomes step 8 stops on.
   // IN-03: exit `0` is stated as what gh saw on T.
-  const agentMerge = (): string => {
-    const line = section(WF05, "Steps")
-      .split("\n")
-      .find((l) => l.startsWith("   **`delivery.flow: pr` with `delivery.merger: agent`.**"));
-    expect(line, "no agent-merge paragraph in `## Steps`").toBeDefined();
-    return line as string;
-  };
-  const RECORDS = "Write the landing records.";
-  const HEAD_READ = "Read the pull request's head with `gh pr view <n> --json headRefOid`.";
-  const HEAD_AGAIN = "Read the head again with `gh pr view <n> --json headRefOid`.";
-  const NOT_T = "When it is not T, stop with `AWAITING_HUMAN_MERGE`.";
-  const WAIT_START = "T is a new head, so wait until the host's required checks on T have finished.";
-  const EXIT_ZERO = "Exit `0` means no required check gh saw on T failed or is still pending.";
-  // Moved by plan 47.1-28 (WR-12, WR-13; G-47.1-14)
-  const PAUSE = [
-    "When it prints `no checks reported` or `no required checks reported`, pause about 30 seconds with a wait your host allows.",
-    "Then run it once more.",
-    "The 10-minute limit counts from the first head read and covers every pause.",
-    // Moved again by plan 47.1-29 (WR-14 b; G-47.1-15): the route ties to the pause after the no-checks line.
-    "When your host refuses the pause after that line, take the first line as the second.",
-    "When it prints either line again, go on: the host decides at the merge.",
-  ];
-  // Plan 47.1-28 (WR-12) gave the first head read one bounded retry.
-  const FIRST_STOP =
-    "When it is not T, pause about 30 seconds with a wait your host allows, then read it once more. " +
-    "When your host refuses that pause, read it once more at once. " +
-    "When it is still not T, stop with `AWAITING_HUMAN_MERGE`.";
+  // Plan 47.1-30 (IN-13; G-47.1-16): the sentences live in the file-level constants; this describe checks order.
+  // Moved by plan 47.1-28 (WR-12, WR-13; G-47.1-14) and again by plan 47.1-29 (WR-14 b; G-47.1-15): the route ties to the
+  // pause after the no-checks line. Plan 47.1-28 (WR-12) gave the first head read one bounded retry.
 
   it("G-47.1-12 WR-10: the head is read as T right after the landing records, before the wait", () => {
-    expect(agentMerge()).toContain(`${RECORDS} ${HEAD_READ} ${FIRST_STOP} ${WAIT_START}`);
+    expect(agentMerge()).toContain([AM_RECORDS, AM_HEAD_READ, ...AM_RETRY, AM_WAIT_START].join(" "));
   });
 
   it("G-47.1-12 WR-10: the order is head read, wait, head read again, merge", () => {
     expect(occurrences(WF05, "--json headRefOid")).toBe(2);
     const p = agentMerge();
     // Plan 47.1-28 (WR-12) gave the first read a retry, so the plain not-T stop now follows only the second read.
-    expect(occurrences(p, NOT_T)).toBe(1);
+    expect(occurrences(p, AM_NOT_T)).toBe(1);
     const first = p.indexOf("--json headRefOid");
     expect(first).toBeGreaterThanOrEqual(0);
     expect(first).toBeLessThan(p.indexOf("gh pr checks"));
-    expect(p.indexOf("gh pr checks")).toBeLessThan(p.indexOf(HEAD_AGAIN));
-    expect(p.indexOf(HEAD_AGAIN)).toBeLessThan(p.indexOf("gh pr merge <n>"));
-    expect(p).toContain(`${HEAD_AGAIN} ${NOT_T} Merge the pull request`);
+    expect(p.indexOf("gh pr checks")).toBeLessThan(p.indexOf(AM_HEAD_AGAIN));
+    expect(p.indexOf(AM_HEAD_AGAIN)).toBeLessThan(p.indexOf("gh pr merge <n>"));
+    expect(p).toContain([AM_HEAD_AGAIN, AM_NOT_T, AM_MERGE[0]].join(" "));
   });
 
   it("G-47.1-12 WR-09: a no-checks line gets one pause the host allows, inside the 10-minute limit, and no pause counts the first line as the second", () => {
     const p = agentMerge();
-    expect(p).toContain(PAUSE.join(" "));
+    expect(p).toContain(AM_PAUSE.join(" "));
     expect(p).not.toContain("30 seconds later");
   });
 
   it("G-47.1-12 IN-03 (folded): exit 0 is stated as what gh saw on T", () => {
     const p = agentMerge();
-    expect(p).toContain(`${EXIT_ZERO} ${PAUSE[0]}`);
+    expect(p).toContain(`${AM_EXIT_ZERO} ${AM_NO_CHECKS}`);
     expect(p).not.toContain("every required check passed");
   });
 
   // Task 2 (WR-11): the host-refusal stop bullet names exactly the wait outcomes step 8 stops on, untagged.
   // Moved by plan 47.1-28 (WR-13; G-47.1-14): a first no-checks line counts as the second only after a refused pause.
-  const STOP_WAIT = [
-    "It also holds when the wait for the required checks on T reaches its time limit.",
-    "It holds as well when that wait ends in any result step 8 does not go on from.",
-    "Step 8 goes on only after exit `0`, or after a second `no checks reported` or `no required checks reported` line.",
-    "A first such line counts as the second only when the host refused the pause after it.",
-  ];
 
   it("G-47.1-12 WR-11: the host-refusal stop bullet names exactly the wait outcomes step 8 stops on", () => {
-    const all = bullets(section(WF05, "Stop conditions"));
-    const refused = all.filter((b) => b.includes("host refuses the agent merge"));
-    expect(refused).toHaveLength(1);
+    const b = refusedBullet();
     // Moved by plan 47.1-29 (WR-14 a; G-47.1-15): the head-read retry sentence now sits before the wait sentences.
-    expect(refused[0]).toContain(
-      `or its head is not T. A first head read that is not T stops only when step 8's one more read is not T either. ${STOP_WAIT.join(" ")}`,
-    );
+    expect(b).toContain([RB_BASE_HEAD, RB_HEAD_RETRY, ...RB_WAIT].join(" "));
     // Moved by plan 47.1-28 (CR-03; G-47.1-14): the bullet now ends with the sentence on a pull request whose state is
     // not `MERGED`, so the wait sentences no longer end it.
     // Moved again by plan 47.1-29 (WR-16; G-47.1-15): the bullet now ends with the sentence on a refused merge whose state
     // reads `MERGED` with head T.
-    expect(
-      refused[0].endsWith(
-        "A refused merge does not stop the landing when the state then reads `MERGED` and the head is T.",
-      ),
-    ).toBe(true);
-    expect(refused[0]).not.toContain("cannot be read");
-    expect(refused[0]).not.toContain("checkpoint");
-    expect(all).toHaveLength(7);
+    expect(b.endsWith(RB_STATE[RB_STATE.length - 1])).toBe(true);
+    expect(b).not.toContain("cannot be read");
+    expect(b).not.toContain("checkpoint");
     const p = agentMerge();
     expect(p).toContain("take the first line as the second");
     expect(p).toContain("When it prints either line again, go on");
@@ -4076,48 +4138,20 @@ describe("the agent merge reports LANDED only on a merged pull request, retries 
   // WR-13: the no-pause route is the host's refusal, the stop bullet names that condition, and the result names the
   // wait route for the human.
   // IN-05: two 47.1-26 case names that stated the opposite of what they pin are renamed (no kit text).
-  const agentMerge = (): string => {
-    const line = section(WF05, "Steps")
-      .split("\n")
-      .find((l) => l.startsWith("   **`delivery.flow: pr` with `delivery.merger: agent`.**"));
-    expect(line, "no agent-merge paragraph in `## Steps`").toBeDefined();
-    return line as string;
-  };
-  const refusedBullet = (): string => {
-    const all = bullets(section(WF05, "Stop conditions"));
-    expect(all).toHaveLength(7);
-    const refused = all.filter((b) => b.includes("host refuses the agent merge"));
-    expect(refused).toHaveLength(1);
-    return refused[0];
-  };
-  const REFUSED =
-    "When the host refuses for any reason, do not work around it. " +
-    "The result is then `AWAITING_HUMAN_MERGE`, and a human merges.";
+  // Plan 47.1-30 (IN-13; G-47.1-16): the sentences live in the file-level constants; this describe checks order.
   // Moved by plan 47.1-29 under ruling "15 fix all, WR-16 option a, Olger" (2026-12-12; round-7 WR-16; G-47.1-15): the
   // state read takes the head too, `LANDED` needs head T, and a `MERGED` state with another head is AWAITING_HUMAN_MERGE.
-  const MERGED_CHECK = [
-    "After the merge command, whatever it printed, read `gh pr view <n> --json state,headRefOid`.",
-    "The result is `LANDED` only when the state is `MERGED` and the head is T, even after a refusal.",
-    "The landing records reached `target` with the merge.",
-    "When the state is `MERGED` and the head is not T, the result is `AWAITING_HUMAN_MERGE`, and the Orchestrator tells the human which head merged.",
-    "Any other state means no merge yet, for example a pull request waiting in a merge queue.",
-    "Then read `gh pr view <n> --json autoMergeRequest --jq .autoMergeRequest`.",
-    "When it prints anything but `null`, run `gh pr merge <n> --disable-auto`.",
-    "The result is `AWAITING_HUMAN_MERGE`, and the Orchestrator tells the human which state gh printed.",
-  ];
   // Moved by plan 47.1-29 (WR-16; G-47.1-15): the state clause names a head that is not T too.
-  const STOP_MERGED =
-    "It holds too when the pull request's state is not `MERGED`, or its head is not T, after the merge command.";
 
   it("G-47.1-14 CR-03: the result is LANDED only when the pull request's state reads MERGED after the merge command", () => {
     const p = agentMerge();
-    expect(p).toContain(`${REFUSED} ${MERGED_CHECK.join(" ")}`);
+    expect(p).toContain([...AM_REFUSED, ...AM_STATE_HEAD].join(" "));
     // Moved by plan 47.1-29 (WR-15; G-47.1-15): the paragraph now ends with the merge-queue sentences.
-    expect(p.endsWith("The Orchestrator tells the human both.")).toBe(true);
+    expect(p.endsWith(AM_QUEUE[AM_QUEUE.length - 1])).toBe(true);
     expect(occurrences(p, "`LANDED`")).toBe(1);
     const merge = p.indexOf("gh pr merge <n> --match-head-commit <T>");
     expect(merge).toBeGreaterThanOrEqual(0);
-    expect(merge).toBeLessThan(p.indexOf(MERGED_CHECK[0]));
+    expect(merge).toBeLessThan(p.indexOf(AM_STATE_READ));
   });
 
   it("G-47.1-14 CR-03: the state and auto-merge reads appear once, and the merge rules stay byte for byte", () => {
@@ -4127,11 +4161,7 @@ describe("the agent merge reports LANDED only on a merged pull request, retries 
     // itself still occurs once.
     expect(occurrences(WF05, "--disable-auto")).toBe(2);
     expect(occurrences(WF05, "gh pr merge <n> --disable-auto")).toBe(1);
-    for (const kept of [
-      "Never pass `--admin`, never use `--auto`, and never approve your own pull request.",
-      "When the host refuses for any reason, do not work around it.",
-      "gh pr merge <n> --match-head-commit <T>",
-    ]) {
+    for (const kept of [AM_MERGE[3], AM_REFUSED[0], "gh pr merge <n> --match-head-commit <T>"]) {
       expect(occurrences(WF05, kept), `Workflow 05 must hold ${kept} exactly once`).toBe(1);
     }
   });
@@ -4139,60 +4169,36 @@ describe("the agent merge reports LANDED only on a merged pull request, retries 
   it("G-47.1-14 CR-03: the host-refusal stop bullet names a pull request whose state is not MERGED", () => {
     const b = refusedBullet();
     // Moved by plan 47.1-29 (WR-16; G-47.1-15): a sentence on a refused merge that reads `MERGED` with head T follows.
-    expect(b).toContain(STOP_MERGED);
-    expect(
-      b.endsWith("A refused merge does not stop the landing when the state then reads `MERGED` and the head is T."),
-    ).toBe(true);
+    expect(b).toContain(RB_STATE[0]);
+    expect(b.endsWith(RB_STATE[RB_STATE.length - 1])).toBe(true);
     expect(b).not.toContain("checkpoint");
   });
 
   // Task 2 (WR-12, WR-13): the first head read gets one bounded retry, the no-pause route is the host's refusal, and the
   // result names the wait route.
-  const RECORDS = "Write the landing records.";
-  const HEAD_READ = "Read the pull request's head with `gh pr view <n> --json headRefOid`.";
-  const HEAD_AGAIN = "Read the head again with `gh pr view <n> --json headRefOid`.";
-  const NOT_T = "When it is not T, stop with `AWAITING_HUMAN_MERGE`.";
-  const WAIT_START = "T is a new head, so wait until the host's required checks on T have finished.";
-  const RETRY = [
-    "When it is not T, pause about 30 seconds with a wait your host allows, then read it once more.",
-    "When your host refuses that pause, read it once more at once.",
-    "When it is still not T, stop with `AWAITING_HUMAN_MERGE`.",
-  ];
-  const LIMIT = "The 10-minute limit counts from the first head read and covers every pause.";
   // Moved by plan 47.1-29 (WR-14 b, IN-06; G-47.1-15): the route ties to the pause after the no-checks line, and the
   // record covers the head-read pause and the seconds of every pause.
-  const ROUTE = "When your host refuses the pause after that line, take the first line as the second.";
-  const NEVER_AGAIN = "Stop with `AWAITING_HUMAN_MERGE`, and never start the wait again.";
-  const RECORD_ROUTE = [
-    "When the head read was retried or the wait printed either line, the result carries a `wait:` line.",
-    "The line reads `wait: paused <s> s`, with the seconds of every pause, or `wait: no pause`.",
-    "The Orchestrator tells the human that line.",
-  ];
-  const STOP_ROUTE = [
-    "Step 8 goes on only after exit `0`, or after a second `no checks reported` or `no required checks reported` line.",
-    "A first such line counts as the second only when the host refused the pause after it.",
-  ];
 
   it("G-47.1-14 WR-12: a first head read that is not T gets one bounded retry, then stops", () => {
     const p = agentMerge();
-    expect(p).toContain(`${RECORDS} ${HEAD_READ} ${RETRY.join(" ")} ${WAIT_START}`);
-    expect(p).toContain(LIMIT);
+    expect(p).toContain([AM_RECORDS, AM_HEAD_READ, ...AM_RETRY, AM_WAIT_START].join(" "));
+    expect(p).toContain(AM_LIMIT);
     expect(p).not.toContain("counts from the first run");
-    expect(p).toContain(`${HEAD_AGAIN} ${NOT_T} Merge the pull request`);
-    expect(occurrences(p, NOT_T)).toBe(1);
+    expect(p).toContain([AM_HEAD_AGAIN, AM_NOT_T, AM_MERGE[0]].join(" "));
+    expect(occurrences(p, AM_NOT_T)).toBe(1);
     expect(occurrences(WF05, "--json headRefOid")).toBe(2);
   });
 
   it("G-47.1-14 WR-13: the no-pause route is the host's refusal, and the result names the wait route", () => {
     const p = agentMerge();
-    expect(p).toContain(ROUTE);
+    expect(p).toContain(AM_ROUTE);
     expect(p).not.toContain("allows no such pause");
-    expect(p).toContain(`${NEVER_AGAIN} ${RECORD_ROUTE.join(" ")} ${HEAD_AGAIN}`);
+    expect(p).toContain([AM_NEVER_AGAIN, ...AM_RECORD, AM_HEAD_AGAIN].join(" "));
   });
 
   it("G-47.1-14 WR-13: the stop bullet counts a first no-checks line as the second only after a refused pause", () => {
     const b = refusedBullet();
-    expect(b).toContain(`${STOP_ROUTE.join(" ")} ${STOP_MERGED}`);
+    expect(b).toContain([...RB_WAIT.slice(-2), RB_STATE[0]].join(" "));
     expect(b).not.toContain("line it takes as the second");
   });
 });
@@ -4208,57 +4214,22 @@ describe("the agent merge lands only on MERGED with head T, names a queued pull 
   // IN-06: every pause is recorded.
   // IN-07: the run gets what is left of the 10 minutes.
   // IN-08: a 47.1-26 case name renamed, no kit text.
-  const agentMerge = (): string => {
-    const line = section(WF05, "Steps")
-      .split("\n")
-      .find((l) => l.startsWith("   **`delivery.flow: pr` with `delivery.merger: agent`.**"));
-    expect(line, "no agent-merge paragraph in `## Steps`").toBeDefined();
-    return line as string;
-  };
-  const refusedBullet = (): string => {
-    const all = bullets(section(WF05, "Stop conditions"));
-    expect(all).toHaveLength(7);
-    const refused = all.filter((b) => b.includes("host refuses the agent merge"));
-    expect(refused).toHaveLength(1);
-    return refused[0];
-  };
-  const REFUSED =
-    "When the host refuses for any reason, do not work around it. " +
-    "The result is then `AWAITING_HUMAN_MERGE`, and a human merges.";
-  const STATE_HEAD = [
-    "After the merge command, whatever it printed, read `gh pr view <n> --json state,headRefOid`.",
-    "The result is `LANDED` only when the state is `MERGED` and the head is T, even after a refusal.",
-    "The landing records reached `target` with the merge.",
-    "When the state is `MERGED` and the head is not T, the result is `AWAITING_HUMAN_MERGE`, and the Orchestrator tells the human which head merged.",
-    "Any other state means no merge yet, for example a pull request waiting in a merge queue.",
-    "Then read `gh pr view <n> --json autoMergeRequest --jq .autoMergeRequest`.",
-    "When it prints anything but `null`, run `gh pr merge <n> --disable-auto`.",
-    "The result is `AWAITING_HUMAN_MERGE`, and the Orchestrator tells the human which state gh printed.",
-  ];
-  const QUEUE_UNKNOWN = [
-    "A pull request that is still open may sit in a merge queue and merge with no human present; that is `UNKNOWN - verify`.",
-    "When `--disable-auto` fails, auto-merge may still be on.",
-    "The Orchestrator tells the human both.",
-  ];
-  const STOP_STATE = [
-    "It holds too when the pull request's state is not `MERGED`, or its head is not T, after the merge command.",
-    "A refused merge does not stop the landing when the state then reads `MERGED` and the head is T.",
-  ];
+  // Plan 47.1-30 (IN-13; G-47.1-16): the sentences live in the file-level constants; this describe checks order.
 
   it("G-47.1-15 WR-16: the result is LANDED only when the state is MERGED and the head is T, even after a refusal", () => {
     const p = agentMerge();
-    expect(p).toContain(`${REFUSED} ${STATE_HEAD.join(" ")}`);
+    expect(p).toContain([...AM_REFUSED, ...AM_STATE_HEAD].join(" "));
     expect(occurrences(p, "`LANDED`")).toBe(1);
     expect(p).not.toContain("--json state --jq");
     const merge = p.indexOf("gh pr merge <n> --match-head-commit <T>");
     expect(merge).toBeGreaterThanOrEqual(0);
-    expect(merge).toBeLessThan(p.indexOf(STATE_HEAD[0]));
+    expect(merge).toBeLessThan(p.indexOf(AM_STATE_READ));
   });
 
   it("G-47.1-15 WR-15: a pull request still open is named as a possible queue merge marked UNKNOWN - verify, and a failed --disable-auto is named", () => {
     const p = agentMerge();
-    expect(p).toContain(`${STATE_HEAD[7]} ${QUEUE_UNKNOWN.join(" ")}`);
-    expect(p.endsWith(QUEUE_UNKNOWN[2])).toBe(true);
+    expect(p).toContain([AM_WHICH_STATE, ...AM_QUEUE].join(" "));
+    expect(p.endsWith(AM_QUEUE[AM_QUEUE.length - 1])).toBe(true);
     expect(occurrences(WF05, "gh pr merge <n> --disable-auto")).toBe(1);
     expect(occurrences(WF05, "--disable-auto")).toBe(2);
     expect(occurrences(WF05, "--json state")).toBe(1);
@@ -4266,50 +4237,36 @@ describe("the agent merge lands only on MERGED with head T, names a queued pull 
 
   it("G-47.1-15 WR-16: the host-refusal stop bullet names a state that is not MERGED or a head that is not T, and no stop for a refusal that reads MERGED with head T", () => {
     const b = refusedBullet();
-    expect(b.endsWith(STOP_STATE.join(" "))).toBe(true);
+    expect(b.endsWith(RB_STATE.join(" "))).toBe(true);
     expect(b).not.toContain("checkpoint");
   });
 
   // Task 2 (WR-14, IN-06, IN-07): the run gets what is left of the limit, the no-pause route ties to the pause after
   // the no-checks line, every pause is recorded, and the stop bullet lets the first head read retry.
-  const WAIT_START = "T is a new head, so wait until the host's required checks on T have finished.";
-  const LIMIT_RUN =
-    "Run `gh pr checks <n> --required --watch --fail-fast`, with a time limit of what is left of the 10 minutes.";
-  const EXIT_ZERO = "Exit `0` means no required check gh saw on T failed or is still pending.";
-  const LIMIT = "The 10-minute limit counts from the first head read and covers every pause.";
-  const ROUTE = "When your host refuses the pause after that line, take the first line as the second.";
-  const NEVER_AGAIN = "Stop with `AWAITING_HUMAN_MERGE`, and never start the wait again.";
-  const RECORD_ROUTE = [
-    "When the head read was retried or the wait printed either line, the result carries a `wait:` line.",
-    "The line reads `wait: paused <s> s`, with the seconds of every pause, or `wait: no pause`.",
-    "The Orchestrator tells the human that line.",
-  ];
-  const HEAD_AGAIN = "Read the head again with `gh pr view <n> --json headRefOid`.";
-  const STOP_HEAD = "A first head read that is not T stops only when step 8's one more read is not T either.";
 
   it("G-47.1-15 IN-07: the checks run gets only what is left of the 10 minutes counted from the first head read", () => {
     const p = agentMerge();
-    expect(p).toContain(`${WAIT_START} ${LIMIT_RUN} ${EXIT_ZERO}`);
-    expect(p).toContain(LIMIT);
+    expect(p).toContain([AM_WAIT_START, AM_RUN, AM_EXIT_ZERO].join(" "));
+    expect(p).toContain(AM_LIMIT);
     expect(p).not.toContain("with a time limit of 10 minutes");
   });
 
   it("G-47.1-15 WR-14 b: the no-pause route ties to the pause after the no-checks line", () => {
     const p = agentMerge();
-    expect(p).toContain(`${LIMIT} ${ROUTE}`);
+    expect(p).toContain(`${AM_LIMIT} ${AM_ROUTE}`);
     expect(p).not.toContain("refuses a pause of about 30 seconds");
     expect(occurrences(p, "take the first line as the second")).toBe(1);
   });
 
   it("G-47.1-15 IN-06: the result records every pause, the head-read pause too", () => {
     const p = agentMerge();
-    expect(p).toContain(`${NEVER_AGAIN} ${RECORD_ROUTE.join(" ")} ${HEAD_AGAIN}`);
+    expect(p).toContain([AM_NEVER_AGAIN, ...AM_RECORD, AM_HEAD_AGAIN].join(" "));
     expect(p).not.toContain("with the seconds paused");
   });
 
   it("G-47.1-15 WR-14 a: the stop bullet stops a first head read that is not T only when the one more read is not T either", () => {
     const b = refusedBullet();
-    expect(b).toContain(`or its head is not T. ${STOP_HEAD} It also holds when the wait`);
+    expect(b).toContain([RB_BASE_HEAD, RB_HEAD_RETRY, RB_WAIT[0]].join(" "));
     expect(b).not.toContain("checkpoint");
   });
 });
