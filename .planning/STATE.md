@@ -5,16 +5,16 @@ milestone_name: Upstream design, consultation and one-command install
 current_phase: 48
 current_phase_name: Feature docs and the 3.1.0 release
 status: executing
-stopped_at: Completed 48-03-PLAN.md
-last_updated: "2026-12-14T19:46:52.256Z"
+stopped_at: Completed 48-04-PLAN.md
+last_updated: "2026-12-14T19:54:54.674Z"
 last_activity: 2026-12-14
 last_activity_desc: Phase 48 execution started
-state_head: 0a52932a07d168d06b2af50710d481b6efc87318
+state_head: 1f23c82ab11c8a2d133ac19e10fbcc4fb53e5ecb
 progress:
   total_phases: 6
   completed_phases: 5
   total_plans: 136
-  completed_plans: 126
+  completed_plans: 127
   percent: 83
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-14 after Phase 47.1)
 ## Current Position
 
 Phase: 48 (Feature docs and the 3.1.0 release) — EXECUTING
-Plan: 4 of 13
+Plan: 5 of 13
 Status: Ready to execute
 Last activity: 2026-12-14 — Phase 48 execution started
 
@@ -1033,6 +1033,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 48 P01 | 12 min | 3 tasks | 9 files |
 | Phase 48 P02 | 10 min | 2 tasks | 9 files |
 | Phase 48 P03 | 8 min | 3 tasks | 13 files |
+| Phase 48 P04 | 6min | 3 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -2958,6 +2959,8 @@ Recent decisions affecting current work:
 - [Phase 48]: Plan 48-03: the README 3.0.x upgrade line names no version, so the version bumps of plans 48-07 and 48-10 do not touch its verbatim (C-28-112, kind install)
 - [Phase 48]: Plan 48-03: the R-14 disclosure is its own anchored region after C-28-054 (C-28-113, kind architecture), so the safety row stays byte-unchanged
 - [Phase 48]: Plan 48-03: the CLAUDE.md part of WR-09 waits for plan 48-13; the install/README part is fixed
+- [Phase 48]: 48-04: NPX_VERSION_SHAPE is the SemVer 2.0.0 grammar with no build part; it only narrows (no version newly accepted), every real version 3.1.0-rc.0..rc.3, 3.1.0 and 0.0.0-stage passes, and typos like 3.1.0-rc.01 fail version-agreement before any tag (IN-43)
+- [Phase 48]: 48-04: the docs rule's <version> placeholder ends where a version ends (end of pin, one sentence-ending '.', or a non-version character) via PLACEHOLDER_PIN_RE (WR-20)
 
 ### Pending Todos
 
@@ -3373,8 +3376,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-14T19:46:50.822Z
-Stopped at: Completed 48-03-PLAN.md
+Last session: 2026-12-14T19:54:53.240Z
+Stopped at: Completed 48-04-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
