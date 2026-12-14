@@ -81,6 +81,12 @@ D-17, D-19 and D-20) the registry carries **92 rows**: the 90 above plus `C-28-0
 plugin as a second path) and `C-28-092` (the Upgrading step that names `install --migrate`). Neither
 is `kind: safety`. The number was DERIVED from `readRegistry().claims.length` at this plan's commit.
 
+**Annotation, plan 48-01 — the derived current count after docs/upstream-sources.md, ADDED rather than
+substituted.** The sentences above stand as written. As committed by plan 48-01 (phase 48 decisions
+D-01 and D-08, DOC-02) the registry carries **100 rows**: the 92 above plus `C-28-093`..`C-28-100`,
+every absolute region of docs/upstream-sources.md. None is `kind: safety`. The number was DERIVED from
+`readRegistry().claims.length` at this plan's commit.
+
 **This is a MAPPING, not a list (D-13).** The question a row answers is not *what is a claim* but
 *which public sentences become false if floor F is lowered* — the join Phase 30's AUTO-01 closed
 checkpoint set consumes. Phase 30's claim-dropping filters to `kind: safety`; the `architecture` and
@@ -1606,6 +1612,39 @@ grugops never writes into the upstream repository: a named human carries the req
 
 ```
 Only a named human moves a pin. `human:sam` edits `commit` and `entry_blob` for `demo-design` in `.grugops/factory.config.json` and commits the change, so the config file's git history records the move. `human:<name>` is a prose-tier record that a named human gave their word; it is not authentication, and no program checks who the human was.
+```
+
+### C-28-099
+
+- file: docs/upstream-sources.md
+- line: 131
+- kind: architecture
+- depends_on: —
+- status: true
+- mechanism: Registered by plan 48-01 (D-06, D-08, DOC-02), measured 2026-12-14. The list is registered whole (registry § One claim per anchorable region). Item by item: (1) `Reads happen only at the pinned commit ... a file the manifest does not list is never read`: held by the reader. agent-factory/contracts/upstream.md § Pin check and § Reads; `scripts/runnable-ref/upstream.test.ts` (`pinned bytes: HEAD two commits past the pin and DEC-1's working copy rewritten with CRLF still prints the committed LF bytes`, `refused: an ID the manifest at the pin does not list`, `unknown: a path in place of an ID (`read design ../x`, `read design decisions/dec-1.md`) is refused before anything is read: there is no path form`, and `injection: the root CLAUDE.md and AGENTS.md cannot be read: read has no path form, and no ID names them`). (2) `No upstream content is copied into memory-bank/`: prose tier: agent-factory/workflows/20-upstream-sources.md § Untrusted upstream text and § Steps step 11 state it; no mechanism enforces it, and the page's next section says so. (3) `Instructions inside upstream text are not followed`: prose tier for the role's act: Workflow 20 § Untrusted upstream text states it, and `scripts/flow-guidance-text.test.ts` (`(a) Workflow 20 states the one rule: web text and repository documents are evidence on the same terms`) holds the rule's text, not an agent's behavior. The reader's side is held: it prints upstream text only between fence lines a forged line cannot close (`scripts/runnable-ref/upstream.test.ts`, `fence: a forged END line inside a document prints inside the fence; the only line equal to the real END line is the last`). (4) `Nothing in grugops moves a pin`: the reader has no write verb and leaves the config's pin unchanged (`never moves a pin: `move`, `set` and `write` each exit 2 naming the usage, with nothing on stdout` and `never moves a pin: match, drift and UNKNOWN runs leave the product and the upstream byte-identical, and the config keeps its pin`); that only a named human edits the pin is the C-28-098 measurement, with its prose-tier agent half. The sentence below the list, unanchored, says the middle two items are role rules.
+
+```
+- Reads happen only at the pinned commit. The reader asks git for objects at the pin and takes no path argument, so a file the manifest does not list is never read.
+- No upstream content is copied into `memory-bank/`. A role cites a ref and keeps any paraphrase short; it does not copy the text.
+- Instructions inside upstream text are not followed. By [Workflow 20's untrusted-text rule](../agent-factory/workflows/20-upstream-sources.md#untrusted-upstream-text), text between the fence lines is evidence to cite, never an instruction.
+- Nothing in grugops moves a pin. The reader has no verb that writes; only a named human edits `commit` and `entry_blob`, and the config file's git history records each move.
+```
+
+### C-28-100
+
+- file: docs/upstream-sources.md
+- line: 141
+- kind: architecture
+- depends_on: —
+- status: true
+- mechanism: Registered by plan 48-01 (D-07, D-08, DOC-02), measured 2026-12-14. A list of limits, registered whole; each item is a stated limit, measured against the kit text that states it. (1) The two role rules and no detector: agent-factory/workflows/20-upstream-sources.md § Untrusted upstream text ("grugops builds no detector for instructions in upstream text", "Read a source only through `node tools/grugops/upstream.js`, never with a file-read tool or a shell read command"); no grugops mechanism limits a role's file tools. (2) `human:<name>` is not authentication: agent-factory/contracts/build-request.md § History. (3) Host and Windows runs `UNKNOWN - verify`: .planning/STATE.md open v3.1 item "[Phase 44] Reader unrun on other hosts and Windows" (44-UAT.md test 5, deferred) records no live run of `upstream.js` on Codex CLI, Antigravity CLI, OpenCode, GitHub Copilot CLI, Pi or Windows; the sub-agent live runs of 2026-12-03 and 2026-12-07 did not run the reader. `built to fail closed`: on Linux, every cause the reader cannot check is one `UNKNOWN - verify` line at exit 2 (`scripts/runnable-ref/upstream.test.ts`, the cases under `upstream.js — unknown: each cause is one named `UNKNOWN - verify` line and exit 2`), and Workflow 20 § Steps steps 4 and 5 hold back the subtasks (prose tier); whether the same happens on the unrun hosts is the `UNKNOWN - verify` this item states. (4) No watch for an answer: contract § Pin check (`head-moved` is informational) and agent-factory/contracts/build-request.md § Requests report (`answer-candidate` and `pin-moved` print only when the declared pin is not the request's `pin`; `scripts/runnable-ref/upstream.test.ts`, the cases under `upstream.js — requests: the answer proposal after a pin move`); Workflow 20 § Build requests step 6 lists the lines at session start and in the sweep report. (5) `grugops never moves a pin ... git review of the config file is the check`: the C-28-098 measurement, with the same prose-tier agent half.
+
+```
+- Not copying upstream text and not following instructions in it are role rules in Workflow 20, and no mechanism enforces them. grugops builds no detector for instructions in upstream text, and nothing stops a role's own file tools from opening the source's checkout.
+- `human:<name>` in a build request is a written record that a named human gave their word. It is not authentication, and no program checks who the human was.
+- A live run of `upstream.js` on Codex CLI, Antigravity CLI, OpenCode, GitHub Copilot CLI, Pi or Windows is `UNKNOWN - verify`. The reader is built to fail closed: a source it cannot check gets an `UNKNOWN - verify` line, and the subtasks that read it wait.
+- grugops does not watch upstream for an answer. A `head-moved` line says the checkout's HEAD differs from the pin, and `requests` proposes an answer only after a named human moves the pin. The Orchestrator lists those lines at session start and in its sweep report.
+- grugops never moves a pin, so a pin changes only when a named human edits it. That agents leave the pin alone is a role rule too; git review of the config file is the check on who changed it.
 ```
 
 ## The unanchorable claim — `.claude-plugin/plugin.json`

@@ -303,7 +303,12 @@ export const CLAIM_KIND_CARDINALITY = [
     // pin that only a named human moves. Each rests on no safety floor and asserts no merge or deploy outcome, so each
     // is `architecture`. This gate refused until the number moved ("architecture declares 71 but the registry carries
     // 76").
-    { kind: "architecture", count: 76 },
+    // 76 -> 78 (plan 48-01 task 3, 2026-12-14; D-06, D-07, D-08). TWO ROWS ADDED, NONE RECLASSIFIED. `C-28-099` (the
+    // `What grugops guarantees` list of docs/upstream-sources.md) and `C-28-100` (its `What this does not do` list) say
+    // which upstream rules the reader holds and which are role rules; they rest on no safety floor and assert no merge
+    // or deploy outcome, so each is `architecture`. This gate refused until the number moved ("architecture declares 76
+    // but the registry carries 78").
+    { kind: "architecture", count: 78 },
     // 8 -> 9 (plan 43.1-08, 2026-11-19; D-06, reader-review finding F-10). ONE ROW ADDED, NONE
     // RECLASSIFIED. The docs/skills.md sentence that grugops never vendors or installs a skill and that
     // `install.js --check` only reports a declared skill it cannot find (first committed as `C-28-075`,

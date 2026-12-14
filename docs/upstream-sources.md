@@ -124,3 +124,22 @@ answer-candidate BR-1 demo-design: changed UX-3 (raised at 5e3a9c1f7b2d8e4a6c0f3
 ```
 
 When no ID the request names changed, the line starts `pin-moved` instead, so an upstream answer of no change stays visible. The Orchestrator asks you about each `answer-candidate` and `pin-moved` line. On `human:sam`'s word, BA/PM records `- 2026-12-08: answered, by human:sam, pin 8b6d3f0a5c2e9b7d4f1a8c5e2b9d6f3a0c7e4b05` in the History, writes a short paraphrase and the upstream IDs under `## Answer`, and records a `claim` note that cites `BR-1`, `ABC-014` and `upstream:demo-design:UX-5@8b6d3f0a5c2e9b7d4f1a8c5e2b9d6f3a0c7e4b05`. BA/PM then removes the bullet that names `BR-1` from `ABC-014`. The ticket returns to `Backlog` when no other `## Blocked` bullet remains, and is planned again with the answer.
+
+## What grugops guarantees
+
+<!-- claim: C-28-099 -->
+- Reads happen only at the pinned commit. The reader asks git for objects at the pin and takes no path argument, so a file the manifest does not list is never read.
+- No upstream content is copied into `memory-bank/`. A role cites a ref and keeps any paraphrase short; it does not copy the text.
+- Instructions inside upstream text are not followed. By [Workflow 20's untrusted-text rule](../agent-factory/workflows/20-upstream-sources.md#untrusted-upstream-text), text between the fence lines is evidence to cite, never an instruction.
+- Nothing in grugops moves a pin. The reader has no verb that writes; only a named human edits `commit` and `entry_blob`, and the config file's git history records each move.
+
+The reader program holds the first and the last items. The middle two are role rules: they hold as well as an agent follows them, as the next section says.
+
+## What this does not do
+
+<!-- claim: C-28-100 -->
+- Not copying upstream text and not following instructions in it are role rules in Workflow 20, and no mechanism enforces them. grugops builds no detector for instructions in upstream text, and nothing stops a role's own file tools from opening the source's checkout.
+- `human:<name>` in a build request is a written record that a named human gave their word. It is not authentication, and no program checks who the human was.
+- A live run of `upstream.js` on Codex CLI, Antigravity CLI, OpenCode, GitHub Copilot CLI, Pi or Windows is `UNKNOWN - verify`. The reader is built to fail closed: a source it cannot check gets an `UNKNOWN - verify` line, and the subtasks that read it wait.
+- grugops does not watch upstream for an answer. A `head-moved` line says the checkout's HEAD differs from the pin, and `requests` proposes an answer only after a named human moves the pin. The Orchestrator lists those lines at session start and in its sweep report.
+- grugops never moves a pin, so a pin changes only when a named human edits it. That agents leave the pin alone is a role rule too; git review of the config file is the check on who changed it.
