@@ -3950,13 +3950,14 @@ const AM_REFUSED = [
 const AM_STATE_READ = "After the merge command, whatever it printed, read `gh pr view <n> --json state,headRefOid`.";
 const AM_LANDED =
   "The result is `LANDED` when, and only when, the state is `MERGED` and the head is T, even after a refusal.";
-// The result for a `MERGED` state with a head other than T; the last two entries are the next steps, when T reached
-// `target` and when it did not.
+// The result for a `MERGED` state with a head other than T; the last three entries are the next steps, when `target`
+// holds every change of T and when it does not.
 const AM_OTHER_HEAD = [
   "When the state is `MERGED` and the head is not T, the result is `AWAITING_HUMAN_MERGE`.",
-  "The Orchestrator tells the human which head merged, so a human checks whether T reached `target`.",
-  "When T reached `target`, the Orchestrator records that in a `decision` note stamped `human:<name>`, and `Done` no longer waits for a merge.",
-  "When it did not, a human opens a new pull request from the working branch.",
+  "The Orchestrator tells the human which head merged, so a human checks whether `target` holds every change of T.",
+  "When `target` holds every change of T, the Orchestrator records that in a `decision` note stamped `human:<name>` that names T and the merged head.",
+  "`Done` then no longer waits for a merge.",
+  "When it does not, a human opens a new pull request from the working branch.",
 ];
 const AM_WHICH_STATE =
   "The result is `AWAITING_HUMAN_MERGE`, and the Orchestrator tells the human which state gh printed.";
@@ -4326,7 +4327,8 @@ describe("the agent merge says LANDED when and only when, names each pause, poin
   it("G-47.1-16 IN-09: a merge at another head ends AWAITING_HUMAN_MERGE, and the human is told to check whether T reached target", () => {
     const p = agentMerge();
     expect(p).not.toContain("and the Orchestrator tells the human which head merged");
-    expect(occurrences(p, "whether T reached `target`")).toBe(1);
+    // Re-pinned by plan 47.1-33 (round-11 IN-23; G-47.1-19): the check now names its test.
+    expect(occurrences(p, "whether `target` holds every change of T")).toBe(1);
     expect(p.indexOf(AM_OTHER_HEAD.join(" "))).toBeGreaterThan(p.indexOf(AM_LANDED));
     expect(p.indexOf(AM_LANDED)).toBeGreaterThanOrEqual(0);
     // IN-09 changes no stop bullet: the bullet keeps its instruction to the role.
@@ -4392,7 +4394,8 @@ describe("the agent merge keeps frozen merge rules, lets the state read give the
   it("G-47.1-17 IN-16: after a merge at another head, the check whether T reached target has a next step, and Done no longer waits", () => {
     const p = agentMerge();
     expect(p).toContain(AM_OTHER_HEAD.join(" "));
-    expect(occurrences(WF05, "`Done` no longer waits")).toBe(1);
+    // Re-pinned by plan 47.1-33 (round-11 IN-23; G-47.1-19): `Done` now follows the `decision` note in its own sentence.
+    expect(occurrences(WF05, "`Done` then no longer waits")).toBe(1);
     // The default landing keeps its own `Done` sentence, and the stop bullet keeps its instruction to the role.
     expect(occurrences(WF05, "`Done` waits for the human merge")).toBe(1);
     expect(refusedBullet()).toContain(`${RB_OPEN[1]} ${RB_BASE_HEAD}`);
@@ -4429,12 +4432,13 @@ describe("the agent merge tells the human that the host refused, names the no-ch
 
   it("G-47.1-18 IN-22: after a merge at another head, the Orchestrator records a T that reached target in a decision note, and a human opens a new pull request when it did not", () => {
     const p = agentMerge();
-    expect(AM_OTHER_HEAD).toHaveLength(4);
+    // Re-pinned by plan 47.1-33 (round-11 IN-23; G-47.1-19): `Done` has its own entry, so the list has five.
+    expect(AM_OTHER_HEAD).toHaveLength(5);
     expect(p).toContain(AM_OTHER_HEAD.join(" "));
     expect(occurrences(WF05, "the human records the landing")).toBe(0);
     expect(occurrences(p, "`decision` note stamped `human:<name>`")).toBe(1);
     expect(occurrences(WF05, "a new pull request from the working branch")).toBe(1);
-    expect(occurrences(WF05, "`Done` no longer waits")).toBe(1);
+    expect(occurrences(WF05, "`Done` then no longer waits")).toBe(1);
     // The default landing keeps its own `Done` sentence, and the stop bullet keeps its instruction to the role.
     expect(occurrences(WF05, "`Done` waits for the human merge")).toBe(1);
     expect(refusedBullet()).toContain(`${RB_OPEN[1]} ${RB_BASE_HEAD}`);
@@ -4451,6 +4455,21 @@ describe("the frozen stop bullet names the no-checks line by how it starts, and 
   // IN-23: after a merge at another head, T reached `target` when `target` holds every change of T, and the
   // `decision` note names T and the merged head.
   // MERGE_RULES_FROZEN is unchanged, and the bullet keeps its other sentences.
+
+  it("G-47.1-19 IN-23: after a merge at another head, T reached target when target holds every change of T, and the decision note names T and the merged head", () => {
+    const p = agentMerge();
+    expect(AM_OTHER_HEAD).toHaveLength(5);
+    expect(p).toContain(AM_OTHER_HEAD.join(" "));
+    expect(occurrences(WF05, "T reached `target`")).toBe(0);
+    expect(occurrences(WF05, "holds every change of T")).toBe(2);
+    expect(occurrences(p, "that names T and the merged head")).toBe(1);
+    expect(occurrences(WF05, "`Done` then no longer waits")).toBe(1);
+    expect(occurrences(WF05, "When it does not, a human opens")).toBe(1);
+    expect(occurrences(WF05, "When it did not")).toBe(0);
+    // The default landing keeps its own `Done` sentence, and the stop bullet keeps its instruction to the role.
+    expect(occurrences(WF05, "`Done` waits for the human merge")).toBe(1);
+    expect(refusedBullet()).toContain(`${RB_OPEN[1]} ${RB_BASE_HEAD}`);
+  });
 
   it("G-47.1-19 IN-24: the host-refusal stop bullet names the second no-checks line by how it starts, as step 8 does", () => {
     const b = refusedBullet();
