@@ -4,16 +4,16 @@ milestone: v3.1
 milestone_name: Upstream design, consultation and one-command install
 current_phase: 48
 current_phase_name: Feature docs and the 3.1.0 release
-status: planning
+status: executing
 stopped_at: Phase 48 context gathered
-last_updated: "2026-12-14T17:59:40.198Z"
+last_updated: "2026-12-14T19:07:30.477Z"
 last_activity: 2026-12-14
 last_activity_desc: Phase 47.1 complete, transitioned to Phase 48
-state_head: 509c2df64017c8a2c08fe2ce1defe0e31c34535b
+state_head: 83dd4b1effdfe2e4b31cd0ca0c0790794fd4ac16
 progress:
   total_phases: 6
   completed_phases: 5
-  total_plans: 123
+  total_plans: 136
   completed_plans: 123
   percent: 83
 ---
@@ -29,9 +29,9 @@ See: .planning/PROJECT.md (updated 2026-12-14 after Phase 47.1)
 
 ## Current Position
 
-Phase: 48 — Feature docs and the 3.1.0 release
+Phase: 48 (Feature docs and the 3.1.0 release) — READY TO EXECUTE
 Plan: Not started
-Status: Ready to plan
+Status: Ready to execute
 Last activity: 2026-12-14 — Phase 47.1 complete, transitioned to Phase 48
 
 ## Gap-closure round 7 — PLANNED 2026-08-06, ready to execute
