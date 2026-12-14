@@ -3886,10 +3886,10 @@ describe("the landing subtask's claim release lands with the merge (47.1-25; G-4
 // merge-rules sentence through `landing()`, on purpose. Plan 47.1-31 (round-9 WR-18, IN-18; G-47.1-17) keeps frozen
 // copies that are not built from these constants: the merge-refusal rules in MERGE_RULES_FROZEN, before the 47.1-04
 // describe, and the first-head-read stop in the 47.1-29 WR-14 a case. A change to a frozen copy needs a human ruling.
-// The describes of plans 47.1-26 to 47.1-31 check order, counts and absence against these constants. Their
+// The describes of plans 47.1-26 to 47.1-32 check order, counts and absence against these constants. Their
 // assertions on agentMerge() and refusedBullet() repeat the two equality cases below; they stay as named anchors for
 // the SUMMARY coverage refs (round-9 IN-19). The whole-file occurrences(WF05, ...) counts are what add coverage.
-// Earlier wordings are in git history and in the 47.1-26 to 47.1-30 SUMMARYs.
+// Earlier wordings are in git history and in the 47.1-26 to 47.1-31 SUMMARYs.
 const AM_LEAD = "   **`delivery.flow: pr` with `delivery.merger: agent`.**";
 const AM_BASE = [
   "Read the pull request's base with `gh pr view <n> --json baseRefName`.",
@@ -3945,6 +3945,7 @@ const AM_MERGE = [
 const AM_REFUSED = [
   "When the host refuses for any reason, do not work around it.",
   "The state read below then gives the result.",
+  "The Orchestrator tells the human that the host refused, and what it printed.",
 ];
 const AM_STATE_READ = "After the merge command, whatever it printed, read `gh pr view <n> --json state,headRefOid`.";
 const AM_LANDED =
@@ -4308,7 +4309,9 @@ describe("the agent merge says LANDED when and only when, names each pause, poin
     const p = agentMerge();
     expect(p).not.toContain("The result is `LANDED` only when");
     expect(occurrences(p, "`LANDED`")).toBe(1);
-    expect(p).toContain([AM_REFUSED[1], AM_STATE_READ, AM_LANDED].join(" "));
+    // Plan 47.1-32 (round-10 IN-20; G-47.1-18): the refusal group ends with the message to the human, so this takes
+    // every entry after the frozen first sentence.
+    expect(p).toContain([...AM_REFUSED.slice(1), AM_STATE_READ, AM_LANDED].join(" "));
   });
 
   it("G-47.1-16 WR-17: the wait: line names each pause that came up, head or checks", () => {
@@ -4389,5 +4392,25 @@ describe("the agent merge keeps frozen merge rules, lets the state read give the
     // The default landing keeps its own `Done` sentence, and the stop bullet keeps its instruction to the role.
     expect(occurrences(WF05, "`Done` waits for the human merge")).toBe(1);
     expect(refusedBullet()).toContain(`${RB_OPEN[1]} ${RB_BASE_HEAD}`);
+  });
+});
+
+describe("the agent merge tells the human that the host refused, names the no-checks line by how it starts, and gives a merge at another head a next step either way (47.1-32; G-47.1-18)", () => {
+  // Plan 47.1-32 closes UAT gap G-47.1-18, found by UAT test 18, on the maintainer's ruling "18 fix all, Olger" (typed
+  // 2026-12-13; no residual accepted). The ruling covers the round-10 findings IN-20, IN-21 and IN-22 in 47.1-REVIEW.md,
+  // each fixed by the fix that review suggests, on the agent-merge paragraph of Workflow 05 step 8.
+  // IN-20: after a refused merge, the human hears that the host refused and what it printed.
+  // IN-21: the no-checks output is named by how its line starts, since gh adds the branch name to the line.
+  // IN-22: after a merge at another head, the Orchestrator records a T that reached `target` in a `decision` note, and
+  // a human opens a new pull request when T did not reach it.
+  // MERGE_RULES_FROZEN and the host-refusal stop bullet are unchanged.
+
+  it("G-47.1-18 IN-20: after a refused merge, the Orchestrator tells the human that the host refused and what it printed", () => {
+    const p = agentMerge();
+    expect(AM_REFUSED).toHaveLength(3);
+    // The frozen first refusal sentence is unchanged (round-9 WR-18).
+    expect(AM_REFUSED[0]).toBe(MERGE_RULES_FROZEN[1]);
+    expect(p).toContain([...AM_REFUSED, AM_STATE_READ].join(" "));
+    expect(occurrences(WF05, "that the host refused, and what it printed")).toBe(1);
   });
 });
