@@ -3886,10 +3886,10 @@ describe("the landing subtask's claim release lands with the merge (47.1-25; G-4
 // merge-rules sentence through `landing()`, on purpose. Plan 47.1-31 (round-9 WR-18, IN-18; G-47.1-17) keeps frozen
 // copies that are not built from these constants: the merge-refusal rules in MERGE_RULES_FROZEN, before the 47.1-04
 // describe, and the first-head-read stop in the 47.1-29 WR-14 a case. A change to a frozen copy needs a human ruling.
-// The describes of plans 47.1-26 to 47.1-32 check order, counts and absence against these constants. Their
+// The describes of plans 47.1-26 to 47.1-33 check order, counts and absence against these constants. Their
 // assertions on agentMerge() and refusedBullet() repeat the two equality cases below; they stay as named anchors for
 // the SUMMARY coverage refs (round-9 IN-19). The whole-file occurrences(WF05, ...) counts are what add coverage.
-// Earlier wordings are in git history and in the 47.1-26 to 47.1-31 SUMMARYs.
+// Earlier wordings are in git history and in the 47.1-26 to 47.1-32 SUMMARYs.
 const AM_LEAD = "   **`delivery.flow: pr` with `delivery.merger: agent`.**";
 const AM_BASE = [
   "Read the pull request's base with `gh pr view <n> --json baseRefName`.",
@@ -3996,7 +3996,7 @@ const RB_HEAD_RETRY = "A first head read that is not T stops only when step 8's 
 const RB_WAIT = [
   "It also holds when the wait for the required checks on T reaches its time limit.",
   "It holds as well when that wait ends in any result step 8 does not go on from.",
-  "Step 8 goes on only after exit `0`, or after a second `no checks reported` or `no required checks reported` line.",
+  "Step 8 goes on only after exit `0`, or after a second line starting `no checks reported` or `no required checks reported`.",
   "A first such line counts as the second only when the host refused the pause after it.",
 ];
 const RB_STATE = [
@@ -4423,7 +4423,7 @@ describe("the agent merge tells the human that the host refused, names the no-ch
     expect(p).not.toContain("prints the line");
     expect(occurrences(WF05, "a line starting `no checks reported` or `no required checks reported`")).toBe(1);
     expect(p).toContain([AM_EXIT_ZERO, ...AM_PAUSE.slice(0, 2)].join(" "));
-    // The stop bullet keeps its own wording of the second line (a frozen section).
+    // Plan 47.1-33 (round-11 IN-24; G-47.1-19): the stop bullet now names the second line by how it starts too.
     expect(refusedBullet()).toContain(RB_WAIT[2]);
   });
 
@@ -4438,5 +4438,29 @@ describe("the agent merge tells the human that the host refused, names the no-ch
     // The default landing keeps its own `Done` sentence, and the stop bullet keeps its instruction to the role.
     expect(occurrences(WF05, "`Done` waits for the human merge")).toBe(1);
     expect(refusedBullet()).toContain(`${RB_OPEN[1]} ${RB_BASE_HEAD}`);
+  });
+});
+
+describe("the frozen stop bullet names the no-checks line by how it starts, and a merge at another head says what reaching target means (47.1-33; G-47.1-19)", () => {
+  // Plan 47.1-33 closes UAT gap G-47.1-19, found by UAT test 19. The ruling "fix" on the round-11 findings IN-23 and
+  // IN-24 in 47.1-REVIEW.md, each by the fix that review suggests, was made by Claude under the maintainer's delegation
+  // (typed 2026-12-14: "Let's go over, i'm delegating every decision to you and try to close 47.1"). No name was typed,
+  // so it is fix routing, not an acceptance.
+  // IN-24: the host-refusal stop bullet, in the frozen `## Stop conditions` section, names the second no-checks line by
+  // how it starts, as step 8 does since plan 47.1-32.
+  // IN-23: after a merge at another head, T reached `target` when `target` holds every change of T, and the
+  // `decision` note names T and the merged head.
+  // MERGE_RULES_FROZEN is unchanged, and the bullet keeps its other sentences.
+
+  it("G-47.1-19 IN-24: the host-refusal stop bullet names the second no-checks line by how it starts, as step 8 does", () => {
+    const b = refusedBullet();
+    const named = "line starting `no checks reported` or `no required checks reported`";
+    expect(AM_NO_CHECKS).toContain(named);
+    expect(RB_WAIT[2]).toContain(named);
+    expect(occurrences(WF05, named)).toBe(2);
+    expect(occurrences(WF05, "a second line starting")).toBe(1);
+    expect(b).not.toContain("reported` line");
+    expect(RB_WAIT).toHaveLength(4);
+    expect(b).toContain([RB_BASE_HEAD, RB_HEAD_RETRY, ...RB_WAIT, ...RB_STATE].join(" "));
   });
 });
