@@ -5,11 +5,11 @@ milestone_name: Upstream design, consultation and one-command install
 current_phase: 48
 current_phase_name: Feature docs and the 3.1.0 release
 status: planning
-stopped_at: Phase 47.1 complete, ready to plan Phase 48
-last_updated: "2026-12-14T13:10:55.614Z"
+stopped_at: Phase 48 context gathered
+last_updated: "2026-12-14T17:59:40.198Z"
 last_activity: 2026-12-14
 last_activity_desc: Phase 47.1 complete, transitioned to Phase 48
-state_head: 5fb608624d8f3d635a983b117b521961c6d74ad0
+state_head: 509c2df64017c8a2c08fe2ce1defe0e31c34535b
 progress:
   total_phases: 6
   completed_phases: 5
@@ -3362,9 +3362,9 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-14T13:25:00Z
-Stopped at: Phase 47.1 complete, ready to plan Phase 48
-Resume file: None
+Last session: 2026-12-14T17:59:38.802Z
+Stopped at: Phase 48 context gathered
+Resume file: .planning/phases/48-feature-docs-and-the-3-1-0-release/48-CONTEXT.md
 
 ## Operator Next Steps
 
