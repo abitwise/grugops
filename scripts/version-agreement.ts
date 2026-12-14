@@ -15,15 +15,18 @@
 // ---------------------------------------------------------------------------------------------
 // WHAT IT COMPARES.
 //
-// The canonical version is package.json `version`. Each of these must equal it, as exact strings:
+// The canonical version is package.json `version`, and it must itself pass NPX_VERSION_SHAPE (the
+// SemVer 2.0.0 grammar with no build part since plan 48-04), so a mistyped version such as
+// `3.1.0-rc.01` fails here before any tag. Each of these must equal it, as exact strings:
 //   - package-lock.json `version` and `packages[""].version`;
 //   - agent-factory/VERSION, after exactly one trailing LF is removed (a CRLF line ending is a
 //     mismatch, never normalized);
 //   - .claude-plugin/plugin.json `version`;
 //   - README.md: every `npx grugops@<x>` and `npx.cmd grugops@<x>` (at least one is required), with
-//     any npx options between the command and the package (for example `npx -y grugops@<x>`), and
-//     every `abitwise/grugops#v<x>`, where `<x>` runs to the next whitespace, backtick, quote or
-//     closing bracket;
+//     any npx options between the command and the package (for example `npx -y grugops@<x>`), where
+//     the npx pin `<x>` is cut at the first character that cannot continue a version and one
+//     sentence-ending `.` is dropped (npxPinOf, review IN-37); and every `abitwise/grugops#v<x>`,
+//     where the plugin ref `<x>` runs to the next whitespace, backtick, quote or closing bracket;
 //   - install/README.md: the `**Version: `<x>`.**` line (required);
 //   - the tag, when one is given: it must match RELEASE_TAG_RE and its version part must equal the
 //     canonical version. An empty tag is a tag, and is refused.
@@ -34,9 +37,11 @@
 // a bump that misses one file goes red in ordinary CI before any tag is pushed. There is one
 // definition of "the versions agree", not one per caller.
 //
-// THE COMPARISON IS EXACT. No trimming beyond the one trailing LF of VERSION, no case folding, no
-// numeric comparison: `3.1.0-rc.01`, `v3.1.0-rc.1` and `3.1.0-rc.1\r` are all different from
-// `3.1.0-rc.1`, because npm and the README reader would see different strings.
+// THE COMPARISON IS EXACT. The only trimming is the one trailing LF of VERSION and the npx pin cut
+// above (npxPinOf); there is no case folding and no numeric comparison: `3.1.0-rc.01`, `v3.1.0-rc.1`
+// and `3.1.0-rc.1\r` are all different from `3.1.0-rc.1`, because npm and the README reader would
+// see different strings. The cut means a README pin followed directly by a character that cannot
+// continue a version (`npx grugops@3.1.0-rc.2;x`) is read as the version before that character.
 // ---------------------------------------------------------------------------------------------
 
 import { readFileSync } from "node:fs";
