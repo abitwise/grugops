@@ -996,9 +996,10 @@ describe("the kit says which route retires a verdict or a gated finding (plan 41
   });
 
   it("the changelog Fixed section names the duplicate-verdict refusal and the banner (WR-14, IN-09)", () => {
-    const unreleased = CHANGELOG.slice(CHANGELOG.indexOf("## [Unreleased]"));
-    const fixed = flat(unreleased.slice(unreleased.indexOf("### Fixed"), unreleased.indexOf("### Security")));
-    expect(fixed.startsWith("### Fixed"), "no ### Fixed section above ### Security in [Unreleased]").toBe(true);
+    // The case reads 3.0.0's entry; plan 48-06 moved the slice when `[Unreleased]` began to hold the 3.1.0 entry.
+    const v300 = CHANGELOG.slice(CHANGELOG.indexOf("## [3.0.0]"));
+    const fixed = flat(v300.slice(v300.indexOf("### Fixed"), v300.indexOf("### Security")));
+    expect(fixed.startsWith("### Fixed"), "no ### Fixed section above ### Security in [3.0.0]").toBe(true);
     expect(fixed).toContain(
       "`emitVerdict` (`node scripts/context-io.js emit-verdict`) now refuses a second green verdict for one gate run id",
     );
@@ -1324,10 +1325,11 @@ describe("the supersession rules carry their limits (plan 41-24; WR-15, D-43)", 
     "Residual R-41-09 records the routes that stay open: a target that arrives later, a dial raised after a retirement, " +
     "and a note file that was renamed and cannot be read.";
   const security = (): string => {
-    const unreleased = CHANGELOG.slice(CHANGELOG.indexOf("## [Unreleased]"));
-    const at = unreleased.indexOf("### Security");
-    expect(at, "no ### Security section in [Unreleased]").toBeGreaterThanOrEqual(0);
-    const rest = unreleased.slice(at + 1);
+    // The case reads 3.0.0's entry; plan 48-06 moved the slice when `[Unreleased]` began to hold the 3.1.0 entry.
+    const v300 = CHANGELOG.slice(CHANGELOG.indexOf("## [3.0.0]"));
+    const at = v300.indexOf("### Security");
+    expect(at, "no ### Security section in [3.0.0]").toBeGreaterThanOrEqual(0);
+    const rest = v300.slice(at + 1);
     return rest.slice(0, rest.indexOf("\n### "));
   };
 
