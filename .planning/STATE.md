@@ -5,16 +5,16 @@ milestone_name: Upstream design, consultation and one-command install
 current_phase: "47.1"
 current_phase_name: Configurable fast flow to local main
 status: verifying
-stopped_at: Completed 47.1-31-PLAN.md
-last_updated: "2026-12-13T18:16:03.014Z"
-last_activity: 2026-12-13
+stopped_at: Completed 47.1-32-PLAN.md
+last_updated: "2026-12-14T08:04:17.290Z"
+last_activity: 2026-12-14
 last_activity_desc: Phase 47.1 execution started
-state_head: 38eaab5582fe7a77eaa64f9c78d68a96f4b705b9
+state_head: 05f8d0a5545f50a823970f718a75620fc45c4f30
 progress:
   total_phases: 6
   completed_phases: 4
-  total_plans: 121
-  completed_plans: 121
+  total_plans: 122
+  completed_plans: 122
   percent: 67
 ---
 
@@ -30,9 +30,9 @@ See: .planning/PROJECT.md (updated 2026-12-07 after Phase 47)
 ## Current Position
 
 Phase: 47.1 (Configurable fast flow to local main) — EXECUTING
-Plan: 31 of 31
+Plan: 32 of 32
 Status: Phase complete — ready for verification
-Last activity: 2026-12-13 — Phase 47.1 execution started
+Last activity: 2026-12-14 — Phase 47.1 execution started
 
 ## Gap-closure round 7 — PLANNED 2026-08-06, ready to execute
 
@@ -1027,6 +1027,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 47.1 P29 | 13 min | 3 tasks | 7 files |
 | Phase 47.1 P30 | 10min | 3 tasks | 6 files |
 | Phase 47.1 P31 | 6min | 3 tasks | 7 files |
+| Phase 47.1 P32 | 5min | 3 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -2938,6 +2939,9 @@ Recent decisions affecting current work:
 - [Phase 47.1]: Round-9 WR-18: MERGE_RULES_FROZEN holds the merge-refusal rules as literals before the AM_* constants, never built from them; a self-reading case guards their place and content
 - [Phase 47.1]: Round-9 IN-14: after a refused agent merge, the state-and-head read gives the result; every exit other than MERGED with head T still ends AWAITING_HUMAN_MERGE
 - [Phase 47.1]: Round-9 IN-16: after a merge at another head, once T reached target the human records the landing and Done no longer waits; the kit names no tool for that record
+- [Phase 47.1]: Plan 47.1-32 (round-10 IN-20): after a refused agent merge the Orchestrator tells the human that the host refused, and what it printed; the result is still AWAITING_HUMAN_MERGE unless the state reads MERGED with head T
+- [Phase 47.1]: Plan 47.1-32 (round-10 IN-21): Workflow 05 step 8 names the no-checks output by how its line starts, since gh 2.103.3 adds the branch name
+- [Phase 47.1]: Plan 47.1-32 (round-10 IN-22): after a merge at another head the Orchestrator records a T that reached target in a decision note stamped human:<name>; when it did not, a human opens a new pull request from the working branch; no branch or command is named
 
 ### Pending Todos
 
@@ -3354,8 +3358,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-13T18:16:01.272Z
-Stopped at: Completed 47.1-31-PLAN.md
+Last session: 2026-12-14T08:04:15.603Z
+Stopped at: Completed 47.1-32-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
