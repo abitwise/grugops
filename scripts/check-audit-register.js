@@ -292,7 +292,12 @@ export const CLAIM_KIND_CARDINALITY = [
     // and assert no merge or deploy outcome. The § 5 opening hard-rule sentence would be `safety` and is
     // not registered (the registry's D-16 section says why). This gate refused until the number moved
     // ("architecture declares 68 but the registry carries 70").
-    { kind: "architecture", count: 70 },
+    // 70 -> 71 (plan 48-01, 2026-12-14; D-08, DOC-02). ONE ROW ADDED, NONE RECLASSIFIED. `C-28-093` (the
+    // declaration paragraph of docs/upstream-sources.md: the six required keys, a path outside the repository, reads
+    // only at the pinned commit, and no `upstream` key meaning no source) rests on no safety floor: it says what the
+    // upstream reader and its grammar accept and asserts no merge or deploy outcome, so it is `architecture`. This
+    // gate refused until the number moved ("architecture declares 70 but the registry carries 71").
+    { kind: "architecture", count: 71 },
     // 8 -> 9 (plan 43.1-08, 2026-11-19; D-06, reader-review finding F-10). ONE ROW ADDED, NONE
     // RECLASSIFIED. The docs/skills.md sentence that grugops never vendors or installs a skill and that
     // `install.js --check` only reports a declared skill it cannot find (first committed as `C-28-075`,

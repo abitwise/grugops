@@ -1530,6 +1530,19 @@ customizes the subject claim must name the environment in the subject format it 
    **Upgrading from a repository installed before 3.0:** run `install --migrate` first, `npx grugops@3.1.0-rc.2 --migrate`, which moves the planning state to the current layout; see [docs/pre-v3-state-layout.md](docs/pre-v3-state-layout.md).
 ```
 
+### C-28-093
+
+- file: docs/upstream-sources.md
+- line: 29
+- kind: architecture
+- depends_on: —
+- status: true
+- mechanism: Registered by plan 48-01 (D-08, DOC-02), measured 2026-12-14. (1) `Each source names exactly six keys, and all six are required`: agent-factory/contracts/upstream.md § Declaration and agent-factory/config/factory.config.md § `upstream` sub-fields state it; `scripts/upstream-model.test.ts` holds it (`config: a source missing the D-02 key `%s` names it`, one case per key, and `config: an unknown key on a source is refused by name, quoting the allowed set`). (2) `resolved against the repository root and must sit outside the repository`: contract § Declaration; `scripts/upstream-model.test.ts` (`path: the base is the repository root, never `.grugops/` (from `.grugops/` the same text would land inside)` and `path: %s gives a finding naming the rule`, the cases a path inside the repository, the repository itself and an ancestor of it). (3) `grugops reads a source only at its pinned commit ... never reads the source's working tree`: for the reader, contract § Pin check ("It asks git for objects at the pinned commit") and § Reads ("The reader takes no path argument"); `scripts/runnable-ref/upstream.test.ts` (`pinned bytes: a clone with core.autocrlf=true and `* text eol=crlf`, whose working manifest has CRLF ends, checks as `match` against the LF blob pinned in the origin`, `pinned bytes: HEAD two commits past the pin and DEC-1's working copy rewritten with CRLF still prints the committed LF bytes`, and `unknown: a path in place of an ID (`read design ../x`, `read design decisions/dec-1.md`) is refused before anything is read: there is no path form`). That a role reads a source only through the reader is prose tier: agent-factory/workflows/20-upstream-sources.md § Untrusted upstream text states it ("never with a file-read tool or a shell read command"); no mechanism stops a role's own file tools from opening the checkout. (4) `With no upstream key ... grugops reads none; upstream.js check then prints no upstream sources declared`: contract § Declaration and § Pin check; `scripts/upstream-model.test.ts` (`config: no upstream key is `absent` (zero-config, the v3.0.0 behavior)`) and `scripts/runnable-ref/upstream.test.ts` (`a config with no upstream key prints the none-declared line and exits 0`, and `unknown: a product with no upstream declaration cannot read any source`).
+
+```
+Each source names exactly six keys, and all six are required: `id`, `path`, `commit`, `entry`, `entry_blob` and `owns`. The `path` is resolved against the repository root and must sit outside the repository. grugops reads a source only at its pinned commit, through `node tools/grugops/upstream.js`, which asks git for objects at the pin and never reads the source's working tree. With no `upstream` key the repository has no upstream source, and grugops reads none; `upstream.js check` then prints `no upstream sources declared`.
+```
+
 ## The unanchorable claim — `.claude-plugin/plugin.json`
 
 C-28-038 above is registered like every other row and is **excluded from the D-16 bijection by

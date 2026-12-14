@@ -751,7 +751,16 @@ export function publicDocsScan(): string[] {
 //
 //   FAIL  the public-docs scan set derived 45 document(s), expected exactly 44
 //         (root 4, examples 5, kitReadme 1, guarantees 1, skills 1, docs 33)
-export const PUBLIC_DOCS_SCAN_COUNT = 45;
+//
+// MOVED 45 -> 46 ON 2026-12-14 BY PLAN 48-01 (D-04), AND THE ENTRANT IS NAMED. One hand-written page enters:
+// docs/upstream-sources.md, the public page for upstream sources, the pin check, reads at the pin, build requests and
+// the pin move (DOC-02). It moves through the `docs` part only (33 -> 34). Read off this gate's own refusal with the
+// page written and the pin not yet moved, verbatim (run on a clean `git archive HEAD` export with the task's edits
+// copied in, so the main tree's untracked files were not in the scan set):
+//
+//   FAIL  the public-docs scan set derived 46 document(s), expected exactly 45
+//         (root 4, examples 5, kitReadme 1, guarantees 1, skills 1, docs 34)
+export const PUBLIC_DOCS_SCAN_COUNT = 46;
 
 // ---------------------------------------------------------------------------
 // The check.

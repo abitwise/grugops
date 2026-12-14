@@ -1639,8 +1639,20 @@ export function bannedClaimScanOverlap(parts = BANNED_CLAIM_SCAN_PARTS) {
  *         pluginManifests 2, guarantees 1, skills 1, overlap 3)
  *
  * The same run reported 0 findings over 304/304 elements.
+ *
+ * MOVED 304 → 305 ON 2026-12-14 BY PLAN 48-01 (D-04), AND THE ENTRANT IS NAMED. `publicDocs` 46 → 47 with
+ * `docs/upstream-sources.md`, the hand-written public page for upstream sources and build requests (DOC-02). It is a
+ * member of no other part here, so the overlap stays at 3. Read off this gate's own refusal with the page written and
+ * the pin not yet moved, verbatim (run on a clean `git archive HEAD` export with the task's edits copied in, so the
+ * main tree's untracked files were not in the scan set):
+ *
+ *   FAIL  the banned-claim scan set derived 305 document(s), expected exactly 304 (kit 85,
+ *         publicDocs 47, installReadme 1, skillSources 7, claudeAdapters 34, hostAdapters 130,
+ *         pluginManifests 2, guarantees 1, skills 1, overlap 3)
+ *
+ * The same run reported 0 findings over 305/305 elements.
  */
-export const BANNED_CLAIM_SCAN_COUNT = 304;
+export const BANNED_CLAIM_SCAN_COUNT = 305;
 /**
  * Locate the region and report every way it can be wrong. Returns the region when exactly one
  * well-formed region exists, and null otherwise — the caller then scans the file WHOLE, which is

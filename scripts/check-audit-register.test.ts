@@ -88,7 +88,9 @@ import {
 // four bounded regions of install/README.md. Moved BY HAND, in the same commit as the map.
 // 14 -> 16 install (plan 46-09, 2026-11-29): `C-28-091` (README.md's plugin path) and `C-28-092` (README.md's
 // Upgrading step). Moved BY HAND, in the same commit as the map.
-const MIRROR_ARCHITECTURE_CLAIMS = 70;
+// 70 -> 71 architecture (plan 48-01, 2026-12-14): `C-28-093`, the declaration paragraph of docs/upstream-sources.md.
+// Moved BY HAND, in the same commit as the map.
+const MIRROR_ARCHITECTURE_CLAIMS = 71;
 const MIRROR_INSTALL_CLAIMS = 16;
 
 /**
