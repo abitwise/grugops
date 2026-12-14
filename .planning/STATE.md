@@ -5,16 +5,16 @@ milestone_name: Upstream design, consultation and one-command install
 current_phase: 48
 current_phase_name: Feature docs and the 3.1.0 release
 status: executing
-stopped_at: Completed 48-07-PLAN.md
-last_updated: "2026-12-14T21:04:29.618Z"
+stopped_at: Completed 48-08-PLAN.md
+last_updated: "2026-12-14T23:13:44.555Z"
 last_activity: 2026-12-14
 last_activity_desc: Phase 48 execution started
-state_head: b83fccdf04c8592d631292717182333357684029
+state_head: 7921c697e3d2e737799db57a5f2eebe7f32d3dda
 progress:
   total_phases: 6
   completed_phases: 5
   total_plans: 136
-  completed_plans: 130
+  completed_plans: 131
   percent: 83
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-14 after Phase 47.1)
 ## Current Position
 
 Phase: 48 (Feature docs and the 3.1.0 release) — EXECUTING
-Plan: 8 of 13
+Plan: 9 of 13
 Status: Ready to execute
 Last activity: 2026-12-14 — Phase 48 execution started
 
@@ -1037,6 +1037,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 48 P05 | 4 min | 2 tasks | 3 files |
 | Phase 48 P06 | 7 min | 3 tasks | 3 files |
 | Phase 48 P07 | 52min | 3 tasks | 7 files |
+| Phase 48 P08 | 2h 7m | 3 tasks | 0 files |
 
 ## Accumulated Context
 
@@ -2971,6 +2972,7 @@ Recent decisions affecting current work:
 - [Phase 48]: 48-07: 3.1.0-rc.3 bump committed as b83fccdf only after the clean-clone full suite (15893 tests, 0 failed), clean-export gates, freshness and the local packed-install check passed; the maintainer pushed main
 - [Phase 48]: 48-07: WR-21 trusted-publisher replacement time stays UNKNOWN - verify; maintainer named npmjs.com as source but stated no time, public registry data cannot tell old from new publisher
 - [Phase 48]: 48-07: RE-MEASURED rc.3 lines stay on each registry row's single mechanism line (parser reads one line)
+- [Phase 48]: 48-08: v3.1.0-rc.3 staged under next by release run 49407516678 (stage 8100853a-7a45-4f19-b146-c2e751711d5d, shasum cee3e34ae5d1a43c373b24a31ee5b292c1b96396); approval is the maintainer's in 48-09
 
 ### Pending Todos
 
@@ -3386,8 +3388,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-14T21:04:27.827Z
-Stopped at: Completed 48-07-PLAN.md
+Last session: 2026-12-14T23:13:42.774Z
+Stopped at: Completed 48-08-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
