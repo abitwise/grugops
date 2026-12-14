@@ -171,7 +171,7 @@ describe("versionAgreementProblems over fixtures", () => {
     }
   });
 
-  it("a pre-release README pin followed by two periods keeps one of them, as in the docs rule (review WR-17)", () => {
+  it("a pre-release README pin followed by two periods keeps one of them, the same pin the docs rule reads (review WR-17)", () => {
     const problems = versionAgreementProblems({ ...fixture(), readme: "# grugops\n\nrun npx grugops@3.1.0-rc.1..\n" });
     expect(problems).toEqual(['README.md npx grugops@: found "3.1.0-rc.1.", expected "3.1.0-rc.1" (package.json version)']);
   });
