@@ -5,12 +5,12 @@ plain: there is a floor that needs no scripts at all, and a paved path of idempo
 reversible installers on top. everything below is additive — grugops never overwrites or
 deletes a file you own.
 
-**Version: `3.1.0-rc.2`.** The `version` in `package.json` (the npm package `grugops`) is canonical;
+**Version: `3.1.0-rc.3`.** The `version` in `package.json` (the npm package `grugops`) is canonical;
 `agent-factory/VERSION`, the Claude Code plugin's `.claude-plugin/plugin.json` and this line carry
 the same string. All of them bump together, once per release, held equal by
 `node scripts/version-agreement.js`. `3.1.0-rc.0` was a name claim published once by hand and does
 not install. From 3.0.0 the release tag carries all three parts, `v<MAJOR>.<MINOR>.<PATCH>`, plus
-`-rc.<N>` on a release candidate (`v3.1.0-rc.2` for this version); the releases before it were
+`-rc.<N>` on a release candidate (`v3.1.0-rc.3` for this version); the releases before it were
 tagged with two parts (`v2.1`, `v2.2`). grugops follows SemVer, with recorded exceptions in the
 [CHANGELOG versions note](../CHANGELOG.md): 2.2.0 and 3.1.0 each carry breaks and stay MINOR. 3.0.0 is a
 MAJOR release: the per-repo state layout changed, and a plain install refuses the old layout.
