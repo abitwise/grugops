@@ -1543,6 +1543,71 @@ customizes the subject claim must name the environment in the subject format it 
 Each source names exactly six keys, and all six are required: `id`, `path`, `commit`, `entry`, `entry_blob` and `owns`. The `path` is resolved against the repository root and must sit outside the repository. grugops reads a source only at its pinned commit, through `node tools/grugops/upstream.js`, which asks git for objects at the pin and never reads the source's working tree. With no `upstream` key the repository has no upstream source, and grugops reads none; `upstream.js check` then prints `no upstream sources declared`.
 ```
 
+### C-28-094
+
+- file: docs/upstream-sources.md
+- line: 46
+- kind: architecture
+- depends_on: —
+- status: true
+- mechanism: Registered by plan 48-01 (D-08, DOC-02), measured 2026-12-14. (1) The meanings of `match`, `head-moved` and `blob-mismatch`, and that a `head-moved` source still reads at the pin: agent-factory/contracts/upstream.md § Pin check (the line table) and § Reads ("A `head-moved` source still reads, at the pin"); `scripts/runnable-ref/upstream.test.ts` (`a declared sha1 source whose pin, entry blob and manifest agree prints `match <id> <commit>` and exits 0`, `HEAD exactly at the pin prints `match`; HEAD one commit past the pin prints `drift design: head-moved` and exits 1 (adjacency)`, `a declared entry_blob of another real blob prints `drift design: blob-mismatch (declared <x>, at the pin <y>)` and exits 1 (UP-06)`, and `pinned bytes: HEAD two commits past the pin and DEC-1's working copy rewritten with CRLF still prints the committed LF bytes`). The page's sample `UNKNOWN - verify` line is the reader's own reason for a missing path (`unknown: a path that does not exist`, which asserts `path ../missing does not exist`). (2) `the Orchestrator dispatches no subtask that reads it, and marks each such subtask BLOCKED with the reason upstream demo-design: blob-mismatch or upstream demo-design: UNKNOWN - verify` and `Work that reads no upstream source goes on as usual`: prose tier: agent-factory/workflows/20-upstream-sources.md § Steps 4 to 6 state it; the Orchestrator follows it as a role rule, and no mechanism enforces it. (3) The exit codes: contract § Pin check; `scripts/runnable-ref/upstream.test.ts` (`mixed: source a head-moved and source b path missing print both lines in config order and exit 2`, the exit-1 drift cases above, and the exit-2 cases under `upstream.js — unknown: each cause is one named `UNKNOWN - verify` line and exit 2`). WHAT THIS ROW STILL DOES NOT CLAIM: that exit 2 comes only from an unchecked source; a run that cannot start also exits 2 (contract § Pin check), and the page does not say otherwise.
+
+```
+`match` means the pinned commit is present, the manifest's blob at the pin equals `entry_blob`, and the manifest parses. `head-moved` means the checkout's HEAD differs from the pin; the line is informational, for a human who may want the newer upstream, and the source still reads at the pin. A `blob-mismatch` or `UNKNOWN - verify` line means the source cannot be trusted at its pin: the Orchestrator dispatches no subtask that reads it, and marks each such subtask `BLOCKED` with the reason `upstream demo-design: blob-mismatch` or `upstream demo-design: UNKNOWN - verify`. Work that reads no upstream source goes on as usual. The check exits 2 when any source is `UNKNOWN - verify`, else 1 when any source drifts, else 0; exit 1 is an outcome to act on, not an error.
+```
+
+### C-28-095
+
+- file: docs/upstream-sources.md
+- line: 60
+- kind: architecture
+- depends_on: —
+- status: true
+- mechanism: Registered by plan 48-01 (D-08, DOC-02), measured 2026-12-14. (1) `A role records what it read as a claim note that cites the item as upstream:...`: prose tier for the role's act: agent-factory/workflows/20-upstream-sources.md § Steps step 10 states it; no mechanism makes a role record the note. The note writer admits such a note and keeps the ref: `scripts/runnable-ref/note.test.ts` (`add admits a claim note carrying an upstream ref, and read prints the ref unchanged`). (2) `the full pinned commit, never abbreviated` and `A raw ID such as UX-3 is not a ref`: agent-factory/contracts/upstream.md § Refs; `scripts/upstream-model.test.ts` (`ref: %s is refused`, the cases a raw ID and a short commit, and `citation: a malformed upstream ref is an error that does not quote the ref`). (3) `The trace places that ref in the Requirement column of the ticket that cites it`: contract § Refs; `scripts/trace-model.test.ts` (`a note carrying [GRUG-1, upstream:design:DEC-1@<40 hex>] yields one GRUG-1 row whose Requirement holds the upstream ref` and `an upstream ref that ends in a file extension is Requirement, never Code`).
+
+```
+A role records what it read as a `claim` note that cites the item as `upstream:demo-design:UX-3@5e3a9c1f7b2d8e4a6c0f3b9d1e7a2c5f8b4d6e01`: the source, the ID and the full pinned commit, never abbreviated. A raw ID such as `UX-3` is not a ref. The trace places that ref in the Requirement column of the ticket that cites it, so you can see which upstream decision a ticket implements, at which commit.
+```
+
+### C-28-096
+
+- file: docs/upstream-sources.md
+- line: 98
+- kind: architecture
+- depends_on: —
+- status: true
+- mechanism: Registered by plan 48-01 (D-08, DOC-02), measured 2026-12-14. (1) `BA/PM is the only writer of a build-request file, and no program writes one`: agent-factory/contracts/build-request.md § File states it. That no program writes one was measured by a source read on 2026-12-14: the non-test files under scripts/, install/ and hooks/ that name the folder (scripts/build-request-model.ts, scripts/runnable-ref/upstream.ts, scripts/runnable-ref/state-check.ts, scripts/validate-agent-factory.ts, install/state-layout.ts) only read it, and `scripts/runnable-ref/upstream.test.ts` (`[EDGE BR-04/concurrency] a run printing every line kind changes no byte of the product, the config or the upstream checkout`) holds the report's side; no test asserts the absence of a writer. That BA/PM, and not another role, writes the file is prose tier: no mechanism checks which role wrote a file, and git review is the check on who changed it. (2) The `## Blocked` bullet and the wait until the request is answered or withdrawn: prose tier: agent-factory/contracts/board.md § Ticket body sections gives the bullet form, and agent-factory/workflows/20-upstream-sources.md § Build requests steps 5 and 12 state the move; BA/PM follows them as role rules, and no mechanism enforces them.
+
+```
+BA/PM is the only writer of a build-request file, and no program writes one. BA/PM moves `ABC-014` to `Blocked` and gives it a bullet under `## Blocked` that names the request, so the ticket waits there until the request is answered or withdrawn:
+```
+
+### C-28-097
+
+- file: docs/upstream-sources.md
+- line: 111
+- kind: architecture
+- depends_on: —
+- status: true
+- mechanism: Registered by plan 48-01 (D-08, DOC-02), measured 2026-12-14. (1) `grugops never writes into the upstream repository`: agent-factory/contracts/build-request.md (opening) and agent-factory/workflows/20-upstream-sources.md § Build requests state it. For the reader: `scripts/runnable-ref/upstream.test.ts` (`never moves a pin: match, drift and UNKNOWN runs leave the product and the upstream byte-identical, and the config keeps its pin` and `[EDGE BR-04/concurrency] a run printing every line kind changes no byte of the product, the config or the upstream checkout`). For roles it is prose tier: Workflow 20 § Commit says the workflow never writes into an upstream repository, and no mechanism stops a role's tools from writing there. (2) `carried` recorded on a named human's word: the grammar refuses a carry not stamped `human:<name>` (`scripts/build-request-model.test.ts`, `PROHIBITION: a carried or answered entry by BA/PM is bad-transition (no agent records its own request carried)`); that the human gave the word is prose tier (contract § History). (3) `A carried request prints no carry line unless BA/PM edits it after the carry`: `scripts/runnable-ref/upstream.test.ts` (`(e) a carried request alone prints no carry line: `no build request needs a human (1 on file)`, exit 0` and `a carried request edited after its last carry prints `carry … changed since carried <date>`, exit 1`). (4) The `wait` line past `upstream.escalation_days`, 10 by default: `scripts/runnable-ref/upstream.test.ts` (`[EDGE BR-06/boundary] escalation_days 10: an open request raised 11 days ago prints `wait BR-1 design: open for 11 days (escalation_days 10)``, `a carried request carried 12 days ago prints `wait BR-1 design: carried for 12 days (escalation_days 10)`` and `with no escalation_days key the default 10 applies`).
+
+```
+grugops never writes into the upstream repository: a named human carries the request to the owner of `demo-design`. When `human:sam` says they have, BA/PM adds `- 2026-12-03: carried, by human:sam` to the History and sets `status: carried`. A carried request prints no carry line unless BA/PM edits it after the carry, and a request that waits longer than `upstream.escalation_days` (10 by default) prints a `wait` line.
+```
+
+### C-28-098
+
+- file: docs/upstream-sources.md
+- line: 118
+- kind: architecture
+- depends_on: —
+- status: true
+- mechanism: Registered by plan 48-01 (D-08, DOC-02), measured 2026-12-14. (1) `Only a named human moves a pin`: agent-factory/contracts/upstream.md § Pin check ("Only a named human edits a pin (`commit` or `entry_blob`), in a commit ... No grugops program writes a pin: the reader has no verb that writes") and agent-factory/config/factory.config.md § `upstream` sub-fields. The program half is held: `scripts/runnable-ref/upstream.test.ts` (`never moves a pin: `move`, `set` and `write` each exit 2 naming the usage, with nothing on stdout` and `never moves a pin: match, drift and UNKNOWN runs leave the product and the upstream byte-identical, and the config keeps its pin`). The agent half is prose tier: agent-factory/workflows/20-upstream-sources.md § Steps step 13 tells a role never to edit `commit` or `entry_blob`; no mechanism stops an agent's file tools from editing `.grugops/factory.config.json`, and git review is the check on who changed it. (2) `the config file's git history records the move`: the pin lives in a committed file, so its git history holds each committed change (contract § Pin check). (3) `human:<name> is a prose-tier record ... not authentication, and no program checks who the human was`: agent-factory/contracts/build-request.md § History states it; this is a stated limit, not a guarantee.
+
+```
+Only a named human moves a pin. `human:sam` edits `commit` and `entry_blob` for `demo-design` in `.grugops/factory.config.json` and commits the change, so the config file's git history records the move. `human:<name>` is a prose-tier record that a named human gave their word; it is not authentication, and no program checks who the human was.
+```
+
 ## The unanchorable claim — `.claude-plugin/plugin.json`
 
 C-28-038 above is registered like every other row and is **excluded from the D-16 bijection by

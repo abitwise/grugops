@@ -90,7 +90,9 @@ import {
 // Upgrading step). Moved BY HAND, in the same commit as the map.
 // 70 -> 71 architecture (plan 48-01, 2026-12-14): `C-28-093`, the declaration paragraph of docs/upstream-sources.md.
 // Moved BY HAND, in the same commit as the map.
-const MIRROR_ARCHITECTURE_CLAIMS = 71;
+// 71 -> 76 architecture (plan 48-01 task 2, 2026-12-14): `C-28-094` .. `C-28-098`, the user path of
+// docs/upstream-sources.md. Moved BY HAND, in the same commit as the map.
+const MIRROR_ARCHITECTURE_CLAIMS = 76;
 const MIRROR_INSTALL_CLAIMS = 16;
 
 /**
