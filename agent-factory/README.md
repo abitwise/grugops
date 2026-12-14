@@ -77,6 +77,10 @@ Which safety claims hold in the grugops source checkout at its default settings:
 
 See [How work flows](../docs/how-it-works.md#how-work-flows) in How grugops works.
 
+## Upstream sources and the consultant
+
+See [Upstream sources](https://github.com/abitwise/grugops/blob/main/docs/upstream-sources.md) and [The consultant](https://github.com/abitwise/grugops/blob/main/docs/consultant.md) in the grugops docs.
+
 ## Copy-paste Orchestrator prompts
 
 See [Copy-paste Orchestrator prompts](../docs/usage.md#copy-paste-orchestrator-prompts) in Using grugops.

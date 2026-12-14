@@ -93,6 +93,14 @@ D-01, D-06, D-07 and D-08, DOC-02) the registry carries **111 rows**: the 100 ab
 `C-28-101`..`C-28-111`, every absolute region of docs/consultant.md. None is `kind: safety`. The number
 was DERIVED from `readRegistry().claims.length` at this plan's commit.
 
+**Annotation, plan 48-03 — the derived current count after the link lines, ADDED rather than
+substituted.** The sentences above stand as written. As committed by plan 48-03 (phase 48 decisions
+D-01, D-02, D-03, D-08 and D-11, DOC-02 and DOC-03) the registry carries **113 rows**: the 111 above plus
+`C-28-112`, the README 3.0.x upgrade line (`kind: install`), and `C-28-113`, the new absolute on
+docs/how-it-works.md, the paragraph that discloses residual R-14 (`kind: architecture`). The link lines
+on the other pages carry no absolute and need no row. None is `kind: safety`. The number was DERIVED
+from `readRegistry().claims.length` at this plan's commit.
+
 **This is a MAPPING, not a list (D-13).** The question a row answers is not *what is a claim* but
 *which public sentences become false if floor F is lowered* — the join Phase 30's AUTO-01 closed
 checkpoint set consumes. Phase 30's claim-dropping filters to `kind: safety`; the `architecture` and

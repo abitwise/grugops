@@ -2512,7 +2512,8 @@ full tier, and it is stated plainly rather than softened — you should know whi
 Codex CLI, Antigravity CLI, OpenCode, GitHub Copilot CLI and Pi each get a generated role sub-agent
 set and spawn through their own tool, which the "Using grugops on" sections name. A named human ran
 four of these paths live on 2026-12-03 (Codex CLI, OpenCode, GitHub Copilot CLI and Pi), and they
-passed; the Antigravity CLI run failed, so that path stays `UNKNOWN - verify` (GAP-47-16-AG). The session falls back to this tier when it has
+passed. The Antigravity CLI path failed its runs on 2026-12-03 and 2026-12-06 (GAP-47-16-AG) and passed
+a third run: spawning the role agents was verified live on 2026-12-07 on Antigravity CLI 1.5.25. The session falls back to this tier when it has
 no sub-agent spawn tool, in three cases:
 
 - **Sub-agents switched off.** A host whose sub-agent feature is turned off offers no spawn tool. Pi
