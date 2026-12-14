@@ -591,8 +591,49 @@ Plans:
   2. `agent-factory/VERSION`, `.claude-plugin/plugin.json`, `package.json` and the README install line read `3.1.0`, the version agreement gate passes, and CHANGELOG has a `[3.1.0]` entry (DOC-03)
   3. The packed-tarball install test passes on the `3.1.0` tarball, which carries every file Phases 44–47 added, and after a named human tags `v3.1.0` and approves the staged publish, `npx grugops@3.1.0 --claude` installs from the registry (DOC-03)
 
-**Plans**: TBD
-**Notes**: Standard pattern (docs plus the claim-anchor mechanics from v3.0); no research phase needed. Tagging, pushing and approving the publish are human steps.
+**Plans**: 13 plans
+
+Plans:
+**Wave 1**
+- [ ] 48-01-PLAN.md — docs/upstream-sources.md: declare a source, the pin check, reads at the pin, build requests, the human pin move, guarantees and limits, with claim anchors (DOC-02)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 48-02-PLAN.md — docs/consultant.md: single and panel consults, lenses, the human route, host status from the registry, guarantees and limits, with claim anchors (DOC-02)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 48-03-PLAN.md — link lines on README.md, docs/README.md, usage.md, how-it-works.md, concepts.md and the kit README; the 3.0.x upgrade line; red-team R-14 and R-16; the install guide's Antigravity sentence (DOC-02)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 48-04-PLAN.md — folded Phase 46 findings WR-20, IN-45, IN-43, IN-42 and IN-40: the docs pin rule, the SemVer version shape and the version-agreement header (DOC-03)
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [ ] 48-05-PLAN.md — folded Phase 46 findings WR-21, IN-46, IN-47 and IN-44, and the Node 26 census classification (DOC-03)
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [ ] 48-06-PLAN.md — the 3.1.0 CHANGELOG entry under [Unreleased], the SemVer-exception versions note, and the install guide's SemVer sentence (DOC-03)
+
+**Wave 7** *(blocked on Wave 6 completion)*
+- [ ] 48-07-PLAN.md — bump to 3.1.0-rc.3, pre-tag verification (clean-clone suite, gates, packed tarball), the maintainer pushes main (DOC-03)
+
+**Wave 8** *(blocked on Wave 7 completion)*
+- [ ] 48-08-PLAN.md — CI readiness, the maintainer pushes v3.1.0-rc.3, the release run read and recorded (DOC-03)
+
+**Wave 9** *(blocked on Wave 8 completion)*
+- [ ] 48-09-PLAN.md — the maintainer approves rc.3; registry checks and the scratch install from the registry; the rc.3 record and verdict (DOC-03)
+
+**Wave 10** *(blocked on Wave 9 completion and an rc.3 PASS verdict)*
+- [ ] 48-10-PLAN.md — bump to 3.1.0 and cut CHANGELOG [3.1.0]; only release text changed since the rc tag; the maintainer pushes main (DOC-03)
+
+**Wave 11** *(blocked on Wave 10 completion)*
+- [ ] 48-11-PLAN.md — CI readiness, the maintainer pushes v3.1.0, the release run read and recorded under latest (DOC-03)
+
+**Wave 12** *(blocked on Wave 11 completion)*
+- [ ] 48-12-PLAN.md — the maintainer approves 3.1.0 and reports provenance; registry checks and the scratch install; the 3.1.0 record (DOC-03)
+
+**Wave 13** *(blocked on Wave 12 completion)*
+- [ ] 48-13-PLAN.md — the maintainer's CLAUDE.md choice (WR-09), the folded todo and ledger closed by hand, STATE.md, and the v3.1 milestone-close hand-off (DOC-02, DOC-03)
+
+**Notes**: Standard pattern (docs plus the claim-anchor mechanics from v3.0); no research phase needed. Tagging, pushing and approving the publish are human steps. Plans run one wave at a time: the pages share the registry and the docs-gate pins, the machine runs one vitest process at a time, and each release step waits on a human.
 
 ## Progress
 
