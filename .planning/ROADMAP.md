@@ -753,7 +753,7 @@ Plans:
 
 ### Phase 999.16: Follow-up — Phase 47.1 review rows deferred at close (BACKLOG)
 
-**Goal:** [Captured for future planning] Resolve the 15 code-review rows phase 47.1 left open at close. They come from review rounds 2 to 5; later rounds did not raise them again. Source: `47.1-configurable-fast-flow-to-local-main/47.1-REVIEW-DISPOSITION.md` (rounds 2 to 5), with the finding text in `47.1-REVIEW.md` at the review commits named there.
+**Goal:** [Captured for future planning] Resolve the 15 code-review rows phase 47.1 left open at close, and its one deferred UAT follow-up (test 20). They come from review rounds 2 to 5; later rounds did not raise them again. Source: `47.1-configurable-fast-flow-to-local-main/47.1-REVIEW-DISPOSITION.md` (rounds 2 to 5), with the finding text in `47.1-REVIEW.md` at the review commits named there.
 **Source phase:** 47.1
 **Deferred at:** 2026-12-14 at phase close, by Claude under the maintainer's delegation ("i'm delegating every decision to you and try to close 47.1", no typed name): routing, not an acceptance
 **Follow-ups:**
@@ -772,6 +772,7 @@ Plans:
 - [ ] Round 4 WR-08: a skip row counts only once it is on `target`, but nothing tells the human who owns the registry
 - [ ] Round 4 IN-02: step 8 does not say what happens when `claim.js done` refuses inside the landing records
 - [ ] Round 5 IN-04: "never start the wait again" has no scope, so a later landing can read it as forbidding its own wait
+- [ ] UAT test 20 (deferred 2026-12-14): the test-13 landing reported `wait: head paused 30 s; checks no pause` though no no-checks line printed; step 8 says the `wait:` line names each pause that came up, so a role can add an entry for a pause that never came up (informational; the merge and its timing were right)
 **Requirements:** TBD
 **Plans:** 0 plans
 
