@@ -5,16 +5,16 @@ milestone_name: Upstream design, consultation and one-command install
 current_phase: 48
 current_phase_name: Feature docs and the 3.1.0 release
 status: executing
-stopped_at: Completed 48-05-PLAN.md
-last_updated: "2026-12-14T20:00:57.503Z"
+stopped_at: Completed 48-06-PLAN.md
+last_updated: "2026-12-14T20:09:58.440Z"
 last_activity: 2026-12-14
 last_activity_desc: Phase 48 execution started
-state_head: 3a6f60a4513ba0de1383ceda86f6cfd6d01d49a2
+state_head: a47c514b0e15a889dacf5cf4b4a2434096b5037b
 progress:
   total_phases: 6
   completed_phases: 5
   total_plans: 136
-  completed_plans: 128
+  completed_plans: 129
   percent: 83
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-14 after Phase 47.1)
 ## Current Position
 
 Phase: 48 (Feature docs and the 3.1.0 release) — EXECUTING
-Plan: 6 of 13
+Plan: 7 of 13
 Status: Ready to execute
 Last activity: 2026-12-14 — Phase 48 execution started
 
@@ -1035,6 +1035,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 48 P03 | 8 min | 3 tasks | 13 files |
 | Phase 48 P04 | 6min | 3 tasks | 7 files |
 | Phase 48 P05 | 4 min | 2 tasks | 3 files |
+| Phase 48 P06 | 7 min | 3 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -2964,6 +2965,8 @@ Recent decisions affecting current work:
 - [Phase 48]: 48-04: the docs rule's <version> placeholder ends where a version ends (end of pin, one sentence-ending '.', or a non-version character) via PLACEHOLDER_PIN_RE (WR-20)
 - [Phase 48]: 48-05: the rc.2 record leaves the trusted-publisher order against the 08:11:19Z tag push as UNKNOWN - verify (WR-21); plan 48-07 asks the maintainer once for the time
 - [Phase 48]: 48-05: the fs census treats NEWER_NODE_ONLY names (openAsBlobSync) as content readers at call sites on every Node; only the two-sided export case is runtime-aware, so it passes on Node 26 and Node 22
+- [Phase 48]: 48-06: the 3.1.0 CHANGELOG entry stays under [Unreleased] for rc.3; plan 48-10 cuts [3.1.0] with its date and dates the versions-note paragraph
+- [Phase 48]: 48-06: the release notes claim no host path or live run beyond the VERIFICATION files; non-Claude sub-agent status points to docs/usage.md, and 3.1.0 provenance is UNKNOWN - verify until seen on npmjs.com
 
 ### Pending Todos
 
@@ -3379,8 +3382,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-14T20:00:56.077Z
-Stopped at: Completed 48-05-PLAN.md
+Last session: 2026-12-14T20:09:56.681Z
+Stopped at: Completed 48-06-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
