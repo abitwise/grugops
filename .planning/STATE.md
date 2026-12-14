@@ -5,16 +5,16 @@ milestone_name: Upstream design, consultation and one-command install
 current_phase: 48
 current_phase_name: Feature docs and the 3.1.0 release
 status: executing
-stopped_at: Completed 48-06-PLAN.md
-last_updated: "2026-12-14T20:09:58.440Z"
+stopped_at: Completed 48-07-PLAN.md
+last_updated: "2026-12-14T21:04:29.618Z"
 last_activity: 2026-12-14
 last_activity_desc: Phase 48 execution started
-state_head: a47c514b0e15a889dacf5cf4b4a2434096b5037b
+state_head: b83fccdf04c8592d631292717182333357684029
 progress:
   total_phases: 6
   completed_phases: 5
   total_plans: 136
-  completed_plans: 129
+  completed_plans: 130
   percent: 83
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-14 after Phase 47.1)
 ## Current Position
 
 Phase: 48 (Feature docs and the 3.1.0 release) — EXECUTING
-Plan: 7 of 13
+Plan: 8 of 13
 Status: Ready to execute
 Last activity: 2026-12-14 — Phase 48 execution started
 
@@ -1036,6 +1036,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 48 P04 | 6min | 3 tasks | 7 files |
 | Phase 48 P05 | 4 min | 2 tasks | 3 files |
 | Phase 48 P06 | 7 min | 3 tasks | 3 files |
+| Phase 48 P07 | 52min | 3 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -2967,6 +2968,9 @@ Recent decisions affecting current work:
 - [Phase 48]: 48-05: the fs census treats NEWER_NODE_ONLY names (openAsBlobSync) as content readers at call sites on every Node; only the two-sided export case is runtime-aware, so it passes on Node 26 and Node 22
 - [Phase 48]: 48-06: the 3.1.0 CHANGELOG entry stays under [Unreleased] for rc.3; plan 48-10 cuts [3.1.0] with its date and dates the versions-note paragraph
 - [Phase 48]: 48-06: the release notes claim no host path or live run beyond the VERIFICATION files; non-Claude sub-agent status points to docs/usage.md, and 3.1.0 provenance is UNKNOWN - verify until seen on npmjs.com
+- [Phase 48]: 48-07: 3.1.0-rc.3 bump committed as b83fccdf only after the clean-clone full suite (15893 tests, 0 failed), clean-export gates, freshness and the local packed-install check passed; the maintainer pushed main
+- [Phase 48]: 48-07: WR-21 trusted-publisher replacement time stays UNKNOWN - verify; maintainer named npmjs.com as source but stated no time, public registry data cannot tell old from new publisher
+- [Phase 48]: 48-07: RE-MEASURED rc.3 lines stay on each registry row's single mechanism line (parser reads one line)
 
 ### Pending Todos
 
@@ -3382,8 +3386,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-14T20:09:56.681Z
-Stopped at: Completed 48-06-PLAN.md
+Last session: 2026-12-14T21:04:27.827Z
+Stopped at: Completed 48-07-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
