@@ -591,14 +591,14 @@ Plans:
   2. `agent-factory/VERSION`, `.claude-plugin/plugin.json`, `package.json` and the README install line read `3.1.0`, the version agreement gate passes, and CHANGELOG has a `[3.1.0]` entry (DOC-03)
   3. The packed-tarball install test passes on the `3.1.0` tarball, which carries every file Phases 44–47 added, and after a named human tags `v3.1.0` and approves the staged publish, `npx grugops@3.1.0 --claude` installs from the registry (DOC-03)
 
-**Plans**: 1/13 plans executed
+**Plans**: 2/13 plans executed
 
 Plans:
 **Wave 1**
 - [x] 48-01-PLAN.md — docs/upstream-sources.md: declare a source, the pin check, reads at the pin, build requests, the human pin move, guarantees and limits, with claim anchors (DOC-02)
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 48-02-PLAN.md — docs/consultant.md: single and panel consults, lenses, the human route, host status from the registry, guarantees and limits, with claim anchors (DOC-02)
+- [x] 48-02-PLAN.md — docs/consultant.md: single and panel consults, lenses, the human route, host status from the registry, guarantees and limits, with claim anchors (DOC-02)
 
 **Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 48-03-PLAN.md — link lines on README.md, docs/README.md, usage.md, how-it-works.md, concepts.md and the kit README; the 3.0.x upgrade line; red-team R-14 and R-16; the install guide's Antigravity sentence (DOC-02)
@@ -646,7 +646,7 @@ Plans:
 | 46. One-command install and install --migrate docs | v3.1 | 26/26 | Complete    | 2026-12-02 |
 | 47. Universal consultant | v3.1 | 34/34 | Complete    | 2026-12-07 |
 | 47.1. Configurable fast flow to local main | v3.1 | 33/33 | Complete    | 2026-12-14 |
-| 48. Feature docs and the 3.1.0 release | v3.1 | 1/13 | In Progress | - |
+| 48. Feature docs and the 3.1.0 release | v3.1 | 2/13 | In Progress | - |
 
 ## Backlog
 

@@ -5,16 +5,16 @@ milestone_name: Upstream design, consultation and one-command install
 current_phase: 48
 current_phase_name: Feature docs and the 3.1.0 release
 status: executing
-stopped_at: Completed 48-01-PLAN.md
-last_updated: "2026-12-14T19:24:08.121Z"
+stopped_at: Completed 48-02-PLAN.md
+last_updated: "2026-12-14T19:36:51.029Z"
 last_activity: 2026-12-14
 last_activity_desc: Phase 48 execution started
-state_head: d5c08b3fbb8830437a66b69425b879d2f5c65ef7
+state_head: 21c1766701c1c8f10c552735c0dcc0c4ec2b8b4c
 progress:
   total_phases: 6
   completed_phases: 5
   total_plans: 136
-  completed_plans: 124
+  completed_plans: 125
   percent: 83
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-14 after Phase 47.1)
 ## Current Position
 
 Phase: 48 (Feature docs and the 3.1.0 release) — EXECUTING
-Plan: 2 of 13
+Plan: 3 of 13
 Status: Ready to execute
 Last activity: 2026-12-14 — Phase 48 execution started
 
@@ -1031,6 +1031,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 47.1 P32 | 5min | 3 tasks | 7 files |
 | Phase 47.1 P33 | 7min | 3 tasks | 8 files |
 | Phase 48 P01 | 12 min | 3 tasks | 9 files |
+| Phase 48 P02 | 10 min | 2 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -2951,6 +2952,8 @@ Recent decisions affecting current work:
 - [Phase 48]: Upstream page example: BR-1 names UX-3 and upstream supersedes UX-3 with UX-5, so the requests line is 'answer-candidate BR-1 demo-design: changed UX-3' (the kit prints only changed IDs the request names)
 - [Phase 48]: Claim rows C-28-093..C-28-100 are all kind architecture; no safety row, docs/GUARANTEES.md unchanged; registry at 100 rows
 - [Phase 48]: Count-sensitive vitest files run in a detached git worktree at HEAD with edits copied in, while the untracked root file grugops-roadmap-proposal.md skews the live tree
+- [Phase 48]: Phase 48-02: the consult page words "never makes a decision" and "no standing skeptic" in its own clauses, not WF19's exact words, because check-diff-disposition freezes every registry-verbatim clause and WF19's lines (24fcd63) carry no registry companion
+- [Phase 48]: Phase 48-02: docs/consultant.md links usage.md for host sub-agent status; a consult end to end on any non-Claude host, and the consultant's web reading on Antigravity CLI, are UNKNOWN - verify (flagged for the maintainer at 48-07)
 
 ### Pending Todos
 
@@ -3366,8 +3369,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-14T19:24:06.675Z
-Stopped at: Completed 48-01-PLAN.md
+Last session: 2026-12-14T19:36:49.656Z
+Stopped at: Completed 48-02-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
