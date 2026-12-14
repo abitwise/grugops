@@ -2,37 +2,37 @@
 gsd_state_version: "1.0"
 milestone: v3.1
 milestone_name: Upstream design, consultation and one-command install
-current_phase: "47.1"
-current_phase_name: Configurable fast flow to local main
-status: verifying
-stopped_at: Completed 47.1-33-PLAN.md
-last_updated: "2026-12-14T09:31:35.482Z"
+current_phase: 48
+current_phase_name: Feature docs and the 3.1.0 release
+status: planning
+stopped_at: Phase 47.1 complete, ready to plan Phase 48
+last_updated: "2026-12-14T13:10:55.614Z"
 last_activity: 2026-12-14
-last_activity_desc: Phase 47.1 execution started
-state_head: e244dd15f04569e66a64d4e9f7114cb3bc70fcf9
+last_activity_desc: Phase 47.1 complete, transitioned to Phase 48
+state_head: 5fb608624d8f3d635a983b117b521961c6d74ad0
 progress:
   total_phases: 6
-  completed_phases: 4
+  completed_phases: 5
   total_plans: 123
   completed_plans: 123
-  percent: 67
+  percent: 83
 ---
 
 # Project State
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-12-07 after Phase 47)
+See: .planning/PROJECT.md (updated 2026-12-14 after Phase 47.1)
 
-**Core value:** A user installs grugops on top of the coding-agent CLI they already run, types `/grugops`, and gets a disciplined delivery team — a visible board, a shared context where nothing is written until it is *verified*, and an auditable requirement→code→test→release trail — entirely as readable markdown, with humans always holding merge and deploy. The v2.0 differentiator: **"verified" means passed the §14 behavior gate**, recorded as a `verified_by` stamp the writing agent cannot forge or self-set.
-**Current focus:** Phase 47.1 — Configurable fast flow to local main
+**Core value:** A user installs grugops on top of the coding-agent CLI they already run, types `/grugops`, and gets a disciplined delivery team — a visible board, a shared context where nothing is written until it is *verified*, and an auditable requirement→code→test→release trail — entirely as readable markdown, with a named human choosing how work lands and always confirming production deploys. The v2.0 differentiator: **"verified" means passed the §14 behavior gate**, recorded as a `verified_by` stamp the writing agent cannot forge or self-set.
+**Current focus:** Phase 48 — Feature docs and the 3.1.0 release
 
 ## Current Position
 
-Phase: 47.1 (Configurable fast flow to local main) — EXECUTING
-Plan: 33 of 33
-Status: Phase complete — ready for verification
-Last activity: 2026-12-14 — Phase 47.1 execution started
+Phase: 48 — Feature docs and the 3.1.0 release
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-12-14 — Phase 47.1 complete, transitioned to Phase 48
 
 ## Gap-closure round 7 — PLANNED 2026-08-06, ready to execute
 
@@ -101,7 +101,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 
 **Velocity:**
 
-- Total plans completed: 667
+- Total plans completed: 700
 - Average duration: -
 - Total execution time: 0 hours
 
@@ -155,6 +155,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | 45 | 16 | - | - |
 | 46 | 26 | - | - |
 | 47 | 34 | - | - |
+| 47.1 | 33 | - | - |
 
 **Recent Trend:**
 
@@ -2945,6 +2946,7 @@ Recent decisions affecting current work:
 - [Phase 47.1]: Plan 47.1-32 (round-10 IN-22): after a merge at another head the Orchestrator records a T that reached target in a decision note stamped human:<name>; when it did not, a human opens a new pull request from the working branch; no branch or command is named
 - [Phase 47.1]: 47.1-33: round-11 IN-24 - the frozen host-refusal stop bullet names the second no-checks line by how it starts, as step 8 does; fix routing by Claude under the maintainer's delegation (typed 2026-12-14), no name typed, so not an acceptance
 - [Phase 47.1]: 47.1-33: round-11 IN-23 - after a merge at another head a human checks whether target holds every change of T, and the decision note names T and the merged head; no command, method, note branch or pull-request command named
+- [Phase 47.1]: Phase closed 2026-12-14 by Claude under the maintainer's delegation ("i'm delegating every decision to you and try to close 47.1", no typed name): UAT 20 tests complete (test 13 live agent probe LANDED; test 20 deferred), verification passed; 15 open review rows (rounds 2 to 5) and the test-20 wait-line follow-up deferred to backlog 999.16 as routing, not acceptance. The IN-24 frozen stop-bullet change (plan 33) awaits the maintainer's typed confirmation or a revert
 
 ### Pending Todos
 
@@ -3031,7 +3033,6 @@ Recent decisions affecting current work:
 - READ-1 Group B: 12 rows in scripts/runnable-ref/note-read-sites.test.ts stay red; the root ladder fail-open needs a new gap plan, not yet written. CR-01, READ-1 and the fail-open are open.
 - ~~Before the next release tag (46-14 read-back 2026-11-29): npm-release v* rule type branch, no tag ruleset~~ Resolved 2026-11-30 (46-UAT.md test 1: deployment policy 68834987 type tag, ruleset 28377435); exercised by the 3.1.0-rc.2 release.
 - Phase 47 cannot close: six fix gaps are open — five red-team gaps from 47-15 (GAP-47-15-R02, R07, R08, R09, R10; see 47-15-RED-TEAM.md ## Ruling) and GAP-47-16-AG from the 47-16 Antigravity CLI live run (the launch agent lacks the tools to enqueue, claim and spawn; see 47-16-LIVE-RUNS.md). Plan them with /gsd-plan-phase 47 --gaps.
-- Phase 47.1 needs /gsd-execute-phase 47.1 --gaps-only before verification: 12 red-team residuals ruled fix now (R-06 high; R-02, R-11, R-12 medium) are planned in 47.1-14 to 47.1-16, see 47.1-13-RED-TEAM.md ## Ruling
 
 ### Quick Tasks Completed
 
@@ -3361,11 +3362,12 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-14T09:31:33.739Z
-Stopped at: Completed 47.1-33-PLAN.md
+Last session: 2026-12-14T13:25:00Z
+Stopped at: Phase 47.1 complete, ready to plan Phase 48
 Resume file: None
 
 ## Operator Next Steps
 
-- Discuss or plan Phase 46 with /gsd-discuss-phase 46 or /gsd-plan-phase 46 (one-command install and install --migrate docs); its first plan readies a publishable manifest so a named human can publish `grugops@3.1.0-rc.0` under `next` and claim the npm name (human only)
-- Phase 47 (universal consultant) depends on Phase 45 and can be planned next
+- Discuss or plan Phase 48 (feature docs and the 3.1.0 release) with /gsd-discuss-phase 48 or /gsd-plan-phase 48
+- Optional, for the maintainer: confirm the plan-33 IN-24 change to the frozen Workflow 05 stop bullet (05-pr-quality-gate.md:91) with a typed name, or say revert
+- Backlog 999.16 holds the 15 deferred 47.1 review rows and the UAT test-20 follow-up; round-2 WR-01 (no pull request when `target` tracks no remote) is the one to read first
