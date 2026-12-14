@@ -284,12 +284,12 @@ does not block a release. Do not claim provenance in any document before it has 
 - Commit `d503842af98825f5cba6a4a4085f35b95fa439e0`, tag `v3.1.0-rc.2`. The GitHub account
   `abitwise` pushed `main` and the tag. Before tagging, the step-2 checks printed `on main` and
   `run 46750931462 (main) in_progress/: test (ubuntu-latest) in_progress/`.
-- Trusted publisher, replaced before the tag (step 4 of "Protecting the publish job"):
-  `npm trust list grugops` printed type `github`, id `fca762cc-d62b-4b21-8b69-ed244813901d`, file
-  `release.yml`, repository `abitwise/grugops`, environment `npm-release`, permissions
-  `stage publish` (output pasted by Olger on 2026-12-02). The maintainer replaced the trusted
-  publisher before pushing the tag (phase 46 UAT, test 2); the tag-push runs were created at
-  2026-12-02T08:11:19Z. The exact time of the change was not recorded, `UNKNOWN - verify`.
+- Trusted publisher (step 4 of "Protecting the publish job"): `npm trust list grugops` printed
+  type `github`, id `fca762cc-d62b-4b21-8b69-ed244813901d`, file `release.yml`, repository
+  `abitwise/grugops`, environment `npm-release`, permissions `stage publish`. That output,
+  pasted by Olger on 2026-12-02 (time not recorded), shows the environment requirement in place.
+  Whether it was in place before the tag push at 2026-12-02T08:11:19Z, and so for the stage at
+  08:45Z, is `UNKNOWN - verify`.
 - Steps 1 to 3 of "Protecting the publish job" (step 5 asks this record to say when each was
   done). That section asks a named human to perform the steps; an agent performed step 1's tag
   rule and step 2, at the maintainer's instruction. Step 1: the environment `npm-release` was
@@ -304,6 +304,8 @@ does not block a release. Do not claim provenance in any document before it has 
   in `release.yml`. The first `ci` run for a push of `main` that contains it is
   https://github.com/abitwise/grugops/actions/runs/46318231622, created at 2026-11-29T22:31:15Z,
   actor the GitHub account `abitwise`. Who made the commit, beyond its plan id, is not claimed.
+  Steps 1 (tag rule) and 2 were finished after step 3. No release run used `npm-release` in
+  between: the environment's only deployment is 8220938673, the rc.2 publish.
 - CI runs on that commit: https://github.com/abitwise/grugops/actions/runs/46750931462 (push of
   `main`) and https://github.com/abitwise/grugops/actions/runs/46839014507 (push of the tag). In
   both, `test (ubuntu-latest)` and the five `packed-install` jobs concluded `success`; the
@@ -322,8 +324,9 @@ does not block a release. Do not claim provenance in any document before it has 
   `gh api 'repos/abitwise/grugops/deployments?environment=npm-release'` lists deployment
   8220938673 for ref `v3.1.0-rc.2`, commit `d503842a...`, created at 2026-12-02T08:45:02Z by
   `abitwise`. Release run: https://github.com/abitwise/grugops/actions/runs/46839014514.
-- Approval: Olger ran `npm stage approve` for stage id `c91857e5-90a4-4148-908c-aadcf83c2a9f`
-  (he stated it on 2026-12-02). The registry records `3.1.0-rc.2` published at
+- Approval: Olger stated on 2026-12-02 that he ran `npm stage approve` for `3.1.0-rc.2`. The
+  published `dist.shasum` equals the shasum of stage `c91857e5-90a4-4148-908c-aadcf83c2a9f`, so
+  that stage is the one approved. The registry records `3.1.0-rc.2` published at
   2026-12-02T11:50:52Z. Its `dist.shasum` is the staged shasum above.
 - `npm view grugops dist-tags --json` printed `{"latest": "3.1.0-rc.1", "next": "3.1.0-rc.2"}`
   after the approval. `npm view grugops versions --json` printed
@@ -413,7 +416,7 @@ think". The GitHub settings below are stated as the read-only `gh api` calls ret
   maintainer. Changed on 2026-11-30; see "Repository settings, 2026-11-30".
 - The trusted publisher's environment requirement (step 4): not set; it is step 4 of "Protecting
   the publish job", done immediately before the next release tag. The maintainer did not report
-  doing it, and an agent cannot read it. Done before the 3.1.0-rc.2 tag; see "3.1.0-rc.2,
+  doing it, and an agent cannot read it. Done by 2026-12-02; see "3.1.0-rc.2,
   2026-12-02".
 - `gh secret list` printed nothing, so the repository holds no npm token.
 
@@ -448,5 +451,5 @@ written.
 - Still open: step 4, replacing the trusted publisher with one that requires the environment. It
   is done immediately before the next release tag, because a new configuration that completes no
   publish within 2 days expires; the UAT deferred it on purpose (test 2). Step 5 follows that
-  release. Done before the 3.1.0-rc.2 tag; see "3.1.0-rc.2, 2026-12-02", which also records
+  release. Done by 2026-12-02; see "3.1.0-rc.2, 2026-12-02", which also records
   step 5.
