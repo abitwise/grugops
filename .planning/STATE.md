@@ -5,16 +5,16 @@ milestone_name: Upstream design, consultation and one-command install
 current_phase: 48
 current_phase_name: Feature docs and the 3.1.0 release
 status: executing
-stopped_at: Completed 48-04-PLAN.md
-last_updated: "2026-12-14T19:54:54.674Z"
+stopped_at: Completed 48-05-PLAN.md
+last_updated: "2026-12-14T20:00:57.503Z"
 last_activity: 2026-12-14
 last_activity_desc: Phase 48 execution started
-state_head: 1f23c82ab11c8a2d133ac19e10fbcc4fb53e5ecb
+state_head: 3a6f60a4513ba0de1383ceda86f6cfd6d01d49a2
 progress:
   total_phases: 6
   completed_phases: 5
   total_plans: 136
-  completed_plans: 127
+  completed_plans: 128
   percent: 83
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-14 after Phase 47.1)
 ## Current Position
 
 Phase: 48 (Feature docs and the 3.1.0 release) — EXECUTING
-Plan: 5 of 13
+Plan: 6 of 13
 Status: Ready to execute
 Last activity: 2026-12-14 — Phase 48 execution started
 
@@ -1034,6 +1034,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 48 P02 | 10 min | 2 tasks | 9 files |
 | Phase 48 P03 | 8 min | 3 tasks | 13 files |
 | Phase 48 P04 | 6min | 3 tasks | 7 files |
+| Phase 48 P05 | 4 min | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -2961,6 +2962,8 @@ Recent decisions affecting current work:
 - [Phase 48]: Plan 48-03: the CLAUDE.md part of WR-09 waits for plan 48-13; the install/README part is fixed
 - [Phase 48]: 48-04: NPX_VERSION_SHAPE is the SemVer 2.0.0 grammar with no build part; it only narrows (no version newly accepted), every real version 3.1.0-rc.0..rc.3, 3.1.0 and 0.0.0-stage passes, and typos like 3.1.0-rc.01 fail version-agreement before any tag (IN-43)
 - [Phase 48]: 48-04: the docs rule's <version> placeholder ends where a version ends (end of pin, one sentence-ending '.', or a non-version character) via PLACEHOLDER_PIN_RE (WR-20)
+- [Phase 48]: 48-05: the rc.2 record leaves the trusted-publisher order against the 08:11:19Z tag push as UNKNOWN - verify (WR-21); plan 48-07 asks the maintainer once for the time
+- [Phase 48]: 48-05: the fs census treats NEWER_NODE_ONLY names (openAsBlobSync) as content readers at call sites on every Node; only the two-sided export case is runtime-aware, so it passes on Node 26 and Node 22
 
 ### Pending Todos
 
@@ -3376,8 +3379,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-14T19:54:53.240Z
-Stopped at: Completed 48-04-PLAN.md
+Last session: 2026-12-14T20:00:56.077Z
+Stopped at: Completed 48-05-PLAN.md
 Resume file: None
 
 ## Operator Next Steps

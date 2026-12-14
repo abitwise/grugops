@@ -591,7 +591,7 @@ Plans:
   2. `agent-factory/VERSION`, `.claude-plugin/plugin.json`, `package.json` and the README install line read `3.1.0`, the version agreement gate passes, and CHANGELOG has a `[3.1.0]` entry (DOC-03)
   3. The packed-tarball install test passes on the `3.1.0` tarball, which carries every file Phases 44–47 added, and after a named human tags `v3.1.0` and approves the staged publish, `npx grugops@3.1.0 --claude` installs from the registry (DOC-03)
 
-**Plans**: 4/13 plans executed
+**Plans**: 5/13 plans executed
 
 Plans:
 **Wave 1**
@@ -607,7 +607,7 @@ Plans:
 - [x] 48-04-PLAN.md — folded Phase 46 findings WR-20, IN-45, IN-43, IN-42 and IN-40: the docs pin rule, the SemVer version shape and the version-agreement header (DOC-03)
 
 **Wave 5** *(blocked on Wave 4 completion)*
-- [ ] 48-05-PLAN.md — folded Phase 46 findings WR-21, IN-46, IN-47 and IN-44, and the Node 26 census classification (DOC-03)
+- [x] 48-05-PLAN.md — folded Phase 46 findings WR-21, IN-46, IN-47 and IN-44, and the Node 26 census classification (DOC-03)
 
 **Wave 6** *(blocked on Wave 5 completion)*
 - [ ] 48-06-PLAN.md — the 3.1.0 CHANGELOG entry under [Unreleased], the SemVer-exception versions note, and the install guide's SemVer sentence (DOC-03)
@@ -646,7 +646,7 @@ Plans:
 | 46. One-command install and install --migrate docs | v3.1 | 26/26 | Complete    | 2026-12-02 |
 | 47. Universal consultant | v3.1 | 34/34 | Complete    | 2026-12-07 |
 | 47.1. Configurable fast flow to local main | v3.1 | 33/33 | Complete    | 2026-12-14 |
-| 48. Feature docs and the 3.1.0 release | v3.1 | 4/13 | In Progress | - |
+| 48. Feature docs and the 3.1.0 release | v3.1 | 5/13 | In Progress | - |
 
 ## Backlog
 
