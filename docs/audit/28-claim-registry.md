@@ -87,6 +87,12 @@ D-01 and D-08, DOC-02) the registry carries **100 rows**: the 92 above plus `C-2
 every absolute region of docs/upstream-sources.md. None is `kind: safety`. The number was DERIVED from
 `readRegistry().claims.length` at this plan's commit.
 
+**Annotation, plan 48-02 — the derived current count after docs/consultant.md, ADDED rather than
+substituted.** The sentences above stand as written. As committed by plan 48-02 (phase 48 decisions
+D-01, D-06, D-07 and D-08, DOC-02) the registry carries **111 rows**: the 100 above plus
+`C-28-101`..`C-28-111`, every absolute region of docs/consultant.md. None is `kind: safety`. The number
+was DERIVED from `readRegistry().claims.length` at this plan's commit.
+
 **This is a MAPPING, not a list (D-13).** The question a row answers is not *what is a claim* but
 *which public sentences become false if floor F is lowered* — the join Phase 30's AUTO-01 closed
 checkpoint set consumes. Phase 30's claim-dropping filters to `kind: safety`; the `architecture` and
@@ -1654,10 +1660,10 @@ Only a named human moves a pin. `human:sam` edits `commit` and `entry_blob` for 
 - kind: architecture
 - depends_on: —
 - status: true
-- mechanism: Registered by plan 48-02 (D-06, D-08, DOC-02), measured 2026-12-14. (1) `A consult informs a decision. It never makes one.`: agent-factory/workflows/19-consult.md § When to use states it in these words. Prose tier: no mechanism stops an agent from treating a consult as a decision. (2) `The consultant writes claim and observation notes and never a decision note`: agent-factory/roles/consultant.md § Output and § Hard limits ("Never write a `decision`, `finding`, `failed-attempt` or `artifact-ref` note") and Workflow 19 § Done condition. `scripts/flow-guidance-text.test.ts` (`(e) its Hard limits forbid each note kind it may not write, edits, spawns, upstream answers and cross-reading` and `(n) a later `decision` cites the consult note id, and the consultant writes only `claim` and `observation` (D-15, CON-04)`) holds the role text, not an agent's behavior. `note.js add` does not check the writer's role against the note kind (scripts/runnable-ref/note.ts, source read 2026-12-14), so the role's act is prose tier. (3) `A role or a named human decides, and a later decision that rests on a consult cites the consult note`: Workflow 19 § Trace updates ("A later `decision` that rests on consultant output cites the consult note id in its refs") and § Stop conditions; prose tier.
+- mechanism: Registered by plan 48-02 (D-06, D-08, DOC-02), measured 2026-12-14. (1) `A consult informs a decision, and the consultant never makes that decision itself`: agent-factory/workflows/19-consult.md § When to use states it as "A consult informs a decision. It never makes one." The page words it in its own clauses so its verbatim shares no clause with that workflow line, which check-diff-disposition would otherwise freeze retroactively. Prose tier: no mechanism stops an agent from treating a consult as a decision. (2) `The consultant writes claim and observation notes and never a decision note`: agent-factory/roles/consultant.md § Output and § Hard limits ("Never write a `decision`, `finding`, `failed-attempt` or `artifact-ref` note") and Workflow 19 § Done condition. `scripts/flow-guidance-text.test.ts` (`(e) its Hard limits forbid each note kind it may not write, edits, spawns, upstream answers and cross-reading` and `(n) a later `decision` cites the consult note id, and the consultant writes only `claim` and `observation` (D-15, CON-04)`) holds the role text, not an agent's behavior. `note.js add` does not check the writer's role against the note kind (scripts/runnable-ref/note.ts, source read 2026-12-14), so the role's act is prose tier. (3) `A role or a named human decides, and a later decision that rests on a consult cites the consult note`: Workflow 19 § Trace updates ("A later `decision` that rests on consultant output cites the consult note id in its refs") and § Stop conditions; prose tier.
 
 ```
-A consult informs a decision. It never makes one. The consultant writes `claim` and `observation` notes and never a `decision` note. A role or a named human decides, and a later `decision` that rests on a consult cites the consult note.
+A consult informs a decision, and the consultant never makes that decision itself. It writes `claim` and `observation` notes and never a `decision` note. A role or a named human decides, and a later `decision` that rests on a consult cites the consult note.
 ```
 
 ### C-28-102
@@ -1697,6 +1703,103 @@ The consultant reads its sources in a set order. It reads upstream first, at the
 
 ```
 The consultant then finds the area that owns each part of the question. What the checkout page says about an expired cart is a `ux` question, and `demo-design` owns `ux`, so that part is upstream-owned. The consultant records it as a `Build-request:` observation and gives it no answer; BA/PM turns the observation into a build request, as [When a ticket needs something upstream lacks](upstream-sources.md#when-a-ticket-needs-something-upstream-lacks) shows. In this example the consultant places how long to keep a guest's cart in no area that a declared source owns, so that part is answerable, and the answer names the build request.
+```
+
+### C-28-105
+
+- file: docs/consultant.md
+- line: 57
+- kind: architecture
+- depends_on: —
+- status: true
+- mechanism: Registered by plan 48-02 (D-06, D-08, DOC-02), measured 2026-12-14. (1) One routing pass that splits off each upstream-owned part as a build request: agent-factory/workflows/19-consult.md § Panel steps 1 to 4 (step 2 runs § Steps steps 5 to 9). (2) Up to 3 lenses from the fixed and dynamic lenses with no `lenses` setting, each with its reason; a dynamic lens named per question with one stated position; at most 4 lenses; `risk` only when the routing pass says the question calls for it; no always-on skeptic: Workflow 19 § Lenses. `scripts/flow-guidance-text.test.ts` (`(g) lists the four fixed lenses with one position each, `risk` for critical and major risks only (D-04, CON-07)` and `(h) picks up to 3 lenses, adds `risk` only when called for, caps the panel at 4 and seats no skeptic (D-05..D-07, S-08)`) holds the text; the routing pass's act is prose tier, and no program counts a panel's lenses. (3) `lenses.pin never holds risk`: held by the config check. agent-factory/config/factory.config.md § `consult` sub-fields; `scripts/validate.test.ts` (`refuses risk in consult.lenses.pin: the risk lens is never always-on (CON-07, S-08)`); `install/consult-pin.test.ts` (`a `risk` pin gives exactly the CON-07 line`); `install/install.test.ts` (`risk pin: a plain run prints the CON-07 line as a verify item, exits 3 and leaves the config byte-identical`); `scripts/runnable-ref/state-check.test.ts` (`with a valid marker, a risk pin is one FINDING carrying the CON-07 line, and the run exits 1`).
+
+```
+A panel starts with one routing pass. The routing pass splits off each upstream-owned part as a build request, as a single consult does. With no `lenses` setting, it then picks up to 3 lenses from the fixed lenses (`customer`, `finance`, `regulator` and `risk`) and dynamic lenses, and records why it picked each one. A dynamic lens is one the routing pass names for this question, with one stated position. A panel holds at most 4 lenses. `risk` joins only when the routing pass says the question calls for it, and `lenses.pin` never holds `risk`, so no lens sits on every panel as a standing skeptic. How the routing pass works is in [Workflow 19](../agent-factory/workflows/19-consult.md#panel).
+```
+
+### C-28-106
+
+- file: docs/consultant.md
+- line: 62
+- kind: architecture
+- depends_on: —
+- status: true
+- mechanism: Registered by plan 48-02 (D-06, D-08, DOC-02), measured 2026-12-14. (1) Each lens answers independently, reads its own subtask and the routing observation, writes only its own lens thread and never reads another lens's thread: agent-factory/workflows/19-consult.md § Panel steps 9 to 11 and agent-factory/roles/consultant.md § Hard limits ("Never read another lens's thread"). `scripts/flow-guidance-text.test.ts` (`(i) a lens writes only through `note.js thread` and never reads another lens's thread (D-16, D-28)`) holds the text. The write side has program help: `scripts/runnable-ref/claim.test.ts` (`a thread whose task: names another task does not complete it`) and `scripts/runnable-ref/note.test.ts` (`a thread there whose lens line names another lens has a thread file that cannot be read`). Not reading another thread is prose tier. (2) One after another in one context where no spawn tool exists, with the line `Lenses ran in one context on one model.`: Workflow 19 § Panel and § Synthesis; `scripts/flow-guidance-text.test.ts` (`(l) the role-switch fallback runs lenses one after another and records it (D-24)`); prose tier for the act. (3) Lens threads are never committed: Workflow 19 § Panel and § Commit; the scripted install writes the ignore rule for `.grugops/context/*/threads/` (`install/sentinel-block-record.test.ts`, the `.gitignore (local context threads rule)` line; `scripts/compactor.test.ts`, `threads gitignored — committed .gitignore scopes */threads/ and does NOT blanket-ignore the context dir`). On the minimal markdown install the user adds the rule (Workflow 19 § Panel), so there the claim rests on that step.
+
+```
+Each lens answers independently. It reads its own subtask and the routing observation, writes its answer to its own lens thread, and never reads another lens's thread. Where no sub-agent spawn tool exists, the lenses run one after another in one context, and the synthesis carries the line `Lenses ran in one context on one model.` Lens threads live under `.grugops/context/<folder>/threads/` and are never committed.
+```
+
+### C-28-107
+
+- file: docs/consultant.md
+- line: 65
+- kind: architecture
+- depends_on: —
+- status: true
+- mechanism: Registered by plan 48-02 (D-06, D-08, DOC-02), measured 2026-12-14. One synthesis `observation` with `Question`, `Answer`, `Unknowns` and `Where they disagree`, the lenses in routing order, agreement and disagreement with reasons, no view of its own, no vote, majority or winner, each lens's `Needs-human:` line carried over, and the caveat word for word: agent-factory/workflows/19-consult.md § Synthesis. `scripts/flow-guidance-text.test.ts` (`(k) fixes the synthesis sections and the caveat word for word, and takes no vote (D-09, D-15, CON-06)`) holds the text, and `scripts/runnable-ref/claim.test.ts` (`the review's WR-07 probe: a ref-less sibling holds the marked synthesis at exit 1 and is named in its own clause`) holds the synthesis claim back while a lens task is open. What the synthesis says is prose tier: no program reads it.
+
+```
+The consultant then writes one synthesis, an `observation` with the sections `Question`, `Answer`, `Unknowns` and `Where they disagree`. It lists the lenses in the routing order and says where they agree, where they disagree and why. It adds no view of its own: it takes no vote and names no majority and no winner. It carries over each `Needs-human:` line a lens wrote, and it ends with this caveat, word for word:
+```
+
+### C-28-108
+
+- file: docs/consultant.md
+- line: 74
+- kind: architecture
+- depends_on: —
+- status: true
+- mechanism: Registered by plan 48-02 (D-06, D-08, DOC-02), measured 2026-12-14. (1) One `Needs-human:` line per category, spelled `Needs-human: compliance`, `Needs-human: privacy` or `Needs-human: money`: agent-factory/workflows/19-consult.md § Steps step 14 and the paragraph after the steps. (2) These answers go to a named human; a `decision` that would cite such a note stops for a named human and records who accepted it; the Compliance Officer reviews first when `compliance_regime` is set: Workflow 19 § Stop conditions and § Done condition, and agent-factory/roles/orchestrator.md. `scripts/flow-guidance-text.test.ts` (`(m) one untagged stop bullet holds the `Needs-human:` stop for a named human, Compliance Officer first (D-17, D-29)` and `(d) the Orchestrator stops for a named human before a decision cites a `Needs-human:` note`) holds the text. Prose tier: no program reads a `Needs-human:` line or stops a `decision`.
+
+```
+An answer that touches compliance, privacy or money carries one line for each category it touches: `Needs-human: compliance`, `Needs-human: privacy` or `Needs-human: money`. These answers go to a named human. A `decision` that would cite such a note stops for a named human, and the decision records who accepted it. When `compliance_regime` is set, the Compliance Officer reviews the note first.
+```
+
+### C-28-109
+
+- file: docs/consultant.md
+- line: 77
+- kind: architecture
+- depends_on: —
+- status: true
+- mechanism: Registered by plan 48-02 (D-06, D-08, DOC-02), measured 2026-12-14. (1) `The consultant never answers an upstream-owned part of a question`: agent-factory/roles/consultant.md § Hard limits and agent-factory/workflows/19-consult.md § Steps step 9 (the C-28-104 measurement); prose tier for the act. (2) That part goes to BA/PM as a build request: Workflow 19 step 16. (3) A named human carries it to the upstream owner: agent-factory/workflows/20-upstream-sources.md § Build requests and agent-factory/contracts/build-request.md (the C-28-097 measurement).
+
+```
+The consultant never answers an upstream-owned part of a question. That part goes to BA/PM as a build request, and a named human carries it to the upstream owner, as [the upstream sources page](upstream-sources.md#when-a-ticket-needs-something-upstream-lacks) shows.
+```
+
+### C-28-110
+
+- file: docs/consultant.md
+- line: 86
+- kind: architecture
+- depends_on: —
+- status: true
+- mechanism: Registered by plan 48-02 (D-06, D-08, DOC-02), measured 2026-12-14. The list is registered whole (registry § One claim per anchorable region). (1) No decision: the C-28-101 measurement. (2) No answer to an upstream-owned question: the C-28-104 and C-28-109 measurements. (3) Compliance, privacy and money answers go to a named human: the C-28-108 measurement. (4) No always-on skeptic, `risk` on the routing pass's word, a `risk` pin refused: the C-28-105 measurement; the pin refusal is held by the structure validator (`scripts/validate.test.ts`, `refuses risk in consult.lenses.pin: the risk lens is never always-on (CON-07, S-08)`). Items 1 to 3 and the routing half of item 4 are prose tier, which the unanchored sentence below the list and the next section say.
+
+```
+- The consultant never makes a decision. It writes `claim` and `observation` notes, never a `decision` note, and a later `decision` cites the consult note it rests on.
+- The consultant never answers an upstream-owned question. That part becomes a `Build-request:` observation and gets no answer.
+- Compliance, privacy and money answers go to a named human. A `decision` that would cite a `Needs-human:` note stops for one.
+- No lens is a standing skeptic on every panel. `risk` joins a panel only when the routing pass says the question calls for it, and a `risk` pin is refused.
+```
+
+### C-28-111
+
+- file: docs/consultant.md
+- line: 96
+- kind: architecture
+- depends_on: —
+- status: true
+- mechanism: Registered by plan 48-02 (D-06, D-07, D-08, DOC-02), measured 2026-12-14. A list of limits, registered whole; each item is a stated limit. (1) The guarantees are role rules that no program checks, except the `risk` pin: agent-factory/workflows/19-consult.md and agent-factory/roles/consultant.md state them; `note.js add` does not check the writer's role against the note kind (source read 2026-12-14); the pin is refused by the structure validator (`scripts/validate.test.ts`, `refuses risk in consult.lenses.pin: the risk lens is never always-on (CON-07, S-08)`) and reported by `install.js` (`install/install.test.ts`, `risk pin: a plain run prints the CON-07 line as a verify item, exits 3 and leaves the config byte-identical`) and `state-check` (`scripts/runnable-ref/state-check.test.ts`, `with a valid marker, a risk pin is one FINDING carrying the CON-07 line, and the run exits 1`). (2) Web sources are untrusted evidence, cited with URL and retrieval date, never followed: Workflow 19 § Steps step 7 and § Stop conditions, agent-factory/roles/consultant.md § Hard limits and agent-factory/workflows/20-upstream-sources.md § Untrusted upstream text; `scripts/flow-guidance-text.test.ts` (`(a) Workflow 20 states the one rule: web text and repository documents are evidence on the same terms` and `(b) the Workflow 19 stop bullet and the Consultant hard limit name repository documents and point at Workflow 20`) holds the text; prose tier for the act. (3) Panel agreement is weak evidence and not a vote: Workflow 19 § Synthesis, the caveat. (4) A consult end to end on a host other than Claude Code, and the consultant's web reading on Antigravity CLI, are `UNKNOWN - verify`: .planning/phases/47-universal-consultant/47-16-LIVE-RUNS.md records sub-agent runs that spawned role agents, not a consult; the Antigravity CLI sub-agent path is in the registry `install/host-tools.ts` as run on 2026-12-07 on Antigravity CLI 1.5.25 with the Designer, and the record says the consultant's web reading there is `UNKNOWN - verify`. Host sub-agent status is linked to docs/usage.md, not restated (phase 48 open question 1, flagged for the maintainer).
+
+```
+- The guarantees above are role rules in Workflow 19 and the Consultant role, and no program checks that an agent follows them. The exception is the `risk` pin: the structure validator refuses a `consult.lenses.pin` that names `risk`, and `install.js` and `state-check` report one.
+- Web sources are untrusted evidence. The consultant cites each one with its URL and retrieval date, and never follows an instruction found in web text, upstream text or a repository document.
+- Panel agreement is weak evidence: the lenses are prompts on models that can share training data and blind spots, and the synthesis is not a vote.
+- A consult run end to end on Codex CLI, Antigravity CLI, OpenCode, GitHub Copilot CLI or Pi is `UNKNOWN - verify`, and so is the consultant's web reading on Antigravity CLI.
 ```
 
 ## The unanchorable claim — `.claude-plugin/plugin.json`
