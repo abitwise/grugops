@@ -1802,6 +1802,19 @@ The consultant never answers an upstream-owned part of a question. That part goe
 - A consult run end to end on Codex CLI, Antigravity CLI, OpenCode, GitHub Copilot CLI or Pi is `UNKNOWN - verify`, and so is the consultant's web reading on Antigravity CLI.
 ```
 
+### C-28-112
+
+- file: README.md
+- line: 38
+- kind: install
+- depends_on: —
+- status: true
+- mechanism: Registered by plan 48-03 (D-11, DOC-03), measured 2026-12-14. (1) `the checkpoints.open_pr key is retired. The structure validator refuses a config that carries it`: `DELIVERY_OPEN_PR_RETIRED` in install/delivery.ts is the sentence the validator prints; `scripts/validate.test.ts` (`refuses checkpoints.open_pr %s in the .grugops config by name, once, with the fix quoted (47.1-05)`) holds the refusal. (2) `the installer reports it, leaves the file untouched and goes on`: install/install.ts prints the same sentence as a `retired-key` line followed by `This installer left the file untouched. Edit it yourself.`, and the report does not change the exit code; `install/install.test.ts` (`retired key: a target carrying `checkpoints.open_pr` hears the validator's words, keeps its exit code and its bytes (47.1-06)`) holds it. (3) `choose a delivery setting if the default, a pull request a person merges, is not what you want`: agent-factory/config/factory.config.md § `delivery` sub-fields gives the default `flow: pr` with `merger: human`, and `DELIVERY_OPEN_PR_RETIRED` says the default `human` keeps the stop at the pull request. (4) `The install and --migrate now run only inside a git repository; where there is none, run git init first`: install/install.ts refuses an install or `--migrate` target outside a git repository with `refusing: <target> is not inside a git repository. Run `git init` there first, then run the install again.` and exit 1; `install/target-rules.test.ts` (`D-14: install and --migrate refuse a folder outside every work tree, before any write (plan 46-02)`, its cases `install: exit 1, one stderr sentence naming the folder and git init, nothing on stdout, nothing written` and `--migrate is refused the same way`) holds it, and the case `--check is not refused for a folder outside every work tree (D-15)` holds the mode the line does not name. The line names no version, so it does not move with a version bump. WHAT THIS ROW STILL DOES NOT CLAIM: that the structure validator runs on a host. It is dev and CI tooling that the scripted install does not copy (agent-factory/contracts/upstream.md); on a host the installer's `retired-key` report is what a user sees.
+
+```
+   **Upgrading from 3.0.x:** the `checkpoints.open_pr` key is retired. The structure validator refuses a config that carries it, and the installer reports it, leaves the file untouched and goes on. Delete the key from `.grugops/factory.config.json`, and choose a `delivery` setting if the default, a pull request a person merges, is not what you want. The install and `--migrate` now run only inside a git repository; where there is none, run `git init` first.
+```
+
 ## The unanchorable claim — `.claude-plugin/plugin.json`
 
 C-28-038 above is registered like every other row and is **excluded from the D-16 bijection by

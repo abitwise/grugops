@@ -5,6 +5,8 @@ These pages explain what grugops is, how a request moves through it and how to u
 - [The core concept](concepts.md): the ideas behind the kit.
 - [How grugops works](how-it-works.md): one request, step by step.
 - [Using grugops](usage.md): start a session on each host and get each job done.
+- [Upstream sources](upstream-sources.md): declare a source, the pin check and build requests.
+- [The consultant](consultant.md): single and panel consults, and where a person decides.
 - [Reference](reference/README.md): a page for every role and skill, and a table of the workflows.
 - [Third-party skills](skills.md): what grugops says about skills from other projects.
 - [Safety guarantees](GUARANTEES.md): which safety claims hold in the grugops source checkout at its default settings.

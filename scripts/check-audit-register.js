@@ -345,7 +345,11 @@ export const CLAIM_KIND_CARDINALITY = [
     // names `install --migrate`) state installer behavior and rest on no safety floor. This gate refused until the
     // number moved ("install declares 14 but the registry carries 16"). The companion edit landed one commit after the
     // registry rows (8e193f84), because the wide test run found it, not in the same commit as D-04 asks.
-    { kind: "install", count: 16 },
+    // 16 -> 17 (plan 48-03, 2026-12-14; D-11, DOC-03). ONE ROW ADDED, NONE RECLASSIFIED. `C-28-112` (README.md's
+    // Upgrading from 3.0.x line: `checkpoints.open_pr` is retired, and the install and `--migrate` run only inside a git
+    // repository) states what the structure validator and the installer refuse and report, and rests on no safety
+    // floor. This gate refused until the number moved ("install declares 16 but the registry carries 17").
+    { kind: "install", count: 17 },
 ];
 /**
  * The registry arm's NON-MARKDOWN members, declared with their reason.

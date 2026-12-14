@@ -34,6 +34,9 @@ grugops version `3.1.0-rc.2`.
 <!-- claim: C-28-092 -->
    **Upgrading from a repository installed before 3.0:** run `install --migrate` first, `npx grugops@3.1.0-rc.2 --migrate`, which moves the planning state to the current layout; see [docs/pre-v3-state-layout.md](docs/pre-v3-state-layout.md).
 
+<!-- claim: C-28-112 -->
+   **Upgrading from 3.0.x:** the `checkpoints.open_pr` key is retired. The structure validator refuses a config that carries it, and the installer reports it, leaves the file untouched and goes on. Delete the key from `.grugops/factory.config.json`, and choose a `delivery` setting if the default, a pull request a person merges, is not what you want. The install and `--migrate` now run only inside a git repository; where there is none, run `git init` first.
+
 <!-- claim: C-28-091 -->
    **Claude Code only: install as a plugin.** In Claude Code, run `/plugin marketplace add abitwise/grugops#v3.1.0-rc.2`, then `/plugin install grugops@grugops`. The plugin gives the `/grugops:<cmd>` skills, but not the per-repository state or the `tools/grugops/` programs the queue needs, so run the npx install in the repository as well.
 
@@ -52,6 +55,8 @@ grugops version `3.1.0-rc.2`.
 - [The core concept](docs/concepts.md): the ideas behind the kit.
 - [How grugops works](docs/how-it-works.md): one request, step by step.
 - [Usage](docs/usage.md): start a session and get each job done.
+- [Upstream sources](docs/upstream-sources.md): read an upstream design source at a pinned commit, and ask it for what it lacks.
+- [The consultant](docs/consultant.md): ask for a second opinion from one consultant or a panel of lenses.
 - [Reference](docs/reference/README.md): every role, workflow and skill.
 - [Install guide](install/README.md): every installer flag.
 - [All docs](docs/README.md): the docs index.
