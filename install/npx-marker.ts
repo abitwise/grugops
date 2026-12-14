@@ -17,15 +17,22 @@
 export const NPX_VERSION_ENV = "GRUGOPS_NPX_VERSION";
 
 /**
- * NPX_VERSION_SHAPE: the one version shape, SemVer MAJOR.MINOR.PATCH with an optional pre-release and no build part.
- * It is the one shape the grugops version checks share. The launcher (install/grugops.ts) checks its package.json
- * version with it before it sets the marker, npxVersionProblem accepts the marker only in this shape, the version
- * agreement check (scripts/version-agreement.ts) requires package.json `version` to have it, and the packed-install
- * check (scripts/packed-install-check.ts) reads the version from the tarball name with it, so they cannot disagree on
- * what a version looks like. scripts/check-foundation-guards.ts keeps its own pattern for the @playwright/mcp pin,
- * which is a separate rule (review IN-36).
+ * NPX_VERSION_SHAPE: the SemVer 2.0.0 version grammar with no build part (semver.org §2 and §9; plan 48-04, review
+ * IN-43). MAJOR, MINOR and PATCH are each `0` or a number with no leading zero. An optional pre-release follows a `-`:
+ * one or more dot-separated identifiers, none empty, each `0`, a number with no leading zero, or an alphanumeric
+ * identifier holding at least one letter or `-`. So `3.1.0`, `3.1.0-rc.3` and `0.0.0-stage` pass, and typos such as
+ * `3.1.0-rc.01`, `3.1.0-rc..1`, `3.1.0-.` and `03.1.0` fail, as does any build part (`3.1.0+build`).
+ *
+ * Its three consumers call only `.test()`: the launcher (install/grugops.ts) checks its package.json version with it
+ * before it sets the marker (and npxVersionProblem below accepts the marker only in this shape), the version agreement
+ * check (scripts/version-agreement.ts) requires package.json `version` to have it, and the packed-install check
+ * (scripts/packed-install-check.ts) reads the version from the tarball name with it. The guard in
+ * install/npx-mode.test.ts checks the tracked non-test `.ts` files: this exact source is written only here, and the
+ * one loose version shape it finds is the @playwright/mcp pin in scripts/check-foundation-guards.ts, a separate rule
+ * (reviews IN-36, IN-42).
  */
-export const NPX_VERSION_SHAPE = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
+export const NPX_VERSION_SHAPE =
+  /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*)?$/;
 
 /**
  * npxVersionProblem (plan 46-05, D-09, threat T-46-11): why `marker`, a non-empty value of NPX_VERSION_ENV, does not

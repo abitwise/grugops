@@ -241,9 +241,10 @@ describe("the docs rule and the version check end a pin in the same place (revie
     ["run npx grugops@3.1.0.,", ["3.1.0"], false],
     ["<code>npx grugops@3.1.0.</code>", ["3.1.0"], false],
     ["run npx grugops@3.1.0-rc.1.", ["3.1.0-rc.1"], false],
-    // The docs rule is quiet on this line only because NPX_VERSION_SHAPE admits a trailing `.` in a
-    // pre-release; whether it should is review IN-43. The version check reports the pin either way.
-    ["run npx grugops@3.1.0-rc.1..", ["3.1.0-rc.1."], false],
+    // The pin `3.1.0-rc.1.` ends in an empty pre-release identifier, so it is no longer a version since
+    // NPX_VERSION_SHAPE follows the SemVer grammar (review IN-43, fixed in plan 48-04). The docs rule flags
+    // the line and the version check reports the same pin.
+    ["run npx grugops@3.1.0-rc.1..", ["3.1.0-rc.1."], true],
     ["npx grugops@3.1.0-. --claude", ["3.1.0-"], true],
     ["npx grugops@<version> --migrate", ["<version>"], false],
   ];

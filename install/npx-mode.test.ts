@@ -14,7 +14,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { NPX_VERSION_ENV, npxSourceSpec, npxVersionProblem } from "./npx-marker.js";
+import { NPX_VERSION_ENV, NPX_VERSION_SHAPE, npxSourceSpec, npxVersionProblem } from "./npx-marker.js";
 import * as npxMarker from "./npx-marker.js";
 import { installMarkerProblems } from "./install-marker.js";
 import { REPO_ROOT, makeRepoDir, runInstall, runUninstall, snapshotTree, type RunOptions } from "./installer-paths.test-support.js";
@@ -45,11 +45,12 @@ const markerKeys = (target: string): string[] => Object.keys(JSON.parse(readFile
 const markerOf = (target: string): Record<string, unknown> => JSON.parse(readFileSync(join(target, ".grugops", "install.json"), "utf8")) as Record<string, unknown>;
 
 /**
- * The SemVer shape's source text, the one regex the launcher, the marker check, the version check and the packed-install
- * check share. It matches the capturing `(` and the non-capturing `(?:` spelling of the pre-release group, so a copy
- * cannot hide behind the other spelling (review IN-36).
+ * A loose version shape written as regex source: a `\d+\.\d+\.\d+` core followed by a `-` group in any spelling
+ * (capturing `(`, non-capturing `(?:` or a named `(?<name>`) holding any character class and a `+`. It finds a hand
+ * copy of the pre-release shape however its group or class is spelled (reviews IN-36, IN-42). NPX_VERSION_SHAPE itself
+ * is the SemVer grammar and is found by its exact source instead.
  */
-const SHAPE = /\\d\+\\\.\\d\+\\\.\\d\+\((?:\?:)?-\[0-9A-Za-z\.-\]\+\)\?/;
+const SHAPE = /\\d\+\\\.\\d\+\\\.\\d\+\((?:\?:|\?<\w+>)?-\[[^\]]*\]\+\)/;
 
 describe("the one SemVer shape (review IN-11)", () => {
   it("npx-marker exports NPX_VERSION_SHAPE, which accepts a release or pre-release and refuses anything else", () => {
@@ -60,23 +61,47 @@ describe("the one SemVer shape (review IN-11)", () => {
     for (const bad of ["v3.1.0", "3.1", "3.1.0+build", " 3.1.0", "3.1.0\n"]) expect(re.test(bad), JSON.stringify(bad)).toBe(false);
   });
 
-  it("the shape matches both group spellings and no other version pattern (review IN-36)", () => {
+  it("NPX_VERSION_SHAPE follows the SemVer 2.0.0 grammar with no build part, so a mistyped pre-release is refused (review IN-43)", () => {
+    const re = (npxMarker as Record<string, unknown>).NPX_VERSION_SHAPE as RegExp;
+    // Every real grugops version, the staging placeholder, and the SemVer 2.0.0 §9 examples.
+    const accepted = ["3.1.0", "3.1.0-rc.0", "3.1.0-rc.1", "3.1.0-rc.2", "3.1.0-rc.3", "0.0.0-stage", "1.0.0-alpha.beta", "1.0.0-0.3.7", "1.0.0-x-y-z.--", "3.1.0--"];
+    for (const ok of accepted) expect(re.test(ok), ok).toBe(true);
+    // An empty identifier, a numeric identifier or a core part with a leading zero, a build part.
+    const refused = ["3.1.0-rc.01", "3.1.0-.", "3.1.0-rc..1", "3.1.0-01", "3.1.0-rc.", "03.1.0", "3.01.0", "3.1.00", "3.1.0+build", "3.1.0-rc.1+build"];
+    for (const bad of refused) expect(re.test(bad), JSON.stringify(bad)).toBe(false);
+  });
+
+  it("the loose shape matches every group and class spelling and no other version pattern (reviews IN-36, IN-42)", () => {
     expect(SHAPE.test(String.raw`/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/`), "capturing group").toBe(true);
     expect(SHAPE.test(String.raw`/^grugops-(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)\.tgz$/`), "non-capturing group").toBe(true);
+    expect(SHAPE.test(String.raw`/^\d+\.\d+\.\d+(?<pre>-[\w.-]+)?$/`), "named group, \\w class").toBe(true);
+    expect(SHAPE.test(String.raw`/^\d+\.\d+\.\d+(-[0-9a-zA-Z.-]+)?$/`), "lower case first").toBe(true);
+    expect(SHAPE.test(String.raw`/^\d+\.\d+\.\d+(?:-[0-9A-Za-z-.]+)?$/`), "hyphen before the dot").toBe(true);
     expect(SHAPE.test(String.raw`/^v(\d+\.\d+\.\d+(?:-rc\.\d+)?)$/`), "the release tag shape is a different one").toBe(false);
   });
 
-  it("the shape's text is written in exactly one tracked non-test .ts file, install/npx-marker.ts, apart from one unrelated pin", () => {
+  /** The tracked non-test .ts files, the files both guards below scan. */
+  const trackedSources = (): string[] => {
     const tracked = execFileSync("git", ["ls-files", "*.ts"], { cwd: REPO_ROOT, encoding: "utf8" })
       .split("\n")
       .filter((f) => f !== "" && !/\.(?:test|test-support|d)\.ts$/.test(f));
     expect(tracked.length, "PREMISE: git ls-files lists tracked .ts files").toBeGreaterThan(0);
     expect(tracked.some((f) => f.endsWith(".testkit.ts")), "PREMISE: .testkit.ts files are scanned too").toBe(true);
-    const holders = tracked.filter((f) => SHAPE.test(readFileSync(join(REPO_ROOT, f), "utf8")));
+    return tracked;
+  };
+
+  it("NPX_VERSION_SHAPE's exact source is written in one tracked non-test .ts file, install/npx-marker.ts (review IN-42)", () => {
+    const source = NPX_VERSION_SHAPE.source;
+    expect(readFileSync(join(REPO_ROOT, "install", "npx-marker.ts"), "utf8").includes(source), "PREMISE: npx-marker.ts holds the shape's source").toBe(true);
+    const holders = trackedSources().filter((f) => readFileSync(join(REPO_ROOT, f), "utf8").includes(source));
+    expect(holders).toEqual(["install/npx-marker.ts"]);
+  });
+
+  it("the loose shape is written in one tracked non-test .ts file, the unrelated @playwright/mcp pin rule (reviews IN-36, IN-42)", () => {
+    const holders = trackedSources().filter((f) => SHAPE.test(readFileSync(join(REPO_ROOT, f), "utf8")));
     // scripts/check-foundation-guards.ts holds PIN_CONCRETE_VERSION_RE, the shape of the @playwright/mcp pin, not a
-    // grugops version. It reads the same today, but it is a separate rule with its own reasons, so it does not import
-    // NPX_VERSION_SHAPE.
-    expect(holders).toEqual(["install/npx-marker.ts", "scripts/check-foundation-guards.ts"]);
+    // grugops version. It is a separate rule with its own reasons, so it does not import NPX_VERSION_SHAPE.
+    expect(holders).toEqual(["scripts/check-foundation-guards.ts"]);
   });
 });
 
@@ -116,7 +141,7 @@ describe("npxVersionProblem and npxSourceSpec (plan 46-05, D-09, D-10, T-46-11)"
 
 describe("install.js under the npx marker (plan 46-05, D-09, D-10, INST-05)", () => {
   it("premise: this checkout's package.json is the grugops package at a SemVer version", () => {
-    expect(VERSION).toMatch(/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/);
+    expect(VERSION).toMatch(NPX_VERSION_SHAPE);
   });
 
   it("an install records source npm:grugops@<v> between installMode and target, prints it on source:, and prints no checkout command", () => {
