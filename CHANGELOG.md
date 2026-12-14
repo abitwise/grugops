@@ -33,6 +33,117 @@ and this project aims to follow [Semantic Versioning 2.0.0](https://semver.org/s
 
 ## [Unreleased]
 
+This release carries the v3.1 milestone, Phases 44 to 47.1. It is a MINOR release with two recorded
+breaks: see the versions note above and the first two bullets under Changed. `3.1.0-rc.0` to
+`3.1.0-rc.3` were pre-releases under the dist-tag `next`, and `3.1.0-rc.0` was a name claim that
+does not install.
+
+### Added
+
+- Upstream sources and the pin check. An `upstream` key in `.grugops/factory.config.json` declares
+  one or more upstream sources, such as a design package your product is built from. Each names a
+  checkout outside the repository, a pinned commit, a manifest file with its blob hash, and the
+  areas and ID prefixes the source owns. The structure validator refuses a malformed declaration by
+  name, and a repository with no declaration works as it did on 3.0.0. A new program,
+  `tools/grugops/upstream.js`, checks each source (`check` prints `match`, `drift` or
+  `UNKNOWN - verify`) and reads an item at the pin (`read`). It reads through git object reads, so a
+  dirty working tree, a moved HEAD or CRLF line endings in the checkout do not change what a role
+  reads. The Orchestrator runs `check` at session start and reports each line. A subtask that reads
+  a source with a `blob-mismatch` or `UNKNOWN - verify` line is marked `BLOCKED` with a named
+  reason, and work that reads no upstream source goes on. Text read from a source is fenced as
+  upstream data, and a role cites it and does not copy it into `memory-bank/`. Nothing in grugops
+  moves a pin; only a named human edits one. See
+  [docs/upstream-sources.md](docs/upstream-sources.md) and Workflow 20
+  (`agent-factory/workflows/20-upstream-sources.md`).
+- Upstream refs in the trace. A role cites an upstream item as `upstream:<source>:<ID>@<commit>`,
+  and the rendered trace shows the ref in the Requirement column of the ticket that cites it, never
+  as a ticket row of its own. A BA/PM ticket cites the upstream IDs it implements or states
+  `none (build-internal)`, and the structure validator fails a cited ID that does not exist at the
+  pinned commit; a citation it cannot check is `UNKNOWN - verify`, neither a pass nor a failure.
+  The `BR` prefix is reserved for build requests.
+- Build requests. When a ticket needs something an upstream source owns, BA/PM files a build
+  request at `memory-bank/plans/build-requests/BR-<n>.md`, with a stable ID, the upstream IDs it
+  touches, the pin it was raised at, options with a recommended default and the tickets it blocks.
+  A request moves only through the statuses `open`, `carried`, `answered` and `withdrawn`, and the
+  folder stays within a byte budget that the structure validator and `state-check` enforce. A
+  ticket that waits on a request stays in `Blocked` with a bullet naming it, and a board from
+  before 3.1.0 validates unchanged. At session start the Orchestrator also runs
+  `upstream.js requests`, which lists the open requests for a human to carry upstream, the waits
+  longer than `upstream.escalation_days` (10 by default), and a proposed answer once a named human
+  has moved the pin. grugops writes nothing into the upstream repository, and a request is answered
+  only when a named human sets a new pin. See
+  [docs/upstream-sources.md](docs/upstream-sources.md#when-a-ticket-needs-something-upstream-lacks).
+- Architecture as input. When an upstream source provides a stack or architecture decision, the
+  Greenfield Mapper and the Architect take it as given input, recorded as an ADR with the status
+  `Accepted (upstream)`, and a deviation from it becomes a build request. A decision that conflicts
+  with a grugops safety floor or gate becomes a build request plus a stop for a named human, and the
+  floor does not move.
+- The one-command install. Inside a git repository, `npx grugops@<version> --claude` installs
+  grugops at the repository's git top level without cloning it; `--codex`, `--antigravity`,
+  `--opencode`, `--copilot` and `--pi` install for the other hosts. The same pinned command form
+  runs `--check`, `--update`, `--migrate`, `--dry-run` and `uninstall`, and every follow-up command
+  the installer prints uses that form, never an npm cache path. It refuses Node below 22 and the
+  home folder, and refuses a folder that is not inside a git repository (see Changed). In Windows
+  PowerShell 5.1, type `npx.cmd`. The Claude Code plugin is documented as a second path, for Claude
+  Code only. See [install/README.md](install/README.md).
+- Staged releases from CI. The release workflow stages each version from CI through npm trusted
+  publishing, with no npm token, and its publish job runs in the GitHub environment `npm-release`.
+  `3.1.0-rc.1` was the first version staged this way. A staged version becomes public only after a
+  named human approves it with 2FA; no agent approves one. Before it stages, the release job checks version agreement and build freshness, and installs
+  the packed tarball on ubuntu and on windows-latest. The package has no runtime dependencies and no
+  lifecycle scripts. The steps are in [CONTRIBUTING.md](CONTRIBUTING.md).
+- The consultant. A new Consultant role and Workflow 19 (`agent-factory/workflows/19-consult.md`)
+  give a sourced second opinion. A person, or BA/PM, the System Analyst, the Architect or the
+  Designer, asks with a `Consult:` observation, and only the Orchestrator dispatches it. The
+  consultant reads declared upstream sources first, then the ADRs and notes, then outside sources,
+  and marks what it cannot source `UNKNOWN - verify`. A part of the question that an upstream source
+  owns becomes a `Build-request:` observation and gets no answer. An answer that touches
+  compliance, privacy or money carries a `Needs-human:` line, and a decision that would cite it
+  stops for a named human. The consultant writes `claim` and `observation` notes, never a
+  `decision`. With no `consult` key a consult runs in `single` mode, and only on request. With
+  `consult.mode` set to `panel`, a routing pass seats at most 4 lenses, each lens answers
+  independently, and one synthesis says where the lenses disagree and why, with no vote, and ends
+  with a caveat that their agreement is weak evidence. The `risk` lens joins only when the question
+  calls for it, and the structure validator refuses a `consult.lenses.pin` that names `risk`. Lenses
+  can run on different model tiers through the `models` dial. See
+  [docs/consultant.md](docs/consultant.md).
+- Native role sub-agents on the other hosts. The installer generates a role sub-agent set for Codex
+  CLI, Antigravity CLI, OpenCode, GitHub Copilot CLI and Pi from the same role text as the Claude
+  Code adapters, holds it to a freshness check, and writes and removes it per host flag. The
+  Orchestrator stays the launch agent and the only one that spawns, through each host's own tool,
+  and loads roles one at a time where sub-agents are off. Codex CLI agent files cannot restrict
+  tools, so there a role's tool limits are prose only. `install --pi` needs the third-party
+  `pi-subagents` package and, when it is not declared, refuses and names
+  `pi install npm:pi-subagents`; grugops never installs it. At zero config no adapter for these
+  hosts writes a model, a `models.hosts` map translates the dial's aliases to model strings you
+  choose, and no reasoning effort is written outside Claude Code. Each host's live-run status for
+  this path is in
+  [docs/usage.md](docs/usage.md#usage-across-the-supported-host-tools); a consult run end to end on
+  any of these five hosts is `UNKNOWN - verify`.
+- The `delivery` setting. A `delivery` object in `.grugops/factory.config.json`, chosen by a named
+  human, says how finished work lands: `delivery.flow` (`pr` or `local-main`), `delivery.merger`
+  (`human` or `agent`), `delivery.review` (`agent` or `manual`), `delivery.merge_style` (`squash`,
+  `merge` or `ff`), `delivery.push_main` and `delivery.target` (default `main`). With no `delivery`
+  key, work lands as on 3.0.0: a pull request that a human merges, and no push of `main`. Under
+  `flow: local-main` the working branch is merged into the local `target` only after the gate, the
+  agent code review and, when it runs, Security/NFR all pass on the same commit, and `main` is
+  pushed only when `push_main` is `true`. Under `flow: pr` with `merger: agent`, the agent merges the
+  pull request through the git host with `gh pr merge --match-head-commit`, never past the host's
+  requirements; how this behaves on a merge-queue target, and on a pull request from a fork, is
+  `UNKNOWN - verify`. The structure validator refuses an unknown key or value by name, and refuses
+  `flow: local-main` with `merger: human`. Workflows 00 and 01, and so the map skill, ask once how
+  finished work should land; a later change is written only at a named human's request, through a
+  `human:<name>` decision note. A ticket may ask for a stricter route, never a looser one. See
+  `agent-factory/config/factory.config.md`.
+- The agent code review. Every Workflow 05 gate runs a code review by the senior Software Engineer
+  in a separate context, against `agent-factory/checklists/pr-review-checklist.md`.
+  `delivery.review: manual` adds a stop for a named human after it.
+- User docs for these features: [docs/upstream-sources.md](docs/upstream-sources.md) follows one
+  invented upstream source from its declaration to a pin a named human moves, and
+  [docs/consultant.md](docs/consultant.md) carries the same example into a single consult and a
+  panel. README.md, `docs/usage.md`, `docs/how-it-works.md`, `docs/concepts.md`, `docs/README.md`
+  and `agent-factory/README.md` link them.
+
 ## [3.0.0] - 2026-11-23
 
 This release carries the v3.0 milestone, Phases 35 to 43.1 (milestone tag `v3.0`). It is a MAJOR
