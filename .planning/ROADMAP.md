@@ -750,3 +750,30 @@ Plans:
 
 Plans:
 - [ ] TBD (promote with /gsd-review-backlog when ready)
+
+### Phase 999.16: Follow-up — Phase 47.1 review rows deferred at close (BACKLOG)
+
+**Goal:** [Captured for future planning] Resolve the 15 code-review rows phase 47.1 left open at close. They come from review rounds 2 to 5; later rounds did not raise them again. Source: `47.1-configurable-fast-flow-to-local-main/47.1-REVIEW-DISPOSITION.md` (rounds 2 to 5), with the finding text in `47.1-REVIEW.md` at the review commits named there.
+**Source phase:** 47.1
+**Deferred at:** 2026-12-14 at phase close, by Claude under the maintainer's delegation ("i'm delegating every decision to you and try to close 47.1", no typed name): routing, not an acceptance
+**Follow-ups:**
+- [ ] Round 2 WR-01 (first): Workflow 04 step 5 takes the push remote from `target`'s upstream; when `target` tracks no remote, the default `flow: pr` opens no pull request and ends `AWAITING_HUMAN_MERGE` (still true at d0f61645)
+- [ ] Round 2 WR-03: the placeholder lookbehind in `CTX_TOKEN` hides a real redirect written without a space, and its comment says this cannot happen
+- [ ] Round 2 WR-04: `ticketDeliveryFindings` misses a setext `Delivery` heading, so a loosening line under it passes silently
+- [ ] Round 2 IN-01: Workflow 05's `## Commit` tells the agent to switch to a branch it then forbids
+- [ ] Round 2 IN-02: the landed commit on `target` is no longer recorded in the trace
+- [ ] Round 3 WR-01: under `flow: pr`, step 7 reads `target`'s copy from a local branch that nothing fetches
+- [ ] Round 3 WR-03: `git diff B T -- <ticket>` does not show which section a removed line belonged to
+- [ ] Round 3 WR-04: Workflow 00 step 12 tells the human when a looser setting takes effect, but not that the human must land it
+- [ ] Round 3 WR-05: step 8 does not say what a missing copy at B means, and step 7's "a file `target` lacks" rule does not cover it
+- [ ] Round 3 IN-01: the seed says "the gate passes" when it means the test-integrity step passes
+- [ ] Round 4 WR-06: step 8 records no observation for a conflict, a head that is not T, or a host refusal, though the 47.1-25 disposition says a failed landing records one
+- [ ] Round 4 WR-07: S is never defined, and step 3 commits the rendered trace during the gate, so "the commit the gate ran against" can name a commit other than S
+- [ ] Round 4 WR-08: a skip row counts only once it is on `target`, but nothing tells the human who owns the registry
+- [ ] Round 4 IN-02: step 8 does not say what happens when `claim.js done` refuses inside the landing records
+- [ ] Round 5 IN-04: "never start the wait again" has no scope, so a later landing can read it as forbidding its own wait
+**Requirements:** TBD
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (promote with /gsd-review-backlog when ready)
