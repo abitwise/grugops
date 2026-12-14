@@ -5,16 +5,16 @@ milestone_name: Upstream design, consultation and one-command install
 current_phase: "47.1"
 current_phase_name: Configurable fast flow to local main
 status: verifying
-stopped_at: Completed 47.1-32-PLAN.md
-last_updated: "2026-12-14T08:04:17.290Z"
+stopped_at: Completed 47.1-33-PLAN.md
+last_updated: "2026-12-14T09:31:35.482Z"
 last_activity: 2026-12-14
 last_activity_desc: Phase 47.1 execution started
-state_head: 05f8d0a5545f50a823970f718a75620fc45c4f30
+state_head: e244dd15f04569e66a64d4e9f7114cb3bc70fcf9
 progress:
   total_phases: 6
   completed_phases: 4
-  total_plans: 122
-  completed_plans: 122
+  total_plans: 123
+  completed_plans: 123
   percent: 67
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-07 after Phase 47)
 ## Current Position
 
 Phase: 47.1 (Configurable fast flow to local main) — EXECUTING
-Plan: 32 of 32
+Plan: 33 of 33
 Status: Phase complete — ready for verification
 Last activity: 2026-12-14 — Phase 47.1 execution started
 
@@ -1028,6 +1028,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 47.1 P30 | 10min | 3 tasks | 6 files |
 | Phase 47.1 P31 | 6min | 3 tasks | 7 files |
 | Phase 47.1 P32 | 5min | 3 tasks | 7 files |
+| Phase 47.1 P33 | 7min | 3 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -2942,6 +2943,8 @@ Recent decisions affecting current work:
 - [Phase 47.1]: Plan 47.1-32 (round-10 IN-20): after a refused agent merge the Orchestrator tells the human that the host refused, and what it printed; the result is still AWAITING_HUMAN_MERGE unless the state reads MERGED with head T
 - [Phase 47.1]: Plan 47.1-32 (round-10 IN-21): Workflow 05 step 8 names the no-checks output by how its line starts, since gh 2.103.3 adds the branch name
 - [Phase 47.1]: Plan 47.1-32 (round-10 IN-22): after a merge at another head the Orchestrator records a T that reached target in a decision note stamped human:<name>; when it did not, a human opens a new pull request from the working branch; no branch or command is named
+- [Phase 47.1]: 47.1-33: round-11 IN-24 - the frozen host-refusal stop bullet names the second no-checks line by how it starts, as step 8 does; fix routing by Claude under the maintainer's delegation (typed 2026-12-14), no name typed, so not an acceptance
+- [Phase 47.1]: 47.1-33: round-11 IN-23 - after a merge at another head a human checks whether target holds every change of T, and the decision note names T and the merged head; no command, method, note branch or pull-request command named
 
 ### Pending Todos
 
@@ -3358,8 +3361,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-14T08:04:15.603Z
-Stopped at: Completed 47.1-32-PLAN.md
+Last session: 2026-12-14T09:31:33.739Z
+Stopped at: Completed 47.1-33-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
