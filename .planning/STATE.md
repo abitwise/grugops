@@ -5,16 +5,16 @@ milestone_name: Upstream design, consultation and one-command install
 current_phase: 48
 current_phase_name: Feature docs and the 3.1.0 release
 status: executing
-stopped_at: Completed 48-02-PLAN.md
-last_updated: "2026-12-14T19:36:51.029Z"
+stopped_at: Completed 48-03-PLAN.md
+last_updated: "2026-12-14T19:46:52.256Z"
 last_activity: 2026-12-14
 last_activity_desc: Phase 48 execution started
-state_head: 21c1766701c1c8f10c552735c0dcc0c4ec2b8b4c
+state_head: 0a52932a07d168d06b2af50710d481b6efc87318
 progress:
   total_phases: 6
   completed_phases: 5
   total_plans: 136
-  completed_plans: 125
+  completed_plans: 126
   percent: 83
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-14 after Phase 47.1)
 ## Current Position
 
 Phase: 48 (Feature docs and the 3.1.0 release) — EXECUTING
-Plan: 3 of 13
+Plan: 4 of 13
 Status: Ready to execute
 Last activity: 2026-12-14 — Phase 48 execution started
 
@@ -1032,6 +1032,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 47.1 P33 | 7min | 3 tasks | 8 files |
 | Phase 48 P01 | 12 min | 3 tasks | 9 files |
 | Phase 48 P02 | 10 min | 2 tasks | 9 files |
+| Phase 48 P03 | 8 min | 3 tasks | 13 files |
 
 ## Accumulated Context
 
@@ -2954,6 +2955,9 @@ Recent decisions affecting current work:
 - [Phase 48]: Count-sensitive vitest files run in a detached git worktree at HEAD with edits copied in, while the untracked root file grugops-roadmap-proposal.md skews the live tree
 - [Phase 48]: Phase 48-02: the consult page words "never makes a decision" and "no standing skeptic" in its own clauses, not WF19's exact words, because check-diff-disposition freezes every registry-verbatim clause and WF19's lines (24fcd63) carry no registry companion
 - [Phase 48]: Phase 48-02: docs/consultant.md links usage.md for host sub-agent status; a consult end to end on any non-Claude host, and the consultant's web reading on Antigravity CLI, are UNKNOWN - verify (flagged for the maintainer at 48-07)
+- [Phase 48]: Plan 48-03: the README 3.0.x upgrade line names no version, so the version bumps of plans 48-07 and 48-10 do not touch its verbatim (C-28-112, kind install)
+- [Phase 48]: Plan 48-03: the R-14 disclosure is its own anchored region after C-28-054 (C-28-113, kind architecture), so the safety row stays byte-unchanged
+- [Phase 48]: Plan 48-03: the CLAUDE.md part of WR-09 waits for plan 48-13; the install/README part is fixed
 
 ### Pending Todos
 
@@ -3369,8 +3373,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-14T19:36:49.656Z
-Stopped at: Completed 48-02-PLAN.md
+Last session: 2026-12-14T19:46:50.822Z
+Stopped at: Completed 48-03-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
