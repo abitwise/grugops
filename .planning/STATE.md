@@ -5,16 +5,16 @@ milestone_name: Upstream design, consultation and one-command install
 current_phase: 48
 current_phase_name: Feature docs and the 3.1.0 release
 status: executing
-stopped_at: Phase 48 context gathered
-last_updated: "2026-12-14T19:07:30.477Z"
+stopped_at: Completed 48-01-PLAN.md
+last_updated: "2026-12-14T19:24:08.121Z"
 last_activity: 2026-12-14
-last_activity_desc: Phase 47.1 complete, transitioned to Phase 48
-state_head: 83dd4b1effdfe2e4b31cd0ca0c0790794fd4ac16
+last_activity_desc: Phase 48 execution started
+state_head: d5c08b3fbb8830437a66b69425b879d2f5c65ef7
 progress:
   total_phases: 6
   completed_phases: 5
   total_plans: 136
-  completed_plans: 123
+  completed_plans: 124
   percent: 83
 ---
 
@@ -29,10 +29,10 @@ See: .planning/PROJECT.md (updated 2026-12-14 after Phase 47.1)
 
 ## Current Position
 
-Phase: 48 (Feature docs and the 3.1.0 release) — READY TO EXECUTE
-Plan: Not started
+Phase: 48 (Feature docs and the 3.1.0 release) — EXECUTING
+Plan: 2 of 13
 Status: Ready to execute
-Last activity: 2026-12-14 — Phase 47.1 complete, transitioned to Phase 48
+Last activity: 2026-12-14 — Phase 48 execution started
 
 ## Gap-closure round 7 — PLANNED 2026-08-06, ready to execute
 
@@ -1030,6 +1030,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 47.1 P31 | 6min | 3 tasks | 7 files |
 | Phase 47.1 P32 | 5min | 3 tasks | 7 files |
 | Phase 47.1 P33 | 7min | 3 tasks | 8 files |
+| Phase 48 P01 | 12 min | 3 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -2947,6 +2948,9 @@ Recent decisions affecting current work:
 - [Phase 47.1]: 47.1-33: round-11 IN-24 - the frozen host-refusal stop bullet names the second no-checks line by how it starts, as step 8 does; fix routing by Claude under the maintainer's delegation (typed 2026-12-14), no name typed, so not an acceptance
 - [Phase 47.1]: 47.1-33: round-11 IN-23 - after a merge at another head a human checks whether target holds every change of T, and the decision note names T and the merged head; no command, method, note branch or pull-request command named
 - [Phase 47.1]: Phase closed 2026-12-14 by Claude under the maintainer's delegation ("i'm delegating every decision to you and try to close 47.1", no typed name): UAT 20 tests complete (test 13 live agent probe LANDED; test 20 deferred), verification passed; 15 open review rows (rounds 2 to 5) and the test-20 wait-line follow-up deferred to backlog 999.16 as routing, not acceptance. The IN-24 frozen stop-bullet change (plan 33) awaits the maintainer's typed confirmation or a revert
+- [Phase 48]: Upstream page example: BR-1 names UX-3 and upstream supersedes UX-3 with UX-5, so the requests line is 'answer-candidate BR-1 demo-design: changed UX-3' (the kit prints only changed IDs the request names)
+- [Phase 48]: Claim rows C-28-093..C-28-100 are all kind architecture; no safety row, docs/GUARANTEES.md unchanged; registry at 100 rows
+- [Phase 48]: Count-sensitive vitest files run in a detached git worktree at HEAD with edits copied in, while the untracked root file grugops-roadmap-proposal.md skews the live tree
 
 ### Pending Todos
 
@@ -3362,9 +3366,9 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-14T17:59:38.802Z
-Stopped at: Phase 48 context gathered
-Resume file: .planning/phases/48-feature-docs-and-the-3-1-0-release/48-CONTEXT.md
+Last session: 2026-12-14T19:24:06.675Z
+Stopped at: Completed 48-01-PLAN.md
+Resume file: None
 
 ## Operator Next Steps
 
