@@ -44,10 +44,11 @@ const flatOf = (text: string): string => joined(text).toLowerCase().replaceAll("
 const indentOf = (line: string): number => line.length - line.trimStart().length;
 
 /**
- * A job's name line under `jobs:`: indented exactly two spaces, the name and a colon, then optional
- * whitespace and an optional comment, so a trailing comment or space cannot hide a job (review IN-39).
+ * A job's name line under `jobs:`: indented exactly two spaces, the name (bare, or in double or single
+ * quotes, which YAML and GitHub accept; review IN-44) and a colon, then optional whitespace and an
+ * optional comment, so a trailing comment or space cannot hide a job (review IN-39).
  */
-const JOB_LINE_RE = /^ {2}([A-Za-z0-9_-]+):\s*(?:#.*)?$/;
+const JOB_LINE_RE = /^ {2}["']?([A-Za-z0-9_-]+)["']?:\s*(?:#.*)?$/;
 
 /**
  * jobBlock: the lines of one job under `jobs:`, from `  <name>:` up to the next non-empty line
@@ -112,8 +113,11 @@ function ubuntuTestJobName(text: string): string | null {
   return name;
 }
 
-/** A checkout step's `uses:` line, with or without the step's leading `- `. */
-const CHECKOUT_USES_RE = /^\s*(?:- )?uses:\s*actions\/checkout@/;
+/**
+ * A checkout step's `uses:` line, with or without the step's leading `- `, and with the value bare or
+ * opened by a double or single quote, so a quoted value cannot hide a checkout (review IN-44).
+ */
+const CHECKOUT_USES_RE = /^\s*(?:- )?uses:\s*["']?actions\/checkout@/;
 
 /** Each checkout step of one workflow file: the job it sits in and the step's lines. */
 function checkoutsOf(text: string): { job: string; step: string[] }[] {
@@ -227,6 +231,13 @@ describe("the helpers read the shapes they claim to read (planted inputs)", () =
     expect(jobBlock(text, "b")).toEqual(["  b:  ", "    runs-on: y"]);
   });
 
+  it("jobNames and jobBlock read a job whose key is quoted, double or single (review IN-44)", () => {
+    const text = ["jobs:", "  a:", "    runs-on: x", '  "extra":', "    runs-on: y", "  'other': # note", "    runs-on: z"].join("\n");
+    expect(jobNames(text)).toEqual(["a", "extra", "other"]);
+    expect(jobBlock(text, "extra")).toEqual(['  "extra":', "    runs-on: y"]);
+    expect(jobBlock(text, "other")).toEqual(["  'other': # note", "    runs-on: z"]);
+  });
+
   /** A workflow with one clean job and one job `extra`, named by `jobLine`, whose checkout lines are `checkout`. */
   const credentialShape = (jobLine: string, checkout: readonly string[]): string =>
     [
@@ -248,6 +259,11 @@ describe("the helpers read the shapes they claim to read (planted inputs)", () =
     expect(checkoutCredentialProblems([["w.yml", credentialShape("  extra:", CLEAN_CHECKOUT)]])).toEqual([]);
   });
 
+  it("checkoutCredentialProblems passes a clean checkout whose uses: value and job key are quoted (review IN-44)", () => {
+    const quoted = ['        uses: "actions/checkout@v4"', ...CLEAN_CHECKOUT.slice(1)];
+    expect(checkoutCredentialProblems([["w.yml", credentialShape('  "extra":', quoted)]])).toEqual([]);
+  });
+
   const leaks: Array<[string, string, readonly string[]]> = [
     ["a plain checkout", "  extra:", ["        uses: actions/checkout@v4"]],
     ["persist-credentials: true", "  extra:", ["        uses: actions/checkout@v4", "        with:", "          persist-credentials: true"]],
@@ -262,6 +278,18 @@ describe("the helpers read the shapes they claim to read (planted inputs)", () =
   ];
   for (const [label, jobLine, checkout] of leaks) {
     it(`checkoutCredentialProblems reports ${label} (review WR-16, IN-39)`, () => {
+      expect(checkoutCredentialProblems([["w.yml", credentialShape(jobLine, checkout)]])).not.toEqual([]);
+    });
+  }
+
+  /** Quoted shapes YAML and GitHub accept: a quoted uses: value, and a quoted job key (review IN-44). */
+  const quotedLeaks: Array<[string, string, readonly string[]]> = [
+    ["a plain checkout whose uses: value is double-quoted", "  extra:", ['        uses: "actions/checkout@v4"']],
+    ["a plain checkout whose uses: value is single-quoted", "  extra:", ["        uses: 'actions/checkout@v4'"]],
+    ["a plain checkout in a job whose key is quoted", '  "extra":', ["        uses: actions/checkout@v4"]],
+  ];
+  for (const [label, jobLine, checkout] of quotedLeaks) {
+    it(`checkoutCredentialProblems reports ${label} (review IN-44)`, () => {
       expect(checkoutCredentialProblems([["w.yml", credentialShape(jobLine, checkout)]])).not.toEqual([]);
     });
   }

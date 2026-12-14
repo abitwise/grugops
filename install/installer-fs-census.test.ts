@@ -491,6 +491,15 @@ const CONTENT_READER = new Set([
 // Each of these reads directory entries or a link's target, never a file's content, and none of them
 // opens a FIFO: a FIFO in a directory is listed, not read, and readlink reads the link itself.
 const NOT_CONTENT_READER = new Set(["readdir", "readdirSync", "readlink", "readlinkSync", "opendir", "opendirSync"]);
+// Content readers that only a newer Node exports. Node 26 added fs.openAsBlobSync, which reads a
+// file's bytes into a Blob, so it is a content reader; Node 22 does not export it. The two-sided
+// export case counts each of these only where this runtime exports it, so Node 26 does not call it
+// unclassified and Node 22 does not call it stale. Every other unclassified name still fails.
+const NEWER_NODE_ONLY = new Set(["openAsBlobSync"]);
+// The names a call or an import of which is a content read. The source text an installer is scanned
+// from does not change with the Node that runs this test, so a NEWER_NODE_ONLY call is a content read
+// here on Node 22 too.
+const CONTENT_READER_ANY = new Set([...CONTENT_READER, ...NEWER_NODE_ONLY]);
 
 // The one reader: every content read inside user-file.ts must be in this function.
 const USER_FILE_READER_SCOPE = "user-file.ts:readUserFile";
@@ -739,7 +748,7 @@ function censusOf(file: string): FileCensus {
     }
     if (ts.isIdentifier(node) && !isNonReferencePosition(node)) {
       const readerKey = localToReaderKey.get(node.text);
-      if (readerKey !== undefined && CONTENT_READER.has(readerKey)) {
+      if (readerKey !== undefined && CONTENT_READER_ANY.has(readerKey)) {
         const p = node.parent;
         if (ts.isCallExpression(p) && p.expression === node) {
           const arg0 = p.arguments[0];
@@ -913,7 +922,7 @@ describe("installer fs census (CR-02 sibling arms, statically)", () => {
   // CONTENT_READER names that are ordinary English words in the installers' messages ("read",
   // "open", "cp", "promises"); the .js census covers those.
   it("each module's .js names no content reader outside a comment beyond its own pinned read sites (DC-3 floor)", () => {
-    const TEXT_SCANNED = [...CONTENT_READER].filter((n) => !["read", "open", "cp", "promises"].includes(n));
+    const TEXT_SCANNED = [...CONTENT_READER_ANY].filter((n) => !["read", "open", "cp", "promises"].includes(n));
     // The floor plan 33.1-26 set for install.js, kept as a subset: every one of these is scanned.
     for (const n of ["readFileSync", "copyFileSync", "createReadStream", "openSync"]) expect(TEXT_SCANNED).toContain(n);
     const installCensus = CENSUS.find((c) => c.file === "install.ts");
@@ -927,7 +936,7 @@ describe("installer fs census (CR-02 sibling arms, statically)", () => {
         ...READ_SITES.filter((r) => r.site.startsWith(`${c.file}:`)).map((r) => r.site.split(":")[2]),
         ...c.reads.filter((r) => r.site.startsWith(`${USER_FILE_READER_SCOPE}:`)).map((r) => r.site.split(":")[2]),
       ]);
-      const importedReaders = [...c.imports.keys()].filter((n) => CONTENT_READER.has(n) && !allowed.has(n));
+      const importedReaders = [...c.imports.keys()].filter((n) => CONTENT_READER_ANY.has(n) && !allowed.has(n));
       for (const n of importedReaders) problems.push(`${c.file} imports ${n} from node:fs and has no pinned read of it`);
       const jsFile = c.file.replace(/\.ts$/, ".js");
       const js = readFileSync(join(INSTALL_DIR, jsFile), "utf8").split("\n");
@@ -1021,22 +1030,32 @@ function sourceProblem(row: ReadSite): string | null {
 
 describe("installer fs census — the read axis (DC-3, plan 33.1-27)", () => {
   it("every node:fs export whose name may mark a content read is classified, two-sided, in CONTENT_READER or NOT_CONTENT_READER", () => {
+    // The content readers this runtime exports: CONTENT_READER plus each NEWER_NODE_ONLY name it holds.
+    const newerHere = [...NEWER_NODE_ONLY].filter((n) => FS_EXPORTS.includes(n));
+    const readerHere = new Set([...CONTENT_READER, ...newerHere]);
     console.log(
       `installer fs census: node ${process.version}: ${FS_EXPORTS.length} node:fs export(s); ${CONTENT_READ_CANDIDATES.length} match the ` +
-        `content-read pattern; CONTENT_READER ${CONTENT_READER.size}, NOT_CONTENT_READER ${NOT_CONTENT_READER.size}`,
+        `content-read pattern; CONTENT_READER ${CONTENT_READER.size} + NEWER_NODE_ONLY exported here ${newerHere.length} of ` +
+        `${NEWER_NODE_ONLY.size}, NOT_CONTENT_READER ${NOT_CONTENT_READER.size}`,
     );
     expect(CONTENT_READER.size, "CONTENT_READER is empty: the axis would ask nothing").toBeGreaterThan(0);
     const problems: string[] = [];
-    for (const n of CONTENT_READER) if (NOT_CONTENT_READER.has(n)) problems.push(`${n} is in both sets`);
-    for (const n of CONTENT_READ_CANDIDATES) {
-      if (!CONTENT_READER.has(n) && !NOT_CONTENT_READER.has(n)) problems.push(`UNCLASSIFIED node:fs export ${n}: read what it does and classify it`);
+    for (const n of CONTENT_READER_ANY) if (NOT_CONTENT_READER.has(n)) problems.push(`${n} is in both sets`);
+    for (const n of NEWER_NODE_ONLY) {
+      if (CONTENT_READER.has(n)) problems.push(`${n} is in both CONTENT_READER and NEWER_NODE_ONLY`);
+      // Asked of each name whether this Node exports it or not, so Node 22 still checks the pattern.
+      if (!CONTENT_READ_NAME.test(n)) problems.push(`${n} does not match the content-read pattern, so the pattern could not have asked about it`);
     }
-    for (const n of [...CONTENT_READER, ...NOT_CONTENT_READER]) {
+    for (const n of CONTENT_READ_CANDIDATES) {
+      if (!readerHere.has(n) && !NOT_CONTENT_READER.has(n)) problems.push(`UNCLASSIFIED node:fs export ${n}: read what it does and classify it`);
+    }
+    // A NEWER_NODE_ONLY name this Node does not export is absent from readerHere, so it is not stale.
+    for (const n of [...readerHere, ...NOT_CONTENT_READER]) {
       if (!FS_EXPORTS.includes(n)) problems.push(`STALE ${n}: no longer a node:fs export`);
       if (!CONTENT_READ_CANDIDATES.includes(n)) problems.push(`${n} does not match the content-read pattern, so the pattern could not have asked about it`);
     }
     expect(problems, problems.join("\n")).toEqual([]);
-    expect(CONTENT_READER.size + NOT_CONTENT_READER.size).toBe(CONTENT_READ_CANDIDATES.length);
+    expect(readerHere.size + NOT_CONTENT_READER.size).toBe(CONTENT_READ_CANDIDATES.length);
   });
 
   it("every READ_SITES row has a non-empty reason and a source that is a kit path (or standard input), never TARGET", () => {
@@ -1046,7 +1065,7 @@ describe("installer fs census — the read axis (DC-3, plan 33.1-27)", () => {
     for (const row of READ_SITES) {
       if (row.why.trim() === "") problems.push(`${row.site}: empty why`);
       if (row.count < 1) problems.push(`${row.site}: count ${row.count}`);
-      if (!CONTENT_READER.has(row.site.split(":")[2])) problems.push(`${row.site}: not a CONTENT_READER`);
+      if (!CONTENT_READER_ANY.has(row.site.split(":")[2])) problems.push(`${row.site}: not a CONTENT_READER`);
       const p = sourceProblem(row);
       if (p !== null) problems.push(`${row.site}: source \`${row.source}\` ${p}`);
     }
@@ -1071,7 +1090,7 @@ describe("installer fs census — the read axis (DC-3, plan 33.1-27)", () => {
         continue;
       }
       for (const r of c.reads) problems.push(`${r.site} (line ${r.line}): ${f} must read through user-file.ts`);
-      for (const n of c.imports.keys()) if (CONTENT_READER.has(n)) problems.push(`${f} imports ${n} from node:fs`);
+      for (const n of c.imports.keys()) if (CONTENT_READER_ANY.has(n)) problems.push(`${f} imports ${n} from node:fs`);
     }
     expect(problems, problems.join("\n")).toEqual([]);
   });
