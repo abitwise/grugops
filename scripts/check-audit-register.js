@@ -308,7 +308,13 @@ export const CLAIM_KIND_CARDINALITY = [
     // which upstream rules the reader holds and which are role rules; they rest on no safety floor and assert no merge
     // or deploy outcome, so each is `architecture`. This gate refused until the number moved ("architecture declares 76
     // but the registry carries 78").
-    { kind: "architecture", count: 78 },
+    // 78 -> 82 (plan 48-02, 2026-12-14; D-05, D-06, D-08, DOC-02). FOUR ROWS ADDED, NONE RECLASSIFIED. `C-28-101` ..
+    // `C-28-104` register the absolutes of docs/consultant.md's single-consult path: a consult informs a decision and
+    // never makes one, `single` on request only with no `consult` key, the source order and `UNKNOWN - verify`, and the
+    // upstream-owned part that becomes a `Build-request:` with no answer. Each rests on no safety floor and asserts no
+    // merge or deploy outcome, so each is `architecture`. This gate refused until the number moved ("architecture
+    // declares 78 but the registry carries 82").
+    { kind: "architecture", count: 82 },
     // 8 -> 9 (plan 43.1-08, 2026-11-19; D-06, reader-review finding F-10). ONE ROW ADDED, NONE
     // RECLASSIFIED. The docs/skills.md sentence that grugops never vendors or installs a skill and that
     // `install.js --check` only reports a declared skill it cannot find (first committed as `C-28-075`,

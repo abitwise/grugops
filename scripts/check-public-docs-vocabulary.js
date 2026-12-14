@@ -703,7 +703,16 @@ export function publicDocsScan() {
 //
 //   FAIL  the public-docs scan set derived 46 document(s), expected exactly 45
 //         (root 4, examples 5, kitReadme 1, guarantees 1, skills 1, docs 34)
-export const PUBLIC_DOCS_SCAN_COUNT = 46;
+//
+// MOVED 46 -> 47 ON 2026-12-14 BY PLAN 48-02 (D-04), AND THE ENTRANT IS NAMED. One hand-written page enters:
+// docs/consultant.md, the public page for single and panel consults, lenses and the human route (DOC-02). It moves
+// through the `docs` part only (34 -> 35). Read off this gate's own refusal with the page written and the pin not yet
+// moved, verbatim (run on a clean `git archive HEAD` export with the task's edits copied in, so the main tree's
+// untracked files were not in the scan set):
+//
+//   FAIL  the public-docs scan set derived 47 document(s), expected exactly 46
+//         (root 4, examples 5, kitReadme 1, guarantees 1, skills 1, docs 35)
+export const PUBLIC_DOCS_SCAN_COUNT = 47;
 // ---------------------------------------------------------------------------
 // The check.
 // ---------------------------------------------------------------------------

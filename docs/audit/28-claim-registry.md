@@ -1647,6 +1647,58 @@ Only a named human moves a pin. `human:sam` edits `commit` and `entry_blob` for 
 - grugops never moves a pin, so a pin changes only when a named human edits it. That agents leave the pin alone is a role rule too; git review of the config file is the check on who changed it.
 ```
 
+### C-28-101
+
+- file: docs/consultant.md
+- line: 8
+- kind: architecture
+- depends_on: —
+- status: true
+- mechanism: Registered by plan 48-02 (D-06, D-08, DOC-02), measured 2026-12-14. (1) `A consult informs a decision. It never makes one.`: agent-factory/workflows/19-consult.md § When to use states it in these words. Prose tier: no mechanism stops an agent from treating a consult as a decision. (2) `The consultant writes claim and observation notes and never a decision note`: agent-factory/roles/consultant.md § Output and § Hard limits ("Never write a `decision`, `finding`, `failed-attempt` or `artifact-ref` note") and Workflow 19 § Done condition. `scripts/flow-guidance-text.test.ts` (`(e) its Hard limits forbid each note kind it may not write, edits, spawns, upstream answers and cross-reading` and `(n) a later `decision` cites the consult note id, and the consultant writes only `claim` and `observation` (D-15, CON-04)`) holds the role text, not an agent's behavior. `note.js add` does not check the writer's role against the note kind (scripts/runnable-ref/note.ts, source read 2026-12-14), so the role's act is prose tier. (3) `A role or a named human decides, and a later decision that rests on a consult cites the consult note`: Workflow 19 § Trace updates ("A later `decision` that rests on consultant output cites the consult note id in its refs") and § Stop conditions; prose tier.
+
+```
+A consult informs a decision. It never makes one. The consultant writes `claim` and `observation` notes and never a `decision` note. A role or a named human decides, and a later `decision` that rests on a consult cites the consult note.
+```
+
+### C-28-102
+
+- file: docs/consultant.md
+- line: 32
+- kind: architecture
+- depends_on: —
+- status: true
+- mechanism: Registered by plan 48-02 (D-06, D-08, DOC-02), measured 2026-12-14. (1) `With no consult key ... the mode is single`: agent-factory/config/factory.config.md § `consult` sub-fields and agent-factory/workflows/19-consult.md § Inputs required and § Steps step 2 state it. `scripts/validate.test.ts` holds the config side (`the shipped good-fixture config carries no consult key, so absence is the default`, `an absent consult key gives exactly the no-consult baseline output (CON-02)` and `a present consult object with no mode passes (it resolves to single)`), and `scripts/flow-guidance-text.test.ts` (`(c) an absent `consult` means `single`, on request only, and an absent `upstream` skips the upstream step`) holds the workflow text. (2) `one consultant answers`: config § `consult` sub-fields ("`single` seats one consultant"). (3) `a consult runs only when a role or a person asks for one`: config § `consult` sub-fields ("a consult runs in `single` mode, and only when a role or a human asks for one with a `Consult:` observation (CON-02)") and agent-factory/roles/consultant.md § Activates when. Prose tier: no program starts a consult, and no program stops an agent from starting one unasked.
+
+```
+With no `consult` key in `.grugops/factory.config.json`, the mode is `single`: one consultant answers, and a consult runs only when a role or a person asks for one.
+```
+
+### C-28-103
+
+- file: docs/consultant.md
+- line: 35
+- kind: architecture
+- depends_on: —
+- status: true
+- mechanism: Registered by plan 48-02 (D-06, D-08, DOC-02), measured 2026-12-14. (1) The source order, upstream at the pin first, then ADRs, `decision` notes and other notes, then outside sources with URL and retrieval date: agent-factory/workflows/19-consult.md § Steps steps 5 to 7. `scripts/flow-guidance-text.test.ts` (`(d) reads upstream first, then ADRs and notes, then outside sources with URL and date (D-13)`) holds the text; the agent's act is prose tier. (2) The `upstream:demo-design:<ID>@<commit>` ref: Workflow 19 step 5 and agent-factory/contracts/upstream.md (the ref form measured for C-28-095). (3) `Anything it cannot source is marked UNKNOWN - verify, and it never invents a source`: Workflow 19 step 13 and agent-factory/roles/consultant.md § Hard limits ("Never fabricate a source or a result; mark anything unsourced `UNKNOWN - verify`"); `scripts/flow-guidance-text.test.ts` (`(d) names `16-context-read-write` exactly once and carries `UNKNOWN - verify``) holds the role text. Prose tier: no program checks a source an agent cites.
+
+```
+The consultant reads its sources in a set order. It reads upstream first, at the pin, and cites each item as `upstream:demo-design:<ID>@<commit>`. It reads the ADRs, the `decision` notes and the other notes next. It reads outside sources last, and records the URL and the retrieval date of each one. Anything it cannot source is marked `UNKNOWN - verify`, and it never invents a source.
+```
+
+### C-28-104
+
+- file: docs/consultant.md
+- line: 38
+- kind: architecture
+- depends_on: —
+- status: true
+- mechanism: Registered by plan 48-02 (D-05, D-06, D-08, DOC-02), measured 2026-12-14. (1) Finding the area that owns each part: agent-factory/workflows/19-consult.md § Steps step 8 ("A part no declared source owns is answerable"). (2) An upstream-owned part becomes a `Build-request:` observation with no answer, and a mixed question is split with the answer naming the build request: Workflow 19 steps 9 and 10 and agent-factory/roles/consultant.md § Hard limits ("Never answer a question, or part of one, in the upstream owner's scope; that part becomes a build request"). `scripts/flow-guidance-text.test.ts` (`(e) routes an upstream-owned or unplaceable part to a `Build-request:` and splits a mixed question (D-10, D-11)`) holds the text; the consultant's act is prose tier. (3) BA/PM turns the observation into a build request: Workflow 19 step 16 and agent-factory/workflows/20-upstream-sources.md § Build requests step 1 (the C-28-096 measurement). (4) Which area the retention part falls in is part of the invented example (D-05), not a kit rule.
+
+```
+The consultant then finds the area that owns each part of the question. What the checkout page says about an expired cart is a `ux` question, and `demo-design` owns `ux`, so that part is upstream-owned. The consultant records it as a `Build-request:` observation and gives it no answer; BA/PM turns the observation into a build request, as [When a ticket needs something upstream lacks](upstream-sources.md#when-a-ticket-needs-something-upstream-lacks) shows. In this example the consultant places how long to keep a guest's cart in no area that a declared source owns, so that part is answerable, and the answer names the build request.
+```
+
 ## The unanchorable claim — `.claude-plugin/plugin.json`
 
 C-28-038 above is registered like every other row and is **excluded from the D-16 bijection by

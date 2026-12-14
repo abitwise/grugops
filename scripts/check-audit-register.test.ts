@@ -94,7 +94,9 @@ import {
 // docs/upstream-sources.md. Moved BY HAND, in the same commit as the map.
 // 76 -> 78 architecture (plan 48-01 task 3, 2026-12-14): `C-28-099` and `C-28-100`, the guarantees and limits lists of
 // docs/upstream-sources.md. Moved BY HAND, in the same commit as the map.
-const MIRROR_ARCHITECTURE_CLAIMS = 78;
+// 78 -> 82 architecture (plan 48-02, 2026-12-14): `C-28-101` .. `C-28-104`, the single-consult path of
+// docs/consultant.md. Moved BY HAND, in the same commit as the map.
+const MIRROR_ARCHITECTURE_CLAIMS = 82;
 const MIRROR_INSTALL_CLAIMS = 16;
 
 /**
