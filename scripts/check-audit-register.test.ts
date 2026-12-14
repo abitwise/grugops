@@ -100,7 +100,9 @@ import {
 // guarantees and the limits of docs/consultant.md. Moved BY HAND, in the same commit as the map.
 // 16 -> 17 install (plan 48-03, 2026-12-14): `C-28-112`, README.md's Upgrading from 3.0.x line. Moved BY HAND, in the
 // same commit as the map.
-const MIRROR_ARCHITECTURE_CLAIMS = 89;
+// 89 -> 90 architecture (plan 48-03 task 2, 2026-12-14): `C-28-113`, docs/how-it-works.md's no-gate-stamp paragraph
+// (residual R-14). Moved BY HAND, in the same commit as the map.
+const MIRROR_ARCHITECTURE_CLAIMS = 90;
 const MIRROR_INSTALL_CLAIMS = 17;
 
 /**

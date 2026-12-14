@@ -1815,6 +1815,19 @@ The consultant never answers an upstream-owned part of a question. That part goe
    **Upgrading from 3.0.x:** the `checkpoints.open_pr` key is retired. The structure validator refuses a config that carries it, and the installer reports it, leaves the file untouched and goes on. Delete the key from `.grugops/factory.config.json`, and choose a `delivery` setting if the default, a pull request a person merges, is not what you want. The install and `--migrate` now run only inside a git repository; where there is none, run `git init` first.
 ```
 
+### C-28-113
+
+- file: docs/how-it-works.md
+- line: 76
+- kind: architecture
+- depends_on: —
+- status: true
+- mechanism: Registered by plan 48-03 (phase 47.1 red-team R-14, accepted risk AR-47.1-04, DOC-02), measured 2026-12-14. (1) `On a host repository with only a scripted install, the gate leaves no gate stamp (residual R-41-10): when every check passes, it reports READY_FOR_HUMAN_REVIEW with an observation that no verdict stands behind the run`: agent-factory/workflows/05-pr-quality-gate.md step 5, the paragraph `A host repository with only a scripted install has no gate stamp` (residual R-41-10); `scripts/flow-guidance-text.test.ts` (`Workflow 05 says what a green run publishes on a host (plan 41-23; CR-03, D-41)`, case `says a host with only a scripted install has no gate stamp, straight after the sentence that delegates the emission to context-io.ts`) holds the text. (2) `when the delivery setting lets an agent merge ..., the change lands on the agent's own report that the gate passed (residual R-14)`: Workflow 05 step 8 says that on a host with no gate stamp the gate's `READY_FOR_HUMAN_REVIEW` result for S meets the green-verdict check, with the gate's `observation` (residual R-14); `scripts/flow-guidance-text.test.ts` (`G-47.1-3 (WR-02): step 8 says once what meets the green-verdict check on a host` and `G-47.1-7 (WR-02): step 8 accepts the host result only when its observation names S`) holds the text. That `delivery.merger: agent` or `delivery.flow: local-main` lets an agent merge: agent-factory/config/factory.config.md § `delivery` sub-fields (`flow: local-main needs merger: agent`). This is the prose tier: what the gate and the landing do is written in Workflow 05, and no program checks that an agent follows it. (3) `set required status checks for the target branch on your git host` and `Under delivery.flow: local-main the merge is local, and no host check runs before it`: the pointer is the fix AR-47.1-04 names for `pr` with `agent` (47.1-13-RED-TEAM.md R-14); a local merge into the local `target` reaches no git host. WHAT THIS ROW STILL DOES NOT CLAIM: that grugops checks, reads or configures the host's required status checks. It does not; the person sets them on the git host, and the git host stays the hard floor.
+
+```
+On a host repository with only a scripted install, the gate leaves no gate stamp (residual R-41-10): when every check passes, it reports `READY_FOR_HUMAN_REVIEW` with an `observation` that no verdict stands behind the run. So when the delivery setting lets an agent merge (`delivery.merger: agent`, or `delivery.flow: local-main`), the change lands on the agent's own report that the gate passed (residual R-14). Under `delivery.flow: pr` with `delivery.merger: agent`, set required status checks for the target branch on your git host, so the host decides whether the merge goes through. Under `delivery.flow: local-main` the merge is local, and no host check runs before it.
+```
+
 ## The unanchorable claim — `.claude-plugin/plugin.json`
 
 C-28-038 above is registered like every other row and is **excluded from the D-16 bijection by

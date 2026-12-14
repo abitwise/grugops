@@ -1,4 +1,4 @@
-# Example: Ticket to PR
+# Example: Ticket to PR (default delivery)
 
 > Illustrative run — expected output, not a captured session
 >

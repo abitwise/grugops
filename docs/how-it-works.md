@@ -72,6 +72,9 @@ Step 6 is the human step, and it is keyed to the `production_requires_human_conf
 <!-- claim: C-28-054 -->
 The delivery setting a named human chose decides whether a person or an agent merges a change. The workflows and role files tell agents to merge only where that setting allows, never to merge a branch it leaves protected, and to leave every production deploy for a person to confirm; by default a person merges the pull request. That is written text, and it holds only as well as an agent follows it. What stops a merge or a deploy mechanically is set on your git host: branch protection or rulesets on protected branches, and deployment environments with required reviewers for production. That is the hard floor, and for a deploy it holds only when every production deploy runs as a job that references the production environment and the deploy credentials live solely in that environment: a stored deploy secret lives only in its secrets, and an OIDC trust policy accepts only tokens whose subject names this repository and that environment. On Claude Code, the standalone installer also writes ask rules, so the CLI asks before the usual deploy commands and before the usual merge commands the delivery setting leaves to a person; they are a speed bump, not a security boundary. [GUARANTEES.md](GUARANTEES.md) shows which safety claims hold in the grugops source checkout at its default settings. Your own floors are set in `.grugops/factory.config.json`.
 
+<!-- claim: C-28-113 -->
+On a host repository with only a scripted install, the gate leaves no gate stamp (residual R-41-10): when every check passes, it reports `READY_FOR_HUMAN_REVIEW` with an `observation` that no verdict stands behind the run. So when the delivery setting lets an agent merge (`delivery.merger: agent`, or `delivery.flow: local-main`), the change lands on the agent's own report that the gate passed (residual R-14). Under `delivery.flow: pr` with `delivery.merger: agent`, set required status checks for the target branch on your git host, so the host decides whether the merge goes through. Under `delivery.flow: local-main` the merge is local, and no host check runs before it.
+
 ## How work flows
 
 <!-- claim: C-28-033 -->
@@ -87,6 +90,10 @@ The delivery setting a named human chose decides whether a person or an agent me
   security/NFR, UAT, release); it claims each subtask at dispatch in its role's name, and
   the role pulls the shared verified context and publishes typed notes back into it
   (Workflow 16), so the next role inherits exactly what it needs — never a relay from the role before it.
+
+## Upstream sources and second opinions
+
+Roles may read a declared upstream design source at its pinned commit, and raise a build request for what it lacks; see [Upstream sources](upstream-sources.md). A role or a person may ask the consultant for a second opinion, which informs a decision and does not make it; see [The consultant](consultant.md).
 
 ## Upgrading a repository installed before 3.0
 

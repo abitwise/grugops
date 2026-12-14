@@ -16,7 +16,7 @@ These pages explain what grugops is, how a request moves through it and how to u
 
 - [Greenfield bootstrap](../examples/01-greenfield-bootstrap.md)
 - [Brownfield bootstrap](../examples/02-brownfield-bootstrap.md)
-- [Ticket to PR](../examples/03-ticket-to-pr.md)
+- [Ticket to PR (default delivery)](../examples/03-ticket-to-pr.md)
 - [Sprint cycle](../examples/04-sprint-cycle.md)
 - [Release run](../examples/05-release-run.md)
 

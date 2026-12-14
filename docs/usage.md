@@ -142,7 +142,7 @@ Each job below gives the request to type, the roles that act, what lands on disk
 
 **Example:** [Greenfield bootstrap](../examples/01-greenfield-bootstrap.md) cuts the first ticket from an idea.
 
-### Take a ticket to a pull request
+### Take a ticket from a branch to its landing
 
 **Request:** `implement ticket <id> via ticket-to-pr`. Skill: [ticket](reference/skills/ticket.md), `/grugops-ticket` on Claude Code.
 
@@ -251,6 +251,12 @@ run the daily sweep
 **Where you step in:** a ticket blocked longer than `blocked_escalation_days` moves to `Blocked` with its blocker named and is raised for a person to clear, and the sweep recommends no new pull into a column whose WIP limit is already breached.
 
 **Example:** [Sprint cycle](../examples/04-sprint-cycle.md) walks one sprint from refinement to retro.
+
+## Upstream sources and the consultant
+
+Declaring an upstream source, the pin check at session start and build requests are on [Upstream sources](upstream-sources.md).
+
+Asking for a second opinion, from one consultant or a panel of lenses, is on [The consultant](consultant.md).
 
 ## Copy-paste Orchestrator prompts
 

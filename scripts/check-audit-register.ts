@@ -351,7 +351,13 @@ export const CLAIM_KIND_CARDINALITY: readonly {
   // and the guarantees and limits lists. Each rests on no safety floor and asserts no merge or deploy outcome, so each
   // is `architecture`. This gate refused until the number moved ("architecture declares 82 but the registry carries
   // 89").
-  { kind: "architecture", count: 89 },
+  // 89 -> 90 (plan 48-03, 2026-12-14; phase 47.1 red-team R-14, AR-47.1-04, DOC-02). ONE ROW ADDED, NONE
+  // RECLASSIFIED. `C-28-113` (docs/how-it-works.md's paragraph that a host with only a scripted install has no gate
+  // stamp, so an agent merge lands on the agent's own report of the gate, with the pointer to the git host's required
+  // status checks) says what Workflow 05 does on a host and what the person sets on the git host; it rests on no
+  // safety floor, so it is `architecture`. This gate refused until the number moved ("architecture declares 89 but
+  // the registry carries 90").
+  { kind: "architecture", count: 90 },
   // 8 -> 9 (plan 43.1-08, 2026-11-19; D-06, reader-review finding F-10). ONE ROW ADDED, NONE
   // RECLASSIFIED. The docs/skills.md sentence that grugops never vendors or installs a skill and that
   // `install.js --check` only reports a declared skill it cannot find (first committed as `C-28-075`,
