@@ -3,36 +3,35 @@ gsd_state_version: "1.0"
 milestone: v3.1
 milestone_name: Upstream design, consultation and one-command install
 current_phase: 48
-current_phase_name: Feature docs and the 3.1.0 release
-status: verifying
-stopped_at: Completed 48-13-PLAN.md
-last_updated: "2026-12-15T13:36:54.317Z"
-last_activity: 2026-12-14
-last_activity_desc: Phase 48 execution started
-state_head: 3a6b3969740f73c3f3864cde8f2f548afe98b2d2
+status: completed
+stopped_at: Phase 48 complete — all phases complete
+last_updated: "2026-12-15T16:40:46.347Z"
+last_activity: 2026-12-15
+last_activity_desc: Phase 48 complete
+state_head: 638bfa59fd4f09d42b5707a8cc4472380515696f
 progress:
   total_phases: 6
-  completed_phases: 5
+  completed_phases: 6
   total_plans: 136
   completed_plans: 136
-  percent: 83
+  percent: 100
 ---
 
 # Project State
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-12-14 after Phase 47.1)
+See: .planning/PROJECT.md (updated 2026-12-15 after Phase 48)
 
 **Core value:** A user installs grugops on top of the coding-agent CLI they already run, types `/grugops`, and gets a disciplined delivery team — a visible board, a shared context where nothing is written until it is *verified*, and an auditable requirement→code→test→release trail — entirely as readable markdown, with a named human choosing how work lands and always confirming production deploys. The v2.0 differentiator: **"verified" means passed the §14 behavior gate**, recorded as a `verified_by` stamp the writing agent cannot forge or self-set.
-**Current focus:** Phase 48 — Feature docs and the 3.1.0 release
+**Current focus:** Milestone v3.1 complete (6/6 phases) — next: audit and close the milestone
 
 ## Current Position
 
-Phase: 48 (Feature docs and the 3.1.0 release) — EXECUTING
-Plan: 13 of 13
-Status: Phase complete — ready for verification
-Last activity: 2026-12-14 — Phase 48 execution started
+Phase: 48 (Feature docs and the 3.1.0 release) — COMPLETE
+Plan: 13 of 13 complete
+Status: All phases complete — milestone v3.1 ready to close
+Last activity: 2026-12-15 — Phase 48 complete
 
 ## Gap-closure round 7 — PLANNED 2026-08-06, ready to execute
 
@@ -101,7 +100,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 
 **Velocity:**
 
-- Total plans completed: 700
+- Total plans completed: 713
 - Average duration: -
 - Total execution time: 0 hours
 
@@ -156,6 +155,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | 46 | 26 | - | - |
 | 47 | 34 | - | - |
 | 47.1 | 33 | - | - |
+| 48 | 13 | - | - |
 
 **Recent Trend:**
 
@@ -2989,6 +2989,8 @@ Recent decisions affecting current work:
 - [Phase 48]: 48-13: CLAUDE.md lines 104, 136 and 153 updated with the wording the maintainer chose (apply-all, 2026-12-15)
 - [Phase 48]: 48-13: WR-09 fixed by plans 48-03 (0a52932a) and 48-13 (2de9ac29); ledger edited by hand, open: 11 count left unchanged
 - [Phase 48]: 48-13: v3.1 milestone close handed to the main session: /gsd-audit-milestone v3.1, /gsd-complete-milestone v3.1 (answer n to the tag push), then the maintainer runs git push origin v3.1
+- [Phase 48]: UAT 2026-12-15 (2/2 pass): the session transcript shows the maintainer typed `git tag v3.1.0` and `git push origin v3.1.0` himself (`!` direct-shell input); WR-05 answered, no deviation
+- [Phase 48]: UAT 2026-12-15: the four D-06 `UNKNOWN - verify` items are checked - live `claude plugin marketplace add abitwise/grugops#v3.1.0` + install (agent, CLI form), provenance badge 'Built and signed on GitHub Actions', `npm trust list` (github, release.yml, env npm-release, stage publish) and publishing access 'require 2FA and disallow bypass 2fa tokens' (maintainer)
 
 ### Pending Todos
 
@@ -3404,12 +3406,12 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-15T13:36:52.620Z
-Stopped at: Completed 48-13-PLAN.md
+Last session: 2026-12-15T16:41:18Z
+Stopped at: Phase 48 complete — all phases complete
 Resume file: None
 
 ## Operator Next Steps
 
-- Discuss or plan Phase 48 (feature docs and the 3.1.0 release) with /gsd-discuss-phase 48 or /gsd-plan-phase 48
+- Close milestone v3.1: /gsd-audit-milestone v3.1, then /gsd-complete-milestone v3.1 (answer n to the tag push), then the maintainer runs git push origin v3.1
 - Optional, for the maintainer: confirm the plan-33 IN-24 change to the frozen Workflow 05 stop bullet (05-pr-quality-gate.md:91) with a typed name, or say revert
 - Backlog 999.16 holds the 15 deferred 47.1 review rows and the UAT test-20 follow-up; round-2 WR-01 (no pull request when `target` tracks no remote) is the one to read first

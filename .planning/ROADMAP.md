@@ -139,7 +139,7 @@ Full phase details + milestone summary: `milestones/v3.0-ROADMAP.md` · requirem
 - [x] **Phase 46: One-command install and install --migrate docs** - a user installs, updates, checks, migrates and uninstalls with one pinned `npx grugops@<version>` command from the README, releases publish from CI with human-approved staging, and the public docs name `install --migrate` (completed 2026-12-02)
 - [x] **Phase 47: Universal consultant** - one parameterized consultant role, dispatched only by the Orchestrator, answers from declared sources first as `claim` or `observation`, sends upstream-scope questions to build requests, and in panel mode ends with where its lenses disagree; every role also gets a generated native sub-agent on Codex CLI, Antigravity CLI, OpenCode, GitHub Copilot CLI and Pi (scope widened 2026-12-02) (completed 2026-12-07)
 - [x] **Phase 47.1: Configurable fast flow to local main** (INSERTED) - a human chooses at project start, and can change later, a config setting that lets agents merge straight to local `main` without a protected `main` on the git host; production deploy confirmation is unchanged (completed 2026-12-14)
-- [ ] **Phase 48: Feature docs and the 3.1.0 release** - the public docs explain upstream sources, build requests and the consultant with claim anchors, and grugops ships as `3.1.0` through the new release path
+- [x] **Phase 48: Feature docs and the 3.1.0 release** - the public docs explain upstream sources, build requests and the consultant with claim anchors, and grugops ships as `3.1.0` through the new release path (completed 2026-12-15)
 
 **Dependencies:** 44 → 45 → 47 → 48. Phase 46 depends on nothing in v3.1 and may run in parallel with 44 and 45. Phase 48 needs every other phase.
 
@@ -591,7 +591,7 @@ Plans:
   2. `agent-factory/VERSION`, `.claude-plugin/plugin.json`, `package.json` and the README install line read `3.1.0`, the version agreement gate passes, and CHANGELOG has a `[3.1.0]` entry (DOC-03)
   3. The packed-tarball install test passes on the `3.1.0` tarball, which carries every file Phases 44–47 added, and after a named human tags `v3.1.0` and approves the staged publish, `npx grugops@3.1.0 --claude` installs from the registry (DOC-03)
 
-**Plans**: 13/13 plans executed
+**Plans**: 13/13 plans complete
 
 Plans:
 **Wave 1**
@@ -646,7 +646,7 @@ Plans:
 | 46. One-command install and install --migrate docs | v3.1 | 26/26 | Complete    | 2026-12-02 |
 | 47. Universal consultant | v3.1 | 34/34 | Complete    | 2026-12-07 |
 | 47.1. Configurable fast flow to local main | v3.1 | 33/33 | Complete    | 2026-12-14 |
-| 48. Feature docs and the 3.1.0 release | v3.1 | 13/13 | In Progress | - |
+| 48. Feature docs and the 3.1.0 release | v3.1 | 13/13 | Complete    | 2026-12-15 |
 
 ## Backlog
 
