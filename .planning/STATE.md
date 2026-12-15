@@ -4,17 +4,17 @@ milestone: v3.1
 milestone_name: Upstream design, consultation and one-command install
 current_phase: 48
 current_phase_name: Feature docs and the 3.1.0 release
-status: executing
-stopped_at: Completed 48-12-PLAN.md
-last_updated: "2026-12-15T13:23:18.642Z"
+status: verifying
+stopped_at: Completed 48-13-PLAN.md
+last_updated: "2026-12-15T13:36:54.317Z"
 last_activity: 2026-12-14
 last_activity_desc: Phase 48 execution started
-state_head: 879d306c2faaf9f73c97f672e6ef49f0b6556cd2
+state_head: 3a6b3969740f73c3f3864cde8f2f548afe98b2d2
 progress:
   total_phases: 6
   completed_phases: 5
   total_plans: 136
-  completed_plans: 135
+  completed_plans: 136
   percent: 83
 ---
 
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-12-14 after Phase 47.1)
 
 Phase: 48 (Feature docs and the 3.1.0 release) — EXECUTING
 Plan: 13 of 13
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-12-14 — Phase 48 execution started
 
 ## Gap-closure round 7 — PLANNED 2026-08-06, ready to execute
@@ -1042,6 +1042,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 48 P10 | 38min | 3 tasks | 8 files |
 | Phase 48 P11 | 2h 10m | 3 tasks | 0 files |
 | Phase 48 P12 | 70 min | 3 tasks | 2 files |
+| Phase 48 P13 | 2min | 3 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -2985,6 +2986,9 @@ Recent decisions affecting current work:
 - [Phase 48]: 48-11: ci run 49498084134 (main, f35dd658) failed only on test (windows-latest), 1097 of 15885 tests, as at rc.2 and rc.3; outside the release gate, recorded not fixed
 - [Phase 48]: 48-12: 3.1.0 verdict PASS: latest is 3.1.0, registry shasum matches the stage, D-14 install/check/uninstall exit 0, unexpected unpacked 0
 - [Phase 48]: 48-12: provenance on the npmjs.com page for grugops@3.1.0 was not reported; recorded UNKNOWN - verify, registry entry labelled Attestations
+- [Phase 48]: 48-13: CLAUDE.md lines 104, 136 and 153 updated with the wording the maintainer chose (apply-all, 2026-12-15)
+- [Phase 48]: 48-13: WR-09 fixed by plans 48-03 (0a52932a) and 48-13 (2de9ac29); ledger edited by hand, open: 11 count left unchanged
+- [Phase 48]: 48-13: v3.1 milestone close handed to the main session: /gsd-audit-milestone v3.1, /gsd-complete-milestone v3.1 (answer n to the tag push), then the maintainer runs git push origin v3.1
 
 ### Pending Todos
 
@@ -3400,8 +3404,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-15T13:23:16.882Z
-Stopped at: Completed 48-12-PLAN.md
+Last session: 2026-12-15T13:36:52.620Z
+Stopped at: Completed 48-13-PLAN.md
 Resume file: None
 
 ## Operator Next Steps

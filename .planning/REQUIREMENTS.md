@@ -102,8 +102,8 @@ Added 2026-12-03 by the Phase 47 planner, as the human directed in 47-CONTEXT.md
 ### Docs and release
 
 - [x] **DOC-01**: README.md, docs/usage.md and docs/how-it-works.md name `install --migrate` and link the pre-v3 page in a way that resolves from the kit home.
-- [ ] **DOC-02**: The public docs explain upstream sources, build requests and the consultant, with claim anchors.
-- [ ] **DOC-03**: The version is bumped to `3.1.0`, with a CHANGELOG `[3.1.0]` entry and tag `v3.1.0`.
+- [x] **DOC-02**: The public docs explain upstream sources, build requests and the consultant, with claim anchors.
+- [x] **DOC-03**: The version is bumped to `3.1.0`, with a CHANGELOG `[3.1.0]` entry and tag `v3.1.0`.
 
 ## Future Requirements
 
@@ -180,8 +180,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | INST-09 | Phase 46 | Complete |
 | INST-10 | Phase 46 | Complete |
 | DOC-01 | Phase 46 | Complete |
-| DOC-02 | Phase 48 | Pending |
-| DOC-03 | Phase 48 | Pending |
+| DOC-02 | Phase 48 | Complete |
+| DOC-03 | Phase 48 | Complete |
 | DLV-01 | Phase 47.1 | Complete |
 | DLV-02 | Phase 47.1 | Complete |
 | DLV-03 | Phase 47.1 | Complete |
