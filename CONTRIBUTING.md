@@ -279,6 +279,72 @@ does not block a release. Do not claim provenance in any document before it has 
 
 ### Release record
 
+#### 3.1.0-rc.3, 2026-12-15
+
+- Commit `b83fccdf04c8592d631292717182333357684029`, tag `v3.1.0-rc.3` (a lightweight tag on
+  that commit). The maintainer's reply for `main` was "1. pushed", and for the tag "tag pushed";
+  neither names who pushed. His first "tag pushed" came before the tag was on origin, and a
+  second push put it there. The GitHub account `abitwise` is the actor of both `ci` push runs and
+  of the release run. Before tagging, the step-2 checks printed `on main` and
+  `run 49391707748 (main) in_progress/: test (ubuntu-latest) completed/success`.
+- Trusted publisher: `npm trust list grugops` was not read for this release (it asks for a
+  one-time password), so its settings at the stage are `UNKNOWN - verify`. The registry's
+  `_npmUser` for `3.1.0-rc.3` is "GitHub Actions" with trusted publisher id `github`.
+- Protection (steps 1 and 2 of "Protecting the publish job"), read on 2026-12-15T07:51Z: the
+  environment `npm-release` holds deployment policy 68834987, name `v*`, type `tag`, and no
+  required reviewers; tag ruleset 28377435 "release tags v*" has enforcement `active`.
+- CI runs on that commit: https://github.com/abitwise/grugops/actions/runs/49391707748 (push of
+  `main`) and https://github.com/abitwise/grugops/actions/runs/49407516731 (push of the tag). In
+  both, `test (ubuntu-latest)` and the five `packed-install` jobs concluded `success`; the
+  `test (windows-latest)` job concluded `failure`, so each run's own conclusion is `failure`.
+- Release run: https://github.com/abitwise/grugops/actions/runs/49407516678, every job `success`.
+  `ci-passed` listed both runs above, the tag-push run in progress; it waited 93 polls
+  (22:21:34Z to 23:09:29Z) for that run's ubuntu job, then printed `PASS ci-passed: test
+  (ubuntu-latest) on b83fccdf... concluded success in every counted run: 49407516731,
+  49391707748; run 49407516731 is from the push of v3.1.0-rc.3`. `publish` started at 23:10:07Z,
+  after `ci-passed` ended at 23:10:04Z, and staged `grugops-3.1.0-rc.3.tgz` under `next`: stage
+  id `8100853a-7a45-4f19-b146-c2e751711d5d`, shasum `cee3e34ae5d1a43c373b24a31ee5b292c1b96396`,
+  the shasum `packed-install / pack` printed.
+- Environment: the `publish` job ran in `npm-release`.
+  `gh api 'repos/abitwise/grugops/deployments?environment=npm-release'` lists deployment
+  8551659215 for ref `v3.1.0-rc.3`, commit `b83fccdf...`, created at 2026-12-14T23:10:04Z by
+  `abitwise`, status `success`.
+- Approval: the maintainer's `npm stage list grugops` showed stage id
+  `8100853a-7a45-4f19-b146-c2e751711d5d`, version `3.1.0-rc.3`, status `staged`, tag `next`,
+  staged by "GitHub Actions (trusted automation)", shasum
+  `cee3e34ae5d1a43c373b24a31ee5b292c1b96396`. His `npm stage approve` inside an agent session
+  failed with `EOTP`, since that session cannot answer a one-time-password prompt; he then
+  approved outside it and replied: "Staged package 8100853a-7a45-4f19-b146-c2e751711d5d approved
+  and published successfully." The registry's `_npmUser` names approver `oeselgtech`, and records
+  `3.1.0-rc.3` published at 2026-12-15T07:48:53Z. Its `dist.shasum` equals the staged shasum
+  above, so that stage is the one approved.
+- `npm view grugops dist-tags --json` printed `{"latest": "3.1.0-rc.2", "next": "3.1.0-rc.3"}`
+  after the approval. `npm view grugops versions --json` printed
+  `["0.0.0-stage", "3.1.0-rc.0", "3.1.0-rc.1", "3.1.0-rc.2", "3.1.0-rc.3"]`. No agent moved
+  `latest`.
+- Attestations: the `dist` block of `npm view grugops@3.1.0-rc.3` has an `attestations` entry,
+  `url` `https://registry.npmjs.org/-/npm/v1/attestations/grugops@3.1.0-rc.3`,
+  `provenance.predicateType` `https://slsa.dev/provenance/v1`. Its SLSA statement names workflow
+  `.github/workflows/release.yml` at `refs/tags/v3.1.0-rc.3`, commit `b83fccdf...`, and run
+  49407516678, attempt 1. What the npmjs.com page shows about provenance was not reported,
+  `UNKNOWN - verify`.
+- Package lockdown: not re-confirmed for this release, `UNKNOWN - verify`. `gh secret list`
+  printed nothing on 2026-12-15.
+- The README command, run against the registry on 2026-12-15 from a subfolder of a new git
+  repository with a scratch home and an empty npm cache (Node v26.14.0, npm 11.21.3):
+  `npx grugops@3.1.0-rc.3 --claude --yes`, `npx grugops@3.1.0-rc.3 --check` and
+  `npx grugops@3.1.0-rc.3 uninstall --claude` each exited 0 (run with npx's own `--yes`, so npx
+  did not prompt), and the install landed at the repository's top level. The kit home held `workflows/19-consult.md`,
+  `workflows/20-upstream-sources.md`, `contracts/upstream.md`, `contracts/build-request.md`,
+  `roles/consultant.md`, `docs/upstream-sources.md` and `docs/consultant.md`; the repository held
+  `tools/grugops/upstream.js` and six `.claude/agents/grugops-consultant*.md` adapters. Every
+  file added since `v3.0.0` and left out of the registry tarball is on the expected list
+  (planning, `.ts` sources, audit, fixtures, workflows and two CI-only scripts).
+- The plugin pin `/plugin marketplace add abitwise/grugops#v3.1.0-rc.3`: not run live.
+- Log notices, not failures: npm printed that tokens which bypass 2FA are being restricted, and
+  `npm warn Unknown user config "always-auth"`.
+- Verdict: PASS.
+
 #### 3.1.0-rc.2, 2026-12-02
 
 - Commit `d503842af98825f5cba6a4a4085f35b95fa439e0`, tag `v3.1.0-rc.2`. The GitHub account
