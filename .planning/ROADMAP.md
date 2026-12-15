@@ -591,7 +591,7 @@ Plans:
   2. `agent-factory/VERSION`, `.claude-plugin/plugin.json`, `package.json` and the README install line read `3.1.0`, the version agreement gate passes, and CHANGELOG has a `[3.1.0]` entry (DOC-03)
   3. The packed-tarball install test passes on the `3.1.0` tarball, which carries every file Phases 44–47 added, and after a named human tags `v3.1.0` and approves the staged publish, `npx grugops@3.1.0 --claude` installs from the registry (DOC-03)
 
-**Plans**: 10/13 plans executed
+**Plans**: 11/13 plans executed
 
 Plans:
 **Wave 1**
@@ -625,7 +625,7 @@ Plans:
 - [x] 48-10-PLAN.md — bump to 3.1.0 and cut CHANGELOG [3.1.0]; only release text changed since the rc tag; the maintainer pushes main (DOC-03)
 
 **Wave 11** *(blocked on Wave 10 completion)*
-- [ ] 48-11-PLAN.md — CI readiness, the maintainer pushes v3.1.0, the release run read and recorded under latest (DOC-03)
+- [x] 48-11-PLAN.md — CI readiness, the maintainer pushes v3.1.0, the release run read and recorded under latest (DOC-03)
 
 **Wave 12** *(blocked on Wave 11 completion)*
 - [ ] 48-12-PLAN.md — the maintainer approves 3.1.0 and reports provenance; registry checks and the scratch install; the 3.1.0 record (DOC-03)
@@ -646,7 +646,7 @@ Plans:
 | 46. One-command install and install --migrate docs | v3.1 | 26/26 | Complete    | 2026-12-02 |
 | 47. Universal consultant | v3.1 | 34/34 | Complete    | 2026-12-07 |
 | 47.1. Configurable fast flow to local main | v3.1 | 33/33 | Complete    | 2026-12-14 |
-| 48. Feature docs and the 3.1.0 release | v3.1 | 10/13 | In Progress | - |
+| 48. Feature docs and the 3.1.0 release | v3.1 | 11/13 | In Progress | - |
 
 ## Backlog
 

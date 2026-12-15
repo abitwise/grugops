@@ -5,16 +5,16 @@ milestone_name: Upstream design, consultation and one-command install
 current_phase: 48
 current_phase_name: Feature docs and the 3.1.0 release
 status: executing
-stopped_at: Completed 48-10-PLAN.md
-last_updated: "2026-12-15T08:33:10.764Z"
+stopped_at: Completed 48-11-PLAN.md
+last_updated: "2026-12-15T10:43:57.921Z"
 last_activity: 2026-12-14
 last_activity_desc: Phase 48 execution started
-state_head: f35dd6582a96e68f1777b69ecbf1e9c9132d44c7
+state_head: 86f379bec03fa5e6c1bb3fc88dc0194e3c01b2e7
 progress:
   total_phases: 6
   completed_phases: 5
   total_plans: 136
-  completed_plans: 133
+  completed_plans: 134
   percent: 83
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-14 after Phase 47.1)
 ## Current Position
 
 Phase: 48 (Feature docs and the 3.1.0 release) — EXECUTING
-Plan: 11 of 13
+Plan: 12 of 13
 Status: Ready to execute
 Last activity: 2026-12-14 — Phase 48 execution started
 
@@ -1040,6 +1040,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 48 P08 | 2h 7m | 3 tasks | 0 files |
 | Phase 48 P09 | 4min | 3 tasks | 2 files |
 | Phase 48 P10 | 38min | 3 tasks | 8 files |
+| Phase 48 P11 | 2h 10m | 3 tasks | 0 files |
 
 ## Accumulated Context
 
@@ -2979,6 +2980,8 @@ Recent decisions affecting current work:
 - [Phase 48]: 48-09: rc.3 approval quoted as the maintainer's reply (no typed name) plus the registry approver field; WR-21 stays UNKNOWN - verify
 - [Phase 48]: 48-10: 3.1.0 bump f35dd658 pushed to main by the maintainer ('pushed main, yes today's date is ok'); CHANGELOG [3.1.0] and tag date 2026-12-15; only release text changed since v3.1.0-rc.3
 - [Phase 48]: 48-10: v3.1.0 tag stays UNKNOWN - verify in C-28-091 until plan 48-12; DOC-03 not marked complete until 48-11 to 48-13 finish
+- [Phase 48]: 48-11: v3.1.0 staged under latest by release run 49508277189 (stage b668cb2e-8771-4b17-a1b4-b5b869262655, shasum b1fbf86ac67d8059f4799c093b8b81bdb306976a, deployment 8564525679); approval is the maintainer's in 48-12
+- [Phase 48]: 48-11: ci run 49498084134 (main, f35dd658) failed only on test (windows-latest), 1097 of 15885 tests, as at rc.2 and rc.3; outside the release gate, recorded not fixed
 
 ### Pending Todos
 
@@ -3394,8 +3397,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-15T08:33:09.017Z
-Stopped at: Completed 48-10-PLAN.md
+Last session: 2026-12-15T10:43:56.186Z
+Stopped at: Completed 48-11-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
