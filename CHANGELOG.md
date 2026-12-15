@@ -23,15 +23,17 @@ and this project aims to follow [Semantic Versioning 2.0.0](https://semver.org/s
 > `2.2.0` were tagged `v2.1` and `v2.2`. The `v3.0` tag, like `v1.0` to `v2.0`, marks a milestone
 > close and is not a release tag.
 >
-> `3.1.0` (tag `v3.1.0`) is a MINOR release cut ahead of strict SemVer on purpose, like 2.2.0. It
-> carries two changes that can break a setup that worked on 3.0.x, which a strict SemVer read would
-> call MAJOR. The structure validator refuses a `.grugops/factory.config.json` that still has
+> `3.1.0` (tag `v3.1.0`, 2026-12-15) is a MINOR release cut ahead of strict SemVer on purpose,
+> like 2.2.0. It carries two changes that can break a setup that worked on 3.0.x, which a strict
+> SemVer read would call MAJOR. The structure validator refuses a `.grugops/factory.config.json` that still has
 > `checkpoints.open_pr`; the fix is to delete the key and choose a `delivery` setting. The installer
 > refuses an install or `install --migrate` target that is not inside a git repository; the fix is
 > to run `git init` there first. The reason: grugops is not yet promoted, and both refusals print
 > their fix. SemVer applies again from the release after it.
 
 ## [Unreleased]
+
+## [3.1.0] - 2026-12-15
 
 This release carries the v3.1 milestone, Phases 44 to 47.1. It is a MINOR release with two recorded
 breaks: see the versions note above and the first two bullets under Changed. `3.1.0-rc.0` to
