@@ -2,6 +2,49 @@
 
 *A living document updated after each milestone. Lessons feed forward into future planning.*
 
+## Milestone: v3.1 — Upstream design, consultation and one-command install
+
+**Shipped:** 2026-12-15 (tech debt accepted, `override_closeout`)
+**Phases:** 6 (44–48, one inserted) | **Plans:** 136 | **Commits:** 1,069 (`3f69d5cf^..70d9019d`)
+
+### What Was Built
+- A read-only upstream design source pinned by commit and entry blob, read only at the pin through one installed reader (`upstream.js`) that hostile checkouts cannot steer, with upstream text entering the context only as cited `claim` notes (44).
+- Upstream ID citations checked at each pin, build requests with a closed lifecycle that a human carries, and an upstream architecture taken as input without moving a grugops floor (45).
+- The `grugops` npm package and a pinned `npx grugops@<version>` install, with releases from a tag through CI, trusted publishing, a packed-tarball round trip on ubuntu and Windows, and a human-approved stage (46).
+- One parameterized consultant role with a panel mode that reports disagreement, and native role sub-agents on Codex CLI, Antigravity CLI, OpenCode, Copilot CLI and Pi, each run live by a named human (47).
+- A `delivery` setting a named human chooses, under which agents may merge to local `main` or a pull request, with the Safety constraint narrowed to match (47.1, inserted).
+- Feature docs with claim anchors and the `3.1.0` release (48).
+
+### What Worked
+- Claiming the npm name first (`3.1.0-rc.0` by hand on day one) removed the milestone's only outside race before any install work depended on it.
+- One pure authority module per grammar (upstream model, build request, git launcher) with generated host runnables kept the validator, `state-check` and `upstream.js` agreeing.
+- Live per-host runs by a named human settled the sub-agent paths a suite could not; the Antigravity CLI path failed twice before it passed, and the record says so.
+- The v3.0 lessons held where they were applied: ubuntu CI stayed green at the close, and every v3.1 deferred item was a bullet the acknowledge writer could anchor.
+
+### What Was Inefficient
+- Gap closure again took most plans: 66 of 136 (46: 18, 47: 16, 47.1: 21). The release gate in Phase 46 needed round after round on one class, CI run selection and re-run causes.
+- Verification went stale again for five of six phases, the same failure v3.0 recorded as a lesson; nothing in the flow re-runs a phase's verifier when a later phase edits its files.
+- The Phase 48 code review ran after `v3.1.0` was tagged and published, so two factual errors in the shipped release notes (the missing `[3.1.0]` link and the rc dist-tag statement) can only be fixed in a later release.
+- Phase 47.1 was inserted mid-milestone and took 33 plans, about a quarter of the milestone, for a setting that touched the Safety constraint and every role that mentions a merge.
+
+### Patterns Established
+- A "do first" human step at the top of a milestone for any external name or account the work depends on.
+- Release from CI only: a tag starts gates, a packed-tarball install on two platforms, then a staged publish a named human approves.
+- Per-host live runs recorded with host version, date and outcome, failed runs included.
+- When the acknowledge writer rewrites a deferred item's `status:` line, keep the earlier status on the next line.
+
+### Key Lessons
+1. Review release text before the tag, not after it; a published version cannot be corrected, only superseded.
+2. Lesson 3 of v3.0 did not take: re-running stale verification needs a step in the flow, not a note in a retrospective.
+3. An inserted phase that changes a safety sentence touches every file that repeats it; search for the sentence before sizing the phase.
+4. Live host runs are worth their cost for any claim about another vendor's CLI; record the failures with the passes.
+
+### Cost Observations
+- Model mix: mostly opus for orchestration, planning and execution, sonnet for checkers and the integration check; exact split not measured.
+- Notable: three phases (47, 47.1, 46) took 93 of 136 plans; 66 plans were gap closure.
+
+---
+
 ## Milestone: v3.0 — Specialist agents. Shared context. Coordinated work.
 
 **Shipped:** 2026-11-21 (tech debt accepted, `override_closeout`)
@@ -270,6 +313,7 @@
 | v2.0 | 339 | 7 | 44 | Architecture pivot to a decentralized shared verified context; handoffs deleted grep-to-zero; parallel agents + lock-free queue; **adversarial closure doctrine** (structural fix + ≥2 independent red-teams + self-repro) after 13 green-suite-insufficient catches |
 | v2.1 | 2912 | 13 | 453 | Derived kit sets + generated adapters; controlled-language gates; dials; guard retired for git-host floor + ask rules; per-agent installer; **four-round gap-closure cap with recorded human closes** (7 of 13 phases) |
 | v3.0 | 1396 | 10 | 182 | One state-path authority, per-record files and byte budgets; data-conserving migrate; Tech Lead + three engineer levels; plain-English roles; **deferred-item triage at the audit and an inserted P1 closure phase before the close** |
+| v3.1 | 1069 | 6 | 136 | Read-only pinned upstream source and build requests; parameterized consultant; native sub-agents on every host; npm package with CI release and human-approved stage; **a human-chosen delivery setting for how work lands** |
 
 ### Cumulative Quality
 
@@ -281,6 +325,7 @@
 | v2.0 | Vitest 794 passed / 1 skipped (30 files) + foundation-guards, kit-refs, uat-oracles, freshness ×3, typecheck — all exit 0; `windows-latest` leg red on 3 files (harness/fixture, **zero in the v2.0 substrate**) | `tech_debt` (28/28 reqs, 8/8 integration boundaries, 7/7 Nyquist, no blockers) — closed `override_closeout` | `context-io` / `claim` / `compactor` substrate; admission guard + stdio MCP server; dual-path equivalence oracle; `freshness:context` + `freshness:traceability` gates — all zero host runtime deps |
 | v2.1 | Vitest (e2e excluded) + foundation guards, freshness, kit-refs, banned-claims, claim-anchors, catalog, uat-oracles — all exit 0 at close; windows-latest red (out of scope, D-25); live e2e capture lane `fail` | `gaps_found` (52/64 reqs, 6/6 integration, 0 broken) — closed `override_closeout`, gaps accepted | board projector + dashboard, model/effort resolver, host registry, per-agent installer, checkpoint ask-rule writer — zero host runtime deps |
 | v3.0 | Vitest (e2e excluded) + foundation guards, freshness gates, state-paths, story-docs, claim registry — ubuntu CI green at close (run 44882392482); windows-latest red (260 ledger rows, deferred) | `tech_debt` (51/51 reqs, 11/12 integration links, 3/4 flows; verification 36–43 stale) | `state-check.js`, `trace-render.js`, `state-roll.js`, `note.js` host runnables (builtins only) |
+| v3.1 | Vitest (e2e excluded) + foundation guards, freshness gates, version agreement, claim anchors, role rules, packed-install round trip on ubuntu and windows-latest — ubuntu test and packed-install jobs green at close (run 49498084134); windows-latest unit tests red (deferred) | `tech_debt` (56/56 reqs, 8/9 integration, 3/3 flows) | `upstream.js` host runnable; npm bin launcher (no runtime deps) |
 
 ### Top Lessons (Verified Across Milestones)
 
@@ -292,3 +337,4 @@
 6. **Prefer the honest negative** — v2.0's best result was an evidence gate refusing to retire a waiver, and its headline cost claim staying `UNKNOWN - verify`. A mechanism that declines to do the convenient thing is the one worth trusting; a number borrowed from someone else's benchmark is the fabrication the trace exists to prevent.
 7. **Move enforcement to the system of record** (v2.1) — the shell-command guard could not be closed by parsing; the git host sees every merge and deploy. Cap gap-closure at four rounds and close by recorded human decision rather than looping.
 8. **Keep main green and reports fresh** (v3.0) — a red CI that becomes normal and a `passed` report that later phases outdate both hide regressions. Re-run what a later phase touched before the audit, and never let tests depend on paths the archive moves.
+9. **Check release text before the tag** (v3.1) — a published version cannot be edited. Put the code review of release notes and docs ahead of the tag, and give re-running stale verification a step in the flow, since a lesson recorded only in a retrospective did not change what v3.1 did.
