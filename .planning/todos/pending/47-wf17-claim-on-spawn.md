@@ -10,6 +10,9 @@ files:
   - scripts/runnable-ref/state-check.ts
   - .planning/phases/47-universal-consultant/47-16-LIVE-RUNS.md
   - .planning/phases/47-universal-consultant/47-SECURITY.md
+audit_acknowledged:
+  milestone: v3.1
+  at: 2026-12-15
 ---
 
 ## Problem

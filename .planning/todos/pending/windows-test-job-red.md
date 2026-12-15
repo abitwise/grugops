@@ -4,6 +4,9 @@ created: 2026-12-15
 severity: major
 area: .github/workflows/ci.yml, install/*.test.ts, scripts/runnable-ref/*
 found_during: phase 48 release runs (48-11, 48-12)
+audit_acknowledged:
+  milestone: v3.1
+  at: 2026-12-15
 ---
 
 ## What

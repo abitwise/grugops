@@ -11,3 +11,4 @@ Out-of-scope discoveries logged during execution. Not fixed by the plan that fou
   classification yet. Measured 2026-11-28: the case fails the same way with
   `install/package-manifest.test.ts` moved aside. Remedy (for a later plan): read what
   `openAsBlobSync` does and add it to CONTENT_READER (it opens a file's bytes as a Blob) with its reason.
+  status: acknowledged

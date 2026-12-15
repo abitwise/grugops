@@ -9,6 +9,9 @@ files:
   - .planning/phases/47-universal-consultant/47-SECURITY.md
   - agent-factory/workflows/19-consult.md
   - install/host-tools.ts
+audit_acknowledged:
+  milestone: v3.1
+  at: 2026-12-15
 ---
 
 ## Problem

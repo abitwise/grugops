@@ -4,6 +4,9 @@ created: 2026-12-15
 severity: low
 area: agent-factory/roles/orchestrator.md, install/host-tools.ts (sub-agent sets), agent-factory/roles/consultant.md
 found_during: phase 48 close; the maintainer's request
+audit_acknowledged:
+  milestone: v3.1
+  at: 2026-12-15
 ---
 
 ## The idea (the maintainer's words)

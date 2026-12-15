@@ -4,6 +4,9 @@ created: 2026-11-27
 severity: low
 area: agent-factory/workflows/00-bootstrap-greenfield.md, agent-factory/workflows/20-upstream-sources.md
 found_during: phase 45 code review (45-REVIEW.md WR-10, WR-04); accepted as residuals in 45-UAT test 13
+audit_acknowledged:
+  milestone: v3.1
+  at: 2026-12-15
 ---
 
 ## Why this is a todo, not a gap

@@ -4,6 +4,9 @@ created: 2026-12-15
 severity: low
 area: install/install.ts (closing notes), README.md step 1
 found_during: phase 48, after the 3.1.0 release; the maintainer asked "should we add info in readme or installer about ~/.grugops/agent-factory/config/factory.config.md ?"
+audit_acknowledged:
+  milestone: v3.1
+  at: 2026-12-15
 ---
 
 ## What

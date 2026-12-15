@@ -19,6 +19,7 @@ Out-of-scope findings logged by executors. Not fixed by the plan that found them
 3. **`install/install.test.ts` "a never-installed target is changed by zero bytes" red, pre-existing from 47-09.** The
    count of written paths is 23 against a pin of 22; the extra path is `.gitignore`, the threads rule block 47-09 adds.
    47-06 does not touch `install/`. Same owner as item 1.
+  status: acknowledged
 
 ## Found by 47-08
 
@@ -33,12 +34,14 @@ Out-of-scope findings logged by executors. Not fixed by the plan that found them
 2. **C-28-055's `line:` field is stale.** The registry says `94-96`; the three anchored items sit at lines 98-100 of
    `docs/how-it-works.md`. It was already stale before 47-08 (whose edit moved no line), and `check-claim-anchors` does
    not compare the field. Correct it with the next edit of that entry.
+  status: acknowledged
 
 ## Resolved by 47-07
 
 - 47-06 item 2 (the stale R3 residual in `agent-factory/packaging/subagent.frontmatter.md`) is resolved: R3 keeps its
   anchor and marker and now records the settled scope and the run-time unknown; its Rule B exemption in
   `install/host-tools-prose.test.ts` is removed (EXEMPTION_COUNT 1 -> 0).
+  status: acknowledged
 
 ## Found by 47-10
 
@@ -49,6 +52,7 @@ Out-of-scope findings logged by executors. Not fixed by the plan that found them
 2. **The `hostAdapters` part of check-banned-claims waives the per-part vacuity floor (`emptyAllowed`).** Plan 47-14
    commits the host sets (D-27), moves BANNED_CLAIM_SCAN_COUNT by the part's members and should remove the waiver in
    the same commit, so the part is held non-empty from then on.
+  status: acknowledged
 
 ## Found by 47-12
 
@@ -68,12 +72,14 @@ Out-of-scope findings logged by executors. Not fixed by the plan that found them
 4. **The §6 lead in install/README.md still says the tier is picked by sensing the `Agent` tool.** That matches the
    coordinator's tier text in `agent-factory/packaging/subagent.frontmatter.md` ("Degraded — `Agent` is absent"),
    which 47-12 does not own. If the tier vocabulary is widened to "a sub-agent spawn tool", both change together.
+  status: acknowledged
 
 ## Resolved by 47-12
 
 - 47-10 item 1 (the OpenCode launch agent's frontmatter described as only "a `description` and `mode: primary`") is
   resolved: install/README.md now says "a `description`, `mode: primary` and a `permissions` block", and its new
   OpenCode role sub-agent paragraph states the deny-then-allow `subagent` rules.
+  status: acknowledged
 
 ## Also red before 47-12 (measured at 47-12's plan_head_before in a scratch worktree; identical after)
 
@@ -82,6 +88,7 @@ Out-of-scope findings logged by executors. Not fixed by the plan that found them
   instead of staging through `stageShapeOrSkip` (47-11), which also moves the measured skip list.
 - `scripts/context-io.test.ts` "31-37 WR-36 route 0": the admission hook blocks fail-closed (hook-manifest-driven;
   expected red until 47-14 regenerates the manifest).
+  status: acknowledged
 
 ## Found by 47-18 (pre-existing, not fixed)
 
@@ -90,6 +97,7 @@ Out-of-scope findings logged by executors. Not fixed by the plan that found them
   `f2f44d62` and at 47-18's HEAD (also noted in 47-14-SUMMARY.md). Not caused by phase 47.
 - `docs/reference/agents/orchestrator.md` still says each non-Claude host has "no per-role adapter" (generated text from
   before phase 47 gave those hosts a role sub-agent set). Out of 47-18's scope; for the next catalog pass.
+  status: acknowledged
 
 ## Resolved by 47-20
 
@@ -100,6 +108,7 @@ Out-of-scope findings logged by executors. Not fixed by the plan that found them
 - 47-08 item 2 (C-28-055's stale `line:` field): now `98-100`.
 - 47-18 item 2 (`docs/reference/agents/orchestrator.md` "no per-role adapter"): fixed by plan 47-20; the generator
   cell is rewritten. Commits c980cf4b (RED) and 07119663 (GREEN).
+  status: acknowledged
 
 ## Found by 47-20 (not fixed, outside the plan's file list)
 
@@ -111,6 +120,7 @@ Out-of-scope findings logged by executors. Not fixed by the plan that found them
    observed the per-role model is not in the 47-16 record, so it stays as written until a plan checks that record.
    Resolved by plan 47-27, commit cafa5a59 (review IN-01): the 47-16 record has no per-role model, so R3 now says host
    loading is settled per host by the live runs, and only the run-time honouring of fields stays `UNKNOWN - verify`.
+  status: acknowledged
 
 ## Checked by 47-27 (2026-12-06)
 
@@ -118,3 +128,4 @@ Out-of-scope findings logged by executors. Not fixed by the plan that found them
   manifest does not exist at .../.planning/phases/33-live-capture-windows-portability/33-FLIP-MANIFEST.md", the same
   output at plan 47-19's base `5d61add4` and at 47-27's tree `84b4658d` (both run in a clean worktree). Not caused by
   phase 47.
+  status: acknowledged

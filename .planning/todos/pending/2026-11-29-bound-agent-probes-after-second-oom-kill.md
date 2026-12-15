@@ -15,6 +15,9 @@ files:
   - agent-factory/workflows/17-task-claim.md
   - install/install.ts:707
   - install/install.ts:1785
+audit_acknowledged:
+  milestone: v3.1
+  at: 2026-12-15
 ---
 
 ## Problem

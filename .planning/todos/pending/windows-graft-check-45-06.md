@@ -4,6 +4,9 @@ created: 2026-11-27
 severity: low
 area: scripts/upstream-git.ts
 found_during: phase 45 UAT test 5 (skipped by Olger: "currently skipping windows support, i will add it later.")
+audit_acknowledged:
+  milestone: v3.1
+  at: 2026-12-15
 ---
 
 ## What

@@ -4,6 +4,9 @@ created: 2026-12-15
 severity: low
 area: agent-factory/ (roles, workflows), AGENTS.md, install/ (adapters)
 found_during: phase 48 close; the maintainer's request
+audit_acknowledged:
+  milestone: v3.1
+  at: 2026-12-15
 ---
 
 ## What

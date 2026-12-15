@@ -2,36 +2,36 @@
 gsd_state_version: "1.0"
 milestone: v3.1
 milestone_name: Upstream design, consultation and one-command install
-current_phase: 48
 status: completed
 stopped_at: Phase 48 complete — all phases complete
-last_updated: "2026-12-15T16:40:46.347Z"
+last_updated: "2026-12-15T20:47:29.636Z"
 last_activity: 2026-12-15
-last_activity_desc: Phase 48 complete
-state_head: 638bfa59fd4f09d42b5707a8cc4472380515696f
+last_activity_desc: Milestone v3.1 completed and archived
+state_head: 70d9019d1ad7fa0ab9a1bf9ada09ff39a4f353b6
 progress:
   total_phases: 6
   completed_phases: 6
   total_plans: 136
   completed_plans: 136
   percent: 100
+current_phase: 48
 ---
 
 # Project State
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-12-15 after Phase 48)
+See: .planning/PROJECT.md (updated 2026-12-15 after the v3.1 milestone)
 
 **Core value:** A user installs grugops on top of the coding-agent CLI they already run, types `/grugops`, and gets a disciplined delivery team — a visible board, a shared context where nothing is written until it is *verified*, and an auditable requirement→code→test→release trail — entirely as readable markdown, with a named human choosing how work lands and always confirming production deploys. The v2.0 differentiator: **"verified" means passed the §14 behavior gate**, recorded as a `verified_by` stamp the writing agent cannot forge or self-set.
-**Current focus:** Milestone v3.1 complete (6/6 phases) — next: audit and close the milestone
+**Current focus:** Planning the next milestone (v3.1 shipped 2026-12-15; phase numbers continue from 49)
 
 ## Current Position
 
-Phase: 48 (Feature docs and the 3.1.0 release) — COMPLETE
-Plan: 13 of 13 complete
-Status: All phases complete — milestone v3.1 ready to close
-Last activity: 2026-12-15 — Phase 48 complete
+Phase: Milestone v3.1 complete
+Plan: —
+Status: Awaiting next milestone
+Last activity: 2026-12-15 — Milestone v3.1 completed and archived
 
 ## Gap-closure round 7 — PLANNED 2026-08-06, ready to execute
 
@@ -3082,13 +3082,45 @@ Recent decisions affecting current work:
 
 | # | Description | Date | Commit | Directory |
 |---|-------------|------|--------|-----------|
-| 261123-rte | Repoint docs/skills.md links to the archived 42-EVALUATION.md path | 2026-11-23 | e1732cdf | [261123-rte-repoint-docs-skills-md-links-to-the-arch](./quick/261123-rte-repoint-docs-skills-md-links-to-the-arch/) |
-| 261123-te4 | Bump the artifact version to 3.0.0 for the v3.0 release (release tag v3.0.0) | 2026-11-23 | 3b7d09ab | [261123-te4-bump-the-artifact-version-to-3-0-0-for-t](./quick/261123-te4-bump-the-artifact-version-to-3-0-0-for-t/) |
-| 3 | Update CLAUDE.md artifact-version note to 3.0.0 (tag v3.0.0) | 2026-11-23 | 9a1f641f | — |
-| 4 | Bump every version text to 3.1.0-rc.2 for the next release candidate (commit 8c222a02) | 2026-12-01 | 8c222a02 | — |
-| 261202-hv5 | Fix Phase 46 review findings WR-17, WR-18, WR-19 | 2026-12-02 | 5707bf83 | [261202-hv5-fix-phase-46-review-findings-wr-17-wr-18](./quick/261202-hv5-fix-phase-46-review-findings-wr-17-wr-18/) |
 
 ## Deferred Items
+
+### v3.1 milestone close (2026-12-15)
+
+Items acknowledged and deferred at the **v3.1 milestone close on 2026-12-15** through the `audit-open acknowledge` writer (30 items: 2 debug sessions, 9 todos, 19 deferred items from phases 44: 2, 45: 1, 46: 1, 47: 11, 47.1: 4; closeout `override_closeout`, accepted by the human). 251 items acknowledged at earlier closes stay suppressed. **The same 696 deferred items as at the v3.0 close could not be acknowledged** (v2.1 phase 27: 544, 33.1: 58, 30: 30, 32: 20, 34.1: 18, 29.2: 17, 29.1: 8, v3.0 phase 36: 1): the writer refuses a table row, a duplicate text or a text it cannot match. The human chose to proceed and record them; they remain open in their `deferred-items.md` files and resurface in later audits. For deferred items the writer replaced each entry's `status:` line with `acknowledged`. Seven v3.1 entries had an earlier status (`resolved` with its detail, `open`, `fixed`, `owned by ruling`, `transferred`); each keeps it on the next line as **Status before the v3.1 close acknowledgement**, and a re-scan confirmed the acknowledgements still hold.
+
+| Category | Item | Status | Deferred At | Milestone |
+|----------|------|--------|-------------|-----------|
+| debug_sessions | floor-conflict-br-not-filed | diagnosed | 2026-12-15 | v3.1 |
+| debug_sessions | floor-prohibition-weak | diagnosed | 2026-12-15 | v3.1 |
+| todos | 2026-11-29-bound-agent-probes-after-second-oom-kill.md | (presence-only) | 2026-12-15 | v3.1 |
+| todos | 47-red-team-other-hosts.md | (presence-only) | 2026-12-15 | v3.1 |
+| todos | 47-wf17-claim-on-spawn.md | (presence-only) | 2026-12-15 | v3.1 |
+| todos | dynamic-role-agent.md | (presence-only) | 2026-12-15 | v3.1 |
+| todos | factory-config-reference-pointer.md | (presence-only) | 2026-12-15 | v3.1 |
+| todos | harness-audit.md | (presence-only) | 2026-12-15 | v3.1 |
+| todos | windows-graft-check-45-06.md | (presence-only) | 2026-12-15 | v3.1 |
+| todos | windows-test-job-red.md | (presence-only) | 2026-12-15 | v3.1 |
+| todos | wr10-bootstrap-unknown-stack-item.md | (presence-only) | 2026-12-15 | v3.1 |
+| deferred_items | 44/deferred-items.md: Two adjacent byte-identical assertions in scripts/upstream-model.test.ts line 678 fail the foundation guard … | acknowledged | 2026-12-15 | v3.1 |
+| deferred_items | 44/deferred-items.md: The ticket-frontmatter reader census in scripts/validate.test.ts counts both upstream test files as extra ca… | acknowledged | 2026-12-15 | v3.1 |
+| deferred_items | 45/deferred-items.md: installer fs census names an unclassified Node export `openAsBlobSync` status: open **Found during:** plan 4… | acknowledged | 2026-12-15 | v3.1 |
+| deferred_items | 46/deferred-items.md: Found during 46-01 - **`install/installer-fs-census.test.ts` fails on Node 26.12.1** (pre-existing, not caus… | acknowledged | 2026-12-15 | v3.1 |
+| deferred_items | 47/deferred-items.md: Found by 47-06 1. **`install/host-tools.test.ts` census red, pre-existing from 47-09.** The case "the owners… | acknowledged | 2026-12-15 | v3.1 |
+| deferred_items | 47/deferred-items.md: Found by 47-08 1. **Prose around the two dispatch tables still calls the other hosts non-spawning.** 47-08 c… | acknowledged | 2026-12-15 | v3.1 |
+| deferred_items | 47/deferred-items.md: Resolved by 47-07 - 47-06 item 2 (the stale R3 residual in `agent-factory/packaging/subagent.frontmatter.md`… | acknowledged | 2026-12-15 | v3.1 |
+| deferred_items | 47/deferred-items.md: Found by 47-10 1. **install/README.md describes the OpenCode launch agent's frontmatter as "a `description` … | acknowledged | 2026-12-15 | v3.1 |
+| deferred_items | 47/deferred-items.md: Found by 47-12 1. **`install/host-tools-prose.test.ts` TypeScript arm red, pre-existing from 47-10.** Six fi… | acknowledged | 2026-12-15 | v3.1 |
+| deferred_items | 47/deferred-items.md: Resolved by 47-12 - 47-10 item 1 (the OpenCode launch agent's frontmatter described as only "a `description`… | acknowledged | 2026-12-15 | v3.1 |
+| deferred_items | 47/deferred-items.md: Also red before 47-12 (measured at 47-12's plan_head_before in a scratch worktree; identical after) - `insta… | acknowledged | 2026-12-15 | v3.1 |
+| deferred_items | 47/deferred-items.md: Found by 47-18 (pre-existing, not fixed) - `npm run check:flip-manifest` exits 1: it reads `.planning/phases… | acknowledged | 2026-12-15 | v3.1 |
+| deferred_items | 47/deferred-items.md: Resolved by 47-20 - 47-08 item 1 (prose around the dispatch tables calling the other hosts non-spawning): fi… | acknowledged | 2026-12-15 | v3.1 |
+| deferred_items | 47/deferred-items.md: Found by 47-20 (not fixed, outside the plan's file list) 1. **`agent-factory/packaging/adapters.md` "What gr… | acknowledged | 2026-12-15 | v3.1 |
+| deferred_items | 47/deferred-items.md: Checked by 47-27 (2026-12-06) - `npm run check:flip-manifest` is still red for the same reason as in "Found … | acknowledged | 2026-12-15 | v3.1 |
+| deferred_items | 47.1/deferred-items.md: check-foundation-guards.test.ts NON_TEST_MODULE_COUNT pin is 131; the tree has 132 since plan 47.1-01 adde… | acknowledged | 2026-12-15 | v3.1 |
+| deferred_items | 47.1/deferred-items.md: Old Safety text outside plan 47.1-02's files: `.claude-plugin/plugin.json` and `docs/dogfood-human-runbook… | acknowledged | 2026-12-15 | v3.1 |
+| deferred_items | 47.1/deferred-items.md: Two more kit sentences still say humans hold every merge: agent-factory/roles/consultant.md `## Hard limit… | acknowledged | 2026-12-15 | v3.1 |
+| deferred_items | 47.1/deferred-items.md: docs/usage.md heading `### Take a ticket to a pull request` and examples/03-ticket-to-pr.md name a pull re… | acknowledged | 2026-12-15 | v3.1 |
 
 ### v3.0 milestone close (2026-11-21)
 
@@ -3407,11 +3439,9 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 ## Session Continuity
 
 Last session: 2026-12-15T16:41:18Z
-Stopped at: Phase 48 complete — all phases complete
+Stopped at: Milestone v3.1 completed and archived
 Resume file: None
 
 ## Operator Next Steps
 
-- Close milestone v3.1: /gsd-audit-milestone v3.1, then /gsd-complete-milestone v3.1 (answer n to the tag push), then the maintainer runs git push origin v3.1
-- Optional, for the maintainer: confirm the plan-33 IN-24 change to the frozen Workflow 05 stop bullet (05-pr-quality-gate.md:91) with a typed name, or say revert
-- Backlog 999.16 holds the 15 deferred 47.1 review rows and the UAT test-20 follow-up; round-2 WR-01 (no pull request when `target` tracks no remote) is the one to read first
+- Start the next milestone with /gsd-new-milestone

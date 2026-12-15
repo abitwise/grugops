@@ -1,5 +1,34 @@
 # Milestones
 
+## v3.1 Upstream design, consultation and one-command install (Shipped: 2026-12-15)
+
+**Phases completed:** 6 phases (44, 45, 46, 47, 47.1, 48), 136 plans, 280 tasks
+**Git:** `v3.0..70d9019d`: 1,069 commits from `3f69d5cf` (2026-11-24) to `70d9019d` (2026-12-15), 549 files changed outside `.planning/` (+55,635 / −2,005)
+**Audit:** `tech_debt`: 56/56 requirements satisfied, 6/6 phases passed, integration 8/9 (the packed tarball's contents were not re-inspected at the audit; the release CI's packed-install job gated `3.1.0`), 3/3 E2E flows complete; Nyquist 6/6 compliant; security 0 threats open. Archived: `milestones/v3.1-MILESTONE-AUDIT.md`
+**Closeout type:** `override_closeout`, accepted by the human at close (2026-12-15). Phase 48 projects as verified. Phases 44, 45, 46, 47 and 47.1 read `passed`, but their reports are stale: later phases changed files they covered, and none was re-run.
+**Known verification overrides:** 30 newly acknowledged (2 debug sessions, 9 todos, 19 v3.1 deferred items), 251 carried forward from a prior close (see STATE.md Deferred Items). The same **696 deferred items** as at the v3.0 close could not be acknowledged by the CLI writer (table rows, duplicate text, or text the writer cannot match: v2.1 phase 27: 544, 33.1: 58, 30: 30, 32: 20, 34.1: 18, 29.2: 17, 29.1: 8; v3.0 phase 36: 1). The human chose to record them and proceed; they resurface in later audits.
+**CI at close:** on main head `f35dd658` (run 49498084134), `test (ubuntu-latest)` and all five packed-install jobs passed; `test (windows-latest)` is red (Windows deferred).
+**Artifact version:** `3.1.0`, published to npm under `latest` from the CI release path with a human-approved stage (release tag `v3.1.0`, after `3.1.0-rc.0` by hand and `rc.1`..`rc.3` from CI). The `v3.1` tag marks the milestone close.
+
+**Delivered:** A grugops repository can now build from an approved design package another system produced. It declares the package as a read-only upstream source pinned by commit and blob, reads it only at the pin, traces tickets to upstream IDs, and sends questions and changes that belong upstream back as build requests a human carries. grugops never decides what the product is. One parameterized consultant role gives sourced second opinions, alone or as a panel that reports where its lenses disagree, and every role got a generated native sub-agent on the five non-Claude hosts. A named human chooses how finished work lands through one `delivery` setting. Installing is one pinned `npx grugops@<version>` command copied from the README.
+
+**Key accomplishments:**
+
+- **Upstream sources and the pin check (Phase 44)** — `upstream.sources` in `.grugops/factory.config.json` declares a read-only design source pinned by commit and entry blob. One installed reader, `tools/grugops/upstream.js`, reports `match`, `head-moved`, `blob-mismatch` or `UNKNOWN - verify` at session start and reads listed items only at the pin through git object reads, inside a blob-keyed fence. A dirty tree, a moved HEAD, replace refs, grafts, partial clones and CRLF settings cannot change what it reads. Upstream text enters the shared context only as cited `claim` notes, and refs render in the trace's Requirement column.
+- **Traceability, build requests and architecture as input (Phase 45)** — tickets cite `upstream:<source>:<id>@<commit>`, checked at each pin by the validator. A question or change that belongs upstream becomes `memory-bank/plans/build-requests/BR-<n>.md` with a closed lifecycle and BA/PM as the single writer; `upstream.js requests` gives the human the carry list, the escalations and the answer candidates after a pin moves. An upstream that owns `architecture` decides the stack at bootstrap, and no upstream decision moves a grugops floor.
+- **One-command install (Phase 46)** — the unscoped npm package `grugops` runs the single installer through `npx grugops@<version> --<agent>` (with `npx.cmd` for PowerShell 5.1). The same command updates, checks, migrates, dry-runs and uninstalls at the git top level, and refuses Node below 22, the home directory and a non-repository. Releases publish from a tag through CI with trusted publishing, a packed-tarball round trip on ubuntu and Windows, and a human-approved `npm-release` stage. The public docs name `install --migrate`.
+- **Universal consultant and native role sub-agents (Phase 47)** — one parameterized consultant role with Workflow 19, dispatched only by the Orchestrator, answers from declared sources first as `claim` or `observation`, sends upstream-scope questions to build requests, and in panel mode ends with where its lenses disagree. Every role also gets a generated sub-agent on Codex CLI, Antigravity CLI, OpenCode, GitHub Copilot CLI and Pi, each verified in a live run by a named human (Antigravity after two failed runs).
+- **Configurable delivery (Phase 47.1, inserted)** — one `delivery` object (flow `pr` or `local-main`, merger `human` or `agent`) is chosen by a named human in Workflow 00 or 01 and changed only through a `human:<name>` decision note; agents merge only where it allows, the agent PR merge waits for the host's required checks on the exact head, and the Safety constraint was narrowed to match. Production deploy confirmation is unchanged.
+- **Feature docs and the 3.1.0 release (Phase 48)** — `docs/upstream-sources.md` and `docs/consultant.md` explain the new features with claim anchors C-28-093..C-28-111, and `npx grugops@3.1.0 --claude` installs the released package from the registry.
+
+### Known Gaps
+
+- **Stale verification, phases 44–47.1** — reports read `passed`; none was re-run after later edits.
+- **Release notes (Phase 48 review WR-02, WR-03)** — `CHANGELOG.md` has no `[3.1.0]` compare link and `[Unreleased]` still compares from `v3.0.0`; the 3.1.0 entry says every release candidate went out under `next`, but `latest` held rc.0..rc.2. All twelve Phase 48 review findings are open.
+- **Phase 47.1 review rows and UAT test 20** — 15 rows deferred to backlog 999.16.
+- **Windows** — `test (windows-latest)` red; Windows reader and graft-protection runs (44 and 45 UAT test 5) deferred.
+- **Bookkeeping** — Phase 47 has no UAT.md (sign-off in its verification and the per-host live-run log); `npm run check:flip-manifest` fails; INST-09, INST-10 and DOC-01 are claimed in summary bodies, not frontmatter.
+
 ## v3.0 Specialist agents. Shared context. Coordinated work. (Shipped: 2026-11-21)
 
 **Phases completed:** 10 phases (35, 36, 37, 38, 39, 40, 41, 42, 43, 43.1), 182 plans, 423 tasks
