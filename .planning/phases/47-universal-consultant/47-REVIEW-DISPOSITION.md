@@ -5,7 +5,7 @@ titles: json
 findings:
   - id: WR-09
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "The install guide's \"Degraded\" tier, and CLAUDE.md, still say the Antigravity spawn path failed and stays `UNKNOWN - verify`"
   - id: IN-12
     severity: info
@@ -112,7 +112,7 @@ recorded: 2026-12-07T23:44:05.735Z
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
-| WR-09 | warning | open | - |
+| WR-09 | warning | fixed | plans 48-03 (0a52932a) and 48-13 (2de9ac29) |
 | IN-12 | info | open | - |
 | IN-13 | info | open | - |
 | IN-14 | info | open | - |
