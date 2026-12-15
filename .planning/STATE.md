@@ -5,16 +5,16 @@ milestone_name: Upstream design, consultation and one-command install
 current_phase: 48
 current_phase_name: Feature docs and the 3.1.0 release
 status: executing
-stopped_at: Completed 48-09-PLAN.md
-last_updated: "2026-12-15T07:53:39.315Z"
+stopped_at: Completed 48-10-PLAN.md
+last_updated: "2026-12-15T08:33:10.764Z"
 last_activity: 2026-12-14
 last_activity_desc: Phase 48 execution started
-state_head: 02bcf36bcb593af41cedb5570b8b97aa56873de2
+state_head: f35dd6582a96e68f1777b69ecbf1e9c9132d44c7
 progress:
   total_phases: 6
   completed_phases: 5
   total_plans: 136
-  completed_plans: 132
+  completed_plans: 133
   percent: 83
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-14 after Phase 47.1)
 ## Current Position
 
 Phase: 48 (Feature docs and the 3.1.0 release) — EXECUTING
-Plan: 10 of 13
+Plan: 11 of 13
 Status: Ready to execute
 Last activity: 2026-12-14 — Phase 48 execution started
 
@@ -1039,6 +1039,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 48 P07 | 52min | 3 tasks | 7 files |
 | Phase 48 P08 | 2h 7m | 3 tasks | 0 files |
 | Phase 48 P09 | 4min | 3 tasks | 2 files |
+| Phase 48 P10 | 38min | 3 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -2976,6 +2977,8 @@ Recent decisions affecting current work:
 - [Phase 48]: 48-08: v3.1.0-rc.3 staged under next by release run 49407516678 (stage 8100853a-7a45-4f19-b146-c2e751711d5d, shasum cee3e34ae5d1a43c373b24a31ee5b292c1b96396); approval is the maintainer's in 48-09
 - [Phase 48]: 48-09: rc.3 verdict PASS - registry shasum matches the stage, D-14 install/check/uninstall exit 0, unexpected unpacked 0
 - [Phase 48]: 48-09: rc.3 approval quoted as the maintainer's reply (no typed name) plus the registry approver field; WR-21 stays UNKNOWN - verify
+- [Phase 48]: 48-10: 3.1.0 bump f35dd658 pushed to main by the maintainer ('pushed main, yes today's date is ok'); CHANGELOG [3.1.0] and tag date 2026-12-15; only release text changed since v3.1.0-rc.3
+- [Phase 48]: 48-10: v3.1.0 tag stays UNKNOWN - verify in C-28-091 until plan 48-12; DOC-03 not marked complete until 48-11 to 48-13 finish
 
 ### Pending Todos
 
@@ -3391,8 +3394,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-15T07:53:37.557Z
-Stopped at: Completed 48-09-PLAN.md
+Last session: 2026-12-15T08:33:09.017Z
+Stopped at: Completed 48-10-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
