@@ -2994,9 +2994,15 @@ Recent decisions affecting current work:
 
 ### Pending Todos
 
-- [2026-12-02] [release] Fix Phase 46 deferred review findings WR-20, WR-21, IN-45 to IN-47 (+ Node 26 fs census) — [todo file](.planning/todos/pending/2026-12-02-phase-46-deferred-review-findings.md)
 - [2026-11-29] [general] Bound agent probes and clean up after a second OOM kill — [todo file](.planning/todos/pending/2026-11-29-bound-agent-probes-after-second-oom-kill.md) — Needs Suggested approach (TBD in planning):.
+- [2026-12-16] [general] Define a branching model with multiple options — [todo file](.planning/todos/pending/2026-12-16-define-a-branching-model-with-multiple-options.md) — Needs TBD. Shape it in discussion. Candidate directions:.
+- [2026-12-05] [security] Repeat the 47-15 red-team attacks on Codex CLI, OpenCode, GitHub Copilot CLI and Pi (R-11) — [todo file](.planning/todos/pending/47-red-team-other-hosts.md)
+- [2026-12-05] [workflow] Detect a role spawn that skipped Workflow 17's enqueue and claim steps (flag 2) — [todo file](.planning/todos/pending/47-wf17-claim-on-spawn.md)
+- [2026-12-15] [agent-factory/roles/orchestrator.md, install/host-tools.ts (sub-agent sets), agent-factory/roles/consultant.md] Explore a dynamic role agent the Orchestrator writ… — [todo file](.planning/todos/pending/dynamic-role-agent.md)
+- [2026-12-15] [install/install.ts (closing notes), README.md step 1] Point users at the config reference from the installer notes and the README — [todo file](.planning/todos/pending/factory-config-reference-pointer.md)
+- [2026-12-15] [agent-factory/ (roles, workflows), AGENTS.md, install/ (adapters)] Run a harness audit for improvement ideas — [todo file](.planning/todos/pending/harness-audit.md)
 - [2026-11-27] [scripts/upstream-git.ts] Run the 45-06 graft-protection check on Windows git when Windows support is added — [todo file](.planning/todos/pending/windows-graft-check-45-06.md)
+- [2026-12-15] [.github/workflows/ci.yml, install/*.test.ts, scripts/runnable-ref/*] Make the CI `test (windows-latest)` job green, or decide to drop it — [todo file](.planning/todos/pending/windows-test-job-red.md)
 - [2026-11-27] [agent-factory/workflows/00-bootstrap-greenfield.md, agent-factory/workflows/20-upstream-sources.md] Give the bootstrap UNKNOWN - verify stack item … — [todo file](.planning/todos/pending/wr10-bootstrap-unknown-stack-item.md)
 
 ### Blockers/Concerns
