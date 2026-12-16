@@ -1,20 +1,16 @@
 ---
 gsd_state_version: "1.0"
-milestone: v3.1
-milestone_name: Upstream design, consultation and one-command install
-status: completed
-stopped_at: Phase 48 complete — all phases complete
-last_updated: "2026-12-15T20:47:29.636Z"
-last_activity: 2026-12-15
-last_activity_desc: Milestone v3.1 completed and archived
-state_head: 70d9019d1ad7fa0ab9a1bf9ada09ff39a4f353b6
+milestone: v3.2
+milestone_name: Branching, safe runs and roadmap
+status: planning
+last_updated: "2026-12-16T11:33:41.563Z"
+last_activity: 2026-12-16
 progress:
-  total_phases: 6
-  completed_phases: 6
-  total_plans: 136
-  completed_plans: 136
-  percent: 100
-current_phase: 48
+  total_phases: 0
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
 ---
 
 # Project State
@@ -28,10 +24,11 @@ See: .planning/PROJECT.md (updated 2026-12-15 after the v3.1 milestone)
 
 ## Current Position
 
-Phase: Milestone v3.1 complete
+Phase: Not started (defining requirements)
 Plan: —
-Status: Awaiting next milestone
-Last activity: 2026-12-15 — Milestone v3.1 completed and archived
+Status: Defining requirements
+Last activity: 2026-12-16 — Milestone v3.2 started
+
 
 ## Gap-closure round 7 — PLANNED 2026-08-06, ready to execute
 

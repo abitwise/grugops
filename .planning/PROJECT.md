@@ -12,6 +12,8 @@ A user installs grugops on top of the coding-agent CLI they already run, types `
 
 The v2.0 differentiator is strict and mechanical: **"verified" means passed the §14 behavior gate**, recorded as an auditable `verified_by` stamp that the writing agent cannot forge or self-set — never a black-box blackboard.
 
+*Last updated: 2026-12-16 — **Milestone v3.2 "Branching, safe runs and roadmap" started** from the pending todos and `grugops-roadmap-proposal.md`.*
+
 *Last updated: 2026-12-15 after the v3.1 milestone — **Milestone v3.1 "Upstream design, consultation and one-command install" complete and archived** (phases 44–48, 136 plans, 280 tasks; audit `tech_debt`, 56/56 requirements; closeout `override_closeout`). Next: `/gsd-new-milestone`.*
 
 *Last updated: 2026-12-15 after Phase 48 — feature docs and the 3.1.0 release shipped (DOC-02, DOC-03): public pages for upstream sources, build requests and the consultant carry claim anchors, and grugops `3.1.0` is on npm under `latest` from the CI release path with a human-approved stage. All six v3.1 phases are complete; next is the milestone audit and close.*
@@ -37,6 +39,22 @@ The whole kit is **boring on purpose**: ~80+ markdown files under `agent-factory
 - **v3.0 Specialist agents. Shared context. Coordinated work.** (phases 35–43.1, 10 phases, 182 plans, shipped 2026-11-21): made the kit easier to read and kept its state files small. Graph memory was decided against and not built. Planning state moved under `memory-bank/plans/` behind one constants-only path authority. The board became a one-line-per-ticket overview, NFRs and traceability became one file per record with indexes, and nine byte budgets are checked in grugops and, through `tools/grugops/state-check.js`, in host repos. `install --migrate` moves an old-layout repo to the v3 layout without deleting an original. A Tech Lead scores tickets for junior, mid and senior engineer adapters, and a Designer role exists. The caveman voice was retired and all 19 roles were rewritten in plain English. Workflow 17 gives the Orchestrator one flow home that refills free capacity from disk. Roles may declare skills (the evaluation ratified none). The README and layered docs tell the new story, with a generated reference page per agent and skill. Closed **`tech_debt` by accepted override** (51/51 requirements; integration 11/12, flows 3/4; verification for phases 36–43 stale, not re-run). Ubuntu CI on main is green again (run 44882392482); Windows stays red. Audit: `milestones/v3.0-MILESTONE-AUDIT.md`.
 
 - **v3.1 Upstream design, consultation and one-command install** (phases 44–48, 6 phases, 136 plans, shipped 2026-12-15): a repository declares a read-only upstream design source pinned by commit and entry blob, and one installed reader (`tools/grugops/upstream.js`) checks the pin at session start and reads listed items only at the pin. Tickets cite upstream IDs, checked at each pin; a question or change that belongs upstream becomes a build request with a closed lifecycle that a human carries, and an upstream that owns the architecture decides the stack without moving a grugops floor. One parameterized consultant role answers alone or as a panel that reports where its lenses disagree, and every role has a generated native sub-agent on the five non-Claude hosts, each run live by a named human. A named human chooses how finished work lands through one `delivery` setting (pull request or local `main`, human or agent merger). grugops `3.1.0` is on npm and installs with `npx grugops@3.1.0 --<agent>`, released from CI with trusted publishing and a human-approved stage. Closed **`tech_debt` by accepted override** (56/56 requirements; integration 8/9, flows 3/3; verification for phases 44–47.1 stale, not re-run). Ubuntu CI and the packed-install jobs are green on main; Windows stays red. Audit: `milestones/v3.1-MILESTONE-AUDIT.md`.
+
+## Current Milestone: v3.2 Branching, safe runs and roadmap
+
+**Goal:** A host repository follows a named branching model that reaches a protected `main`, agent runs cannot take down the orchestrator or leave dead state behind, and the owner sees a roadmap above the board; the Orchestrator can write a bounded, verified role for out-of-the-ordinary work, and Windows CI is green.
+
+**Target features:**
+- **Branching model.** Named models `trunk`, `github-flow` and `integration-branch`. With `integration-branch`, work lands locally on `develop` (or another named branch), and the agent pushes it and opens or updates one pull request per batch to the protected host `main`, which a human merges. GitFlow release and hotfix branches are deferred. The git host stays the hard floor.
+- **Safe runs and recovery** (todo: second OOM kill). A probe rule (time and memory limits, stop background commands before hand-back), orchestrator-isolation notes (`UNKNOWN - verify` where not tested live), session-start recovery of dead claims with uncommitted edits marked unverified, an offer to clean up leftover worktrees (never deleting unasked), and a `--check` report plus re-install fix for a recorded `kitRoot` that does not exist on this machine.
+- **Claim-on-spawn check** (flag 2). A check reports a role note with no matching claimed or done subtask.
+- **Small fixes.** The installer closing notes and README point to the config field reference; WR-10/WR-04 bootstrap workflow text.
+- **Host roadmap** (from `grugops-roadmap-proposal.md`). A seed `memory-bank/plans/roadmap.md` (stages Done/Now/Next/Later, size, forecast as a range of working days plus a confidence, never a date; one `Now` at a time), a contract checked by `state-check.js`, workflow hooks, and size and follow-up metrics. Token cost stays a manual entry.
+- **Dynamic role agent.** A harness audit and a benefit check first, then an Orchestrator-written role for work no fixed role covers, with a separate verifier, bounded by the floors every role keeps.
+- **Windows.** `test (windows-latest)` green; the 45-06 graft check run on Windows.
+- **Multi-host red-team** (R-11). The 47-15 attacks prepared for Codex CLI, OpenCode, GitHub Copilot CLI and Pi; a named human runs them live.
+
+**Boundaries:** lean, about five phases; release `3.2.0` (additive minor, tag `v3.2.0`); phase numbers continue from 49.
 
 ## Most Recent Milestone: v3.1 Upstream design, consultation and one-command install (shipped 2026-12-15, tech debt accepted)
 
@@ -235,9 +253,9 @@ This is a largely **introspective** milestone: most work improves grugops's own 
 
 ### Active
 
-<!-- Next-milestone requirements will be defined via /gsd-new-milestone (fresh REQUIREMENTS.md). -->
+<!-- Current-milestone requirements live in .planning/REQUIREMENTS.md. -->
 
-_No milestone is active. Start the next one with `/gsd-new-milestone`; phase numbers continue from 49._
+**Milestone v3.2 is active** (started 2026-12-16): see `## Current Milestone` above and `.planning/REQUIREMENTS.md`.
 
 **Carried out of v3.1 (accepted open at close, 2026-12-15):**
 
@@ -443,6 +461,8 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
+*Last updated: 2026-12-16 — **Milestone v3.2 "Branching, safe runs and roadmap" started** from the pending todos and `grugops-roadmap-proposal.md`.*
+
 *Last updated: 2026-12-15 after the v3.1 milestone — **Milestone v3.1 "Upstream design, consultation and one-command install" complete and archived** (phases 44–48, 136 plans, 280 tasks, 1,069 commits, 2026-11-24 → 2026-12-15; audit `tech_debt`, 56/56 requirements; closeout `override_closeout`: stale verification for phases 44–47.1 and the 696 deferred items the CLI writer cannot acknowledge were accepted by the human). Archived to `milestones/v3.1-ROADMAP.md`, `v3.1-REQUIREMENTS.md`, `v3.1-MILESTONE-AUDIT.md`, `v3.1-phases/` and `v3.1-quick/`. Next: `/gsd-new-milestone`.*
 
 *Last updated: 2026-11-21 after the v3.0 milestone — **Milestone v3.0 "Specialist agents. Shared context. Coordinated work." complete and archived** (phases 35–43.1, 182 plans, 423 tasks, 1,396 commits since `v2.2`, 2026-10-20 → 2026-11-21; audit `tech_debt`, 51/51 requirements; closeout `override_closeout`: stale verification for phases 36–43 and 696 deferred items the CLI writer cannot acknowledge were accepted by the human). Archived to `milestones/v3.0-ROADMAP.md`, `v3.0-REQUIREMENTS.md`, `v3.0-MILESTONE-AUDIT.md`, `v3.0-phases/` and `v3.0-quick/`. Next: `/gsd-new-milestone`.*
