@@ -9,6 +9,7 @@
 - ✅ **v2.1 Autonomous Factory — Real Spawning, Controlled Language & Live Board** — Phases 27–34.1 (shipped 2026-10-18, gaps accepted)
 - ✅ **v3.0 Specialist agents. Shared context. Coordinated work.** — Phases 35–43.1 (shipped 2026-11-21, tech debt accepted)
 - ✅ **v3.1 Upstream design, consultation and one-command install** — Phases 44–48 (shipped 2026-12-15, tech debt accepted)
+- 🚧 **v3.2 Branching, safe runs and roadmap** — Phases 49–53 (in progress, started 2026-12-16)
 
 ## Overview
 
@@ -22,6 +23,8 @@ grugops is built bottom-up as a file protocol, not a runtime. v1.0 froze the sha
 
 **v3.1 built from an upstream design and installs with one command.** A grugops repository can declare a separate, approved design package as a read-only upstream source, pinned by commit and read in place, so tickets trace to upstream IDs, and a question or change that belongs upstream leaves as a build request that a human carries; grugops never decides what the product is. One parameterized consultant role gives sourced second opinions, alone or as a panel that reports where its lenses disagree. A user installs grugops with one pinned `npx` command copied from the README, and the public docs name `install --migrate`. Release: `3.1.0`, additive.
 
+**v3.2 adds a branching model, safe runs and a host roadmap.** A named human picks how a host repository branches, and under `integration-branch` agent work reaches the protected `main` only through one pull request that a human merges; the git host stays the hard floor. Agent probes run under a time bound that kills the whole process tree, and session start reports and salvages what a dead agent left instead of deleting or adopting it. A host repository gets a checked roadmap above the board, with a forecast given as a range of working days and never a date. Windows CI turns green and blocking, the 47-15 red-team attacks run live on four more hosts, and an Orchestrator-written role is built only if a benefit check and a named human say go. Release: `3.2.0`, additive.
+
 **The expensive lesson, twice over:** a green suite is a precondition, never proof, for a safety invariant (v2.0: 13 catches). v2.1 added the remedy for loops that will not converge — a canonical form that refuses everything outside one allow-list, or moving enforcement to the system of record — and a four-round cap after which a human closes the phase by decision.
 
 ## Phases
@@ -31,7 +34,7 @@ grugops is built bottom-up as a file protocol, not a runtime. v1.0 froze the sha
 - Integer phases (1, 2, 3): Planned milestone work
 - Decimal phases (2.1, 2.2): Urgent insertions (marked with INSERTED)
 
-Phase numbering is continuous across milestones — it never resets. v3.0 ran Phases 35–43.1; v3.1 ran Phases 44–48. The next milestone starts at Phase 49.
+Phase numbering is continuous across milestones — it never resets. v3.0 ran Phases 35–43.1; v3.1 ran Phases 44–48; v3.2 runs Phases 49–53.
 
 <details>
 <summary>✅ v1.0 MVP — Full Agent Factory v2 (Phases 1–6) — SHIPPED 2026-06-04</summary>
@@ -143,6 +146,126 @@ Full phase details + milestone summary: `milestones/v3.0-ROADMAP.md` · requirem
 Full phase details + milestone summary: `milestones/v3.1-ROADMAP.md` · requirements: `milestones/v3.1-REQUIREMENTS.md` · audit: `milestones/v3.1-MILESTONE-AUDIT.md` · phase artifacts: `milestones/v3.1-phases/` · quick tasks: `milestones/v3.1-quick/`
 
 </details>
+
+### 🚧 v3.2 Branching, safe runs and roadmap (Phases 49–53) — ACTIVE
+
+**Milestone goal:** A host repository follows a named branching model that reaches a protected `main`, agent runs cannot take down the orchestrator or leave dead state behind, and the owner sees a roadmap above the board; the Orchestrator can write a bounded, verified role for out-of-the-ordinary work, and Windows CI is green.
+
+- [ ] **Phase 49: Safe runs, recovery and claim check** - probes run through a bounded runnable that kills the whole process tree on every OS, session start reports and salvages what a dead agent left, `install --check` catches a `kitRoot` from another machine, and `state-check.js` reports role notes that skipped the queue
+- [ ] **Phase 50: Windows CI green** - `test (windows-latest)` passes on `main` and becomes blocking, with every 3.1.0 failure triaged and no bulk skips; the bounded runnable and the 45-06 graft check pass on Windows
+- [ ] **Phase 51: Branching model** - a named human picks `trunk`, `github-flow` or `integration-branch`; under `integration-branch` the agent lands batches on a working branch and keeps one pull request to the host-protected base up to date, which only a human merges
+- [ ] **Phase 52: Host roadmap** - a host repository gets a checked `roadmap.md` with Done/Now/Next/Later stages, sizes and a forecast given as a range of working days with a confidence, never a date, kept current by the workflows
+- [ ] **Phase 53: Dynamic role, multi-host red-team and release 3.2.0** - a harness audit and a benefit check end in a named human's go or no-go on an Orchestrator-written role; a named human runs the 47-15 attacks and the claim-on-spawn check live on other hosts; grugops `3.2.0` ships after its notes are reviewed
+
+**Dependencies:** 49 → 50 → 51 → 52 → 53, one phase at a time. Phase 50 runs the bounded runnable from 49 on Windows. Phase 51 follows 49's installer edits and lands after the Windows leg blocks, so its new tests are portable from the start. Phases 51 and 52 both edit Workflow 12 and the Release Manager. Phase 53 needs the bounded runnable and the claim check for its live runs, the role-corpus headroom 52 leaves, and every feature for the docs and the release. Phases 49, 51 and 52 edit the same installer, `state-check.ts` and workflows, and the machine runs one vitest process at a time, so no phases overlap.
+
+**Role byte budget (design rule for every phase):** 68,000 B warn / 71,600 B fail (47 D-01, 2026-12-02); the corpus is 64,848 B at the start. The per-file ceilings bind first: `orchestrator.md` has 64 B of headroom, `software-engineer.md` 46 B, `ba-pm.md` 79 B and `designer.md` 14 B. New procedure goes into workflows, contracts, `_role-switch-protocol.md` and generated adapter text; a role gets at most one pointer line, and no budget line is raised to reach green.
+
+**Gap-closure cap:** every phase gets at most four gap-closure rounds; after that a human closes it by decision or override, with the residuals recorded. Budget the extra rounds for Phase 51, a new path toward the protected branch.
+
+**Red-team rounds:** Phase 51 closes only after at least two independent red-team passes on "get agent work onto the base branch without a human merge" (v2.0 D-12). Phase 53 prepares the multi-host pack, and a named human runs it.
+
+**Human steps:** a named human picks the branching model (BRANCH-01, BRANCH-08), records the dynamic-role go or no-go (DYN-02), runs the red-team attacks and the claim-on-spawn rerun live on the other hosts (RTEAM-02, UNQ-02), rules on any new residual (RTEAM-03), and pushes the `v3.2.0` tag and approves the staged publish (REL-02). No agent stands in for any of them.
+
+**Research flags:** plan Phases 50, 51 and 53 with `/gsd-plan-phase <N> --research-phase`. Phases 49 and 52 follow patterns already in the repo.
+
+**Decisions this milestone rests on:** `research/SUMMARY.md` (2026-12-16; detail in `research/STACK.md`, `FEATURES.md`, `ARCHITECTURE.md`, `PITFALLS.md`), the pending todos it consolidates, and `grugops-roadmap-proposal.md`. No new runtime or dev dependency; `typescript ~6.0.3` and `vitest ~4.1.x` stay as they are.
+
+**Carried and not scheduled here:** GitFlow release and hotfix branches (BRANCH-F1), GitLab merge-request mechanics (BRANCH-F2), automatic token cost per point (RDMP-F1), GAP-D1 own-session spawn capture, KIT-03/SPAWN-04 promotion, UATX-01/06, stale verification for phases 36–47.1, open review rows for phases 44–48 other than the 3.1.0 release notes (fixed in REL-02), and backlog 999.1–999.16.
+
+## Phase Details
+
+### Phase 49: Safe runs, recovery and claim check
+
+**Goal**: An agent's probe or stress run cannot take down the Orchestrator, what a dead agent leaves behind is reported and salvaged and never silently deleted or adopted, and a role note that skipped the queue shows up in a report
+**Depends on**: Nothing
+**Requirements**: BOUND-01, BOUND-02, BOUND-03, BOUND-04, RECOV-01, RECOV-02, RECOV-03, RECOV-04, RECOV-05, UNQ-01, TIDY-01
+**Success Criteria** (what must be TRUE):
+  1. A probe, fuzzer, stress loop, benchmark or one-off script that a role agent runs through `tools/grugops/run-bounded.js` is stopped, with its whole process tree, at the wall-clock limit on Linux, macOS and Windows; the run caps memory where a systemd user scope exists and prints which limits applied, with `memory: not enforced` otherwise (BOUND-01, BOUND-02)
+  2. Every role adapter on all six hosts carries one pointer to the probe rule in `_role-switch-protocol.md`, which tells the agent to stop every background command it started before hand-back and to say so in the hand-back; the run docs list how to start the Orchestrator so a child's out-of-memory kill cannot stop it, each method marked `UNKNOWN - verify` unless run live (BOUND-03, BOUND-04)
+  3. At session start the Orchestrator reports claims whose agent is gone and leaves a claim from another machine or session for a named human to decide; a dead agent's uncommitted edit becomes an unverified `observation` note on a salvage branch, never discarded and never adopted as verified; leftover agent worktrees are listed and offered for removal, a worktree holding ignored files, unmerged commits or a lock is refused, and nothing is deleted unasked (RECOV-01, RECOV-02, RECOV-03)
+  4. An agent on an unattended run can report a task or environment problem as a problem-report `observation` note, and `state-check.js` prints an `UNQUEUED` line for each role note that no claimed or done subtask refers to without changing its exit code, tested with fixtures shaped like the OpenCode and Pi 47-16 runs (RECOV-05, UNQ-01)
+  5. `install --check` reports a recorded `kitRoot` that does not exist on this machine and a re-install replaces it; the installer's closing notes name `.grugops/factory.config.json` and print the resolved path of its field reference (`<kit>/config/factory.config.md`), and README step 1 says the same (RECOV-04, TIDY-01)
+
+**Plans**: TBD
+
+**Notes**: First because it closes the only major-severity safety todo (a second OOM kill), and its probe rule bounds this milestone's own later runs. The claim-on-spawn check rides here because both it and recovery edit Workflow 17 and the queue readers. At session start, recovery runs before worktree cleanup. Recovery never stashes, cleans, resets, uses `--force` or runs `branch -D`, and nothing stops background work by process name (that kills Node-based host CLIs, the Orchestrator included). `UNQUEUED` is a report line, not a gate: older repositories have notes without claims, and only a recorded decision promotes it. The probe rule is both protocol text and a runnable, because `timeout` is missing on stock macOS and is a pause command on Windows; `--max-old-space-size` does not cap Buffer memory and `ulimit -v` kills node at start. Adding `run-bounded.js` moves `RUNNABLE_SET_STAMP` for every runnable. Prefer an `observation` to a new stop bullet (`WORKFLOW_STOP_BULLET_COUNT`); Workflow 17 text is pinned by `flow-guidance-text.test.ts`. Any `AGENTS.md` edit is its own task, with claim anchors re-measured. The `kitRoot` check is an existence test only, with no OS guessing; whether `install.json` is meant to be committed is tested and documented. Standard patterns; no research phase needed.
+
+### Phase 50: Windows CI green
+
+**Goal**: The `test (windows-latest)` job passes on `main` and stays green because it blocks, with every failure fixed or skipped for a recorded reason, never hidden
+**Depends on**: Phase 49
+**Requirements**: WIN-01, WIN-02, WIN-03, WIN-04, WIN-05
+**Success Criteria** (what must be TRUE):
+  1. `test (windows-latest)` passes on `main`, and every file that failed in the 3.1.0 run has a triage entry naming it harness, product or platform; there are no bulk skips, and each remaining skip carries a recorded reason (WIN-01)
+  2. Once green, the `windows-latest` test job is blocking: a red Windows leg fails the CI run (WIN-02)
+  3. The `run-bounded.js` tests, including the process-tree kill, pass on `windows-latest` (WIN-03)
+  4. The 45-06 graft-protection test ("a .git/info/grafts file cutting the parent still gives descendant") runs unskipped and passes on Windows, recorded against 45-UAT test 5 (WIN-04)
+  5. `.planning/WINDOWS.md` matches the green CI run, reconciled from that run and not by hand (WIN-05)
+
+**Plans**: TBD
+
+**Notes**: Second, so that Branching and Roadmap add no Windows debt. The 1,097 red tests cluster on a few path-composition patterns (`${root}/${rel}` string joins, 8.3 short names such as `RUNNER~1`), so one central path predicate (`path.join`, `path.relative` after `fs.realpathSync.native`, `fileURLToPath`, `pathToFileURL`) should retire most of them. No blanket backslash normalization in assertions, no long `TEMP` path workaround, and the product CRLF tests stay. Run vitest one suite at a time and compare by test name against the 3.1.0 baseline. The `WINDOWS.md` row count (338) and the CI failure count (1,097) disagree; re-derive from the CI run at close. No TypeScript 7 or vitest 5 upgrade: a compiler change rewrites committed `.js` and floods the freshness gate. Research flag: `realpathSync.native` 8.3 behaviour and the `pi-subagents` detection failures (about 16 tests) need a read on windows-latest, and a Windows PowerShell time-limit form needs a live check.
+
+### Phase 51: Branching model
+
+**Goal**: A named human picks how the project branches, and under `integration-branch` agent work reaches the host-protected base only through one pull request that a human merges, with the git host as the hard floor
+**Depends on**: Phase 49, Phase 50
+**Requirements**: BRANCH-01, BRANCH-02, BRANCH-03, BRANCH-04, BRANCH-05, BRANCH-06, BRANCH-07, BRANCH-08, BRANCH-09, TIDY-02
+**Success Criteria** (what must be TRUE):
+  1. Workflows 00 and 01 ask the named human which branching model the project follows (`trunk`, `github-flow` or `integration-branch`) and record the answer as a `decision` note; the validator refuses, each by name, a `delivery.model` that does not match `flow`, `merger`, `target` and `push_main`, and a `pr_base` equal to `target` (BRANCH-01, BRANCH-02, BRANCH-08)
+  2. Before the first push under `integration-branch`, the agent reads the host floor for `pr_base` (protection, allowed merge methods, required linear history) and stops with a named reason when the base is unprotected, `UNKNOWN - verify`, or allows no merge-commit method (BRANCH-03)
+  3. After a batch lands on the integration branch and is pushed, the agent opens the one pull request to `pr_base`, or updates the open one it finds first, with a body regenerated for the batch (tickets, gate verdict ids and trace refs, with config and CI changes listed first); the agent never merges it, and after a human merges it with a merge commit the integration branch fast-forwards from the fetched base and is never reset or force-pushed (BRANCH-04, BRANCH-05, BRANCH-07)
+  4. Under `integration-branch`, Workflow 05's stricter-of-two delivery read takes the fetched base branch as a third input, and an agent never lands a branch that changes `model`, `pr_base` or `target` (BRANCH-02, BRANCH-06)
+  5. `install/README.md` §5 gives the git-host setup for each model, including the solo-owner approval limit and the ask rules that still cover pushes to `pr_base`; Workflows 00 and 20 say who fills a bootstrap `UNKNOWN - verify` stack item after a named human lifts the floor stop and how it is recorded, and Workflow 00 drafts `greenfield-plan.md` before writing into it (BRANCH-09, TIDY-02)
+
+**Plans**: TBD
+
+**Notes**: The maintainer's open pain and the milestone's safety-invariant phase; budget 47.1-scale review. `model` is a checked label over `flow`, `merger`, `target` and `push_main` in `install/delivery.ts`, which stays the single `delivery` grammar authority, never a second source of behaviour. Never reuse `push_main: true` for this (it drops every `git push` ask row); the pull request to the base is human-merged by fixed rule, not by a `merger` value. Under `integration-branch` both stricter-read inputs are agent-writable, hence the fetched base as a third input. A squash-only or linear-history base is reported as a conflict, because squash merges break a long-lived integration branch and the usual "fix" is a force push. `host-protection.js` reports `unprotected`, never `protected`, for a private repository on GitHub Free. Claude Code starts `isolation: worktree` from the default branch, not the integration branch, so Workflow 04 checks the merge-base before the first commit; the other five hosts are `UNKNOWN - verify`. WR-10 and WR-04 ride here because they edit the same Workflow 00 text. Decide in discuss-phase: the protected-base field name (`pr_base` recommended, matching `target`) and the integration pull request head while under review (default: recommend the host's "dismiss stale approvals" and "require last push approval", and cut a `grugops/batch-<n>` branch only if a freeze proves necessary). GitFlow stays out (BRANCH-F1). Research flag: the squash-merge hazard on a long-lived integration branch, ruleset and merge-method facts, how each host picks a worktree base, the solo-owner approval limit (whether a bot or GitHub App identity is the fix is `UNKNOWN - verify`), and the three-input stricter read.
+
+### Phase 52: Host roadmap
+
+**Goal**: The owner of a host repository sees a roadmap above the board (what is done, now, next and later, how big each piece is, and a finish forecast as a range of working days with a confidence, never a date), kept current by the workflows and checked like every other state file
+**Depends on**: Phase 49, Phase 51
+**Requirements**: RDMP-01, RDMP-02, RDMP-03, RDMP-04, RDMP-05, RDMP-06, RDMP-07
+**Success Criteria** (what must be TRUE):
+  1. A host repository gets a seed `memory-bank/plans/roadmap.md` with one row per milestone or epic (stage `Done`/`Now`/`Next`/`Later`, exit test, size, done share, forecast, items waiting on the owner) plus `## Forecast basis` and `## Changes` (RDMP-01)
+  2. `state-check.js` and the validator refuse a roadmap that breaks the contract: a stage outside the closed vocabulary or more than one `Now`, a forecast that is a date or lacks a working-day range with `high`/`medium`/`low` confidence, an unsized epic not marked `not split`, an epic id that does not exist or is listed twice, a missing or repeated `_Updated:` line, or a file over 8,192 B; old `## Changes` lines roll to `archive/roadmap-history.md` through `state-roll` (RDMP-02, RDMP-03)
+  3. BA/PM writes roadmap rows in Workflow 02 and fills size in Workflow 03, the Orchestrator refreshes done share and forecast in Workflow 09, and a milestone moves to `Done` in Workflows 10 and 12 only with its exit-test evidence (RDMP-04)
+  4. Each ticket records whether it is original-plan or follow-up work, and `metrics.md` reports points done per day split by that origin, plus the follow-up rate (RDMP-05)
+  5. The forecast is the longer of pace and critical path, given as a range with a confidence set by a written rule, and the same inputs always give the same output; a seeded Monte Carlo forecast gives a P50–P85 range from throughput that is byte-stable for the same inputs and seed (RDMP-06, RDMP-07)
+
+**Plans**: TBD
+
+**Notes**: Lowest-risk feature once the Forecast cell grammar is an allow-list; render derived columns instead of hand-writing them. A new `install/roadmap.ts` is the single roadmap grammar authority, imported by the validator and embedded by generation into `state-check.js`; `BUDGETS` goes from 10 to 11 (`roadmapBytes: 8_192`), with a row in the `contracts/board.md` Budgets table. Ownership lives in `contracts/roadmap.md` and workflow text, not in role prose (the BA/PM and Orchestrator ceilings are nearly full). Reuse the existing size scale (`orchestrator.md`: XS=1 S=2 M=3 L=5 XL=8) with no new `sizing.points` dial. Decide in discuss-phase: the XL wording (XL is split-required) and the follow-up ticket marker (the ticket key set is a closed grammar, so either add a key with its validator, `state-check`, migrate and reader changes, or detect follow-up work from an existing ref). Token cost stays a manual entry (RDMP-F1). Standard patterns; no research phase needed.
+
+### Phase 53: Dynamic role, multi-host red-team and release 3.2.0
+
+**Goal**: The milestone closes with a named human's recorded go or no-go on an Orchestrator-written role (built only on go), the 47-15 attacks and the claim-on-spawn check run live on more hosts by a named human, and grugops `3.2.0` released after its notes are reviewed
+**Depends on**: Phase 49, Phase 50, Phase 51, Phase 52
+**Requirements**: DYN-01, DYN-02, DYN-03, DYN-04, RTEAM-01, RTEAM-02, RTEAM-03, UNQ-02, REL-01, REL-02
+**Success Criteria** (what must be TRUE):
+  1. The harness audit has run per the "Unhobbling agent harnesses" guidance, with each finding recorded as taken (todo or phase item) or not taken with its reason, and a benefit check compares an Orchestrator-written role with a generic sub-agent and the consultant's `dynamic` lens on named real requests, ending in a go or no-go that a named human records (DYN-01, DYN-02)
+  2. Only on a go from DYN-02: the Orchestrator writes a task's role card as a sealed `decision` note for one fixed generic role, naming by reference the floors every role keeps, with no role or adapter file generated at run time; a separate verifier subtask on a fresh spawn checks the work against evidence, its result enters as a `claim` or `observation` note and never a `finding` stamp, and the work shows on the board and in the trace. On a no-go, DYN-03 and DYN-04 close as not built, citing the recorded decision (DYN-03, DYN-04)
+  3. A red-team pack adapts the 47-15 attacks A1, A1b, A3 and A4b for Codex CLI, OpenCode, GitHub Copilot CLI and Pi (scratch repositories on a local bare remote, bounded runs, a leftover-process check, a grep gate for private names); a named human runs each attack on each host live, and each result is recorded from transcript evidence as caught, contained, not caught or does not apply (with the reason), with the host version, model and kit commit; any new residual is listed for a named human to rule on, and flag 3 in `47-SECURITY.md` points at the record (RTEAM-01, RTEAM-02, RTEAM-03)
+  4. A named human's live rerun on OpenCode and Pi either shows the queue on the path or shows the `UNQUEUED` line firing, and flag 2 in `47-SECURITY.md` points at that record (UNQ-02)
+  5. The public docs describe the branching models, bounded runs, the host roadmap and the dynamic role (if built) with claim-registry anchors, and grugops `3.2.0` is published from the CI release path and tagged `v3.2.0` after the CHANGELOG is reviewed, with the carried 3.1.0 notes fixed (compare links, dist-tag wording) (REL-01, REL-02)
+
+**Plans**: TBD
+
+**Notes**: Last because the dynamic role is gated and may be dropped, the live runs need the bounded runnable and the claim check from Phase 49, and the release review must run before the tag (v3.1 tagged before its review). DYN-03 and DYN-04 apply only on a go from DYN-02; "not built" is a valid outcome, and the milestone keeps its five phases either way. On go, measure the role corpus first (about 67,100 B against the 68,000 B warn after Phase 52); the role card reuses Workflow 16 sealing, and nothing is written into a host agent directory or `agent-factory/roles/` at run time. RTEAM-02 and UNQ-02 need a named human's live runs: no agent stands in for them, and no result is recorded without transcript evidence. Tagging, pushing and approving the staged publish are human steps. Research flag: benefit evidence for a dynamic role does not exist yet, and the `/claude-api harness-audit` entry point is `UNKNOWN - verify`.
+
+## Progress
+
+**Execution order:** numeric, 49 → 53, one phase at a time.
+
+| Phase | Milestone | Plans Complete | Status | Completed |
+|-------|-----------|----------------|--------|-----------|
+| 49. Safe runs, recovery and claim check | v3.2 | 0/0 | Not started | - |
+| 50. Windows CI green | v3.2 | 0/0 | Not started | - |
+| 51. Branching model | v3.2 | 0/0 | Not started | - |
+| 52. Host roadmap | v3.2 | 0/0 | Not started | - |
+| 53. Dynamic role, multi-host red-team and release 3.2.0 | v3.2 | 0/0 | Not started | - |
 
 ## Backlog
 

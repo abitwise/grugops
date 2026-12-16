@@ -110,12 +110,55 @@ Which phases cover which requirements. Filled during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
+| BOUND-01 | Phase 49 | Pending |
+| BOUND-02 | Phase 49 | Pending |
+| BOUND-03 | Phase 49 | Pending |
+| BOUND-04 | Phase 49 | Pending |
+| RECOV-01 | Phase 49 | Pending |
+| RECOV-02 | Phase 49 | Pending |
+| RECOV-03 | Phase 49 | Pending |
+| RECOV-04 | Phase 49 | Pending |
+| RECOV-05 | Phase 49 | Pending |
+| UNQ-01 | Phase 49 | Pending |
+| TIDY-01 | Phase 49 | Pending |
+| WIN-01 | Phase 50 | Pending |
+| WIN-02 | Phase 50 | Pending |
+| WIN-03 | Phase 50 | Pending |
+| WIN-04 | Phase 50 | Pending |
+| WIN-05 | Phase 50 | Pending |
+| BRANCH-01 | Phase 51 | Pending |
+| BRANCH-02 | Phase 51 | Pending |
+| BRANCH-03 | Phase 51 | Pending |
+| BRANCH-04 | Phase 51 | Pending |
+| BRANCH-05 | Phase 51 | Pending |
+| BRANCH-06 | Phase 51 | Pending |
+| BRANCH-07 | Phase 51 | Pending |
+| BRANCH-08 | Phase 51 | Pending |
+| BRANCH-09 | Phase 51 | Pending |
+| TIDY-02 | Phase 51 | Pending |
+| RDMP-01 | Phase 52 | Pending |
+| RDMP-02 | Phase 52 | Pending |
+| RDMP-03 | Phase 52 | Pending |
+| RDMP-04 | Phase 52 | Pending |
+| RDMP-05 | Phase 52 | Pending |
+| RDMP-06 | Phase 52 | Pending |
+| RDMP-07 | Phase 52 | Pending |
+| DYN-01 | Phase 53 | Pending |
+| DYN-02 | Phase 53 | Pending |
+| DYN-03 | Phase 53 | Pending (only on a go from DYN-02) |
+| DYN-04 | Phase 53 | Pending (only on a go from DYN-02) |
+| RTEAM-01 | Phase 53 | Pending |
+| RTEAM-02 | Phase 53 | Pending (named human's live runs) |
+| RTEAM-03 | Phase 53 | Pending |
+| UNQ-02 | Phase 53 | Pending (named human's live runs) |
+| REL-01 | Phase 53 | Pending |
+| REL-02 | Phase 53 | Pending |
 
 **Coverage:**
 - v3.2 requirements: 43 total
-- Mapped to phases: 0
-- Unmapped: 43 ⚠️
+- Mapped to phases: 43 (Phase 49: 11, Phase 50: 5, Phase 51: 10, Phase 52: 7, Phase 53: 10)
+- Unmapped: 0 ✓
 
 ---
 *Requirements defined: 2026-12-16*
-*Last updated: 2026-12-16 after initial definition*
+*Last updated: 2026-12-16 after roadmap creation (Phases 49–53)*

@@ -2,11 +2,15 @@
 gsd_state_version: "1.0"
 milestone: v3.2
 milestone_name: Branching, safe runs and roadmap
+current_phase: 49
+current_phase_name: Safe runs, recovery and claim check
 status: planning
-last_updated: "2026-12-16T11:33:41.563Z"
+stopped_at: v3.2 roadmap created (Phases 49–53); awaiting human approval
+last_updated: "2026-12-16T16:07:46.000Z"
 last_activity: 2026-12-16
+last_activity_desc: v3.2 roadmap created (5 phases, 43/43 requirements mapped)
 progress:
-  total_phases: 0
+  total_phases: 5
   completed_phases: 0
   total_plans: 0
   completed_plans: 0
@@ -17,17 +21,17 @@ progress:
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-12-15 after the v3.1 milestone)
+See: .planning/PROJECT.md (updated 2026-12-16 at the v3.2 milestone start)
 
 **Core value:** A user installs grugops on top of the coding-agent CLI they already run, types `/grugops`, and gets a disciplined delivery team — a visible board, a shared context where nothing is written until it is *verified*, and an auditable requirement→code→test→release trail — entirely as readable markdown, with a named human choosing how work lands and always confirming production deploys. The v2.0 differentiator: **"verified" means passed the §14 behavior gate**, recorded as a `verified_by` stamp the writing agent cannot forge or self-set.
-**Current focus:** Planning the next milestone (v3.1 shipped 2026-12-15; phase numbers continue from 49)
+**Current focus:** Milestone v3.2 (Branching, safe runs and roadmap) — roadmap created (Phases 49–53); next: discuss and plan Phase 49 (safe runs, recovery and claim check), which uses standard patterns and needs no research phase.
 
 ## Current Position
 
-Phase: Not started (defining requirements)
+Phase: 49 of 53 (Safe runs, recovery and claim check)
 Plan: —
-Status: Defining requirements
-Last activity: 2026-12-16 — Milestone v3.2 started
+Status: Ready to plan
+Last activity: 2026-12-16 — v3.2 roadmap created (5 phases, 43/43 requirements mapped)
 
 
 ## Gap-closure round 7 — PLANNED 2026-08-06, ready to execute
@@ -1045,6 +1049,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 
 ### Roadmap Evolution
 
+- **v3.2 roadmap created (2026-12-16):** 5 phases (49–53), numbering continued from v3.1 (last phase 48, not reset), following the research recommendation in `research/SUMMARY.md` with no change. All 43 v3.2 requirements mapped to exactly one phase, 0 unmapped, 0 duplicated: BOUND-01..04 + RECOV-01..05 + UNQ-01 + TIDY-01 → Phase 49; WIN-01..05 → Phase 50; BRANCH-01..09 + TIDY-02 → Phase 51; RDMP-01..07 → Phase 52; DYN-01..04 + RTEAM-01..03 + UNQ-02 + REL-01/02 → Phase 53. Order: safe runs first (the only major-severity safety todo, and its probe rule bounds later runs), Windows second (so Branching and Roadmap add no Windows debt; WIN-03 tests 49's `run-bounded.js`), then Branching, Roadmap, and the gated dynamic role, live red-team and release last. One phase at a time: 49, 51 and 52 share the installer, `state-check.ts` and workflows, and only one vitest runs at a time. DYN-03/DYN-04 apply only on a go from DYN-02; RTEAM-02 and UNQ-02 need a named human's live runs. Research flags: 50, 51, 53; 49 and 52 standard. Phase 51 needs two independent red-team passes before close. Role byte budget is 68,000 B warn / 71,600 B fail (47 D-01), not the 64,000 / 67,383 in the milestone brief.
 - **v3.1 roadmap created (2026-11-24):** 5 phases (44–48), numbering continued from v3.0 (last phase 43.1, not reset). All 39 v3.1 requirements mapped to exactly one phase, 0 unmapped, 0 duplicated: UP-01..06 + TRC-02 → Phase 44; TRC-01, TRC-03 + BR-01..07 + ARCH-01/02 → Phase 45 (architecture as input merged per S-07); INST-01..10 + DOC-01 → Phase 46; CON-01..08 → Phase 47; DOC-02/03 → Phase 48. TRC-02 sits in 44, not 45, because the trace renderer's runnable embeds `trace-model.ts`, so adding `upstream.js` and the trace change together moves the runnable set and embeds once. Phase 46 is independent of 44–45 and may run in parallel; its first plan readies the manifest for the human `3.1.0-rc.0` name claim (INST-07, S-04). Research flags: 44, 45 (narrow), 46, 47; 48 is standard. One adversarial red-team round each for 44 (untrusted upstream read path) and 47 (new advisory output). Backlog 999.14 promoted; 999.13 promoted in part (its packs part stays backlog).
 - **Phase 34 added (2026-09-19):** Model Effort Dial & Pi Support — (1) per-role reasoning-effort setting on the `models` dial (verify CC frontmatter support first); (2) Pi (pi.dev) as sixth host CLI via the thin-pointer adapter pattern. Appended after Phase 33; not yet in REQUIREMENTS.md (enumerate at plan time).
 - **v2.1 roadmap created (2026-07-28):** 7 phases (27–33), numbering CONTINUED from v2.0 (last phase 26, NOT reset). All **46** v2.1 requirements mapped to exactly one phase — 100% coverage, 0 unmapped, 0 duplicated: KIT-01..03 + SPAWN-01..07 → Phase 27; AUDIT-01..04 → Phase 28; LANG-01..08 → Phase 29; AUTO-01..07 → Phase 30; UATX-01..06 → Phase 31; DASH-01..08 → Phase 32; CAP-01..03 → Phase 33. **Count correction recorded, not silently fixed:** REQUIREMENTS.md prose says "all 41 requirements retained"; the enumerated set is 46 (the "41" predates the final category split). Scope unchanged — the milestone's own founding defect (a hand-maintained count drifting from enumerated reality) caught by counting instead of trusting.
@@ -3441,10 +3446,11 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-15T16:41:18Z
-Stopped at: Milestone v3.1 completed and archived
+Last session: 2026-12-16T16:07:46Z
+Stopped at: v3.2 roadmap created (Phases 49–53); awaiting human approval
 Resume file: None
 
 ## Operator Next Steps
 
-- Start the next milestone with /gsd-new-milestone
+- Review and approve the v3.2 roadmap (Phases 49–53)
+- Then discuss Phase 49 with /gsd-discuss-phase 49, or plan it with /gsd-plan-phase 49
