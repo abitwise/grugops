@@ -1,360 +1,398 @@
 # Feature Research
 
-**Domain:** grugops v3.1 — building from an approved upstream design package, build requests back upstream, one parameterized consultant role, and a one-command install
-**Researched:** 2026-11-24
-**Confidence:** MEDIUM overall. Comparable tools and research findings are cross-checked across at least two sources or read from official docs (MEDIUM under the `classify-confidence` seam). Single-source or secondary-only claims are tagged LOW. Claims about the upstream system's export format are `UNKNOWN - verify`, because that format is not settled.
+**Domain:** grugops v3.2 "Branching, safe runs and roadmap". This milestone adds to a markdown agent-factory kit that runs on top of coding-agent CLIs.
+**Researched:** 2026-12-16
+**Confidence:** MEDIUM overall. Host behaviour comes from vendor docs fetched today (code.claude.com, docs.github.com, git-scm.com, freedesktop.org). Practice patterns come from primary authors (nvie, trunkbaseddevelopment.com, Anthropic engineering, the claude.dev blog). Details on other harnesses (OpenHands, SWE-agent, Codex) come from secondary sources and are marked LOW. The research seam rates every `webfetch` result LOW and a cross-checked `websearch` result MEDIUM. The tags below say where a claim is a vendor doc so the reader can weigh it.
 
-**Scope note.** This file covers only the six v3.1 target features. Everything grugops already ships (roles, shared verified context, board, queue, byte budgets, the per-agent installer, `install --migrate`) is treated as an existing dependency, not as a feature to research. The upstream system is described generically: a separate design system whose first case is a set of agents acting as a game studio. It produces per-idea packages (design, UX, technical, art and audio documents) plus append-only ledgers of decisions, questions and sources with stable IDs. A named human decides there, and a locked decision changes only by supersession.
+Scope note: existing grugops features are not re-researched. They include the `delivery` setting (`flow`, `merger`, `review`, `merge_style`, `push_main`, `target`), the Workflow 17 queue with its session-start TTL sweep, the board, `metrics.md`, ticket sizes `XS`..`XL`, the consultant's `dynamic` lens, and the native sub-agents. They appear here only as dependencies.
 
 ---
 
-## How comparable systems handle each feature (summary)
+## Expected behaviour by feature (what comparable tools and practice do)
 
-| v3.1 feature | What comparable systems do | What that means for grugops |
-|---|---|---|
-| Upstream design sources | Spec Kit, Kiro, BMAD and Tessl all keep the spec **inside the same repository** as the code (`specs/<feature>/`, `.kiro/specs/`, PRD and architecture docs, `.tessl/tiles/`). None of them pins a spec held in a **separate** repository. The pin pattern comes from elsewhere: git submodules record one exact commit; Figma Dev Mode marks a "Ready for dev" design as "Changed" and lets developers compare versions. | Pinning a separate design repository by commit, reading it in place and reporting drift is a **differentiator**. No spec-driven tool surveyed does it, and it matches grugops's "nothing enters unverified" stance. |
-| Traceability upstream | Requirements tools (Jama, DOORS) link items and flag links as **suspect** when the parent changes. Spec Kit claims that when acceptance criteria change, "implementation plans automatically flag affected technical decisions". Kiro's "Sync Files" adds tasks for changed requirements. | Citing upstream IDs is **table stakes** once a source is declared. Flagging tickets whose cited ID was superseded at a new pin is the differentiator. |
-| Build requests | Spec Kit marks gaps inline as `[NEEDS CLARIFICATION: question]` and runs `/speckit.clarify` to ask the human. BMAD's "correct course" writes a Sprint Change Proposal (issue summary, impact analysis, recommended approach, detailed edits, handoff) and needs explicit user approval. RFC processes close with a disposition (merge, close, postpone). ADRs never edit an accepted record: a new record supersedes it and links back. | A file-per-request with stable ID, options and a recommended default, a status lifecycle and a "blocked until a new pin answers" rule is **table stakes** for a cross-system flow. Every comparable tool keeps the question and its answer in the **same** repository. A human carrying requests between two repositories is new ground. |
-| Universal consultant | BMAD "party mode" puts several agent personas in one session. BMAD ships domain expansion packs (for example a 2D game-dev pack) as separate agents. Anthropic's skills guidance argues for one general agent plus curated skills rather than many specialist agents. Research on multi-agent debate finds same-model personas give **correlated** answers, that majority voting explains most of debate's gains, and that sycophancy collapses debates into early consensus. | One parameterized role is consistent with Anthropic's guidance. A panel is worth building only if members answer **independently** and the deliverable is the **disagreement**, not an averaged or voted verdict. |
-| One-command install | `npx bmad-method install` (interactive, with a non-interactive form `--modules … --tools … --yes`); `npx skills add owner/repo -a <agent> -y` (detects installed agents, project scope by default); `npx @opengsd/gsd-core@latest` (prompts for runtime and global/local); `uvx --from git+https://github.com/github/spec-kit.git@vX.Y.Z specify init` (pinned tag); `npx @tessl/cli install …`; `claude plugin marketplace add` then `claude plugin install --scope project` (Claude Code only). | An `npx` command is the established shape for AI dev kits and runs natively on Windows. A `curl \| sh` line does not. Pinning the version in the README command is less common (most tools use `@latest`) but grugops's constraints require it. |
-| `install --migrate` docs | Not a comparable-systems question. | Docs-only. It belongs with the install work because the README rewrite touches the same lines. |
+### F1. Branching model: `trunk`, `github-flow`, `integration-branch` (GitFlow deferred)
+
+**How the practice works**
+
+- **Trunk-based development.** Everyone works on one branch, the trunk. Very small teams commit straight to it. Larger teams use short-lived feature branches that "should be the product of a single dev-workstation", and each developer integrates to trunk "at least once every 24 hours". Teams either release from trunk and fix forward, or cut a release branch just in time and delete it after the release. Feature flags carry unfinished work. (trunkbaseddevelopment.com, primary)
+- **GitHub flow.** Create a branch, commit and push, open a PR, address review, merge, delete the branch. Branch protection can block a merge until required reviews pass. (docs.github.com, vendor doc)
+- **GitFlow.** `main` (production, every merge is a tagged release), `develop` (the integration branch), and feature, release and hotfix branches. The author's 2020 note says: "If your team is doing continuous delivery of software, I would suggest to adopt a much simpler workflow (like GitHub flow)". GitFlow still fits "software that is explicitly versioned, or if you need to support multiple versions". (nvie.com, primary.) This supports deferring GitFlow: grugops hosts that need it are the minority, and its release and hotfix branches double the landing paths.
+- **Integration branch into a protected `main`.** This is GitFlow's `develop` to `main` step without the release and hotfix branches. The closest tool pattern is release-please's **standing release PR**: on each push, one PR per branch is created or updated, and merging it is the act that releases. (release-please docs via search, MEDIUM)
+
+**GitHub facts the integration-branch model rests on** (vendor docs unless marked)
+
+- **Squash merges suit short-lived branches only.** "Squash merging works best for short-lived branches"; on a long-running branch "later pull requests can include commits that were already squashed into the base branch", and the same conflicts must be resolved again. GitHub's advice: "For long-running branches, consider using a merge commit or rebasing the branch before opening the next pull request." **The `develop` to `main` PR therefore needs `merge` style, not grugops's default `squash`.**
+- **The "automatically delete head branches" setting** would delete `develop` after its PR merges. "Branch protection rules and repository rules can also prevent branches being automatically deleted", so `develop` needs a ruleset that at least restricts deletion. That ruleset must not require a PR on `develop`, or the agent's push fails.
+- **`gh pr create` does not detect an existing PR.** Running it twice tries a second PR, and the API returns 422 "A pull request already exists". The open-or-update step must first look up an open PR for head `develop` and base `main`. (cli/cli discussion plus API error shape, MEDIUM. Whether `gh pr list` accepts `--head` and `--base` together on every gh version is `UNKNOWN - verify`.)
+- **A ruleset can limit the allowed merge methods**, and its bypass list can name roles, teams or apps. An agent that uses an admin bypass defeats the hard floor.
+
+**Expected behaviour in grugops**
+
+| Model | Where an agent lands work | What reaches the host's protected branch | Who merges into the protected branch |
+|---|---|---|---|
+| `trunk` | Local `main`, via today's `flow: local-main` | A push of `main`, so only where the host does not protect `main` or explicitly allows that push | Agent locally. The host decides whether a push is accepted. |
+| `github-flow` | A `grugops/<wf>-<id>` branch, via today's `flow: pr` | One PR per ticket | `delivery.merger` (human by default) |
+| `integration-branch` | Local `develop` (or another named branch), via a local merge after the gate | One standing PR from `develop` to `main` that the agent **opens or updates** once per batch | **Always a named human.** The agent never merges this PR. |
+
+Behaviour for `integration-branch`:
+1. The ticket gate (Workflow 05) passes, and the agent merges the work branch into local `develop` (today's `local-main` logic with `target: develop`).
+2. At the end of a batch, the agent pushes `develop`. It never force-pushes, and it pushes only fast-forwards of the remote `develop`.
+3. The agent looks for one open PR from `develop` to `main`. If none exists, it creates one. If one exists, it updates the body.
+4. The PR body is the batch record: tickets landed since the last merge to `main`, each with its gate verdict id and trace refs.
+5. A human merges with a merge commit. After the merge, the agent brings `develop` level with `main` (fast-forward or merge `main` back) before the next batch.
+6. A batch closes at queue drain or when a human asks ("ship the batch"). It is never per ticket: one PR per ticket is `github-flow`.
+
+**Grammar consequence.** `integration-branch` has two merge levels: the agent lands on `develop` (`merger: agent` locally), and a human merges the host PR. Today `flow: local-main` requires `merger: agent`, and `merger` names a single merger. The model therefore needs a separate field for the protected host branch (for example `host_branch: main` next to `target: develop`), and the rule "the PR into `host_branch` is merged by a human" must not be dialable in this model.
+
+**What agents should not do in any model:** push to or merge into a branch the host protects; use an admin or ruleset bypass; force-push or rewrite the integration branch; open a second integration PR; edit branch protection or rulesets through the API (that is host configuration, owned by a human); pick or change the model (only a named human does, through a `human:<name>` decision note, as with `delivery` today).
+
+**Non-GitHub hosts.** GitLab uses `glab mr create`. Its behaviour for an existing open MR from the same branch is `UNKNOWN - verify`. Where no CLI is available, the agent prints the compare URL or the exact command for a human to run.
+
+### F2. Safe runs and recovery after an OOM kill
+
+**What comparable harnesses do**
+
+| Harness | Per-command time bound | Memory bound | Isolation of runaway children | Crash and leftover recovery |
+|---|---|---|---|---|
+| **Claude Code** (vendor docs, fetched 2026-12-16) | Foreground default 2 min (`BASH_DEFAULT_TIMEOUT_MS`), maximum 10 min. **At timeout the command is moved to the background, not stopped**, unless it starts with `sleep` or `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1` is set. A background subagent's command can move after 3 minutes. In local interactive sessions **background commands have no time limit**. Unattended runs (`-p`, SDK, CI) stop them after 30 min by default, 2 h at most (v2.1.285+). | `CLAUDE_CODE_TOOL_MEMORY_LIMIT` (Linux and WSL, v2.1.233+) puts all of a session's Bash, PowerShell and Monitor commands in one memory cgroup. When they exceed it, the kernel kills a command, and "nothing in its result names the cap". Background tasks are also stopped under critical memory pressure, but only when the session has been idle for 30 min or more. | A background command started by a **foreground subagent stops when that subagent's run ends**. Commands started by the main conversation or by a background subagent keep running. On exit Claude Code cleans up background tasks, including children detached through `setsid` or `timeout`. | Worktrees under `.claude/worktrees/` are locked while an agent first runs. A periodic sweep removes old subagent and background worktrees with no changes and **releases locks whose session process has exited**. `-p` runs leave their worktrees and locks behind. A worktree that holds work is never removed without a prompt. |
+| **Codex CLI** (secondary, LOW) | The shell tool takes `timeout_ms`. A feature request reports hangs when the model sets none. | None found | Seatbelt (macOS) and Landlock plus seccomp (Linux) restrict file and network access, not memory | None found |
+| **OpenHands** (mirror of the config plus docs, LOW) | Default sandbox action timeout 120 s (mirror; may have changed) | Docker resource limits through runtime kwargs | Commands run **inside a Docker sandbox container**, apart from the controller | The sandbox is disposable |
+| **SWE-agent** (secondary, LOW) | Per-command timeout. Runs abort after `max_consecutive_execution_timeouts`. | Container limits | SWE-ReX container runtime | The run is disposable |
+| **Aider** (vendor docs) | None | None | None (runs on the host) | **Commits dirty files first**, so the AI's edits sit in their own commits; `/undo` reverts the last AI commit |
+| **Claude Code agent teams** (vendor docs) | n/a | n/a | n/a | Known limitation: "Task status can lag: teammates sometimes fail to mark tasks as completed". Orphaned `claude-swarm` tmux sessions are removed by hand after checking that the lead's pid has exited. |
+
+**The pattern.** Research harnesses get safety by **structure**: a disposable container or cgroup that is killed apart from the controller. Host-resident CLIs (Claude Code, Codex, Aider) rely on timeouts plus opt-in caps, and the Claude Code issue tracker carries many reports of orphaned `&` children that outlive timeouts (LOW, user reports). The capdesk incident matches the documented behaviour: the command passed its timeout, moved to the background, had no time limit in an interactive session, and the agent handed back without stopping it.
+
+**systemd** (vendor docs): `OOMPolicy=` takes `continue`, `stop` or `kill`. With `stop`, "the unit's processes are terminated cleanly by the service manager". The default comes from `DefaultOOMPolicy=`. This explains why one child's OOM stopped the whole tmux scope, the orchestrator included. Whether `OOMPolicy` applies to transient scope units the way it does to services is `UNKNOWN - verify` (the services page does not say; read systemd.scope(5)). The capdesk host's `DefaultOOMPolicy=continue` fix was observed working, which suggests it does.
+
+**Expected behaviour in grugops**
+
+- **Probe rule** (single-source, in the shared role protocol or hard-limits section, one line in AGENTS.md):
+  - Run every probe, fuzzer, sweep, benchmark or one-off script under a time limit and a memory limit. Use the form tested in capdesk: `timeout 300` with `node --max-old-space-size=4096`, which stopped the runaway at 300 s with a 430 MB peak.
+  - Stop a size or depth sweep at the first shape that fails.
+  - Before hand-back, stop every background command the agent started, and say in the hand-back that none are running.
+  - State why the rule exists (the capdesk incident) instead of using emphasis words. The unhobbling guidance says to state when and why a kept rule applies and to avoid boosters.
+- **Host-setting notes** (docs, not mechanism): name `CLAUDE_CODE_TOOL_MEMORY_LIMIT` (Linux and WSL), `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1` (a timeout then stops the command; this also removes other background features), and running the orchestrator in its own scope or with `DefaultOOMPolicy=continue`. Mark each `UNKNOWN - verify` until a live run confirms it on that host. The equivalents on the other five hosts are `UNKNOWN - verify`.
+- **Dead-claim recovery at session start.** The existing TTL sweep already returns stale claims to `pending/`. The addition: for each released or reclaimed claim, check its worktree or branch for uncommitted or unmerged edits. **Never adopt them silently and never discard them.** Record an `observation` note ("leftover edit from `<adapter>` on `<task>`, unverified"), keep the edit apart (a `grugops/salvage-<task>` branch or a labelled stash; Aider's dirty-commit separation is the analogue), and require a role to check it before it is reused.
+- **Worktree cleanup offer.** Read `git worktree list --porcelain` (the format is stable; it shows `locked` and `prunable`) and sort each worktree into one of four groups:
+  - clean and merged: offer removal;
+  - holding changes: keep and report;
+  - locked by a live process: leave alone;
+  - locked by a dead process: report.
+  Remove nothing unless a human says yes, and use `--force` only on explicit request. git needs `--force` twice to remove a locked worktree. Claude Code sweeps its own `.claude/worktrees/` on `cleanupPeriodDays`, so grugops should **report those, not race that sweep**.
+- **`kitRoot` check.** `install --check` reports a recorded `kitRoot` that does not exist on this machine. It names the reason, such as a path in another OS's form (`/Users/...` on Linux, a drive letter on POSIX), and does not edit anything (the doctor never auto-fixes). A re-install replaces the stale value with the resolved kit root instead of carrying it over.
+
+### F3. Claim-on-spawn check
+
+**Comparable practice.** Claude Code's agent teams document the same failure class ("teammates sometimes fail to mark tasks as completed") and offer `TaskCreated` and `TaskCompleted` hooks that can block by exiting with code 2 (vendor docs). That mechanism exists only on Claude Code, and grugops's v3.0 out-of-scope list excludes host-only mechanisms for flow, so a **file-based reconciliation** is the portable equivalent. It is the "output without a job record" check that batch systems run.
+
+**Expected behaviour.**
+1. `state-check.js` (host runnable) lists `.grugops/context/<task>/notes/` folders that hold a sealed role note.
+2. It joins them against `queue/claimed/<task>/claim.md` and `queue/done/<task>.md`.
+3. It reports:
+   - **(a)** a note folder with no claimed or done subtask (the OpenCode and Pi trace);
+   - **(b)** a first note whose `at` is earlier than the claim's `at`;
+   - **(c)** a claim whose `by` does not match the note's `by`.
+4. A finding is a report, not a retroactive block.
+5. Consultant lens tasks follow their lens-thread rule.
+6. Fixtures: one passing run and the two failing live-run shapes. Then re-run live on OpenCode and Pi.
+
+The join key exists today: notes live under `.grugops/context/<task>/`, and the note fence carries `by` and `at` (`agent-factory/contracts/context-note.md`).
+
+### F4. Host roadmap above the board
+
+**Comparable practice**
+
+- **Now / Next / Later** (Janna Bastow, ProdPad): horizons are **levels of confidence, not calendar slots**. Items move toward Now as discovery lowers risk. Dates are optional and added only where they matter. (Vendor-advocacy sources, MEDIUM)
+- **Probabilistic forecasting** (Daniel Vacanti, Troy Magennis):
+  - A forecast is "a date range and a probability".
+  - Forecasts are produced by Monte Carlo resampling of **historical daily throughput**, typically 10,000 trials, and reported at the 50th, 85th and 95th percentiles. The 85th is the usual commitment level.
+  - In one published back-test (ASOS), the 85th percentile was right 90% of the time and the 50th only 68%.
+  - **Split rate** (Magennis) is a multiplier for scope growth: 1.2 means 20% growth, entered as a low-high range. This is the established form of the proposal's "follow-up rate". (Secondary sources, MEDIUM)
+- **Flaw of averages:** dividing points left by average points per day (the proposal's "pace") understates the spread. Monte Carlo over the daily samples is the standard upgrade, and in a zero-dependency TypeScript runnable it is cheap.
+
+**Expected behaviour in grugops** (from `grugops-roadmap-proposal.md`, checked against the practice above)
+- **Seed file** `memory-bank/plans/roadmap.md`:
+  - one row per milestone or epic;
+  - closed stage vocabulary `Done | Now | Next | Later`, with **one `Now` at a time** (a WIP limit for milestones);
+  - columns for exit test, size, done share, forecast, and items waiting on the owner;
+  - sections `## Forecast basis` and `## Changes`;
+  - budget 8192 B, with old Changes lines rolled to `archive/roadmap-history.md`.
+- **Forecast form:** working days as a range plus `high | medium | low`, **never a date**. Derive the confidence word from evidence: few done items or a short history means `low`. An epic with no sized tickets reads `not split`.
+- **Method v1 (deterministic, reproducible):**
+  - pace range = remaining points ÷ (low and median of daily throughput over a window), multiplied by the measured split-rate range;
+  - critical path = the serial ticket chain at the measured cycle time;
+  - forecast = the longer of the two.
+- **Method v2 (differentiator):** a seeded Monte Carlo, so the same inputs give the same bytes and a freshness check is possible. It reports the 50th to 85th percentile range.
+- **Metrics:**
+  - a size unit (XS 1, S 2, M 3, L 5; XL is already split-required);
+  - points done per day, split into original-plan and follow-up work;
+  - follow-up rate: count and share of delivered size;
+  - critical path;
+  - **token cost stays a manual entry** (decided in PROJECT.md).
+- **Ownership:** BA/PM owns order, stage, exit test and size. The Orchestrator owns Done, Forecast and Forecast basis.
+- **Hooks:** Workflow 02 writes the rows; Workflow 03 fills Size; Workflow 09 or each batch refreshes the forecast; Workflows 10 and 12 move a row to Done only when its exit test passed, with an evidence ref.
+
+### F5. Dynamic role agent with a separate verifier
+
+**Comparable practice**
+
+- **Orchestrator-workers** (Anthropic, *Building effective agents*, 2024-12-19): "subtasks aren't pre-defined, but determined by the orchestrator based on the specific input". **Evaluator-optimizer** works "when we have clear evaluation criteria". The same piece says to add complexity "only when it demonstrably improves outcomes".
+- **AutoAgents** (Chen et al., IJCAI 2024): generates task-specific agents during a drafting stage, with separate **Agent Observer and Plan Observer** agents that check the generated roles and the plan. This is the closest published analogue of a generated role plus a verifier.
+- **Self-verification is weak without external signals.** Huang et al. (ICLR 2024, arXiv 2310.01798) found that LLMs "struggle to self-correct their responses without external feedback, and at times, their performance even degrades after self-correction". Gains come from external feedback such as code execution. This supports **a separate verifier that uses evidence (tests, the §14 gate), not a self-check**.
+- **"Unhobbling agent harnesses"** (Lance Martin, claude.dev, 2026-12-08), fetched and summarized in full below. It warns against **fixed sub-agent roles that mirror an org chart**, **mandatory delegation** (+55% cost in their benchmark), and **a reviewer on every tool call** (+89% cost, no accuracy gain). It recommends checking **finished** work against clear completion criteria, sending specific failures back with limited retries, and letting the model "divide work by the context each part needs".
+
+**Expected behaviour in grugops**
+1. **Benefit check before any build.**
+   - Name 3 to 5 real requests that no fixed role covers.
+   - Run each twice: once with the host's generic sub-agent plus a written brief, once with an Orchestrator-written role.
+   - Compare outcome and cost.
+   - Build only on a measured gain. If there is none, record the decision and stop. "No build" is a valid outcome.
+2. **If built:**
+   - The Orchestrator writes a **task-scoped role brief** (goal, why, completion criteria, allowed tools, and floors **by reference** to the shared hard-limits text) into the task's context folder. It is not written into `agent-factory/roles/`: that keeps the single-source rule, and the brief survives as a trace artifact, not a reusable role.
+   - The generic host sub-agent runs that brief.
+   - A **separate verifier** in a fresh context checks the finished output against the written completion criteria and external evidence. The generator cannot stamp its own work as verified (this matches verify-before-write).
+   - Retries are bounded (1 to 2), then a human decides.
+   - The board and trace show it as `role: dynamic:<slug>`.
+3. **Harness audit first.** Run `/claude-api harness-audit` and `/doctor prompt-audit` as the article says. Their findings may change the design, or argue against adding a role at all.
+
+### F6. Windows CI green and F7. multi-host red-team prepared
+
+These are validation work. No external comparison applies. They connect to this milestone in two ways:
+- F2's probe rule names `timeout`. On Windows `timeout.exe` **waits**; it does not bound a command. A Windows form (PowerShell `Start-Job`/`Wait-Job -Timeout`, or Git Bash's coreutils) is `UNKNOWN - verify`.
+- F2's `kitRoot` check must tell POSIX and win32 path forms apart. Both belong in the Windows lane.
+
+---
+
+## Summary of "Unhobbling agent harnesses" and its "Applying this guidance" section
+
+Fetched successfully: https://claude.dev/blog/unhobbling-agent-harnesses/ (Lance Martin, 2026-12-08). The claim that the guidance applies to grugops is an inference until the audit runs. The article's numbers come from a planted-pattern support-desk benchmark that it calls "illustrative".
+
+- **Thesis.** As models improve, structure that once patched a gap starts to over-constrain. Remove patches the model no longer needs. Keep structure that enforces a boundary.
+- **Anti-patterns:**
+  - verification rituals and redundant reviews;
+  - reasoning scaffolds;
+  - fixed process steps and rules decided in advance;
+  - narrow overlapping tools;
+  - mandatory or pre-defined sub-agent roles;
+  - boosters such as IMPORTANT, MUST, CRITICAL (+11% cost);
+  - undersized token budgets (late-shift resolution fell to 41%);
+  - no visibility of elapsed time.
+- **Guidance:**
+  - verify finished work against clear completion criteria, send specific failures back, limit retries;
+  - steer effort with the `effort` parameter, not instructions;
+  - give the goal, the reasons and the completion criteria, and prescribe steps only when order or completeness matters;
+  - remove outdated rules, and state when and why each kept rule applies;
+  - use general tools, and keep narrow tools that enforce a boundary;
+  - tell the model when delegation is worthwhile, never make it mandatory;
+  - show real time and token limits;
+  - keep hard limits as backstops and keep required approvals.
+- **Applying this guidance:**
+  - run `/doctor prompt-audit` (Claude Code instructions: CLAUDE.md and skills), `/claude-api prompt-audit` (prompts, tool descriptions, skills of a custom harness) and `/claude-api harness-audit` (harness code), after `claude update`;
+  - measure with evals before and after, on score **and** cost;
+  - give unattended harnesses a **tool to report task or environment problems** (missing file, failing credential, a tool that fails silently). The harness audit suggests adding one and uses the stored reports as evidence;
+  - re-calibrate as models change.
+- **Relevance to grugops:**
+  - (1) The dynamic role agent matches the article's direction (context-shaped division of work).
+  - (2) The verifier must check finished output, not every step.
+  - (3) The audit will likely question parts of grugops itself: fixed roles, mandatory workflow steps, and emphasis words in role text. Its findings need triage against grugops's floors, which the article says to keep ("keep hard limits as backstops", "keep required approvals").
+  - (4) The "report problems" tool maps onto an `observation` note of a problem kind. That is a small differentiator for F2: a dead agent's environment problems become visible.
 
 ---
 
 ## Feature Landscape
 
-### A. Declared upstream design sources
+### Table Stakes (Users Expect These)
 
-#### Table Stakes (users expect these)
+| Feature | Why Expected | Complexity | Notes |
+|---------|--------------|------------|-------|
+| Named branching model setting, chosen only by a named human | A dogfood owner already asked to "set it as branching model", and the config could not carry it. Every team states its model. | MEDIUM | Extends `install/delivery.ts` grammar. The `human:<name>` decision-note rule is reused from `delivery`. |
+| `integration-branch`: agent pushes `develop` and opens **or updates** one PR to protected `main`; a human merges | This is the maintainer's concrete gap: `flow: local-main` with a protected `main` cannot reach GitHub. | MEDIUM-HIGH | Needs the existing-PR lookup (gh does not detect one), a merge-commit style for that PR, syncing `develop` after the merge, and a separate `host_branch` field. |
+| Validator refuses impossible combinations | `delivery` already refuses `local-main` with a human merger. Users expect the same for models (for example `trunk` with `push_main` onto a branch the host protects). | LOW-MEDIUM | Only the refusals derivable from config. What the host protects is a fact the validator cannot see, so the docs checklist must cover it. |
+| Host setup checklist per model | GitHub settings (auto-delete head branches, rulesets, merge methods) decide whether the model works at all. | LOW | install/README.md §5. Protect `develop` from deletion without requiring a PR on it. |
+| Probe rule: time and memory limits, stop background commands before hand-back | Two OOM kills. Claude Code's documented timeout-to-background behaviour makes this necessary on the primary host. | LOW (text) | Single-source text plus one AGENTS.md line, with claim anchors re-measured (pinned line ranges). |
+| Session-start recovery: dead claims, leftover edits marked unverified | Three stale claims and an unchecked ADR edit were left after the kill. | MEDIUM | The TTL sweep exists. The addition is leftover-edit detection, salvage and an `observation` note. |
+| `--check` reports a `kitRoot` that does not exist here; re-install replaces it | A macOS path was carried onto Linux. The doctor already reports kit-root problems. | LOW | `install.ts:707` keeps the old marker values today. Report-only in `--check`. |
+| Claim-on-spawn reconciliation check | The OpenCode and Pi runs skipped the queue unnoticed. The vendor documents the same class for agent teams. | LOW-MEDIUM | `state-check.js` join of context folders against `claimed/` and `done/`, with fixtures and a live re-run on OpenCode and Pi. |
+| Roadmap seed file with closed stages, one `Now`, forecast as a range plus confidence, never a date | Owners ask "how far, when, at what cost" and the answers are lost in chat. Now/Next/Later and range forecasts are the standard forms. | MEDIUM | Contract checked by `state-check.js`, byte budget 8192 with roll, ownership split BA/PM and Orchestrator. |
+| Size unit and follow-up marking on tickets | Without them no forecast can be computed. The capbook evidence: two thirds of delivered size was follow-up work. | LOW-MEDIUM | Tickets need an origin field (for example `origin: plan|follow-up`, `found_during: <ticket>`). **No such field exists today**; grep found none. |
+| `test (windows-latest)` green | Red since v2.1. A one-command install that "works on Windows" (INST) is not credible while it stays red. | HIGH | Not researched here. Touches F2 (Windows `timeout`, path forms). |
 
-| Feature | Why Expected | Complexity | Notes / dependency on existing grugops parts |
-|---|---|---|---|
-| **Declare one or more sources in config**: an id, a location, a pinned commit, the entry file (manifest) and its blob hash, and the **scope each source owns** (for example product, UX, art, audio, architecture) | Every pinned-dependency mechanism records an exact revision (git submodules store one commit, `mode 160000`). Without a declared scope, no role can tell "upstream decides this" from "grugops decides this", and features C and D depend on that test. | MEDIUM | New key in `agent-factory/config/factory.config.json` plus its doc in `factory.config.md`. **Zero-config first**: no key means no upstream and today's behaviour. The validator's config checks need the new shape. Key name is an open decision. |
-| **Read in place at the pin, never copy** | A package runs to hundreds of KB, far over the state byte budgets. Copying makes a second source of truth that drifts. | MEDIUM | Read the pinned content from git objects (`git -C <source> show <sha>:<path>`), not from whatever the working tree holds, so a moved checkout cannot change what roles read. Needs a local clone that contains the pinned commit. Whether `git show` across repositories works without a fetch is `UNKNOWN - verify`; the practical route is a local clone. Works the same on all six hosts (file reads plus `git`). |
-| **Pin-state report**: the Orchestrator reports when the source's HEAD or the entry file's blob no longer matches the pin | Figma Dev Mode marks a "Ready for dev" design as "Changed" and offers a compare. Requirements tools flag suspect links. Silent drift is the failure users fear most. | LOW–MEDIUM | Orchestrator start-of-session check; also a line in `install --check` and in `tools/grugops/state-check.js`. The report names the drift. It never moves the pin. |
-| **Respect the upstream decision lifecycle**: use only approved or locked items; follow a supersession chain to the live record | ADR practice: accepted records are not edited; a new record supersedes and links the old one. The upstream ledgers work the same way. | MEDIUM | Depends on the upstream export format (statuses, ID grammar, supersession field), which is `UNKNOWN - verify` until the upstream side settles it. Keep the grugops side format-agnostic: a small adapter description in the source declaration rather than a hard-coded parser. |
-| **Missing or unreadable source is reported, never guessed** | grugops's no-fabrication rule. | LOW | Role reports `BLOCKED` and names the source; answers depending on it are `UNKNOWN - verify`. Uses the existing BLOCKED route-back. |
-| **Upstream content enters the shared context only as cited `claim` notes** (upstream ID, source id, pin), never as a `finding` | grugops never gate-verified the upstream decision; a `finding` needs a `§14-gate` or `human:<name>` stamp. | LOW | Existing `note.js` and the context-note contract already admit `claim` with `--ref`. Needs a ref grammar for `<source>:<ID>@<sha>`. |
-
-#### Differentiators
-
-| Feature | Value Proposition | Complexity | Notes |
-|---|---|---|---|
-| **Entry-file blob hash in the pin** | Makes a hand-edited or swapped package evident, not just a moved HEAD. Fits grugops's "verified means a real stamp" stance. | LOW | `git hash-object` or `git rev-parse <sha>:<path>`; no new dependency. |
-| **Pin bump as a recorded human decision, with a changed-ID list** | Between the old and new pin, list the upstream IDs that were added, changed or superseded. This is the impact analysis that requirements tools sell as "suspect links". | MEDIUM–HIGH | Needs the upstream ledger format. The bump itself is a `decision` note under a named human. Grugops never bumps a pin on its own. |
-| **Architecture as given input** | When upstream decides the stack or architecture, the Greenfield Mapper and the Architect take it as input, and a deviation becomes a build request. This stops grugops from quietly re-deciding upstream's architecture. | MEDIUM | Touches `greenfield-mapper.md`, `architect-design.md` and the `default_stack` config default (upstream wins over the default when declared). Who owns architecture is still an open human decision; the proposed default is upstream. |
-| **Gate-scoped build**: build only on decisions locked at a named upstream gate | Lets a prototype start before upstream's final go/no-go, on locked decisions only. | MEDIUM | Open human decision. Depends on upstream exposing a gate marker (`UNKNOWN - verify`). Defer unless the human picks it. |
-
-#### Anti-Features
-
-| Feature | Why Requested | Why Problematic | Alternative |
-|---|---|---|---|
-| Copy or vendor the package into the grugops repository (or into `memory-bank/`) | "Agents can just read it locally" | Breaks the byte budgets, creates a second source of truth, and drifts silently | Read in place at the pin; cite by ID |
-| Auto-follow upstream HEAD or auto-bump the pin | "Always build the latest design" | A surprise mutation of the build's input. It is the same class as the v1.1 out-of-scope "background auto-update". Unapproved upstream work would leak into the build. | Report drift; a named human bumps the pin |
-| Require git submodules | Submodules pin a commit natively | Detached-HEAD and forgot-to-update pitfalls (git book), the user's repository layout is forced, and upstream history lands in the build repository | A config-declared pin over any local clone. A submodule can be one supported location but is not required. |
-| Live link (MCP server, API, URL fetch) to the upstream system | "No human courier needed" | Out of scope for v3.1 (files first). Adds network, auth and host-specific behaviour; the Phase-25 MCP server is Claude-Code-only | Files and a local clone; revisit when carrying files becomes a burden |
-| Re-key upstream IDs into grugops IDs | "One ID scheme" | Breaks the trail back to the upstream decision | Cite upstream IDs verbatim |
-| Writing anything into the upstream repository | "Close the loop automatically" | Violates the ownership split: a human decides on both sides | Build requests carried by a human (feature C) |
-
----
-
-### B. Traceability to upstream IDs
-
-#### Table Stakes
-
-| Feature | Why Expected | Complexity | Notes / dependency |
-|---|---|---|---|
-| **Tickets cite upstream IDs with the pin** (`<source>:<ID>@<sha>`) | Once a source exists, a requirement with no link back to its decision is unauditable. Regulated teams expect parent-to-child traceability. | LOW–MEDIUM | BA/PM role and the ticket contract gain an `upstream` field. Per-ticket traceability files under `memory-bank/plans/` (v3.0 layout) carry it; the trace render shows it. |
-| **Explicit `none` for build-internal tickets** | Infrastructure or tooling tickets have no upstream decision; a forced citation invites a fabricated one | LOW | `upstream: none (build-internal)` is a legal value; the validator refuses an empty field when a source is declared. |
-| **Validator checks that a cited ID exists at the cited pin** | No fabrication: an invented or mistyped upstream ID must fail red | MEDIUM | Needs the upstream ID grammar and ledger location (`UNKNOWN - verify`). Structure check only, in the existing validator style. |
-| **The trace render runs upstream ID → requirement → code → test → release** | That is the stated core value of the trail | LOW–MEDIUM | Extends the existing render; must stay within the trace byte budgets. |
-
-#### Differentiators
+### Differentiators (Competitive Advantage)
 
 | Feature | Value Proposition | Complexity | Notes |
-|---|---|---|---|
-| **Suspect flag on pin bump**: tickets citing an ID that changed or was superseded between pins are marked for review | The core feature requirements tools charge for. Spec Kit promises the same in spirit. | MEDIUM–HIGH | Depends on the changed-ID list (feature A). A flag in the ticket body plus a board-visible marker. |
-| **Reverse coverage**: locked upstream decisions that no ticket cites | Shows what the build has not yet addressed | MEDIUM | Enterprise-dialed; lean skips it. |
+|---------|-------------------|------------|-------|
+| The integration PR body as a batch trace (ticket, gate verdict id, trace refs) | The human merging into `main` sees the auditable requirement→code→test trail for the batch in one place. This matches grugops's core value. | LOW-MEDIUM | Regenerated, not appended by hand, so it stays correct after updates. |
+| Stricter-wins model resolution (target copy vs working branch), as `delivery` does | An agent branch cannot loosen the model. | LOW | Reuse the Workflow 05 step 7 logic. |
+| Leftover-edit salvage branch instead of discard or silent adoption | A dead agent's work is neither lost nor trusted. It goes through verify-before-write like everything else. | MEDIUM | The Aider-style separation is a known pattern. grugops adds the unverified observation note. |
+| Worktree report that defers to the host's own sweep | Cleans grugops's mess without racing Claude Code's `cleanupPeriodDays` sweep or deleting work. | MEDIUM | Four groups from `git worktree list --porcelain`, as described under F2. |
+| Seeded Monte Carlo forecast (P50-P85) with a split-rate range | A probabilistic, reproducible forecast from on-disk history, with no service or database. | MEDIUM | Seeded PRNG so output is byte-stable for a freshness check. Keep v1 deterministic. |
+| Critical-path term in the forecast | Pace alone understates the time when work is serial. The proposal's worked example shows the critical path dominating (11 days against 8). | MEDIUM | Needs ticket-level dependencies. Whether tickets carry `depends_on` today is `UNKNOWN - verify`; epics do. |
+| Problem-report observation for unattended runs | The article's recommended "report problems" tool, as a note kind. It makes environment failures (missing file, dead credential) visible after a crash. | LOW | Comes out of the harness audit. |
+| Dynamic role brief plus separate evidence-based verifier | Covers work no fixed role covers without adding role files, and keeps the verified-memory guarantee. | MEDIUM-HIGH | **Gated on the benefit check.** May end as "not built". |
+| Multi-host red-team pack (47-15 attacks) for Codex, OpenCode, Copilot and Pi | Safety claims backed by adversarial runs on each host, not only Claude Code. | MEDIUM | A named human runs them live. Preparation only in this milestone. |
 
-#### Anti-Features
-
-| Feature | Why Requested | Why Problematic | Alternative |
-|---|---|---|---|
-| Automatic trace links by text similarity | "Saves BA/PM time" | Information-retrieval trace recovery is unreliable, and researchers name link maintenance as a main reason traceability efforts fail. A guessed link is a fabricated link. | BA/PM cites IDs it read; the validator checks they exist |
-| Mandatory upstream citation in lean mode with no source declared | "Consistency" | Taxes solo users who have no upstream | Field required only when a source is declared |
-| Writing grugops ticket IDs back into the upstream ledgers | "Bidirectional trace" | grugops never writes upstream | Upstream may cite a build-request ID in its own answer (see C) |
-
----
-
-### C. Build requests (questions and changes sent upstream)
-
-#### Table Stakes
-
-| Feature | Why Expected | Complexity | Notes / dependency |
-|---|---|---|---|
-| **One file per request with a stable ID**: the question or change, the upstream IDs it touches, the pin it was raised against, options with a recommended default, what is blocked, who raised it and when | Spec Kit's `[NEEDS CLARIFICATION: specific question]` and BMAD's Sprint Change Proposal (issue, impact, recommended approach, edits, handoff) carry the same parts. A request without options and a default is slow to answer. | LOW–MEDIUM | New contract template; one file per record so it fits the v3.0 per-record layout and byte budgets; validator support. Location under `memory-bank/plans/` is the natural fit (`UNKNOWN - verify` against the path authority). |
-| **Status lifecycle**: open → carried → answered / declined / withdrawn | RFC processes close with a disposition (merge, close, postpone); ADRs supersede. A request with no terminal state rots. | LOW | Statuses live in the request file. |
-| **A new board status** for tickets waiting on upstream, visible and time-tracked like Blocked | The 999.14 idea names it; users need to see what is waiting on another system, separately from internal blockers | MEDIUM | Board contract grammar (`agent-factory/contracts/board.md`), validator, `state-check`, the board projector and dashboard, and WIP config (the status carries no limit, like Blocked). Additive: old repositories stay valid. Name is an open decision. |
-| **Blocked until a new pin answers** | The answer must be pinned upstream; a chat reply is not an approved design | MEDIUM | The answer enters as a `claim` note citing the upstream ID and the new pin. Workflow 17's queue keeps the ticket's tasks unclaimable while the status holds. |
-| **A carry list for the human courier** | The human needs one place that says what to take upstream and what came back | LOW | A generated index of open requests (read-only, like the board projector). |
-| **Scope routing**: what the product is → build request; how it is built → grugops decides | The ownership split. Without it every question either goes upstream (slow) or is answered locally (fabrication). | LOW (text) | Uses the source scope declared in feature A. Roles report the new status and route back; only the Orchestrator talks to the human. |
-| **Deduplication**: two roles asking the same thing produce one request listing every blocked ticket | Users dislike being asked the same question twice | LOW–MEDIUM | Orchestrator checks open requests before filing a new one. |
-
-#### Differentiators
-
-| Feature | Value Proposition | Complexity | Notes |
-|---|---|---|---|
-| **Machine-checkable answer link**: a request closes when the new pin holds an upstream record citing the request ID | Closes the loop with proof, not assertion | MEDIUM | Depends on upstream's intake format echoing the request ID (`UNKNOWN - verify`). Without it, a named human marks the request answered. |
-| **Impact section**: tickets, code paths and tests affected | BMAD's correct-course includes impact analysis; it lets the upstream decider weigh the cost | LOW–MEDIUM | Filled by the raising role from the trace. |
-| **Only dependent tickets block** | Other work keeps flowing | LOW | Matches Workflow 17's refill-from-disk flow. |
-
-#### Anti-Features
+### Anti-Features (Commonly Requested, Often Problematic)
 
 | Feature | Why Requested | Why Problematic | Alternative |
-|---|---|---|---|
-| grugops opens issues or PRs in the upstream repository | "Saves the courier step" | Writes upstream; bypasses the human who decides there | Human carries the file |
-| Proceed on the recommended default while waiting, by default | "Don't stall the team" | Builds on an undecided product question, which is the drift this feature exists to stop | A named human may choose to proceed; record it as a `decision` note and keep the request open |
-| An agent answers its own build request, or a consultant answers it | "It knows the domain" | Fabrication of an upstream decision | Upstream-scope questions only become build requests (feature D enforces this) |
-| Questions asked only in chat | Fast | Not auditable; lost at compaction | Every upstream question is a file |
-| Blocking the whole board on one request | "Safe" | Stops unrelated work | Block only the citing tickets |
-
----
-
-### D. Universal consultant (single and panel)
-
-#### Table Stakes
-
-| Feature | Why Expected | Complexity | Notes / dependency |
-|---|---|---|---|
-| **One parameterized role**: topic, lens, question, sources to read, output shape, boundaries | Anthropic's multi-agent research writeup: "Each subagent needs an objective, an output format, guidance on the tools and sources to use, and clear task boundaries." Anthropic's skills guidance favours one general agent plus curated knowledge over a fleet of specialist agents. | MEDIUM | Role near 2 KB (role corpus is about 61 KB against a 64,000 B warning and 67,383 B fail); procedure in a new workflow (Phase 40 D-05 pattern). Adapter generator, `models`/`effort` dials, catalog page, controlled-language guards and role-rule guards all apply. |
-| **Sources first, with citations**; beyond them, only questions outside upstream's scope; otherwise `UNKNOWN - verify` | Anthropic added source-quality heuristics and a citation step because agents favoured low-quality sources. grugops's no-fabrication rule. | MEDIUM | Depends on feature A (sources and scope). Output written as `claim` or `observation` notes through `note.js`. |
-| **Upstream-scope questions become build requests, never opinions** | Otherwise the consultant decides what the product is | LOW (text) | Depends on feature C. |
-| **Advisory only**: no code, no tickets, no gate, no `finding` | Keeps the hard limits; 999.13's advisory-only rule | LOW | The admission path already refuses an unstamped `finding`. |
-| **Orchestrator-only dispatch on a `CONSULT` request** from BA/PM, System Analyst, Architect, Designer, or a human | Cost control and one dispatcher | LOW–MEDIUM | New request word in the role-switch protocol and the Orchestrator; engineers, QE and Release do not request it. |
-| **Structured answer**: answer, confidence, sources, assumptions, what would change the answer | Makes the advice checkable by the requester | LOW | Workflow template. |
-| **Runs on request only when no config** | Zero-config first; multi-agent use costs about 15 times the tokens of a chat (Anthropic) | LOW | Dial default. |
-
-#### Differentiators
-
-| Feature | Value Proposition | Complexity | Notes |
-|---|---|---|---|
-| **Panel mode whose deliverable is the disagreement** | Research shows same-model personas give correlated answers and that majority voting explains most of debate's gains. A panel that ends in a vote adds cost and little signal. A panel that ends with where and why the lenses disagree gives the human the decision points. | MEDIUM–HIGH | New workflow section; enterprise default via a dial (name open). |
-| **Independent first answers**: each lens writes its position before seeing the others; one synthesis step lists agreements and disagreements | Sycophancy and conformity collapse debates into early consensus; one study reports agents adopting the majority answer up to 85.5% of the time | MEDIUM | On Claude Code each lens can run in its own spawned context. On the five sequential hosts the lenses share one context, so they are **not** independent: label that output honestly as a single-context panel. |
-| **A skeptic lens is always on the panel** | Devil's-advocate interventions target conformity (Janis-inspired); a study found the skeptic adds the most diversity while advocate and domain-expert agents stay redundant (LOW: preprint) | LOW | Lens list in the workflow. |
-| **Mixed tiers through the `models` dial** | Some decorrelation | LOW | Honest limit: errors correlate more for models from the same developer (Kim et al., ICML 2025), so mixed tiers of one vendor decorrelate only weakly. Banned-claims gate applies to any "more accurate" claim. |
-| **A small lens catalogue** with one-line charters (customer, operator, finance, regulator, skeptic, security, accessibility, platform rules) | 999.13's finding: quality comes mostly from curated content, not the persona name | LOW–MEDIUM | Kept in the workflow, not in role text, to protect the role byte budget. |
-| **Reuse earlier consult notes unless the pin changed** | Saves repeat consults | LOW–MEDIUM | Read-before-write is already Workflow 16. |
-
-#### Anti-Features
-
-| Feature | Why Requested | Why Problematic | Alternative |
-|---|---|---|---|
-| One consultant role per domain (game designer, artist, sound artist, …) | "Specialists answer better" | Role sprawl against a near-full byte budget; Anthropic's guidance is one general agent plus curated knowledge; packs need the Out of Scope marketplace line amended (999.13) | One role, lens as a parameter; packs stay in 999.13 |
-| Multi-round debate where lenses read and answer each other | "Debate finds truth" | Choi et al. (NeurIPS 2025): voting alone matches debate in most cases; conformity and sycophancy erode correct minority answers; extra rounds multiply cost | Independent answers, one synthesis |
-| Averaged consensus or a vote count as the output | "Give me one answer" | Hides the minority view; reads as false certainty | Disagreement section; the human decides |
-| Persona theatre (named characters with backstories) | Engaging | A "persona tax" on accuracy is reported for small models (LOW: preprint); breaks voice discipline | Plain lens charters |
-| Panel on every consult | "More rigour" | About 15× tokens per multi-agent run; Anthropic advises adding complexity only when it demonstrably improves outcomes | Lean = single, enterprise = panel, on-request without config |
-| Engineers, QE or Release call the consultant directly | Convenience | Bypasses the dispatcher and its cost control | `CONSULT` request via the Orchestrator |
-| Runtime-generated consultant roles (999.13's dynamic draft) | Flexibility | Unratified role text inside the factory | Defer to 999.13 |
-| Same-model LLM-as-judge picking the panel's winner | Automates the decision | Liang et al. (EMNLP 2024) find an LLM judge favours the side its own model produced | The human decides from the disagreement section |
-
----
-
-### E. One-command install
-
-#### Table Stakes
-
-| Feature | Why Expected | Complexity | Notes / dependency |
-|---|---|---|---|
-| **One copy-paste command in the README that works on macOS, Linux and Windows** | Peer kits all ship a one-liner (`npx bmad-method install`, `npx skills add …`, `npx @opengsd/gsd-core@latest`, `uvx … specify init`) | MEDIUM | `npx` runs natively in PowerShell and cmd; `curl \| sh` does not. Node 22+ is already a prerequisite, so `npx` adds no new prerequisite. |
-| **No clone**: the package carries the kit | The stated v3.1 goal | MEDIUM | `install/kit-source.ts` derives the kit from a source root; a published package must contain exactly that set (`files` whitelist) and resolve its root relative to the installed entry point. `package.json` today is `"private": true`, named `grugops-tooling`, so a publish manifest is new work. npm name availability: `UNKNOWN - verify`. |
-| **Version pinned in the command** (`…@3.1.0` or `#v3.1.0`) | grugops's constraints; reproducible installs. Spec Kit documents a pinned tag form. | LOW | The README line joins the version-bump set (`VERSION`, `plugin.json`, `package.json`) with a test that they match. Most peers default to `@latest`; grugops should not. |
-| **Default target is the current repository**, shown and confirmed; `--yes` for CI | "No hand-named target"; the installer already prompts when the target defaults to the working directory | LOW | Name the git root, not just cwd, when run from a subfolder (`UNKNOWN - verify` against the installer's current rule). Watch flag collision: `npx` has its own `--yes`. |
-| **Agent selection** (`--claude`, `--codex`, …) or a prompt | `npx skills add` detects agents or prompts; BMAD takes `--tools` | LOW | Existing `agent-picker.ts` and per-agent flags. |
-| **Dry run as a flag, not only an env var** | `DRY_RUN=1 npx …` does not work in PowerShell or cmd | LOW | `--dry-run` already exists in `install.ts`; the README must show the flag form. |
-| **Same channel for uninstall, update, check and migrate** | Users expect `npx <pkg>@<ver> uninstall` beside install | MEDIUM | Today `uninstall.js` is a second entry point; a package with one `bin` needs a subcommand or a second named bin (npx picks the single bin, or the bin matching the package name). |
-| **Zero runtime dependencies, no postinstall** | grugops constraint; supply-chain hygiene | LOW | Empty `dependencies`; dev tooling never published. |
-| **Clear Node-version refusal** | `npx` can start on an older Node; the bin must check `>=22` itself and say so | LOW | First lines of the entry point. |
-
-#### Differentiators
-
-| Feature | Value Proposition | Complexity | Notes |
-|---|---|---|---|
-| **Agent auto-detection** from what the repository already has (`.claude/`, `.agents/`, `.opencode/`, …) | Fewer flags to read about | LOW–MEDIUM | Suggest, then confirm; never write an agent's files without a flag or a yes. |
-| **npm provenance on publish** | Lets users tie the package to a CI build | LOW–MEDIUM | Needs the human's npm account and CI setup; `UNKNOWN - verify` as to which publish path the human wants. |
-| **Claude Code plugin marketplace as a second one-liner** | Native Claude Code path, versioned updates | LOW | Already shipped as a form; gives namespaced `/grugops:<cmd>` only, so it cannot be the universal one-liner. PLUGIN-01 is the existing candidate. |
-
-#### Anti-Features
-
-| Feature | Why Requested | Why Problematic | Alternative |
-|---|---|---|---|
-| `curl … \| sh` as the primary command | Common for CLIs | No Windows parity; a dropped connection can run a truncated script; the script is usually unsigned | `npx` with a pinned version |
-| `@latest` in the README | Always current | Non-reproducible; a compromised release reaches every new user; BMAD's docs tell users to pin when they get a stale beta | Pinned version, bumped per release |
-| `npm install -g grugops` (global `$PATH` binary) | Shorter repeat commands | Out of scope since v1.1 | `npx` runs from the npm cache and installs nothing on `$PATH`. The human should still record whether that satisfies the v1.1 rule. |
-| Installer that runs `git clone` | Reuses the current flow | Needs git and network, downloads the whole repository (about 3,700 tracked files including planning records) | Ship the kit in the package |
-| Background or on-run auto-update | Convenience | Out of scope since v1.1 (surprise mutation) | Explicit `--update` |
-| A TUI wizard | Friendlier | Out of scope since v1.1 | The existing single confirm prompt |
-| Run from the GitHub repository (`npx github:<owner>/<repo>#<tag>`) as the main path | No npm publish needed | Behaviour of npm's git fetcher for this repository (tarball vs clone, whether the `files` whitelist applies, whether `prepare` runs) is `UNKNOWN - verify`; it may fetch the full repository | Use it only as a fallback if publishing to npm is refused |
-
----
-
-### F. `install --migrate` in the public docs
-
-| Kind | Item | Complexity | Notes |
-|---|---|---|---|
-| Table stakes | README.md, docs/usage.md and docs/how-it-works.md name `install --migrate`, and a public page links docs/pre-v3-state-layout.md | LOW | Carried from v3.0. The docs freshness and public-vocabulary gates apply. If the README install line changes to an `npx` form (feature E), write the migrate line in the same form. |
-| Anti-feature | Copying the pre-v3 page into the README | — | Link it; keep the README short. |
+|---------|---------------|-----------------|-------------|
+| GitFlow release and hotfix branches now | It is a familiar standard. | Doubles the landing paths. Its author recommends GitHub flow for continuously delivered software. | Defer. `integration-branch` covers the `develop` to `main` need. |
+| Agent merges the integration PR, or uses a ruleset bypass | Speed | Crosses the hard floor; "auto-merge to protected branches" is out of scope. | A human merges. The agent reports the PR is ready. |
+| Agent configures branch protection or rulesets through the API | "Set it up for me" | Host settings are the hard floor, and an agent writing its own floor defeats it. | A docs checklist plus `--check` advisories. A human applies the settings. |
+| Squash-merging `develop` into `main` | `squash` is the grugops default | GitHub says squash suits short-lived branches. Later PRs re-include squashed commits and conflicts repeat. | `merge` style for the integration PR. Squash stays for per-ticket work branches. |
+| One PR per ticket in integration mode | It feels safer | That is `github-flow`. It defeats batching and floods the human. | One standing PR, updated per batch. |
+| Auto-deleting worktrees, claims or leftover edits | Tidiness | Destroys work. The installer contract forbids deleting user content unasked. | Report, offer, salvage. |
+| Killing processes the agent did not start | "Clean up everything" | It could kill the user's own work or another session. | Stop only what the agent started, and say so in the hand-back. |
+| A grugops supervisor daemon or process watchdog | Real isolation | Out of scope: no runtime, no daemon. | Document host settings (memory cgroup env var, OOM policy). The rule lives in prose plus an AGENTS.md line. |
+| Roadmap with dates or a Gantt chart | Executives ask for dates | A false precision the evidence does not support. The proposal and practice both say ranges. | Working-day range plus confidence, and an optional human-entered target date marked as the owner's. |
+| A single-number forecast, or a forecast from estimates instead of history | Simplicity | The flaw of averages. Estimates ignore follow-up growth. | Range from historical throughput times the split rate. |
+| Automatic token-cost reader from host logs | Cost visibility | Host-specific, privacy-sensitive, and decided against: cost stays a manual entry. | A manual `Cost` cell marked `UNKNOWN - verify` when blank. |
+| Fixed new roles for every gap ("add a data-migration role") | It looks thorough | Grows the role byte budget (about 61 KB against a 64,000 B warning) and goes against the unhobbling guidance against org-chart roles. | A task-scoped dynamic brief, if the benefit check shows a gain. |
+| Per-step reviewer for the dynamic role | It looks safe | +89% cost with no accuracy gain in the article's benchmark. | One verifier on the finished output against written criteria. |
+| A dynamic role that self-verifies | Cheaper | Intrinsic self-correction is unreliable (Huang et al.), and it breaks verify-before-write. | A separate verifier plus external evidence. |
 
 ---
 
 ## Feature Dependencies
 
 ```
-[A] Declared upstream sources (pin, scope, read-in-place)
-    ├──required by──> [B] Traceability to upstream IDs
-    │                     └──enhanced by──> [A] changed-ID list ──> [B] suspect flags
-    ├──required by──> [C] Build requests (scope routing, pin-answers-request)
-    │                     └──requires──> new board status (board contract, validator, state-check, projector)
-    ├──required by──> [D] Consultant "sources first" + scope check
-    │                     └──requires──> [C] (upstream-scope questions become build requests)
-    └──required by──> Architecture as input (Greenfield Mapper, Architect)
+delivery setting (v3.1, 47.1)  ──required by──> F1 branching model
+  ├─ Workflow 05 step 7 (stricter-wins) ──reused by──> F1 model resolution
+  ├─ Workflow 05 step 8 (landing) ──extended by──> F1 integration-branch push + PR open/update
+  └─ installer ask rules (follow delivery, 47.1 D-13) ──must follow──> F1 model (gh pr merge on host_branch stays ask/deny)
 
-[D] Consultant (single) ──required by──> [D] Panel mode
-[D] Panel mode ──enhanced by──> models dial (mixed tiers)
-[D] Panel independence ──conflicts on sequential hosts──> single shared context (label honestly)
+Workflow 17 queue + TTL sweep (v3.0) ──required by──> F2 dead-claim recovery
+                                     ──required by──> F3 claim-on-spawn check
+context-note fence (by, at, seal; .grugops/context/<task>/) ──join key for──> F3
+state-check.js (v3.0) ──hosts──> F3 check, F4 roadmap contract
 
-[E] One-command install ──requires──> publish manifest + kit-in-package + pinned README line
-[E] ──enhances──> [F] (README install and migrate lines share one form)
-[F] has no dependency on A–D
+F2 probe rule ──conflicts on Windows with──> `timeout` meaning (F6 must define the Windows form)
+F2 kitRoot check ──needs──> win32/posix path-form detection ──tested by──> F6 Windows CI
+
+ticket sizes XS..XL (Workflow 03) ──required by──> F4 size unit
+ticket origin field (NEW) ──required by──> F4 follow-up rate / split rate
+ticket dependencies (UNKNOWN - verify) ──required by──> F4 critical path
+metrics.md (v1.0) ──extended by──> F4 metrics
+F1 batch boundary ──enhances──> F4 (forecast refresh "per batch")
+
+harness audit ──precedes──> F5 dynamic role (may change or cancel it)
+consultant `dynamic` lens + native sub-agents (v3.1) ──baseline compared in──> F5 benefit check
+verify-before-write (WF16, v2.0) ──required by──> F5 separate verifier
+F5 dynamic role ──should run through──> Workflow 17 queue ──checked by──> F3
+
+F3 claim-on-spawn ──re-run live on──> OpenCode, Pi ──overlaps──> F7 multi-host red-team prep
 ```
 
 ### Dependency Notes
 
-- **B, C and D require A.** Citations, scope routing and "answer from sources first" all need a declared source with an owned scope. A must land first.
-- **D requires C.** The consultant's refusal to answer upstream-scope questions is only safe if a build-request route exists for them.
-- **The upstream export format gates parts of A, B and C.** ID grammar, status and supersession fields, and whether upstream echoes a build-request ID are all `UNKNOWN - verify`. The 999.14 idea says the upstream format should settle before grugops fixes the shape of the source declaration. Design the grugops side so these are declared, not hard-coded.
-- **E and F are independent of A–D** and can run in parallel or first. F should land after or with E's README change.
-- **Panel independence conflicts with sequential hosts.** On Codex CLI, Antigravity CLI, OpenCode, Copilot CLI and Pi the Orchestrator loads roles into one context in turn, so lenses see each other. The panel still runs but cannot claim independence there.
+- **F1 requires the `delivery` grammar split.** `integration-branch` needs two merge levels (agent onto `develop`, human onto `host_branch`), and today's `merger` names a single merger. Decide the field shape (`host_branch`, or a `model` key that implies values) before writing workflow text.
+- **F1 and the installer ask rules.** In `integration-branch`, `gh pr merge` against `host_branch` is never the agent's to run. The Claude Code ask rules generated from `delivery` must stay at least `ask` for it in that model. The git host stays the actual floor.
+- **F3 depends on the claim record and note fence only.** No schema change is needed: the folder name is the task id, and `by`/`at` exist. It is the cheapest P1 item and also guards F5 (a dynamic role spawned off-queue would be caught).
+- **F4 requires a new ticket field.** The follow-up rate is the strongest forecast driver in the capbook evidence, and no ticket field records origin today. Add the field to the Workflow 03 and 04 ticket write path before the metrics.
+- **F5 is ordered after the harness audit**, and its build is conditional on the benefit check. Plan it last.
+- **F2 and F6 share the Windows gap.** Write the probe rule with a POSIX form plus an `UNKNOWN - verify` Windows form, and close the gap in the Windows phase.
 
 ---
 
-## MVP Definition
+## MVP Definition (for milestone v3.2)
 
-### Launch with (v3.1)
+### Launch With (v3.2.0)
 
-- [ ] **A: source declaration with pin, entry-file hash and owned scope; read at the pin; drift report** — everything else depends on it
-- [ ] **B: `upstream` field on tickets with explicit `none`; validator checks cited IDs exist at the pin; trace render shows the upstream link** — the core-value trail
-- [ ] **C: build-request file, lifecycle, new board status, blocked-until-new-pin, carry list, scope routing** — prevents fabrication of upstream decisions
-- [ ] **D: single consultant (role near 2 KB plus a workflow), Orchestrator-only `CONSULT`, sources first, upstream-scope questions to C, `claim`/`observation` only** — the consultation core
-- [ ] **D: panel mode with independent first answers, a skeptic lens and a disagreement section; lean single, enterprise panel** — the differentiator the milestone names
-- [ ] **Architecture as input** for the Greenfield Mapper and Architect
-- [ ] **E: pinned `npx` one-liner, kit in the package, current-repo default, `--dry-run` flag form, Node check, uninstall/update/migrate on the same channel**
-- [ ] **F: `install --migrate` in the three public docs plus a link to the pre-v3 page**
+- [ ] **F1 `integration-branch` plus named `trunk` and `github-flow`.** Grammar, workflow text (04, 05, 12), open-or-update PR, merge-commit style for the integration PR, `develop` sync after merge, host checklist. This is the maintainer's blocking gap.
+- [ ] **F2 probe rule, `kitRoot` check, dead-claim leftover-edit marking.** Two OOM kills. These three are cheap and stop the worst outcome: a silent unverified edit and a lost orchestrator.
+- [ ] **F3 claim-on-spawn check.** Small, and closes registered flag 2.
+- [ ] **F4 roadmap v1.** Seed, contract in `state-check.js`, origin field, size unit, deterministic range forecast with confidence, workflow hooks.
+- [ ] **Small fixes.** Config-field-reference pointers; WR-10 and WR-04 bootstrap text.
+- [ ] **F6 Windows CI green.**
 
-### Add after validation (v3.1.x)
+### Add After Validation (v3.2.x)
 
-- [ ] Changed-ID list on a pin bump and suspect flags on tickets — once the upstream ledger format is stable
-- [ ] Machine-checkable answer link (upstream echoes the build-request ID) — once upstream's intake exists
-- [ ] Reverse coverage report (enterprise)
-- [ ] Agent auto-detection in the installer; npm provenance
+- [ ] **F2 worktree cleanup offer.** Trigger: the leftover-edit marking works, so cleanup has something to defer to.
+- [ ] **F4 seeded Monte Carlo (P50-P85).** Trigger: v1 forecasts exist and enough throughput history has accumulated.
+- [ ] **F5 dynamic role build.** Trigger: the benefit check shows a measured gain over the generic sub-agent.
+- [ ] **F7 live red-team runs.** Trigger: the pack is prepared and a named human is available.
 
-### Future consideration
+### Future Consideration (v3.3+)
 
-- [ ] Gate-scoped build (only decisions locked at a named upstream gate) — waits on a human decision
-- [ ] Live link to the upstream system (MCP or CLI) — out of scope until carrying files is a burden
-- [ ] Ratified domain packs and dynamic consultants — backlog 999.13; needs the Out of Scope line amended
+- [ ] **GitFlow release and hotfix branches.** Only when a host ships explicitly versioned software with several live versions.
+- [ ] **GitLab and other host PR mechanics.** `glab` existing-MR behaviour is `UNKNOWN - verify`.
+- [ ] **Automatic cost per point.** Stays manual until the PROJECT.md decision changes.
 
 ---
 
 ## Feature Prioritization Matrix
 
 | Feature | User Value | Implementation Cost | Priority |
-|---|---|---|---|
-| A: source declaration, pin, read-in-place, drift report | HIGH | MEDIUM | P1 |
-| B: upstream ID citations + validator existence check | HIGH | MEDIUM | P1 |
-| C: build requests + new board status | HIGH | MEDIUM | P1 |
-| D: single consultant | HIGH | MEDIUM | P1 |
-| D: panel with disagreement section | MEDIUM | MEDIUM–HIGH | P1 (milestone names it) |
-| Architecture as input | MEDIUM | LOW–MEDIUM | P1 |
-| E: pinned one-command install | HIGH | MEDIUM | P1 |
-| F: `--migrate` in public docs | MEDIUM | LOW | P1 |
-| Changed-ID list + suspect flags | HIGH | MEDIUM–HIGH | P2 |
-| Machine-checkable answer link | MEDIUM | MEDIUM | P2 |
-| Reverse coverage | MEDIUM | MEDIUM | P2 |
-| Installer agent auto-detection | LOW | LOW–MEDIUM | P3 |
-| npm provenance | MEDIUM | LOW–MEDIUM | P2 |
-| Gate-scoped build | MEDIUM | MEDIUM | P3 |
+|---------|------------|---------------------|----------|
+| F1 integration-branch + named models | HIGH | MEDIUM-HIGH | P1 |
+| F2 probe rule (text + AGENTS.md line) | HIGH | LOW | P1 |
+| F2 kitRoot check | MEDIUM | LOW | P1 |
+| F2 dead-claim leftover-edit marking | HIGH | MEDIUM | P1 |
+| F3 claim-on-spawn check | MEDIUM | LOW | P1 |
+| F4 roadmap v1 (seed, contract, origin field, range forecast) | HIGH | MEDIUM | P1 |
+| F6 Windows CI green | HIGH | HIGH | P1 |
+| F2 orchestrator-isolation notes | MEDIUM | LOW | P1 (docs, `UNKNOWN - verify` tags) |
+| F2 worktree cleanup offer | MEDIUM | MEDIUM | P2 |
+| F4 seeded Monte Carlo | MEDIUM | MEDIUM | P2 |
+| Harness audit (triage findings) | MEDIUM | LOW-MEDIUM | P2 (before F5) |
+| F5 dynamic role + verifier | UNKNOWN until benefit check | MEDIUM-HIGH | P2/P3 (conditional) |
+| F7 multi-host red-team prep | MEDIUM | MEDIUM | P2 |
+| GitFlow | LOW for current hosts | HIGH | P3 |
 
-**Priority key:** P1 must have for v3.1; P2 should have, add when possible; P3 future.
+**Priority key:** P1 must ship in 3.2.0; P2 ships if the phase budget allows; P3 future.
 
 ---
 
 ## Competitor Feature Analysis
 
-| Feature | GitHub Spec Kit | Kiro | BMAD Method | Tessl | grugops v3.1 approach |
-|---|---|---|---|---|---|
-| Where the spec lives | `specs/<feature>/` in the same repository; `.specify/` templates; a constitution of project principles | `.kiro/specs/<feature>/requirements.md`, `design.md`, `tasks.md`; steering in `.kiro/steering/` | PRD, architecture and UX docs in the project | Specs installed as tiles in `.tessl/tiles/` from a registry | A **separate** upstream repository, pinned by commit and read in place |
-| Spec changes | Spec is the source of truth; changes are said to flag affected plan decisions | Edit requirements, then "Sync Files" adds tasks | Correct-course writes a Sprint Change Proposal for approval | Not researched (`UNKNOWN - verify`) | Drift report; human bumps the pin; suspect flags later |
-| Open questions | `[NEEDS CLARIFICATION: …]` markers; `/speckit.clarify` asks the human | Revise requirements in conversation | Correct-course; human approval | Not researched | Build-request file carried upstream by a human; ticket blocked until a new pin answers |
-| Multi-perspective advice | Not a feature | Not a feature | "Party mode": several personas in one session | Not a feature | One parameterized consultant; panel ends with a disagreement section, not consensus |
-| Install | `uvx --from git+…spec-kit.git@vX.Y.Z specify init`, pinned tag supported | IDE download | `npx bmad-method install` (interactive; `--modules … --tools … --yes`); Node 20+ | `npx @tessl/cli install <workspace>/<spec>` | Pinned `npx` one-liner; zero runtime deps; idempotent, additive, dry-run, reversible |
-
-Related comparables: `npx skills add owner/repo -a <agent> -y` (agent detection, project scope default); `npx @opengsd/gsd-core@latest` (prompts for runtime and scope; the `--claude --local` flags appear in GSD's own tooling but were not confirmed in public docs: `UNKNOWN - verify`); `claude plugin marketplace add` + `claude plugin install --scope project` (Claude Code only, scripted with `--yes`).
+| Feature | Claude Code (host) | Codex CLI / OpenHands / SWE-agent | Aider | Our Approach |
+|---------|-------------------|-----------------------------------|-------|--------------|
+| Branching / landing | Creates PRs with `gh pr create`; `/batch` subagents each publish a change; worktrees branch from the default branch | Not a branching-model concern | Commits on the current branch | Named model as config, with a human-only merge into the protected host branch and one standing integration PR |
+| Command time bound | 2 min default, 10 min max; **timeout moves to background**; no background limit in interactive sessions | `timeout_ms` (Codex); 120 s action timeout (OpenHands, LOW); consecutive-timeout abort (SWE-agent, LOW) | None | Prose rule: `timeout` + memory flag, stop background commands before hand-back; document the host env vars |
+| Memory bound | `CLAUDE_CODE_TOOL_MEMORY_LIMIT` cgroup (Linux and WSL) | Container limits (OpenHands, SWE-agent) | None | Point to the host settings; the rule names a per-process cap |
+| Orphan / crash recovery | Cleans background tasks at exit; sweeps old worktrees; releases locks of dead sessions | Disposable sandbox | Dirty-commit separation, `/undo` | TTL sweep (exists), plus a leftover edit marked unverified and kept on a salvage branch, plus a worktree report |
+| Task-state drift | Agent teams: "task status can lag"; `TaskCompleted` hooks | n/a | n/a | File-based reconciliation in `state-check.js`, portable across all six hosts |
+| Dynamic roles | Generic subagent types; agent teams spawn named teammates | n/a | n/a | Task-scoped brief plus a separate evidence-based verifier, only if the benefit check shows a gain |
+| Roadmap / forecast | None (GSD-style roadmaps are external) | None | None | Now/Next/Later file plus a range-and-confidence forecast from on-disk throughput and split rate |
 
 ---
 
 ## Sources
 
-All retrieved 2026-11-24. Confidence per the `classify-confidence` seam: official or cross-checked = MEDIUM; single secondary source = LOW.
+Vendor and primary documentation (fetched 2026-12-16; the seam rates `webfetch` LOW, but these are authoritative vendor pages):
+- [Claude Code tools reference: timeouts, background commands, memory limit](https://code.claude.com/docs/en/tools-reference.md)
+- [Claude Code interactive mode: background Bash commands](https://code.claude.com/docs/en/interactive-mode)
+- [Claude Code worktrees: cleanup, locks, sweep](https://code.claude.com/docs/en/worktrees.md)
+- [Claude Code agent teams: task claiming, limitations, hooks](https://code.claude.com/docs/en/agent-teams.md)
+- [Unhobbling agent harnesses, Lance Martin, 2026-12-08](https://claude.dev/blog/unhobbling-agent-harnesses/)
+- [Building effective agents, Anthropic, 2024-12-19](https://www.anthropic.com/engineering/building-effective-agents)
+- [GitHub flow](https://docs.github.com/en/get-started/using-github/github-flow)
+- [About pull request merges (squash on long-running branches)](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/incorporating-changes-from-a-pull-request/about-pull-request-merges)
+- [Automatic deletion of branches](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-the-automatic-deletion-of-branches)
+- [Available rules for rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets)
+- [gh pr create manual](https://cli.github.com/manual/gh_pr_create)
+- [git-worktree](https://git-scm.com/docs/git-worktree)
+- [systemd.service OOMPolicy](https://www.freedesktop.org/software/systemd/man/latest/systemd.service.html)
+- [Aider git integration](https://aider.chat/docs/git.html)
+- [A successful Git branching model, with the 2020 note of reflection](https://nvie.com/posts/a-successful-git-branching-model/)
+- [Trunk Based Development](https://trunkbaseddevelopment.com/)
+- [Huang et al., Large Language Models Cannot Self-Correct Reasoning Yet (arXiv 2310.01798)](https://arxiv.org/abs/2310.01798)
+- [Chen et al., AutoAgents (arXiv 2309.17288, IJCAI 2024)](https://arxiv.org/abs/2309.17288)
 
-**Spec-driven tools**
-- GitHub Spec Kit docs and quickstart — https://github.github.com/spec-kit/ , https://github.github.com/spec-kit/quickstart.html (MEDIUM)
-- Spec Kit `spec-driven.md` (`[NEEDS CLARIFICATION]`, constitution, change propagation) — https://github.com/github/spec-kit/blob/main/spec-driven.md (MEDIUM)
-- Spec Kit pinned install and upgrade — https://github.github.com/spec-kit/install/one-time.html , https://github.github.com/spec-kit/upgrade.html (MEDIUM)
-- Microsoft Learn, Spec Kit module — https://learn.microsoft.com/en-us/training/modules/spec-driven-development-github-spec-kit-enterprise-developers/3-examine-github-spec-kit (MEDIUM)
-- Kiro specs and best practices — https://kiro.dev/docs/specs/ , https://kiro.dev/docs/specs/best-practices/ (MEDIUM)
-- BMAD install and getting started — https://docs.bmad-method.org/how-to/install-bmad/ , https://docs.bmad-method.org/tutorials/getting-started/ (MEDIUM)
-- BMAD correct-course (Sprint Change Proposal) — https://skills.sh/bmad-code-org/bmad-method/bmad-correct-course ; mirror of the 4.x task https://cdn.jsdelivr.net/npm/@ptnglobal/bmad-method@4.43.1/bmad-core/tasks/correct-course.md (LOW: mirrors, not the official repository)
-- Tessl launch and registry — https://tessl.io/blog/tessl-launches-spec-driven-framework-and-registry/ , https://tessl.io/registry/tessl-labs/spec-driven-development (LOW)
+Secondary sources (MEDIUM or LOW; used for patterns, not exact values):
+- [cli/cli discussion 5792: gh pr create with an existing PR](https://www.Github.com/cli/cli/discussions/5792)
+- [release-please action](https://github.com/GoogleCloudPlatform/release-please-action)
+- [ProdPad: Now-Next-Later roadmap](https://www.prodpad.com/glossary/now-next-later-roadmap/), [ProdPad: roadmaps don't need deadlines](https://www.prodpad.com/blog/product-roadmaps-dont-need-deadlines/)
+- [ASOS tech blog: The Full Monte (85th percentile back-test)](https://medium.com/asos-techblog/the-full-monte-901d721b8532)
+- [Scrum.org: forecasts using probabilities (Vacanti)](https://www.scrum.org/resources/blog/create-faster-and-more-accurate-forecasts-using-probabilities)
+- [Troy Magennis, Forecasting using data (split rate)](https://hanssamios.com/dokuwiki/troy_magennis_-_forecasting_using_data_-_quickly_answering_how_big_how_long_and_how_likely)
+- [OpenAI: Inside the Codex sandbox](https://openai.com/index/inside-the-codex-sandbox/); [Codex issue 4775 (timeouts)](https://github.com/openai/codex/issues/4775)
+- [OpenHands sandboxes overview](https://docs.openhands.dev/openhands/usage/sandboxes/overview.md); OpenHands `sandbox_config.py` mirror (LOW)
+- [SWE-agent deep dive (consecutive timeouts)](https://dev.to/truongpx396/swe-agent-deep-dive-build-your-own-guide-ade) (LOW)
+- Claude Code issue reports on orphaned background children, for example [#93794](https://claudeissues.com/issue/93794-background-jobs-in-a-bash-tool-call-are-orphaned-not-reaped-39-yes-processes-peg) and [#68647](https://claudeissues.com/issue/68647-bash-tool-runaway-child-processes-are-memory-uncapped-and-outlive-their-parent-s) (LOW, user reports)
 
-**Decision and change practice**
-- Martin Fowler, Architecture Decision Record — https://www.martinfowler.com/bliki/ArchitectureDecisionRecord.html (MEDIUM)
-- Microsoft Azure Well-Architected, ADR — https://learn.microsoft.com/en-us/azure/well-architected/architect-role/architecture-decision-record (MEDIUM)
-- UK GDS Way, architecture decisions — https://gds-way.digital.cabinet-office.gov.uk/standards/architecture-decisions.html (MEDIUM)
-- Rust RFC process (FCP, merge/close/postpone) — https://rust-lang.github.io/rfcs/ (MEDIUM)
-- Figma Dev Mode statuses and compare changes — https://help.figma.com/hc/en-us/articles/26781702258583-Dev-Mode-statuses-and-notifications (MEDIUM)
-- Suspect links in requirements tooling — https://arxiv.org/pdf/2609.28600 (JPL, Jama suspect links); trace-link maintenance burden https://arxiv.org/pdf/1602.07633 (LOW)
-- Git submodules (one pinned commit, detached HEAD and update pitfalls) — https://git-scm.com/book/en/v2/Git-Tools-Submodules (MEDIUM)
-
-**Multi-agent and consultant research**
-- Anthropic, How we built our multi-agent research system — https://www.anthropic.com/engineering/multi-agent-research-system (MEDIUM)
-- Anthropic, Building effective agents — https://www.anthropic.com/engineering/building-effective-agents (MEDIUM)
-- Anthropic, Equipping agents for the real world with Agent Skills — https://www.anthropic.com/engineering/equipping-agents-for-the-real-world-with-agent-skills ; Building agents with Skills — https://claude.com/blog/building-agents-with-skills-equipping-agents-for-specialized-work (MEDIUM)
-- Kim et al., Correlated Errors in Large Language Models, ICML 2025 — https://proceedings.mlr.press/v267/kim25e.html (MEDIUM)
-- Choi, Zhu, Li, Debate or Vote, NeurIPS 2025 — https://arxiv.org/abs/2508.17536 (MEDIUM)
-- Liang et al., Encouraging Divergent Thinking through Multi-Agent Debate (Degeneration-of-Thought; judge bias), EMNLP 2024 — https://aclanthology.org/2024.emnlp-main.992 (MEDIUM)
-- Yao et al., Peacemaker or Troublemaker: How Sycophancy Shapes Multi-Agent Debate — https://arxiv.org/abs/2509.23055 (LOW: preprint)
-- Conformity in LLMs, Devil's Advocate intervention — https://arxiv.org/abs/2410.12428 (LOW)
-- The Cost of Consensus (conformity up to 85.5%) — https://arxiv.org/pdf/2605.00914 (LOW: preprint)
-- Talk Isn't Always Cheap: failure modes in multi-agent debate — https://arxiv.org/abs/2509.05396 (LOW: preprint)
-- More Debate, Same Evidence (skeptic adds diversity; structural ceiling) — https://arxiv.org/pdf/2608.00243 (LOW: preprint)
-- Beyond Symmetric Agents (persona tax in small models) — https://arxiv.org/pdf/2609.35875 (LOW: preprint)
-
-**Installers**
-- npm `npx` (bin selection, install prompt, `--yes`) — https://docs.npmjs.com/cli/v11/commands/npx (MEDIUM)
-- npm package spec (git URLs, `github:` shorthand, `#ref`) — https://docs.npmjs.com/cli/v11/using-npm/package-spec (MEDIUM)
-- npm `init <initializer>` → `create-<initializer>` — https://docs.npmjs.com/cli/v11/commands/npm-init (MEDIUM)
-- Vercel skills CLI (`npx skills add`, `-a`, `-g`, `-y`) — https://vercel.com/docs/agent-resources/skills , https://vercel.com/changelog/introducing-skills-the-open-agent-skills-ecosystem (MEDIUM)
-- GSD core package — https://github.com/open-gsd/gsd-core (LOW for flag details)
-- Claude Code plugin install and CLI reference — https://code.claude.com/docs/en/plugins/install , https://code.claude.com/docs/en/plugins/cli-reference (MEDIUM)
-- `curl | sh` risks — https://www.kicksecure.com/wiki/Dev/curl_bash_pipe , https://sysdig.com/blog/friends-dont-let-friends-curl-bash , https://arp242.net/curl-to-sh.html (MEDIUM, with the counterpoint noted)
-
-**grugops internal inputs (read 2026-11-24)**
-- `.planning/PROJECT.md` (Current Milestone, Active, Out of Scope)
-- `.planning/phases/999.14-upstream-design-sources-and-universal-consultant/999.14-IDEA.md`
-- `.planning/phases/999.13-consultant-and-business-domain-packs/999.13-IDEA.md`
-- `agent-factory/config/factory.config.json`, `agent-factory/contracts/board.md`, `agent-factory/workflows/16-context-read-write.md`, `install/README.md`, `install/install.ts`, `install/kit-source.ts`, `package.json`
+Internal inputs: `.planning/PROJECT.md`; the todos for branching, the OOM kill, claim-on-spawn, the dynamic role and the harness audit; `grugops-roadmap-proposal.md`; `agent-factory/config/factory.config.md` (`delivery`); `agent-factory/workflows/17-task-claim.md`; `agent-factory/contracts/context-note.md`; `agent-factory/seed/memory-bank/plans/metrics.md`.
 
 ---
-*Feature research for: grugops v3.1 (upstream design, consultation and one-command install)*
-*Researched: 2026-11-24*
+*Feature research for: grugops v3.2 Branching, safe runs and roadmap*
+*Researched: 2026-12-16*

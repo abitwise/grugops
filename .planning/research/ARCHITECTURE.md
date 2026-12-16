@@ -1,354 +1,372 @@
-# Architecture Research: v3.1 integration (upstream sources, build requests, consultant, one-command install)
+# Architecture Research: v3.2 "Branching, safe runs and roadmap"
 
-**Domain:** file-based agent factory (markdown kit + TypeScript tooling compiled to committed `.js`)
-**Researched:** 2026-11-24
-**Confidence:** HIGH for integration points (every path below was read in the repository on 2026-11-24); MEDIUM for the recommended shapes (they are design proposals that need the human's naming decisions); `UNKNOWN - verify` items are marked inline.
+**Domain:** file-based agent factory (markdown kit plus a TypeScript tooling layer compiled to committed `.js`)
+**Researched:** 2026-12-16
+**Confidence:** HIGH for integration points (every file and line below was read in the repository today); MEDIUM for the dynamic-role design (no benefit evidence yet); LOW for host facts taken from vendor pages (the research seam classifies `webfetch` as LOW; marked where used).
 
-Scope: only the seven v3.1 features. The upstream system is described generically as "an upstream design system" that produces an approved design package with stable IDs in ledgers (decisions, questions, sources) and a named human who decides.
+This is a subsequent-milestone study. It names what changes in the existing grugops architecture, not a new system. One correction to the brief comes first, because it changes what fits.
 
----
+## Correction to the brief: the role byte budget moved
 
-## Standard Architecture
+The brief quotes a 64,000 B warning and a 67,383 B fail for the role corpus. Those were the v3.0 lines. A named human raised both on 2026-12-02 for Phase 47 (decision 47 D-01), and the guard now reads:
 
-### System overview (v3.1 additions marked `+`)
+- `scripts/check-foundation-guards.ts:3684` `ROLE_CORPUS_FAIL = 71600`
+- `scripts/check-foundation-guards.ts:3686` `ROLE_CORPUS_WARN = 68000`
+- Measured today with `node scripts/check-foundation-guards.js`: **role corpus 64,848 B over 21/21 files; 3,152 B to the warning, 6,752 B to the fail.**
 
-```
-                          HUMAN (decides; carries build requests across; edits the pin)
-                               │                         ▲
-            edits pin in       │                         │ reads BR files, answers upstream
-     .grugops/factory.config.json                        │
-                               ▼                         │
-┌───────────────────────────── KIT (read-only, <kitRoot>/…) ───────────────────────────────┐
-│ roles/orchestrator.md  roles/ba-pm.md  roles/system-analyst.md  roles/architect-design.md │
-│ roles/designer.md  roles/greenfield-mapper.md  + roles/consultant.md                      │
-│ workflows/16 (notes)  17 (claim+flow, + pin check at session start)                       │
-│ + workflows/19-consult.md   + workflows/20-upstream-sources.md                            │
-│ contracts/board.md (+ Awaiting Upstream column)  + contracts/upstream.md                  │
-│ config/factory.config.md (+ `upstream`, + `consult` keys)                                 │
-└──────────────────────────────────────────────────────────────────────────────────────────┘
-        │ role text (pointers only)                      │ procedure
-        ▼                                                ▼
-┌──────────────── STATE (target repo, read/write) ─────────────────┐   ┌── + UPSTREAM (read-only, third root) ──┐
-│ .grugops/factory.config.json  (+ upstream.sources[] pins)        │   │ <path>/  manifest entry file + docs     │
-│ .grugops/context/<task>/notes/  (claim/observation answers)      │◄──┤ pinned by commit + blob hash           │
-│ .grugops/queue/{pending,claimed,done}  (+ consult subtasks)      │   │ read in place, never copied, never     │
-│ memory-bank/plans/board.md  (+ ## Awaiting Upstream column)      │   │ written by grugops                     │
-│ memory-bank/plans/tickets/<ID>.md                                │   └────────────────────────────────────────┘
-│ + memory-bank/plans/build-requests/BR-<n>.md                     │                ▲
-│ memory-bank/plans/traceability/  (+ upstream: refs → Requirement)│                │ git rev-parse / hash-object
-└──────────────────────────────────────────────────────────────────┘                │
-        ▲ host runnables (tools/grugops/*.js, generated embeds)                     │
-        │ note.js  claim.js  state-check.js  state-roll.js  trace-render.js  + upstream.js ─┘
+The corpus total is not the binding limit. The per-file ceilings (`ROLE_CEILINGS`, `scripts/check-foundation-guards.ts:3581-3602`, first number = FAIL) are:
 
-INSTALL PATH:  + one command (e.g. npx <pkg>@<ver>)  →  + install/cli.js dispatcher  →  install/install.js (unchanged contract)
-```
+| File | Bytes now | FAIL ceiling | Headroom | Consequence for v3.2 |
+|------|-----------|--------------|----------|----------------------|
+| `orchestrator.md` | 6,482 | 6,546 | **64 B** | No new Orchestrator prose. One routing-matrix token at most, or trim first. |
+| `software-engineer.md` | 4,936 | 4,982 | **46 B** | No change. |
+| `ba-pm.md` | 3,147 | 3,226 | **79 B** | Roadmap ownership must live in workflows, not here. |
+| `designer.md` | 2,943 | 2,957 | 14 B | No change. |
+| `architect-design.md` | 3,186 | 3,242 | 56 B | No change. |
+| `consultant.md` | 1,935 | 2,016 | 81 B | No change. |
+| `tech-lead.md` | 3,934 | 4,128 | 194 B | Probe rule cannot be added per role. |
+| `qe-e2e.md` | 2,704 | 2,944 | 240 B | As above. |
+| `security-nfr.md` | 3,673 | 3,970 | 297 B | As above. |
+| `release-manager.md` | 2,922 | 3,273 | 351 B | Room for one branching-model pointer line. |
+| `_role-switch-protocol.md` | 2,937 | none (corpus only) | corpus | The one role-side file that can take a new section. |
 
-### Component responsibilities (new and modified)
+The guard comment at `:3681-3683` says: never raise either corpus line to reach green; a raise needs a new recorded human decision, and a role over budget moves detail into the workflow that runs it (Phase 40 D-05). Workflows have no byte ceiling. **Design rule for every v3.2 feature: procedure goes into workflows, contracts and the protocol; roles get zero lines or one pointer.**
 
-| Component | Status | Responsibility | Implementation |
-|-----------|--------|----------------|----------------|
-| `agent-factory/contracts/upstream.md` | NEW | Authoritative schema: the `upstream` config block, the pin, the upstream ref grammar (`upstream:<source>:<id>@<commit>`), the build-request file grammar, the "third root" rule | Markdown contract, same style as `contracts/board.md` and `contracts/context-note.md` |
-| `scripts/upstream-model.ts` | NEW | One authority for the config-block shape, the ref grammar predicate and the pin comparison | TS module, imported by the validator and embedded into the host runnable |
-| `scripts/runnable-ref/upstream.ts` → `tools/grugops/upstream.js` | NEW | Host pin check: `check` verb exits 0 (pins match), 1 (drift, one line per source), 2 (could not run, e.g. no git) | Host runnable with a generated embed region, like `note.ts` / `state-check.ts` |
-| `agent-factory/workflows/20-upstream-sources.md` | NEW | Procedure: read in place, pin check, cite upstream IDs, raise a build request, answer a build request from a new pin, architecture-as-input | Workflow with the eight `WORKFLOW_SECTIONS` |
-| `agent-factory/workflows/19-consult.md` | NEW | Consultant procedure: CONSULT request note, Orchestrator-only dispatch, sources-first order, upstream-scope → build request, panel mode, dial | Workflow |
-| `agent-factory/roles/consultant.md` | NEW | ~2 KB parameterized role (topic + lens), advisory only | Role with the nine `ROLE_SECTIONS` in order |
-| `memory-bank/plans/build-requests/` | NEW (state dir) | One file per build request | Seed `.gitkeep`, path constant, byte budget |
-| Board column `Awaiting Upstream` (name TBD) | NEW | Visible status of a ticket parked on a build request | Unlimited heading form, outside the flow |
-| `trace-model.ts` `classifyRef` | MODIFIED | Route `upstream:` refs to the Requirement column; reserve `BR` prefix | One rule + `RESERVED_PREFIXES` entry |
-| `validate-agent-factory.ts` | MODIFIED | Form-check `upstream` and `consult` keys; budget the BR directory | Presence-guarded checks in `checkConfigForm`; `directoryFindings` call |
-| Orchestrator, BA/PM, SA, Architect, Designer, Greenfield Mapper roles | MODIFIED | One pointer line each (byte-budget bound) | Detail lives in WF19/WF20 |
-| WF00, WF02, WF03, WF04, WF09, WF16, WF17 | MODIFIED | Steps that cite upstream, park/unpark tickets, run the pin check, list the new column | Workflow text |
-| `install/cli.ts` → `install/cli.js` | NEW | One-command entry: dispatches `install` / `uninstall` / `--check` / `--migrate` / `--update` to the existing binaries | Tiny Node dispatcher with a shebang |
-| `package.json` (or a publish manifest) | MODIFIED | `bin`, `files` allowlist, version agreement with `agent-factory/VERSION` | Depends on the mechanism the STACK research picks |
+Adapters have their own pointer ceiling: `AD_WARN = 3072`, `AD_FAIL = 4096` (`scripts/check-foundation-guards.ts:1594-1595`). The Claude Code Orchestrator adapter is 3,753 B today (WARN), so it has 343 B before FAIL.
 
----
+## Correction to the brief: AGENTS.md line ranges are advisory
 
-## Integration map, feature by feature
+`docs/audit/28-claim-registry.md` § "Why `line` is recorded and not checked" (lines 128-134): the claim-anchor gate asserts the file, the anchor's presence and the **verbatim text of the contiguous slice below the anchor**. It does not assert line numbers. The recorded numbers are already stale (C-28-018 says `102-106`; the slice is at 104-108 today).
 
-Every path below exists today unless it is marked NEW.
+The anchored slices in `AGENTS.md` today (read with `cat -n`):
 
-### Feature 1: Declared upstream sources (config key, pin, read in place, pin-drift report)
+| Anchor | Slice lines | Kind |
+|--------|-------------|------|
+| C-28-010 | 6 | architecture |
+| C-28-011 | 11 | |
+| C-28-012 | 16-18 | |
+| C-28-013 | 21 | |
+| C-28-014 | 26 | |
+| C-28-015 | 39-42 | (kit vs state) |
+| C-28-016 | 45 | |
+| C-28-017 | 52 | (commands rule) |
+| C-28-018 | 104-108 | **safety** (`depends_on` three floors) |
+| C-28-019 | 116 | |
+| C-28-020 | 158-159 | (memory bank and plans list) |
 
-**Config.**
-- `agent-factory/config/factory.config.md` § Fields: add one row for the new key (name TBD; `upstream` used below), plus a `### upstream sub-fields` table, a row in § Config-dial contract (lean → enterprise), and the key added to the § Zero-config defaults enumeration ("A missing key is never an error"). Absent = no upstream; every role runs as today.
-- Proposed shape (MEDIUM, needs the human's names and the upstream manifest format first):
-  ```json
-  "upstream": {
-    "sources": [
-      { "name": "design", "path": "upstream/design", "commit": "<40-hex>",
-        "entry": "manifest.md", "blob": "<40-hex>" }
-    ]
-  }
-  ```
-- Do NOT add the key to `agent-factory/config/factory.config.json` or `agent-factory/seed/.grugops/factory.config.json`. The two are byte-identical (`agent-factory/README.md` claim C-28-031) and both carry the lean baseline, where the block is absent.
-- `scripts/validate-agent-factory.ts` `checkConfigForm()` (line ~675): add an `if ("upstream" in cfgObj)` arm. It follows the file's stated contract: active when present, lenient when absent; an invalid present value is `err()`; an unknown sub-key is refused by name (the `checkpoints` arm's precedent). The shape predicate itself lives in NEW `scripts/upstream-model.ts`, so the validator and the host runnable read one authority (the repository's "one authority per predicate" rule, see `scripts/generate-runnable-embeds.ts` header).
-- Tests that pin the config reference will move: `scripts/config-governance-consistency.test.ts`, `scripts/config-queue-consistency.test.ts`, `scripts/validate.test.ts`, `scripts/floor-invariance.test.ts`, `install/install.test.ts` all read `factory.config.md` (grep 2026-11-24).
+What that means in practice:
 
-**Pin check (drift report).**
-- NEW host runnable `scripts/runnable-ref/upstream.ts`, compiled to `.js`, installed as `tools/grugops/upstream.js`. Verbs: `check` (required). It reads `.grugops/factory.config.json`, and per source runs `git -C <path> rev-parse HEAD`, `git -C <path> rev-parse <commit>:<entry>` (must equal `blob`), and `git -C <path> status --porcelain -- .` (in-place reads are only the pinned content when HEAD equals the pin and the tree is clean). Exit contract copied from `note.ts`'s D-12 contract: 0 match, 1 drift (one `drift <source>: …` line each), 2 could not run (no git, path missing, config unreadable). Exit 2 is never a pass.
-- Precedent for spawning a child process in a runnable: `scripts/runnable-ref/host-protection.ts` (`spawnSync("gh", …)`) and `uat-spec-integrity.ts` (`spawnSync("npx", …)`).
-- Embed: add a row to `EMBED_SPECS` in `scripts/generate-runnable-embeds.ts` with `scripts/upstream-model.ts` roots and `install/state-layout.ts` `GRUGOPS_DIR_REL`. This adds `upstream.js` to `RUNNABLE_SET` and changes `RUNNABLE_SET_STAMP` in all five existing runnables (`claim.js`, `note.js`, `state-check.js`, `state-roll.js`, `trace-render.js`). `state-check` reports `runnable-version-skew` on a host until re-install, which is the intended behavior.
-- Installer: `install/install.ts` copies runnables to `tools/grugops/` (grep shows one site per runnable name). Add `upstream.js`; uninstall reverses through `install/kit-source.ts`. Measured install pins move (`WRITE_PATH_COUNT`, `INSTALLED_FILE_COUNT`, `REMOVABLE_COUNT` and similar, per the Designer commit 3fcb4683 body).
-- Where the Orchestrator runs it: `agent-factory/workflows/17-task-claim.md` § Session start gets one step ("when `upstream` is set, run `node tools/grugops/upstream.js check`; on exit 1 name each drifted source and do not dispatch a role that reads that source"). WF17 is the Orchestrator's flow home and is not in the role byte budget. `orchestrator.md` needs only the key name added to its `## Reads` config list.
+- **Insert outside a slice** (for example a new paragraph after blank line 53, or after line 111): the anchor gate stays green. Update the advisory `line` fields below the insert for hygiene. Run `check-banned-claims` and the imperative-lexicon guard, which scan `AGENTS.md` (`scripts/check-banned-claims.test.ts:402`).
+- **Edit inside a slice**: update the fenced verbatim text in the registry row and re-measure the row's `status` against its `mechanism`. Inside C-28-018 this is a safety row with an accepted finding (F-28-205); avoid it.
+- `AGENTS.md` is 9,660 B; Codex's 32 KiB cap is not a constraint. The "minimal AGENTS.md" rule is.
+- The installer writes `AGENTS.md` into a host only when the host has none (`install/install.ts:10178`). An `AGENTS.md` edit reaches **new** installs only. Existing hosts keep their own file.
 
-**Read in place.**
-- `AGENTS.md` § Kit vs state names two roots (KIT and STATE, claims C-28-015 and C-28-016). The upstream source is a third root: read-only, never written, never copied into `memory-bank/`. Add it as a separate short line rather than editing the anchored invariant paragraph; editing C-28-015/016 requires updating `docs/audit/28-claim-registry.md` verbatim blocks, and `LEGACY_FALLBACK_CLAUSE` in `install/state-layout.ts` mirrors part of that text.
-- Recommendation (MEDIUM): `path` must be repository-relative, so the source sits inside the target repository (a git submodule, or a checkout directory the repo ignores). Reason: OpenCode needed an installer-written `permission.external_directory` rule just to read the kit outside the repo (CLAUDE.md § Per-tool entry files, 34.1 D-14), and Claude Code prompts for reads outside the project. A submodule also carries its own commit pin (the gitlink), which the pin check can cross-read. An absolute path outside the repo is `UNKNOWN - verify` per host.
+## Standard Architecture (as it stands, with v3.2 touch points)
 
-### Feature 2: Traceability to upstream IDs
-
-- Tickets cannot carry upstream IDs in frontmatter: `agent-factory/contracts/board.md` § Ticket documents closes the ticket frontmatter at exactly eight keys and refuses a ninth by name. Upstream IDs therefore travel on note `refs`, the existing trace substrate (`contracts/context-note.md` § provenance fence; `scripts/trace-model.ts` `buildTraceRows`).
-- **Critical ref-shape problem (HIGH, verified in code):** `scripts/board-model.ts` `TICKET_ID = /^[A-Z][A-Z0-9]{0,15}-\d{1,9}$/`. A raw upstream ID such as `DEC-012` or `Q-014` passes `isTicketId`, so `trace-model.ts` `isTicketRef` would treat it as a ticket and `trace-render.js` would create a bogus `traceability/DEC-012.md` row. A namespaced ref with a slash (`upstream:design/DEC-012`) is routed to the **Code** column by `isCodeRef` (any ref containing `/`). Both are wrong.
-- Fix: a grammar `upstream:<source>:<id>@<commit7-40>` (no slash; colon-separated), recognized by a predicate in `scripts/upstream-model.ts`, and one rule at the top of `classifyRef` in `scripts/trace-model.ts` that returns `"Requirement"` for it. Recommendation: reuse the Requirement column rather than adding an `Upstream` column to `TRACE_COLUMNS`. A new column changes every rendered trace file (each gains `## Upstream` / `None recorded.`), so every host trace becomes stale against a fresh render and `npm run freshness:traceability` moves. The Requirement column already means "where this ticket's requirement came from".
-- Add `BR` to `RESERVED_PREFIXES` in `trace-model.ts` so a build-request id on a ref (`BR-3`) is a Requirement link, never a ticket row. (`BR-3` passes `isTicketId` today.)
-- Regenerate: `trace-model.ts` is embedded in `state-check.ts` and `trace-render.ts` (`EMBED_SPECS` rows at lines ~248 and ~289), so `npm run generate:runnable-embeds` and the stamp move. Do this in the same phase as Feature 1's embed row to move the stamp once.
-- Role text: `ba-pm.md` § Trace updates gains "and the upstream refs" (a few bytes). WF02/WF03 steps name the ref grammar by pointing at WF20.
-
-### Feature 3: Build requests (file type, board status, blocked until a new pin, answer as a `claim` note)
-
-**File type.**
-- NEW `memory-bank/plans/build-requests/BR-<n>.md`. NEW constant `BUILD_REQUESTS_REL = \`${STATE_ROOT_REL}/build-requests\`` in `install/state-layout.ts` (the constants-only path authority; `scripts/check-state-paths.ts` and `state-path-scan.ts` read paths from it). NEW seed `agent-factory/seed/memory-bank/plans/build-requests/.gitkeep` (precedent: `plans/archive/.gitkeep`, `plans/nfr/.gitkeep`).
-- Budget: NEW key in `BUDGETS` (`install/state-layout.ts` line 179), e.g. `buildRequestBytes: 8192`. The budgets table in `agent-factory/contracts/board.md` § Budgets is compared two-way against `BUDGETS` by `install/state-layout.test.ts`, so the table gains a row in the same change. The validator's `checkBudgets()` gains one `directoryFindings(BUILD_REQUESTS_REL, …)` call; `state-check` embeds `BUDGETS` (EMBED_SPECS row ~196) and its directory loop, so it is regenerated. This moves "nine byte budgets" to ten; the v3 layout marker (`layout: v3`) does not change, because an absent directory is clean and the change is additive.
-- Grammar (proposal, in `contracts/upstream.md`): closed frontmatter keys `id`, `ticket`, `status` (`open` | `answered` | `withdrawn`), `source`, `asked_pin`, `answered_pin`; body sections `## Question`, `## Upstream IDs`, `## Options` (with the recommended default), `## Blocked work`. Validator check: optional in v3.1 (presence of keys and that every ticket in the new column names an `open` BR). The structure is what a human carries upstream.
-- ID allocation: parallel role agents allocating `BR-<n>` collide. Single writer: the raising role publishes an `observation` note whose body opens `Build-request:` (the body-prefix convention WF04 already uses for `Cause:`, `Resolved:`, `Disputed:`); BA/PM, the translator between upstream and grugops, writes the file in a queued subtask. This also keeps the "BA/PM translates" ownership in the idea file.
-
-**Board status.**
-- The board grammar has no closed column vocabulary: `contracts/board.md` § Headings admits any name in the Limited or Unlimited form; only the Blocked form is fixed to the name `Blocked`. A status is `kebab(column)` (`board-model.ts` `kebab`). So the new status is a new column heading, e.g. `## Awaiting Upstream (WIP unlimited)`, status `awaiting-upstream`. Zero parser change.
-- Why a column and not `Blocked` + a reason (recommended: column, decision for the human): WF09 step 7 escalates anything blocked past `blocked_escalation_days` and `checkpoints.escalate_stale_blocker` fires on it, which is wrong for a wait on an upstream human. A separate column also keeps engineering blocks and upstream waits apart on the board and in `memory-bank/plans/metrics.md` "Blocked time".
-- Files that change for the column:
-  - `agent-factory/seed/memory-bank/plans/board.md`: the heading, plus a row in § Columns (spec §6.1) with a parenthesized Exit owner such as `(BA/PM, on a new pin)`. The text "The 13 columns" becomes 14. `scripts/check-role-rules.ts` `partitionModel()` reads this table: a parenthesized owner keeps the column outside the flow; a bare role name would put it in the flow and trip rule 2.
-  - `scripts/check-role-rules.ts` `BOARD_MOVE_EXCEPTIONS`: every move OUT of the new column claimed by a role needs an entry, and the file says "Adding an entry needs a recorded human decision". Moves INTO it from a column the role owns pass rule 4 without an entry (target outside the flow).
-  - `scripts/board-tracer.test.ts` pins "13 columns" in four places (lines 108, 893, 936, 966).
-  - `agent-factory/workflows/09-daily-sweep.md` names "the frozen set" of columns: add the new column and state that it is not escalated by `blocked_escalation_days`.
-  - Existing repositories: their board lacks the heading, and the validator errors `column "<X>" is not a board column` on a ticket that names it (`checkTickets`). The installer never edits a user's board. WF20 must say: add the heading before the first move into it. The validator's `column-missing` check only covers `wip_limits` columns, so an absent unlimited column is not itself a finding.
-- No new checkpoint is recommended. A parked ticket waits for a human by construction; a new checkpoint id changes `CHECKPOINTS` in `scripts/checkpoints.ts`, which is embedded in `note.js` and moves the roster everywhere (validator refusal of unknown ids, `factory.config.md` roster).
-
-**Answer path.**
-- The human answers upstream, upstream publishes a new commit, the human edits the pin in `.grugops/factory.config.json`. On the next session start the pin check passes; BRs whose `asked_pin` differs from the current pin are candidates. The Orchestrator queues a BA/PM subtask (WF17 step 1) to read the new pinned content, publish a `claim` note per WF16 with refs `[<ticket>, BR-<n>, upstream:<source>:<id>@<commit>]`, set the BR to `answered`, and move the ticket back. `claim` kind needs no stamp and passes `admit()` (`contracts/context-note.md` § required-field rule), so no context-io change is needed. The six-kind schema stays closed.
-- WF04 step 17 already defines a `Fundamental:` change (alters what a requirement delivers). Add: when the requirement cites an `upstream:` ref, a fundamental change is a build request, not a named-human approval inside grugops.
-
-### Feature 4: Universal consultant (role + WF19 + CONSULT + panel + dial)
-
-**Role.** NEW `agent-factory/roles/consultant.md`, frontmatter `kind: role`, `tier:` (core or a new value; `UNKNOWN - verify` which tier values the role schema admits, read `scripts/canonical-frontmatter.ts` ROLE_SCHEMA), `capabilities: read shell web` (shell is needed to run `note.js add`; no `edit`). Nine sections in the validator's order. Hard limits: advisory only; never writes code, a ticket, a board move, a `finding` or a `decision`; answers as `claim` or `observation`; every answer has a source or `UNKNOWN - verify`; an upstream-scope question becomes a `Build-request:` note.
-
-**Every registration a new role moves** (taken from the Designer commit 3fcb4683, which added the last role):
-- `scripts/kit-model.ts` `ROLE_COUNT` 19→20 and `SPAWN_GRANT_SCAN_COUNT` 37→38, each with a dated MOVED comment.
-- `scripts/check-foundation-guards.ts` `ROLE_CEILINGS` new row (measured bytes, FAIL = ceil(bytes×1.12), WARN = ceil(bytes×1.06)).
-- `scripts/model-tiers.ts` `TIERED` new row with `rationale` and `effortRationale`.
-- `docs/audit/28-disposition-register.md` Table A row; `docs/audit/28-safety-surface-exclusions.md`; a style-dispositions record under `docs/audit/29-style-dispositions/`.
-- `scripts/check-banned-claims.ts` `BANNED_CLAIM_SCAN_COUNT` (+2: kit file and generated adapter); `scripts/check-imperative-lexicon.ts` counts (`TECHNICAL_NAMES_COUNT`).
-- Generated: `.claude/agents/grugops-consultant.md` and the coordinator grant in `.claude/agents/grugops-orchestrator.md` (`npm run generate:adapters`); `hooks/hook-entry.ts` `DECIDER_MANIFEST` hash of `scripts/kit-model.js` (`npm run generate:hook-manifest`); `docs/reference/agents/consultant.md` and the index (`npm run generate:catalog`); the safety-surface list (`npm run generate:safety-surface`).
-- Install census tests move: `install/installer-cross-version.test.ts`, `installer-never-installed.test.ts`, `installer-special-files.test.ts`, `installer-user-edit.test.ts`, `record-truth.test.ts`, `uninstall-removal.test.ts`, `scripts/adapter-byte-baseline.test.ts`, `scripts/tier-kit-text.test.ts`, `scripts/trace-instructions.test.ts`.
-
-**Workflows.** NEW `19-consult.md` and NEW `20-upstream-sources.md`: `WORKFLOW_COUNT` 19→21 in `kit-model.ts` (`isNumberedWorkflowFile` derives membership; the count pins it). Each needs the eight `WORKFLOW_SECTIONS` and a `## Commit` section (`checkWorkflowCommit`). Register rows in `28-disposition-register.md`. `docs/reference/README.md` workflows table is generated.
-
-**Dispatch.** Roles cannot spawn (`_role-switch-protocol.md`: only the coordinator spawns) and the Orchestrator reads published notes, never chatter. So a CONSULT request is a published `observation` note whose body opens `Consult:` with topic, lens and the question, refs carrying the ticket id. The requesting role then stops per its `## Stop when`. The Orchestrator, on reading it, enqueues a consult subtask per WF17 step 1 with `ref:` the ticket's context folder (`claim.ts` reads exactly one `ref: .grugops/context/<folder>/` line, so a consult subtask can point at the ticket's folder) and claims it `--by grugops-consultant`. Only BA/PM, System Analyst, Architect and Designer get the `Consult:` stop line; Engineer, QE and Release do not.
-- `orchestrator.md`: add `consult` to the request-type list in Responsibilities step 3 (maps to `19-consult.md` by the role's own "like-named file" rule) and one routing-matrix line `second opinion (Consult: note or human) -> Consultant`.
-
-**Panel mode.**
-- Each lens is its own subtask with its own context folder (`<ticket>-consult-<n>-<lens>`, allowed by `TASK_NAME_RE ^[A-Za-z0-9._-]+$`), because WF17 states "within-task context writing is single-writer" and parallel lens agents writing one folder race on its derived `index.md`/`index.jsonl`. After all lens tasks are in `done/`, the Orchestrator enqueues one synthesis subtask (the consultant again, lens `synthesis`) whose `ref:` is the ticket folder and whose output is the disagreement section. The queue has no dependency field; ordering comes from when the Orchestrator enqueues, which matches decompose → enqueue. On non-spawning hosts the same subtasks run sequentially by role switch, giving identical artifacts.
-- Tiers per lens: the `models` dial is keyed by role stem (`factory.config.md` § `models` sub-fields), so every lens of one role gets one model. Different tiers per lens need generated level adapters, the mechanism `software-engineer.md` uses (`levels: junior mid senior` frontmatter, `LEVELED_ROLE_COUNT = 1` in `kit-model.ts`, level pins in `model-tiers.ts`). Recommendation: v3.1 ships one consultant adapter; per-lens tiers are a separate decision (they move `LEVELED_ROLE_COUNT`, `SPAWN_GRANT_SCAN_COUNT` by the number of levels, and the model-tier tables).
-
-**Dial.** NEW key (name TBD; `consult` below) in `factory.config.md`: `consult.mode` = `single` (lean default, also the absent value) | `panel` (enterprise escalation), and `consult.lenses` (array of lens names, used by `panel`). "Only on request" holds at every value: the dial changes the shape of a consult, never whether one starts on its own. Validator: presence-guarded enum arm in `checkConfigForm`, same as `quality.*`. Row in the § Config-dial contract table.
-
-### Feature 5: Upstream architecture as given input
-
-- `agent-factory/roles/greenfield-mapper.md` § Reads names `default_stack` "whose stack you honor when set". Order to state (in WF20, with a pointer line in the role): an upstream stack or architecture decision outranks `default_stack`, which outranks the boring default. A deviation is a `Build-request:` note.
-- `agent-factory/roles/architect-design.md`: one pointer line. An imported upstream decision can be recorded as an ADR that cites the `upstream:` ref with Status `Accepted (upstream)`, so the ADR trail stays whole without copying the package.
-- `agent-factory/workflows/00-bootstrap-greenfield.md`: a step "when `upstream` is set, read the pinned architecture per WF20 before choosing a stack". `01-bootstrap-brownfield.md` only if the human wants brownfield covered (`UNKNOWN - verify`, not in the idea file).
-- Depends on Feature 1 (sources) and Feature 3 (deviation becomes a BR).
-
-### Feature 6: One-command install
-
-- Today: `README.md` claim C-28-005 says clone, then `node ~/grugops/install/install.js --target …`. `install/install.ts` resolves `GRUGOPS_SRC` to the checkout the script sits in (line ~419) and reads from it far more than the kit: `agent-factory/`, `AGENTS.md`, `.claude/agents/`, `.claude/skills/`, `scripts/role-skills-reader.js`, the four-file import closure of `scripts/generate-role-adapters.js` it mirrors to render adapters (comment at line ~770), the host runnables, and the host-entry sources. So a one-command install must materialize the whole source tree that install reads, then run the unchanged installer from it.
-- The mechanism is the STACK researcher's call. Architecture constraints any choice must meet:
-  - **Entry point.** NEW `install/cli.ts` (shebang `#!/usr/bin/env node` on its first line; `install/install.js` has none today, so it cannot be a POSIX bin as is). It forwards to `install.js` / `uninstall.js` with `process.execPath`. Keep `install.ts` unchanged except for printed commands (below). One installer stays one installer (D-07/D-08).
-  - **Default target.** Already exists: with no `--target` the prompt defaults to the current directory, and `--yes` or a non-TTY takes it. No new target logic.
-  - **Printed commands.** Every command install prints carries `GRUGOPS_SRC=<checkout>` (`COMMAND_CONTEXT`, line ~618; `install/README.md` § The scripted path). Under a package runner that path is a cache directory that may be cleaned, so the `--check`, `left`, `verify` and `install INCOMPLETE` remedies would name a vanished path. The cli must tell install it is running from a package, and install must then print the one-command form (`<runner> <pkg>@<version> …`). Tests that pin printed text: `install/message-references.test.ts`, `install/closing-claims.test.ts`. This is the riskiest part of the install phase.
-  - **Packaging manifest.** If the mechanism is a registry package, `package.json` is `"private": true`, named `grugops-tooling` (2026-11-24); publishing needs a public name (`UNKNOWN - verify` availability), a `bin`, and a `files` allowlist covering every source path install reads, including dot-directories (`.claude/`, `.agents/`, `.opencode/`, `.pi/`, `.github/agents/`). Whether `npm pack` includes listed dot-directories is `UNKNOWN - verify`. Add a test that derives install's read set and compares it with `npm pack --dry-run --json` output, so a missing file fails CI instead of failing on a user's machine.
-  - **Version agreement.** `agent-factory/VERSION`, `package.json` `version` (3.0.0), `.claude-plugin/plugin.json` and README claim C-28-004 must agree; the pinned version in the README command must be checked by the same gate.
-  - **Windows.** Copy mode only (symlink mode is opt-in and fragile; a symlink into a package cache would dangle). A git-hosted spec needs git on the host; a registry spec does not.
-  - **Out of Scope.** PROJECT.md lists "global `$PATH` binary" as out of scope (v1.1). A transient package-runner invocation installs nothing on `PATH`, but record the decision explicitly.
-- Independent of features 1–5; can run first or in parallel.
-
-### Feature 7: `install --migrate` in the public docs
-
-- `README.md` (checkout-only page), `docs/usage.md`, `docs/how-it-works.md` (both ship to the kit home) must name `install --migrate`.
-- **Link rule (HIGH, verified):** `docs/pre-v3-state-layout.md` is in `CHECKOUT_ONLY_DOCS` (`install/kit-source.ts` line ~479), so it never reaches the kit home. `scripts/check-story-docs.ts` `runLinkCheck` (STORY-05) fails a shipped page whose relative link targets a non-shipped file ("link it by repository URL"). So `usage.md` and `how-it-works.md` must link it by repository URL (`https://github.com/abitwise/grugops/blob/main/docs/pre-v3-state-layout.md`); `README.md` may link it relatively.
-- **Path-spelling rule:** `scripts/check-state-paths.ts` allows the pre-v3 root spelling only in its `ALLOW_LIST` (the pre-v3 page, `CHANGELOG.md`, audit and initial docs, the authority). New public text must describe migration without spelling the old root, or the gate goes red. Verify with `npm run check:state-paths`.
-- **Claims:** README's install step is anchored as C-28-005/C-28-006. Feature 6 rewrites the same lines, so do features 6 and 7 in one phase and update `docs/audit/28-claim-registry.md` once (verbatim fenced block plus a re-measured `mechanism`), checked by `npm run check:claim-anchors`. New sentences about migration or upstream that make claims ("grugops never writes into the upstream repository") need their own anchors and rows; that one is prose-only, so its `mechanism` must say so (see `docs/GUARANTEES.md` § where each floor is enforced). `scripts/check-public-docs-vocabulary.ts` and `scripts/check-story-docs.ts` also scan these pages.
-
----
-
-## Data flow
-
-### Upstream read and pin check
+### System overview
 
 ```
-session start (WF17)
-  → node tools/grugops/upstream.js check
-      0 → roles may read <path> in place (pinned content)
-      1 → Orchestrator names each drifted source; no dispatch of a role that reads it
-      2 → could not run → `UNKNOWN - verify`, name the cause, never a pass
-role reads <path>/<entry> and the artifacts it lists (never copies into memory-bank/)
-  → publishes notes with refs [<ticket>, upstream:<src>:<id>@<commit>]
-  → trace-render.js routes upstream: refs to the Requirement column
+┌──────────────────────────── HOST CODING AGENT (the runtime) ──────────────────────────────┐
+│  Orchestrator (main thread)  ──spawn──>  role sub-agents (6 hosts)  | role switch fallback │
+└───────────┬───────────────────────────────────────┬──────────────────────────────────────┘
+            │ reads (read-only KIT, at kitRoot)      │ reads/writes (STATE, in host repo)
+┌───────────▼───────────────────────┐   ┌───────────▼──────────────────────────────────────┐
+│ KIT  agent-factory/                │   │ STATE                                            │
+│  roles/  (byte ceilings)           │   │  .grugops/factory.config.json  (delivery [F1])   │
+│   _role-switch-protocol [F2 probe] │   │  .grugops/queue/{pending,claimed,done} [F2,F3]   │
+│   specialist.md (new, gated) [F5]  │   │  .grugops/context/<task>/notes/ (sealed notes)   │
+│  workflows/ (no byte ceiling)      │   │  .grugops/install.json (kitRoot) [F2]            │
+│   00/01 step 12 [F1]  04/05 [F1]   │   │  memory-bank/plans/board.md, tickets/, epics/    │
+│   02/03/09/10/12 [F4] 17 [F2,F3]   │   │  memory-bank/plans/roadmap.md (new) [F4]         │
+│   21-specialist.md (new) [F5]      │   │  memory-bank/plans/metrics.md (rows) [F4]        │
+│  contracts/ board.md, roadmap.md   │   │  git worktrees (host-made) [F2]                  │
+│  config/factory.config.md [F1]     │   └──────────────────────────────────────────────────┘
+│  seed/ (roadmap.md new) [F4]       │
+└────────────────────────────────────┘
+┌──────────────────────── TOOLING (TS -> committed .js, zero runtime deps) ─────────────────┐
+│ install/install.ts (writeMarker, --check doctor) [F2]  install/delivery.ts [F1]           │
+│ install/checkpoint-ask-rules.ts [F1]  install/state-layout.ts BUDGETS [F4]                │
+│ install/roadmap.ts (new grammar authority) [F4]  install/host-tools.ts [F5]               │
+│ scripts/runnable-ref/state-check.ts [F3,F4]  state-roll.ts [F4]  claim.ts (reader) [F3]   │
+│ scripts/generate-runnable-embeds.ts [F3,F4]  generate-role-adapters.ts [F2,F5]            │
+│ scripts/validate-agent-factory.ts [F4]  check-foundation-guards.ts [F5]  kit-model.ts [F5]│
+│ .github/workflows/ci.yml windows-latest leg [F6]                                          │
+└───────────────────────────────────────────────────────────────────────────────────────────┘
+GIT HOST = hard floor (branch protection/rulesets, environments). Ask rules = speed bump.
 ```
 
-### Build request round trip
+F1 branching, F2 safe runs, F3 claim-on-spawn, F4 roadmap, F5 dynamic role, F6 Windows, F7 red-team prep.
+
+### Component responsibilities that v3.2 leans on
+
+| Component | Owns today | v3.2 adds |
+|-----------|-----------|-----------|
+| `install/delivery.ts` (436 lines) | The one `delivery` grammar: `DELIVERY_KEYS` (`:40`), defaults, `TICKET_DELIVERY_LINES` (`:318`) | `model` label and `pr_base` key |
+| Workflow 05 step 7 | Stricter-of-two read, key by key, on `target` and the working branch | Order for `model`; `pr_base` read like `merge_style` |
+| Workflow 05 step 8 | The landing, the only agent write to `target`, push of `target` | Open or update one integration pull request |
+| Workflow 17 § Session start | `claim.js sweep`, re-spawn of unfinished claims, upstream check, delivery notice | Dead-claim evidence note, worktree cleanup offer |
+| `_role-switch-protocol.md` | "Single source for how a role activates" (line 7) | `## Commands`: the probe rule |
+| `generate-role-adapters.ts` | `HARD_LIMIT` sentence every Claude adapter ends with (`:287`) | One pointer sentence to the probe rule, in every host's adapter |
+| `state-check.ts` (3,434 lines) | Budgets, NFR integrity, consult risk pin, trace freshness; report lines `ROLLABLE`, `MOVE-ONLY` | Roadmap contract and budget; a claim-on-spawn report line |
+| `install/state-layout.ts` | `BUDGETS` (`:193`), `BUDGET_COUNT = 10` (`:226`) | `roadmapBytes`, count 11 |
+| `install/install.ts` | `writeMarker` `kept()` (`:7752`); doctor `kitRouteFindings` (`:2555`) | Refuse to keep a `kitRoot` absent on this machine |
+
+## Feature integration, file by file
+
+### F1. Branching model
+
+**Recommendation: extend `delivery`; no new top-level key.** Add two keys to the existing object:
+
+- `model`: `trunk` | `github-flow` | `integration-branch`. A **label the validator checks against the behavior keys**, not a second source of behavior. Absent, it is derived from `flow` (`local-main` → `trunk`, `pr` → `github-flow`), so a zero-config repository and every v3.1 config behave exactly as today.
+- `pr_base`: a branch name under the existing `target` grammar (`factory.config.md:332`). Required, and different from `target`, when `model` is `integration-branch`; refused otherwise.
+
+`integration-branch` is then exactly: `flow: local-main`, `merger: agent`, `target: develop` (or another name), `push_main: true`, `pr_base: main`. The one new behavior is the integration pull request. Today's keys already carry everything else: `target` takes any branch, and `push_main` pushes `target` whatever its name (`05-pr-quality-gate.md:70`).
+
+Consistency rules for `install/delivery.ts` (refused by name, allowed set quoted back, like the existing "`local-main` needs `merger: agent`" rule at `factory.config.md:337`):
+
+- `model: trunk` needs `flow: local-main` and no `pr_base`.
+- `model: github-flow` needs `flow: pr` and no `pr_base`.
+- `model: integration-branch` needs `flow: local-main`, `merger: agent`, `push_main: true`, and `pr_base` ≠ `target`.
+
+| File | Change | Why / constraint |
+|------|--------|------------------|
+| `install/delivery.ts` | MODIFY: `DELIVERY_KEYS`, `DELIVERY_MODELS`, `pr_base` parse, consistency rules, helper `deliveryIntegrationBase()` | The one grammar authority (`factory.config.md:351`). `TICKET_DELIVERY_LINES` stays unchanged: a ticket may not name `model` or `pr_base`. |
+| `install/delivery.test.ts` | MODIFY | Refusals by name, derived default. |
+| `agent-factory/config/factory.config.md` § delivery sub-fields (`:320-351`) | MODIFY: two table rows, the three consistency sentences, a "which model fits" paragraph | Field reference. |
+| `agent-factory/workflows/05-pr-quality-gate.md` step 7 | MODIFY: add the order `github-flow` > `integration-branch` > `trunk`; `pr_base` has no stricter value, so it is taken from `target`'s copy, like `merge_style` | **Stricter-of-two bites here.** A label with no order would let a working branch loosen the model. |
+| WF05 step 8, the check list | MODIFY: "T's copy keeps B's `delivery.target`, `delivery.merge_style` **and `delivery.pr_base`**" | Otherwise an agent could land a branch that moves the integration PR's base. |
+| WF05 step 8, `local-main` arm | MODIFY: after a push of `target` that went through, when `pr_base` is set, open or update the integration PR (see data flow below). Never merge it. | The git host still protects `pr_base`; the human merges. |
+| WF05 `## Stop conditions` | MODIFY only if a new stop bullet is needed (for example `gh` missing) | Moves `WORKFLOW_STOP_BULLET_COUNT` 69 → 70 (`scripts/checkpoints.ts:467`), with the tagging list re-walked as the comment block there shows. Prefer an `observation` plus the Orchestrator telling the human, which adds no bullet. |
+| `agent-factory/workflows/04-ticket-to-pr.md` step 5 (`:33`) | MODIFY: one sentence; the working branch still starts from `target` | 04 reads `delivery`. |
+| `agent-factory/workflows/00-bootstrap-greenfield.md` step 12 (`:38`), `01-bootstrap-brownfield.md` | MODIFY: a fifth answer "integration branch to a protected main", asking for the local branch name and `pr_base` | `delivery` is written only from a named human's answer. |
+| `install/checkpoint-ask-rules.ts` (`:44-52`, `:199-200`) | REVIEW: `push_main: true` drops the `git push` ask rule (47.1 D-13), so under `integration-branch` a push to `main` gets no prompt either | The speed bump goes; the git host's protection on `main` is the floor that holds. Write that into `install/README.md` §5(b). A human decides whether `integration-branch` keeps the push rule. |
+| `install/README.md` §5(a) (`:2156`) | MODIFY: host setup for the model: protect `pr_base`, leave `target` pushable, choose the merge method for the integration PR | Hard floor documentation. Public doc: claim-registry rows and vocabulary pins. |
+| `agent-factory/roles/release-manager.md` | Optional one pointer: read `delivery.model` (351 B headroom) | GitFlow release and hotfix branches are deferred. |
+| `tools/grugops/host-protection.js` | No code change: WF05 runs it with `--branch <pr_base>` under this model | It already reads the default branch and each `--branch` (`host-protection.ts:39`). |
+
+**Bundle WR-10/WR-04 here:** the same phase edits Workflow 00. Each workflow edit needs a `docs/audit/29-style-dispositions/` entry (`guard_diff_disposition`).
+
+### F2. Safe runs and recovery
+
+**Probe rule: where it lives.** Three candidates, one recommendation:
+
+| Option | Reaches | Cost | Verdict |
+|--------|---------|------|---------|
+| Each probe-running role's `## Hard limits` (Tech Lead, QE/E2E, Security/NFR, Software Engineer) | The role's own runs | Four copies (breaks single-source); SE has 46 B headroom | Rejected |
+| `AGENTS.md` one line | Claude Code sub-agents (vendor page: non-fork sub-agents load "any `AGENTS.md` files loaded as project instructions", code.claude.com/docs/en/sub-agents, fetched 2026-12-16, LOW per seam); other hosts `UNKNOWN - verify`; only new installs | Registry advisory lines and lexicon guards | Optional extra |
+| **`_role-switch-protocol.md` new `## Commands` section + one generated pointer sentence in every adapter** | Every role on every host, in both modes | ~350 B of corpus; adapter regeneration | **Recommended** |
+
+Why the adapter pointer is needed: in spawn mode a role agent reads its adapter and its role file, not the protocol. The non-Claude sub-agent adapters are one paragraph that says "Read `agent-factory/roles/<role>.md` now" and carry no safety line (read in `.codex/agents/grugops-tech-lead.toml` and `.opencode/agents/grugops-tech-lead.md`). The protocol alone would therefore miss every spawned agent. A constant beside `HARD_LIMIT` in `scripts/generate-role-adapters.ts`, rendered into all host adapter bodies, is single-source (one TS constant) and reaches all six hosts.
+
+| File | Change | Constraint |
+|------|--------|------------|
+| `agent-factory/roles/_role-switch-protocol.md` | MODIFY: `## Commands`: wrap each probe, fuzzer, stress loop, benchmark or one-off script in a time and memory limit (the capdesk-tested form is `timeout 300` with `node --max-old-space-size=4096`); stop a sweep at the first shape that fails; stop every background command before hand-back and say so in the hand-back | Corpus only, no per-file ceiling. `guard_voice`, the imperative-lexicon and sentence-form guards scan it. `timeout` is GNU coreutils: on Windows and stock macOS it is `UNKNOWN - verify`, so the text must name the goal, not one spelling. |
+| `scripts/generate-role-adapters.ts` (+ host sub-agent bodies) | MODIFY: one pointer sentence | Regenerate; `freshness:adapters`; `scripts/adapter-byte-baseline.test.ts`; the Orchestrator adapter must stay under 4,096 B (343 B free). |
+| `.claude/agents/*`, `.codex/agents/*`, `.agents/agents/*`, `.opencode/agents/*`, `.github/agents/*`, `.pi/agents/*` | REGENERATED | Never hand-edited. |
+| `install/README.md` or `docs/usage.md` | MODIFY: "Run the Orchestrator so a child cannot take it down": the user-tested `DefaultOOMPolicy=continue` drop-in (systemd only), `systemd-run --user --scope -p MemoryMax=` (`UNKNOWN - verify`, untested), macOS and Windows `UNKNOWN - verify` | Docs only. No host-only mechanism in the kit (v3.0 out-of-scope line). |
+| `agent-factory/workflows/17-task-claim.md` § Session start (`:82-94`) | MODIFY step 3: before re-spawning a dead claim's adapter, run `git status --porcelain` in that task's working tree. For each uncommitted edit, publish one `observation` note naming the file, the dead `by` and "unverified", with the ticket in refs. The re-spawned role checks it before building on it. | `flow-guidance-text.test.ts:439-570` pins Session start text (the sweep only there, step order, step 3 wording, the refill line): update those cases in the same plan. |
+| Same section, new step | List `git worktree list --porcelain`. Name each worktree that is locked, whose branch is merged into `target`, or whose task is in `done/`. Offer removal. Run `git worktree remove <path>` only after the human says yes. Never `--force`, never `unlock` unasked. | The kit never creates worktrees (no `worktree` string anywhere in `agent-factory/`). Claude Code makes them for `isolation: worktree` and "can remove the worktree if the subagent makes no changes" (vendor page, LOW per seam). So the leftover pile is host-made, and the kit can only offer. |
+| `agent-factory/roles/orchestrator.md` | NO CHANGE | 64 B headroom. Line 34 already routes "sweep" to Workflow 17. |
+| `scripts/runnable-ref/claim.ts` | NO CHANGE recommended | The sweep is wall-clock TTL with no pid liveness (WF17 `:92`), and at session start no spawned agent can be running. Recovery is a prose step plus git commands, not a new liveness mechanism. |
+| `install/install.ts` `writeMarker` (`:7752` `kept()`) | MODIFY: never keep a previous `grugopsHome` or `kitRoot` under which `roles/orchestrator.md` is not readable on this machine; write this run's values and report a `note` naming the old path | Comment at `:7597-7600` states the current keep rule; the capdesk marker kept `/Users/...` on Linux this way. Reuse `readUserFile`, the reader the doctor uses. |
+| `install/install.ts` doctor `kitRouteFindings` (`:2555-2590`) and the three-source cross-check (`:3447-3476`) | MODIFY: the FAIL at `:2582` already fires when the route is absent; give it the precise reason ("recorded on another machine; a re-install replaces it") | Do not guess the OS from the path spelling (WIN-1 path-spelling census, `:1894-1898`). Whether a re-install also rewrites adapter `KIT=` lines when no kit file changed is `UNKNOWN - verify`; test it. |
+| `install/install.ts` closing notes + `README.md` step 1 | MODIFY: name `.grugops/factory.config.json` and the resolved `<kit>/config/factory.config.md` | The small fix from todo `factory-config-reference-pointer.md`; a claim-registry row and vocabulary-pin moves. |
+
+### F3. Claim-on-spawn check
+
+**Recommendation: a report line in `tools/grugops/state-check.js`.** Not the validator, and not a second check in `claim.js`.
+
+- The structure validator runs on grugops's own checkout. It never sees a host's `.grugops/queue/`.
+- `state-check.js` already runs in Workflow 05 step 3 and Workflow 09 step 1. It already reads the context roots through the embedded note reader (`readRawNotesWithSkips`, the seal check). The queue record helpers it needs are exported from `claim.ts`: `claimRecordFields` (`:705`), `subtaskRefFolder` (`:599`), `noteSinceClaim` (`:632`), `parseNote` (`:831`). They reach the host only by generation (`scripts/generate-runnable-embeds.ts` `EMBED_SPECS`), never by a hand copy.
+
+What it reports (from the todo's four conditions): a sealed note whose `by` is a role adapter (`grugops-*`, not `grugops-orchestrator`, not `human:`), in a context folder that no `claimed/<t>/claim.md` or `done/<t>.md` names through its `ref:` line, or whose claim `at` is later than the note's `at`.
+
+**Severity: a report line (for example `UNQUEUED`) that changes no exit code**, the way `ROLLABLE` and `MOVE-ONLY` work. Two reasons. Notes written before the Orchestrator started claiming at dispatch (Phase 41 D-04, 2026-11-04) have no claim, so an enforced finding would fail every older repository. The sequential path writes notes in the Orchestrator's window, and whether those carry the role adapter's name in `by` must be checked first (`UNKNOWN - verify`). Promote it to a marker-severity finding later, by recorded decision.
+
+| File | Change |
+|------|--------|
+| `scripts/runnable-ref/state-check.ts` | MODIFY: new pass after trace freshness; new `--json` field; header contract updated |
+| `scripts/generate-runnable-embeds.ts` | MODIFY: add the claim helpers to the state-check row |
+| `scripts/runnable-ref/state-check.js` | REGENERATED. The runnable build stamp changes for **all three** runnables (`RUNNABLE_SET_STAMP`), so a host with mixed versions reports `runnable-version-skew` until re-install. |
+| `scripts/runnable-ref/state-check.test.ts` | MODIFY: OpenCode- and Pi-shaped fixtures (a note, no queue folder at all, as in the two 47-16 runs) |
+| `agent-factory/workflows/09-daily-sweep.md` step 1, `17-task-claim.md` § Done condition | MODIFY: report each such line; never treat it as a pass or a stop |
+
+### F4. Host roadmap
+
+| File | Change | Constraint |
+|------|--------|------------|
+| `agent-factory/seed/memory-bank/plans/roadmap.md` | CREATE: header, `_Updated:` line, empty row table (milestone, epic, stage, exit test, size, done share, forecast, owner items), `## Forecast basis`, `## Changes` | Seeded without clobbering. Hosts installed before 3.2 get it on re-install only if absent. **Absent must mean no finding**, so an older host is not failed. |
+| `agent-factory/contracts/roadmap.md` | CREATE: closed stage vocabulary `Done`/`Now`/`Next`/`Later`; exactly one `Now`; forecast = `<a>-<b> working days, <high|medium|low>`, never a date; `not split` in Size and Forecast for an epic with no sized tickets; each epic id exists in `plans/epics/` and appears once; one `_Updated:` line in the board's form; ownership (BA/PM: order, stage, exit test, size; Orchestrator: Done, Forecast, Forecast basis) | The contract is where ownership lives, because `ba-pm.md` has 79 B and `orchestrator.md` 64 B. |
+| `install/roadmap.ts` | CREATE: the one grammar authority (pure, `node:` imports only, like `install/delivery.ts`) | The v2.0 lesson: one format-aware authority per predicate. Both readers import it, and no second grammar exists. |
+| `install/state-layout.ts` | MODIFY: `ROADMAP_REL`, `ROADMAP_HISTORY_REL` (`archive/roadmap-history.md`), `BUDGETS.roadmapBytes: 8_192`, `BUDGET_COUNT` 10 → 11 | `install/state-layout.test.ts` pins the count two-sided **and** compares `BUDGETS` with the `### Budgets` table in `agent-factory/contracts/board.md:268-279`, both ways. Add the row there. The layout marker stays `layout: v3`: the file is additive, so no migrate is needed. |
+| `scripts/runnable-ref/state-check.ts` + embeds | MODIFY: roadmap budget and contract findings under the marker's severity; a `ROLLABLE roadmap` line | Runs in the same call order as the validator's `checkBudgets` (header `:6-8`). |
+| `scripts/validate-agent-factory.ts` | MODIFY: same checks through `install/roadmap.ts` | "Same rules and in the same call order." |
+| `scripts/runnable-ref/state-roll.ts` | MODIFY: roll the oldest `## Changes` lines to `archive/roadmap-history.md` | Move-only, never squash (v3.0 D-7 spirit). |
+| `agent-factory/seed/memory-bank/plans/metrics.md` | MODIFY: rows for points to Done per day (original plan vs follow-up), follow-up rate, critical path, cost per point (manual, `UNKNOWN - verify`) | **Reuse the size scale that exists**, `XS=1 S=2 M=3 L=5 XL=8` (`orchestrator.md:58`). No new `sizing.points` dial. |
+| Workflows 02 (step 4-5), 03 (after step 2), 09 (after step 6), 10 (step 5), 12 (step 1 and Done) | MODIFY: one step each per the proposal | Each needs a `29-style-dispositions` entry; WF12 and WF10 gain a "moves to `Done` only with exit-test evidence ref" sentence, which is not a stop bullet. |
+| Ticket "follow-up" marker | DECIDE: the board contract's ticket keys table (`contracts/board.md:93-102`) has no key that marks a follow-up | Without it the follow-up rate cannot be counted from files. Whether an unknown ticket key is refused today is `UNKNOWN - verify`. Settle this in discuss-phase. |
+| `AGENTS.md` C-28-020 | NO CHANGE | The slice lists plans contents as "plus ...", not as a closed set; leaving it avoids a registry re-measure. |
+| Token cost | Stays a manual entry | A Claude Code log reader would be a host-only mechanism (v3.0 out-of-scope line). |
+
+Answers to the proposal's open questions, as recommendations: seed in every install (small, absent-tolerant); size unit fixed (the existing scale); cost manual; one `Now` at a time (a contract rule, like a WIP limit).
+
+### F5. Dynamic role agent
+
+**Phase gate first.** Run the harness audit and a written benefit check. Name a few real requests no fixed role covers, and compare a written-on-the-fly role with a generic sub-agent and with the consultant's `dynamic` lens. Record a decision. "Not adopted" is a valid outcome and closes the feature, as the graph-memory spike did (GRAPH-01). The `/claude-api harness-audit` entry point the todo names is `UNKNOWN - verify`.
+
+**If adopted: the consultant pattern, not generated role files.** Precedent: `consultant.md` declares `lenses: ... dynamic`. Workflow 19 `:64` says the routing pass names a dynamic lens at run time, and "Every dynamic lens runs on `grugops-consultant-dynamic`", one pre-generated adapter. Apply the same shape:
+
+- **Role text lives once, in the kit:** a fixed, generic `agent-factory/roles/specialist.md` (~1.8 KB). One job: do the one bounded task its card names. Hard limits are the floors every role keeps: no merge outside `delivery`, no production deploy, no `delivery` or config edit, no spawn, no fabrication, the probe rule.
+- **The task-specific "role card" is state, not role text:** a `decision` note the Orchestrator publishes in the task's context folder through `note.js` (Workflow 16) before the claim. It holds one job, the done test, the paths it may touch, the reads and the stop conditions. It is sealed, typed and audited, and its refs carry the ticket, so the trace renders it with no new code. It cannot widen the adapter's tools.
+- **Rejected: generated role files** (written into the kit, or into `.grugops/roles/`). The kit is read-only. A per-run role file in state would be a second home for role text, outside `guard_voice`, the banned-claims gate, `ROLE_CEILINGS` and `guard_role_frontmatter`.
+- **Rejected: reusing the consultant's dynamic lens.** The consultant never edits a file and writes only `claim` and `observation` notes (`consultant.md:35`). The specialist does work.
+- **Verifier: a separate subtask on a fresh spawn**, claimed per Workflow 17, never the author's claim. For code, the existing Workflow 05 gate plus the senior-engineer review already is the verifier. For other output, a fixed role suited to the work (QE/E2E, Security/NFR) or a second `grugops-specialist` spawn with a verify card. Where no spawn tool exists, the verify note carries `Context: role switch`, the same marker Workflow 05 step 6 uses. A `finding` still needs a real stamp; admission refuses a self-set one mechanically.
+- **Board and trace:** the row owner reads `specialist`. The Orchestrator Decision block's `Activated agents` names the card title, and `Why` names the fixed roles ruled out. The F3 check covers the specialist automatically, because it is a role adapter.
+
+Ripple of adding a role (each is pinned two-sided, so expect a long list in one plan):
+
+| File | Change |
+|------|--------|
+| `agent-factory/roles/specialist.md`, `agent-factory/workflows/21-specialist.md` | CREATE |
+| `scripts/kit-model.ts` | `ROLE_COUNT` 20 → 21 (`:136`), `WORKFLOW_COUNT` 21 → 22 (`:137`); walk every consumer named in the guard message at `check-foundation-guards.ts:1676` |
+| `scripts/check-foundation-guards.ts` `ROLE_CEILINGS` | New key, measured value ×1.12 / ×1.06. Corpus after the role and the protocol section: about 67,100 B against the 68,000 warning. **Tight; measure before writing.** |
+| `scripts/generate-role-adapters.ts`, host sub-agent sets (`install/host-tools.ts` `subagents`) | New adapter for 6 hosts. Claude `tools:` from `capabilities` with no `Agent` (`guard_wr05`). Codex agent files cannot restrict tools (47 D-23), so the bound there is prose only. |
+| `scripts/model-tiers.ts` | Stem and reasons for the `models` and `effort` dials |
+| `agent-factory/roles/orchestrator.md` routing matrix | One token such as `no fixed role fits -> Specialist`, within 64 B, or trim another line first |
+| Generated catalog and agent reference pages, coordinator allowlist | Regenerate; the allowlist is derived |
+
+### F6. Windows CI green
+
+| File | Change |
+|------|--------|
+| `.github/workflows/ci.yml` (matrix `[ubuntu-latest, windows-latest]`, `:39`) | Keep the leg; make it green, or record a human decision to drop it or mark it non-blocking |
+| `install/*.test.ts`, `scripts/runnable-ref/*.test.ts` | Mostly path-spelling assumptions: on 3.1.0, 1,097 of 15,885 tests failed in 46 of 166 files (todo `windows-test-job-red.md`) |
+| `.planning/WINDOWS.md` | Ledger reconciliation (339 table rows; 260 open at the v3.0 close) |
+| `scripts/upstream-git.test.ts` "grafts file" case | Run on Windows (todo `windows-graft-check-45-06.md`) |
+
+Compare failures by test name against a baseline, and never run two vitest suites at once (project memory).
+
+### F7. Multi-host red-team prep (R-11)
+
+Only `.planning/` artifacts: the 47-15 attack set (A1, A1b, A3, A4b) adapted for Codex CLI, OpenCode, GitHub Copilot CLI and Pi, with the Codex D-23 caveat recorded. Add the F3 re-check on OpenCode and Pi, the two hosts that skipped the queue. Each run is bounded by the F2 probe rule. A named human runs them live; no result is written without transcript evidence.
+
+## Data Flow
+
+### Session start after v3.2 (Workflow 17)
 
 ```
-role (BA/PM | SA | Architect | Designer | Greenfield Mapper | Consultant)
-  → observation note "Build-request: …" (refs: ticket, upstream refs)  → stop
-Orchestrator reads the note → queues BA/PM subtask
-BA/PM → writes memory-bank/plans/build-requests/BR-<n>.md (status: open, asked_pin)
-      → moves ticket to "Awaiting Upstream"; ticket body ## Blocked names BR-<n>
-HUMAN carries BR-<n> upstream → upstream decides → new upstream commit
-HUMAN edits pin in .grugops/factory.config.json (git history = audit of pin changes)
-session start: pin check 0; open BRs with asked_pin ≠ pin → BA/PM subtask
-BA/PM → claim note (refs: ticket, BR-<n>, upstream:<src>:<id>@<new commit>)
-      → BR status answered, answered_pin → ticket back to its prior column
+read now-running.md + board
+  -> claim.js sweep                         (unchanged: TTL reclaim, kept/left -> human)
+  -> for each unfinished claim:
+       git status --porcelain in its tree   [F2 new]
+       -> observation "unverified edit by <by>" (refs ticket)
+       -> re-spawn adapter named in `by`     (unchanged)
+  -> git worktree list -> offer removal; remove only on "yes"   [F2 new]
+  -> upstream.js check / requests           (unchanged)
+  -> refill per Keep capacity full          (unchanged)
+  -> delivery notice once                   (unchanged)
+state-check.js (WF05 step 3, WF09 step 1) -> UNQUEUED lines [F3], roadmap findings [F4]
 ```
 
-### Consult
+### Landing under `model: integration-branch` (WF05 step 8, `local-main` arm)
 
 ```
-BA/PM | SA | Architect | Designer → observation "Consult: <topic> / <lens> / <question>" → stop
-(or a human asks the Orchestrator)
-Orchestrator → read consult.mode
-  single → 1 subtask, ref = ticket folder, --by grugops-consultant
-  panel  → N lens subtasks (own folders) → after all done → 1 synthesis subtask (ref = ticket folder)
-Consultant → reads declared sources first (pin check must be 0)
-           → upstream-scope question → "Build-request:" note (no opinion)
-           → otherwise claim/observation notes, each sourced or `UNKNOWN - verify`
-requesting role resumes from the notes (WF16 step 1)
+gate + review + security on S  ->  merge T into local `target` (develop) per merge_style
+  -> git push <remote> develop:<remoteref>   (push_main true; rejected -> LANDED + "target not pushed")
+  -> gh pr list --head develop --base <pr_base> --state open --json number
+       none -> gh pr create --head develop --base <pr_base> --title ... --body <landed tickets>
+       one  -> gh pr edit <n> --body <landed tickets>
+  -> never merge it, never --admin/--auto, never approve        (git host protects pr_base)
+human merges develop -> main on the host
 ```
 
-### Changed flows vs today
+`gh pr create` documents `--base` as "the branch into which you want your code merged" and `--head` as "the branch that contains commits". Its manual does not say what happens when a pull request already exists for the head (cli.github.com/manual/gh_pr_create, fetched 2026-12-16; LOW per seam). So the list-before-create read is required, and the duplicate-create behavior is `UNKNOWN - verify`.
 
-1. A third read-only root enters role reads; today only KIT and STATE exist.
-2. Note refs gain one new shape; `trace-model.ts` classification changes; nothing else in the note schema changes.
-3. A ticket can leave the flow for a column whose exit waits on a config edit by a human.
-4. The Orchestrator gains a dispatch trigger from a note body prefix (`Consult:`, `Build-request:`), parallel to the existing `Cause:` hand-off reading in WF04.
+**Design hazard to settle in discuss-phase:** if the human squash-merges the integration PR, `develop` is no longer an ancestor of `main`, and the next integration PR shows the old commits again. Either the host setup asks for a merge commit on that PR (a ruleset can restrict merge methods), or the landing first merges `<remote>/<pr_base>` into local `target` when it moved. The second is a new agent write to `target` and needs its own check.
 
----
-
-## Generated and freshness-checked artifacts to regenerate
-
-| Trigger | Command | Gate that fails if skipped |
-|---------|---------|----------------------------|
-| Any `.ts` change | `npm run build` | `npm run freshness` (CI) |
-| New role / changed coordinator grant | `npm run generate:adapters` | `npm run freshness:adapters` |
-| `kit-model.js` or another decider hash changes | `npm run generate:hook-manifest` | `npm run freshness:hook-manifest` (runtime deny on mismatch) |
-| `trace-model.ts`, `BUDGETS`, new embed row | `npm run generate:runnable-embeds` | `npm run freshness:runnable-embeds` |
-| New role or workflow | `npm run generate:catalog` | `npm run freshness:catalog` |
-| Register rows flagged `safety_surface` | `npm run generate:safety-surface` | its test |
-| Claim text moved or added | edit `docs/audit/28-claim-registry.md` | `npm run check:claim-anchors` |
-| Guarantees inputs change | `npm run generate:guarantees` | `npm run freshness:guarantees` |
-| Trace classification on this repo's own notes | `node scripts/runnable-ref/trace-render.js .` | `npm run freshness:traceability` |
-| Skill text (only if a skill names request types; none does today) | `npm run generate:skill-twins` | `npm run freshness:skill-twins` |
-
-Host entries (`npm run generate:host-entries`) are template-driven and are not expected to change (`UNKNOWN - verify` if WF19/WF20 add launch-agent text).
-
----
-
-## Role byte budget (the binding constraint)
-
-Measured 2026-11-24 with `wc -c`: role corpus 60,946 B against WARN 64,000 and FAIL 67,383 (`check-foundation-guards.ts` lines 3623/3627; "never raise it to reach green").
-
-| Role | Now (B) | Per-file WARN / FAIL | Headroom to FAIL |
-|------|---------|----------------------|------------------|
-| orchestrator.md | 6,158 | 6,195 / 6,546 | 388 |
-| ba-pm.md | 2,880 | 3,053 / 3,226 | 346 |
-| system-analyst.md | 2,249 | 2,384 / 2,519 | 270 |
-| architect-design.md | 2,894 | 3,068 / 3,242 | 348 |
-| designer.md | 2,749 | 2,799 / 2,957 | 208 |
-| greenfield-mapper.md | 2,273 | 2,410 / 2,546 | 273 |
-
-Estimate: consultant ~2,000 B plus ~90–150 B per modified role (six roles) ≈ 2,600–2,900 B → corpus ≈ 63,500–63,850 B, at or just under WARN. The orchestrator and designer cross their per-file WARN with almost any addition (WARN is advisory). Rule: every role edit is one pointer line ("Upstream sources and build requests: per Workflow 20." / "Second opinion: publish a `Consult:` note per Workflow 19 and stop."); every procedure goes in WF19/WF20 (Phase 40 D-05). Measure after each phase, not at the end.
-
----
-
-## Suggested build order
+### Roadmap refresh
 
 ```
-44  Upstream sources contract + pin check  ─┬─► 45 Traceability + build requests ─► 46 Architecture as input ─┐
-     (decision gate first)                   │                                                              ├─► 48 Consultant ─► 49 Feature docs + close
-                                             └──────────────────────────────────────────────────────────────┘
-47  One-command install + install --migrate docs   (independent; any time, can run first or in parallel)
+WF02 BA/PM writes rows -> WF03 BA/PM fills Size -> WF09 Orchestrator refreshes Done share + Forecast
+   (pace vs critical path, longer wins, range + confidence) -> WF10/WF12 milestone -> Done with exit-test ref
+state-check.js / validator read install/roadmap.ts -> findings; state-roll.js moves old Changes lines
 ```
 
-1. **Phase 44: Upstream source declaration and pin check.** Opens with a human decision gate: config key and status names, the upstream manifest/entry format (the idea file says the upstream build handoff should settle first), in-repo path vs external path, who owns the technical architecture. Then: `contracts/upstream.md`, `scripts/upstream-model.ts`, validator arm, `factory.config.md` rows, `upstream.js` runnable + embed row + installer copy, WF17 session-start step, WF20 skeleton (read in place, pin check), AGENTS.md third-root line. Also the `trace-model.ts` changes (`upstream:` → Requirement, `BR` reserved) so the runnable stamp moves once. Needs deeper research: pin check semantics on Windows (CRLF and `core.autocrlf`), submodule vs plain checkout, SHA-256 object-format repositories (`UNKNOWN - verify`).
-2. **Phase 45: Traceability and build requests.** Depends on 44 (ref grammar, pin). BR contract section, `BUILD_REQUESTS_REL`, seed `.gitkeep`, `BUDGETS` key and the contract table row, validator/state-check budget, the `Awaiting Upstream` column (seed board, column table, `BOARD_MOVE_EXCEPTIONS` with a recorded human decision, WF09 frozen set, board-tracer pins), WF02/WF03/WF04 step 17 edits, BA/PM/SA/Architect/Designer pointer lines.
-3. **Phase 46: Architecture as input.** Depends on 44 and 45. Greenfield Mapper and Architect pointer lines, WF00 step, ADR-from-upstream convention. Small; can merge into 45 if the roadmapper wants fewer phases.
-4. **Phase 47: One-command install and `install --migrate` docs.** Independent of 44–46. Do the migrate docs here because both touch README claims C-28-005/C-28-006. Mechanism from STACK research; cli dispatcher; printed-command form under a package runner; packaging census test; version agreement; Windows run.
-5. **Phase 48: Universal consultant.** Depends on 44 (sources-first answers) and 45 (upstream-scope questions become build requests). Last of the kit changes because it moves the most pins (role count, workflow count, scan counts, adapters, catalog, register) and must be measured against the byte budget after 45/46 spent their share. Role, WF19, `consult` dial, `Consult:` convention, Orchestrator request type and routing line, panel mode.
-6. **Phase 49 (optional): public docs for the new features and milestone close.** `docs/concepts.md`, `docs/usage.md`, `docs/how-it-works.md` sections on upstream sources, build requests and the consultant, with claim anchors and registry rows; CHANGELOG `[3.1.0]`; version bump to `3.1.0`.
+## Suggested Build Order (five phases, numbering from 49)
 
-Ordering rationale: the source declaration is the dependency root (pins, ref grammar, third root). Build requests need the pin to know when they are answered. The consultant needs both, because its first rule is "answer from declared sources" and its second is "upstream-scope questions become build requests". Install touches none of the kit's markdown or the state layout and can run anywhere in the sequence.
+| Phase | Name | Contents | Depends on |
+|-------|------|----------|------------|
+| **49** | Safe runs and recovery | F2 (probe rule, adapter pointer, isolation docs, dead-claim note, worktree offer, kitRoot doctor and re-install), F3 (claim-on-spawn report), the config-reference pointer | none |
+| **50** | Branching model | F1 (`delivery.model`, `pr_base`, WF05 steps 7-8, WF00/01 step 12, README §5), plus WR-10/WR-04 in WF00/WF20 | 49 (installer edits land first; ask-rule review) |
+| **51** | Host roadmap | F4 (seed, contract, `install/roadmap.ts`, budget, state-check, validator, state-roll, five workflow hooks, metrics) | 49 (both edit `state-check.ts` and the embed spec; do them in sequence) |
+| **52** | Dynamic role agent | Harness audit and benefit decision first; if adopted, F5 | 49 (the probe rule and the F3 check bound the specialist); 51 settles the corpus headroom it must fit in |
+| **53** | Windows, red-team prep and 3.2.0 | F6, F7, release `3.2.0` (tag `v3.2.0`) | all (Windows fixes cover every new test; red-team runs use the probe rule and the F3 check) |
 
----
+Ordering rationale:
 
-## Anti-patterns
+- **49 first** because the second OOM kill is the only `severity: major` safety todo, and its probe rule also protects this milestone's own dogfood runs. F3 rides with it because both touch Workflow 17 and the queue reader.
+- **50 before 51** because it is the maintainer's open pain, and both phases touch Workflow 12 and the Release Manager; in sequence they do not conflict.
+- **52 after 51** because the roadmap adds workflow text but no role bytes, so the corpus number the specialist must fit under is known. The benefit gate may drop 52 entirely; then the milestone shrinks to four phases without reordering.
+- **53 last** because fixing Windows first would mean re-fixing every test phases 49-52 add. Mitigation: phases 49-52 use path-neutral test helpers, and each phase notes new windows-latest failures by test name against the 3.1.0 baseline.
+- Sequential, not parallel: the one-vitest-at-a-time constraint, and 49/50/51 all edit `install/install.ts`, `state-check.ts` or the same workflows.
 
-### Anti-pattern 1: Copying the upstream package into state
-**What people do:** vendor the design package into `memory-bank/` so roles "have it".
-**Why it's wrong:** a package runs to hundreds of KB, far over the per-file budgets (`ticketBytes` 65,536, `progressBytes` 16,384), and a copy drifts from its pin silently.
-**Do this instead:** read in place at the pinned commit; cite with `upstream:` refs.
+Research flags: 50 (the squash-merge hazard, host ruleset facts) and 52 (benefit evidence) need deeper research in their phases. 49 and 51 follow established patterns (the WF17 text, the embed generator, the `BUDGETS` table, the `install/delivery.ts` shape).
 
-### Anti-pattern 2: Raw upstream IDs on note refs
-**What people do:** put `DEC-012` on `refs`.
-**Why it's wrong:** it passes `isTicketId` and becomes a phantom ticket in the rendered trace.
-**Do this instead:** the namespaced `upstream:<source>:<id>@<commit>` ref.
+## Anti-Patterns
 
-### Anti-pattern 3: A ninth ticket frontmatter key for upstream IDs
-**Why it's wrong:** `contracts/board.md` closes the set at eight; the reader refuses a ninth by name, and the validator then reports the whole ticket as refused.
-**Do this instead:** refs on notes; a body section if a human wants them visible in the ticket.
+### Raising a ceiling to fit a feature
+**What people do:** add the probe rule or roadmap ownership to the role files and lift `ROLE_CEILINGS`.
+**Why it's wrong:** the guard forbids a raise without a recorded human decision (`check-foundation-guards.ts:3681-3683`). Four role copies also break single-source.
+**Do this instead:** the protocol plus a generated adapter pointer, and ownership in the contract and the workflows.
 
-### Anti-pattern 4: Procedure in role files
-**Why it's wrong:** the corpus is about 3 KB from WARN and the orchestrator 37 B from its per-file WARN.
-**Do this instead:** one pointer line per role; WF19/WF20 hold the steps.
+### A second grammar for a new state file
+**What people do:** write the roadmap parser once in `state-check.ts` and again in the validator.
+**Why it's wrong:** v2.0's costliest bypasses came from two grammars drifting apart (PROJECT.md, "hardest-won lesson").
+**Do this instead:** one `install/roadmap.ts`, imported by the validator and embedded by generation into `state-check.js`.
 
-### Anti-pattern 5: Panel lenses writing one context folder in parallel
-**Why it's wrong:** breaks WF17's single-writer-per-task statement and races the derived index renders.
-**Do this instead:** one folder per lens, then a synthesis task into the ticket folder.
+### A `delivery.model` with behavior of its own
+**What people do:** let `model` switch behavior independently of `flow` and `target`.
+**Why it's wrong:** it adds a second source of truth that Workflow 05 step 7's stricter-of-two read has to order, and that step 8's anti-loosening check has to cover.
+**Do this instead:** keep `model` a checked label over the existing keys. Add only `pr_base`, read from `target`'s copy, and refuse any change to it on a branch an agent lands.
 
-### Anti-pattern 6: A second installer for the one-command path
-**Why it's wrong:** the dual POSIX/Node installer was retired (D-07/D-08) because the pair drifted.
-**Do this instead:** a thin dispatcher that runs the existing `install.js` from a materialized source tree.
+### Deleting leftover state at session start
+**What people do:** auto-remove orphaned worktrees or reset a dead agent's edits.
+**Why it's wrong:** the installer contract and the "never delete unasked" rule, and an uncommitted edit may be the only copy of real work.
+**Do this instead:** record each edit as an unverified `observation`, and offer worktree removal one by one.
 
----
+### Enforcing claim-on-spawn on day one
+**What people do:** make a note without a claim a gate-failing finding.
+**Why it's wrong:** every note written before Phase 41 D-04 has no claim, so the gate would fail all older repositories.
+**Do this instead:** a report line first; promote it to a finding later by decision.
 
-## Integration points
+## Integration Points
 
-### External
+### External (host and git host)
 
-| Service | Integration pattern | Notes |
-|---------|---------------------|-------|
-| Upstream design system | Files only: a pinned read-only source in or beside the repo; build requests carried by a human | No MCP server or live link in v3.1 (milestone boundary) |
-| git (host) | `upstream.js` spawns `git rev-parse` / `git status` | Missing git → exit 2, `UNKNOWN - verify`, never a pass |
-| Package registry or git host (install) | One-command fetch of the source tree | Mechanism per STACK research; version pinned in the command |
+| Service | Integration | Notes |
+|---------|-------------|-------|
+| GitHub via `gh` | `gh pr list/create/edit` for the integration PR; `host-protection.js --branch <pr_base>` | Duplicate-create behavior `UNKNOWN - verify`; never `--admin`, never `--auto` (as WF05 step 8 says today) |
+| Claude Code sub-agents | Load `AGENTS.md` as project instructions; `isolation: worktree` makes temporary worktrees | Vendor page, LOW per seam; other hosts `UNKNOWN - verify` |
+| systemd (Linux) | `DefaultOOMPolicy=continue` (user-tested), `systemd-run --scope` (untested) | Docs only; macOS and Windows `UNKNOWN - verify` |
 
 ### Internal boundaries
 
 | Boundary | Communication | Notes |
 |----------|---------------|-------|
-| Role ↔ Orchestrator (CONSULT, build request) | Published `observation` notes with a body prefix | Never a direct hand-off; same pattern as WF04 `Cause:` |
-| Orchestrator ↔ consultant | Queue subtask (`pending/` two lines, `claim.js claim --by grugops-consultant`) | Only the coordinator spawns |
-| Config ↔ validator / runnable | `scripts/upstream-model.ts`, embedded into `upstream.js` | One authority, generated copy, freshness gate |
-| Notes ↔ trace | `refs` → `trace-model.ts classifyRef` | One new rule; Requirement column reused |
-| BR file ↔ board | Ticket body `## Blocked` names `BR-<n>`; ticket in `Awaiting Upstream` | Optional validator cross-check |
-| cli ↔ installer | `process.execPath` spawn of `install.js` / `uninstall.js` | Installer contract unchanged (idempotent, additive, dry-run, reversible) |
-
----
+| Grammar authority ↔ host runnable | Generation into a marked region (`generate-runnable-embeds.ts`) plus a freshness gate | Never a hand copy; every authority change moves the runnable stamp |
+| Kit role text ↔ adapters | `generate-role-adapters.ts` and host sub-agent sets | Adapters are generated pointers; the probe pointer joins `HARD_LIMIT` there |
+| Role card ↔ specialist | A sealed `decision` note in the task context (WF16) | No data relayed agent to agent |
+| `delivery` ↔ ask rules | `install/checkpoint-ask-rules.ts` reads `parseDeliveryConfig` | `push_main: true` drops `git push` prompts, including for `main` |
+| Workflow text ↔ tests | `flow-guidance-text.test.ts` (WF17), `WORKFLOW_STOP_BULLET_COUNT`, `29-style-dispositions` | 6 test files name WF17, 11 name WF05, 40 name `orchestrator.md` |
 
 ## Sources
 
-- Repository code and docs read 2026-11-24 (HIGH): `agent-factory/roles/{orchestrator,ba-pm,architect-design,greenfield-mapper,_role-switch-protocol}.md`; `agent-factory/workflows/{04,09,16,17}-*.md`; `agent-factory/contracts/{board,context-note}.md`; `agent-factory/config/factory.config.{md,json}`; `agent-factory/seed/memory-bank/plans/board.md`; `agent-factory/README.md`; `AGENTS.md`; `README.md`; `install/README.md`; `install/{install,kit-source,state-layout}.ts`; `scripts/{validate-agent-factory,check-foundation-guards,check-role-rules,kit-model,model-tiers,trace-model,board-model,generate-runnable-embeds,generate-catalog,check-claim-anchors,check-story-docs,check-state-paths,claim}.ts`; `scripts/runnable-ref/note.ts`; `.github/workflows/ci.yml`; `package.json`; git commit 3fcb4683 (the Designer role addition, used as the "add a role" checklist).
-- `.planning/PROJECT.md` § Current Milestone; `.planning/phases/999.14-*/999.14-IDEA.md`; `.planning/phases/999.13-*/999.13-*.md`.
-- No external sources were needed for integration points; the one-command install mechanism is left to the STACK research.
+- Repository, read 2026-12-16 (HIGH): `AGENTS.md`; `agent-factory/roles/{orchestrator,_role-switch-protocol,consultant,release-manager,tech-lead,qe-e2e,security-nfr,software-engineer}.md`; `agent-factory/workflows/{05,09,12,17,19}.md`, outlines of 00, 02, 03, 10; `agent-factory/config/factory.config.md:35,223,253,320-385`; `agent-factory/contracts/{board,context-note}.md`; `agent-factory/seed/`; `install/{install,delivery,state-layout,host-tools,checkpoint-ask-rules}.ts`; `scripts/{check-foundation-guards,generate-role-adapters,generate-runnable-embeds,kit-model,checkpoints}.ts`; `scripts/runnable-ref/{state-check,claim,host-protection}.ts`; `docs/audit/28-claim-registry.md:113-155,274-420`; `.github/workflows/ci.yml`; generated adapters under `.claude/agents/`, `.codex/agents/`, `.opencode/agents/`.
+- Live guard run: `node scripts/check-foundation-guards.js` (role corpus 64,848 B; per-file WARN lines), 2026-12-16 (HIGH).
+- `.planning/PROJECT.md` § Current Milestone v3.2; `.planning/todos/pending/*` (ten todos); `grugops-roadmap-proposal.md` (HIGH as statements of intent).
+- code.claude.com/docs/en/sub-agents, fetched 2026-12-16: worktree isolation and the context sub-agents load (LOW per the research seam's `webfetch` tier; vendor page).
+- cli.github.com/manual/gh_pr_create, fetched 2026-12-16: `--base`/`--head` semantics; no statement on existing PRs (LOW per seam).
 
 ---
-*Architecture research for: grugops v3.1 (upstream design, consultation and one-command install)*
-*Researched: 2026-11-24*
+*Architecture research for: grugops v3.2 Branching, safe runs and roadmap*
+*Researched: 2026-12-16*

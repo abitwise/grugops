@@ -1,218 +1,240 @@
 # Stack Research
 
-**Domain:** v3.1 stack additions for grugops: a one-command install, declared upstream sources with build requests, and a universal consultant role. This research covers only what is new; the validated v3.0 stack (TypeScript tooling compiled with `tsc` to committed `.js`, Node 22+, zero runtime dependencies on hosts, the two-root installer) is not re-researched.
-**Researched:** 2026-11-24
-**Confidence:** MEDIUM-HIGH overall. HIGH where a behaviour was reproduced locally on this machine (npm 11.20.0, Node 26.12.1) or read from the vendor's own documentation and confirmed by a second source. MEDIUM for npm 12 and pnpm 11 behaviour that rests on vendor changelogs and secondary reports. `UNKNOWN - verify` is marked where neither was possible.
+**Domain:** grugops v3.2 "Branching, safe runs and roadmap": stack additions for a markdown agent-factory kit with a TypeScript tooling layer (tsc to committed `.js`, Node 22+, zero runtime dependencies on hosts)
+**Researched:** 2026-12-16
+**Confidence:** HIGH for the git-host, git, Claude Code and process-bound facts (vendor docs plus measurements on this machine). MEDIUM for the Windows path root causes (read from the 3.1.0 CI log; one Node behaviour still needs a check on windows-latest). LOW or `UNKNOWN - verify` for how non-Claude hosts handle background commands and for macOS process bounds.
 
 ## TL;DR
 
-1. **Publish grugops to the npm registry under the unscoped name `grugops`. The README one-liner is `npx grugops@3.1.0 --claude`, run from inside the repository.** It is the only option that meets every constraint at once: Node is already the prerequisite, the package has zero `dependencies` so npx downloads only grugops, the version is exact and registry versions are immutable, Windows gets npm's `.cmd` shim, nothing lands on the user's persistent `$PATH`, and it plugs into the existing `install.js` unchanged because the package layout is the checkout layout. Publish from GitHub Actions with **trusted publishing (OIDC)**, which adds provenance automatically, through **staged publishing**, so a named human approves each release with 2FA. That matches "humans decide; agents execute".
-2. **Do not ship a `curl | sh` / `irm | iex` bootstrap, a `github:` npx spec, or a Node single-executable binary.** Each re-creates something grugops retired: a second installer, a dependency on npm's git path (which npm 12 turns off by default), or a platform binary on `$PATH`.
-3. **Keep the Claude Code plugin marketplace as a second, Claude-Code-only path.** Use the now-documented one-liner `claude plugin install grugops --marketplace abitwise/grugops#v3.1.0`. It cannot replace (1), because a plugin writes no repository state, no ask rules and no `tools/grugops/` programs.
-4. **Upstream pins: record the pins in `factory.config.json` and verify them with the `git` CLI. No submodule and no new dependency.** Name the digests with the in-toto DigestSet keys `gitCommit` and `gitBlob` (40 or 64 hex). Read blob ids from git's object database, not by hashing working-tree bytes, because CRLF conversion on Windows changes those bytes.
-5. **Build requests: a new markdown document class with YAML frontmatter and its own closed key set, following the existing ticket-frontmatter authority (`scripts/board-model.ts`).** Borrow field names from MADR 4.0. Add nothing to the 8 ticket keys unless the board contract is amended first.
-6. **Consultant role: nothing to add to the stack.** Confirmed: it is a role file plus a workflow and dials in the existing config, and it stays inside the role byte budget.
+**No new runtime dependency and no new dev dependency.** Every v3.2 feature can be built from what is already there: Node 22 stdlib (`node:child_process`, `node:path`, `node:fs`, `node:url`), `git` (2.36 or later), `gh` (already used by `host-protection.js` and Workflow 05 step 8), and optional OS tools that are probed for, never required (`systemd-run`, `taskkill`). Hold `typescript ~6.0.3` and `vitest ~4.1.x` for this milestone. TypeScript 7.0.2 (2026-07-08) and vitest 5.1.2 (2026-11-25) both exist, but a compiler change rewrites committed `.js` and would flood the freshness gate in the same milestone that is trying to turn Windows green.
+
+The new code is four small units, all inside the existing runnable pattern (`scripts/runnable-ref/*.ts` compiled to `tools/grugops/*.js` in host repos):
+
+1. **An integration-branch landing step** (prose plus `gh` commands, with an optional helper inside an existing runnable): push `develop`, then *list, then edit or create* one PR from `develop` to `main`. Before choosing the model it reads `allowed_merge_methods` and `required_linear_history` through `host-protection.js`.
+2. **A bounded-run runnable** (`run-bounded.ts` → `tools/grugops/run-bounded.js`): a wall-clock limit with a process-tree kill on every OS, a real memory cap through a `systemd-run --user --scope` unit where one exists, and a report of which limits actually applied.
+3. **Session-start recovery checks** (in `claim.ts`/`state-check.ts` or a new runnable): `git worktree list --porcelain -z` plus `git status --porcelain=v1 -z` per worktree, a dead-claim sweep, and a claim-on-spawn cross-check. All of it reports or offers. None of it deletes.
+4. **Windows path hygiene**: one boundary predicate built on `path.resolve` + `path.relative` + `fs.realpathSync.native`, and no more `${root}/${rel}` string joins. This is the main root cause behind 1,097 red tests.
 
 ## Recommended Stack
 
-### Core Technologies (new in v3.1)
+### Core Technologies (already present; new uses only)
 
-| Technology | Version | Purpose | Why Recommended |
-|------------|---------|---------|-----------------|
-| **npm registry package `grugops`** (unscoped) | first release `3.1.0` | The distribution unit behind the one-command install | `npm view grugops` and `npm view create-grugops` both returned E404 on 2026-11-24, so the name is unpublished (HIGH, checked live). Unscoped keeps the README line short (`npx grugops@3.1.0`) and matches the brand rule of lowercase `grugops`. A scoped `@grugops/…` name needs an npm org and a longer command, which buys nothing. |
-| **`npx` / `npm exec`** (ships with Node) | npm 10.9.x (bundled with Node 22.23.x), 11.19–11.20 (Node 24/26), 12.2.x (Node 27, or a manual upgrade) | Runs the `grugops` bin from a temporary install | Already on every machine that meets the Node 22+ prerequisite, so the user installs nothing new. Reproduced locally on npm 11.20.0: npx keeps the caller's working directory (a subfolder stays a subfolder), runs the bin from `<npm cache>/_npx/<hash>/node_modules/grugops/`, and sets `npm_command=exec` and `INIT_CWD` (HIGH). The bin goes on `PATH` only for that one process (docs.npmjs.com/cli/v11/commands/npm-exec), so no persistent `$PATH` binary is created. |
-| **npm trusted publishing (OIDC) from GitHub Actions** | npm CLI ≥ 11.5.1 and Node ≥ 22.14.0 in the publish job | Publishes with no long-lived npm token | Per docs.npmjs.com/trusted-publishers (edited 2026-10-06): GitHub-hosted runners only, `permissions: id-token: write`, and provenance is generated automatically for a public repository and a public package. `repository.url` in package.json must match the GitHub repository exactly. |
-| **npm staged publishing** (`npm stage publish` → `npm stage approve`) | npm CLI ≥ 11.15.0, Node ≥ 22.14.0 | CI stages the tarball and a human approves it with 2FA | docs.npmjs.com/staged-publishing (edited 2026-11-10). The trusted-publishers page recommends allowing only `npm stage publish` on the trusted publisher and setting "Require two-factor authentication and disallow tokens". This keeps the release human-gated, the same rule grugops applies to merge and deploy. A GitHub changelog (2026-09-18) says npm targets January 2027 for removing direct publishing with 2FA-bypass tokens, so this is also the path that will keep working (MEDIUM). |
-| **Node.js for the publish job** | **Node 24 LTS** (24.22.3 bundles npm 11.19.1) | Runs trusted publishing and staging in CI | Node 22 LTS bundles npm **10.9.9** (nodejs.org/dist/index.json, read 2026-11-24), which is too old for both trusted publishing (11.5.1) and `npm stage` (11.15.0). Use Node 24 in the release job only. The package `engines` stays `>=22`, and the test matrix keeps Node 22. |
+| Technology | Version | Purpose in v3.2 | Why Recommended |
+|------------|---------|-----------------|-----------------|
+| **GitHub CLI `gh`** | Tested on 2.103.3 (2026-10-26). The needed flags (`pr list --head/--base/--state/--json`, `pr create --head/--base/--title/--body-file`, `pr edit <n> --body-file/--title`) are long-standing in gh 2.x | Integration-branch model: open or update **one** PR from the integration branch to the protected `main` | Already the kit's host tool (Workflow 05 step 8, `host-protection.js`). `--head` "explicitly skip[s] any forking or pushing behavior" (gh help), so the push stays an explicit `git push`. **HIGH** (local `gh --help`) |
+| **GitHub rulesets / branch protection** | Current GitHub.com docs | The hard floor the integration branch lands against | Rulesets and classic protection "work alongside each other, and all applicable rules are enforced… the most restrictive version of the rule applies". "Require a pull request before merging" means all changes to the target branch go through a PR, and a direct push is refused (classic protection shows `GH006: Protected branch update failed`). **HIGH** (docs.github.com) |
+| **git worktree** | Floor **git 2.36** (adds `list --porcelain -z`); docs current at 2.56 | Leftover worktree report and the cleanup offer | `--porcelain` output "will remain stable across Git versions and regardless of user configuration. It is recommended to combine this with `-z`." It reports `locked [reason]` and `prunable <reason>`. **HIGH** (git-scm.com) |
+| **Node `child_process.spawn`** options `timeout`, `killSignal`, `signal`, `detached` | Node 22 (options added in v14.18/v15.13) | Wall-clock bound in `run-bounded.js` | Stdlib and cross-platform. Watch out: on Linux "child processes of child processes will not be terminated when attempting to kill their parent", so the runnable must kill the **process group** (POSIX: `detached: true`, then `process.kill(-pid)`) or the **tree** (Windows: `taskkill /PID <pid> /T /F`). **HIGH** (nodejs.org v22 docs) |
+| **`systemd-run --user --scope -p MemoryMax=<n> -p MemorySwapMax=0`** | systemd with cgroup v2 and the `memory` controller delegated to the user manager (here: systemd 259, `user@.service` controllers `cpu memory pids`) | The only real per-probe memory cap on Linux, and isolation (the OOM kill lands in the probe's own scope, not the orchestrator's tmux scope) | **Measured 2026-12-16:** a node loop allocating Buffers under `MemoryMax=64M` was killed at once (exit 137) and the calling shell survived. **HIGH** on this host. Optional: probe for it, never require it |
+| **`taskkill /PID <pid> /T /F`** | Built into Windows | Tree kill for the Windows arm of `run-bounded.js` | `/t` "Ends the specified process and any child processes started by it". **HIGH** (learn.microsoft.com) |
+| **`fs.realpathSync.native` + `path.resolve` / `path.relative`** | Node 22 | Canonical path comparison on Windows (8.3 short names such as `RUNNER~1`, `\` against `/`, drive-letter case) | The repo already uses `realpathSync.native` as rung 1 of `context-io.ts`'s `canonicalDirectoryPath`. Extend that one authority to the runnables. Do not add a second one. **MEDIUM**: that it expands 8.3 short names on Windows is `UNKNOWN - verify` with a one-test run on windows-latest |
 
-### Supporting Mechanisms (no new libraries)
+### Supporting conventions and host settings (no installs)
 
-| Mechanism | Version | Purpose | When to Use |
-|-----------|---------|---------|-------------|
-| `package.json` `bin` → a thin `install/grugops.ts` dispatcher (compiled `.js`, first line `#!/usr/bin/env node`) | n/a | Gives npx one bin named `grugops`, which npx picks because it matches the package name (npm-exec docs: a single bin, or the bin matching the unscoped name) | Always. The dispatcher spawns `process.execPath` on `install.js`, or on `uninstall.js` for a `uninstall` subcommand, with `stdio: "inherit"`, and passes the exit code through. `install.js` stays the single installer. `tsc` keeps a leading shebang. |
-| `package.json` `files` allowlist | n/a | Ships exactly what `install.js` reads from `GRUGOPS_SRC`: `agent-factory/`, `AGENTS.md`, `.claude/agents/`, `.claude/skills/`, `install/*.js` + `install/runnable-package.json`, the compiled `scripts/**/*.js` the installer copies, mirrors or spawns (`scripts/runnable-ref/*.js`, the adapter generator twins, `scripts/role-skills-reader.js`), plus the public `docs/` and `examples/` pages the kit home mirrors, `LICENSE`, `NOTICE`, `README.md`, `CHANGELOG.md` | Always. Verified locally: npm 11.20.0 `npm pack --dry-run` **includes dot folders named in `files`** (`.claude/agents/…`) (HIGH). Exclude `*.ts`, tests, fixtures, `docs/audit/`, `docs/design/`, `docs/initial/` and `.planning/`. The candidate set measures about 11.6 MB unpacked before trimming `docs/`, so trim it. |
-| `package.json` fields | n/a | `"name": "grugops"`, `"private": false` (or drop the key), `"bin": {"grugops": "install/grugops.js"}`, `"files": [...]`, `"engines": {"node": ">=22"}` (kept), `"type": "module"` (kept), `"repository": {"type":"git","url":"git+https://github.com/abitwise/grugops.git"}`, `"publishConfig": {"access":"public","provenance":true}` | Always. Keep `dependencies` empty and enforce it with a guard test, so the zero-runtime-dependency rule holds mechanically. devDependencies are never installed by npx. `package-lock.json` is never packed. |
-| `npm pack` + offline `npx --package=./grugops-<v>.tgz grugops …` smoke test | n/a | Proves in CI that the published tarball is enough to install, with no checkout | Run in CI on **ubuntu and windows**, as a job separate from the red full suite. This is the "tarball that dropped dot directories" failure `install/kit-source.ts` already names (T-27-59), now made a release gate. The offline-tarball pattern was reproduced locally (HIGH). |
-| `git` CLI (already on every host with a git repository) | any git ≥ 2.x; SHA-256 repositories give 64-hex ids | Upstream pin checks: `git -C <src> cat-file -e <commit>^{commit}`, `git -C <src> rev-parse <commit>:<path>` → blob id | Upstream sources feature. Spawned with `spawnSync(…, {shell:false})`, the pattern the installer already uses. No npm dependency. |
-| `node:crypto` SHA-1/SHA-256 over `blob <len>\0<bytes>` | Node stdlib | Fallback blob id when the source is a plain folder, not a git checkout | Only when `git` cannot answer. Its result equals `git hash-object` only for bytes with no clean or CRLF filter applied (see Pitfalls). |
+| Item | Version | Purpose | When to Use |
+|------|---------|---------|-------------|
+| **`CLAUDE_CODE_TOOL_MEMORY_LIMIT`** (for example `4G`) | Claude Code v2.1.233+ (Monitor covered from v2.1.246) | Claude Code's own memory cgroup over *all* of a session's Bash/PowerShell/Monitor commands. One shared cap, Linux and WSL only | Document it in the run/install docs as the Claude Code way to keep one runaway build from starving the session. "When commands can't stay under the cap, the kernel kills a command, and nothing in its result names the cap." It is a session-wide cap, not a per-probe one, so `run-bounded.js` is still needed. **HIGH** (code.claude.com/docs/en/tools-reference) |
+| **`OOMPolicy=continue`** on the orchestrator's scope, or user-level `DefaultOOMPolicy=continue` | systemd | Stops systemd from stopping a whole tmux scope (and the orchestrator in it) when one child is OOM-killed | systemd.scope(5): OOMPolicy "Defaults to the setting DefaultOOMPolicy=… except for units where Delegate= is turned on, where it defaults to continue". This is the mitigation the capdesk session applied. Document it as a user host setting, not a kit change. Whether the Claude Code tool-memory cgroup's OOM still triggers the parent scope's `stop` is `UNKNOWN - verify` |
+| **`CLAUDE_CODE_SESSION_ID`** | Claude Code (set in Bash/PowerShell tool subprocesses and hooks) | Optional `session:` field on a claim record, so session-start recovery can tell "claimed by an earlier session" from "claimed by this one" | Claude Code only. Other hosts have no documented equivalent (`UNKNOWN - verify`), so the host-neutral rule must not depend on it. **HIGH** that the variable exists |
+| **`git status --porcelain=v1 -z --untracked-files=all`** | git 2.x | "Uncommitted edits left by a dead agent" detection per worktree | Stable machine format. Pair it with `git merge-base --is-ancestor <wt-HEAD> <target>` to classify a worktree as merged or unmerged |
+| **`node --max-old-space-size=<MB>`** (via `NODE_OPTIONS` for node children) | Node 22 | Second layer for node probes only | **Measured 2026-12-16:** with `--max-old-space-size=64` a script still reached **430 MB RSS** by allocating Buffers (off-heap). It bounds the V8 heap, not the process. Never present it as a memory limit on its own |
 
-### Development Tools
+### Development Tools (unchanged; usage notes)
 
 | Tool | Purpose | Notes |
 |------|---------|-------|
-| `.github/workflows/release.yml` (new) | Tag-triggered `npm stage publish` with OIDC | `on: push: tags: ['v*.*.*']`; `permissions: { contents: read, id-token: write }`; `actions/setup-node` with Node 24 and `registry-url: https://registry.npmjs.org`. Run the freshness gates and the packed-tarball smoke before `npm stage publish`. Trusted publishing requires the workflow file to exist before the publisher is configured (secondary sources, MEDIUM). |
-| `npm trust github` (npm ≥ 11.15.0) or the npmjs.com settings page | Configure the trusted publisher | **The package must already exist on the registry** (docs.npmjs.com/cli/v11/commands/npm-trust, HIGH). npm has no pending-publisher feature, so bootstrap like this: a human publishes `3.1.0-rc.0` by hand once, under dist-tag `next`, with 2FA. Then configure trust, then let the tag workflow stage `3.1.0` with provenance. A new trust configuration expires if nothing is published within 2 days. |
-| `npm view grugops` / `npm audit signatures` | Users and CI confirm registry signatures and provenance | `npm audit signatures` checks registry signatures and provenance attestations of installed packages (npm docs, MEDIUM). The npmjs.com package page also shows provenance. |
-| Existing guard and freshness culture | Keep the README install line in step with `VERSION` | Add the README `npx grugops@<v>` line to the set that bumps together (`agent-factory/VERSION`, `plugin.json`, `package.json`), held by a guard test. Today those three bump together. |
+| vitest `~4.1.8` (installed 4.1.8; 4.1.12 is the newest 4.1.x) | Windows-green work | Keep `maxWorkers: 1`, `fileParallelism: false`. Use `test.skipIf(process.platform === "win32")` **only** for POSIX-only primitives (mkfifo, POSIX mode bits, unprivileged symlinks), each with a recorded reason. Never use it to hide a path bug. The repo rule that no bound may depend on the OS still applies. Run one file at a time locally |
+| typescript `~6.0.3` | Build | Hold. TS 7 (native port) is a separate decision with its own freshness re-baseline |
+| `gh` + `git` on the windows-latest runner | Windows CI | Already present on GitHub-hosted images. No new setup step |
 
 ## Installation
 
-What users copy from the README (one line, run inside the repository):
-
 ```bash
-# macOS, Linux, WSL, Windows cmd.exe, PowerShell 7:
-npx grugops@3.1.0 --claude            # or --codex, --antigravity, --opencode, --copilot, --pi
+# Nothing to install. v3.2 adds no runtime and no dev dependency.
+# Host prerequisites stay: Node 22+, git (>= 2.36 for `worktree list --porcelain -z`), gh (only for the
+# integration-branch and agent-merge paths, as today).
 
-# Windows PowerShell 5.1 with the default execution policy (npx.ps1 is blocked):
-npx.cmd grugops@3.1.0 --claude
-
-# Preview first, changing nothing:
-npx grugops@3.1.0 --claude --dry-run
-
-# Doctor, update the shared kit, undo:
-npx grugops@3.1.0 --check
-npx grugops@3.1.0 --update
-npx grugops@3.1.0 uninstall --claude
-
-# Same package, other runners (no extra work for grugops):
-pnpm dlx grugops@3.1.0 --claude
-bunx grugops@3.1.0 --claude
+# Optional host settings the docs may recommend (user's choice, never written by the installer):
+#   Linux/WSL + Claude Code:   export CLAUDE_CODE_TOOL_MEMORY_LIMIT=8G
+#   Linux + systemd (tmux):    ~/.config/systemd/user.conf.d/10-oom-continue.conf  ->  [Manager] DefaultOOMPolicy=continue
+#                              then: systemctl --user daemon-reexec
 ```
 
-Claude Code only, a second path (plugin skills, no repository state):
+## Feature-by-feature integration notes
+
+### 1. Branching model (`trunk`, `github-flow`, `integration-branch`)
+
+**Verified host facts the design can rest on:**
+
+- A direct push to a branch whose ruleset or protection requires a PR is refused by the host (GH006 for classic protection; the ruleset rejection is also a refusal, and its exact text is not pinned: **do not parse error strings**, check the exit code). So `push_main: true` against a protected `main` *must* fail, and the kit is right to treat the host as the floor. HIGH.
+- Ruleset `pull_request` parameters on the REST schema (read 2026-12-16 from github/rest-api-description): `allowed_merge_methods` (`merge|squash|rebase`, at least one), `dismiss_stale_reviews_on_push`, `require_last_push_approval`, `required_approving_review_count`, `required_review_thread_resolution`, `require_code_owner_review`. `required_linear_history` is a separate rule. "Require linear history… merged PRs must be squash or rebase merges." HIGH.
+- **Long-lived integration branch and merge method (critical):** GitHub: "Squash merging works best for short-lived branches… later pull requests can include commits that were already squashed into the base branch". For long-running branches use a merge commit, or rebase the branch before the next PR. Rebase-merge "creates new commit SHAs" even on an ancestor. So `integration-branch` works cleanly **only with the merge-commit method**. After the human merges, `develop` catches up with `git fetch origin && git merge --ff-only origin/main`. With squash, rebase or required linear history, `develop` must be reset to `origin/main` after every merged batch, which is destructive if new work landed on `develop` in the meantime. HIGH (docs.github.com/about-pull-request-merges).
+- Strict required status checks ("Require branches to be up to date") need the PR head to contain the base tip. The fast-forward sync above gives that. HIGH.
+- Rulesets: public repos on Free; private repos need Pro, Team or Enterprise Cloud. Classic branch protection has the same split. A private repo on Free has **no** host floor, so `host-protection.js` must report `unprotected` or `UNKNOWN - verify` there, never `protected`. MEDIUM (search summary of the managing-rulesets page).
+- GitHub allows only one open PR per head/base pair, so "one PR per batch" is natural: pushing more commits to `develop` updates the open PR. MEDIUM (widely documented behaviour; exact API error text not pinned).
+
+**Idempotent "open or update" pattern (recommended, no error-string parsing):**
 
 ```bash
-claude plugin install grugops --marketplace abitwise/grugops#v3.1.0   # Claude Code v2.1.292+
-# in a session: /plugin install grugops --marketplace abitwise/grugops#v3.1.0  (v2.1.275+)
+git push origin develop                       # never --force; fast-forward only
+n=$(gh pr list --head develop --base main --state open --json number --jq '.[0].number // empty')
+if [ -n "$n" ]; then
+  gh pr edit "$n" --title "<batch title>" --body-file <batch-body.md>
+else
+  gh pr create --head develop --base main --title "<batch title>" --body-file <batch-body.md>
+fi
 ```
 
-Maintainer side (dev/CI only, never shipped):
+In a TS runnable, do the same through `spawnSync("gh", [...])` with `--json` parsing (the `host-protection.ts` pattern), and not through a shell string. A plain `gh pr create || gh pr edit` fallback would hide real create failures (auth, permissions), so do not use it.
 
-```bash
-# no new dev dependency; the existing {typescript, vitest, @types/node} is unchanged
-npm pack --dry-run          # audit the file list
-npm stage publish           # CI, OIDC; a human then runs: npm stage approve <stage-id>
-```
+**Integration point:** extend `delivery` (factory.config) with a `model` field and an `upstream`/`host_branch` field. Teach `host-protection.js` to also report `allowed_merge_methods` and `required_linear_history` for the host branch, so Workflow 01/00 can refuse `integration-branch` (or name the reset-after-merge cost) when merge commits are not allowed. **Who authors the PR matters:** if the agent's `gh` runs with the human's own token, the human is the PR author, and GitHub does not let authors approve their own PRs. With `required_approving_review_count ≥ 1` or `require_last_push_approval`, a solo maintainer then cannot merge without a second account or bypass. That is a setup decision to surface, not a kit bug. MEDIUM; see PITFALLS.
+
+### 2. Safe runs and recovery
+
+**Claude Code background-command facts (official docs, HIGH):**
+
+- "When a foreground command reaches its timeout without finishing, Claude Code moves it to the background instead of stopping it, unless the command starts with `sleep`." In an interactive session, "a background subagent's command can move after 3 minutes" (the capdesk 180 s).
+- "A command that a **foreground** subagent started stops when that subagent's run ends… A command that the main conversation or a **background** subagent started keeps running after a final response, until it exits, is stopped, or reaches its time limit." Also, "Claude Code runs subagents in the background by default". **So a grugops role agent's backgrounded probe outlives the role by default.** This is exactly the 2026-11-29 OOM.
+- "A local session you work in from a terminal… has no time limit on background commands." `-p`, SDK, CI and cloud sessions get 30 min (2 h max) from v2.1.285. Background tasks are cleaned up when Claude Code exits, including `setsid`/`timeout`-detached children on macOS/Linux.
+- `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1` turns auto-backgrounding off, so a command that hits its timeout *stops*. This is a strong, simple option for unattended orchestrator runs, but it also turns off background subagents. Present it as a trade-off and do not set it from the installer.
+- Stop tools: the `TaskStop` tool (by task ID) and `/tasks`.
+- GitHub issues (#83627, #80834, #87496, #88071) report version-specific divergences (killed at subagent turn end, killed after idle). LOW. They show the behaviour has moved between versions, so the kit rule must not rely on the host killing anything.
+
+**Other hosts:** whether Codex CLI, Antigravity CLI, OpenCode, Copilot CLI or Pi background long commands, and whether those outlive a sub-agent, is `UNKNOWN - verify`. The rule therefore has to be host-neutral: *bound it yourself, and stop what you started before hand-back.*
+
+**Portable bounding (opinionated):**
+
+| Platform | Time bound | Memory bound | Verdict |
+|----------|-----------|--------------|---------|
+| Linux | `run-bounded.js` (spawn `detached`, kill the process group at the deadline), or `timeout <s>` (GNU coreutils, exit 124; measured) | `systemd-run --user --scope -p MemoryMax=… -p MemorySwapMax=0` when `systemd-run` exists **and** the user manager lists `memory` in `cgroup.controllers`; otherwise `CLAUDE_CODE_TOOL_MEMORY_LIMIT` (Claude Code only); `--max-old-space-size` as the node-only second layer | Real cap available. HIGH |
+| macOS | `run-bounded.js` (process-group kill). **No `timeout` by default** (Homebrew coreutils gives `gtimeout`) | No process-tree memory cap exists (the repo's own `vitest.config.ts` records this); `--max-old-space-size` only | Time bound only; report the memory bound as `not enforced`. MEDIUM (no Apple source found for "no timeout"; `UNKNOWN - verify` on current macOS) |
+| Windows | `run-bounded.js` (spawn, then `taskkill /PID <pid> /T /F` at the deadline). **Windows `timeout` is a different command: it "pauses the command processor"** | Job Objects have no built-in CLI; `--max-old-space-size` only | Time bound only; memory `not enforced`. HIGH for the commands, design choice for the gap |
+
+`run-bounded.js` prints the limits that *applied* (`time: 300s enforced`, `memory: 4G enforced (systemd scope)` or `memory: not enforced on this platform - UNKNOWN - verify`) and exits with the child's code or 124 on timeout. That is the no-fabrication form of the probe rule. The AGENTS.md line stays one sentence pointing at it (the Minimal AGENTS.md constraint; the AGENTS.md line ranges are claim-anchored, so plan that edit as its own task).
+
+**Do not use `ulimit -v` / `prlimit --as` for node.** Measured 2026-12-16: `ulimit -v 200000; node -e 1` dies at V8 start-up ("Fatal process out of memory: SegmentedTable::InitializeTable", exit 133), because V8 reserves large virtual address ranges. `ulimit -m` (RSS) is not enforced on modern Linux.
+
+**Worktree cleanup offer (git-scm.com, HIGH):**
+
+- List: `git worktree list --porcelain -z`. Parse NUL-terminated records (`worktree`, `HEAD`, `branch`/`detached`, `locked [reason]`, `prunable <reason>`). Use `--expire <time>` to mark old missing ones prunable.
+- Classify per entry: dirty (`git -C <wt> status --porcelain=v1 -z --untracked-files=all` non-empty), merged (`git merge-base --is-ancestor <HEAD> <target>`), locked, prunable.
+- Offer, never do unasked: `git worktree prune --dry-run --verbose` for missing directories; `git worktree remove <path>` for clean ones. "Only clean worktrees… can be removed. Unclean worktrees… can be removed with `--force`… To remove a locked worktree, specify `--force` twice." So the kit never passes `--force` without a named-human yes, and never unlocks a lock it did not set.
+- **Claude Code also sweeps `.claude/worktrees/` on its own:** it locks agent worktrees, releases locks of exited sessions, and removes clean ones older than `cleanupPeriodDays`. It **keeps** any worktree with changed or untracked files or unpushed commits, and leaves `-p` worktrees locked. That is how about 65 piled up. grugops's offer should complement this sweep and not fight it: report the kept-with-work ones, link them to dead claims, and let the human choose. HIGH (code.claude.com/docs/en/worktrees).
+
+**Wrong-OS `kitRoot`:** no new stack. Use `existsSync` + `statSync().isDirectory()` + the kit sentinel. To name the cause, classify the recorded shape with `path.win32.isAbsolute` and `path.posix.isAbsolute`. Watch out: `path.win32.isAbsolute("/Users/x")` is **true** (drive-relative root), so test for a drive letter (`/^[A-Za-z]:[\\/]/`) or a UNC prefix explicitly instead of trusting `isAbsolute` across platforms.
+
+**Dead claims:** reuse `claim.js sweep` (TTL `queue.stale_ttl_minutes`, default 30). Do not use `process.kill(pid, 0)` liveness: claims are written by the short-lived `claim.js`, so a recorded PID means nothing. Optionally record `session: $CLAUDE_CODE_SESSION_ID` on Claude Code. The host-neutral rule stays "at Orchestrator session start, every claim not made in this session is a recovery candidate".
+
+### 3. Claim-on-spawn check
+
+No new stack. It belongs with `state-check.ts`/`claim.ts`, which already parse claim records (`by:`, `at:`) and sealed note stamps. Compare note `at` against claim `at` as ISO-8601 strings parsed with `Date.parse`. No date library.
+
+### 4. Host roadmap file
+
+No new stack. It is markdown under `memory-bank/plans/roadmap.md` plus a contract and byte budget in `state-check.ts` (the existing nine-budget mechanism). The forecast is "a range of working days plus a confidence, never a date", so no calendar or working-day library is needed. Any date math that does creep in uses `Date` in UTC only.
+
+### 5. Dynamic role agent
+
+No new stack. Claude Code watches `.claude/agents/` and picks up a new agent file "within a few seconds… with no restart needed" (code.claude.com/docs/en/sub-agents, HIGH). But writing role files there breaks the single-source rule and leaves files behind. Recommended: write the generated role as a state artifact (for example under `.grugops/`), and hand it to the host's generic sub-agent (`general-purpose` on Claude Code; each host's spawn tool elsewhere) as "read this file and act as this role". The verifier is a fixed role or a second generic sub-agent. Whether other hosts hot-load agent files is `UNKNOWN - verify`. The harness-audit guidance (claude.dev blog "unhobbling agent harnesses") was not read in this research: `UNKNOWN - verify`.
+
+### 6. Windows CI green: root causes read from the 3.1.0 log
+
+From `ci-310-main-windows.log` (run 49498084134; 1,097 failures), clustered by message:
+
+| Cluster | Count (lines) | Root cause | Fix pattern |
+|---------|--------------|------------|-------------|
+| `the path C:\Users\RUNNER~1\…\target/memory-bank/… is not below the repository root` (read-sites, state-check, trace-render, install migrate) | ~600+ | Paths composed as `` `${repoRoot}/${rel}` `` (for example `trace-render.ts:410`) give mixed separators, then `isWithin` compares against `root + path.sep` (`\`) | Compose with `path.join(root, ...rel.split("/"))`. Make `isWithin` use `path.relative`: `rel !== "" && rel !== ".." && !rel.startsWith(".." + sep) && !path.isAbsolute(rel)`, after canonicalizing both sides |
+| `../design is not the top of a git checkout` (upstream tests) | ~40 | `git rev-parse --show-toplevel` returns long, `/`-separated paths (`D:/a/...`, `C:/Users/runneradmin/...`) while `os.tmpdir()` on runners gives the 8.3 form `C:\Users\RUNNER~1\...` | Canonicalize both sides through the one authority (`realpathSync.native`, then `path.resolve`); on win32 compare case-insensitively |
+| `premise: the printed command ran from C:\Users\RUNNER~1\…, inside the checkout` | ~34 | Same short-name and separator comparison in test premises | Same helper, in tests too |
+| `install.js: the Pi sub-agents need the pi-subagents package` | ~16 | Host-tool detection that differs on Windows (probably command or `.cmd` resolution) | `UNKNOWN - verify`; read in the Windows phase |
+
+**Path-portable test conventions (adopt as a short checklist in the Windows phase):**
+
+- Use `fileURLToPath(import.meta.url)`, never `new URL(import.meta.url).pathname` (gives `/D:/…`). Two `.pathname` sites exist in `scripts/` and `install/`.
+- For dynamic `import()` of an absolute path, use `pathToFileURL(p).href` (a bare `C:\…` path is not a valid ESM specifier).
+- Temp dirs: `fs.mkdtempSync(path.join(os.tmpdir(), "x-"))`, then `realpathSync.native` once, and use only the canonical form afterwards.
+- Expected strings in assertions: build them with `path.join` or normalize the actual value to `/` with `.split(path.sep).join("/")`. Never hard-code `/tmp` (76 test sites mention `/tmp`).
+- Spawning: run node scripts as `spawnSync(process.execPath, [script, ...])`. A `.cmd`/`.bat` (npm, npx, gh shims) needs `shell: true` or `cmd.exe /d /s /c`, because Node refuses to spawn them without a shell since the April 2024 security release (CVE-2024-27980). Quote arguments yourself in that case.
+- Symlinks on Windows need admin or Developer Mode (runners are admin, users often are not). Use `"junction"` for directory links in fixtures, or `skipIf` with a recorded reason.
+- POSIX mode bits (`chmod 0o000`, exec bits) are not enforced on Windows. Those cases are platform-shape skips, recorded like the existing `check-platform-shapes` mkfifo remainder.
+- Line endings are already pinned LF by `.gitattributes`. Keep it that way.
+- Mitigation not to use as the fix: pointing `TEMP`/`TMP` at `${{ runner.temp }}` in CI would hide the 8.3 bug users with long Windows user names will hit.
 
 ## Alternatives Considered
 
-Ranked against grugops's constraints: zero runtime dependencies, a pinned version, the installer contract, Windows, no persistent `$PATH` binary, and no second installer.
-
-| Rank | Option | Verdict | Why |
-|------|--------|---------|-----|
-| **1** | **`npx grugops@3.1.0` from the npm registry** | **Recommended** | Meets every constraint (see TL;DR). Registry versions are immutable once published, the tarball integrity hash is checked by npm on every fetch, provenance links the tarball to the tagged commit, and enterprise registry mirrors (Artifactory, Nexus, Verdaccio) proxy it with no special setup, which suits the regulated-team audience. Cost: an npm account with 2FA, one manual bootstrap publish, a release workflow, and a `files` list to keep honest. |
-| 2 | Claude Code marketplace: `claude plugin install grugops --marketplace abitwise/grugops#v3.1.0` | Keep as the Claude-Code-only second path | Officially documented, pins by tag, and needs no npm (code.claude.com/docs/en/discover-plugins, read 2026-11-24). But it covers one host of six, writes no `.grugops/` state, no ask rules and no `tools/grugops/` programs (install/README.md §3), and third-party marketplaces do not auto-update by default. Not a one-command install of grugops into a repository. |
-| 3 | `npm init grugops@3.1.0` (runs `create-grugops`) | Reject for now | Needs a second package (`create-grugops`, also unpublished on 2026-11-24) with its own trust configuration and release, for a command no shorter than `npx grugops@3.1.0`. Revisit only if users ask for the `npm create` idiom. |
-| 4 | `npx github:abitwise/grugops#v3.1.0` (no publish) | Reject | npm 12 changed `--allow-git` to default `none`, and npm turns off `prepare` scripts for git dependencies by default (github.blog changelog 2026-06-09 and 2026-06-24; docs.npmjs.com/cli/v12/using-npm/config). Whether a top-level npx git spec is refused under npm 12 is `UNKNOWN - verify` (a live test was not run). Either way the one-liner would break or need `--allow-git=all` as npm moves users to 12. It also has no provenance, no integrity pin beyond a mutable tag unless a SHA is typed, and downloads the whole repository tarball (about 3,700 files including `.planning/`). |
-| 5 | `curl -fsSL …/install.sh \| sh` + `irm …/install.ps1 \| iex` | Reject | This is how Claude Code, bun, deno and uv ship *native binaries*. Claude Code backs it with a GPG-signed `manifest.json` of SHA256 checksums (code.claude.com/docs/en/setup). grugops still needs Node, so the script would only fetch a tarball and run `node install.js`. That brings back two shell installers (POSIX + PowerShell) after D-07 retired `install.sh`, and adds a checksum and signing story to maintain, for no gain over npx. |
-| 6 | GitHub release tarball + `gh release verify-asset` | Reject as the primary path; optional extra | Immutable releases and artifact attestations are strong (`gh release verify-asset`, gh ≥ 2.49.0 for the newer attestations), but a user must download, unpack and run `node`, which is not one command, or a bootstrap script (option 5) does it for them. Attaching the same `npm pack` tarball to the GitHub release as an offline or air-gapped source is cheap and fine. |
-| 7 | Node single-executable application (`node --build-sea`, Node ≥ 25.5.0) | Reject | Stability 1.1 "active development" (nodejs.org/api/single-executable-applications.html). The output is a copy of the Node binary per OS and architecture, macOS needs code signing, and it is by nature a standalone program on `$PATH`, which is out of scope since v1.1. Pointless when Node is already the prerequisite. |
-| — | `pnpm dlx` / `bunx` / `yarn dlx` / `deno run npm:grugops@3.1.0` | Free with option 1 | They resolve the same registry package. pnpm 11 turns on `minimumReleaseAge` = 1440 minutes (24 h) by default (pnpm.io/blog/releases/11.0, MEDIUM). Whether that gate applies to `pnpm dlx` is `UNKNOWN - verify`. If it does, `pnpm dlx grugops@<new>` fails for the first day after a release, so the README should lead with `npx`. |
+| Recommended | Alternative | When to Use Alternative |
+|-------------|-------------|-------------------------|
+| `run-bounded.js` (stdlib Node, probes for systemd-run) | Prose rule "`timeout 300` + `--max-old-space-size=4096`" (the capdesk rule) | Fine as a Linux-only stopgap. It fails on Windows (`timeout` pauses), on macOS (no `timeout`), and does not bound Buffer/native memory (measured 430 MB under a 64 MB heap flag) |
+| `systemd-run --user --scope -p MemoryMax` per probe | `CLAUDE_CODE_TOOL_MEMORY_LIMIT` alone | Use it alone when the host is Claude Code on Linux/WSL and a single session-wide cap is enough. It does not give per-probe limits and does not exist on other hosts |
+| List, then edit or create with `gh` | `gh pr create \|\| gh pr edit` | Never: it hides real create failures |
+| List, then edit or create with `gh` | `gh api` REST calls | Only if a field `gh pr edit` lacks is needed. Keep GET-only `gh api` in `host-protection.js` |
+| Merge-commit method for `integration-branch` PRs | Squash or rebase plus "reset `develop` to `origin/main` after merge" | When the host requires linear history. The model then needs a named-human-confirmed reset step and must refuse while `develop` holds unmerged work |
+| `git worktree list --porcelain -z` | Scanning `.claude/worktrees/` on disk | Never. Disk scans miss worktrees elsewhere and misread lock state |
+| Hold TS 6.0.3 / vitest 4.1.x | Upgrade to TS 7.0.2 / vitest 5.1.2 | In its own later phase, with a freshness re-baseline and its own Windows run |
+| Fix path composition in code | Set `TEMP` to `runner.temp` in CI | Never as the fix (it masks a user-facing bug) |
 
 ## What NOT to Use
 
 | Avoid | Why | Use Instead |
 |-------|-----|-------------|
-| Any `dependencies` entry in the published package.json | Breaks the zero-runtime-dependency rule, and npx would fetch and possibly run third-party code | Empty `dependencies`, held by a guard test. devDependencies stay dev/CI-only. |
-| A `preinstall` / `install` / `postinstall` / `prepare` lifecycle script in the published package | npm 12 skips dependency install scripts by default, and a script that does work on install surprises the user. grugops's installer must run only when the user asks | The bin does the work when invoked. Keep `prepack`/`prepublishOnly` maintainer-only, or omit them and run the gates in the release workflow. |
-| Documenting `npm install -g grugops` | Creates a persistent global `$PATH` binary, which is out of scope since v1.1. The `bin` field makes it *possible*, so the README must not *offer* it | Only `npx grugops@<exact version>`. **Record a decision** that a `bin` field exists for npx and that global install is unsupported, so the Out of Scope line stays true. |
-| `npx grugops` with no version, or `@latest`, in docs | Unpinned: re-running the README line later would install a different version | Always an exact `@3.1.0`, bumped with `VERSION` by a guard. |
-| Long-lived `NPM_TOKEN` secrets in GitHub Actions | The token-theft class behind the 2025–2026 npm worms. npm is removing 2FA-bypass direct publishing | OIDC trusted publishing + staged publishing, and "disallow tokens" on the package. |
-| Recording the npx cache path as the kit source | `<cache>/_npx/<hash>/…` is not a stable location (cache cleaning removes it), so commands printed later and the marker's `src` would point at nothing | In npx mode, print follow-up commands as `npx grugops@<v> …` and record the package spec (`npm:grugops@3.1.0`) as the source. See Integration below. |
-| A git submodule for upstream design sources | Copies upstream into the work tree, adds `.gitmodules` and `--recurse-submodules` friction for every clone, pins a commit but not individual files, and is hostile to "read in place, copy nothing" | A pin manifest in `factory.config.json` (below). |
-| Hashing working-tree bytes to check a blob pin on Windows | With `core.autocrlf=true` or a clean filter, the checked-out bytes differ from the blob, so a correct pin reads as drifted | `git rev-parse <commit>:<path>` from the object database. Use the Node hash only for a non-git folder, and say so in the report. |
-| A new npm dependency for YAML frontmatter (`gray-matter`, `js-yaml`) | Breaks zero-deps and adds a second grammar next to the existing one-authority frontmatter parsers | Reuse the closed `key: value` frontmatter approach in `scripts/board-model.ts`. |
-
-## Integration Points with the Existing Installer
-
-These are the places v3.1 touches `install.ts`. Each is small, but each is a correctness question for the phase plan.
-
-1. **`GRUGOPS_SRC` already resolves to the package root.** `install.ts` sets `GRUGOPS_SRC = resolve(import.meta.dirname, "..")` (line ~419). Under npx that is `<cache>/_npx/<hash>/node_modules/grugops`, which has the checkout layout as long as `files` is complete. No change is needed to the copy into `${GRUGOPS_HOME:-~/.grugops}`: `agent-factory/`, `docs/` and `examples/` land there exactly as from a checkout.
-2. **Printed commands and the marker's `src`.** install/README.md §2 says every printed command names the script by absolute path, with `GRUGOPS_SRC=<dir>` stated. Under npx that path is the cache. **Decision needed:** in npx mode (`npm_command=exec`, or an explicit flag the dispatcher sets), print `npx grugops@<version> <args>` and record the package spec. The alternative is to stage a copy of the package into the kit home (for example `$GRUGOPS_HOME/src/3.1.0/`) and point `GRUGOPS_SRC` there. That is more robust offline, but it changes the kit-home layout and the `--prune-old-kit` set. Recommendation: print npx commands. It is smaller and needs no new kit-home folder.
-3. **Default target = the working directory.** `install.ts` line ~559 uses `TARGET ?? process.cwd()` and does not look for the git top level. npx keeps the caller's working directory (reproduced), so the README line works from the repository root. From a subfolder it would target the subfolder. **Decide** whether the dispatcher (not install.js) should offer `git rev-parse --show-toplevel` as the prompt default. Keep the existing prompt and `--yes` rules unchanged.
-4. **Uninstall is a second program.** Today `uninstall.js` is separate. The `bin` dispatcher maps `grugops uninstall …` to it. There is no new uninstall logic. The installer contract (idempotent, additive, dry-run, reversible) is inherited, not re-implemented.
-5. **The `--allow-self` self-checkout guard and the `--check` stale-adapter comparison** both read `GRUGOPS_SRC`. Under npx they compare against the package, which is the intended kit. Confirm with the smoke test that `--check` after an npx install prints `ok`, not "re-run --check from a complete kit checkout".
-6. **Plugin path.** `marketplace.json` uses `"source": "./"`, so the plugin cache holds the whole repository, including `install/install.js`. A plugin skill *could* run `node "${CLAUDE_PLUGIN_ROOT}/install/install.js" --target "$CLAUDE_PROJECT_DIR" --claude`. But `${CLAUDE_PLUGIN_ROOT}` changes on update and must be treated as temporary (existing STACK note), which is the same problem as item 2. Leave this out of v3.1 unless a requirement asks for it.
-
-## Upstream Sources and Build Requests: Formats
-
-### Pin manifest (recommended: config key, no submodule)
-
-Put it in `.grugops/factory.config.json` (zero-config-first: absent means no upstream). Shape, using the in-toto DigestSet key names so the record reads like a standard supply-chain digest (github.com/in-toto/attestation spec/v1/digest_set.md: `gitCommit`, `gitBlob`, lowercase hex, 40 chars for SHA-1 repositories or 64 for SHA-256):
-
-```json
-{
-  "upstream": {
-    "owns_architecture": true,
-    "sources": [
-      {
-        "id": "design",
-        "path": "../product-design",
-        "uri": "https://example.com/org/product-design.git",
-        "digest": { "gitCommit": "<40|64 hex>" },
-        "files": [
-          { "path": "decisions/ADR-012.md", "digest": { "gitBlob": "<40|64 hex>" } }
-        ]
-      }
-    ]
-  }
-}
-```
-
-- **Check:** `git -C <path> cat-file -e <commit>^{commit}` (the pinned commit exists), then `git -C <path> rev-parse <commit>:<file>` and compare with `gitBlob`. Also compare against `HEAD:<file>` to report "upstream moved since the pin". Reading at the pinned commit (`git show <commit>:<file>`) gives roles the pinned bytes even when the upstream checkout has moved on. That is "read in place" with no copy.
-- **Why not a submodule:** see What NOT to Use. **Why not a separate `upstream.lock` file:** one more state file under the byte budgets, and a second config grammar. The config already has a reader on every host. If the list grows large, a sibling `.grugops/upstream.json` is the fallback, `UNKNOWN - verify` against the state budgets.
-- **Upstream ids** (for traceability) are plain strings cited from the upstream documents (for example `ADR-012`). No external ID standard is needed.
-
-### Build request document (recommended: new closed-key frontmatter class)
-
-- grugops tickets have a **closed 8-key frontmatter set** (`id, title, status, column, size, priority, epic, feature`; `scripts/board-model.ts` `TICKET_KEYS`, `TICKET_KEY_COUNT = 8`). An unknown key is refused by name. So a build request is **its own document class with its own closed key set and its own refusal codes**, built on the same parser pattern. Do not add keys to tickets. Any change to the ticket set (for example an `upstream` citation key or a new blocked status) must first amend `agent-factory/contracts/board.md`, which the code comment requires.
-- Suggested keys, borrowing MADR 4.0 vocabulary (adr.github.io/madr, MADR 4.0.0 released 2024-09-17: `status`, `date`, `decision-makers`, `consulted`, `informed`): `id`, `title`, `kind` (`question` | `change`), `status` (`open` | `sent` | `answered` | `withdrawn`), `ticket` (the blocked ticket id), `source` (upstream source `id`), `upstream-ref` (the upstream id asked about), `pinned-commit`, `answered-by-commit`, `date`. Keep it a flat `key: value` region, the grammar grugops already parses. No nested YAML, so no YAML library.
-
-## Consultant Role: Stack Check
-
-Confirmed: **no stack addition.** It is one role markdown file (about 2 KB, within the 67,383 B corpus budget), one workflow, two config dials (topic/lens and single versus panel), and generated adapters from the existing generator. It writes `claim`/`observation` notes through the existing `note.js` / `context-io` path. The only tooling touch is the existing derive-the-set guards picking up a new role and workflow. Those are counts in existing guards, not new tools.
+| Any npm runtime dependency (`execa`, `tree-kill`, `pidusage`, `upath`, `slash`, `cross-spawn`) | Breaks the zero-runtime-dependency host contract. Everything needed is stdlib or OS-provided | `node:child_process` + `taskkill` / process-group kill; `node:path` |
+| `ulimit -v` / `prlimit --as` around node | Kills Node at V8 start-up (measured, exit 133) | `systemd-run --user --scope -p MemoryMax` |
+| `--max-old-space-size` presented as "the memory limit" | Bounds the V8 heap only; Buffers/native memory are uncapped (measured) | Report it as a heap bound; real cap via cgroup |
+| Windows `timeout` | A pause command, not a limiter | `run-bounded.js` |
+| Relying on the host to kill a background probe | Claude Code documents that background subagents' commands keep running; other hosts are unknown | Bound it, then `TaskStop`/kill what you started before hand-back |
+| `git worktree remove --force` (or `--force --force`) without a named-human yes | Deletes uncommitted work / overrides a lock | Report, classify, offer; `remove` without force only on clean ones |
+| Parsing `gh`/`git push` error text (GH006/GH013 wording) | Wording is not a stable contract | Exit codes + `--json` reads + `host-protection.js` |
+| `new URL(import.meta.url).pathname`, `` `${root}/${rel}` ``, `startsWith(root + "/")` | Windows-hostile; the main cause of the red job | `fileURLToPath`, `path.join`, the `path.relative` predicate |
+| Writing generated dynamic roles into `.claude/agents/` | Second copy of role text; files left behind; Claude-only hot reload | State artifact + generic sub-agent |
+| `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1` written by the installer | Also disables background subagents (the parallel path) | Document as an opt-in for unattended runs |
 
 ## Stack Patterns by Variant
 
-**If the user is on Windows PowerShell 5.1 (the default `powershell.exe`):**
-- Show `npx.cmd grugops@3.1.0 …` next to `npx …`.
-- Because Node 24+ ships `npx.ps1`, which the default execution policy blocks ("running scripts is disabled on this system"), and calling the `.cmd` shim avoids it (nodejs/node issues #60075 and #62427, MEDIUM). PowerShell 7 and cmd.exe are unaffected.
+**If the host repo is GitHub with a protected `main` and the human wants local integration:**
+- Use `integration-branch` with the merge-commit method; fast-forward `develop` from `origin/main` after each human merge.
+- Because the host floor stays intact and the next PR stays clean.
 
-**If the user's machine has npm 12:**
-- `npx grugops@3.1.0` works unchanged, because registry packages are not affected by `allow-git` or `allow-remote`, and grugops has no install scripts to block.
-- Because the npm 12 defaults target git, remote-URL and lifecycle-script paths, all of which this design avoids. Note that npm 12.2.3's own `engines` requires Node `^22.22.2 || ^24.15.0 || >=26.0.0` (checked live). A user who upgraded npm on an old Node 22 patch release has their own problem, not grugops's.
+**If the host requires linear history or only squash:**
+- Use `github-flow` (one short-lived branch per ticket or batch), or `integration-branch` with an explicit, human-confirmed "reset `develop` to `origin/main`" after each merge, refused while `develop` holds unmerged commits.
+- Because squash/rebase rewrite history and a long-lived head re-proposes old commits.
 
-**If the user is behind a corporate registry or proxy:**
-- `npx` honours their `.npmrc` registry, so the mirror serves `grugops`.
-- Because this is the main reason to prefer the registry over raw GitHub downloads for regulated teams.
+**If the host is a private repo on GitHub Free (no rulesets/protection):**
+- `host-protection.js` reports `unprotected`; the kit must say the hard floor is absent and not claim it.
 
-**If the user only wants Claude Code skills, with no repository state:**
-- Use the plugin one-liner.
-- Because it is the documented, tag-pinned Claude Code path. The README must say it does not replace the npx install for queue work (Workflow 17 needs `tools/grugops/`).
+**If running on Linux with systemd (tmux, desktop):**
+- `run-bounded.js` uses a transient scope per probe; docs suggest `DefaultOOMPolicy=continue` and, on Claude Code, `CLAUDE_CODE_TOOL_MEMORY_LIMIT`.
+
+**If running on macOS or Windows:**
+- Time bound plus tree kill only; memory reported `not enforced`; the stop-before-hand-back rule carries the rest.
 
 ## Version Compatibility
 
 | Item | Compatible With | Notes |
 |------|-----------------|-------|
-| `npx grugops@3.1.0` | npm 10.9.x (Node 22 LTS), 11.x (Node 24/26), 12.x | npm exec has had the same behaviour since npm 7. Local check on npm 11.20.0 (HIGH). npm 10.9 and 12 behaviour for a plain registry package is expected to be identical (MEDIUM; covered by the CI smoke on Node 22 + 24). |
-| Trusted publishing | npm ≥ 11.5.1, Node ≥ 22.14.0, GitHub-hosted runners | Self-hosted runners unsupported. Up to 10 trusted publishers per package. A configuration cannot be edited, only deleted and recreated. |
-| `npm stage` / `npm trust` | npm ≥ 11.15.0, Node ≥ 22.14.0 | Approval needs 2FA. How long a staged package is kept is not stated (`UNKNOWN - verify`). Whether provenance survives staging is not stated on the staged-publishing page (`UNKNOWN - verify`; check the first staged release's npmjs.com page). |
-| `claude plugin install <p> --marketplace <src>` | Claude Code ≥ 2.1.292 (shell), ≥ 2.1.275 (in session) | `#ref` pins a branch or tag. |
-| Upstream pin ids | git SHA-1 (40 hex) and SHA-256 (64 hex) object formats | Accept both lengths. Do not assume 40. |
-| Package `engines` | `"node": ">=22"` (unchanged) | npm only warns on an engines mismatch by default (EBADENGINE). `install.ts` has no Node-version check today (no `process.versions.node` read, checked 2026-11-24), and it relies on Node 22 features such as `import.meta.dirname`. So the `bin` dispatcher should refuse Node < 22 with a plain message before it spawns `install.js`. |
+| `git worktree list --porcelain -z` | git >= 2.36 | Project UAT already uses git 2.39 and 2.53; `-z` without `--porcelain` is an error |
+| `prunable` annotation in `worktree list` | git >= 2.31 (MEDIUM, from memory of release notes) | Use `--expire` to tune |
+| `gh pr list/create/edit` flags above | gh 2.x (tested 2.103.3) | `gh pr create --dry-run` exists but "May still push git changes" |
+| `CLAUDE_CODE_TOOL_MEMORY_LIMIT` | Claude Code >= 2.1.233 (Monitor >= 2.1.246), Linux/WSL | Shared cap per session |
+| Background time limit in unattended sessions | Claude Code >= 2.1.285 (all sessions before 2.1.288) | Local interactive: no limit |
+| `spawn` `timeout`/`killSignal`/`signal` | Node >= 15.13 (repo floor 22) | Kill the group/tree yourself |
+| `.cmd`/`.bat` spawn without shell | Refused since Node 18.20.2 / 20.12.2 / 21.7.3 (CVE-2024-27980) | `shell: true` + own quoting |
+| typescript 6.0.3 / vitest 4.1.8 (installed) | Node 22 | vitest 5 requires Node ^22.12 \|\| ^24 \|\| >=26; not adopted this milestone |
 
 ## Sources
 
-- docs.npmjs.com/trusted-publishers, read 2026-11-24 (page edited 2026-10-06): npm ≥ 11.5.1, Node ≥ 22.14.0, `id-token: write`, automatic provenance, 2-day expiry, disallow tokens, `npm stage publish` (seam tier for webfetch: LOW; treated as primary vendor documentation)
-- docs.npmjs.com/cli/v11/commands/npm-trust, read 2026-11-24: the package must already exist; npm ≥ 11.15.0
-- docs.npmjs.com/staged-publishing, read 2026-11-24 (edited 2026-11-10): npm ≥ 11.15.0, approval with 2FA
-- github.blog/changelog/2026-09-18-stage-only-npm-tokens-for-safer-automation, and search results citing a January 2027 removal of 2FA-bypass direct publishing (MEDIUM)
-- docs.npmjs.com/cli/v11/commands/npm-exec, read 2026-11-24: bin inference, npm-cache install, `--yes` assumed in CI/non-TTY, `allow-scripts` for npx
-- docs.npmjs.com/cli/v12/using-npm/config, read 2026-11-24: `allow-git` / `allow-remote` default `none` as of npm 12
-- github.blog/changelog/2026-06-09 and 2026-06-24 "upcoming breaking changes for npm v12": allowScripts off, including `prepare` for git dependencies; `--allow-git` none (MEDIUM)
-- registry checks run 2026-11-24: `npm view grugops` / `create-grugops` / `@grugops/cli` → E404; `npm view npm@latest` → 12.2.3, engines `^22.22.2 || ^24.15.0 || >=26.0.0` (HIGH)
-- nodejs.org/dist/index.json, read 2026-11-24: Node 22.23.5 → npm 10.9.9; 24.22.3 → 11.19.1; 26.13.1 → 11.20.0; 27.0.0-alpha → 12.2.2 (HIGH)
-- Local experiments on npm 11.20.0 / Node 26.12.1 (scratch dir, offline tarball): npx keeps cwd, runs from `_npx/<hash>/node_modules/<pkg>`, sets `npm_command=exec` and `INIT_CWD`; `npm pack` includes dot folders listed in `files` (HIGH)
-- code.claude.com/docs/en/discover-plugins, read 2026-11-24: `/plugin marketplace add owner/repo#ref`, `claude plugin install <p> --marketplace <src>` (v2.1.292+ shell, v2.1.275+ session), scopes, third-party auto-update off
-- code.claude.com/docs/en/setup, read 2026-11-24: `curl … | bash` / `irm … | iex` / `install.cmd` native installer, version pinning by argument, GPG-signed `manifest.json` with SHA256 checksums
-- nodejs.org/api/single-executable-applications.html, read 2026-11-24: Stability 1.1, `--build-sea` since v25.5.0, macOS signing required
-- docs.github.com (artifact attestations) and cli.github.com/manual/gh_release_verify-asset: `gh release verify` / `verify-asset`, gh ≥ 2.49.0 (MEDIUM)
-- pnpm.io/blog/releases/11.0 (via search): `minimumReleaseAge` 1440 minutes by default; applicability to `dlx` unconfirmed (MEDIUM / `UNKNOWN - verify`)
-- github.com/nodejs/node issues #60075 and #62427 (via search): `npx.ps1` blocked by the default PowerShell execution policy; `npx.cmd` workaround (MEDIUM)
-- github.com/in-toto/attestation spec/v1/digest_set.md, read 2026-11-24: `gitCommit` / `gitBlob` / `gitTree` / `gitTag` keys, 40 or 64 lowercase hex
-- adr.github.io/madr, read 2026-11-24: MADR 4.0.0 (2024-09-17) frontmatter `status`, `date`, `decision-makers`, `consulted`, `informed`
-- Repository reads: `install/install.ts` (GRUGOPS_SRC, default target, RUNNABLES, render mirror), `install/kit-source.ts`, `scripts/board-model.ts` (TICKET_KEYS), `.claude-plugin/*.json`, `package.json`, `install/README.md`, `.planning/PROJECT.md`
+- docs.github.com: available-rules-for-rulesets, about-rulesets, about-protected-branches (GH006 example, linear history, force pushes, bypass), about-pull-request-merges (squash vs long-running branches, rebase SHAs), managing-rulesets (plan availability): HIGH (fetched 2026-12-16)
+- github/rest-api-description `api.github.com.json`, schema `repository-rule-pull-request` (`allowed_merge_methods` etc.): HIGH (read 2026-12-16)
+- `gh pr create|edit|list|view --help`, gh 2.103.3: HIGH (local)
+- git-scm.com/docs/git-worktree (page at 2.56.0); git 2.36.0 release notes (`-z`): HIGH
+- code.claude.com/docs/en/tools-reference (Bash timeouts, background commands, "When a background command stops", time limits, `CLAUDE_CODE_TOOL_MEMORY_LIMIT`), /interactive-mode, /env-vars (`CLAUDE_CODE_SESSION_ID`, `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS`), /worktrees (cleanup sweep, locks), /sub-agents (agent file watching): HIGH (fetched 2026-12-16)
+- github.com/anthropics/claude-code issues #83627, #80834, #87496, #88071, #85129: LOW (user reports; version-specific)
+- freedesktop.org systemd-run(1); local `man 5 systemd.scope` / `systemd.service` (OOMPolicy) on systemd 259: HIGH
+- nodejs.org/docs/latest-v22.x/api/child_process.html (`timeout`, `killSignal`, `detached`, `.bat/.cmd`, kill semantics): HIGH
+- learn.microsoft.com windows-commands `timeout`, `taskkill`: HIGH
+- Measurements on this machine, 2026-12-16 (Linux 7.0, systemd 259, Node 26.14): `systemd-run --user --scope -p MemoryMax=64M` kill (exit 137, caller survived); `--max-old-space-size=64` did not stop 430 MB of Buffers; `ulimit -v` kills node at start (exit 133); `timeout 2` exit 124: HIGH
+- `.planning/todos/pending/*` (OOM report, branching, claim-on-spawn, Windows, dynamic role), 3.1.0 windows-latest CI log (run 49498084134), `scripts/runnable-ref/{state-check,trace-render,host-protection,claim}.ts`: project evidence
+- macOS lacks `timeout` by default: MEDIUM (dev.to and other secondary sources; no Apple source); `realpathSync.native` expanding 8.3 names: `UNKNOWN - verify` on windows-latest
 
 ---
-*Stack research for: grugops v3.1 (upstream design, consultation and one-command install)*
-*Researched: 2026-11-24*
+*Stack research for: grugops v3.2 Branching, safe runs and roadmap*
+*Researched: 2026-12-16*
