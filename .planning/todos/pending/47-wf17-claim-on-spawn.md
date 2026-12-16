@@ -13,6 +13,7 @@ files:
 audit_acknowledged:
   milestone: v3.1
   at: 2026-12-15
+resolves_phase: 49
 ---
 
 ## Problem

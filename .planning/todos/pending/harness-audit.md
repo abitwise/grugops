@@ -7,6 +7,7 @@ found_during: phase 48 close; the maintainer's request
 audit_acknowledged:
   milestone: v3.1
   at: 2026-12-15
+resolves_phase: 53
 ---
 
 ## What

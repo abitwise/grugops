@@ -7,6 +7,7 @@ found_during: phase 48, after the 3.1.0 release; the maintainer asked "should we
 audit_acknowledged:
   milestone: v3.1
   at: 2026-12-15
+resolves_phase: 49
 ---
 
 ## What

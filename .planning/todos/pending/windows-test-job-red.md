@@ -7,6 +7,7 @@ found_during: phase 48 release runs (48-11, 48-12)
 audit_acknowledged:
   milestone: v3.1
   at: 2026-12-15
+resolves_phase: 50
 ---
 
 ## What

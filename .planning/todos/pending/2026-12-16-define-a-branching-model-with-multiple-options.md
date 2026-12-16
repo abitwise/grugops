@@ -9,6 +9,7 @@ files:
   - install/README.md §5 (git-host setup checklist)
   - install/fixtures/pre-v3-chess/progress.md:29-84 (a user asked to "set it as branching model"; the config could not carry it)
 found_during: after the v3.1 close, 2026-12-16; raised by the maintainer
+resolves_phase: 51
 ---
 
 ## Problem

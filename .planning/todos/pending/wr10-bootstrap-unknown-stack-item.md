@@ -7,6 +7,7 @@ found_during: phase 45 code review (45-REVIEW.md WR-10, WR-04); accepted as resi
 audit_acknowledged:
   milestone: v3.1
   at: 2026-12-15
+resolves_phase: 51
 ---
 
 ## Why this is a todo, not a gap
