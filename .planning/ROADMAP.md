@@ -190,13 +190,25 @@ Full phase details + milestone summary: `milestones/v3.1-ROADMAP.md` · requirem
 **Plans:** 7 plans
 
 Plans:
-
+**Wave 1**
 - [ ] 49-01-PLAN.md — run-bounded.js runnable (time limit, systemd memory cap, exit codes 124/123/125) and the `bounded_run` config object, validated and documented (BOUND-01, BOUND-02)
+
+**Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 49-02-PLAN.md — probe and hand-back rule in `_role-switch-protocol.md`, PROBE_POINTER in all 157 role adapters, problem-report observation, run docs for surviving a child's out-of-memory kill (BOUND-03, BOUND-04, RECOV-05)
+
+**Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 49-03-PLAN.md — claim origin (host, session, pid), origin-aware sweep (foreign, live, unknown, dead), `claim.js release`, Workflow 17 claim-origin report (RECOV-01)
+
+**Wave 4** *(blocked on Wave 3 completion)*
 - [ ] 49-04-PLAN.md — recover.js salvage: temporary-index snapshot to a local salvage branch, unverified observation, Workflow 17 salvage step (RECOV-02)
+
+**Wave 5** *(blocked on Wave 4 completion)*
 - [ ] 49-05-PLAN.md — recover.js worktrees: numbered offer, refusals for ignored files, locks, uncommitted and unmerged work, removal only on the human's answer (RECOV-03)
+
+**Wave 6** *(blocked on Wave 5 completion)*
 - [ ] 49-06-PLAN.md — state-check UNQUEUED report line and JSON field, 47-16-shaped fixtures, daily-sweep report (UNQ-01)
+
+**Wave 7** *(blocked on Wave 6 completion)*
 - [ ] 49-07-PLAN.md — installer rows for run-bounded.js and recover.js, kitRoot existence check and replacement, install.json per-machine docs, closing settings note and README step 1 (RECOV-04, TIDY-01)
 
 **Notes**: First because it closes the only major-severity safety todo (a second OOM kill), and its probe rule bounds this milestone's own later runs. The claim-on-spawn check rides here because both it and recovery edit Workflow 17 and the queue readers. At session start, recovery runs before worktree cleanup. Recovery never stashes, cleans, resets, uses `--force` or runs `branch -D`, and nothing stops background work by process name (that kills Node-based host CLIs, the Orchestrator included). `UNQUEUED` is a report line, not a gate: older repositories have notes without claims, and only a recorded decision promotes it. The probe rule is both protocol text and a runnable, because `timeout` is missing on stock macOS and is a pause command on Windows; `--max-old-space-size` does not cap Buffer memory and `ulimit -v` kills node at start. Adding `run-bounded.js` moves `RUNNABLE_SET_STAMP` for every runnable. Prefer an `observation` to a new stop bullet (`WORKFLOW_STOP_BULLET_COUNT`); Workflow 17 text is pinned by `flow-guidance-text.test.ts`. Any `AGENTS.md` edit is its own task, with claim anchors re-measured. The `kitRoot` check is an existence test only, with no OS guessing; whether `install.json` is meant to be committed is tested and documented. Standard patterns; no research phase needed.
