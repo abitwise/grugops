@@ -46,18 +46,18 @@ Seeded from 49-RESEARCH.md § Validation Architecture at requirement level. Task
 
 | Task ID | Plan | Wave | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command | File Exists | Status |
 |---------|------|------|-------------|------------|-----------------|-----------|-------------------|-------------|--------|
-| TBD | TBD | TBD | BOUND-01 | — | Whole process tree stopped at the wall-clock limit; exit 124; child exit code passes through; limit above the ceiling refused | integration + unit | `npx vitest run scripts/runnable-ref/run-bounded.test.ts` | ❌ W0 | ⬜ pending |
-| TBD | TBD | TBD | BOUND-02 | — | `memory: not enforced` printed when no systemd user scope; memory cap enforced and no leftover unit where one exists | integration | `npx vitest run scripts/runnable-ref/run-bounded.test.ts` | ❌ W0 | ⬜ pending |
-| TBD | TBD | TBD | BOUND-01/02 | — | Exit contract row for run-bounded: could-not-run code, empty stdout, one `Error:` line | contract | `npx vitest run scripts/runnable-ref/runnable-exit-contract.test.ts` | ✅ extend | ⬜ pending |
-| TBD | TBD | TBD | BOUND-03 | — | Every generated adapter on all six hosts carries the probe pointer exactly once | unit | `npx vitest run scripts/generate-role-adapters.test.ts` | ✅ extend | ⬜ pending |
-| TBD | TBD | TBD | BOUND-04 | — | Run docs list each Orchestrator start method, marked `UNKNOWN - verify` unless run live | text | planner names the docs test | ✅/❌ | ⬜ pending |
-| TBD | TBD | TBD | RECOV-01 | — | Claim classes unknown / foreign / live / dead; the sweep reclaims only dead | unit + CLI | `npx vitest run scripts/runnable-ref/claim.test.ts` | ✅ extend | ⬜ pending |
-| TBD | TBD | TBD | RECOV-02 | — | Salvage branch made; real index, working tree and branch unchanged; ignored file excluded; rerun idempotent | integration | `npx vitest run scripts/runnable-ref/recover.test.ts` | ❌ W0 | ⬜ pending |
-| TBD | TBD | TBD | RECOV-03 | — | Worktrees with ignored files, a lock or unmerged commits refused; nothing removed unasked | integration | `npx vitest run scripts/runnable-ref/recover.test.ts` | ❌ W0 | ⬜ pending |
-| TBD | TBD | TBD | RECOV-04 | — | `install --check` names a missing `kitRoot`; re-install replaces it | integration | `npx vitest run install/install.test.ts -t kitRoot` | ✅ extend | ⬜ pending |
-| TBD | TBD | TBD | RECOV-05 | — | Protocol and workflow text name the problem-report `observation` convention | text | `npx vitest run scripts/flow-guidance-text.test.ts` | ✅ extend | ⬜ pending |
-| TBD | TBD | TBD | UNQ-01 | — | `UNQUEUED` line for OpenCode- and Pi-shaped fixtures; exit code unchanged | integration | `npx vitest run scripts/runnable-ref/state-check.test.ts -t UNQUEUED` | ✅ extend | ⬜ pending |
-| TBD | TBD | TBD | TIDY-01 | — | Closing notes print both paths; README step 1 matches | integration + anchors | `npx vitest run install/install.test.ts -t notes`; `npm run check:claim-anchors` | ✅ extend | ⬜ pending |
+| 49-01-T1 | 49-01 | 1 | BOUND-01 | T-49-01, T-49-03 | Whole process tree stopped at the wall-clock limit; exit 124; child exit code passes through; limit above the ceiling refused | integration + unit | `npx vitest run scripts/runnable-ref/run-bounded.test.ts` | ❌ W0 | ⬜ pending |
+| 49-01-T2 | 49-01 | 1 | BOUND-02 | T-49-05 | `memory: not enforced` printed when no systemd user scope; memory cap enforced and no leftover unit where one exists | integration | `npx vitest run scripts/runnable-ref/run-bounded.test.ts` | ❌ W0 | ⬜ pending |
+| 49-01-T2 | 49-01 | 1 | BOUND-01/02 | T-49-04 | Exit contract row for run-bounded: could-not-run code, empty stdout, one `Error:` line | contract | `npx vitest run scripts/runnable-ref/runnable-exit-contract.test.ts` | ✅ extend | ⬜ pending |
+| 49-02-T1 | 49-02 | 2 | BOUND-03 | T-49-06 | Every generated adapter on all six hosts carries the probe pointer exactly once | unit | `npx vitest run scripts/generate-role-adapters.test.ts` | ✅ extend | ⬜ pending |
+| 49-02-T3 | 49-02 | 2 | BOUND-04 | T-49-09 | Run docs list each Orchestrator start method, marked `UNKNOWN - verify` unless run live | text | the `docs/usage.md` section gate of 49-02 Task 3; `npm run check:banned-claims` | ✅/❌ | ⬜ pending |
+| 49-03-T1, T2, T3 | 49-03 | 3 | RECOV-01 | T-49-10, T-49-11, T-49-12 | Claim classes unknown / foreign / live / dead; the sweep reclaims only dead | unit + CLI | `npx vitest run scripts/runnable-ref/claim.test.ts` | ✅ extend | ⬜ pending |
+| 49-04-T1, T2 | 49-04 | 4 | RECOV-02 | T-49-16, T-49-17, T-49-18 | Salvage branch made; real index, working tree and branch unchanged; ignored file excluded; rerun idempotent | integration | `npx vitest run scripts/runnable-ref/recover.test.ts` | ❌ W0 | ⬜ pending |
+| 49-05-T1, T2 | 49-05 | 5 | RECOV-03 | T-49-22, T-49-23, T-49-25 | Worktrees with ignored files, a lock or unmerged commits refused; nothing removed unasked | integration | `npx vitest run scripts/runnable-ref/recover.test.ts` | ❌ W0 | ⬜ pending |
+| 49-07-T2 | 49-07 | 7 | RECOV-04 | T-49-30, T-49-31 | `install --check` names a missing `kitRoot`; re-install replaces it | integration | `npx vitest run install/kit-route.test.ts install/marker-binding.test.ts` | ✅ extend | ⬜ pending |
+| 49-02-T1, T2 | 49-02 | 2 | RECOV-05 | T-49-08 | Protocol and workflow text name the problem-report `observation` convention | text | `npx vitest run scripts/flow-guidance-text.test.ts` | ✅ extend | ⬜ pending |
+| 49-06-T1, T2 | 49-06 | 6 | UNQ-01 | T-49-27 | `UNQUEUED` line for OpenCode- and Pi-shaped fixtures; exit code unchanged | integration | `npx vitest run scripts/runnable-ref/state-check.test.ts -t UNQUEUED` | ✅ extend | ⬜ pending |
+| 49-07-T3 | 49-07 | 7 | TIDY-01 | T-49-32 | Closing notes print both paths; README step 1 matches | integration + anchors | `npx vitest run install/install.test.ts -t notes`; `npm run check:claim-anchors` | ✅ extend | ⬜ pending |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
