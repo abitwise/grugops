@@ -535,19 +535,33 @@ const hostId = createHash("sha256").update(`grugops-host-v1\0${hostname()}`).dig
 | A9 | `prunable` worktrees are a human `git worktree prune` step | Pattern 4 | Minor UX |
 | A10 | `OPENCODE_SESSION_ID` / `ANTIGRAVITY_CONVERSATION_ID` strings in the binaries are not proof they are exported to tool commands | Pattern 2 | None while `unknown` is the fallback |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **Which checkout does salvage snapshot for a dead claim?**
+Each question below is resolved by a phase 49 plan (planning, revision 1, 2026-12-16). Q3 and Q7 are resolved by explicit acceptance: Q3 as a residual within the locked decisions D-08 and D-09, Q7 as a CI fact that stays `UNKNOWN - verify` but that no plan depends on.
+
+1. **Which checkout does salvage snapshot for a dead claim?** RESOLVED by 49-04.
    - Known: claims record no worktree; the host makes the worktree after the claim; Claude Code locks live agents' worktrees.
    - Unclear: mapping a dead claim to one worktree.
    - Recommendation: main checkout (D-18) plus every dirty, unlocked worktree under `.claude/worktrees/`, with the note saying "not attributed to one agent". Planner may instead record the worktree later (not in D-08).
-2. **`host = this`, `pid = unknown` (non-Claude hosts): `unknown` (human) or `dead`?**
+   - Resolution: 49-04 snapshots the main checkout (flagged as maybe the human's own work, D-18) and every dirty worktree under `.claude/worktrees/`, locked ones included because a snapshot changes nothing. The claim record stays as D-08 fixes it (no worktree field). 49-04's flagged assumptions record that a worktree carries no link to its task, and the salvage note calls the edit unverified (D-17).
+2. **`host = this`, `pid = unknown` (non-Claude hosts): `unknown` (human) or `dead`?** RESOLVED by 49-03.
    - Recommendation: `unknown` → human; it is D-08's safe direction. Cost: every interrupted non-Claude session asks once.
-3. **Hostname collisions (Pitfall 3).** Accept as a residual, or ask the human to amend D-09 with a per-machine random id. Recommend: record the residual in the phase's security record and ask.
-4. **Does a tampered record still auto-reclaim under D-11?** It has no trustworthy origin. Recommend: keep today's behaviour only if the record's `host` line (first match) equals this host; otherwise `unknown`. Planner/human decide.
-5. **Recovery runnable vs prose git steps.** Recommend the runnable (testable, exec-form, no shell strings). Confirms `claim.js`'s "runs no git" invariant stays.
-6. **Which `by` values count as a role note for UNQUEUED?** Recommend everything except the Orchestrator stem and `§14-gate`.
-7. **Does `systemd-run --user` work on GitHub ubuntu-latest runners?** Unknown; tests must accept either branch the probe reports, and the enforced branch is covered on a machine where the probe passes (locally). `UNKNOWN - verify` in CI.
+   - Resolution: 49-03's `classifyClaimOrigin` returns `unknown` for a `pid: unknown` record, and the sweep never reclaims it (D-11). Workflow 17 states the cost as a known limit, not a gap: only Claude Code sets `CLAUDE_PID` today, so only there is a dead claim recovered without a human. On the other five hosts every leftover claim waits for a named human (`UNKNOWN - verify`, A1 and A10).
+3. **Hostname collisions (Pitfall 3).** RESOLVED by 49-03: accepted residual (threat T-49-34).
+   - Recommendation: accept as a residual, or ask the human to amend D-09 with a per-machine random id. Record the residual in the phase's security record and ask.
+   - Resolution: accepted within the locked decisions. D-09 fixes the host id as a hash of the hostname, and D-08 fixes the record to three new fields, so a per-machine random id would amend a human's decision; the planner does not take it. 49-03 records the residual as T-49-34 (accept) and in the Workflow 17 residual sentences. A same-name machine's claim can read `dead` here, which leads to a non-destructive salvage snapshot and a re-spawn. That is no worse than today's session start, which re-spawns every claim not on a `kept` or `left` line, whatever its origin. A container whose hostname changes per run reads `foreign`, the safe direction. Amending D-09 stays open to a named human.
+4. **Does a tampered record still auto-reclaim under D-11?** RESOLVED by 49-03.
+   - Recommendation: keep today's behaviour only if the record's `host` line (first match) equals this host; otherwise `unknown`. Planner/human decide.
+   - Resolution: 49-03 takes the stricter reading of D-11. A record with a second `at:`, `host:`, `session:` or `pid:` line is tampered and reads `unknown`, never reclaimed, whatever its first `host` line says. A claim whose subtask already sits in `done/` is still released (origin-blind, it adopts no work).
+5. **Recovery runnable vs prose git steps.** RESOLVED by 49-04 and 49-05.
+   - Recommendation: the runnable (testable, exec-form, no shell strings). Confirms `claim.js`'s "runs no git" invariant stays.
+   - Resolution: 49-04 adds the embedded runnable `recover.js` (`salvage`), 49-05 adds `worktrees` and `worktrees remove`, and 49-07 installs it at `tools/grugops/recover.js`. Every git call is exec form under `recoverGitEnv`; `claim.js` runs no git.
+6. **Which `by` values count as a role note for UNQUEUED?** RESOLVED by 49-06.
+   - Recommendation: everything except the Orchestrator stem and `§14-gate`.
+   - Resolution: 49-06's `unqueuedNotes` reports every sealed note except those whose `by` is an Orchestrator name (`isOrchestratorName`: lowercase, a leading `grugops-` stripped, equal to `orchestrator`) or `§14-gate`.
+7. **Does `systemd-run --user` work on GitHub ubuntu-latest runners?** RESOLVED by 49-01: accepted as `UNKNOWN - verify` in CI.
+   - Known: tests must accept either branch the probe reports, and the enforced branch is covered on a machine where the probe passes (locally).
+   - Resolution: no plan depends on the answer. 49-01 Task 2 runs the memory case only when the probe exits 0, with a named skip reason (never a silent skip), so a CI log shows which branch ran. The no-scope case forces the `memory: not enforced` branch through PATH on every machine. The acceptance criteria require the memory case to run and pass on this Linux machine, where the probe passes (M1). Whether the runners provide a user scope stays `UNKNOWN - verify`, accepted.
 
 ## Environment Availability
 
