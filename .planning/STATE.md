@@ -5,10 +5,11 @@ milestone_name: Branching, safe runs and roadmap
 current_phase: 49
 current_phase_name: Safe runs, recovery and claim check
 status: planning
-stopped_at: v3.2 roadmap created (Phases 49–53); awaiting human approval
-last_updated: "2026-12-16T16:07:46.000Z"
+stopped_at: Phase 49 context gathered
+last_updated: "2026-12-16T22:25:31.415Z"
 last_activity: 2026-12-16
 last_activity_desc: v3.2 roadmap created (5 phases, 43/43 requirements mapped)
+state_head: 6fad75388fcb973ed0d7fadcbc6d440ec57a8144
 progress:
   total_phases: 5
   completed_phases: 0
@@ -3446,9 +3447,9 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-16T16:07:46Z
-Stopped at: v3.2 roadmap created (Phases 49–53); awaiting human approval
-Resume file: None
+Last session: 2026-12-16T22:25:31.330Z
+Stopped at: Phase 49 context gathered
+Resume file: .planning/phases/49-safe-runs-recovery-and-claim-check/49-CONTEXT.md
 
 ## Operator Next Steps
 
