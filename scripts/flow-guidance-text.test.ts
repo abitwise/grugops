@@ -473,7 +473,7 @@ describe("Workflow 17 sweeps only at session start (plan 41-04; RUN-02, D-11, D-
     expect(start).toContain("Reclaiming it could hand a slow agent's task to a second agent.");
   });
 
-  it("orders session start as read, sweep, origin report, salvage, re-spawn, upstream check, refill, notice", () => {
+  it("orders session start as read, sweep, origin report, salvage, worktree offer, re-spawn, upstream check, refill, notice", () => {
     // Moved 4 -> 5 steps by plan 44-08 (D-14): the upstream pin check enters as step 4, before the refill.
     const ordered = section(WF17, "Session start")
       .split("\n")
@@ -484,24 +484,28 @@ describe("Workflow 17 sweeps only at session start (plan 41-04; RUN-02, D-11, D-
     // which moves to step 4; the upstream check, the refill and the notice move to 5, 6 and 7 with their text unchanged.
     // Moved 7 -> 8 steps, 2026-12-17, plan 49-04 (RECOV-02, D-13 to D-19): the salvage of a gone agent's edits enters as step 4,
     // after the claim-origin report and before the re-spawn; the four steps after it move down one, their text unchanged.
-    expect(ordered).toHaveLength(8);
+    // Moved 8 -> 9 steps, 2026-12-17, plan 49-05 (RECOV-03, D-19 to D-23): the offer of leftover agent worktrees enters as step 5,
+    // after the salvage and before the re-spawn; the four steps after it move down one, their text unchanged.
+    expect(ordered).toHaveLength(9);
     expect(ordered[0]).toContain("`now-running.md`");
     expect(ordered[1]).toContain("claim.js sweep");
     expect(ordered[2]).toContain("Report claim origin.");
     expect(ordered[3]).toContain("`node tools/grugops/recover.js salvage <task-id> --by <adapter>`");
-    expect(ordered[4]).toContain("Re-spawn the adapter named in `by`");
-    expect(ordered[5]).toContain("`node tools/grugops/upstream.js check`");
-    expect(ordered[6]).toContain("`## Keep capacity full`");
-    expect(ordered[7]).toContain("`delivery-notice: shown`");
+    expect(ordered[4]).toContain("`node tools/grugops/recover.js worktrees`");
+    expect(ordered[5]).toContain("Re-spawn the adapter named in `by`");
+    expect(ordered[6]).toContain("`node tools/grugops/upstream.js check`");
+    expect(ordered[7]).toContain("`## Keep capacity full`");
+    expect(ordered[8]).toContain("`delivery-notice: shown`");
   });
 
   // 2026-12-17, plan 49-03 (RECOV-01, D-08 to D-12): the pin check moved from step 4 to step 5, its text unchanged.
   // Moved to step 6, 2026-12-17, plan 49-04 (RECOV-02, D-13 to D-19): the salvage step enters before it.
-  it("session start step 6 reports the pin check and routes untrusted sources to BLOCKED per Workflow 20 (D-14)", () => {
+  // Moved to step 7, 2026-12-17, plan 49-05 (RECOV-03, D-19 to D-23): the worktree offer enters before it.
+  it("session start step 7 reports the pin check and routes untrusted sources to BLOCKED per Workflow 20 (D-14)", () => {
     const step = section(WF17, "Session start")
       .split("\n")
-      .find((l) => l.startsWith("6. "));
-    expect(step, "no session-start step 6").toBeDefined();
+      .find((l) => l.startsWith("7. "));
+    expect(step, "no session-start step 7").toBeDefined();
     expect(step).toContain("If `.grugops/factory.config.json` declares `upstream`, run `node tools/grugops/upstream.js check`");
     expect(step).toContain("On `head-moved`, keep working at the pin, and never edit a pin.");
     // Plan 44-13 (2026-11-25, CR-02): the BLOCKED reason is Workflow 20's fixed `upstream <source>: <cause>`
@@ -514,22 +518,23 @@ describe("Workflow 17 sweeps only at session start (plan 41-04; RUN-02, D-11, D-
 
   // 2026-12-17, plan 49-03 (RECOV-01, D-08 to D-12): the pin check moved from step 4 to step 5, its text unchanged.
   // Moved to step 6, 2026-12-17, plan 49-04 (RECOV-02, D-13 to D-19): the salvage step enters before it.
-  it("session start step 6 also runs `upstream.js requests` and reports its lines per Workflow 20 (plan 45-11, D-12, BR-04)", () => {
+  // Moved to step 7, 2026-12-17, plan 49-05 (RECOV-03, D-19 to D-23): the worktree offer enters before it.
+  it("session start step 7 also runs `upstream.js requests` and reports its lines per Workflow 20 (plan 45-11, D-12, BR-04)", () => {
     // The five-step order case above is unchanged: the `requests` run joins step 4 and adds no step.
     const step = section(WF17, "Session start")
       .split("\n")
-      .find((l) => l.startsWith("6. "));
-    expect(step, "no session-start step 6").toBeDefined();
+      .find((l) => l.startsWith("7. "));
+    expect(step, "no session-start step 7").toBeDefined();
     expect(step).toContain("`node tools/grugops/upstream.js requests`");
     expect(step).toContain("per Workflow 20");
   });
 
-  /** Step 5 of `## Session start`, the re-spawn (2026-12-17, plan 49-04 (RECOV-02, D-13 to D-19): it was step 4; before plan 49-03, step 3). */
+  /** Step 6 of `## Session start`, the re-spawn (2026-12-17, plan 49-05 (RECOV-03, D-19 to D-23): it was step 5; before plan 49-04, step 4; before plan 49-03, step 3). */
   const respawn = (): string => {
     const line = section(WF17, "Session start")
       .split("\n")
-      .find((l) => l.startsWith("5. "));
-    expect(line, "no session-start step 5").toBeDefined();
+      .find((l) => l.startsWith("6. "));
+    expect(line, "no session-start step 6").toBeDefined();
     return line as string;
   };
 
@@ -619,10 +624,11 @@ describe("Workflow 17 sweeps only at session start (plan 41-04; RUN-02, D-11, D-
     expect(WF17.split("claim.js release")).toHaveLength(2);
   });
 
-  it("step 5 re-spawns only for a `dead` line, never for a claim step 3 reports (2026-12-17, plan 49-03 (RECOV-01, D-08 to D-12))", () => {
-    const step5 = respawn();
-    expect(step5).toContain("Then finish each task named on a `dead` line.");
-    for (const kind of ["foreign", "live", "unknown", "kept", "left"]) expect(step5, kind).not.toContain(`\`${kind}\``);
+  // Moved to step 6, 2026-12-17, plan 49-05 (RECOV-03, D-19 to D-23): the worktree offer enters before it.
+  it("step 6 re-spawns only for a `dead` line, never for a claim step 3 reports (2026-12-17, plan 49-03 (RECOV-01, D-08 to D-12))", () => {
+    const step6 = respawn();
+    expect(step6).toContain("Then finish each task named on a `dead` line.");
+    for (const kind of ["foreign", "live", "unknown", "kept", "left"]) expect(step6, kind).not.toContain(`\`${kind}\``);
   });
 
   /** Step 4 of `## Session start`, the salvage (2026-12-17, plan 49-04 (RECOV-02, D-13 to D-19)). */
@@ -671,11 +677,48 @@ describe("Workflow 17 sweeps only at session start (plan 41-04; RUN-02, D-11, D-
     expect(step4).toContain("Never stash, reset, clean or force anything.");
   });
 
+  /** Step 5 of `## Session start`, the worktree offer (2026-12-17, plan 49-05 (RECOV-03, D-19 to D-23)). */
+  const worktreeOffer = (): string => {
+    const line = section(WF17, "Session start")
+      .split("\n")
+      .find((l) => l.startsWith("5. "));
+    expect(line, "no session-start step 5").toBeDefined();
+    return line as string;
+  };
+
+  it("step 5 shows the worktree list once, before any re-spawn, and takes one of three answers (2026-12-17, plan 49-05 (RECOV-03, D-19 to D-23))", () => {
+    const step5 = worktreeOffer();
+    expect(step5.startsWith("5. Offer the leftover agent worktrees once, before any re-spawn. ")).toBe(true);
+    expect(step5).toContain("Run `node tools/grugops/recover.js worktrees`.");
+    expect(step5).toContain("show the human the whole list once, with each `refused` and `gone` line.");
+    expect(step5).toContain("Ask which ones to remove. The answer is `all`, the numbers, or `none`.");
+    expect(step5).toContain("When no line is numbered, ask nothing, and report each `refused` and `gone` line.");
+    expect(step5).toContain("The offer runs before the re-spawn, so a worktree a new agent is about to use is never offered.");
+  });
+
+  it("step 5 removes only on the human's answer, with the list's fingerprint, and nothing without one (2026-12-17, plan 49-05 (RECOV-03, D-19 to D-23))", () => {
+    const step5 = worktreeOffer();
+    expect(step5).toContain(
+      "Only on that answer, run `node tools/grugops/recover.js worktrees remove <answer> --list <fingerprint>`. Take the fingerprint from the `list` line.",
+    );
+    expect(step5).toContain("With no answer, remove nothing and go on with the next step.");
+    expect(step5).toContain("When the removal says the list changed, it removed nothing. List again and ask again.");
+    expect(step5.indexOf("Ask which ones to remove.")).toBeLessThan(step5.indexOf("worktrees remove <answer>"));
+    expect(WF17.split("recover.js worktrees remove")).toHaveLength(2);
+  });
+
+  it("step 5 reports what git refused, never forces past it, and lists only `.claude/worktrees/` (2026-12-17, plan 49-05 (RECOV-03, D-19 to D-23))", () => {
+    const step5 = worktreeOffer();
+    expect(step5).toContain("Report each `refused` and `kept branch` line of the removal.");
+    expect(step5).toContain("Never unlock, force or prune a worktree to get past a refusal.");
+    expect(step5).toContain("Only `.claude/worktrees/` is listed. Where other hosts keep agent worktrees is `UNKNOWN - verify`.");
+  });
+
   it("the sweep paragraph acts only on a dead claim of this machine and leaves the rest for a human (2026-12-17, plan 49-03 (RECOV-01, D-08 to D-12))", () => {
     const start = section(WF17, "Session start");
     expect(start).toContain("The sweep reads each claim's origin first");
     expect(start).toContain("It acts only on a claim from this machine whose process is gone.");
-    expect(start).toContain("Inside the TTL it is printed as `dead <task>` and left for steps 4 and 5."); // moved from step 4, 2026-12-17, plan 49-04 (RECOV-02, D-13 to D-19)
+    expect(start).toContain("Inside the TTL it is printed as `dead <task>` and left for steps 4 and 6."); // moved from steps 4 and 5, 2026-12-17, plan 49-05 (RECOV-03, D-19 to D-23)
     expect(start).toContain(
       "A claim from another machine, from a running process or with no recorded origin is printed and left for a named human, at any age.",
     );
@@ -1948,11 +1991,12 @@ describe("the text-only four of the override round (plan 41-26; WR-18, WR-19, IN
   // Moved 2026-12-17, plan 49-03 (RECOV-01, D-08 to D-12): the stop on a reported line is now its own step 3, the claim-origin report, and the
   // re-spawn is step 4, so the report still comes before any re-spawn.
   // Moved to step 5, 2026-12-17, plan 49-04 (RECOV-02, D-13 to D-19): the salvage step enters between the two.
-  const sessionStep5 = (): string => {
+  // Moved to step 6, 2026-12-17, plan 49-05 (RECOV-03, D-19 to D-23): the worktree offer enters after the salvage.
+  const sessionStep6 = (): string => {
     const line = section(WF17, "Session start")
       .split("\n")
-      .find((l) => l.startsWith("5. "));
-    expect(line, "no session-start step 5").toBeDefined();
+      .find((l) => l.startsWith("6. "));
+    expect(line, "no session-start step 6").toBeDefined();
     return line as string;
   };
 
@@ -1975,9 +2019,9 @@ describe("the text-only four of the override round (plan 41-26; WR-18, WR-19, IN
     expect(never).toBeLessThan(respawnAt);
   });
 
-  it("session start step 5 ends on the slot and the empty-`by` sentences (WR-19)", () => {
+  it("session start step 6 ends on the slot and the empty-`by` sentences (WR-19)", () => {
     expect(
-      sessionStep5().endsWith(
+      sessionStep6().endsWith(
         "The re-spawn fills the slot the claim already holds. " +
           "A row with an empty `by` names no adapter, so name that task to the human instead.",
       ),
@@ -3261,9 +3305,10 @@ describe("the delivery question reaches brownfield, and existing installs hear o
       .filter((l) => /^\d+\. /.test(l));
   // Moved 2026-12-17, plan 49-03 (RECOV-01, D-08 to D-12): the delivery notice moved from step 6 to step 7, its text unchanged.
   // Moved to step 8, 2026-12-17, plan 49-04 (RECOV-02, D-13 to D-19): the salvage step enters before it.
-  const step8 = (): string => {
-    const line = startSteps().find((l) => l.startsWith("8. "));
-    expect(line, "no session-start step 8").toBeDefined();
+  // Moved to step 9, 2026-12-17, plan 49-05 (RECOV-03, D-19 to D-23): the worktree offer enters before it.
+  const step9 = (): string => {
+    const line = startSteps().find((l) => l.startsWith("9. "));
+    expect(line, "no session-start step 9").toBeDefined();
     return line as string;
   };
 
@@ -3277,30 +3322,30 @@ describe("the delivery question reaches brownfield, and existing installs hear o
     expect(MAP_SKILL).toContain("agent-factory/workflows/01-bootstrap-brownfield.md");
   });
 
-  it("session start step 8 gives the notice only with no `delivery` key and no marker in either progress file (D-21)", () => {
-    const s = step8();
-    expect(s.startsWith("8. Record the delivery notice once.")).toBe(true);
+  it("session start step 9 gives the notice only with no `delivery` key and no marker in either progress file (D-21)", () => {
+    const s = step9();
+    expect(s.startsWith("9. Record the delivery notice once.")).toBe(true);
     expect(s).toContain("Give it only when `.grugops/factory.config.json` has no `delivery` key.");
     expect(s).toContain(
       "Give it only when neither `memory-bank/60-progress.md` nor `memory-bank/plans/archive/progress.md` holds a `delivery-notice: shown` line.",
     );
   });
 
-  it("session start step 8 says what changed, where to choose, and appends the marker (D-21, D-11)", () => {
-    const s = step8();
+  it("session start step 9 says what changed, where to choose, and appends the marker (D-21, D-11)", () => {
+    const s = step9();
     expect(s).toContain("Then tell the human in two sentences.");
     expect(s).toContain("nothing changed except the agent code review in every gate");
     expect(s).toContain("Workflow 00 step 12");
     expect(s).toContain("Then append `delivery-notice: shown <date>` to `memory-bank/60-progress.md`.");
   });
 
-  it("session start names `delivery` only in step 8, and step 8 shows no value (D-22)", () => {
+  it("session start names `delivery` only in step 9, and step 9 shows no value (D-22)", () => {
     const lines = section(WF17, "Session start").split("\n").filter((l) => l.includes("delivery"));
     expect(lines).toHaveLength(1);
-    expect(lines[0].startsWith("8. ")).toBe(true);
-    expect(step8()).toContain("Say nothing else about `delivery` at session start, and never show its values.");
+    expect(lines[0].startsWith("9. ")).toBe(true);
+    expect(step9()).toContain("Say nothing else about `delivery` at session start, and never show its values.");
     for (const value of ["local-main", "merger", "push_main", "merge_style", "`target`"]) {
-      expect(step8(), value).not.toContain(value);
+      expect(step9(), value).not.toContain(value);
     }
   });
 });
