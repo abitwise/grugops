@@ -15,28 +15,52 @@
 // exec-form spawn with the shell option off. run-bounded never joins them into a command string, never reads, parses
 // or classifies the command, and starts no shell unless the caller names one after `--` (CLAUDE.md, 33.1 D-17).
 //
-// THE MEMORY CAP. This build enforces the time limit only, and its first stderr line says so (`memory: not
-// enforced`, D-06); the memory value is still checked against its ceiling.
-//
+// THE MEMORY CAP (D-06). On Linux, run-bounded first probes for a systemd user scope by running `true` through
+// `systemd-run --user --scope --expand-environment=no` with the very properties the run will use (`MemoryMax=<bytes>`,
+// `MemorySwapMax=0`, `RuntimeMaxSec=<seconds>`, `OOMPolicy=stop`), because systemd-run's own failure is exit 1, like a
+// child's (49-RESEARCH.md M6). `--expand-environment=no` keeps systemd-run from expanding `$NAME` in the command's
+// arguments, so they reach the command verbatim; a systemd without that flag fails the probe and gets no scope. On exit 0 the command runs in its own transient scope, `grugops-bounded-<pid>-<8 hex>.scope`, so a runaway
+// command is ended by the kernel inside that scope and never takes the caller's scope with it. The cap printed is the
+// exact byte count passed to `MemoryMax`, shown in GiB with one decimal. Anywhere else (macOS, Windows, Linux without a
+// user systemd, or any probe failure) the run keeps the time limit, prints `memory: not enforced` and still runs the
+// command: run-bounded never polls a process's memory and never refuses to run for want of a cap.
+//   On the scope route run-bounded resolves the command through PATH itself before the scope starts, so a command
+// that is not found or not executable is still exit 127 or 126 and never systemd-run's own exit 1. After the command
+// ends, it reads the scope's `Result`: `oom-kill` is the memory limit and `timeout` the time limit (RuntimeMaxSec).
+// It then always runs `systemctl --user reset-failed` on the scope, so failed units do not pile up. Every systemd call
+// is exec form with the shell option off and a short timeout; a status it cannot read leaves the command's own code to
+// pass through.
 // THE EXIT CONTRACT (D-07). run-bounded does not promise exit 2: a child's own exit 2 passes through.
 //   child's code → no limit fired: the command's own exit code, or 128 plus the signal number when a signal ended it.
 //   exit 124     → the time limit fired (as GNU `timeout`): the process tree was killed.
-//   exit 123     → the memory limit fired (reserved for the memory cap, D-07).
-//   exit 125     → run-bounded could not run: a bad argument, a limit above its ceiling, a config it cannot read, or
-//                  an unexpected error. Nothing starts.
+//   exit 123     → the memory limit fired inside the systemd scope: the scope's process tree was killed.
+//   exit 125     → run-bounded could not run: a bad argument, a limit above its ceiling, a config it cannot read, a
+//                  bare `.cmd` or `.bat` command on Windows, or an unexpected error. Nothing starts, and an
+//                  unexpected error after the start kills the process tree first.
 //   exit 126/127 → the command was found but is not executable / was not found.
 // Its own lines go to stderr, so the command's stdout stays the caller's to pipe. The first line names the limits that
-// apply, such as `run-bounded: time 600 s enforced; memory: not enforced`. A config note follows as
-// `run-bounded: note: <note>`. The last line is one of `run-bounded: finished with exit <code>`,
-// `run-bounded: stopped at time limit <s> s (process tree killed)` or `run-bounded: refused: <reason>`, or, for an
-// unexpected error, one line starting `Error: `. Every printed value has each C0, C1 and DEL code point removed by the
+// apply, such as `run-bounded: time 600 s enforced; memory 7.4 GiB enforced (systemd scope)` or
+// `run-bounded: time 600 s enforced; memory: not enforced`. A config note follows as `run-bounded: note: <note>`. The
+// last line is one of `run-bounded: finished with exit <code>`, `run-bounded: stopped at time limit <s> s (process
+// tree killed)`, `run-bounded: stopped at memory limit <x.y> GiB (process tree killed)`, `run-bounded: stopped by
+// <SIGNAL> (process tree killed)` or `run-bounded: refused: <reason>`, or, for an unexpected error, one line starting
+// `Error: `. Every printed value has each C0, C1 and DEL code point removed by the
 // embedded stripControlChars.
 //
-// THE KILL. On POSIX the command is spawned detached, so it leads its own process group, and the time limit sends
-// SIGKILL to that whole group, and only while run-bounded's own child has not been reaped, so the group id cannot have
-// been reused (T-49-03). Nothing is ever stopped by its name or by matching a command line. A process that leaves the
-// group with setsid escapes the group kill: a documented residual (T-49-02).
-//
+// THE KILL. On POSIX the command is spawned detached, so it leads its own process group, and a stop sends SIGKILL to
+// that whole group, only while run-bounded's own child has not been reaped, so the group id cannot have been reused
+// (T-49-03). On the scope route a stop also runs `systemctl --user kill --signal=SIGKILL` on the scope, which reaches a
+// process that left the group (49-RESEARCH.md M4). On Windows the command is spawned with windowsHide and not detached,
+// and a stop runs `taskkill /PID <pid> /T /F` in exec form; Node cannot spawn a `.cmd` or `.bat` file without a shell,
+// so such a command is refused with a line telling the caller to pass `cmd.exe /d /c <file> ...` explicitly. Nothing is
+// ever stopped by its name or by matching a command line.
+//   SIGINT, SIGTERM and SIGHUP sent to run-bounded stop the command's tree (and the scope), then run-bounded prints
+// `stopped by <SIGNAL>` and exits 128 plus the signal number.
+//   Residuals, recorded rather than hidden: off the scope route a process that calls setsid leaves the group and
+// escapes the group kill (T-49-02), and a SIGKILL of run-bounded itself, which cannot be forwarded, leaves the command
+// unbounded; on the scope route RuntimeMaxSec still ends it (M5). A systemd-run that fails after the probe passed
+// exits 1, which passes through as the command's 1. On Windows a grandchild whose parent already exited is not in the
+// `/T` tree, and the Windows branch is not run in this repository's tests (Windows CI is phase 50, WIN-03).
 // BUILTINS ONLY. A host runs this file with no kit and no node_modules, so it imports `node:` builtins and nothing
 // else, as namespaces, so the names the generated region imports never collide with its own.
 //
@@ -48,6 +72,7 @@
 //
 // Voice: clear professional voice (CLAUDE.md hard rule): this program bounds what an agent may run.
 import * as nodeChild from "node:child_process";
+import * as nodeCrypto from "node:crypto";
 import * as nodeFs from "node:fs";
 import * as nodeOs from "node:os";
 import * as nodePath from "node:path";
@@ -190,11 +215,14 @@ export function parseMemoryArg(raw, totalBytes, ceilingPercent) {
     }
     return { kind: "ok", bytes };
 }
-// </runnable-embeds>
+/** The route once chosen; null before. */
+let route = null;
 /** The child once spawned, so the handlers below can stop its tree; null before the spawn. */
 let child = null;
 /** True once the child has exited and been reaped: its pid and group id may then be reused, so nothing is sent. */
 let childReaped = false;
+/** How long every systemd and taskkill call may take, in milliseconds. */
+const CONTROL_TIMEOUT_MS = 10_000;
 // EXIT-1 (plan 37-20): a throw that escapes every inner catch is could-not-run, never the command's code. Registered
 // before argv is read, and every binding the handler reads is declared above it.
 process.on("uncaughtException", (e) => stoppedUnexpectedly(e));
@@ -207,6 +235,8 @@ function stoppedUnexpectedly(e) {
     const running = child !== null && !childReaped;
     if (running)
         stopTree();
+    if (route?.kind === "scope")
+        resetFailed(route.unit);
     process.stderr.write(`Error: run-bounded stopped unexpectedly (${printable(message)}).` +
         `${running ? " The command's process tree was killed." : " No command was started."}\n`);
     process.exit(RUN_BOUNDED_EXIT.couldNotRun);
@@ -228,6 +258,10 @@ function refuse(reason) {
 function codeOf(e) {
     return e.code ?? "unknown error";
 }
+/** Block this thread for `ms` milliseconds (a short, bounded wait between two systemd status reads). */
+function pause(ms) {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
 const USAGE = "Usage: node run-bounded.js [--time <seconds>] [--memory <N>K|M|G|<P>%] -- <command> [args...]";
 /** The config file under .grugops/. install/state-layout.ts has no constant for it, so it is typed here, once. */
 const CONFIG_NAME = "factory.config.json";
@@ -235,6 +269,8 @@ const CONFIG_NAME = "factory.config.json";
 const CONFIG_CEILING_BYTES = 1024 * 1024;
 /** How long run-bounded waits for its killed child to be reaped before it exits anyway, in milliseconds. */
 const REAP_GRACE_MS = 5_000;
+/** How many times, 50 ms apart, the scope's Result is read while systemd settles it after a signal death. */
+const RESULT_READS = 20;
 /**
  * The text of factory.config.json in the first `.grugops` directory found walking up from `start`, or null when no
  * `.grugops` directory or no config file exists (the built-in numbers apply, D-04). A `.grugops` entry that is not a
@@ -287,16 +323,131 @@ function readConfigIn(grugops) {
         return refuse(`${file} cannot be read (${codeOf(e)})`);
     }
 }
-/** Stop the child's whole tree: SIGKILL to its process group, only while the child is unreaped (T-49-03). */
+/**
+ * The systemd-run flags of the probe and the run. `--expand-environment=no` stops systemd-run from expanding `$NAME`
+ * and `${NAME}` inside the command's arguments, so every argument reaches the command verbatim (T-49-01). A systemd
+ * that does not know the flag fails the probe, so the run falls back to `memory: not enforced` and never has an
+ * argument rewritten.
+ */
+const SCOPE_FLAGS = ["--user", "--scope", "--quiet", "--expand-environment=no"];
+/** The systemd properties of a bounded scope: the probe and the run use exactly these (M6). */
+function scopeProperties(bytes, secs) {
+    return ["-p", `MemoryMax=${bytes}`, "-p", "MemorySwapMax=0", "-p", `RuntimeMaxSec=${secs}`, "-p", "OOMPolicy=stop"];
+}
+/** True when a systemd user scope with `props` can be made here: `systemd-run ... true` exits 0 (M1, M6). */
+function scopeAvailable(props) {
+    if (process.platform !== "linux")
+        return false;
+    const r = nodeChild.spawnSync("systemd-run", [...SCOPE_FLAGS, ...props, "true"], {
+        stdio: "ignore",
+        shell: false,
+        timeout: CONTROL_TIMEOUT_MS,
+    });
+    return r.error === undefined && r.status === 0;
+}
+/**
+ * `file` resolved as execvp would find it: the path itself when it holds a `/`, else the first PATH entry holding an
+ * executable regular file of that name. `missing` maps to exit 127 and `not-executable` to 126. It names the file
+ * only; it never reads or classifies what the command is.
+ */
+function resolveCommand(file) {
+    const candidates = file.includes("/")
+        ? [file]
+        : (process.env.PATH ?? "")
+            .split(nodePath.delimiter)
+            .filter((d) => d !== "")
+            .map((d) => nodePath.join(d, file));
+    let found = false;
+    for (const candidate of candidates) {
+        let st;
+        try {
+            st = nodeFs.statSync(candidate);
+        }
+        catch {
+            continue;
+        }
+        found = true;
+        if (!st.isFile())
+            continue;
+        try {
+            nodeFs.accessSync(candidate, nodeFs.constants.X_OK);
+        }
+        catch {
+            continue;
+        }
+        return { kind: "ok", path: nodePath.resolve(candidate) };
+    }
+    return found ? { kind: "not-executable" } : { kind: "missing" };
+}
+/** Send SIGKILL to every process in `unit`'s scope: it reaches a process that left the group (M4). */
+function killScope(unit) {
+    nodeChild.spawnSync("systemctl", ["--user", "kill", "--signal=SIGKILL", `${unit}.scope`], {
+        stdio: "ignore",
+        shell: false,
+        timeout: CONTROL_TIMEOUT_MS,
+    });
+}
+/** Clear `unit`'s failed state, so stopped scopes do not pile up (Pitfall 6, T-49-05). A unit already gone is fine. */
+function resetFailed(unit) {
+    nodeChild.spawnSync("systemctl", ["--user", "reset-failed", `${unit}.scope`], {
+        stdio: "ignore",
+        shell: false,
+        timeout: CONTROL_TIMEOUT_MS,
+    });
+}
+/**
+ * The scope's `Result` once systemd has settled it: `oom-kill`, `timeout`, another value, or null when it cannot be
+ * read. After a signal death systemd may still be stopping the scope, so it is read again, briefly, until it names a
+ * limit or the scope is no longer active or deactivating.
+ */
+function scopeResult(unit, settle) {
+    for (let i = 0; i < RESULT_READS; i += 1) {
+        const r = nodeChild.spawnSync("systemctl", ["--user", "show", `${unit}.scope`, "-p", "ActiveState", "-p", "Result"], {
+            encoding: "utf8",
+            shell: false,
+            timeout: CONTROL_TIMEOUT_MS,
+        });
+        if (r.error !== undefined || r.status !== 0)
+            return null;
+        const fields = new Map((r.stdout ?? "")
+            .split("\n")
+            .filter((l) => l.includes("="))
+            .map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1).trim()]));
+        const result = fields.get("Result") ?? null;
+        const state = fields.get("ActiveState") ?? "";
+        if (result === "oom-kill" || result === "timeout")
+            return result;
+        if (!settle || (state !== "active" && state !== "deactivating"))
+            return result;
+        pause(50);
+    }
+    return null;
+}
+/** Stop the child's whole tree by the route's means, only while the child is unreaped (T-49-03); the scope always. */
 function stopTree() {
-    if (child === null || childReaped || child.pid === undefined)
+    const pid = child?.pid;
+    const unreaped = child !== null && !childReaped && pid !== undefined;
+    if (route?.kind === "windows") {
+        if (unreaped) {
+            nodeChild.spawnSync("taskkill", ["/PID", String(pid), "/T", "/F"], {
+                stdio: "ignore",
+                shell: false,
+                windowsHide: true,
+                timeout: CONTROL_TIMEOUT_MS,
+            });
+        }
         return;
-    try {
-        process.kill(-child.pid, "SIGKILL");
     }
-    catch {
-        // ESRCH: the group is already gone. Nothing else to stop.
+    if (unreaped) {
+        try {
+            process.kill(-pid, "SIGKILL");
+        }
+        catch {
+            // ESRCH: the group is already gone.
+        }
     }
+    if (route?.kind === "scope")
+        killScope(route.unit);
 }
 // ── argv ────────────────────────────────────────────────────────────────────────────────────────────────
 const args = process.argv.slice(2);
@@ -339,50 +490,110 @@ if (memoryRaw !== undefined) {
         refuse(m.reason);
     memoryBytes = m.bytes;
 }
-void memoryBytes;
+const file = command[0];
+if (process.platform === "win32" && /\.(cmd|bat)$/i.test(file)) {
+    refuse(`${JSON.stringify(file)} is a .cmd or .bat file, which Node cannot start without a shell, and run-bounded never ` +
+        `builds a command string. Pass the shell yourself: -- cmd.exe /d /c ${file} ...`);
+}
+// ── the route ───────────────────────────────────────────────────────────────────────────────────────────
+const props = scopeProperties(memoryBytes, seconds);
+if (process.platform === "win32")
+    route = { kind: "windows" };
+else if (scopeAvailable(props))
+    route = { kind: "scope", unit: `grugops-bounded-${process.pid}-${nodeCrypto.randomBytes(4).toString("hex")}` };
+else
+    route = { kind: "group" };
+let spawnFile = file;
+let spawnArgs = command.slice(1);
+if (route.kind === "scope") {
+    const resolved = resolveCommand(file);
+    if (resolved.kind === "missing") {
+        say(`could not start ${JSON.stringify(file)}: the command was not found`);
+        process.exit(127);
+    }
+    if (resolved.kind === "not-executable") {
+        say(`could not start ${JSON.stringify(file)}: the command is not executable`);
+        process.exit(126);
+    }
+    spawnFile = "systemd-run";
+    spawnArgs = [...SCOPE_FLAGS, `--unit=${route.unit}`, ...props, "--", resolved.path, ...command.slice(1)];
+}
 // ── the run ─────────────────────────────────────────────────────────────────────────────────────────────
-say(`time ${seconds} s enforced; memory: not enforced`);
+say(route.kind === "scope"
+    ? `time ${seconds} s enforced; memory ${formatGiB(memoryBytes)} enforced (systemd scope)`
+    : `time ${seconds} s enforced; memory: not enforced`);
 for (const note of bounds.notes)
     say(`note: ${note}`);
-/** Which limit stopped the run, once one has fired. */
+/** Which limit stopped the run, once run-bounded's own timer fired. */
 let stoppedBy = null;
-const file = command[0];
-child = nodeChild.spawn(file, command.slice(1), { stdio: "inherit", shell: false, detached: true });
+/** The termination signal run-bounded received and forwarded, once one arrived. */
+let forwarded = null;
+/** The scope's failed state is cleared, then the run ends with `code` after `line`. */
+function finish(line, code) {
+    if (route?.kind === "scope")
+        resetFailed(route.unit);
+    say(line);
+    process.exit(code);
+}
+/** The time limit fired: the last line, exit 124. */
+function finishTime() {
+    return finish(`stopped at time limit ${seconds} s (process tree killed)`, RUN_BOUNDED_EXIT.time);
+}
+/** A forwarded signal: the last line, exit 128 plus its number. */
+function finishSignal() {
+    const sig = forwarded ?? "SIGTERM";
+    return finish(`stopped by ${sig} (process tree killed)`, 128 + (nodeOs.constants.signals[sig] ?? 0));
+}
+for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"]) {
+    process.on(sig, () => {
+        if (forwarded !== null)
+            return;
+        forwarded = sig;
+        stopTree();
+        if (child === null || childReaped)
+            finishSignal();
+        // The killed child is reaped below; should that never be reported, run-bounded still keeps its promise.
+        setTimeout(() => finishSignal(), REAP_GRACE_MS).unref();
+    });
+}
+child =
+    route.kind === "windows"
+        ? nodeChild.spawn(spawnFile, spawnArgs, { stdio: "inherit", shell: false, windowsHide: true })
+        : nodeChild.spawn(spawnFile, spawnArgs, { stdio: "inherit", shell: false, detached: true });
 const deadline = setTimeout(() => {
     stoppedBy = "time";
     stopTree();
     // The killed child is reaped below; should that never be reported, run-bounded still keeps its promise.
-    setTimeout(() => finishStopped(), REAP_GRACE_MS).unref();
+    setTimeout(() => finishTime(), REAP_GRACE_MS).unref();
 }, seconds * 1000);
-/** The time limit fired: the last line, exit 124. */
-function finishStopped() {
-    say(`stopped at time limit ${seconds} s (process tree killed)`);
-    process.exit(RUN_BOUNDED_EXIT.time);
-}
 child.on("error", (e) => {
     childReaped = true;
     clearTimeout(deadline);
-    if (e.code === "ENOENT") {
-        say(`could not start ${JSON.stringify(file)}: the command was not found`);
-        process.exit(127);
-    }
-    if (e.code === "EACCES") {
-        say(`could not start ${JSON.stringify(file)}: the command is not executable`);
-        process.exit(126);
-    }
-    say(`could not start ${JSON.stringify(file)} (${e.code ?? e.message})`);
-    process.exit(RUN_BOUNDED_EXIT.couldNotRun);
+    if (e.code === "ENOENT")
+        finish(`could not start ${JSON.stringify(file)}: the command was not found`, 127);
+    if (e.code === "EACCES")
+        finish(`could not start ${JSON.stringify(file)}: the command is not executable`, 126);
+    finish(`could not start ${JSON.stringify(file)} (${e.code ?? e.message})`, RUN_BOUNDED_EXIT.couldNotRun);
 });
 child.on("exit", (code, signal) => {
     childReaped = true;
     clearTimeout(deadline);
+    if (forwarded !== null)
+        finishSignal();
     if (stoppedBy === "time")
-        finishStopped();
+        finishTime();
+    if (route?.kind === "scope") {
+        const result = scopeResult(route.unit, signal !== null || (code ?? 0) >= 128);
+        if (result === "oom-kill" || result === "timeout")
+            killScope(route.unit);
+        if (result === "oom-kill")
+            finish(`stopped at memory limit ${formatGiB(memoryBytes)} (process tree killed)`, RUN_BOUNDED_EXIT.memory);
+        if (result === "timeout")
+            finishTime();
+    }
     if (signal !== null) {
         const number = nodeOs.constants.signals[signal] ?? 0;
-        say(`finished with exit ${128 + number} (the command was ended by ${signal})`);
-        process.exit(128 + number);
+        finish(`finished with exit ${128 + number} (the command was ended by ${signal})`, 128 + number);
     }
-    say(`finished with exit ${code ?? 0}`);
-    process.exit(code ?? 0);
+    finish(`finished with exit ${code ?? 0}`, code ?? 0);
 });
