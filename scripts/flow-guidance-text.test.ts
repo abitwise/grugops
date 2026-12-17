@@ -2198,6 +2198,18 @@ describe("build requests in the sweep and planning (plan 45-11, TRC-01, BR-04, B
     expect(s9).toContain("upstream waits");
   });
 
+  // Added 2026-12-17, plan 49-06 (UNQ-01): the sweep report names the notes whose work skipped the queue. It is a report
+  // line only, so no stop condition and no done condition mentions it.
+  it("Workflow 09 step 9 adds each `UNQUEUED` line to the report, as a report and not a finding (UNQ-01)", () => {
+    expect(step(WF09, 9)).toContain(
+      "Add each `UNQUEUED` line state-check printed in step 1, as a role note whose work skipped the queue. " +
+        "An `UNQUEUED` line is a report, not a finding, and older repositories hold notes without claims.",
+    );
+    expect(step(WF09, 1)).toContain("node tools/grugops/state-check.js .");
+    expect(section(WF09, "Stop conditions")).not.toContain("UNQUEUED");
+    expect(section(WF09, "Done condition")).not.toContain("UNQUEUED");
+  });
+
   it("(c) Workflow 09 counts an upstream wait in `Blocked time` (D-13)", () => {
     expect(section(WF09, "Metrics emitted")).toContain("An upstream wait counts in `Blocked time`.");
   });
