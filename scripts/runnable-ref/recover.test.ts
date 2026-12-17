@@ -17,7 +17,16 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFile
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fixtureEnv, fixtureGit } from "./upstream-fixture.test-support.js";
-import { addAgentWorktree, makeSalvageRepo, worktreeDigest } from "./recover-fixture.test-support.js";
+import {
+  addAgentWorktree,
+  addOutsideWorktree,
+  commitFiles,
+  deleteWorktreeDirectory,
+  lockWorktree,
+  makeSalvageRepo,
+  worktreeDigest,
+  writeFiles,
+} from "./recover-fixture.test-support.js";
 
 const tmpRoots: string[] = [];
 afterAll(() => {
@@ -437,5 +446,299 @@ describe("the worktree offer: list, choose by number, remove (RECOV-03, D-20, D-
     expect(fixtureGit(repo, ["for-each-ref", "--format=%(refname)", "refs/heads"], env)).toBe("refs/heads/main");
     const left = fixtureGit(repo, ["worktree", "list", "--porcelain"], env).split("\n").filter((l) => l.startsWith("worktree "));
     expect(left).toEqual([`worktree ${realpathSync(repo)}`]);
+  });
+});
+
+/** The branch names of the repository at `repo`, in name order. */
+function branches(repo: string, env: NodeJS.ProcessEnv): string[] {
+  return fixtureGit(repo, ["for-each-ref", "--format=%(refname:short)", "refs/heads"], env).split("\n");
+}
+
+describe("a refused worktree gets a reason, no number, and survives `all` (D-21, T-49-22, T-49-23; plan 49-05 Task 2)", () => {
+  /**
+   * One removable worktree `ok` beside the worktree `kept`, which `plant` has made refusable. `kept` is listed with
+   * `reason`, only `ok` is numbered, `remove all` removes only `ok`, and every file, the HEAD and the branch of `kept`
+   * still stand.
+   */
+  function expectRefused(reason: string, plant: (repo: string, kept: string, env: NodeJS.ProcessEnv) => void): void {
+    const { base, env } = scratch();
+    const repo = makeSalvageRepo(join(base, "repo"), env);
+    const kept = addAgentWorktree(repo, "kept", env);
+    const ok = addAgentWorktree(repo, "ok", env);
+    plant(repo, kept, env);
+    const before = checkoutState(kept, worktreeGitDir(kept, env), env);
+
+    const listed = recover(repo, env, "worktrees");
+    expect(listed.status, listed.stderr).toBe(0);
+    const fp = listFingerprint(listed.stdout);
+    expect(listed.stdout).toBe(`1 .claude/worktrees/ok agent-ok removable\nrefused .claude/worktrees/kept: ${reason}\nlist ${fp}\n`);
+
+    const removed = recover(repo, env, "worktrees", "remove", "all", "--list", fp);
+    expect(removed.status, removed.stderr).toBe(0);
+    expect(removed.stdout).toBe("removed .claude/worktrees/ok\ndeleted branch agent-ok\n");
+    expect(existsSync(ok)).toBe(false);
+    expect(checkoutState(kept, worktreeGitDir(kept, env), env)).toEqual(before);
+    expect(branches(repo, env)).toContain("agent-kept");
+  }
+
+  it("a lock, with no reason given", () => {
+    expectRefused("locked", (repo, kept, env) => lockWorktree(repo, kept, env));
+  });
+
+  it("a lock, with the reason git holds", () => {
+    expectRefused("locked (agent x)", (repo, kept, env) => lockWorktree(repo, kept, env, "agent x"));
+  });
+
+  it("an ignored file, which `git worktree remove` would delete without a word (M11)", () => {
+    expectRefused("ignored files (secret.env)", (_repo, kept) => writeFiles(kept, { "secret.env": "TOKEN=fixture-not-a-secret\n" }));
+  });
+
+  it("an edit to a tracked file", () => {
+    expectRefused("uncommitted changes", (_repo, kept) => writeFiles(kept, { "a.txt": "line one\nedited\n" }));
+  });
+
+  it("an untracked file", () => {
+    expectRefused("uncommitted changes", (_repo, kept) => writeFiles(kept, { "draft.md": "d\n" }));
+  });
+
+  it("an untracked file that the repository's config hides from `git status`", () => {
+    expectRefused("uncommitted changes", (repo, kept, env) => {
+      fixtureGit(repo, ["config", "status.showUntrackedFiles", "no"], env);
+      writeFiles(kept, { "draft.md": "d\n" });
+    });
+  });
+
+  for (const flag of ["--assume-unchanged", "--skip-worktree"]) {
+    it(`an edit in a file marked ${flag}, which \`git status\` never reports`, () => {
+      expectRefused("files git does not check for changes (a.txt)", (_repo, kept, env) => {
+        fixtureGit(kept, ["update-index", flag, "a.txt"], env);
+        writeFiles(kept, { "a.txt": "line one\nedited\n" });
+        expect(fixtureGit(kept, ["status", "--porcelain"], env), "PREMISE: git status reports nothing").toBe("");
+      });
+    });
+  }
+
+  it("a sparse checkout's missing files are no reason to refuse", () => {
+    const { base, env } = scratch();
+    const repo = makeSalvageRepo(join(base, "repo"), env);
+    const w1 = addAgentWorktree(repo, "w1", env);
+    fixtureGit(w1, ["update-index", "--skip-worktree", "a.txt"], env);
+    rmSync(join(w1, "a.txt"));
+    expect(recover(repo, env, "worktrees").stdout.split("\n")[0]).toBe("1 .claude/worktrees/w1 agent-w1 removable");
+  });
+
+  it("a commit that no other ref contains", () => {
+    expectRefused("commits no other branch contains", (_repo, kept, env) => void commitFiles(kept, env, { "work.md": "w\n" }));
+  });
+
+  it("a detached commit that no ref contains", () => {
+    const { base, env } = scratch();
+    const repo = makeSalvageRepo(join(base, "repo"), env);
+    const kept = addAgentWorktree(repo, "kept", env);
+    fixtureGit(kept, ["checkout", "-q", "--detach"], env);
+    const clean = recover(repo, env, "worktrees").stdout;
+    expect(clean.split("\n")[0], "PREMISE: detached at a commit `main` holds").toBe("1 .claude/worktrees/kept detached removable");
+    commitFiles(kept, env, { "work.md": "w\n" });
+    const r = recover(repo, env, "worktrees");
+    expect(r.stdout.split("\n")[0]).toBe("refused .claude/worktrees/kept: commits no other branch contains");
+  });
+
+  it("a worktree git cannot read is refused by name, and the others are still listed", () => {
+    const { base, env } = scratch();
+    const repo = makeSalvageRepo(join(base, "repo"), env);
+    const kept = addAgentWorktree(repo, "kept", env);
+    addAgentWorktree(repo, "ok", env);
+    writeFileSync(join(worktreeGitDir(kept, env), "index"), "not an index\n");
+    const r = recover(repo, env, "worktrees");
+    expect(r.status, `${r.stdout}\n${r.stderr}`).toBe(0);
+    const lines = r.stdout.split("\n");
+    expect(lines[0]).toBe("1 .claude/worktrees/ok agent-ok removable");
+    expect(lines[1]).toMatch(/^refused \.claude\/worktrees\/kept: git status failed: \S/);
+  });
+
+  it("a directory that stands but has lost its .git file is refused, never called missing", () => {
+    const { base, env } = scratch();
+    const repo = makeSalvageRepo(join(base, "repo"), env);
+    const kept = addAgentWorktree(repo, "kept", env);
+    rmSync(join(kept, ".git"));
+    const r = recover(repo, env, "worktrees");
+    expect(r.status, r.stderr).toBe(0);
+    expect(r.stdout.split("\n")[0]).toMatch(/^refused \.claude\/worktrees\/kept: git calls it prunable \(.+\), but its directory is there$/);
+    expect(existsSync(join(kept, "a.txt"))).toBe(true);
+  });
+
+  it("a commit only another local branch or a remote-tracking ref contains counts as contained, and git keeps an unmerged branch", () => {
+    const { base, env } = scratch();
+    const repo = makeSalvageRepo(join(base, "repo"), env);
+    const w1 = addAgentWorktree(repo, "w1", env);
+    const w2 = addAgentWorktree(repo, "w2", env);
+    fixtureGit(repo, ["branch", "keeper", commitFiles(w1, env, { "one.md": "1\n" })], env);
+    fixtureGit(repo, ["update-ref", "refs/remotes/origin/agent-w2", commitFiles(w2, env, { "two.md": "2\n" })], env);
+    const fp = listFingerprint(recover(repo, env, "worktrees").stdout);
+    const r = recover(repo, env, "worktrees", "remove", "all", "--list", fp);
+    expect(r.status, `${r.stdout}\n${r.stderr}`).toBe(0);
+    const lines = r.stdout.trimEnd().split("\n");
+    expect(lines[0]).toBe("removed .claude/worktrees/w1");
+    expect(lines[1]).toMatch(/^kept branch agent-w1: .*not fully merged/);
+    expect(lines[2]).toBe("removed .claude/worktrees/w2");
+    expect(lines[3]).toMatch(/^kept branch agent-w2: .*not fully merged/);
+    expect(branches(repo, env)).toEqual(["agent-w1", "agent-w2", "keeper", "main"]);
+  });
+});
+
+describe("what the offer leaves out (D-20, T-49-24; plan 49-05 Task 2)", () => {
+  const EMPTY = "no agent worktrees under .claude/worktrees\nlist e3b0c44298fc\n";
+
+  it("no .claude/worktrees folder, and an empty one, print the empty list; `all` then removes nothing", () => {
+    const { base, env } = scratch();
+    const repo = makeSalvageRepo(join(base, "repo"), env);
+    const r = recover(repo, env, "worktrees");
+    expect(r.status, r.stderr).toBe(0);
+    expect(r.stdout).toBe(EMPTY);
+    mkdirSync(join(repo, ".claude", "worktrees"), { recursive: true });
+    expect(recover(repo, env, "worktrees").stdout).toBe(EMPTY);
+    const all = recover(repo, env, "worktrees", "remove", "all", "--list", "e3b0c44298fc");
+    expect(all.status, all.stderr).toBe(0);
+    expect(all.stdout).toBe("removed nothing\n");
+  });
+
+  it("a worktree outside .claude/worktrees/ is never printed, and `all` leaves it", () => {
+    const { base, env } = scratch();
+    const repo = makeSalvageRepo(join(base, "repo"), env);
+    const sibling = addOutsideWorktree(repo, join(base, "human-wt"), "human-work", env);
+    const inRepo = addOutsideWorktree(repo, join(repo, ".claude", "worktrees-mine"), "human-two", env);
+    expect(recover(repo, env, "worktrees").stdout).toBe(EMPTY);
+    addAgentWorktree(repo, "w1", env);
+    const listed = recover(repo, env, "worktrees").stdout;
+    expect(listed).not.toContain("human");
+    expect(listed).not.toContain("worktrees-mine");
+    const r = recover(repo, env, "worktrees", "remove", "all", "--list", listFingerprint(listed));
+    expect(r.stdout).toBe("removed .claude/worktrees/w1\ndeleted branch agent-w1\n");
+    expect([existsSync(sibling), existsSync(inRepo)]).toEqual([true, true]);
+    expect(branches(repo, env)).toEqual(["human-two", "human-work", "main"]);
+  });
+
+  it("a worktree whose directory was deleted by hand prints a `gone` line, gets no number, and is never pruned", () => {
+    const { base, env } = scratch();
+    const repo = makeSalvageRepo(join(base, "repo"), env);
+    deleteWorktreeDirectory(addAgentWorktree(repo, "a-gone", env));
+    addAgentWorktree(repo, "ok", env);
+    const listed = recover(repo, env, "worktrees");
+    expect(listed.status, listed.stderr).toBe(0);
+    const fp = listFingerprint(listed.stdout);
+    expect(listed.stdout).toBe(
+      "1 .claude/worktrees/ok agent-ok removable\n" +
+        `gone .claude/worktrees/a-gone (its directory is missing; pruning it is the human's call)\nlist ${fp}\n`,
+    );
+    expect(recover(repo, env, "worktrees", "remove", "all", "--list", fp).status).toBe(0);
+    expect(fixtureGit(repo, ["worktree", "list", "--porcelain"], env)).toContain("a-gone");
+    expect(branches(repo, env)).toEqual(["agent-a-gone", "main"]);
+  });
+
+  for (const linked of [".claude/worktrees", ".claude"]) {
+    it(`a symbolic link at ${linked} is refused by name with no list line, and nothing is removed`, () => {
+      const { base, env } = scratch();
+      const repo = makeSalvageRepo(join(base, "repo"), env);
+      const store = join(base, "store");
+      mkdirSync(join(store, "worktrees"), { recursive: true });
+      if (linked === ".claude") symlinkSync(store, join(repo, ".claude"));
+      else {
+        mkdirSync(join(repo, ".claude"));
+        symlinkSync(join(store, "worktrees"), join(repo, ".claude", "worktrees"));
+      }
+      const target = addOutsideWorktree(repo, join(store, "worktrees", "w1"), "agent-w1", env);
+      const line = "refused .claude/worktrees is a symbolic link; worktrees there are not listed\n";
+      for (const args of [["worktrees"], ["worktrees", "remove", "all", "--list", "e3b0c44298fc"]]) {
+        const r = recover(repo, env, ...args);
+        expect(r.status, r.stderr).toBe(1);
+        expect(r.stdout).toBe(line);
+      }
+      expect(existsSync(target)).toBe(true);
+    });
+  }
+});
+
+describe("the answer and the list it answers (D-22, T-49-25, T-49-26; plan 49-05 Task 2)", () => {
+  /** A repository with the clean worktrees w1 and w2, added in the reverse order, and the fingerprint of its list. */
+  function twoWorktrees(): { repo: string; env: NodeJS.ProcessEnv; fp: string; paths: string[] } {
+    const { base, env } = scratch();
+    const repo = makeSalvageRepo(join(base, "repo"), env);
+    const w2 = addAgentWorktree(repo, "w2", env);
+    const w1 = addAgentWorktree(repo, "w1", env);
+    const listed = recover(repo, env, "worktrees").stdout;
+    const fp = listFingerprint(listed);
+    expect(listed, "numbered in path order").toBe(
+      `1 .claude/worktrees/w1 agent-w1 removable\n2 .claude/worktrees/w2 agent-w2 removable\nlist ${fp}\n`,
+    );
+    expect(recover(repo, env, "worktrees").stdout, "the same tree gives the same list").toBe(listed);
+    return { repo, env, fp, paths: [w1, w2] };
+  }
+
+  for (const answer of [["2,1,2"], ["2", "1"], ["1, 2"], ["all"]]) {
+    it(`\`remove ${answer.join(" ")}\` removes each chosen worktree once`, () => {
+      const { repo, env, fp, paths } = twoWorktrees();
+      const r = recover(repo, env, "worktrees", "remove", ...answer, "--list", fp);
+      expect(r.status, r.stderr).toBe(0);
+      expect(r.stdout).toBe(
+        "removed .claude/worktrees/w1\ndeleted branch agent-w1\nremoved .claude/worktrees/w2\ndeleted branch agent-w2\n",
+      );
+      expect(paths.map((p) => existsSync(p))).toEqual([false, false]);
+    });
+  }
+
+  it("`0`, `3` of 2, `1-2` and `yes` exit 1 with a reason and remove nothing; `none` prints `removed nothing`", () => {
+    const { repo, env, fp, paths } = twoWorktrees();
+    for (const answer of ["0", "3", "1-2", "yes", "1,3"]) {
+      const r = recover(repo, env, "worktrees", "remove", answer, "--list", fp);
+      expect(r.status, answer).toBe(1);
+      expect(r.stdout, answer).toMatch(/^refused the answer: ".+" is not an answer to this list; choose all, none, or numbers from 1 to 2\n$/);
+    }
+    const none = recover(repo, env, "worktrees", "remove", "none", "--list", fp);
+    expect(none.status, none.stderr).toBe(0);
+    expect(none.stdout).toBe("removed nothing\n");
+    expect(paths.map((p) => existsSync(p))).toEqual([true, true]);
+    expect(branches(repo, env)).toEqual(["agent-w1", "agent-w2", "main"]);
+  });
+
+  it("after `remove 1` the rest is renumbered under a new fingerprint, and the old one is refused whole", () => {
+    const { repo, env, fp, paths } = twoWorktrees();
+    expect(recover(repo, env, "worktrees", "remove", "1", "--list", fp).status).toBe(0);
+    const next = recover(repo, env, "worktrees").stdout;
+    const nextFp = listFingerprint(next);
+    expect(nextFp).not.toBe(fp);
+    expect(next).toBe(`1 .claude/worktrees/w2 agent-w2 removable\nlist ${nextFp}\n`);
+    const stale = recover(repo, env, "worktrees", "remove", "1", "--list", fp);
+    expect(stale.status).toBe(1);
+    expect(stale.stdout).toBe("refused the list changed since it was shown; run recover.js worktrees again\n");
+    expect(paths.map((p) => existsSync(p))).toEqual([false, true]);
+  });
+
+  it("a worktree that another session added, or wrote an ignored file into, since the listing refuses the whole answer", () => {
+    const { repo, env, fp, paths } = twoWorktrees();
+    const changed = "refused the list changed since it was shown; run recover.js worktrees again\n";
+    writeFiles(paths[1] as string, { "secret.env": "x\n" });
+    expect(recover(repo, env, "worktrees", "remove", "all", "--list", fp).stdout).toBe(changed);
+    rmSync(join(paths[1] as string, "secret.env"));
+    addAgentWorktree(repo, "w0", env);
+    expect(recover(repo, env, "worktrees", "remove", "1", "--list", fp).stdout).toBe(changed);
+    expect(paths.map((p) => existsSync(p))).toEqual([true, true]);
+  });
+
+  it("a removal with no answer, no fingerprint or a force flag is exit 2 and removes nothing", () => {
+    const { repo, env, fp, paths } = twoWorktrees();
+    const bad = [
+      ["worktrees", "remove"],
+      ["worktrees", "remove", "all"],
+      ["worktrees", "remove", "--list", fp],
+      ["worktrees", "remove", "all", "--list", fp, "--force", "1"],
+      ["worktrees", "prune"],
+    ];
+    for (const args of bad) {
+      const r = recover(repo, env, ...args);
+      expect(r.status, args.join(" ")).toBe(2);
+      expect(r.stdout).toBe("");
+      expect(r.stderr).toMatch(/^Error: Usage: node recover\.js /);
+    }
+    expect(paths.map((p) => existsSync(p))).toEqual([true, true]);
   });
 });

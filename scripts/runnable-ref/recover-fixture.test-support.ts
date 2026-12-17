@@ -1,10 +1,11 @@
 // recover-fixture.test-support.ts — synthetic git checkouts for the recovery runnable's tests (phase 49, plan 49-04,
-// RECOV-02, D-14..D-18).
+// RECOV-02, D-14..D-18; plan 49-05, RECOV-03, D-19..D-23).
 //
 // WHAT IT IS. Builders that make, at test time and in a scratch directory, the git repositories
 // scripts/runnable-ref/recover.test.ts salvages with the committed recover.js: one commit, a tracked edit, untracked
 // files, an ignored file under a `.gitignore` rule, an unborn-HEAD variant, and agent worktrees under
-// `.claude/worktrees/<name>`. Nothing here is a committed repository, and no salvage ever runs against this repository.
+// `.claude/worktrees/<name>`, which a case can lock, give an unmerged commit, or delete by hand, and a worktree a human
+// made elsewhere. Nothing here is a committed repository, and no salvage or removal ever runs against this repository.
 //
 // ISOLATED GIT. Every git call runs under fixtureEnv from upstream-fixture.test-support.ts: a scratch HOME, no system
 // config, an empty global config, fixed names and dates, and no inherited GIT_* variable.
@@ -14,7 +15,7 @@
 // Voice: clear professional voice (CLAUDE.md hard rule).
 
 import { createHash } from "node:crypto";
-import { lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, writeFileSync } from "node:fs";
+import { lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fixtureGit } from "./upstream-fixture.test-support.js";
 
@@ -82,6 +83,30 @@ export function addAgentWorktree(top: string, name: string, env: NodeJS.ProcessE
   mkdirSync(dirname(path), { recursive: true });
   fixtureGit(top, ["worktree", "add", "-q", "-b", `agent-${name}`, path], env);
   applyEdits(path, edits);
+  return path;
+}
+
+/** Lock the worktree at `path` of the repository `top`, with `reason` when given. */
+export function lockWorktree(top: string, path: string, env: NodeJS.ProcessEnv, reason?: string): void {
+  fixtureGit(top, ["worktree", "lock", ...(reason === undefined ? [] : ["--reason", reason]), path], env);
+}
+
+/** Commit `files` in the checkout at `dir`, on its own branch or detached HEAD; returns the commit id. */
+export function commitFiles(dir: string, env: NodeJS.ProcessEnv, files: Readonly<Record<string, string>>): string {
+  writeFiles(dir, files);
+  fixtureGit(dir, ["add", "-A"], env);
+  fixtureGit(dir, ["commit", "-q", "-m", "fixture worktree commit"], env);
+  return fixtureGit(dir, ["rev-parse", "HEAD"], env);
+}
+
+/** Delete the directory of the worktree at `path` by hand, so git still lists it. */
+export function deleteWorktreeDirectory(path: string): void {
+  rmSync(path, { recursive: true, force: true });
+}
+
+/** A clean worktree of the repository `top` at `path`, outside `.claude/worktrees/`, on a new branch `branch`. */
+export function addOutsideWorktree(top: string, path: string, branch: string, env: NodeJS.ProcessEnv): string {
+  fixtureGit(top, ["worktree", "add", "-q", "-b", branch, path], env);
   return path;
 }
 

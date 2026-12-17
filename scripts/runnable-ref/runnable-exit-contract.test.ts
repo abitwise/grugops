@@ -47,6 +47,8 @@
 // uncommitted edit, built by recover-fixture.test-support.ts under a scratch HOME, and injects the throw at that single
 // write: exit 2, nothing on stdout, and one line that names the salvage branch that stands. The census below then
 // covers recover.ts and recover.js like every other runnable.
+// Its second command, `worktrees` (plan 49-05, RECOV-03, 2026-12-17), writes nothing and prints in one write; `worktrees
+// remove` deletes the chosen worktrees of the scratch repository first, so its line names each one already removed.
 //
 // NOTE.JS TAKES NO ROOT AT ALL. Its store is the working directory's, so its rows run through runNote, with the fixture
 // as the working directory and the ambient root names blank, so the dial comes from the fixture.
@@ -76,7 +78,7 @@ import {
   TRACE_DIR_REL,
 } from "../../install/state-layout.js";
 import { SYNTHETIC_ENTRY, fixtureEnv, fixtureGit, makeProduct, makeUpstream, syntheticFiles } from "./upstream-fixture.test-support.js";
-import { makeSalvageRepo } from "./recover-fixture.test-support.js";
+import { addAgentWorktree, makeSalvageRepo } from "./recover-fixture.test-support.js";
 import {
   FAULT_LOG_ENV,
   FAULT_SPEC_ENV,
@@ -612,6 +614,36 @@ describe("EXIT-1: recover.js, an unexpected throw past every inner catch is exit
     const branch = /The salvage branches it made stand: (\S+?)\. The command did not finish\./.exec(r.stderr)?.[1];
     expect(branch, r.stderr).toMatch(/^grugops\/salvage\/t1-\d{8}-[0-9a-f]{7}$/);
     expect(fixtureGit(repo, ["rev-parse", "--verify", `refs/heads/${branch as string}`], env), "the named branch is on disk").toMatch(/^[0-9a-f]{40}$/);
+  });
+
+  // 2026-12-17, plan 49-05 (RECOV-03, D-12): the worktree offer's two commands join, under the same contract.
+  it("worktrees and worktrees remove: a throw at the one stdout write is exit 2, and the message names what was removed", () => {
+    const base = mkTmp("grugops-exit-contract-recover-worktrees-");
+    const home = join(base, "home");
+    const env = fixtureEnv(home);
+    const repo = makeSalvageRepo(join(base, "repo"), env);
+    const worktree = addAgentWorktree(repo, "w1", env);
+    const scratchHome = { HOME: home, XDG_CONFIG_HOME: home };
+    const faulted = (...args: string[]): ReturnType<typeof runFaulted> =>
+      runFaulted(HOST.recover, [...args, "--root", repo], STDOUT_THROW, {
+        scratch: mkTmp("grugops-exit-contract-fault-"),
+        cwd: dirname(HOST.recover),
+        env: { ...NO_ORIGIN, ...scratchHome },
+      });
+    const plain = runPlainEnv(scratchHome, "recover", "worktrees", "--root", repo);
+    expect(plain.status, `PREMISE: the run reaches its single stdout write\n${plain.stderr}`).toBe(0);
+    const fingerprint = /^1 \.claude\/worktrees\/w1 agent-w1 removable\nlist ([0-9a-f]{12})\n$/.exec(plain.stdout)?.[1];
+    expect(fingerprint, plain.stdout).toBeDefined();
+
+    const listed = faulted("worktrees");
+    expectStopped("recover", listed);
+    expect(listed.stderr).toContain("It removed nothing.");
+    expect(existsSync(worktree)).toBe(true);
+
+    const removed = faulted("worktrees", "remove", "1", "--list", fingerprint as string);
+    expectStopped("recover", removed);
+    expect(removed.stderr).toContain("It already removed: .claude/worktrees/w1.");
+    expect(existsSync(worktree)).toBe(false);
   });
 });
 

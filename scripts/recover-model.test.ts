@@ -188,7 +188,7 @@ describe("parseWorktreeListZ (49-RESEARCH.md M11; plan 49-05)", () => {
 });
 
 describe("classifyWorktreeRemoval (D-21, T-49-22, T-49-23; plan 49-05)", () => {
-  const CLEAN = { locked: null, ignored: [], uncommitted: false, containedElsewhere: true };
+  const CLEAN = { locked: null, ignored: [], uncommitted: false, unchecked: [], containedElsewhere: true };
   const reason = (facts: Parameters<typeof classifyWorktreeRemoval>[0]): string => {
     const v = classifyWorktreeRemoval(facts);
     return v.kind === "refused" ? v.reason : "(removable)";
@@ -198,11 +198,12 @@ describe("classifyWorktreeRemoval (D-21, T-49-22, T-49-23; plan 49-05)", () => {
     expect(classifyWorktreeRemoval(CLEAN)).toEqual({ kind: "removable" });
   });
 
-  it("refuses each of the four cases by its own reason", () => {
+  it("refuses each case by its own reason", () => {
     expect(reason({ ...CLEAN, locked: "" })).toBe("locked");
     expect(reason({ ...CLEAN, locked: "agent x" })).toBe("locked (agent x)");
     expect(reason({ ...CLEAN, ignored: ["secret.env"] })).toBe("ignored files (secret.env)");
     expect(reason({ ...CLEAN, uncommitted: true })).toBe("uncommitted changes");
+    expect(reason({ ...CLEAN, unchecked: ["a.txt"] })).toBe("files git does not check for changes (a.txt)");
     expect(reason({ ...CLEAN, containedElsewhere: false })).toBe("commits no other branch contains");
   });
 
@@ -211,12 +212,13 @@ describe("classifyWorktreeRemoval (D-21, T-49-22, T-49-23; plan 49-05)", () => {
     expect(reason({ ...CLEAN, ignored: ["a", "b", "c", "d", "e"] })).toBe("ignored files (a, b, c and 2 more)");
   });
 
-  it("gives the first reason in the order lock, ignored files, uncommitted changes, commits", () => {
-    const all = { locked: "x", ignored: ["i"], uncommitted: true, containedElsewhere: false };
+  it("gives the first reason in the order lock, ignored files, uncommitted changes, unchecked files, commits", () => {
+    const all = { locked: "x", ignored: ["i"], uncommitted: true, unchecked: ["u"], containedElsewhere: false };
     expect(reason(all)).toBe("locked (x)");
     expect(reason({ ...all, locked: null })).toBe("ignored files (i)");
     expect(reason({ ...all, locked: null, ignored: [] })).toBe("uncommitted changes");
-    expect(reason({ ...all, locked: null, ignored: [], uncommitted: false })).toBe("commits no other branch contains");
+    expect(reason({ ...all, locked: null, ignored: [], uncommitted: false })).toBe("files git does not check for changes (u)");
+    expect(reason({ ...all, locked: null, ignored: [], uncommitted: false, unchecked: [] })).toBe("commits no other branch contains");
   });
 });
 
