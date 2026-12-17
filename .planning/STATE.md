@@ -5,16 +5,16 @@ milestone_name: Branching, safe runs and roadmap
 current_phase: 49
 current_phase_name: Safe runs, recovery and claim check
 status: executing
-stopped_at: Phase 49 context gathered
-last_updated: "2026-12-16T23:33:06.706Z"
-last_activity: 2026-12-16
-last_activity_desc: v3.2 roadmap created (5 phases, 43/43 requirements mapped)
-state_head: 10dd63b132879d771b35a27e7a3951c4065c5f07
+stopped_at: Completed 49-01-PLAN.md
+last_updated: "2026-12-17T07:59:28.992Z"
+last_activity: 2026-12-17
+last_activity_desc: Phase 49 execution started
+state_head: 71c23b0cedbb5f28d8182468460557805b09e8b6
 progress:
   total_phases: 5
   completed_phases: 0
   total_plans: 7
-  completed_plans: 0
+  completed_plans: 1
   percent: 0
 ---
 
@@ -25,14 +25,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-16 at the v3.2 milestone start)
 
 **Core value:** A user installs grugops on top of the coding-agent CLI they already run, types `/grugops`, and gets a disciplined delivery team — a visible board, a shared context where nothing is written until it is *verified*, and an auditable requirement→code→test→release trail — entirely as readable markdown, with a named human choosing how work lands and always confirming production deploys. The v2.0 differentiator: **"verified" means passed the §14 behavior gate**, recorded as a `verified_by` stamp the writing agent cannot forge or self-set.
-**Current focus:** Milestone v3.2 (Branching, safe runs and roadmap) — roadmap created (Phases 49–53); next: discuss and plan Phase 49 (safe runs, recovery and claim check), which uses standard patterns and needs no research phase.
+**Current focus:** Phase 49 — Safe runs, recovery and claim check
 
 ## Current Position
 
-Phase: 49 (Safe runs, recovery and claim check) — READY TO EXECUTE
-Plan: —
+Phase: 49 (Safe runs, recovery and claim check) — EXECUTING
+Plan: 2 of 7
 Status: Ready to execute
-Last activity: 2026-12-16 — v3.2 roadmap created (5 phases, 43/43 requirements mapped)
+Last activity: 2026-12-17 — Phase 49 execution started
 
 
 ## Gap-closure round 7 — PLANNED 2026-08-06, ready to execute
@@ -1045,6 +1045,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 48 P11 | 2h 10m | 3 tasks | 0 files |
 | Phase 48 P12 | 70 min | 3 tasks | 2 files |
 | Phase 48 P13 | 2min | 3 tasks | 4 files |
+| Phase 49 P01 | 30m | 3 tasks | 35 files |
 
 ## Accumulated Context
 
@@ -2994,6 +2995,9 @@ Recent decisions affecting current work:
 - [Phase 48]: 48-13: v3.1 milestone close handed to the main session: /gsd-audit-milestone v3.1, /gsd-complete-milestone v3.1 (answer n to the tag push), then the maintainer runs git push origin v3.1
 - [Phase 48]: UAT 2026-12-15 (2/2 pass): the session transcript shows the maintainer typed `git tag v3.1.0` and `git push origin v3.1.0` himself (`!` direct-shell input); WR-05 answered, no deviation
 - [Phase 48]: UAT 2026-12-15: the four D-06 `UNKNOWN - verify` items are checked - live `claude plugin marketplace add abitwise/grugops#v3.1.0` + install (agent, CLI form), provenance badge 'Built and signed on GitHub Actions', `npm trust list` (github, release.yml, env npm-release, stage publish) and publishing access 'require 2FA and disallow bypass 2fa tokens' (maintainer)
+- [Phase 49]: bounded_run: a default above its ceiling is lowered to the ceiling at run time, never reset, so a ceiling a human set is never loosened; the validator still refuses that config
+- [Phase 49]: bounded_run: a missing key gives its default with no note, so run-bounded's first stderr line is always the limits line
+- [Phase 49]: run-bounded passes --expand-environment=no to systemd-run so arguments reach the command verbatim, and resolves the command through PATH before starting a scope so 126/127 survive systemd-run's own exit 1
 
 ### Pending Todos
 
@@ -3447,9 +3451,9 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-16T22:25:31.330Z
-Stopped at: Phase 49 context gathered
-Resume file: .planning/phases/49-safe-runs-recovery-and-claim-check/49-CONTEXT.md
+Last session: 2026-12-17T07:59:28.928Z
+Stopped at: Completed 49-01-PLAN.md
+Resume file: None
 
 ## Operator Next Steps
 
