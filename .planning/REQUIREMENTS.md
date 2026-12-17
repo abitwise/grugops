@@ -24,7 +24,7 @@ Design rule for the whole milestone (research): the role byte budget is 68,000 B
 
 ### Bounded runs
 
-- [ ] **BOUND-01**: A role agent runs any probe, fuzzer, stress loop, benchmark or one-off script through `tools/grugops/run-bounded.js`, which enforces a wall-clock limit and kills the whole process tree on Linux, macOS and Windows.
+- [x] **BOUND-01**: A role agent runs any probe, fuzzer, stress loop, benchmark or one-off script through `tools/grugops/run-bounded.js`, which enforces a wall-clock limit and kills the whole process tree on Linux, macOS and Windows.
 - [x] **BOUND-02**: `run-bounded.js` applies a memory cap where a systemd user scope exists and prints which limits applied (`memory: not enforced` otherwise).
 - [x] **BOUND-03**: Every role adapter on all six hosts carries one pointer to the probe rule in `_role-switch-protocol.md`, which also says to stop every background command the agent started before hand-back and to state that in the hand-back.
 - [x] **BOUND-04**: The run docs say how to start the Orchestrator so a child's out-of-memory kill cannot stop it, each method marked `UNKNOWN - verify` unless run live.
@@ -32,9 +32,9 @@ Design rule for the whole milestone (research): the role byte budget is 68,000 B
 ### Recovery
 
 - [x] **RECOV-01**: At session start the Orchestrator reports claims whose agent is gone; a claim from another machine or session is reported for a named human to decide and is never reclaimed automatically.
-- [ ] **RECOV-02**: A dead agent's uncommitted edit is recorded as an unverified `observation` note and moved to a salvage branch, never discarded and never adopted as verified.
-- [ ] **RECOV-03**: Session start lists leftover agent worktrees and offers to remove them; it refuses any worktree holding ignored files, unmerged commits or a lock, and deletes nothing unasked.
-- [ ] **RECOV-04**: `install --check` reports a recorded `kitRoot` that does not exist on this machine, and a re-install replaces it instead of keeping it.
+- [x] **RECOV-02**: A dead agent's uncommitted edit is recorded as an unverified `observation` note and moved to a salvage branch, never discarded and never adopted as verified.
+- [x] **RECOV-03**: Session start lists leftover agent worktrees and offers to remove them; it refuses any worktree holding ignored files, unmerged commits or a lock, and deletes nothing unasked.
+- [x] **RECOV-04**: `install --check` reports a recorded `kitRoot` that does not exist on this machine, and a re-install replaces it instead of keeping it.
 - [x] **RECOV-05**: An agent on an unattended run can report a task or environment problem as a problem-report `observation` note.
 
 ### Claim-on-spawn check
@@ -44,7 +44,7 @@ Design rule for the whole milestone (research): the role byte budget is 68,000 B
 
 ### Small fixes
 
-- [ ] **TIDY-01**: The installer's closing notes name `.grugops/factory.config.json` and print the resolved path of its field reference (`<kit>/config/factory.config.md`); README step 1 says the same.
+- [x] **TIDY-01**: The installer's closing notes name `.grugops/factory.config.json` and print the resolved path of its field reference (`<kit>/config/factory.config.md`); README step 1 says the same.
 - [ ] **TIDY-02**: Workflows 00 and 20 say who fills a bootstrap `UNKNOWN - verify` stack item after a named human lifts the floor stop and how it is recorded (WR-10), and Workflow 00 drafts `greenfield-plan.md` before writing into it (WR-04).
 
 ### Host roadmap
@@ -110,17 +110,17 @@ Which phases cover which requirements. Filled during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| BOUND-01 | Phase 49 | Pending |
+| BOUND-01 | Phase 49 | Complete |
 | BOUND-02 | Phase 49 | Complete |
 | BOUND-03 | Phase 49 | Complete |
 | BOUND-04 | Phase 49 | Complete |
 | RECOV-01 | Phase 49 | Complete |
-| RECOV-02 | Phase 49 | Pending |
-| RECOV-03 | Phase 49 | Pending |
-| RECOV-04 | Phase 49 | Pending |
+| RECOV-02 | Phase 49 | Complete |
+| RECOV-03 | Phase 49 | Complete |
+| RECOV-04 | Phase 49 | Complete |
 | RECOV-05 | Phase 49 | Complete |
 | UNQ-01 | Phase 49 | Complete |
-| TIDY-01 | Phase 49 | Pending |
+| TIDY-01 | Phase 49 | Complete |
 | WIN-01 | Phase 50 | Pending |
 | WIN-02 | Phase 50 | Pending |
 | WIN-03 | Phase 50 | Pending |
