@@ -4901,6 +4901,87 @@ function kitWithModelsHosts(hosts: unknown): string {
   });
 }
 
+describe("bounded_run config arm (49-01)", () => {
+  // Plan 49-01 (BOUND-01, BOUND-02, D-04): ACTIVE-WHEN-PRESENT and LENIENT-WHEN-ABSENT, like the consult and delivery
+  // arms. The grammar is scripts/bounded-run-model.ts boundedRunFindings, imported by the validator and embedded into
+  // run-bounded.js, so these cases pin what the validator reports, not a second copy of the rule.
+  it("the shipped good-fixture config carries no bounded_run key, so absence is the default", () => {
+    const c = JSON.parse(
+      readFileSync(join(FIX, "good", "agent-factory/config/factory.config.json"), "utf8"),
+    ) as Record<string, unknown>;
+    expect("bounded_run" in c).toBe(false);
+  });
+
+  it("an absent bounded_run key gives exactly the baseline output and passes", () => {
+    const baseKit = kitWithConfig(() => {});
+    const base = runFixture(baseKit);
+    const absentKit = kitWithConfig((c) => {
+      delete c.bounded_run;
+    });
+    const absent = runFixture(absentKit);
+    expect(absent.status).toBe(base.status);
+    expect(outAt(absentKit, absent)).toBe(outAt(baseKit, base));
+    expect(out(absent)).toContain("ALL CHECKS PASSED");
+    expect(out(absent)).not.toMatch(/bounded_run/);
+  });
+
+  it("a time default above the 3600 s ceiling is refused, naming the kit config and the key", () => {
+    const r = runFixture(kitWithConfig((c) => {
+      c.bounded_run = { time_default_seconds: 4000 };
+    }));
+    expect(r.status).not.toBe(0);
+    const lines = out(r).split("\n").filter((l) => l.includes("agent-factory/config/factory.config.json:"));
+    expect(lines.join("\n"), out(r)).toContain("bounded_run.time_default_seconds (4000) is above bounded_run.time_ceiling_seconds (3600)");
+  });
+
+  it("a time default above its ceiling in the repository's .grugops config is refused, naming that file", () => {
+    const kit = kitWithDroppedConfig(
+      JSON.stringify({ mode: "lean", cadence: "kanban", bounded_run: { time_default_seconds: 4000 } }),
+    );
+    const r = runSplit(kit, kit);
+    expect(r.status).not.toBe(0);
+    const lines = out(r).split("\n").filter((l) => l.includes(".grugops/factory.config.json:"));
+    expect(lines.join("\n"), out(r)).toContain("bounded_run.time_default_seconds");
+  });
+
+  for (const [label, value, key] of [
+    ["a zero ceiling", { memory_ceiling_percent: 0 }, "bounded_run.memory_ceiling_percent"],
+    ["a string ceiling", { time_ceiling_seconds: "60" }, "bounded_run.time_ceiling_seconds"],
+    ["a percent of 101", { memory_default_percent: 101 }, "bounded_run.memory_default_percent"],
+    ["an unknown key", { time_limit: 60 }, "bounded_run.time_limit"],
+  ] as const) {
+    it(`${label} is refused, naming ${key}`, () => {
+      const r = runFixture(kitWithConfig((c) => {
+        c.bounded_run = value;
+      }));
+      expect(r.status).not.toBe(0);
+      const lines = out(r).split("\n").filter((l) => l.includes("agent-factory/config/factory.config.json:"));
+      expect(lines.join("\n"), out(r)).toContain(key);
+    });
+  }
+
+  it("a bounded_run that is not an object is refused", () => {
+    const r = runFixture(kitWithConfig((c) => {
+      c.bounded_run = "fast";
+    }));
+    expect(r.status).not.toBe(0);
+    expect(out(r)).toContain("bounded_run must be an object");
+  });
+
+  it("a full good bounded_run passes, at the kit config and at the repository's .grugops config", () => {
+    const good = { time_default_seconds: 300, time_ceiling_seconds: 900, memory_default_percent: 10, memory_ceiling_percent: 40 };
+    const kitR = runFixture(kitWithConfig((c) => {
+      c.bounded_run = good;
+    }));
+    expect(out(kitR)).toContain("ALL CHECKS PASSED");
+    expect(kitR.status).toBe(0);
+    const dropped = kitWithDroppedConfig(JSON.stringify({ mode: "lean", cadence: "kanban", bounded_run: good }));
+    const droppedR = runSplit(dropped, dropped);
+    expect(out(droppedR)).toContain("ALL CHECKS PASSED");
+    expect(droppedR.status).toBe(0);
+  });
+});
+
 describe("models.hosts arm (47-06)", () => {
   it("a config with no models.hosts names nothing about models.hosts", () => {
     const r = runFixture(kitWithConfig(() => {}));
