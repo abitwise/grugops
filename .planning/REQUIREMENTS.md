@@ -31,7 +31,7 @@ Design rule for the whole milestone (research): the role byte budget is 68,000 B
 
 ### Recovery
 
-- [ ] **RECOV-01**: At session start the Orchestrator reports claims whose agent is gone; a claim from another machine or session is reported for a named human to decide and is never reclaimed automatically.
+- [x] **RECOV-01**: At session start the Orchestrator reports claims whose agent is gone; a claim from another machine or session is reported for a named human to decide and is never reclaimed automatically.
 - [ ] **RECOV-02**: A dead agent's uncommitted edit is recorded as an unverified `observation` note and moved to a salvage branch, never discarded and never adopted as verified.
 - [ ] **RECOV-03**: Session start lists leftover agent worktrees and offers to remove them; it refuses any worktree holding ignored files, unmerged commits or a lock, and deletes nothing unasked.
 - [ ] **RECOV-04**: `install --check` reports a recorded `kitRoot` that does not exist on this machine, and a re-install replaces it instead of keeping it.
@@ -114,7 +114,7 @@ Which phases cover which requirements. Filled during roadmap creation.
 | BOUND-02 | Phase 49 | Complete |
 | BOUND-03 | Phase 49 | Complete |
 | BOUND-04 | Phase 49 | Complete |
-| RECOV-01 | Phase 49 | Pending |
+| RECOV-01 | Phase 49 | Complete |
 | RECOV-02 | Phase 49 | Pending |
 | RECOV-03 | Phase 49 | Pending |
 | RECOV-04 | Phase 49 | Pending |

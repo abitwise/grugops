@@ -187,7 +187,7 @@ Full phase details + milestone summary: `milestones/v3.1-ROADMAP.md` · requirem
   4. An agent on an unattended run can report a task or environment problem as a problem-report `observation` note, and `state-check.js` prints an `UNQUEUED` line for each role note that no claimed or done subtask refers to without changing its exit code, tested with fixtures shaped like the OpenCode and Pi 47-16 runs (RECOV-05, UNQ-01)
   5. `install --check` reports a recorded `kitRoot` that does not exist on this machine and a re-install replaces it; the installer's closing notes name `.grugops/factory.config.json` and print the resolved path of its field reference (`<kit>/config/factory.config.md`), and README step 1 says the same (RECOV-04, TIDY-01)
 
-**Plans:** 2/7 plans executed
+**Plans:** 3/7 plans executed
 
 Plans:
 **Wave 1**
@@ -197,7 +197,7 @@ Plans:
 - [x] 49-02-PLAN.md — probe and hand-back rule in `_role-switch-protocol.md`, PROBE_POINTER in all 157 role adapters, problem-report observation, run docs for surviving a child's out-of-memory kill (BOUND-03, BOUND-04, RECOV-05)
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 49-03-PLAN.md — claim origin (host, session, pid), origin-aware sweep (foreign, live, unknown, dead), `claim.js release`, Workflow 17 claim-origin report (RECOV-01)
+- [x] 49-03-PLAN.md — claim origin (host, session, pid), origin-aware sweep (foreign, live, unknown, dead), `claim.js release`, Workflow 17 claim-origin report (RECOV-01)
 
 **Wave 4** *(blocked on Wave 3 completion)*
 - [ ] 49-04-PLAN.md — recover.js salvage: temporary-index snapshot to a local salvage branch, unverified observation, Workflow 17 salvage step (RECOV-02)
@@ -283,7 +283,7 @@ Plans:
 
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
-| 49. Safe runs, recovery and claim check | v3.2 | 2/7 | In Progress | - |
+| 49. Safe runs, recovery and claim check | v3.2 | 3/7 | In Progress | - |
 | 50. Windows CI green | v3.2 | 0/0 | Not started | - |
 | 51. Branching model | v3.2 | 0/0 | Not started | - |
 | 52. Host roadmap | v3.2 | 0/0 | Not started | - |

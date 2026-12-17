@@ -5,16 +5,16 @@ milestone_name: Branching, safe runs and roadmap
 current_phase: 49
 current_phase_name: Safe runs, recovery and claim check
 status: executing
-stopped_at: Completed 49-02-PLAN.md
-last_updated: "2026-12-17T08:11:16.590Z"
+stopped_at: Completed 49-03-PLAN.md
+last_updated: "2026-12-17T08:41:13.637Z"
 last_activity: 2026-12-17
 last_activity_desc: Phase 49 execution started
-state_head: 0c7b6dfc8fa126888b64a995c913809a9bbacc93
+state_head: cfdce22327c30b6cd1941e32baea435e8ff2cb51
 progress:
   total_phases: 5
   completed_phases: 0
   total_plans: 7
-  completed_plans: 2
+  completed_plans: 3
   percent: 0
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-16 at the v3.2 milestone start)
 ## Current Position
 
 Phase: 49 (Safe runs, recovery and claim check) — EXECUTING
-Plan: 3 of 7
+Plan: 4 of 7
 Status: Ready to execute
 Last activity: 2026-12-17 — Phase 49 execution started
 
@@ -1047,6 +1047,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 48 P13 | 2min | 3 tasks | 4 files |
 | Phase 49 P01 | 30m | 3 tasks | 35 files |
 | Phase 49 P02 | 9 min | 3 tasks | 172 files |
+| Phase 49 P03 | 28min | 3 tasks | 27 files |
 
 ## Accumulated Context
 
@@ -3002,6 +3003,10 @@ Recent decisions affecting current work:
 - [Phase 49]: 49-02: PROBE_POINTER, a fixed literal in install/host-tools.ts, points all 157 role adapters at ## Bounded runs and hand-back in _role-switch-protocol.md; launch entries do not carry it (BOUND-03)
 - [Phase 49]: 49-02: a problem report is an observation whose body opens problem-report: task: or problem-report: environment:; Workflow 17 step 8 names it to the human and leaves the claim until a human answers, with no new stop bullet (RECOV-05)
 - [Phase 49]: 49-02: in docs/usage.md only run-bounded on Linux is marked run by the kit's tests; every other out-of-memory method is UNKNOWN - verify (BOUND-04)
+- [Phase 49]: 49-03: the sweep reads each claim's origin first and acts only on a dead claim of this machine; foreign, live and unknown claims go to a named human at any age
+- [Phase 49]: 49-03: claim.js release is the one way out of a reported claim, run only on a named human's word and recorded as a decision note; it never reads the origin
+- [Phase 49]: 49-03: release removes a claim directory with no subtask anywhere (released <task> (no subtask to return)), since the sweep never reclaims a record-less directory
+- [Phase 49]: 49-03: RECOV-01 automatic recovery works on Claude Code only (CLAUDE_PID); the five other hosts route every leftover claim to a human, UNKNOWN - verify
 
 ### Pending Todos
 
@@ -3455,8 +3460,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-17T08:11:16.527Z
-Stopped at: Completed 49-02-PLAN.md
+Last session: 2026-12-17T08:41:13.573Z
+Stopped at: Completed 49-03-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
