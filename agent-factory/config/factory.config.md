@@ -33,6 +33,7 @@ This document is the human-readable twin of the JSON. Each top-level field has o
 | `upstream` | object (keys: `sources`, `escalation_days`) | absent (no upstream source) | Read-only upstream design sources outside this repository, each pinned by a commit and by the blob of its entry manifest, and read only through `node tools/grugops/upstream.js`. See *`upstream` sub-fields* below. |
 | `consult` | object (keys: `mode`, `lenses`); `consult.mode` is `single` or `panel` | absent (`single`, on request only) | How a consult runs. A consult runs only when a role or a human asks for one with a `Consult:` observation (CON-02). `single` (the lean default) seats one consultant. `panel` (the enterprise setting) runs one routing pass, independent lenses and one synthesis, as Workflow 19 (`agent-factory/workflows/19-consult.md`) describes (CON-06). See *`consult` sub-fields* below. |
 | `delivery` | object (keys: `flow`, `merger`, `review`, `merge_style`, `push_main`, `target`) | absent (a pull request, a human merge, an agent review) | How finished work lands. With no `delivery` key, work lands as a pull request that a human merges, after an agent code review in the gate. See *delivery sub-fields* below. |
+| `bounded_run` | object (keys: `time_default_seconds`, `time_ceiling_seconds`, `memory_default_percent`, `memory_ceiling_percent`) | absent (600 s, at most 3600 s; 25% of total RAM, at most 50%) | Bounds for `tools/grugops/run-bounded.js`, the runner an agent uses for every probe, fuzzer, stress loop, benchmark or one-off script, and for any command that might outlast the host's tool timeout. See *bounded_run sub-fields* below. |
 
 ### `default_stack` sub-fields
 
@@ -120,6 +121,23 @@ A queue `wip_limit` of 3 and a board `In Development` `wip_limits` of 3 are unre
 - `compaction` governs the **verbosity of the note bodies** promoted into the shared verified context — how much of the raw local trajectory reaches the shared tier (`aggressive` / `balanced` / `retain-raw`).
 
 `audit_retention: retained` is **not** a duplicate of `compaction: retain-raw`: the former keeps the *governance record* durable (who admitted/disposed what, and when), while the latter keeps the *note bodies* verbose. Turning either dial never changes the other, and the un-dialable carve-out behind `compaction` (the durable note set + load-bearing provenance fields, D-05) is untouched by `audit_retention`.
+
+### bounded_run sub-fields
+
+The `bounded_run` object sets the limits `node tools/grugops/run-bounded.js` applies to one command. Every key is optional, and its value is a positive whole number. The shipped configuration file carries no `bounded_run` key, so absence is the default: the built-in numbers below. A missing key is never an error.
+
+| Key | Default | Meaning |
+|-----|---------|---------|
+| `time_default_seconds` | `600` | The wall-clock limit, in seconds, for a run that passes no `--time`. At the limit run-bounded kills the command's whole process tree and exits 124. |
+| `time_ceiling_seconds` | `3600` | The largest `--time` an agent may ask for. run-bounded refuses a larger value with exit 125 and names this key. A longer run is for a named human to start, not an agent. |
+| `memory_default_percent` | `25` | The memory cap, as a percent of total RAM, for a run that passes no `--memory`. At most 100. |
+| `memory_ceiling_percent` | `50` | The largest `--memory` an agent may ask for, as a percent of total RAM. run-bounded refuses a larger value with exit 125 and names this key. A larger run is for a named human to start. At most 100. |
+
+An agent may ask for less than a default, or more, up to its ceiling. The structure validator refuses a default above its ceiling, a value that is not a positive whole number, a percent above 100 and an unknown key, each by `bounded_run.<key>`. If such a file reaches run-bounded anyway, it never raises a ceiling: it lowers the default to the ceiling and prints a note.
+
+The memory cap is enforced only where a systemd user scope exists (Linux with a user systemd). There the command runs in its own scope with `MemoryMax` set to the cap; past the cap the kernel ends the command inside that scope and run-bounded exits 123. Elsewhere (macOS, Windows, Linux without a user systemd) run-bounded keeps the time limit, prints `memory: not enforced` and still runs the command. Its first line always names the limits that apply.
+
+The structure validator checks this shape through `scripts/bounded-run-model.ts`, the one module that defines the `bounded_run` grammar; run-bounded.js carries a generated copy of the same module.
 
 ### `models` sub-fields
 
@@ -386,7 +404,7 @@ A missing `delivery` object means today's posture: `flow: pr`, `merger: human`, 
 
 A missing `upstream` object means grugops reads no upstream source, which is the behavior of a repository that declares none. With no `upstream` key, `node tools/grugops/upstream.js requests` uses the default of 10 days, and prints an `UNKNOWN - verify` line for any build request on file, because its source is not declared.
 
-The same read-at-use, default-on-absent rule covers the `queue` object: a missing `queue.wip_limit`, `queue.claim_cap`, or `queue.stale_ttl_minutes` key — or the whole `queue` object — degrades to its lean default (`3 / 2 / 30`). A missing queue key is never an error; the coordinator reads it as the lean default, exactly as it reads a missing `context.compaction` as `aggressive`.
+The same read-at-use, default-on-absent rule covers the `queue` object: a missing `queue.wip_limit`, `queue.claim_cap`, or `queue.stale_ttl_minutes` key — or the whole `queue` object — degrades to its lean default (`3 / 2 / 30`). A missing queue key is never an error; the coordinator reads it as the lean default, exactly as it reads a missing `context.compaction` as `aggressive`. The same holds for `bounded_run`: run-bounded reads it at each run, and a missing key or a missing object falls back to its default (`600 / 3600 / 25 / 50`).
 
 The same read-at-use, default-on-absent rule covers the two governance dials: a missing `context.human_admission` reads as `off`, and a missing `context.audit_retention` reads as `git` — exactly as a missing `context.compaction` reads as `aggressive`. A missing governance key — or the whole file — is never an error; it is read as its lean default, so zero-config grugops always runs lean (no human-admission stop, audit implicit in git). Governance is opt-in by turning the dial up; it is never imposed by the absence of configuration.
 

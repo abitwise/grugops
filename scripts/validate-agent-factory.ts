@@ -96,6 +96,9 @@ import { parseConsultConfig } from "./consult-model.js";
 // authority on the `delivery` keys, values and defaults; the installer reads it too, and install/ never imports scripts/,
 // so the grammar lives there and this file imports it (the direction scripts/consult-model.ts already uses).
 import { DELIVERY_OPEN_PR_RETIRED, parseDeliveryConfig, ticketDeliveryFindings } from "../install/delivery.js";
+// (Plan 49-01, BOUND-01, BOUND-02, D-04) THE bounded_run GRAMMAR IS IMPORTED, NEVER RESTATED. scripts/bounded-run-model.ts
+// is the one authority on the four keys, their defaults and the default-at-most-ceiling rule; run-bounded.js embeds it.
+import { boundedRunFindings } from "./bounded-run-model.js";
 // (Plan 47-06, HOST-03, D-22) THE models.hosts GRAMMAR IS IMPORTED, NEVER RESTATED. scripts/host-subagents.ts is the one
 // authority on the host keys, the alias keys and the model-string alphabet.
 import { parseModelsHosts } from "./host-subagents.js";
@@ -982,6 +985,16 @@ function checkConfigForm(rel: string, raw: string, requireBaseKeys: boolean, bas
     if (declared.kind === "invalid") {
       for (const finding of declared.findings) err(`${rel}: ${finding}`);
     }
+  }
+
+  // ── The `bounded_run` object — form-checked through the IMPORTED grammar (Plan 49-01, BOUND-01, BOUND-02, D-04) ──
+  // ACTIVE-WHEN-PRESENT and LENIENT-WHEN-ABSENT, like the `consult` arm above. A config with no `bounded_run` key
+  // bounds every run with the built-in 600 s / 3600 s / 25% / 50%; that is never a finding. Only a PRESENT object is
+  // judged: a non-object, an unknown key, a value that is not a positive whole number, a percent above 100 and a
+  // default above its ceiling are each refused by `bounded_run.<key>`. No rule is written here: they live in
+  // scripts/bounded-run-model.ts boundedRunFindings, which run-bounded.js embeds.
+  if ("bounded_run" in cfgObj) {
+    for (const finding of boundedRunFindings(cfgObj.bounded_run)) err(`${rel}: ${finding}`);
   }
 
   // ── The `models.hosts` map — form-checked through the IMPORTED grammar (Plan 47-06, HOST-03, D-22) ─────────────
