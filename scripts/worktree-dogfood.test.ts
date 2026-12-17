@@ -216,6 +216,11 @@ describe("worktree-dogfood — DOGF-02/SC2 real worktrees, one shared context ro
     const STALE_TASK = "stale-task";
     const FRESH_TASK = "fresh-task";
     const ttlMs = 30 * 60 * 1000; // generous, deterministic (mirrors config stale_ttl_minutes=30)
+    // 2026-12-17, plan 49-03 (D-08, D-11): the sweep acts only on a dead claim of this machine, so both claims record
+    // this machine and a pid the injected liveness reports gone.
+    const here = claim.hostId("grugops-dogfood-host");
+    const DEAD_LINES = `host: ${here}\nsession: s-1\npid: 4242\n`;
+    const context = { host: here, liveness: (): "gone" => "gone" };
 
     // Seed a STALE claim: a claim.md whose `at` is far in the past, plus its subtask file, all under
     // the shared SHARED_QUEUE. Deterministic injected clock — no wall-clock dependency (Pitfall 6).
@@ -225,7 +230,7 @@ describe("worktree-dogfood — DOGF-02/SC2 real worktrees, one shared context ro
     mkdirSync(staleClaimDir, { recursive: true });
     writeFileSync(
       join(staleClaimDir, "claim.md"),
-      `---\nby: agent-stale\nat: ${oldAt}\ntask: ${STALE_TASK}\n---\n`,
+      `---\nby: agent-stale\nat: ${oldAt}\n${DEAD_LINES}task: ${STALE_TASK}\n---\n`,
     );
     writeFileSync(join(staleClaimDir, `${STALE_TASK}.md`), `# subtask ${STALE_TASK}\n`);
 
@@ -236,12 +241,12 @@ describe("worktree-dogfood — DOGF-02/SC2 real worktrees, one shared context ro
     mkdirSync(freshClaimDir, { recursive: true });
     writeFileSync(
       join(freshClaimDir, "claim.md"),
-      `---\nby: agent-fresh\nat: ${freshAt}\ntask: ${FRESH_TASK}\n---\n`,
+      `---\nby: agent-fresh\nat: ${freshAt}\n${DEAD_LINES}task: ${FRESH_TASK}\n---\n`,
     );
     writeFileSync(join(freshClaimDir, `${FRESH_TASK}.md`), `# subtask ${FRESH_TASK}\n`);
 
     // Injected-clock sweep (third `now` arg) — deterministic.
-    const reclaimed = claim.sweepStale(SHARED_QUEUE, ttlMs, injectedNow);
+    const reclaimed = claim.sweepStale(SHARED_QUEUE, ttlMs, context, injectedNow);
 
     // The reclaim is proven NON-VACUOUSLY: the returned array CONTAINS the stale task AND the subtask
     // is actually back in pending/ (a conservative no-op cannot read as a pass, Pitfall 6/T-26-02-R).

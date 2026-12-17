@@ -24,9 +24,10 @@ import {
   utimesSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
+import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 import { skipLine, stageNameOrSkip, stageShapeOrSkip, stageSymlinkOrSkip } from "../check-platform-shapes.js";
+import { hostId } from "../claim.js";
 import * as ctxio from "../context-io.js";
 import { treeDigest } from "../fault-inject.test-support.js";
 import { CONSULT_ADAPTER_PREFIX, CONSULT_LENS_SLOTS, lensAdapterSlot, parseLensThread, renderLensThread } from "../consult-model.js";
@@ -71,9 +72,34 @@ interface Ran {
   readonly stderr: string;
 }
 
-/** The host copy run with its working directory in `cwd`. */
+/**
+ * This process's environment without the two names claim.js reads for a claim's origin (plan 49-03, D-08). The tests
+ * run inside a Claude Code session, which sets both, and from a terminal neither is set, so no case inherits them
+ * (49-RESEARCH.md Pitfall 4). A case that needs a pid passes it through `runEnv`.
+ */
+const HOST_ENV: Readonly<Record<string, string>> = Object.fromEntries(
+  Object.entries(process.env).filter(
+    (entry): entry is [string, string] =>
+      entry[1] !== undefined && !["CLAUDE_PID", "CLAUDE_CODE_SESSION_ID"].includes(entry[0]),
+  ),
+);
+
+/** A process id that named a process of this machine a moment ago and names none now: a child started and awaited. */
+const GONE_PID = String(spawnSync(process.execPath, ["-e", ""]).pid);
+
+/** The host copy run with its working directory in `cwd`, with no origin names in its environment. */
 function run(cwd: string, ...args: string[]): Ran {
-  const r = spawnSync(process.execPath, [HOST_JS, ...args], { encoding: "utf8", cwd, timeout: 15_000 });
+  return runEnv({}, cwd, ...args);
+}
+
+/** The host copy run with `extra` added to the environment of `run`. */
+function runEnv(extra: Readonly<Record<string, string>>, cwd: string, ...args: string[]): Ran {
+  const r = spawnSync(process.execPath, [HOST_JS, ...args], {
+    encoding: "utf8",
+    cwd,
+    env: { ...HOST_ENV, ...extra },
+    timeout: 15_000,
+  });
   expect(r.error, "the program did not finish in bounded time").toBeUndefined();
   return { status: r.status, stdout: r.stdout ?? "", stderr: r.stderr ?? "" };
 }
@@ -81,7 +107,7 @@ function run(cwd: string, ...args: string[]): Ran {
 /** The host copy started without waiting, so two can run at once. */
 function runAsync(cwd: string, ...args: string[]): Promise<Ran> {
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [HOST_JS, ...args], { cwd });
+    const child = spawn(process.execPath, [HOST_JS, ...args], { cwd, env: { ...HOST_ENV } });
     let stdout = "";
     let stderr = "";
     child.stdout.on("data", (d: Buffer) => (stdout += d.toString("utf8")));
@@ -845,12 +871,22 @@ function age(root: string, task: string, ms: number): void {
   writeFileSync(claimPath(root, task), text.replace(/^at: .+$/m, `at: ${shifted(claimAt(root, task), -ms)}`));
 }
 
-/** A repository with the seed's dial and each of `tasks` claimed through the program. */
+/**
+ * The environment of a claim whose host program has gone (plan 49-03, D-08): this machine, and a pid that names no
+ * process now, so the sweep classes the claim `dead` and the TTL rule decides it.
+ */
+const GONE_ENV: Readonly<Record<string, string>> = { CLAUDE_PID: GONE_PID, CLAUDE_CODE_SESSION_ID: "s-gone" };
+
+/**
+ * A repository with the seed's dial and each of `tasks` claimed through the program, each a dead claim of this machine.
+ * 2026-12-17, plan 49-03 (D-08, D-11): the claims are taken with GONE_ENV. A claim with no recorded pid reads `unknown`
+ * and the sweep never reclaims it, so the TTL cases below need a claim whose process is gone.
+ */
 function repoClaiming(...tasks: string[]): string {
   const root = repo(...tasks);
   configure(root, { wip_limit: 3, claim_cap: 2, stale_ttl_minutes: 30 });
   for (const task of tasks) {
-    const r = run(root, "claim", task, "--by", "grugops-qe-e2e");
+    const r = runEnv(GONE_ENV, root, "claim", task, "--by", "grugops-qe-e2e");
     expect(r.status, r.stderr).toBe(0);
   }
   return root;
@@ -1034,11 +1070,12 @@ describe("sweep (RUN-02, D-02, D-08, D-11)", () => {
     expect(rows(root)).toEqual([]);
   });
 
-  it("leaves a fresh claim alone", () => {
+  // 2026-12-17, plan 49-03 (D-11, D-13): a fresh dead claim is still left, and is now printed on a `dead` line.
+  it("leaves a fresh dead claim in place and prints it on a dead line", () => {
     const root = repoClaiming("t1");
     const r = run(root, "sweep");
     expect(r.status).toBe(0);
-    expect(r.stdout).toBe("swept 0\n");
+    expect(r.stdout).toBe("swept 0\ndead t1 (this machine; its process is gone)\n");
     expect(existsSync(join(root, QUEUE_CLAIMED_REL, "t1", "t1.md"))).toBe(true);
     expect(rows(root)).toHaveLength(1);
   });
@@ -1055,7 +1092,7 @@ describe("sweep (RUN-02, D-02, D-08, D-11)", () => {
     age(standard, "t1", 2 * MINUTE_MS);
     const left = run(standard, "sweep");
     expect(left.status).toBe(0);
-    expect(left.stdout).toBe("swept 0\n");
+    expect(left.stdout).toBe("swept 0\ndead t1 (this machine; its process is gone)\n"); // 2026-12-17, plan 49-03: a dead claim inside the TTL
     expect(existsSync(join(standard, QUEUE_CLAIMED_REL, "t1", "t1.md"))).toBe(true);
   });
 
@@ -1196,9 +1233,152 @@ describe("sweep (RUN-02, D-02, D-08, D-11)", () => {
   });
 });
 
+// ── the origin of a claim (plan 49-03, RECOV-01, D-08..D-11) ────────────────────────────────────────────
+
+describe("the origin of a claim (plan 49-03, RECOV-01, D-08..D-11)", () => {
+  it("a claim from another machine is printed foreign and left as it was, long past the TTL (tracer)", () => {
+    const root = repo("t1");
+    configure(root, { stale_ttl_minutes: 1 });
+    const claimed = runEnv(
+      { CLAUDE_PID: String(process.pid), CLAUDE_CODE_SESSION_ID: "s-1" },
+      root,
+      "claim",
+      "t1",
+      "--by",
+      "grugops-qe-e2e",
+    );
+    expect(claimed.status, claimed.stderr).toBe(0);
+    const record = claimPath(root, "t1");
+    const text = readFileSync(record, "utf8");
+    expect(text, "PREMISE: the claim records the machine it came from").toMatch(/^host: [0-9a-f]{16}$/m);
+    writeFileSync(record, text.replace(/^host: .+$/m, "host: 0000000000000000"));
+    age(root, "t1", 60 * MINUTE_MS);
+    const before = treeDigest(join(root, QUEUE_CLAIMED_REL));
+    const r = run(root, "sweep");
+    expect(r.stderr).toBe("");
+    expect(r.status).toBe(0);
+    expect(r.stdout).toBe("swept 0\nforeign t1 (another machine; a named human decides)\n");
+    expect(treeDigest(join(root, QUEUE_CLAIMED_REL))).toEqual(before);
+    expect(existsSync(join(root, QUEUE_PENDING_REL, "t1.md"))).toBe(false);
+  });
+
+  const LIVE = "this machine; its process is still running; a named human decides";
+  const UNKNOWN = "origin not recorded or not readable; a named human decides";
+
+  /** The lines of the claim record of `task` that carry a key, as `key: value`. */
+  function recordLines(root: string, task: string): string[] {
+    return readFileSync(claimPath(root, task), "utf8")
+      .split("\n")
+      .filter((line) => /^[a-z]+:/.test(line));
+  }
+
+  it("a claim records host, session and pid once each, after at and before task (D-08)", () => {
+    const root = repo("t1");
+    const r = runEnv({ CLAUDE_PID: "4242", CLAUDE_CODE_SESSION_ID: "sess-1:a.b_c" }, root, "claim", "t1", "--by", "grugops-qe-e2e");
+    expect(r.status, r.stderr).toBe(0);
+    const lines = recordLines(root, "t1");
+    expect(lines.map((line) => line.split(":")[0])).toEqual(["by", "agent", "at", "host", "session", "pid", "task"]);
+    expect(lines).toContain(`host: ${hostId(hostname())}`);
+    expect(lines).toContain("session: sess-1:a.b_c");
+    expect(lines).toContain("pid: 4242");
+  });
+
+  it("the host line is 16 lowercase hex, and the record never holds the hostname (D-09, T-49-13)", () => {
+    const root = repo("t1");
+    expect(runEnv(GONE_ENV, root, "claim", "t1", "--by", "grugops-qe-e2e").status).toBe(0);
+    const text = readFileSync(claimPath(root, "t1"), "utf8");
+    expect(text).toMatch(/^host: [0-9a-f]{16}$/m);
+    expect(hostname().length, "PREMISE: this machine has a hostname").toBeGreaterThan(0);
+    expect(text).not.toContain(hostname());
+    expect(readFileSync(join(root, NOW_RUNNING_REL), "utf8")).not.toContain(hostname());
+  });
+
+  it("with no CLAUDE_PID the pid is unknown: the parent process is never recorded (49-RESEARCH.md M8)", () => {
+    const root = repo("t1");
+    expect(run(root, "claim", "t1", "--by", "grugops-qe-e2e").status).toBe(0);
+    const lines = recordLines(root, "t1");
+    expect(lines).toContain("pid: unknown");
+    expect(lines).toContain("session: unknown");
+  });
+
+  for (const [name, env, line] of [
+    ["a pid of 0", { CLAUDE_PID: "0" }, "pid: unknown"],
+    ["a pid above 2147483647", { CLAUDE_PID: "2147483648" }, "pid: unknown"],
+    ["a pid with a sign", { CLAUDE_PID: "-1" }, "pid: unknown"],
+    ["a pid of 2147483647", { CLAUDE_PID: "2147483647" }, "pid: 2147483647"],
+    ["a session with a space", { CLAUDE_CODE_SESSION_ID: "a b" }, "session: unknown"],
+    ["a session of 129 characters", { CLAUDE_CODE_SESSION_ID: "s".repeat(129) }, "session: unknown"],
+  ] as const) {
+    it(`${name} is recorded as \`${line}\` (T-49-10)`, () => {
+      const root = repo("t1");
+      expect(runEnv(env, root, "claim", "t1", "--by", "grugops-qe-e2e").status).toBe(0);
+      expect(recordLines(root, "t1")).toContain(line);
+    });
+  }
+
+  it("a claim of this machine whose process still runs is printed live and left, long past the TTL (D-08, D-11)", () => {
+    const root = repo("t1");
+    configure(root, { stale_ttl_minutes: 1 });
+    expect(runEnv({ CLAUDE_PID: String(process.pid) }, root, "claim", "t1", "--by", "grugops-qe-e2e").status).toBe(0);
+    age(root, "t1", 60 * MINUTE_MS);
+    const before = treeDigest(join(root, QUEUE_CLAIMED_REL));
+    const r = run(root, "sweep");
+    expect(r.status, r.stderr).toBe(0);
+    expect(r.stdout).toBe(`swept 0\nlive t1 (${LIVE})\n`);
+    expect(treeDigest(join(root, QUEUE_CLAIMED_REL))).toEqual(before);
+  });
+
+  it("a claim of this machine with no recorded pid is printed unknown and left, long past the TTL (49-RESEARCH.md Q2)", () => {
+    const root = repo("t1");
+    configure(root, { stale_ttl_minutes: 1 });
+    expect(run(root, "claim", "t1", "--by", "grugops-qe-e2e").status).toBe(0);
+    age(root, "t1", 60 * MINUTE_MS);
+    const r = run(root, "sweep");
+    expect(r.status, r.stderr).toBe(0);
+    expect(r.stdout).toBe(`swept 0\nunknown t1 (${UNKNOWN})\n`);
+    expect(existsSync(join(root, QUEUE_CLAIMED_REL, "t1", "t1.md"))).toBe(true);
+  });
+
+  it("a record written before origins were recorded is printed unknown and left, long past the TTL (D-10)", () => {
+    const root = repo();
+    configure(root, { stale_ttl_minutes: 1 });
+    holdClaims(root, 1);
+    age(root, "t1", 60 * MINUTE_MS);
+    const r = run(root, "sweep");
+    expect(r.status, r.stderr).toBe(0);
+    expect(r.stdout).toBe(`swept 0\nunknown t1 (${UNKNOWN})\n`);
+    expect(existsSync(join(root, QUEUE_CLAIMED_REL, "t1", "t1.md"))).toBe(true);
+  });
+
+  it("prints the groups after today's lines, in the order dead, live, foreign, unknown, each in name order", () => {
+    const root = repo("d2", "d1", "l1", "f1", "u1", "r1");
+    configure(root, { stale_ttl_minutes: 30 });
+    for (const task of ["d2", "d1", "r1"]) expect(runEnv(GONE_ENV, root, "claim", task, "--by", "grugops-qe-e2e").status).toBe(0);
+    expect(runEnv({ CLAUDE_PID: String(process.pid) }, root, "claim", "l1", "--by", "grugops-qe-e2e").status).toBe(0);
+    expect(runEnv(GONE_ENV, root, "claim", "f1", "--by", "grugops-qe-e2e").status).toBe(0);
+    const f1 = claimPath(root, "f1");
+    writeFileSync(f1, readFileSync(f1, "utf8").replace(/^host: .+$/m, "host: ffffffffffffffff"));
+    expect(run(root, "claim", "u1", "--by", "grugops-qe-e2e").status).toBe(0);
+    age(root, "r1", 31 * MINUTE_MS);
+    const r = run(root, "sweep");
+    expect(r.status, r.stderr).toBe(0);
+    expect(r.stdout).toBe(
+      "swept 1\nreclaimed r1\n" +
+        "dead d1 (this machine; its process is gone)\ndead d2 (this machine; its process is gone)\n" +
+        `live l1 (${LIVE})\n` +
+        "foreign f1 (another machine; a named human decides)\n" +
+        `unknown u1 (${UNKNOWN})\n`,
+    );
+    for (const line of r.stdout.split("\n")) expect(line).not.toMatch(/[0-9a-f]{16}/);
+  });
+});
+
 // ── a claim with no usable record (plan 41-10, RUN-01, RUN-02, WR-04) ───────────────────────────────────
 
-describe("a claim directory with no usable record shows in the log and frees its slot (plan 41-10, WR-04)", () => {
+// 2026-12-17, plan 49-03 (D-10, D-11): a directory with no record, or a record with no `at` or no origin, has no origin
+// the sweep can read, so it is `unknown`: printed for a named human and never reclaimed, whatever the directory's age.
+// Before, it was reclaimed once the directory was older than the TTL (WR-04); the row and the count are unchanged.
+describe("a claim directory with no usable record shows in the log and goes to a human (plan 41-10, WR-04; plan 49-03)", () => {
   /** A repository with the seed's dial and `claimed/orphan/`, holding `record` at claim.md when one is given. */
   function repoWithOrphan(record?: string): string {
     const root = repo();
@@ -1224,28 +1404,28 @@ describe("a claim directory with no usable record shows in the log and frees its
     expect(run(root, "free").stdout).toBe("free 2\n");
   });
 
-  it("an orphan directory younger than the TTL stays: swept 0, and the row and the slot stay", () => {
+  it("an orphan directory younger than the TTL stays: swept 0, an unknown line, and the row and the slot stay", () => {
     const root = repoWithOrphan();
     const r = run(root, "sweep");
     expect(r.status).toBe(0);
-    expect(r.stdout).toBe("swept 0\n");
+    expect(r.stdout).toBe("swept 0\nunknown orphan (origin not recorded or not readable; a named human decides)\n");
     expect(existsSync(join(root, QUEUE_CLAIMED_REL, "orphan"))).toBe(true);
     expect(rows(root)).toEqual([ORPHAN_ROW]);
     expect(run(root, "free").stdout).toBe("free 2\n");
   });
 
-  it("an orphan directory past the TTL is reclaimed: the row goes and free rises", () => {
+  it("an orphan directory past the TTL is still left for a human: an unknown line, and the row and the slot stay", () => {
     const root = repoWithOrphan();
     ageDirectory(root, 31 * MINUTE_MS);
     const r = run(root, "sweep");
     expect(r.status).toBe(0);
-    expect(existsSync(join(root, QUEUE_CLAIMED_REL, "orphan"))).toBe(false);
-    expect(r.stdout).toBe("swept 1\nreclaimed orphan\n");
-    expect(rows(root)).toEqual([]);
-    expect(run(root, "free").stdout).toBe("free 3\n");
+    expect(existsSync(join(root, QUEUE_CLAIMED_REL, "orphan"))).toBe(true);
+    expect(r.stdout).toBe("swept 0\nunknown orphan (origin not recorded or not readable; a named human decides)\n");
+    expect(rows(root)).toEqual([ORPHAN_ROW]);
+    expect(run(root, "free").stdout).toBe("free 2\n");
   });
 
-  it("free and the table agree on a mixed queue, but for the tampered record, and the sweep frees what is past the TTL", () => {
+  it("free and the table agree on a mixed queue, but for the tampered record, and the sweep reclaims none of it", () => {
     const root = repoClaiming("good");
     configure(root, { wip_limit: 20, claim_cap: 2, stale_ttl_minutes: 30 });
     const claimed = join(root, QUEUE_CLAIMED_REL);
@@ -1287,12 +1467,18 @@ describe("a claim directory with no usable record shows in the log and frees its
     const text = readFileSync(join(root, NOW_RUNNING_REL), "utf8");
     for (const forged of ["tampered", "attacker", "2099", "outsider", "nobody"]) expect(text).not.toContain(forged);
 
-    // Inside the TTL only the tampered record is reclaimed. The link and the FIFO are not opened.
-    expect(run(root, "sweep").stdout).toBe(
-      "swept 1\nreclaimed tampered\n" +
-        "left stray.txt (not a claim the sweep can judge)\nleft unsafe name (not a claim the sweep can judge)\n",
-    );
-    expect(run(root, "free").stdout).toBe("free 11\n");
+    // 2026-12-17, plan 49-03 (D-10, D-11): no record here carries an origin the sweep can read, the tampered one
+    // included, so each is an `unknown` line and none is reclaimed, inside the TTL or past it. The good claim is a
+    // dead claim of this machine inside the TTL. The link and the FIFO are not opened.
+    const expected =
+      "swept 0\n" +
+      "left stray.txt (not a claim the sweep can judge)\nleft unsafe name (not a claim the sweep can judge)\n" +
+      "dead good (this machine; its process is gone)\n" +
+      [".dot-dir", "bad-at", "fifo-record", "link-record", "no-at", "no-record", "tampered"]
+        .map((task) => `unknown ${task} (origin not recorded or not readable; a named human decides)\n`)
+        .join("");
+    expect(run(root, "sweep").stdout).toBe(expected);
+    expect(run(root, "free").stdout).toBe("free 10\n");
 
     const old = new Date(Date.now() - 31 * MINUTE_MS);
     for (const task of ["no-record", "no-at", "bad-at", "link-record", "fifo-record", ".dot-dir"]) {
@@ -1300,12 +1486,11 @@ describe("a claim directory with no usable record shows in the log and frees its
     }
     const swept = run(root, "sweep");
     expect(swept.status).toBe(0);
-    expect(swept.stdout.split("\n")[0]).toBe("swept 6");
+    expect(swept.stdout).toBe(expected);
     expect(readFileSync(outside, "utf8")).toBe(outsideRecord);
-    // What stays: the live claim, and the stray file and the unsafe name, which the sweep names on `left` lines. All
-    // three have a row.
-    expect(rows(root)).toHaveLength(3);
-    expect(run(root, "free").stdout).toBe("free 17\n");
+    // Everything stays: nine rows, the tampered record still without one, and ten slots taken.
+    expect(rows(root)).toHaveLength(9);
+    expect(run(root, "free").stdout).toBe("free 10\n");
   });
 
   it("a record-less claim directory with its subtask in done/ is released, reported apart from a reclaim", () => {
@@ -1323,12 +1508,13 @@ describe("a claim directory with no usable record shows in the log and frees its
     expect(run(root, "now-running").status).toBe(0);
     expect(rows(root)).toEqual([ORPHAN_ROW]);
     expect(run(root, "free").stdout).toBe("free 2\n");
-    expect(run(root, "sweep").stdout).toBe("swept 0\n");
+    expect(run(root, "sweep").stdout).toBe("swept 0\nunknown orphan (origin not recorded or not readable; a named human decides)\n");
 
+    // 2026-12-17, plan 49-03 (D-11): past the TTL it is still left for a human.
     ageDirectory(root, 31 * MINUTE_MS);
-    expect(run(root, "sweep").stdout).toBe("swept 1\nreclaimed orphan\n");
-    expect(rows(root)).toEqual([]);
-    expect(run(root, "free").stdout).toBe("free 3\n");
+    expect(run(root, "sweep").stdout).toBe("swept 0\nunknown orphan (origin not recorded or not readable; a named human decides)\n");
+    expect(rows(root)).toEqual([ORPHAN_ROW]);
+    expect(run(root, "free").stdout).toBe("free 2\n");
   });
 });
 
@@ -1571,7 +1757,8 @@ describe("lens task after a stale sweep (47-21, CR-01)", () => {
   it("a lens task whose claim went stale after its thread was written completes after a sweep and a new claim", () => {
     const root = lensRepo("t-1", "c-1");
     configure(root, { stale_ttl_minutes: 30 });
-    const first = run(root, "claim", "t-1", "--by", "grugops-consultant-risk");
+    // 2026-12-17, plan 49-03 (D-08): the session that claimed is gone, so the claim is a dead claim of this machine.
+    const first = runEnv(GONE_ENV, root, "claim", "t-1", "--by", "grugops-consultant-risk");
     expect(first.status, first.stderr).toBe(0);
     const threaded = runNote(root, "thread", "c-1", "--lens", "risk", "--task", "t-1", "--body", "the risk answer");
     expect(threaded.status, threaded.stderr).toBe(0);

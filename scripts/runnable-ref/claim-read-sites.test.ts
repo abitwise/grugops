@@ -21,9 +21,11 @@
 // question ensureQueueDirs asks again after it creates a directory.
 
 import { describe, it, expect, afterAll } from "vitest";
+import { spawnSync } from "node:child_process";
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { hostname, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { hostId } from "../claim.js";
 import * as ctxio from "../context-io.js";
 import {
   FS_OTHER_FNS,
@@ -177,11 +179,17 @@ function subtask(task: string): string {
   return `# subtask ${task}\nref: .grugops/context/${task}/\n`;
 }
 
+/**
+ * The origin lines of a dead claim of this machine (plan 49-03, D-08): this machine's host id and a pid that names no
+ * process now, a child started and awaited. The sweep acts only on such a claim, so the reclaim reads stay reachable.
+ */
+const DEAD_HERE = `host: ${hostId(hostname())}\nsession: s-gone\npid: ${String(spawnSync(process.execPath, ["-e", ""]).pid)}\n`;
+
 /** A claim of `task` taken at `at`, written as the program writes it, with its subtask unless `held` is false. */
 function plantClaim(root: string, task: string, at: string, held = true, agent = "x"): void {
   const dir = join(root, QUEUE_CLAIMED_REL, task);
   mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, "claim.md"), `---\nby: ${agent}\nagent: ${agent}\nat: ${at}\ntask: ${task}\n---\n`);
+  writeFileSync(join(dir, "claim.md"), `---\nby: ${agent}\nagent: ${agent}\nat: ${at}\n${DEAD_HERE}task: ${task}\n---\n`);
   if (held) writeFileSync(join(dir, `${task}.md`), subtask(task));
 }
 
@@ -288,7 +296,8 @@ function runPair(pair: DerivedPair, mode: Mode): PairRun {
       ...(pair.via === undefined ? {} : { via: { url, line: pair.via.line } }),
       code: "EIO",
     },
-    { scratch: mkTmp("grugops-claim-read-fault-"), cwd: dirname(HOST_JS) },
+    // Plan 49-03 (D-08): no origin name is inherited from the session that runs the tests (49-RESEARCH.md Pitfall 4).
+    { scratch: mkTmp("grugops-claim-read-fault-"), cwd: dirname(HOST_JS), env: { CLAUDE_PID: "", CLAUDE_CODE_SESSION_ID: "" } },
   );
   const after = treeDigest(root);
   const all = `${mode}, ${pairId(pair)}, line ${pair.site.line}, status ${r.status}, stdout ${JSON.stringify(r.stdout)}, stderr ${JSON.stringify(r.stderr)}`;

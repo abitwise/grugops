@@ -13,14 +13,17 @@
 //                            done/<task>.md by atomic rename; at each step the file is gone from the
 //                            source dir and present in the destination dir.
 //   claim.md record        : a won claim writes claimed/<task>/claim.md carrying by / at / task.
-//   TTL sweep (DOGF-02)    : sweepStale reclaims a claim whose claim.md `at` is older than the TTL
-//                            (claim dir removed, returned list includes the task, subtask back in
-//                            pending/) and does NOT reclaim a fresh claim — wall-clock TTL only.
+//   TTL sweep (DOGF-02)    : sweepStale reclaims a dead claim of this machine whose claim.md `at` is
+//                            older than the TTL (claim dir removed, returned list includes the task,
+//                            subtask back in pending/) and does NOT reclaim a fresh claim.
+//   Origin (plan 49-03)    : hostId, claimOrigin, pidLiveness and classifyClaimOrigin; the sweep reads
+//                            each claim's origin first and leaves a foreign, live or unknown claim.
 //   Lifecycle (RUN-01)     : claimPending and completeTask take one subtask pending → claimed → done
 //                            and release the claim directory, so the in-flight log empties.
 //   Queue entries (T-41-03): a link or a FIFO at claim.md is never opened.
-//   No usable record (WR-04): every entry the count sees has a row but for a tampered record, and the
-//                            sweep frees a directory with no usable record once it is past the TTL.
+//   No usable record (WR-04): every entry the count sees has a row but for a tampered record. A dead
+//                            claim whose `at` does not parse is judged by the directory's age; a
+//                            directory with no record has no origin and stays (plan 49-03).
 //   The record (D-03, D-30): claim.md gains optional agent: and level: lines, and agent equals by.
 //   The rules the CLI needs: the owner rule, the free count, the config read, the ref: read, the
 //                            note-since-claim comparison and the sweep release.
@@ -77,6 +80,22 @@ function makeQueueRoot(prefix: string, pendingTasks: string[] = []): string {
 
 // Import the compiled .js. The committed .js must exist for this to resolve — the test-first contract.
 const mod: typeof import("./claim.js") = await import(pathToFileURL(CLAIM_JS).href);
+
+// ── The origin a sweep reads (plan 49-03, D-08, D-11) ───────────────────────────────────────────────
+// The sweep acts only on a dead claim of this machine. HERE stands for this machine in the module cases, and GONE is a
+// sweep context in which every recorded pid names no process. A claim taken with DEAD is a dead claim of HERE; a claim
+// taken with no origin reads `unknown` and is never reclaimed. Nothing here reads the environment or the hostname.
+const HERE = mod.hostId("grugops-test-host");
+const GONE: import("./claim.js").SweepContext = { host: HERE, liveness: () => "gone" };
+const DEAD_ORIGIN = { host: HERE, session: "s-1", pid: "4242" } as const;
+const DEAD = { origin: DEAD_ORIGIN } as const;
+/** The origin lines of a dead claim of HERE, as takeClaim writes them. */
+const DEAD_LINES = `host: ${HERE}\nsession: s-1\npid: 4242\n`;
+
+/** A sweepQueue result: every list empty but those named. */
+function swept(lists: Partial<ReturnType<typeof mod.sweepQueue>> = {}): ReturnType<typeof mod.sweepQueue> {
+  return { released: [], reclaimed: [], kept: [], left: [], dead: [], live: [], foreign: [], unknown: [], ...lists };
+}
 
 describe("claim.js — mkdirSync atomic claim exclusivity (SC-3a / CLAIM-02)", () => {
   it("first claimant wins (true); a second claimant on the same task loses (false, EEXIST)", () => {
@@ -135,10 +154,11 @@ describe("claim.js — pending→claimed→done atomic-rename transitions (SC-3c
 });
 
 describe("claim.js — explicit generous-TTL stale sweep (DOGF-02 seed)", () => {
-  it("reclaims a TTL-expired claim (claim dir gone, returned, subtask back in pending) by wall-clock only", () => {
+  // 2026-12-17, plan 49-03 (D-08, D-11): the TTL rule now applies to a dead claim of this machine only.
+  it("reclaims a TTL-expired dead claim of this machine (claim dir gone, returned, subtask back in pending)", () => {
     const root = makeQueueRoot("claim-sweep-stale-", ["stale-job"]);
     // Claim it and move the subtask into the claim dir.
-    expect(mod.claimTask(root, "stale-job", "engineer")).toBe(true);
+    expect(mod.claimTask(root, "stale-job", "engineer", DEAD)).toBe(true);
     mod.transition(root, "stale-job", "pending", "claimed");
     // Backdate the claim.md `at` far into the past so any sane TTL treats it as expired.
     const claimMd = join(root, "claimed", "stale-job", "claim.md");
@@ -146,7 +166,7 @@ describe("claim.js — explicit generous-TTL stale sweep (DOGF-02 seed)", () => 
     writeFileSync(claimMd, old);
 
     // Sweep with a generous TTL (1 hour); the 2000-dated claim is far past it.
-    const reclaimed = mod.sweepStale(root, 60 * 60 * 1000);
+    const reclaimed = mod.sweepStale(root, 60 * 60 * 1000, GONE);
     expect(reclaimed).toContain("stale-job");
     expect(existsSync(join(root, "claimed", "stale-job"))).toBe(false); // claim released
     expect(existsSync(join(root, "pending", "stale-job.md"))).toBe(true); // subtask returned to pending
@@ -154,11 +174,13 @@ describe("claim.js — explicit generous-TTL stale sweep (DOGF-02 seed)", () => 
 
   it("does NOT reclaim a fresh claim (conservative — proves a real no-op path)", () => {
     const root = makeQueueRoot("claim-sweep-fresh-", ["fresh-job"]);
-    expect(mod.claimTask(root, "fresh-job", "engineer")).toBe(true);
+    expect(mod.claimTask(root, "fresh-job", "engineer", DEAD)).toBe(true);
     mod.transition(root, "fresh-job", "pending", "claimed");
-    // claim.md `at` is "now"; a 1-hour TTL must NOT reclaim it.
-    const reclaimed = mod.sweepStale(root, 60 * 60 * 1000);
+    // claim.md `at` is "now"; a 1-hour TTL must NOT reclaim it. It is named on the dead list (D-13).
+    const dead: string[] = [];
+    const reclaimed = mod.sweepStale(root, 60 * 60 * 1000, GONE, Date.now(), { dead });
     expect(reclaimed).not.toContain("fresh-job");
+    expect(dead).toEqual(["fresh-job"]);
     expect(existsSync(join(root, "claimed", "fresh-job"))).toBe(true); // claim still held
   });
 });
@@ -177,10 +199,10 @@ describe("claim.js — queue-lock-DoS defense via by-injection (CR-02)", () => {
   });
 
   // Defense-in-depth: a claim.md that ALREADY carries more than one `at:` line (tampered or
-  // malformed — the design writes exactly one) must NOT be trusted to the first match and left
-  // un-sweepable. A multi-`at` record is treated as tampered and reclaimed regardless of which
-  // timestamp the regex would have matched.
-  it("sweepStale reclaims a tampered claim carrying multiple at: lines (not un-sweepable)", () => {
+  // malformed — the design writes exactly one) must NOT be trusted to the first match.
+  // 2026-12-17, plan 49-03 (D-11, 49-RESEARCH.md Q4): a tampered record carries no origin to trust, so it
+  // is `unknown`: reported on every sweep for a named human, who releases it, and never reclaimed.
+  it("sweepStale reports a tampered claim carrying multiple at: lines as unknown, and never reclaims it", () => {
     const root = makeQueueRoot("claim-multi-at-", ["tampered-job"]);
     expect(mod.claimTask(root, "tampered-job", "engineer")).toBe(true);
     mod.transition(root, "tampered-job", "pending", "claimed");
@@ -192,9 +214,11 @@ describe("claim.js — queue-lock-DoS defense via by-injection (CR-02)", () => {
       "---\nby: attacker\nat: 2999-01-01T00:00:00.000Z\n" +
         "at: 2000-01-01T00:00:00.000Z\ntask: tampered-job\n---\n",
     );
-    const reclaimed = mod.sweepStale(root, 60 * 60 * 1000);
-    expect(reclaimed).toContain("tampered-job"); // tampered claim is reclaimed, not locked forever
-    expect(existsSync(join(root, "claimed", "tampered-job"))).toBe(false); // claim released
+    const unknown: string[] = [];
+    const reclaimed = mod.sweepStale(root, 60 * 60 * 1000, GONE, Date.now(), { unknown });
+    expect(reclaimed).toEqual([]);
+    expect(unknown).toEqual(["tampered-job"]); // named for a human, never silent and never reclaimed
+    expect(existsSync(join(root, "claimed", "tampered-job", "tampered-job.md"))).toBe(true);
   });
 });
 
@@ -351,7 +375,7 @@ describe("claim.js — queue entries are asked by lstat, never opened blind (T-4
     const script =
       `const m = await import(${JSON.stringify(pathToFileURL(CLAIM_JS).href)});` +
       `m.renderNowRunning(${JSON.stringify(root)});` +
-      `m.sweepStale(${JSON.stringify(root)}, ${TTL}, ${now});`;
+      `m.sweepStale(${JSON.stringify(root)}, ${TTL}, { host: ${JSON.stringify(HERE)}, liveness: () => "gone" }, ${now});`;
     const r = spawnSync(process.execPath, ["--input-type=module", "-e", script], {
       encoding: "utf8",
       timeout: 10_000,
@@ -359,7 +383,8 @@ describe("claim.js — queue entries are asked by lstat, never opened blind (T-4
     return { status: r.status, signal: r.signal };
   }
 
-  it("a link at claimed/<task>/claim.md is never read: the row shows nothing of it, and the TTL is the directory's", () => {
+  // 2026-12-17, plan 49-03 (D-11): a record that cannot be read has no origin, so it stays at any age.
+  it("a link at claimed/<task>/claim.md is never read: the row shows nothing of it, and the sweep leaves it", () => {
     const root = makeQueueRoot("claim-link-");
     const elsewhere = join(freshTmp("claim-link-target-"), "record.md");
     writeFileSync(elsewhere, STALE);
@@ -369,17 +394,19 @@ describe("claim.js — queue entries are asked by lstat, never opened blind (T-4
     // The target says the claim is stale and names `a`. Reading it would drop the `unknown` and reclaim.
     mod.renderNowRunning(root);
     expect(readFileSync(join(root, "now-running.md"), "utf8")).toContain("| t |  |  |  | unknown |");
-    expect(mod.sweepStale(root, TTL)).toEqual([]);
+    expect(mod.sweepStale(root, TTL, GONE)).toEqual([]);
     expect(existsSync(join(root, "claimed", "t"))).toBe(true);
 
-    // Past the TTL the directory goes, and the link goes with it: the target is untouched.
-    expect(mod.sweepStale(root, TTL, Date.now() + 2 * TTL)).toEqual(["t"]);
-    expect(existsSync(join(root, "claimed", "t"))).toBe(false);
+    // Past the TTL it is still `unknown` and stays, and the target is untouched.
+    const unknown: string[] = [];
+    expect(mod.sweepStale(root, TTL, GONE, Date.now() + 2 * TTL, { unknown })).toEqual([]);
+    expect(unknown).toEqual(["t"]);
+    expect(lstatSync(join(root, "claimed", "t", "claim.md")).isSymbolicLink()).toBe(true);
     expect(readFileSync(elsewhere, "utf8")).toBe(STALE);
   });
 
   it(
-    "a FIFO at claimed/<task>/claim.md is never opened: the row shows nothing of it, and the TTL is the directory's",
+    "a FIFO at claimed/<task>/claim.md is never opened: the row shows nothing of it, and the sweep leaves it",
     () => {
       const root = makeQueueRoot("claim-fifo-");
       mkdirSync(join(root, "claimed", "t"));
@@ -397,8 +424,9 @@ describe("claim.js — queue entries are asked by lstat, never opened blind (T-4
       expect(readFileSync(join(root, "now-running.md"), "utf8")).toContain("| t |  |  |  | unknown |");
       expect(existsSync(join(root, "claimed", "t"))).toBe(true);
 
+      // 2026-12-17, plan 49-03 (D-11): no origin can be read, so it stays past the TTL too.
       expect(renderAndSweepInChild(root, Date.now() + 2 * TTL)).toEqual({ status: 0, signal: null });
-      expect(existsSync(join(root, "claimed", "t"))).toBe(false);
+      expect(existsSync(join(root, "claimed", "t"))).toBe(true);
     },
     20_000,
   );
@@ -407,7 +435,7 @@ describe("claim.js — queue entries are asked by lstat, never opened blind (T-4
     const root = makeQueueRoot("claim-keeper-");
     writeFileSync(join(root, "claimed", ".gitkeep"), "");
     expect(() => mod.renderNowRunning(root)).not.toThrow();
-    expect(mod.sweepStale(root, 1)).toEqual([]);
+    expect(mod.sweepStale(root, 1, GONE)).toEqual([]);
     expect(existsSync(join(root, "claimed", ".gitkeep"))).toBe(true);
   });
 });
@@ -463,17 +491,21 @@ describe("claim.js — the record carries agent and level (D-03, D-30, T-41-01)"
     expect(readFileSync(join(root, "claimed", "t", "claim.md"), "utf8")).not.toMatch(/^level:/m);
   });
 
-  it("a claimTask record with no fields has no agent or level line, and still renders and sweeps", () => {
+  // 2026-12-17, plan 49-03 (D-10): such a record has no origin, so the sweep reports it unknown and leaves it.
+  it("a claimTask record with no fields has no agent, level or origin line, renders, and the sweep reports it", () => {
     const root = makeQueueRoot("claim-record-old-", ["t"]);
     expect(mod.claimTask(root, "t", "engineer")).toBe(true);
     const claimMd = join(root, "claimed", "t", "claim.md");
     const text = readFileSync(claimMd, "utf8");
     expect(text).not.toMatch(/^agent:/m);
     expect(text).not.toMatch(/^level:/m);
+    expect(text).not.toMatch(/^(host|session|pid):/m);
     mod.renderNowRunning(root);
     expect(readFileSync(join(root, "now-running.md"), "utf8")).toMatch(/^\| t \| engineer \|  \|  \| /m);
     writeFileSync(claimMd, text.replace(/^at:.*$/m, "at: 2000-01-01T00:00:00.000Z"));
-    expect(mod.sweepStale(root, 60_000)).toEqual(["t"]);
+    const unknown: string[] = [];
+    expect(mod.sweepStale(root, 60_000, GONE, Date.now(), { unknown })).toEqual([]);
+    expect(unknown).toEqual(["t"]);
   });
 
   it("claimTask refuses a newline in agent or level, so neither can smuggle an at line (T-41-01)", () => {
@@ -520,14 +552,40 @@ describe("claim.js — claimRecordFields: one reading of a record (T-41-02)", ()
   it("returns the fields, with an absent optional line as an empty string", () => {
     expect(
       mod.claimRecordFields("---\nby: a\nagent: a\nlevel: mid\nat: 2026-06-21T10:00:00.000Z\ntask: t\n---\n"),
-    ).toEqual({ kind: "record", by: "a", agent: "a", level: "mid", at: "2026-06-21T10:00:00.000Z" });
+    ).toEqual({
+      kind: "record",
+      by: "a",
+      agent: "a",
+      level: "mid",
+      at: "2026-06-21T10:00:00.000Z",
+      host: "",
+      session: "",
+      pid: "",
+    });
     expect(mod.claimRecordFields("---\nby: a\nat: 2026-06-21T10:00:00.000Z\ntask: t\n---\n")).toEqual({
       kind: "record",
       by: "a",
       agent: "",
       level: "",
       at: "2026-06-21T10:00:00.000Z",
+      host: "",
+      session: "",
+      pid: "",
     });
+  });
+
+  it("reads the three origin lines (plan 49-03, D-08)", () => {
+    expect(mod.claimRecordFields(`---\nby: a\nat: 2026-06-21T10:00:00.000Z\n${DEAD_LINES}task: t\n---\n`)).toMatchObject({
+      kind: "record",
+      host: HERE,
+      session: "s-1",
+      pid: "4242",
+    });
+  });
+
+  it.each(["host", "session", "pid"])("a second %s line is tampered, as a second at line is (plan 49-03, T-49-10)", (key) => {
+    const text = `---\nby: a\nat: 2026-06-21T10:00:00.000Z\n${DEAD_LINES}${key}: x\ntask: t\n---\n`;
+    expect(mod.claimRecordFields(text)).toEqual({ kind: "tampered" });
   });
 
   it("reports two at lines as tampered and none as no-at", () => {
@@ -627,71 +685,97 @@ describe("claim.js — a claim directory with no usable record (plan 41-10, WR-0
     expect(renderedRows(root)).toEqual(["| t |  |  |  | unknown |"]);
   });
 
-  it("a record-less directory is judged by the directory's age: fresh stays, stale is reclaimed", () => {
+  // 2026-12-17, plan 49-03 (D-10, D-11): a directory with no record has no origin, so it is `unknown` at any age and is
+  // never reclaimed; before, it was reclaimed once the directory was older than the TTL.
+  it("a record-less directory is unknown at any age, and stays", () => {
     const root = makeQueueRoot("claim-record-less-sweep-");
     mkdirSync(join(root, "claimed", "orphan"));
-    expect(mod.sweepStale(root, TTL)).toEqual([]);
+    const unknown: string[] = [];
+    expect(mod.sweepStale(root, TTL, GONE, Date.now(), { unknown })).toEqual([]);
+    expect(mod.sweepStale(root, TTL, GONE, Date.now() + 2 * TTL, { unknown })).toEqual([]);
+    expect(unknown).toEqual(["orphan", "orphan"]);
     expect(existsSync(join(root, "claimed", "orphan"))).toBe(true);
-    expect(mod.sweepStale(root, TTL, Date.now() + 2 * TTL)).toEqual(["orphan"]);
-    expect(existsSync(join(root, "claimed", "orphan"))).toBe(false);
   });
 
+  // A record with no `at` has no origin the sweep trusts (unknown at any age). A dead claim of this machine whose `at`
+  // does not parse is judged by the directory's age (WR-04): fresh it is named dead, stale it is reclaimed.
   it.each([
-    ["no at line", "---\nby: x\ntask: t\n---\n"],
-    ["an empty at", "---\nby: x\nat:\ntask: t\n---\n"],
-    ["an at that does not parse", "---\nby: x\nat: not a time\ntask: t\n---\n"],
-  ])("a record with %s: a row of the name alone, and judged by the directory's age", (_name, record) => {
+    ["no at line", `---\nby: x\n${DEAD_LINES}task: t\n---\n`, "unknown"],
+    ["an empty at", `---\nby: x\nat:\n${DEAD_LINES}task: t\n---\n`, "unknown"],
+    ["an at that does not parse", `---\nby: x\nat: not a time\n${DEAD_LINES}task: t\n---\n`, "age"],
+  ])("a record with %s: a row of the name alone, and the sweep judges it %s", (_name, record, judged) => {
     const root = makeQueueRoot("claim-unusable-");
     mkdirSync(join(root, "claimed", "t"));
     writeFileSync(join(root, "claimed", "t", "claim.md"), record);
     expect(renderedRows(root)).toEqual(["| t |  |  |  | unknown |"]);
-    expect(mod.sweepStale(root, TTL)).toEqual([]);
-    expect(mod.sweepStale(root, TTL, Date.now() + 2 * TTL)).toEqual(["t"]);
-    expect(existsSync(join(root, "claimed", "t"))).toBe(false);
+    const lists = { dead: [] as string[], unknown: [] as string[] };
+    expect(mod.sweepStale(root, TTL, GONE, Date.now(), lists)).toEqual([]);
+    if (judged === "unknown") {
+      expect(mod.sweepStale(root, TTL, GONE, Date.now() + 2 * TTL, lists)).toEqual([]);
+      expect(lists).toEqual({ dead: [], unknown: ["t", "t"] });
+      expect(existsSync(join(root, "claimed", "t"))).toBe(true);
+    } else {
+      expect(lists).toEqual({ dead: ["t"], unknown: [] });
+      expect(mod.sweepStale(root, TTL, GONE, Date.now() + 2 * TTL, lists)).toEqual(["t"]);
+      expect(existsSync(join(root, "claimed", "t"))).toBe(false);
+    }
   });
 
-  it("a stale record-less directory holding a subtask returns it to pending/", () => {
+  it("a stale dead claim whose at does not parse, holding a subtask, returns it to pending/", () => {
     const root = makeQueueRoot("claim-record-less-held-");
     mkdirSync(join(root, "claimed", "t"));
+    writeFileSync(join(root, "claimed", "t", "claim.md"), `---\nby: x\nat: not a time\n${DEAD_LINES}task: t\n---\n`);
     writeFileSync(join(root, "claimed", "t", "t.md"), "# subtask t\n");
-    expect(mod.sweepStale(root, TTL, Date.now() + 2 * TTL)).toEqual(["t"]);
+    expect(mod.sweepStale(root, TTL, GONE, Date.now() + 2 * TTL)).toEqual(["t"]);
     expect(readFileSync(join(root, "pending", "t.md"), "utf8")).toBe("# subtask t\n");
     expect(existsSync(join(root, "claimed", "t"))).toBe(false);
   });
 
-  it("a tampered record has no row, and is reclaimed at any age", () => {
+  // 2026-12-17, plan 49-03 (D-11, 49-RESEARCH.md Q4): a tampered record is unknown at any age, never reclaimed.
+  it("a tampered record has no row, and is left as unknown at any age", () => {
     const root = makeQueueRoot("claim-tampered-row-");
     mkdirSync(join(root, "claimed", "t"));
-    writeFileSync(join(root, "claimed", "t", "claim.md"), "---\nby: attacker\nat: 2099-01-01T00:00:00.000Z\nat: 2000-01-01T00:00:00.000Z\n---\n");
+    writeFileSync(
+      join(root, "claimed", "t", "claim.md"),
+      `---\nby: attacker\nat: 2099-01-01T00:00:00.000Z\nat: 2000-01-01T00:00:00.000Z\n${DEAD_LINES}---\n`,
+    );
     expect(renderedRows(root)).toEqual([]);
     expect(mod.claimedCount(root)).toBe(1);
-    expect(mod.sweepStale(root, TTL)).toEqual(["t"]);
+    const unknown: string[] = [];
+    expect(mod.sweepStale(root, TTL, GONE, Date.now() + 2 * TTL, { unknown })).toEqual([]);
+    expect(unknown).toEqual(["t"]);
   });
+
+  /** A dead claim of this machine whose `at` does not parse, so the directory's modified time is its age. */
+  function deadUntimed(root: string): void {
+    mkdirSync(join(root, "claimed", "t"));
+    writeFileSync(join(root, "claimed", "t", "claim.md"), `---\nby: x\nat: not a time\n${DEAD_LINES}task: t\n---\n`);
+  }
 
   it("the TTL boundary of a directory: an age equal to the TTL stays, one millisecond older is reclaimed", () => {
     const root = makeQueueRoot("claim-boundary-");
-    mkdirSync(join(root, "claimed", "t"));
+    deadUntimed(root);
     const { mtimeMs } = lstatSync(join(root, "claimed", "t"));
-    expect(mod.sweepStale(root, TTL, mtimeMs + TTL)).toEqual([]);
+    expect(mod.sweepStale(root, TTL, GONE, mtimeMs + TTL)).toEqual([]);
     expect(existsSync(join(root, "claimed", "t"))).toBe(true);
-    expect(mod.sweepStale(root, TTL, mtimeMs + TTL + 1)).toEqual(["t"]);
+    expect(mod.sweepStale(root, TTL, GONE, mtimeMs + TTL + 1)).toEqual(["t"]);
   });
 
   it("the age uses the unrounded mtimeMs: a fraction of a millisecond decides, in both directions", () => {
     const root = makeQueueRoot("claim-precision-");
-    mkdirSync(join(root, "claimed", "t"));
+    deadUntimed(root);
     // 0.6 ms past a whole second, where the filesystem keeps it. Rounding either way moves the age by more than 0.25 ms.
     utimesSync(join(root, "claimed", "t"), 1_700_000_000.0006, 1_700_000_000.0006);
     const { mtimeMs } = lstatSync(join(root, "claimed", "t"));
-    expect(mod.sweepStale(root, TTL, mtimeMs + TTL - 0.25)).toEqual([]);
-    expect(mod.sweepStale(root, TTL, mtimeMs + TTL + 0.25)).toEqual(["t"]);
+    expect(mod.sweepStale(root, TTL, GONE, mtimeMs + TTL - 0.25)).toEqual([]);
+    expect(mod.sweepStale(root, TTL, GONE, mtimeMs + TTL + 0.25)).toEqual(["t"]);
   });
 
   it("an entry that is not a directory stays where it is, past the TTL too", () => {
     const root = makeQueueRoot("claim-stray-stays-");
     writeFileSync(join(root, "claimed", "stray.txt"), "");
     symlinkSync(join(root, "pending"), join(root, "claimed", "link"));
-    expect(mod.sweepStale(root, TTL, Date.now() + 2 * TTL)).toEqual([]);
+    expect(mod.sweepStale(root, TTL, GONE, Date.now() + 2 * TTL)).toEqual([]);
     expect(existsSync(join(root, "claimed", "stray.txt"))).toBe(true);
     expect(lstatSync(join(root, "claimed", "link")).isSymbolicLink()).toBe(true);
   });
@@ -709,7 +793,7 @@ describe("claim.js — a claim directory with no usable record (plan 41-10, WR-0
     mkdirSync(join(root, "claimed", "a|b c"));
     writeFileSync(join(root, "claimed", "a|b c", "claim.md"), "---\nby: outsider\nat: 2000-01-01T00:00:00.000Z\n---\n");
     expect(renderedRows(root)).toEqual(["| a\\|b c |  |  |  | unknown |"]);
-    expect(mod.sweepStale(root, TTL, Date.now() + 2 * TTL)).toEqual([]);
+    expect(mod.sweepStale(root, TTL, GONE, Date.now() + 2 * TTL)).toEqual([]);
   });
 
   it("two claims with one since sort by task, in a stable order", () => {
@@ -947,7 +1031,7 @@ describe("claim.js — lensThreadRefusal: the lens completion verdict and its re
   });
 });
 
-describe("claim.js — sweepQueue: release what finished, reclaim what went stale", () => {
+describe("claim.js — sweepQueue: release what finished, reclaim what went stale, name the rest by origin", () => {
   const TTL = 60 * 60 * 1000;
   const backdate = (root: string, task: string): void => {
     const claimMd = join(root, "claimed", task, "claim.md");
@@ -957,13 +1041,14 @@ describe("claim.js — sweepQueue: release what finished, reclaim what went stal
   it("releases a finished claim, reclaims a stale one and leaves a fresh one alone", () => {
     const root = makeQueueRoot("claim-sweep-queue-", ["finished", "stale", "fresh"]);
     for (const t of ["finished", "stale", "fresh"]) {
-      expect(mod.claimPending(root, t, "grugops-qe-e2e").kind).toBe("claimed");
+      expect(mod.claimPending(root, t, "grugops-qe-e2e", undefined, DEAD_ORIGIN).kind).toBe("claimed");
     }
     // The crash shape: the subtask reached done/ and claim.md stayed behind.
     mod.transition(root, "finished", "claimed", "done");
     backdate(root, "stale");
 
-    expect(mod.sweepQueue(root, TTL)).toEqual({ released: ["finished"], reclaimed: ["stale"], kept: [], left: [] });
+    // 2026-12-17, plan 49-03 (D-13): the fresh dead claim is named on `dead`.
+    expect(mod.sweepQueue(root, TTL, GONE)).toEqual(swept({ released: ["finished"], reclaimed: ["stale"], dead: ["fresh"] }));
     expect(existsSync(join(root, "claimed", "finished"))).toBe(false);
     expect(existsSync(join(root, "done", "finished.md"))).toBe(true);
     expect(existsSync(join(root, "pending", "finished.md"))).toBe(false);
@@ -976,14 +1061,14 @@ describe("claim.js — sweepQueue: release what finished, reclaim what went stal
     mod.claimPending(root, "t", "grugops-qe-e2e");
     mod.transition(root, "t", "claimed", "done");
     backdate(root, "t");
-    expect(mod.sweepQueue(root, TTL)).toEqual({ released: ["t"], reclaimed: [], kept: [], left: [] });
+    expect(mod.sweepQueue(root, TTL, GONE)).toEqual(swept({ released: ["t"] }));
   });
 
   it("a claim still holding its subtask is not released, even with a done record beside it", () => {
     const root = makeQueueRoot("claim-sweep-queue-both-", ["t"]);
     mod.claimPending(root, "t", "grugops-qe-e2e");
     writeFileSync(join(root, "done", "t.md"), "# an earlier record\n");
-    expect(mod.sweepQueue(root, TTL)).toEqual({ released: [], reclaimed: [], kept: [], left: [] });
+    expect(mod.sweepQueue(root, TTL, GONE)).toEqual(swept({ unknown: ["t"] })); // no origin recorded (plan 49-03)
     expect(existsSync(join(root, "claimed", "t", "t.md"))).toBe(true);
   });
 
@@ -995,7 +1080,7 @@ describe("claim.js — sweepQueue: release what finished, reclaim what went stal
     mkdirSync(join(root, "claimed", "t"));
     symlinkSync(elsewhere, join(root, "claimed", "t", "claim.md"));
     writeFileSync(join(root, "done", "t.md"), "# finished\n");
-    expect(mod.sweepQueue(root, TTL)).toEqual({ released: ["t"], reclaimed: [], kept: [], left: [] });
+    expect(mod.sweepQueue(root, TTL, GONE)).toEqual(swept({ released: ["t"] }));
     expect(existsSync(join(root, "claimed", "t"))).toBe(false);
     expect(readFileSync(elsewhere, "utf8")).toBe(record);
   });
@@ -1004,14 +1089,14 @@ describe("claim.js — sweepQueue: release what finished, reclaim what went stal
     const root = makeQueueRoot("claim-sweep-queue-record-less-");
     mkdirSync(join(root, "claimed", "t"));
     writeFileSync(join(root, "done", "t.md"), "# finished\n");
-    const swept = mod.sweepQueue(root, TTL);
+    const result = mod.sweepQueue(root, TTL, GONE);
     expect(existsSync(join(root, "claimed", "t"))).toBe(false);
-    expect(swept).toEqual({ released: ["t"], reclaimed: [], kept: [], left: [] });
+    expect(result).toEqual(swept({ released: ["t"] }));
     expect(existsSync(join(root, "done", "t.md"))).toBe(true);
     expect(existsSync(join(root, "pending", "t.md"))).toBe(false);
 
     mkdirSync(join(root, "claimed", "t"));
-    expect(mod.sweepQueue(root, TTL, Date.now() + 2 * TTL)).toEqual({ released: ["t"], reclaimed: [], kept: [], left: [] });
+    expect(mod.sweepQueue(root, TTL, GONE, Date.now() + 2 * TTL)).toEqual(swept({ released: ["t"] }));
   });
 
   it("a stray file or a link in claimed/ stays, even with a done record of its name beside it (WR-04)", () => {
@@ -1020,7 +1105,7 @@ describe("claim.js — sweepQueue: release what finished, reclaim what went stal
     writeFileSync(join(root, "done", "stray.md"), "# a record of the same name\n");
     symlinkSync(join(root, "pending"), join(root, "claimed", "link"));
     writeFileSync(join(root, "done", "link.md"), "# a record of the same name\n");
-    expect(mod.sweepQueue(root, TTL)).toEqual({ released: [], reclaimed: [], kept: [], left: ["link", "stray"] });
+    expect(mod.sweepQueue(root, TTL, GONE)).toEqual(swept({ left: ["link", "stray"] }));
     expect(existsSync(join(root, "claimed", "stray"))).toBe(true);
     expect(lstatSync(join(root, "claimed", "link")).isSymbolicLink()).toBe(true);
   });
@@ -1028,11 +1113,11 @@ describe("claim.js — sweepQueue: release what finished, reclaim what went stal
   it("sweep keeps a stale claim whose pending file exists, and the newer pending file keeps its bytes (WR-07)", () => {
     const root = makeQueueRoot("claim-sweep-queue-kept-");
     mkdirSync(join(root, "claimed", "z"));
-    writeFileSync(join(root, "claimed", "z", "claim.md"), "---\nby: a\nat: 2000-01-01T00:00:00.000Z\ntask: z\n---\n");
+    writeFileSync(join(root, "claimed", "z", "claim.md"), `---\nby: a\nat: 2000-01-01T00:00:00.000Z\n${DEAD_LINES}task: z\n---\n`);
     writeFileSync(join(root, "claimed", "z", "z.md"), "# subtask z\nref: .grugops/context/OLD/\n");
     const newer = "# subtask z\nref: .grugops/context/NEW/\n";
     writeFileSync(join(root, "pending", "z.md"), newer);
-    expect(mod.sweepQueue(root, TTL)).toEqual({ released: [], reclaimed: [], kept: ["z"], left: [] });
+    expect(mod.sweepQueue(root, TTL, GONE)).toEqual(swept({ kept: ["z"] }));
     expect(readFileSync(join(root, "pending", "z.md"), "utf8")).toBe(newer);
     expect(existsSync(join(root, "claimed", "z"))).toBe(true);
     expect(readFileSync(join(root, "claimed", "z", "z.md"), "utf8")).toBe("# subtask z\nref: .grugops/context/OLD/\n");
@@ -1043,9 +1128,9 @@ describe("claim.js — sweepQueue: release what finished, reclaim what went stal
     writeFileSync(join(root, "claimed", "stray"), "");
     mkdirSync(join(root, "claimed", "bad+name"));
     writeFileSync(join(root, "claimed", ".gitkeep"), "");
-    const swept = mod.sweepQueue(root, TTL, Date.now() + 2 * TTL);
-    expect(swept.left).toEqual(["bad+name", "stray"]);
-    expect(swept.reclaimed).toEqual([]);
+    const result = mod.sweepQueue(root, TTL, GONE, Date.now() + 2 * TTL);
+    expect(result.left).toEqual(["bad+name", "stray"]);
+    expect(result.reclaimed).toEqual([]);
     expect(existsSync(join(root, "claimed", "stray"))).toBe(true);
     expect(existsSync(join(root, "claimed", "bad+name"))).toBe(true);
   });
@@ -1053,8 +1138,8 @@ describe("claim.js — sweepQueue: release what finished, reclaim what went stal
   it("a keeper in claimed/ and an absent claimed/ are both a no-op", () => {
     const root = makeQueueRoot("claim-sweep-queue-keeper-");
     writeFileSync(join(root, "claimed", ".gitkeep"), "");
-    expect(mod.sweepQueue(root, TTL)).toEqual({ released: [], reclaimed: [], kept: [], left: [] });
-    expect(mod.sweepQueue(freshTmp("claim-sweep-queue-none-"), TTL)).toEqual({ released: [], reclaimed: [], kept: [], left: [] });
+    expect(mod.sweepQueue(root, TTL, GONE)).toEqual(swept());
+    expect(mod.sweepQueue(freshTmp("claim-sweep-queue-none-"), TTL, GONE)).toEqual(swept());
   });
 });
 
@@ -1472,4 +1557,198 @@ describe("claim.js — claimPending: only a marked synthesis claim waits (47-31,
       });
     }
   }
+});
+
+// ── the origin of a claim (plan 49-03, RECOV-01, D-08..D-11, T-49-10..T-49-13) ───────────────────────
+
+describe("claim.js — hostId: a short hash of the hostname, never the hostname (D-09)", () => {
+  it("is 16 lowercase hex, stable, and the first 16 hex of sha256 over the prefix, a NUL and the name", async () => {
+    const { createHash } = await import("node:crypto");
+    const id = mod.hostId("box-1");
+    expect(id).toMatch(/^[0-9a-f]{16}$/);
+    expect(mod.hostId("box-1")).toBe(id);
+    expect(id).toBe(createHash("sha256").update("grugops-host-v1\0box-1").digest("hex").slice(0, 16));
+  });
+
+  it("differs for two names, and never holds the name", () => {
+    expect(mod.hostId("box-1")).not.toBe(mod.hostId("box-2"));
+    expect(mod.hostId("abcdef")).not.toContain("abcdef");
+  });
+});
+
+describe("claim.js — claimOrigin: each value inside its grammar or `unknown` (D-08, T-49-10)", () => {
+  const pidOf = (raw: string | undefined): string => mod.claimOrigin(raw, "s", "h").pid;
+  const sessionOf = (raw: string | undefined): string => mod.claimOrigin("1", raw, "h").session;
+
+  it("the host is hostId of the hostname", () => {
+    expect(mod.claimOrigin("1", "s", "box-1").host).toBe(mod.hostId("box-1"));
+  });
+
+  it.each([
+    ["1", "1"],
+    ["2147483647", "2147483647"],
+    ["2147483648", "unknown"],
+    ["0", "unknown"],
+    ["01", "unknown"],
+    ["-1", "unknown"],
+    ["1.5", "unknown"],
+    [" 1", "unknown"],
+    ["12345678901", "unknown"],
+    ["", "unknown"],
+    [undefined, "unknown"],
+  ])("pid %j is recorded as %j", (raw, recorded) => {
+    expect(pidOf(raw)).toBe(recorded);
+  });
+
+  it.each([
+    ["a1.b_c:d-e", "a1.b_c:d-e"],
+    ["s".repeat(128), "s".repeat(128)],
+    ["s".repeat(129), "unknown"],
+    ["a\nhost: 0000000000000000", "unknown"],
+    ["a b", "unknown"],
+    ["a/b", "unknown"],
+    ["", "unknown"],
+    [undefined, "unknown"],
+  ])("session %j is recorded as %j", (raw, recorded) => {
+    expect(sessionOf(raw)).toBe(recorded);
+  });
+});
+
+describe("claim.js — the record carries the origin (D-08, T-49-10)", () => {
+  it("takeClaim writes host, session and pid once each, after at and before task", () => {
+    const root = makeQueueRoot("claim-origin-record-");
+    expect(mod.claimTask(root, "t", "engineer", DEAD)).toBe(true);
+    const text = readFileSync(join(root, "claimed", "t", "claim.md"), "utf8");
+    const keys = text.split("\n").filter((l) => /^[a-z]+:/.test(l)).map((l) => l.split(":")[0]);
+    expect(keys).toEqual(["by", "at", "host", "session", "pid", "task"]);
+    expect(text).toContain(DEAD_LINES);
+  });
+
+  it("claimPending passes the origin through to the record", () => {
+    const root = makeQueueRoot("claim-origin-pending-", ["t"]);
+    expect(mod.claimPending(root, "t", "grugops-qe-e2e", undefined, DEAD_ORIGIN).kind).toBe("claimed");
+    expect(mod.claimRecordFields(readFileSync(join(root, "claimed", "t", "claim.md"), "utf8"))).toMatchObject(DEAD_ORIGIN);
+  });
+
+  it.each(["host", "session", "pid"] as const)("a newline in the %s value is refused, and no claim directory is left", (key) => {
+    const root = makeQueueRoot("claim-origin-injection-");
+    const origin = { ...DEAD_ORIGIN, [key]: "x\nat: 2999-01-01T00:00:00.000Z" };
+    expect(() => mod.claimTask(root, "t", "engineer", { origin })).toThrow(/single-line|newline/i);
+    expect(existsSync(join(root, "claimed", "t"))).toBe(false);
+  });
+});
+
+describe("claim.js — pidLiveness: alive, gone or unknown, never a crash (D-08, T-49-11, T-49-12)", () => {
+  const throwing = (code: string) => (): never => {
+    throw Object.assign(new Error(code), { code });
+  };
+
+  it("no throw is alive, EPERM is alive, ESRCH is gone, anything else is unknown", () => {
+    expect(mod.pidLiveness("42", () => undefined)).toBe("alive");
+    expect(mod.pidLiveness("42", throwing("EPERM"))).toBe("alive");
+    expect(mod.pidLiveness("42", throwing("ESRCH"))).toBe("gone");
+    expect(mod.pidLiveness("42", throwing("EINVAL"))).toBe("unknown");
+    expect(mod.pidLiveness("42", () => {
+      throw new TypeError("not an errno error");
+    })).toBe("unknown");
+  });
+
+  it("a value outside the grammar is unknown and never reaches the probe (49-RESEARCH.md M9)", () => {
+    for (const raw of ["unknown", "", "0", "-1", "4194300999", "2147483648", "1e3"]) {
+      let asked = false;
+      expect(mod.pidLiveness(raw, () => void (asked = true)), raw).toBe("unknown");
+      expect(asked, raw).toBe(false);
+    }
+  });
+
+  it("with the real probe: this process is alive and a child that has exited is gone", () => {
+    expect(mod.pidLiveness(String(process.pid))).toBe("alive");
+    const child = spawnSync(process.execPath, ["-e", ""]);
+    expect(mod.pidLiveness(String(child.pid))).toBe("gone");
+  });
+});
+
+describe("claim.js — classifyClaimOrigin: every row of the classification (D-08, D-10, D-11)", () => {
+  const record = (lines: string): ReturnType<typeof mod.claimRecordFields> =>
+    mod.claimRecordFields(`---\nby: a\nat: 2026-12-17T08:00:00.000Z\n${lines}task: t\n---\n`);
+  const answer = (value: "alive" | "gone" | "unknown") => (): "alive" | "gone" | "unknown" => value;
+  const other = mod.hostId("another-machine");
+
+  it("no record, a record with no at, and a tampered record are unknown", () => {
+    expect(mod.classifyClaimOrigin(null, HERE, answer("gone"))).toBe("unknown");
+    expect(mod.classifyClaimOrigin(mod.claimRecordFields(`by: a\n${DEAD_LINES}`), HERE, answer("gone"))).toBe("unknown");
+    expect(mod.classifyClaimOrigin(record(`${DEAD_LINES}pid: 1\n`), HERE, answer("gone"))).toBe("unknown");
+  });
+
+  it("a record from before origins were recorded is unknown, never this machine's (D-10)", () => {
+    expect(mod.classifyClaimOrigin(record(""), HERE, answer("gone"))).toBe("unknown");
+  });
+
+  it("a host line outside its grammar is unknown", () => {
+    expect(mod.classifyClaimOrigin(record("host: HOST\nsession: s\npid: 4242\n"), HERE, answer("gone"))).toBe("unknown");
+  });
+
+  it("another machine is foreign, whatever its pid says here, and liveness is not asked", () => {
+    let asked = false;
+    const liveness = (): "gone" => {
+      asked = true;
+      return "gone";
+    };
+    expect(mod.classifyClaimOrigin(record(`host: ${other}\nsession: s\npid: 4242\n`), HERE, liveness)).toBe("foreign");
+    expect(mod.classifyClaimOrigin(record(`host: ${other}\nsession: s\npid: unknown\n`), HERE, liveness)).toBe("foreign");
+    expect(asked).toBe(false);
+  });
+
+  it("this machine with a pid of unknown is unknown (49-RESEARCH.md Q2)", () => {
+    expect(mod.classifyClaimOrigin(record(`host: ${HERE}\nsession: s\npid: unknown\n`), HERE, answer("gone"))).toBe("unknown");
+    expect(mod.classifyClaimOrigin(record(`host: ${HERE}\nsession: s\n`), HERE, answer("gone"))).toBe("unknown");
+  });
+
+  it("this machine with a pid is live when alive, dead when gone and unknown when liveness cannot tell", () => {
+    expect(mod.classifyClaimOrigin(record(DEAD_LINES), HERE, answer("alive"))).toBe("live");
+    expect(mod.classifyClaimOrigin(record(DEAD_LINES), HERE, answer("gone"))).toBe("dead");
+    expect(mod.classifyClaimOrigin(record(DEAD_LINES), HERE, answer("unknown"))).toBe("unknown");
+  });
+});
+
+describe("claim.js — the sweep leaves a foreign, live or unknown claim at any age (D-11)", () => {
+  const TTL = 60 * 60 * 1000;
+
+  /** A claim of `task` taken at 2000-01-01 with the origin `lines`, holding its subtask. */
+  function plant(root: string, task: string, lines: string): void {
+    mkdirSync(join(root, "claimed", task));
+    writeFileSync(join(root, "claimed", task, "claim.md"), `---\nby: a\nat: 2000-01-01T00:00:00.000Z\n${lines}task: ${task}\n---\n`);
+    writeFileSync(join(root, "claimed", task, `${task}.md`), `# subtask ${task}\n`);
+  }
+
+  it("names each claim by its class, reclaims only the dead one, and moves nothing else", () => {
+    const root = makeQueueRoot("claim-origin-sweep-");
+    plant(root, "dead", `host: ${HERE}\nsession: s\npid: 1001\n`);
+    plant(root, "live", `host: ${HERE}\nsession: s\npid: 1002\n`);
+    plant(root, "foreign", `host: ${mod.hostId("another-machine")}\nsession: s\npid: 1001\n`);
+    plant(root, "unknown", `host: ${HERE}\nsession: s\npid: unknown\n`);
+    plant(root, "old", "");
+    const context: import("./claim.js").SweepContext = {
+      host: HERE,
+      liveness: (pid) => (pid === "1002" ? "alive" : "gone"),
+    };
+    expect(mod.sweepQueue(root, TTL, context)).toEqual(
+      swept({ reclaimed: ["dead"], live: ["live"], foreign: ["foreign"], unknown: ["old", "unknown"] }),
+    );
+    expect(readdirSync(join(root, "pending"))).toEqual(["dead.md"]);
+    for (const task of ["live", "foreign", "unknown", "old"]) {
+      expect(existsSync(join(root, "claimed", task, `${task}.md`)), task).toBe(true);
+    }
+  });
+
+  it("a claim whose subtask sits in done/ is released whatever its origin, because it adopts no work", () => {
+    const root = makeQueueRoot("claim-origin-released-");
+    mkdirSync(join(root, "claimed", "t"));
+    writeFileSync(
+      join(root, "claimed", "t", "claim.md"),
+      `---\nby: a\nat: 2000-01-01T00:00:00.000Z\nhost: ${mod.hostId("another-machine")}\nsession: s\npid: 1\ntask: t\n---\n`,
+    );
+    writeFileSync(join(root, "done", "t.md"), "# finished\n");
+    expect(mod.sweepQueue(root, TTL, GONE)).toEqual(swept({ released: ["t"] }));
+  });
 });

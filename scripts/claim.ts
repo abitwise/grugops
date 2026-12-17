@@ -23,9 +23,16 @@
 //     atomicRename does renameSync and, on the Windows MoveFileEx case (EPERM/EEXIST/EACCES),
 //     unlinkSync(dst) then retries — the locked unlink-then-rename branch.
 //
-//   sweepStale (Task 2, DOGF-02 seed): an explicit generous-configurable wall-clock TTL reclaim of
-//     a claim whose claim.md `at` is older than the TTL — NO pid/host liveness. A claim directory with
-//     no usable record is judged by the directory's own modified time instead (WR-04).
+//   sweepStale (Task 2, DOGF-02 seed; plan 49-03, D-08, D-11): reads each claim's origin first, and acts
+//     only on a dead claim from this machine, reclaiming it once its claim.md `at` is older than the
+//     configurable TTL. A dead claim whose record has no usable `at` is judged by the directory's own
+//     modified time instead (WR-04). A claim from another machine, from a process still running, or
+//     with no readable origin is reported and left for a named human, at any age.
+//
+//   The origin of a claim (plan 49-03, D-08, D-09): claim.md records `host:` (hostId, a short hash of
+//     the hostname, never the hostname), `session:` and `pid:`. The program that calls claimPending
+//     reads those from its host and passes them in, through claimOrigin; nothing here reads the
+//     environment or the hostname.
 //
 //   The whole lifecycle (RUN-01, plan 41-01): claimPending takes a pending subtask into claimed/ in
 //     one call, and completeTask moves it to done/ and removes claimed/<task>/. That removal is what
@@ -95,7 +102,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { isEntrypoint } from "./is-entry.js";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import {
   CONSULT_ADAPTER_PREFIX,
   CONSULT_DYNAMIC_SLOT,
@@ -190,7 +197,98 @@ function atomicRename(src: string, dst: string): void {
 // On success, writes the now-running registry record claimed/<task>/claim.md (by / at / task, with
 // `fields` after `by`) and returns true. On EEXIST returns false (claim lost — NOT an error). On ANY other code (ENOENT
 // parent-missing, EACCES, ...) rethrows — a real failure is never swallowed into a false "lost".
-export type ClaimFields = { readonly agent?: string; readonly level?: string };
+export type ClaimFields = { readonly agent?: string; readonly level?: string; readonly origin?: ClaimOrigin };
+
+// ── The origin of a claim (plan 49-03, D-08, D-09, T-49-10, T-49-13). ───────────────────────────
+// `host` is hostId of the machine's hostname; `session` and `pid` are the host session id and the
+// process id of the host program, each kept only inside its closed grammar and otherwise the literal
+// `unknown`, because both come from the environment, which the host controls. The pid of the host
+// program comes from the caller; the parent process of a queue command is the shell the host started
+// for that one command, which is gone as soon as the command ends (49-RESEARCH.md M8), so a claim
+// recorded with it would read as dead while its agent still works.
+export type ClaimOrigin = { readonly host: string; readonly session: string; readonly pid: string };
+
+/** The literal a session or pid outside its grammar is recorded as. */
+export const ORIGIN_UNKNOWN = "unknown";
+
+const HOST_ID_RE = /^[0-9a-f]{16}$/;
+const SESSION_RE = /^[A-Za-z0-9._:-]{1,128}$/;
+const PID_RE = /^[1-9][0-9]{0,9}$/;
+const PID_MAX = 2_147_483_647;
+
+// The machine a claim came from, as the first 16 hex characters of sha256 over a fixed prefix, a NUL
+// byte and the hostname (D-09). The queue is committed, so the hostname itself never enters it; the
+// prefix keeps the hash specific to this use. Two machines with the same hostname share an id (T-49-34).
+export function hostId(hostname: string): string {
+  return createHash("sha256").update(`grugops-host-v1\0${hostname}`).digest("hex").slice(0, 16);
+}
+
+/** True when `raw` is a pid in the recorded grammar: a decimal from 1 to 2147483647. */
+function isRecordablePid(raw: string): boolean {
+  return PID_RE.test(raw) && Number(raw) <= PID_MAX;
+}
+
+// The three origin values a claim records, from the raw values the caller read: the pid from the host
+// program's own variable, the session id from the host's session variable, and the hostname.
+export function claimOrigin(
+  pidRaw: string | undefined,
+  sessionRaw: string | undefined,
+  hostname: string,
+): ClaimOrigin {
+  return {
+    host: hostId(hostname),
+    session: sessionRaw !== undefined && SESSION_RE.test(sessionRaw) ? sessionRaw : ORIGIN_UNKNOWN,
+    pid: pidRaw !== undefined && isRecordablePid(pidRaw) ? pidRaw : ORIGIN_UNKNOWN,
+  };
+}
+
+// ── pidLiveness: does a recorded pid name a process on this machine (D-08, T-49-11, T-49-12)? ───
+// Signal 0 tests existence and sends nothing. No throw is alive, and so is EPERM: the process exists
+// and belongs to another user. ESRCH is gone. Any other answer, and a value outside the grammar, which
+// never reaches the probe (49-RESEARCH.md M9), is unknown, so nothing unexpected reads as dead. A
+// reused pid reads as alive, which sends the claim to a human: the safe direction. `probe` is for tests.
+export type PidLiveness = "alive" | "gone" | "unknown";
+
+export function pidLiveness(
+  pid: string,
+  probe: (pid: number) => void = (p) => {
+    process.kill(p, 0);
+  },
+): PidLiveness {
+  if (!isRecordablePid(pid)) return "unknown";
+  try {
+    probe(Number(pid));
+    return "alive";
+  } catch (e) {
+    const code = (e as NodeJS.ErrnoException).code;
+    if (code === "EPERM") return "alive";
+    if (code === "ESRCH") return "gone";
+    return "unknown";
+  }
+}
+
+// ── classifyClaimOrigin: what the sweep may do with a claim (D-08, D-10, D-11). ─────────────────
+// `foreign` is a claim from another machine; `live` is one from this machine whose process still runs;
+// `dead` is one from this machine whose process is gone; `unknown` is one whose origin cannot be read:
+// no record, a record with no `at`, a tampered record, a record written before origins were recorded
+// (no `host:` line, D-10), a `host:` line outside its grammar, or a pid of `unknown`. Only `dead` is
+// this session's to act on; every other class goes to a named human, whatever its age.
+export type ClaimOriginClass = "foreign" | "live" | "dead" | "unknown";
+
+export function classifyClaimOrigin(
+  fields: ClaimRecordFields | null,
+  thisHost: string,
+  liveness: (pid: string) => PidLiveness,
+): ClaimOriginClass {
+  if (fields === null || fields.kind !== "record") return "unknown";
+  if (!HOST_ID_RE.test(fields.host)) return "unknown";
+  if (fields.host !== thisHost) return "foreign";
+  if (!isRecordablePid(fields.pid)) return "unknown";
+  const alive = liveness(fields.pid);
+  if (alive === "alive") return "live";
+  if (alive === "gone") return "dead";
+  return "unknown";
+}
 
 export function claimTask(
   queueRoot: string,
@@ -213,8 +311,16 @@ function takeClaim(
   // smuggle a forged `at:` line ahead of the real one, and sweepStale's first-match regex would
   // then read the forged timestamp — making a stale claim un-sweepable forever (queue-lock DoS).
   // Reject any `by`, `agent` or `level` carrying a CR or LF before writing the record: all three are
-  // written raw, ahead of `at:`.
-  for (const [name, value] of [["by", by], ["agent", fields.agent], ["level", fields.level]]) {
+  // written raw, ahead of `at:`. The three origin values (plan 49-03, T-49-10) are written raw after
+  // `at:`, and a newline there would smuggle a second `host:`, `session:`, `pid:` or `at:` line.
+  for (const [name, value] of [
+    ["by", by],
+    ["agent", fields.agent],
+    ["level", fields.level],
+    ["host", fields.origin?.host],
+    ["session", fields.origin?.session],
+    ["pid", fields.origin?.pid],
+  ]) {
     if (value !== undefined && /[\r\n]/.test(value)) {
       throw new Error(
         `claim: invalid "${name}" — must be single-line (no embedded newline): ${JSON.stringify(value)}`,
@@ -233,10 +339,14 @@ function takeClaim(
   const at = new Date().toISOString();
   const agent = fields.agent === undefined ? "" : `agent: ${fields.agent}\n`;
   const level = fields.level === undefined ? "" : `level: ${fields.level}\n`;
+  const origin =
+    fields.origin === undefined
+      ? ""
+      : `host: ${fields.origin.host}\nsession: ${fields.origin.session}\npid: ${fields.origin.pid}\n`;
   try {
     writeFileSync(
       join(claimDir, "claim.md"),
-      `---\nby: ${by}\n${agent}${level}at: ${at}\ntask: ${task}\n---\n`,
+      `---\nby: ${by}\n${agent}${level}at: ${at}\n${origin}task: ${task}\n---\n`,
       "utf8",
     );
   } catch (e) {
@@ -278,11 +388,14 @@ export type ClaimOutcome =
   | { kind: "waiting"; reason: string }
   | { kind: "refused"; reason: string };
 
+// `origin` (plan 49-03, D-08) is what the claim records of where it came from; the host program passes
+// it from claimOrigin. A claim taken with none writes no origin lines and reads as `unknown` to the sweep.
 export function claimPending(
   queueRoot: string,
   task: string,
   by: string,
   level?: string,
+  origin?: ClaimOrigin,
 ): ClaimOutcome {
   assertSafeQueueTask(task);
   const refusal = claimOwnerRefusal(by);
@@ -345,7 +458,7 @@ export function claimPending(
     }
     // `agent` repeats `by` (D-30): the three readers of `by` stay as they are, and the two lines
     // cannot differ here.
-    at = takeClaim(queueRoot, task, by, { agent: by, level });
+    at = takeClaim(queueRoot, task, by, { agent: by, level, origin });
   } catch (e) {
     return { kind: "refused", reason: `claim of ${task} failed: ${(e as Error).message}` };
   }
@@ -517,36 +630,51 @@ function stagePath(queueRoot: string, task: string, stage: QueueStage): string {
     : join(queueRoot, stage, `${task}.md`);
 }
 
-// ── sweepStale: explicit generous-TTL wall-clock stale-claim reclaim (CLAIM-02, DOGF-02 seed). ──
+// ── sweepStale: the origin first, then the TTL, for a dead claim of this machine (CLAIM-02, DOGF-02 seed; plan 49-03). ──
 //
-// Reads every claimed/<task>/claim.md, and when `now - Date.parse(at) > ttlMs` it RECLAIMS the task:
-// the subtask file (claimed/<task>/<task>.md, if present) is returned to pending/<task>.md by atomic
-// rename, then the claim directory is released (rmSync recursive). Returns the list of reclaimed task
-// names (DOGF-02 asserts a stale claim is reclaimed). A fresh claim (within the TTL) is left
-// untouched — the sweep is conservative, so it has a real no-op path too (no-fabrication).
+// THE ORIGIN COMES FIRST (plan 49-03, D-08, D-10, D-11). Each claim directory's record is read once and
+// classed by classifyClaimOrigin before any TTL decision. A `foreign` claim (another machine), a `live`
+// one (this machine, its process still running) and an `unknown` one (no record, no `at`, a tampered
+// record, a record from before origins were recorded, or no readable pid) is pushed onto the list of its
+// class and left exactly as it is, whatever its age: a named human decides. Only a `dead` claim, from
+// this machine with its process gone, goes on to the TTL rule below, so a second session, on this
+// machine or another, never reclaims a claim whose agent may still be working.
 //
-// A DIRECTORY WITH NO USABLE RECORD (WR-04): a record that is absent, a link, a FIFO or any other
-// non-regular file, one with no `at`, or one whose `at` does not parse gives no time to judge. Such a
-// directory holds a slot, so it is judged by its own modified time with the same `<=`: inside the TTL
-// it stays, and past it the directory is reclaimed. The age is taken from the unrounded `mtimeMs`. A
-// tampered record is reclaimed at any age. A claimed entry that is not a directory stays where it is.
+// THE TTL RULE, FOR A DEAD CLAIM. When `now - Date.parse(at) > ttlMs` the task is RECLAIMED: the subtask
+// file (claimed/<task>/<task>.md, if present) is returned to pending/<task>.md by atomic rename, then the
+// claim directory is released (rmSync recursive), and the task is returned in the list. Inside the TTL
+// the task is pushed onto `dead` and left, for the Orchestrator to salvage and re-spawn (D-13). A dead
+// claim whose record has an `at` that does not parse is judged by the directory's own modified time,
+// with the same `<=` and the unrounded `mtimeMs` (WR-04). A claimed entry that is not a directory stays
+// where it is.
 //
-// A NEWER PENDING FILE ALWAYS STANDS (WR-07). When pending/<task>.md already exists, a stale claim's
+// A NEWER PENDING FILE ALWAYS STANDS (WR-07). When pending/<task>.md already exists, a stale dead claim's
 // subtask is not moved onto it, because a rename would replace it. Nothing moves for that task: the
 // claim directory and its subtask stay, the task is not counted as reclaimed, and it is pushed onto
 // `kept` so the caller can name it. A human decides which copy is right.
 //
-// WALL-CLOCK TTL ONLY — this deliberately reads NO pid/host or any liveness signal. pid/host liveness
-// is rejected as not portable cross-machine / on NFS (heartbeat/advisory-lease liveness is deferred
-// to v2.x, PAR-05). The TTL VALUE is supplied by the CALLER — a config dial wiring it is a LATER
-// phase (Phase 22/25); Phase 20 ships the RULE, not the dial. The default must be GENEROUS — it must
-// EXCEED a real agent turn — and is explicitly NOT DeLM's 300 s. `now` is injectable for deterministic
-// testing; production passes the real clock.
+// The TTL VALUE and the context are supplied by the CALLER: `context.host` is this machine's hostId and
+// `context.liveness` answers for a recorded pid (pidLiveness in production, injected in tests). The TTL
+// must be GENEROUS, longer than a real agent turn. `now` is injectable for deterministic testing.
+export type SweepContext = {
+  readonly host: string;
+  readonly liveness: (pid: string) => PidLiveness;
+};
+
+export type SweepLists = {
+  readonly kept?: string[];
+  readonly dead?: string[];
+  readonly live?: string[];
+  readonly foreign?: string[];
+  readonly unknown?: string[];
+};
+
 export function sweepStale(
   queueRoot: string,
   ttlMs: number,
+  context: SweepContext,
   now: number = Date.now(),
-  kept: string[] = [],
+  lists: SweepLists = {},
 ): string[] {
   const claimedDir = join(queueRoot, "claimed");
   if (queueEntry(claimedDir) === null) return [];
@@ -557,23 +685,31 @@ export function sweepStale(
     const claimDir = join(claimedDir, task);
     const entry = queueEntry(claimDir);
     if (entry === null || !entry.isDirectory()) continue; // no claim directory; it stays where it is
-    // Defense-in-depth (CR-02): the design writes EXACTLY ONE `at:` line. More than one is a
-    // tampered/malformed record (the on-disk signature of a `by`-injection that smuggled a forged
-    // `at:`). Do NOT trust the first match — treat the claim as compromised and reclaim it, rather
-    // than leaving it un-sweepable forever.
-    const claim = claimStateOf(claimDir);
-    if (claim.kind !== "tampered") {
-      const since = claim.kind === "usable" ? claim.atMs : entry.mtimeMs;
-      if (now - since <= ttlMs) continue; // fresh (within TTL) → leave it alone
+    // One read of the record. A record with more than one `at:`, `host:`, `session:` or `pid:` line is
+    // tampered (CR-02): it carries no origin to trust, so it is `unknown` and left, never reclaimed.
+    const text = readClaimRecord(join(claimDir, "claim.md"));
+    const origin = classifyClaimOrigin(
+      text === null ? null : claimRecordFields(text),
+      context.host,
+      context.liveness,
+    );
+    if (origin !== "dead") {
+      lists[origin]?.push(task);
+      continue;
     }
-    // Reclaim: stale-by-TTL OR tampered (multi-`at`). Return the subtask to pending/ (atomic
-    // rename) BEFORE releasing the claim dir, then remove the claim directory. Wall-clock only —
-    // no liveness probe.
+    const claim = claimStateOfText(text);
+    const since = claim.kind === "usable" ? claim.atMs : entry.mtimeMs;
+    if (now - since <= ttlMs) {
+      lists.dead?.push(task); // a dead claim inside the TTL: left for the Orchestrator (D-13)
+      continue;
+    }
+    // Reclaim a dead claim past the TTL. Return the subtask to pending/ (atomic rename) BEFORE releasing
+    // the claim dir, then remove the claim directory.
     const subtask = join(claimDir, `${task}.md`);
     if (queueEntry(subtask) !== null) {
       const pending = stagePath(queueRoot, task, "pending");
       if (queueEntry(pending) !== null) {
-        kept.push(task); // a newer pending file stands (WR-07)
+        lists.kept?.push(task); // a newer pending file stands (WR-07)
         continue;
       }
       atomicRename(subtask, pending);
@@ -584,18 +720,30 @@ export function sweepStale(
   return reclaimed;
 }
 
-// ── sweepQueue: release what finished, then reclaim what went stale. ────────────────────────────
-// A claim directory whose subtask has left it and sits in done/ is finished work, whatever its age
-// and whatever its record, which is not read here: an earlier run stopped between the rename and the
-// removal. It is released and reported apart from a reclaim, because a release returns nothing to
-// pending/. A claimed entry that is not a directory stays where it is, as sweepStale leaves it, and
-// is named on `left` with every name that is not a safe queue name, so a human can remove it (WR-11).
-// `kept` names each stale claim sweepStale left because its subtask already sits in pending/ (WR-07).
+// ── sweepQueue: release what finished, then judge each claim by its origin. ─────────────────────
+// A claim directory whose subtask has left it and sits in done/ is finished work, whatever its age,
+// its record and its origin, none of which is read here: an earlier run stopped between the rename and
+// the removal. It is released and reported apart from a reclaim, because a release returns nothing to
+// pending/ and adopts no work. A claimed entry that is not a directory stays where it is, as sweepStale
+// leaves it, and is named on `left` with every name that is not a safe queue name, so a human can
+// remove it (WR-11). `kept` names each stale dead claim sweepStale left because its subtask already
+// sits in pending/ (WR-07). `dead`, `live`, `foreign` and `unknown` name each claim sweepStale left by
+// its origin (plan 49-03, D-11). The context is required: there is no sweep that does not read origins.
 export function sweepQueue(
   queueRoot: string,
   ttlMs: number,
+  context: SweepContext,
   now: number = Date.now(),
-): { released: string[]; reclaimed: string[]; kept: string[]; left: string[] } {
+): {
+  released: string[];
+  reclaimed: string[];
+  kept: string[];
+  left: string[];
+  dead: string[];
+  live: string[];
+  foreign: string[];
+  unknown: string[];
+} {
   const claimedDir = join(queueRoot, "claimed");
   const released: string[] = [];
   if (queueEntry(claimedDir) !== null) {
@@ -608,15 +756,24 @@ export function sweepQueue(
       released.push(task);
     }
   }
-  const kept: string[] = [];
-  const reclaimed = sweepStale(queueRoot, ttlMs, now, kept);
+  const lists = { kept: [] as string[], dead: [] as string[], live: [] as string[], foreign: [] as string[], unknown: [] as string[] };
+  const reclaimed = sweepStale(queueRoot, ttlMs, context, now, lists);
   const left: string[] = [];
   if (queueEntry(claimedDir) !== null) {
     for (const name of claimedEntryNames(queueRoot)) {
       if (!isSafeQueueName(name) || queueEntry(join(claimedDir, name))?.isDirectory() !== true) left.push(name);
     }
   }
-  return { released, reclaimed, kept, left: left.sort() };
+  return {
+    released,
+    reclaimed,
+    kept: lists.kept,
+    left: left.sort(),
+    dead: lists.dead.sort(),
+    live: lists.live.sort(),
+    foreign: lists.foreign.sort(),
+    unknown: lists.unknown.sort(),
+  };
 }
 
 // ── claimedEntryNames / claimedCount / freeSlots: what the width cap sees (RUN-02). ─────────────
@@ -835,34 +992,60 @@ function cell(s: string): string {
 
 // ── claimRecordFields: the one reading of a claim record (T-41-02). ─────────────────────────────
 // Exactly one `at:` line is written; more than one is `tampered`, the on-disk signature of an
-// injection that smuggled a forged `at:`. A record with no `at` value is `no-at`. An absent `by`,
-// `agent` or `level` line reads as the empty string, so an old record stays valid (D-03). A value
-// stops at its own line: an empty `by:` must not take the next line as its value.
+// injection that smuggled a forged `at:`. The same holds for the three origin lines (plan 49-03,
+// T-49-10): a second `host:`, `session:` or `pid:` line is `tampered`. A record with no `at` value is
+// `no-at`. An absent `by`, `agent`, `level`, `host`, `session` or `pid` line reads as the empty string,
+// so an old record stays valid (D-03, D-10). A value stops at its own line: an empty `by:` must not
+// take the next line as its value.
 export type ClaimRecordFields =
-  | { kind: "record"; by: string; agent: string; level: string; at: string }
+  | {
+      kind: "record";
+      by: string;
+      agent: string;
+      level: string;
+      at: string;
+      host: string;
+      session: string;
+      pid: string;
+    }
   | { kind: "tampered" }
   | { kind: "no-at" };
 
 export function claimRecordFields(text: string): ClaimRecordFields {
-  if ((text.match(/^at:/gm) ?? []).length > 1) return { kind: "tampered" };
+  for (const key of ["at", "host", "session", "pid"]) {
+    if ((text.match(new RegExp(`^${key}:`, "gm")) ?? []).length > 1) return { kind: "tampered" };
+  }
   const value = (key: string): string =>
     new RegExp(`^${key}:[ \\t]*(.*)$`, "m").exec(text)?.[1].trim() ?? "";
   const at = value("at");
   if (at === "") return { kind: "no-at" };
-  return { kind: "record", by: value("by"), agent: value("agent"), level: value("level"), at };
+  return {
+    kind: "record",
+    by: value("by"),
+    agent: value("agent"),
+    level: value("level"),
+    at,
+    host: value("host"),
+    session: value("session"),
+    pid: value("pid"),
+  };
 }
 
 // ── claimStateOf: what a claim directory's record gives the sweep and the render (WR-04). ───────
 // `usable` is a record whose `at` parses, so it has a place on the timeline. `tampered` is the
 // T-23-01 signature. `unusable` is everything else: no record, a link, a FIFO or any other non-regular
-// file, a record with no `at`, and an `at` that does not parse. readClaimRecord stays the only reader.
+// file, a record with no `at`, and an `at` that does not parse. readClaimRecord stays the only reader;
+// claimStateOfText judges text the caller already read, so the sweep reads each record once.
 type ClaimState =
   | { kind: "usable"; by: string; agent: string; level: string; at: string; atMs: number }
   | { kind: "tampered" }
   | { kind: "unusable" };
 
 function claimStateOf(claimDir: string): ClaimState {
-  const text = readClaimRecord(join(claimDir, "claim.md"));
+  return claimStateOfText(readClaimRecord(join(claimDir, "claim.md")));
+}
+
+function claimStateOfText(text: string | null): ClaimState {
   if (text === null) return { kind: "unusable" };
   const record = claimRecordFields(text);
   if (record.kind === "tampered") return { kind: "tampered" };

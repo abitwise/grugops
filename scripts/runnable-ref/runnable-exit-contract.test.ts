@@ -128,15 +128,38 @@ const HOST: Record<Runnable, string> = {
   upstream: hostCopy("upstream"),
 };
 
+/**
+ * The two names claim.js reads for a claim's origin, blanked (plan 49-03, D-08): the tests run inside a Claude Code
+ * session, which sets both, so no run inherits them (49-RESEARCH.md Pitfall 4). A blank value is recorded `unknown`.
+ */
+const NO_ORIGIN: Readonly<Record<string, string>> = { CLAUDE_PID: "", CLAUDE_CODE_SESSION_ID: "" };
+
+/** Run a runnable unfaulted (a fixture premise), with `extra` added to its environment. */
+function runPlainEnv(
+  extra: Readonly<Record<string, string>>,
+  name: Runnable,
+  ...args: string[]
+): { status: number | null; stdout: string; stderr: string } {
+  const r = spawnSync(process.execPath, [HOST[name], ...args], {
+    encoding: "utf8",
+    cwd: dirname(HOST[name]),
+    env: { ...process.env, ...NO_ORIGIN, ...extra },
+  });
+  return { status: r.status, stdout: r.stdout ?? "", stderr: r.stderr ?? "" };
+}
+
 /** Run a runnable unfaulted (a fixture premise). */
 function runPlain(name: Runnable, ...args: string[]): { status: number | null; stdout: string; stderr: string } {
-  const r = spawnSync(process.execPath, [HOST[name], ...args], { encoding: "utf8", cwd: dirname(HOST[name]) });
-  return { status: r.status, stdout: r.stdout ?? "", stderr: r.stderr ?? "" };
+  return runPlainEnv({}, name, ...args);
 }
 
 /** Run a runnable with `spec` injected by the test preload. */
 function runWith(name: Runnable, args: readonly string[], spec: Parameters<typeof runFaulted>[2]): FaultedRun {
-  return runFaulted(HOST[name], args, spec, { scratch: mkTmp("grugops-exit-contract-fault-"), cwd: dirname(HOST[name]) });
+  return runFaulted(HOST[name], args, spec, {
+    scratch: mkTmp("grugops-exit-contract-fault-"),
+    cwd: dirname(HOST[name]),
+    env: NO_ORIGIN,
+  });
 }
 
 /** The EXIT-1 shape every row shares: exit 2, empty stdout, one `Error: ` line ending in the sentence, no stack. */
@@ -228,10 +251,15 @@ function queueRepo(): string {
   return root;
 }
 
-/** `queueRepo` with `t1` claimed through the program, unfaulted. */
+/**
+ * `queueRepo` with `t1` claimed through the program, unfaulted, as a dead claim of this machine: 2026-12-17, plan 49-03
+ * (D-08, D-11), the claim records a pid that names no process now (a child started and awaited), so the sweep's TTL
+ * rule decides it.
+ */
 function claimedQueueRepo(): string {
   const root = queueRepo();
-  const r = runPlain("claim", "claim", "t1", "--by", "grugops-qe-e2e", "--root", root);
+  const gonePid = String(spawnSync(process.execPath, ["-e", ""]).pid);
+  const r = runPlainEnv({ CLAUDE_PID: gonePid }, "claim", "claim", "t1", "--by", "grugops-qe-e2e", "--root", root);
   expect(r.status, `PREMISE: the fixture claims\n${r.stderr}`).toBe(0);
   return root;
 }

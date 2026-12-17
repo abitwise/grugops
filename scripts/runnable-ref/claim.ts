@@ -3,14 +3,23 @@
 // WHAT IT IS. A kit-shipped runnable in the shape of state-roll.ts: authored here, compiled to a committed claim.js,
 // installed to tools/grugops/claim.js and run on a host with only Node present. It is the one program that moves a
 // queue record, so each step of Workflow 17 is one command and no agent runs the protocol by hand:
-//   - `claim TASK --by ADAPTER [--level LEVEL]` takes pending/TASK.md into claimed/TASK/ and writes the claim record.
+//   - `claim TASK --by ADAPTER [--level LEVEL]` takes pending/TASK.md into claimed/TASK/ and writes the claim record,
+//     with the claim's origin (plan 49-03, D-08, D-09): `host:` is the embedded hostId of this machine's hostname, never
+//     the hostname; `pid:` is CLAUDE_PID and `session:` is CLAUDE_CODE_SESSION_ID, each written as `unknown` when it is
+//     absent or outside its grammar. The pid is never this program's parent, which is the shell the host started for
+//     this one command and is gone when the command ends (49-RESEARCH.md M8).
 //   - `done TASK` moves the subtask to done/ and releases claimed/TASK/, once a sealed note exists since the claim, or,
 //     for a task a lens adapter claimed, once its lens thread for that task exists (47 D-28, 47-21 CR-01).
 //   - `now-running` renders .grugops/queue/now-running.md, the in-flight log, from claimed/.
-//   - `sweep` returns each stale claim to pending/ and releases each claim whose subtask already sits in done/. It reads
-//     queue.stale_ttl_minutes, and Workflow 17 runs it at session start only (D-11). A claim directory with no usable
-//     record counts as stale once the directory's modified time is older than that TTL (WR-04). A stale claim whose
-//     subtask is already pending is kept and reported (WR-07), and so is each claimed/ entry it cannot judge (WR-11).
+//   - `sweep` releases each claim whose subtask already sits in done/, whatever its origin, and reads every other
+//     claim's origin before any TTL decision (plan 49-03, D-08, D-10, D-11). Only a dead claim, from this machine with
+//     its process gone, is acted on: past queue.stale_ttl_minutes it returns to pending/, and inside it the claim is
+//     printed on a `dead` line and left for the Orchestrator. A claim from another machine (`foreign`), from this
+//     machine with its process still running (`live`), or with no readable origin (`unknown`: no record, a record from
+//     before origins were recorded, no recorded pid, a tampered record) is printed and left for a named human, at any
+//     age. A dead claim whose `at` does not parse is judged by the directory's modified time (WR-04). A stale dead claim
+//     whose subtask is already pending is kept and reported (WR-07), and so is each claimed/ entry it cannot judge
+//     (WR-11). Workflow 17 runs it at session start only (D-11).
 //   - `free` prints queue.wip_limit minus the claimed/ count read from disk, the number a refill trusts. It writes nothing.
 // A command that changes the queue renders the log before it reports (D-02). Two commands run in parallel each render
 // and the last rename wins, so the log can lag the disk until the next render, and `free` counts claimed/ from disk.
@@ -21,7 +30,11 @@
 //   exit 0 → the command did its work; stdout holds one line (`claimed TASK by ADAPTER`, `done TASK`,
 //            `rendered .grugops/queue/now-running.md`, `free N`), or for `sweep` the line `swept N`, then one
 //            `reclaimed TASK`, `released TASK (already done)`, `kept TASK (...)` or `left NAME (...)` line each, where a
-//            kept task's pending file already exists and a left name is a claimed/ entry the sweep cannot judge.
+//            kept task's pending file already exists and a left name is a claimed/ entry the sweep cannot judge, then
+//            one `dead TASK (this machine; its process is gone)`, `live TASK (this machine; its process is still
+//            running; a named human decides)`, `foreign TASK (another machine; a named human decides)` or `unknown TASK
+//            (origin not recorded or not readable; a named human decides)` line each, each group in name order. No
+//            line names a host id or a hostname (D-09).
 //   exit 1 → an outcome to act on, never an error: stdout holds one line (`lost TASK`; `not-done TASK: ...`, which
 //            leaves the task in claimed/; or `refused TASK: lens tasks of FOLDER are still open: ...` or
 //            `refused TASK: PATH cannot be judged (...); ...`, which leave the task in pending/ and name each open lens
@@ -92,13 +105,14 @@
 // Voice: clear professional voice (CLAUDE.md hard rule): this file moves records a human audits.
 
 import * as nodeFs from "node:fs";
+import * as nodeOs from "node:os";
 import * as nodePath from "node:path";
 
 // <runnable-embeds> GENERATED — do not edit by hand; run `npm run generate:runnable-embeds`
 import { createHash, randomUUID } from "node:crypto";
 import { type Stats, closeSync, constants as fsConstants, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, realpathSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { join, parse, resolve, sep } from "node:path";
-export const RUNNABLE_SET_STAMP = "sha256:040507316629722127d3b40625ae6c69a5fd63cca86dd658ef8d3ef4268482df";
+export const RUNNABLE_SET_STAMP = "sha256:9db0c9adb0461b79f67c9ee10e12fb1a1c3a11a85fa24a25434bd6ee2caa7b01";
 export const RUNNABLE_SET = Object.freeze(["claim.js", "note.js", "run-bounded.js", "state-check.js", "state-roll.js", "trace-render.js", "upstream.js"] as const);
 export const RUNNABLE_SELF = "claim.js";
 // from install/state-layout.ts
@@ -219,7 +233,63 @@ function atomicRename(src: string, dst: string): void {
     }
   }
 }
-export type ClaimFields = { readonly agent?: string; readonly level?: string };
+export type ClaimFields = { readonly agent?: string; readonly level?: string; readonly origin?: ClaimOrigin };
+export type ClaimOrigin = { readonly host: string; readonly session: string; readonly pid: string };
+export const ORIGIN_UNKNOWN = "unknown";
+const HOST_ID_RE = /^[0-9a-f]{16}$/;
+const SESSION_RE = /^[A-Za-z0-9._:-]{1,128}$/;
+const PID_RE = /^[1-9][0-9]{0,9}$/;
+const PID_MAX = 2_147_483_647;
+export function hostId(hostname: string): string {
+  return createHash("sha256").update(`grugops-host-v1\0${hostname}`).digest("hex").slice(0, 16);
+}
+function isRecordablePid(raw: string): boolean {
+  return PID_RE.test(raw) && Number(raw) <= PID_MAX;
+}
+export function claimOrigin(
+  pidRaw: string | undefined,
+  sessionRaw: string | undefined,
+  hostname: string,
+): ClaimOrigin {
+  return {
+    host: hostId(hostname),
+    session: sessionRaw !== undefined && SESSION_RE.test(sessionRaw) ? sessionRaw : ORIGIN_UNKNOWN,
+    pid: pidRaw !== undefined && isRecordablePid(pidRaw) ? pidRaw : ORIGIN_UNKNOWN,
+  };
+}
+export type PidLiveness = "alive" | "gone" | "unknown";
+export function pidLiveness(
+  pid: string,
+  probe: (pid: number) => void = (p) => {
+    process.kill(p, 0);
+  },
+): PidLiveness {
+  if (!isRecordablePid(pid)) return "unknown";
+  try {
+    probe(Number(pid));
+    return "alive";
+  } catch (e) {
+    const code = (e as NodeJS.ErrnoException).code;
+    if (code === "EPERM") return "alive";
+    if (code === "ESRCH") return "gone";
+    return "unknown";
+  }
+}
+export type ClaimOriginClass = "foreign" | "live" | "dead" | "unknown";
+export function classifyClaimOrigin(
+  fields: ClaimRecordFields | null,
+  thisHost: string,
+  liveness: (pid: string) => PidLiveness,
+): ClaimOriginClass {
+  if (fields === null || fields.kind !== "record") return "unknown";
+  if (!HOST_ID_RE.test(fields.host)) return "unknown";
+  if (fields.host !== thisHost) return "foreign";
+  if (!isRecordablePid(fields.pid)) return "unknown";
+  const alive = liveness(fields.pid);
+  if (alive === "alive") return "live";
+  if (alive === "gone") return "dead";
+  return "unknown";
+}
 function takeClaim(
   queueRoot: string,
   task: string,
@@ -231,8 +301,16 @@ function takeClaim(
   // smuggle a forged `at:` line ahead of the real one, and sweepStale's first-match regex would
   // then read the forged timestamp — making a stale claim un-sweepable forever (queue-lock DoS).
   // Reject any `by`, `agent` or `level` carrying a CR or LF before writing the record: all three are
-  // written raw, ahead of `at:`.
-  for (const [name, value] of [["by", by], ["agent", fields.agent], ["level", fields.level]]) {
+  // written raw, ahead of `at:`. The three origin values (plan 49-03, T-49-10) are written raw after
+  // `at:`, and a newline there would smuggle a second `host:`, `session:`, `pid:` or `at:` line.
+  for (const [name, value] of [
+    ["by", by],
+    ["agent", fields.agent],
+    ["level", fields.level],
+    ["host", fields.origin?.host],
+    ["session", fields.origin?.session],
+    ["pid", fields.origin?.pid],
+  ]) {
     if (value !== undefined && /[\r\n]/.test(value)) {
       throw new Error(
         `claim: invalid "${name}" — must be single-line (no embedded newline): ${JSON.stringify(value)}`,
@@ -251,10 +329,14 @@ function takeClaim(
   const at = new Date().toISOString();
   const agent = fields.agent === undefined ? "" : `agent: ${fields.agent}\n`;
   const level = fields.level === undefined ? "" : `level: ${fields.level}\n`;
+  const origin =
+    fields.origin === undefined
+      ? ""
+      : `host: ${fields.origin.host}\nsession: ${fields.origin.session}\npid: ${fields.origin.pid}\n`;
   try {
     writeFileSync(
       join(claimDir, "claim.md"),
-      `---\nby: ${by}\n${agent}${level}at: ${at}\ntask: ${task}\n---\n`,
+      `---\nby: ${by}\n${agent}${level}at: ${at}\n${origin}task: ${task}\n---\n`,
       "utf8",
     );
   } catch (e) {
@@ -285,6 +367,7 @@ export function claimPending(
   task: string,
   by: string,
   level?: string,
+  origin?: ClaimOrigin,
 ): ClaimOutcome {
   assertSafeQueueTask(task);
   const refusal = claimOwnerRefusal(by);
@@ -347,7 +430,7 @@ export function claimPending(
     }
     // `agent` repeats `by` (D-30): the three readers of `by` stay as they are, and the two lines
     // cannot differ here.
-    at = takeClaim(queueRoot, task, by, { agent: by, level });
+    at = takeClaim(queueRoot, task, by, { agent: by, level, origin });
   } catch (e) {
     return { kind: "refused", reason: `claim of ${task} failed: ${(e as Error).message}` };
   }
@@ -482,11 +565,23 @@ function stagePath(queueRoot: string, task: string, stage: QueueStage): string {
     ? join(queueRoot, "claimed", task, `${task}.md`)
     : join(queueRoot, stage, `${task}.md`);
 }
+export type SweepContext = {
+  readonly host: string;
+  readonly liveness: (pid: string) => PidLiveness;
+};
+export type SweepLists = {
+  readonly kept?: string[];
+  readonly dead?: string[];
+  readonly live?: string[];
+  readonly foreign?: string[];
+  readonly unknown?: string[];
+};
 export function sweepStale(
   queueRoot: string,
   ttlMs: number,
+  context: SweepContext,
   now: number = Date.now(),
-  kept: string[] = [],
+  lists: SweepLists = {},
 ): string[] {
   const claimedDir = join(queueRoot, "claimed");
   if (queueEntry(claimedDir) === null) return [];
@@ -497,23 +592,31 @@ export function sweepStale(
     const claimDir = join(claimedDir, task);
     const entry = queueEntry(claimDir);
     if (entry === null || !entry.isDirectory()) continue; // no claim directory; it stays where it is
-    // Defense-in-depth (CR-02): the design writes EXACTLY ONE `at:` line. More than one is a
-    // tampered/malformed record (the on-disk signature of a `by`-injection that smuggled a forged
-    // `at:`). Do NOT trust the first match — treat the claim as compromised and reclaim it, rather
-    // than leaving it un-sweepable forever.
-    const claim = claimStateOf(claimDir);
-    if (claim.kind !== "tampered") {
-      const since = claim.kind === "usable" ? claim.atMs : entry.mtimeMs;
-      if (now - since <= ttlMs) continue; // fresh (within TTL) → leave it alone
+    // One read of the record. A record with more than one `at:`, `host:`, `session:` or `pid:` line is
+    // tampered (CR-02): it carries no origin to trust, so it is `unknown` and left, never reclaimed.
+    const text = readClaimRecord(join(claimDir, "claim.md"));
+    const origin = classifyClaimOrigin(
+      text === null ? null : claimRecordFields(text),
+      context.host,
+      context.liveness,
+    );
+    if (origin !== "dead") {
+      lists[origin]?.push(task);
+      continue;
     }
-    // Reclaim: stale-by-TTL OR tampered (multi-`at`). Return the subtask to pending/ (atomic
-    // rename) BEFORE releasing the claim dir, then remove the claim directory. Wall-clock only —
-    // no liveness probe.
+    const claim = claimStateOfText(text);
+    const since = claim.kind === "usable" ? claim.atMs : entry.mtimeMs;
+    if (now - since <= ttlMs) {
+      lists.dead?.push(task); // a dead claim inside the TTL: left for the Orchestrator (D-13)
+      continue;
+    }
+    // Reclaim a dead claim past the TTL. Return the subtask to pending/ (atomic rename) BEFORE releasing
+    // the claim dir, then remove the claim directory.
     const subtask = join(claimDir, `${task}.md`);
     if (queueEntry(subtask) !== null) {
       const pending = stagePath(queueRoot, task, "pending");
       if (queueEntry(pending) !== null) {
-        kept.push(task); // a newer pending file stands (WR-07)
+        lists.kept?.push(task); // a newer pending file stands (WR-07)
         continue;
       }
       atomicRename(subtask, pending);
@@ -526,8 +629,18 @@ export function sweepStale(
 export function sweepQueue(
   queueRoot: string,
   ttlMs: number,
+  context: SweepContext,
   now: number = Date.now(),
-): { released: string[]; reclaimed: string[]; kept: string[]; left: string[] } {
+): {
+  released: string[];
+  reclaimed: string[];
+  kept: string[];
+  left: string[];
+  dead: string[];
+  live: string[];
+  foreign: string[];
+  unknown: string[];
+} {
   const claimedDir = join(queueRoot, "claimed");
   const released: string[] = [];
   if (queueEntry(claimedDir) !== null) {
@@ -540,15 +653,24 @@ export function sweepQueue(
       released.push(task);
     }
   }
-  const kept: string[] = [];
-  const reclaimed = sweepStale(queueRoot, ttlMs, now, kept);
+  const lists = { kept: [] as string[], dead: [] as string[], live: [] as string[], foreign: [] as string[], unknown: [] as string[] };
+  const reclaimed = sweepStale(queueRoot, ttlMs, context, now, lists);
   const left: string[] = [];
   if (queueEntry(claimedDir) !== null) {
     for (const name of claimedEntryNames(queueRoot)) {
       if (!isSafeQueueName(name) || queueEntry(join(claimedDir, name))?.isDirectory() !== true) left.push(name);
     }
   }
-  return { released, reclaimed, kept, left: left.sort() };
+  return {
+    released,
+    reclaimed,
+    kept: lists.kept,
+    left: left.sort(),
+    dead: lists.dead.sort(),
+    live: lists.live.sort(),
+    foreign: lists.foreign.sort(),
+    unknown: lists.unknown.sort(),
+  };
 }
 export function claimedEntryNames(queueRoot: string): string[] {
   const entries = readdirSync(join(queueRoot, "claimed"), { withFileTypes: true });
@@ -699,23 +821,45 @@ function cell(s: string): string {
   return s.replace(/\\/g, "\\\\").replace(/\|/g, "\\|").replace(/\r?\n/g, " ");
 }
 export type ClaimRecordFields =
-  | { kind: "record"; by: string; agent: string; level: string; at: string }
+  | {
+      kind: "record";
+      by: string;
+      agent: string;
+      level: string;
+      at: string;
+      host: string;
+      session: string;
+      pid: string;
+    }
   | { kind: "tampered" }
   | { kind: "no-at" };
 export function claimRecordFields(text: string): ClaimRecordFields {
-  if ((text.match(/^at:/gm) ?? []).length > 1) return { kind: "tampered" };
+  for (const key of ["at", "host", "session", "pid"]) {
+    if ((text.match(new RegExp(`^${key}:`, "gm")) ?? []).length > 1) return { kind: "tampered" };
+  }
   const value = (key: string): string =>
     new RegExp(`^${key}:[ \\t]*(.*)$`, "m").exec(text)?.[1].trim() ?? "";
   const at = value("at");
   if (at === "") return { kind: "no-at" };
-  return { kind: "record", by: value("by"), agent: value("agent"), level: value("level"), at };
+  return {
+    kind: "record",
+    by: value("by"),
+    agent: value("agent"),
+    level: value("level"),
+    at,
+    host: value("host"),
+    session: value("session"),
+    pid: value("pid"),
+  };
 }
 type ClaimState =
   | { kind: "usable"; by: string; agent: string; level: string; at: string; atMs: number }
   | { kind: "tampered" }
   | { kind: "unusable" };
 function claimStateOf(claimDir: string): ClaimState {
-  const text = readClaimRecord(join(claimDir, "claim.md"));
+  return claimStateOfText(readClaimRecord(join(claimDir, "claim.md")));
+}
+function claimStateOfText(text: string | null): ClaimState {
   if (text === null) return { kind: "unusable" };
   const record = claimRecordFields(text);
   if (record.kind === "tampered") return { kind: "tampered" };
@@ -1502,7 +1646,9 @@ function runClaim(task: string): void {
   ensureQueueDirs();
   let outcome: ClaimOutcome;
   try {
-    outcome = claimPending(queueRoot, task, by, flags.get("--level"));
+    // The origin (plan 49-03, D-08): the host program's pid and session from its environment, and this machine.
+    const origin = claimOrigin(process.env.CLAUDE_PID, process.env.CLAUDE_CODE_SESSION_ID, nodeOs.hostname());
+    outcome = claimPending(queueRoot, task, by, flags.get("--level"), origin);
   } catch (e) {
     couldNotRun(`${(e as Error).message}.`);
   }
@@ -1659,7 +1805,9 @@ function runDone(task: string): void {
   const claimText = recordTextOrNull(claimRel);
   if (claimText === null) couldNotRun(`${claimDirRel}/ holds no claim record.`);
   const record = claimRecordFields(claimText);
-  if (record.kind === "tampered") couldNotRun(`the claim record ${claimRel} is tampered: it has more than one at: line.`);
+  if (record.kind === "tampered") {
+    couldNotRun(`the claim record ${claimRel} is tampered: it has more than one at:, host:, session: or pid: line.`);
+  }
   if (record.kind === "no-at") couldNotRun(`the claim record ${claimRel} has no at: value.`);
   if (Number.isNaN(Date.parse(record.at))) {
     couldNotRun(`the claim record ${claimRel} says at: ${record.at}, which is not a timestamp.`);
@@ -1743,7 +1891,9 @@ function runSweep(): void {
   ensureQueueDirs();
   refuseClaimLinks();
   queueChange = "The sweep may have moved tasks before it stopped; run sweep again.";
-  const swept = sweepQueue(queueRoot, config.stale_ttl_minutes * MINUTE_MS);
+  // This machine and the liveness probe (plan 49-03, D-08): the sweep acts only on a dead claim of this machine.
+  const context = { host: hostId(nodeOs.hostname()), liveness: (pid: string) => pidLiveness(pid) };
+  const swept = sweepQueue(queueRoot, config.stale_ttl_minutes * MINUTE_MS, context);
   const reclaimed = [...swept.reclaimed].sort();
   const released = [...swept.released].sort();
   const changes = [
@@ -1756,6 +1906,11 @@ function runSweep(): void {
     ...changes,
     ...[...swept.kept].sort().map((task) => `kept ${task} (pending/${task}.md already exists, so the claim stays)`),
     ...[...swept.left].sort().map((name) => `left ${name} (not a claim the sweep can judge)`),
+    // Plan 49-03 (D-11): every claim the sweep left by its origin. No line names a host id (D-09).
+    ...[...swept.dead].sort().map((task) => `dead ${task} (this machine; its process is gone)`),
+    ...[...swept.live].sort().map((task) => `live ${task} (this machine; its process is still running; a named human decides)`),
+    ...[...swept.foreign].sort().map((task) => `foreign ${task} (another machine; a named human decides)`),
+    ...[...swept.unknown].sort().map((task) => `unknown ${task} (origin not recorded or not readable; a named human decides)`),
   ];
   for (const note of config.notes) if (note.startsWith("queue.stale_ttl_minutes ")) lines.push(`(${note})`);
   process.stdout.write(lines.map((line) => `${printable(line)}\n`).join(""));

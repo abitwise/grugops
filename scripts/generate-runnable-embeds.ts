@@ -265,6 +265,10 @@ export function runnableSpecs(set: readonly EmbedSpec[]): readonly EmbedSpec[] {
  * scripts/bounded-run-model.ts, which imports nothing: the `bounded_run` defaults and parser, the `--time` and
  * `--memory` argument rules, the byte and GiB arithmetic and the exit codes, so the runnable restates no bound. The row
  * sits after the upstream.ts row and before the module row. EMBED_SPEC_COUNT moves from 7 to 8.
+ * Plan 49-03 Task 1 (2026-12-17, RECOV-01, D-08..D-11) adds hostId, claimOrigin, pidLiveness and classifyClaimOrigin
+ * to the scripts/claim.ts roots of the claim.ts row: `claim` records where a claim came from, and `sweep` reads that
+ * origin before any TTL decision. sweepQueue was a root already and now reaches classifyClaimOrigin through
+ * sweepStale; the roots name all four so the runnable can call each. EMBED_SPEC_COUNT stays 8.
  */
 export const EMBED_SPECS: readonly EmbedSpec[] = Object.freeze([
   {
@@ -490,6 +494,10 @@ export const EMBED_SPECS: readonly EmbedSpec[] = Object.freeze([
           "freeSlots",
           "parseQueueConfig",
           "sweepQueue",
+          "hostId",
+          "claimOrigin",
+          "pidLiveness",
+          "classifyClaimOrigin",
         ],
       },
       {
