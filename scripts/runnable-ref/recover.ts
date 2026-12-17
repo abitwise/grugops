@@ -42,8 +42,9 @@
 // working tree: its only writes are git objects, one new branch per salvage, and the temporary index, whose directory it
 // removes when the snapshot is written. `worktrees remove` deletes only the worktrees the answer names and their merged
 // branches, never with a force flag, so git's own refusals stand and are printed. Every git call is exec
-// form with the shell option off, a 20 s timeout, and the embedded recoverGitEnv, which drops every inherited `GIT_*`
-// variable and sets GIT_OPTIONAL_LOCKS=0, so a status read never rewrites the real index (T-49-17). The salvage
+// form with the shell option off, a 20 s timeout (10 minutes for a removal, because a stop halfway would leave half a
+// worktree), and the embedded recoverGitEnv, which drops every inherited `GIT_*` variable and sets
+// GIT_OPTIONAL_LOCKS=0, so a status read never rewrites the real index (T-49-17). The salvage
 // commit's author and committer are the fixed `grugops salvage <salvage@grugops.invalid>` (49-RESEARCH.md A5), and its
 // subject ends in `unverified` (T-49-21). A salvage branch stays local; Workflow 17 forbids an agent to push or merge it.
 //
@@ -96,7 +97,7 @@ import * as nodePath from "node:path";
 
 // <runnable-embeds> GENERATED — do not edit by hand; run `npm run generate:runnable-embeds`
 import { createHash } from "node:crypto";
-export const RUNNABLE_SET_STAMP = "sha256:2f3f307247badee030baeca19914455ef184ebcc5447a9285a9627c9032f7139";
+export const RUNNABLE_SET_STAMP = "sha256:e7c3c84f67198ec4397dd44a02a8160b42d9e625a857da7587692b1bd582fcd4";
 export const RUNNABLE_SET = Object.freeze(["claim.js", "note.js", "recover.js", "run-bounded.js", "state-check.js", "state-roll.js", "trace-render.js", "upstream.js"] as const);
 export const RUNNABLE_SELF = "recover.js";
 // from scripts/state-rules.ts
@@ -214,17 +215,18 @@ export type WorktreeFacts = {
   readonly locked: string | null;
   readonly ignored: readonly string[];
   readonly uncommitted: boolean;
+  readonly unchecked: readonly string[];
   readonly containedElsewhere: boolean;
 };
 export type RemovalVerdict = { readonly kind: "removable" } | { readonly kind: "refused"; readonly reason: string };
 export function classifyWorktreeRemoval(facts: WorktreeFacts): RemovalVerdict {
   const refused = (reason: string): RemovalVerdict => ({ kind: "refused", reason });
   if (facts.locked !== null) return refused(facts.locked === "" ? "locked" : `locked (${facts.locked})`);
-  if (facts.ignored.length > 0) {
-    const more = facts.ignored.length > 3 ? ` and ${facts.ignored.length - 3} more` : "";
-    return refused(`ignored files (${facts.ignored.slice(0, 3).join(", ")}${more})`);
-  }
+  const named = (paths: readonly string[]): string =>
+    `(${paths.slice(0, 3).join(", ")}${paths.length > 3 ? ` and ${paths.length - 3} more` : ""})`;
+  if (facts.ignored.length > 0) return refused(`ignored files ${named(facts.ignored)}`);
   if (facts.uncommitted) return refused("uncommitted changes");
+  if (facts.unchecked.length > 0) return refused(`files git does not check for changes ${named(facts.unchecked)}`);
   if (!facts.containedElsewhere) return refused("commits no other branch contains");
   return { kind: "removable" };
 }
@@ -300,6 +302,9 @@ const USAGE =
 /** How long one git call may run, in milliseconds. */
 const GIT_TIMEOUT_MS = 20_000;
 
+/** How long one worktree removal may run, in milliseconds: a stop halfway would leave half a worktree behind. */
+const REMOVE_TIMEOUT_MS = 10 * 60_000;
+
 /** The most output one git call may give, in bytes. */
 const GIT_MAX_BUFFER = 64 * 1024 * 1024;
 
@@ -318,30 +323,43 @@ const HUMAN_WORK_LINE = `${MAIN_CHECKOUT} may hold a human's own work in progres
  */
 const AGENT_WORKTREES_REL = ".claude/worktrees";
 
-/** What one git call gave. */
-type GitRun = { readonly status: number | null; readonly stdout: string; readonly stderr: string };
+/** What one git call gave; `stopped` says why it has no exit status: it could not start, timed out or was killed. */
+type GitRun = { readonly status: number | null; readonly stdout: string; readonly stderr: string; readonly stopped: string | null };
 
 /**
- * Runs `git -C <dir> <args>`: exec form with the shell option off, a 20 s timeout, the embedded recoverGitEnv with
- * `extra` laid over it. A launch failure, a timeout or a signal is could-not-run.
+ * Runs `git -C <dir> <args>`: exec form with the shell option off, a timeout, the embedded recoverGitEnv with `extra`
+ * laid over it. A launch failure, a timeout or a signal is reported in `stopped`, for the caller to judge.
  */
-function git(dir: string, args: readonly string[], extra: Readonly<Record<string, string>> = {}): GitRun {
+function tryGit(
+  dir: string,
+  args: readonly string[],
+  extra: Readonly<Record<string, string>> = {},
+  timeout: number = GIT_TIMEOUT_MS,
+): GitRun {
   const r = nodeChild.spawnSync("git", ["-C", dir, ...args], {
     shell: false,
-    timeout: GIT_TIMEOUT_MS,
+    timeout,
     maxBuffer: GIT_MAX_BUFFER,
     windowsHide: true,
     encoding: "utf8",
     env: { ...recoverGitEnv(process.env), ...extra },
   });
-  if (r.error !== undefined) couldNotRun(`git ${args[0]} could not run in ${dir}: ${r.error.message}`);
-  if (r.signal !== null) couldNotRun(`git ${args[0]} was stopped by ${r.signal} in ${dir}`);
-  return { status: r.status, stdout: r.stdout ?? "", stderr: r.stderr ?? "" };
+  let stopped: string | null = null;
+  if (r.error !== undefined) stopped = `git ${args[0]} could not run in ${dir}: ${r.error.message}`;
+  else if (r.signal !== null) stopped = `git ${args[0]} was stopped by ${r.signal} in ${dir}`;
+  return { status: stopped === null ? r.status : null, stdout: r.stdout ?? "", stderr: r.stderr ?? "", stopped };
 }
 
-/** The first non-empty line of a git call's stderr, or its exit status when it printed none. */
+/** tryGit, where a launch failure, a timeout or a signal is could-not-run. */
+function git(dir: string, args: readonly string[], extra: Readonly<Record<string, string>> = {}): GitRun {
+  const run = tryGit(dir, args, extra);
+  if (run.stopped !== null) couldNotRun(run.stopped);
+  return run;
+}
+
+/** Why a git call failed: why it stopped, else the first non-empty line of its stderr, else its exit status. */
 function complaint(run: GitRun): string {
-  return run.stderr.split("\n").map((l) => l.trim()).find((l) => l !== "") ?? `exit status ${run.status}`;
+  return run.stopped ?? run.stderr.split("\n").map((l) => l.trim()).find((l) => l !== "") ?? `exit status ${run.status}`;
 }
 
 /** `git -C <dir> <args>` that must exit 0; its stdout. Any other status is could-not-run, naming git's complaint. */
@@ -426,7 +444,7 @@ function ignoredLines(dir: string, where: string): string[] {
 
 /**
  * An agent worktree git lists: its real directory, the path below the top level its lines name it by, git's record of
- * it, and whether its directory is gone.
+ * it, and whether its directory is missing.
  */
 type AgentWorktree = { readonly dir: string; readonly where: string; readonly record: WorktreeRecord; readonly gone: boolean };
 
@@ -456,7 +474,7 @@ function realPathOfMissing(path: string): string {
 /**
  * The agent worktrees of the checkout at `top`, in path order (D-20), or null when `.claude` or `.claude/worktrees` is
  * a symbolic link (T-49-20). Each one's real path lies below the real path of `.claude/worktrees/`; a worktree anywhere
- * else is never returned. One whose directory is missing, or that git calls prunable, is marked `gone`.
+ * else is never returned. One whose directory is missing is marked `gone`.
  */
 function agentWorktrees(top: string): AgentWorktree[] | null {
   const realTop = nodeFs.realpathSync(top);
@@ -475,7 +493,7 @@ function agentWorktrees(top: string): AgentWorktree[] | null {
   for (const record of records) {
     const real = realPathOfMissing(record.path);
     if (!isBelow(base, real)) continue;
-    const gone = record.prunable !== null || lstatOrNull(record.path) === null;
+    const gone = lstatOrNull(record.path) === null;
     found.push({ dir: real, where: nodePath.relative(realTop, real).split(nodePath.sep).join("/"), record, gone });
   }
   return found.sort((a, b) => (a.where < b.where ? -1 : a.where > b.where ? 1 : 0));
@@ -532,17 +550,40 @@ const LINKED_LINE = `refused ${AGENT_WORKTREES_REL} is a symbolic link; worktree
 /** The ref of a local branch. */
 const branchRef = (branch: string): string => `refs/heads/${branch}`;
 
-/** The removal verdict on `w`, from its lock, its status and the refs that contain its commit (D-21). Reads only. */
+/**
+ * The removal verdict on `w`, from its lock, its status, its index marks and the refs that contain its commit (D-21).
+ * Reads only. A worktree git cannot read is refused with git's words, so it never hides the rest of the list.
+ *
+ * The status call names its own options, because `git worktree remove` trusts the repository's config: under
+ * `status.showUntrackedFiles=no` it would delete an untracked file without a word (T-49-22).
+ */
 function removalVerdict(top: string, w: AgentWorktree): RemovalVerdict {
-  const entries = parsePorcelainZ(gitOk(w.dir, ["status", "--porcelain=v1", "-z", "--ignored"]));
-  if (entries === null) return couldNotRun(`git status gave output this program cannot read in ${w.dir}`);
-  const containing = gitOk(top, ["for-each-ref", "--contains", w.record.head ?? "", "--format=%(refname)", "refs/heads", "refs/remotes"]);
+  const refused = (reason: string): RemovalVerdict => ({ kind: "refused", reason });
+  const locked = w.record.locked;
+  if (locked !== null) return classifyWorktreeRemoval({ locked, ignored: [], uncommitted: false, unchecked: [], containedElsewhere: true });
+  // In a directory without its .git file every git call would read the checkout above it instead.
+  if (w.record.prunable !== null) return refused(`git calls it prunable (${w.record.prunable}), but its directory is there`);
+  const reads = {
+    status: tryGit(w.dir, ["status", "--porcelain=v1", "-z", "--ignored", "--untracked-files=normal", "--ignore-submodules=none"]),
+    "ls-files": tryGit(w.dir, ["ls-files", "-v", "-z"]),
+    "for-each-ref": tryGit(top, ["for-each-ref", "--contains", w.record.head ?? "", "--format=%(refname)", "refs/heads", "refs/remotes"]),
+  };
+  for (const [name, read] of Object.entries(reads)) {
+    if (read.status !== 0) return refused(`git ${name} failed: ${complaint(read)}`);
+  }
+  const entries = parsePorcelainZ(reads.status.stdout);
+  if (entries === null) return refused("git status gave output this program cannot read");
   const own = w.record.branch === null ? null : branchRef(w.record.branch);
   return classifyWorktreeRemoval({
-    locked: w.record.locked,
+    locked,
     ignored: entries.filter((e) => e.xy === "!!").map((e) => e.path),
     uncommitted: entries.some((e) => e.xy !== "!!"),
-    containedElsewhere: containing.split("\n").some((ref) => ref !== "" && ref !== own),
+    // `ls-files -v` prints `TAG PATH`: a lower-case tag is assume-unchanged, S is skip-worktree. A sparse checkout marks
+    // files it leaves off the disk, so only a file that is there can hold a hidden edit.
+    unchecked: nulFields(reads["ls-files"].stdout)
+      .filter((f) => /^[a-zS] /.test(f) && lstatOrNull(nodePath.join(w.dir, f.slice(2))) !== null)
+      .map((f) => f.slice(2)),
+    containedElsewhere: reads["for-each-ref"].stdout.split("\n").some((ref) => ref !== "" && ref !== own),
   });
 }
 
@@ -590,13 +631,13 @@ function removeWorktree(top: string, where: string): Outcome {
   if (w === undefined) return { lines: [`refused ${where}: it is no longer there`], code: 1 };
   const verdict = removalVerdict(top, w);
   if (verdict.kind === "refused") return { lines: [`refused ${where}: ${verdict.reason}`], code: 1 };
-  const run = git(top, ["worktree", "remove", "--", w.dir]);
+  const run = tryGit(top, ["worktree", "remove", "--", w.dir], {}, REMOVE_TIMEOUT_MS);
   if (run.status !== 0) return { lines: [`refused ${where}: git said ${complaint(run)}`], code: 1 };
   removed?.push(where);
   const lines = [`removed ${where}`];
   const branch = w.record.branch;
   if (branch !== null) {
-    const deleted = git(top, ["branch", "-d", "--", branch]);
+    const deleted = tryGit(top, ["branch", "-d", "--", branch]);
     lines.push(deleted.status === 0 ? `deleted branch ${branch}` : `kept branch ${branch}: ${complaint(deleted)}`);
   }
   return { lines, code: 0 };
@@ -616,7 +657,7 @@ function removeWorktrees(top: string, answer: string, fingerprint: string): Outc
   return { lines: outcomes.flatMap((o) => o.lines), code: outcomes.some((o) => o.code === 1) ? 1 : 0 };
 }
 
-/** `salvage`: the main checkout, then each agent worktree whose directory is there. */
+/** `salvage`: the main checkout, then each agent worktree whose directory is there and that git can open. */
 function salvage(top: string, task: string, adapter: string): Outcome {
   const probe = salvageBranchName(task, new Date(), "0000000");
   if (probe === null || git(top, ["check-ref-format", "--branch", probe]).status !== 0) {
@@ -628,7 +669,7 @@ function salvage(top: string, task: string, adapter: string): Outcome {
   if (worktrees === null) {
     reports.push({ kind: "refused", lines: [`refused ${AGENT_WORKTREES_REL} is a symbolic link; worktrees there were not salvaged`] });
   } else {
-    for (const w of worktrees) if (!w.gone) reports.push(salvageCheckout(w.dir, w.where, task, adapter));
+    for (const w of worktrees) if (!w.gone && w.record.prunable === null) reports.push(salvageCheckout(w.dir, w.where, task, adapter));
   }
   return { lines: reports.flatMap((r) => r.lines), code: reports.some((r) => r.kind === "refused") ? 1 : 0 };
 }

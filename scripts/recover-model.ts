@@ -22,8 +22,8 @@
 // it, and a host with no git identity configured can still salvage. The `.invalid` domain can receive no mail.
 //
 // THE REMOVAL VERDICT (D-21, T-49-22, T-49-23). `git worktree remove` deletes ignored files without a word
-// (49-RESEARCH.md M11), so a worktree is removable only when it is unlocked, holds no ignored file and no uncommitted
-// change, and another local branch or remote-tracking ref contains its commit. Every other one is refused with one
+// (49-RESEARCH.md M11), and so does an edit under an assume-unchanged or skip-worktree mark. So a worktree is removable
+// only when it is unlocked, holds no ignored file, no uncommitted change and no such marked file, and another local branch or remote-tracking ref contains its commit. Every other one is refused with one
 // reason and gets no number, so no answer reaches it. The fingerprint names the numbered list a human answered, so an
 // answer to a list that has changed since is refused whole (T-49-25).
 //
@@ -174,12 +174,14 @@ export function parseWorktreeListZ(text: string): readonly WorktreeRecord[] | nu
 
 /**
  * What the removal verdict reads about one worktree: git's lock reason ("" when it gave none) or null when unlocked,
- * its ignored paths, whether it holds any other change, and whether a ref other than its own branch contains its commit.
+ * its ignored paths, whether it holds any other change, the files on disk that an assume-unchanged or skip-worktree mark
+ * keeps out of git's check, and whether a ref other than its own branch contains its commit.
  */
 export type WorktreeFacts = {
   readonly locked: string | null;
   readonly ignored: readonly string[];
   readonly uncommitted: boolean;
+  readonly unchecked: readonly string[];
   readonly containedElsewhere: boolean;
 };
 
@@ -187,17 +189,17 @@ export type WorktreeFacts = {
 export type RemovalVerdict = { readonly kind: "removable" } | { readonly kind: "refused"; readonly reason: string };
 
 /**
- * The removal verdict (D-21). The first reason wins, in the order lock, ignored files, uncommitted changes, commits no
- * other ref contains. The ignored reason names at most three paths, then counts the rest.
+ * The removal verdict (D-21). The first reason wins, in the order lock, ignored files, uncommitted changes, files git
+ * does not check, commits no other ref contains. A reason names at most three paths, then counts the rest.
  */
 export function classifyWorktreeRemoval(facts: WorktreeFacts): RemovalVerdict {
   const refused = (reason: string): RemovalVerdict => ({ kind: "refused", reason });
   if (facts.locked !== null) return refused(facts.locked === "" ? "locked" : `locked (${facts.locked})`);
-  if (facts.ignored.length > 0) {
-    const more = facts.ignored.length > 3 ? ` and ${facts.ignored.length - 3} more` : "";
-    return refused(`ignored files (${facts.ignored.slice(0, 3).join(", ")}${more})`);
-  }
+  const named = (paths: readonly string[]): string =>
+    `(${paths.slice(0, 3).join(", ")}${paths.length > 3 ? ` and ${paths.length - 3} more` : ""})`;
+  if (facts.ignored.length > 0) return refused(`ignored files ${named(facts.ignored)}`);
   if (facts.uncommitted) return refused("uncommitted changes");
+  if (facts.unchecked.length > 0) return refused(`files git does not check for changes ${named(facts.unchecked)}`);
   if (!facts.containedElsewhere) return refused("commits no other branch contains");
   return { kind: "removable" };
 }
