@@ -26,7 +26,7 @@ grugops version `3.1.0`.
    # other agents: --codex --antigravity --opencode --copilot --pi (any mix, one flag each)
    ```
 
-   In Windows PowerShell 5.1, type `npx.cmd grugops@3.1.0 --claude`. The shared kit lands in `~/.grugops`; your repository gets only per-repo state. To install from a checkout instead (contributors, offline use), see [install/README.md](install/README.md).
+   In Windows PowerShell 5.1, type `npx.cmd grugops@3.1.0 --claude`. The shared kit lands in `~/.grugops`; your repository gets only per-repo state. Settings live in `.grugops/factory.config.json`; every field is described in `<kit>/config/factory.config.md` (`~/.grugops/agent-factory/config/factory.config.md` by default), and the installer's closing notes print that path. To install from a checkout instead (contributors, offline use), see [install/README.md](install/README.md).
 
 <!-- claim: C-28-006 -->
    The installer never overwrites or deletes your content; re-running it is safe, and `npx grugops@3.1.0 uninstall --claude` removes only what was added. Add `--dry-run` to any of these commands to preview the changes first.

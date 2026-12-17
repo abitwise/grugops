@@ -7663,7 +7663,10 @@ function reportMarkerUnchanged(defect: MarkerDefect): void {
   report("skipped", `${MARKER_REL} (left unchanged — ${markerDefectText(defect)}; see the verify line above)`);
 }
 
-function writeMarker(): void {
+// Returns the kit root the marker records (under DRY_RUN, the one a real run would record), or null when this run recorded
+// none, so the closing notes name the field reference at that path and never at one it did not record (plan 49-07,
+// 2026-12-17, TIDY-01).
+function writeMarker(): string | null {
   const markerRel = ".grugops/install.json";
   const previousMarker = readInstallMarker(TARGET);
   // WR-05: a marker that exists but cannot be read holds records this run cannot see. Overwriting it
@@ -7677,12 +7680,12 @@ function writeMarker(): void {
   // unusable then, install refused before any write (plan 34.1-59, D-45, DI-25, installRefusal) and never gets here.
   if (previousMarker.state === "unreadable") {
     reportMarkerUnchanged(previousMarker.defect);
-    return;
+    return null;
   }
   const here = realTargetPath(TARGET);
   if (here === null) {
     verify(`${markerRel}: the real path of ${TARGET} could not be read, so the marker could not be bound to it and was not written.`);
-    return;
+    return null;
   }
   if (previousMarker.state === "unbound") {
     report(
@@ -7759,7 +7762,7 @@ function writeMarker(): void {
   const markerGate = readForWrite(TARGET, markerPath);
   if (markerGate.state === "blocked") {
     verify(`${markerRel}: ${blockedAt(markerGate, markerPath)}. The marker was not written.`);
-    return;
+    return null;
   }
   // The kit fields describe the kit in the target: from this run when it wrote the kit or when Claude Code is not
   // installed here after it, else from the previous marker (see A RUN THAT WROTE NO KIT FILE above), and kitRoot with
@@ -7778,12 +7781,12 @@ function writeMarker(): void {
   }
   if (DRY_RUN) {
     report("would-add", ".grugops/install.json (marker)");
-    return;
+    return keptKitRoot ?? KIT_ROOT;
   }
   const markerDirWhy = mkdirp(join(TARGET, ".grugops"));
   if (markerDirWhy !== null) {
     verify(`${markerRel}: ${markerDirWhy}. The marker was not written.`);
-    return;
+    return null;
   }
   // The ledger this write records, computed once (after the mkdirp above, so a .grugops/ it created is recorded): the
   // next entries, or none of this run's when the previous ledger is malformed and is written back raw.
@@ -7822,9 +7825,9 @@ function writeMarker(): void {
   } else {
     marker.ledger = ledgerJson(nextEntries ?? []);
   }
-  if (writeTargetFile(markerPath, JSON.stringify(marker, null, 2) + "\n", markerGate.state, markerRel)) {
-    report("created", ".grugops/install.json (marker)");
-  }
+  if (!writeTargetFile(markerPath, JSON.stringify(marker, null, 2) + "\n", markerGate.state, markerRel)) return null;
+  report("created", ".grugops/install.json (marker)");
+  return keptKitRoot ?? KIT_ROOT;
 }
 
 // nextLedgerEntries: the entries writeMarker records, from this run's maps and the previous `ok` (or
@@ -11299,7 +11302,7 @@ if (SELECTED_KINDS.has("opencode-command")) {
 }
 
 // 8. Write the install marker (grugops-owned; overwritten unconditionally).
-writeMarker();
+const recordedKitRoot = writeMarker();
 
 console.log("\n-- notes --");
 console.log("  Claude Code plugin form (colon commands /grugops:plan) installs separately:");
@@ -11315,6 +11318,15 @@ console.log("          rules, so a plugin-only install gets none.");
 // The D-15 rule (47.1): the delivery setting a named human chose decides where an agent may merge.
 console.log("  Agents merge only where the delivery setting a named human chose allows them to;");
 console.log("  only a named human approves a production deploy.");
+// The settings file and its field reference (plan 49-07, 2026-12-17, TIDY-01), at the kit root the marker records. The
+// path is recorded text, so the line goes through printableLine. With no recorded kit root it names no path of its own.
+console.log(
+  printableLine(
+    `  Settings: edit .grugops/factory.config.json; every field is described in ` +
+      `${recordedKitRoot === null ? "config/factory.config.md under the kit root" : `${recordedKitRoot}/config/factory.config.md`} ` +
+      `(replaced on each update, so do not edit it).`,
+  ),
+);
 // One line per chosen agent, what the install record holds for it and how its documentation says to start grugops,
 // then the agents left installed (plan 34.1-08, D-04, D-21).
 for (const line of agentClosingLines()) console.log(line);
