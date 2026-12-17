@@ -6608,9 +6608,11 @@ describe("install.js / uninstall.js — single-installer contract (folds install
     // 9 -> 10 on 2026-11-04, plan 41-03 (RUN-05): tools/grugops/claim.js, the host queue tool, so eight programs.
     // 10 -> 11 on 2026-11-05, plan 41-09 (RUN-05, D-35): tools/grugops/note.js, the host note writer, so nine programs.
     // 11 -> 12 on 2026-11-25, plan 44-03 (UP-02, D-08): tools/grugops/upstream.js, the host upstream reader, so ten programs.
-    expect(RUNNABLE_RELS.length).toBe(12);
-    expect(mirror.length).toBe(12);
-    expect(PROGRAM_RELS.length).toBe(10);
+    // 12 -> 14 on 2026-12-17, plan 49-07 (BOUND-01, RECOV-02, RECOV-03): tools/grugops/run-bounded.js, the bounded runner, and
+    // tools/grugops/recover.js, the recovery tool, so twelve programs. Measured by this test's failing run (expected 14).
+    expect(RUNNABLE_RELS.length).toBe(14);
+    expect(mirror.length).toBe(14);
+    expect(PROGRAM_RELS.length).toBe(12);
     // Sources too — a mirrored dest removed on the strength of the WRONG source's bytes would be a
     // byte-identity check that proves nothing. Through the same declared-versus-parsed helper, so
     // this half can no longer come back short while its own integer still passes.
@@ -6621,7 +6623,9 @@ describe("install.js / uninstall.js — single-installer contract (folds install
     // 9 -> 10 on 2026-11-04, plan 41-03 (RUN-05): the host queue tool's kit source scripts/runnable-ref/claim.js.
     // 10 -> 11 on 2026-11-05, plan 41-09 (RUN-05, D-35): the host note writer's kit source scripts/runnable-ref/note.js.
     // 11 -> 12 on 2026-11-25, plan 44-03 (UP-02, D-08): the host upstream reader's kit source scripts/runnable-ref/upstream.js.
-    expect(srcSideInstall.length).toBe(12);
+    // 12 -> 14 on 2026-12-17, plan 49-07 (BOUND-01, RECOV-02, RECOV-03): the kit sources scripts/runnable-ref/run-bounded.js
+    // and scripts/runnable-ref/recover.js.
+    expect(srcSideInstall.length).toBe(14);
     // The path SHAPES the old hand-written source-side regex used to encode inline. Kept as
     // explicit assertions so routing both halves through one parser lost none of what it checked:
     // every program source lives under the runnable reference directory and every dest under the one
@@ -6633,7 +6637,8 @@ describe("install.js / uninstall.js — single-installer contract (folds install
     // 7 -> 8 on 2026-11-04, plan 41-03 (RUN-05): tools/grugops/claim.js.
     // 8 -> 9 on 2026-11-05, plan 41-09 (RUN-05, D-35): tools/grugops/note.js.
     // 9 -> 10 on 2026-11-25, plan 44-03 (UP-02, D-08): tools/grugops/upstream.js, the host upstream reader.
-    expect(programRows.length).toBe(10);
+    // 10 -> 12 on 2026-12-17, plan 49-07 (BOUND-01, RECOV-02, RECOV-03): tools/grugops/run-bounded.js and tools/grugops/recover.js.
+    expect(programRows.length).toBe(12);
     for (const [s] of programRows) expect(s.startsWith("scripts/runnable-ref/")).toBe(true);
     expect(rows.filter(([, d]) => !d.endsWith(".js")).sort()).toEqual([
       ["LICENSE", LICENSE_REL],
@@ -7074,6 +7079,9 @@ describe("install.js / uninstall.js — single-installer contract (folds install
   // folder reaches its own usage line, exit 2, before it reads anything. upstream.js joined on 2026-11-25 (plan 44-03,
   // UP-02): `check --root` on a target whose seeded config declares no source prints its none-declared line, exit 0
   // (measured on Node 26.12.1; with the package file removed it throws at its first import, exit 1, like the rest).
+  // run-bounded.js and recover.js joined on 2026-12-17 (plan 49-07, BOUND-01, RECOV-02, RECOV-03): with no argument each
+  // reaches its own refusal, run-bounded with its could-not-run exit 125 and recover with its usage line, exit 2 (measured
+  // on an installed target). Neither starts a command, runs git or changes a file.
   const PACKAGE_KIT_REL = "install/runnable-package.json";
   const COMMONJS_HOST = '{"name":"host","version":"1.0.0","type":"commonjs"}\n';
   const TYPELESS_HOST = '{"name":"host","version":"1.0.0"}\n';
@@ -7090,6 +7098,8 @@ describe("install.js / uninstall.js — single-installer contract (folds install
     "claim.js": { args: (t) => ["now-running", "--root", t], status: 0, text: "rendered" },
     "note.js": { args: () => ["add"], status: 2, text: "Usage: node note.js add" },
     "upstream.js": { args: (t) => ["check", "--root", t], status: 0, text: "no upstream sources declared" },
+    "run-bounded.js": { args: () => [], status: 125, text: "run-bounded: refused: the command must follow" },
+    "recover.js": { args: () => [], status: 2, text: "Usage: node recover.js salvage" },
   };
   /** Each program of PROGRAM_RELS run with Node alone (cwd the target, PATH only), in the table's order. */
   function runPrograms(target: string): Array<{ rel: string; name: string; status: number | null; out: string }> {
@@ -7118,7 +7128,8 @@ describe("install.js / uninstall.js — single-installer contract (folds install
     // 7 -> 8 on 2026-11-04, plan 41-03 (RUN-05): tools/grugops/claim.js.
     // 8 -> 9 on 2026-11-05, plan 41-09 (RUN-05, D-35): tools/grugops/note.js.
     // 9 -> 10 on 2026-11-25, plan 44-03 (UP-02, D-08): tools/grugops/upstream.js.
-    expect(PROGRAM_RELS.length).toBe(10);
+    // 10 -> 12 on 2026-12-17, plan 49-07 (BOUND-01, RECOV-02, RECOV-03): tools/grugops/run-bounded.js and tools/grugops/recover.js.
+    expect(PROGRAM_RELS.length).toBe(12);
   });
 
   it("tools/grugops/package.json: an install into a commonjs host writes the kit file there, leaves the host's package.json byte for byte, and every program runs its own body (D-21, G-37-2)", () => {
@@ -8529,7 +8540,9 @@ describe("file ownership (Gap B, WR-05, plan 33.1-28)", () => {
     // creates in an empty target) and the 130 committed host role sub-agent files (26 under each of `.codex/agents/`,
     // `.agents/agents/`, `.opencode/agents/`, `.github/agents/` and `.pi/agents/`) entered the derived list; the plant
     // takes their bytes too. Measured by this test's failing run (expected 153).
-    expect(rec.files.length, JSON.stringify(rec.files)).toBe(153);
+    // 153 -> 155 on 2026-12-17, plan 49-07 (BOUND-01, RECOV-02, RECOV-03): `tools/grugops/run-bounded.js` and `tools/grugops/recover.js`
+    // entered the derived list; the plant takes their bytes too. Measured by this test's failing run (expected 155).
+    expect(rec.files.length, JSON.stringify(rec.files)).toBe(155);
     const grugopsNamedDirs = rec.dirs.filter((d) => d.split("/").pop()!.startsWith("grugops"));
     expect(grugopsNamedDirs.length).toBeGreaterThan(1); // tools/grugops and the skill directories
     const plant = (): string => {
@@ -12285,6 +12298,52 @@ describe("upstream reader on a host (UP-02, D-20)", () => {
     expect(naming).toEqual([]);
     // The control: the declaration itself still names the source, so the absence above is not a blind search.
     expect(readFileSync(join(target, ...configRel.split("/")), "utf8")).toContain("design-x");
+  });
+});
+
+// ── bounded runner and recovery tool on a host (plan 49-07, 2026-12-17, BOUND-01, RECOV-02, RECOV-03) ─────────────
+// The role-switch protocol sends every probe through `node tools/grugops/run-bounded.js`, and Workflow 17's session
+// start runs `node tools/grugops/recover.js`. Both reach a host repository through their RUNNABLES rows, run there with
+// Node and git alone, are recorded in the install ledger, and leave with uninstall.
+describe("bounded runner and recovery tool on a host (BOUND-01, RECOV-02, RECOV-03)", () => {
+  const BOUNDED_REL = "tools/grugops/run-bounded.js";
+  const RECOVER_REL = "tools/grugops/recover.js";
+
+  it("a fresh install lays down run-bounded.js and recover.js, they run from the target, and uninstall removes both", () => {
+    const target = mkTmp();
+    const git = spawnSync("git", ["init", "-q", target], { encoding: "utf8" });
+    expect(git.status, git.stderr).toBe(0);
+    const home = mkTmp();
+    const r = runInstall(target, home, "--claude");
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    const ledger = (JSON.parse(readFileSync(join(target, ".grugops", "install.json"), "utf8")) as { ledger: Array<{ path: string; kind: string }> }).ledger;
+    for (const rel of [BOUNDED_REL, RECOVER_REL]) {
+      const installed = join(target, ...rel.split("/"));
+      expect(existsSync(installed), `${rel} was not installed\n${r.stdout}`).toBe(true);
+      expect(readFileSync(installed), rel).toEqual(readFileSync(join(REPO_ROOT, "scripts", "runnable-ref", basename(rel))));
+      expect(ledger.filter((e) => e.path === rel).map((e) => e.kind), `${rel} in the install ledger`).toEqual(["file"]);
+    }
+
+    // A command that never ends is stopped at the limit it was given, with the fixed time code and the named last line.
+    const bounded = spawnSync("node", [join("tools", "grugops", "run-bounded.js"), "--time", "1", "--", process.execPath, "-e", "setInterval(()=>{},1000)"], {
+      encoding: "utf8",
+      cwd: target,
+      timeout: 60_000,
+    });
+    expect(bounded.error).toBeUndefined();
+    expect(bounded.status, bounded.stderr).toBe(124);
+    expect(bounded.stderr.trimEnd().split("\n").pop()).toBe("run-bounded: stopped at time limit 1 s (process tree killed)");
+
+    const worktrees = spawnSync("node", [join("tools", "grugops", "recover.js"), "worktrees"], { encoding: "utf8", cwd: target, timeout: 60_000 });
+    expect(worktrees.error).toBeUndefined();
+    expect(worktrees.status, worktrees.stdout + worktrees.stderr).toBe(0);
+    expect(worktrees.stdout).toContain("no agent worktrees under .claude/worktrees");
+
+    const u = runUninstall(target, home);
+    expect(u.status, u.stdout + u.stderr).toBe(0);
+    for (const rel of [BOUNDED_REL, RECOVER_REL]) {
+      expect(existsSync(join(target, ...rel.split("/"))), `${rel} survived the uninstall\n${u.stdout}`).toBe(false);
+    }
   });
 });
 

@@ -160,8 +160,11 @@ const WRITE_PATHS: readonly string[] = [...SET.files, ...SET.dirs];
  * failing run (expected 290).
  * 291 on 2026-12-09, plan 47.1-23 (G-47.1-1): `.grugops/test-skips.md` entered as a seeded file, in every variant;
  * `.grugops` was already a directory. Measured by this test's failing run (expected 291). 290 -> 291.
+ * 293 on 2026-12-17, plan 49-07 (BOUND-01, RECOV-02, RECOV-03): `tools/grugops/run-bounded.js` and `tools/grugops/recover.js` entered as
+ * files, in every variant, because install materializes the bounded runner and the recovery tool (two more RUNNABLES
+ * rows); `tools/grugops` was already a directory. Measured by this test's failing run (expected 293). 291 -> 293.
  */
-const WRITE_PATH_COUNT = 291;
+const WRITE_PATH_COUNT = 293;
 
 // A stamp for the `<ISO>` segments: a planted path must be a real name.
 const STAMP = "2026-01-01T00-00-00.000Z";

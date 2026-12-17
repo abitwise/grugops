@@ -2687,6 +2687,10 @@ const RUNNABLES_MIRROR = [
     ["scripts/runnable-ref/note.js", "tools/grugops/note.js"],
     // The host upstream reader (plan 44-03, 2026-11-25, UP-02, D-08), in install.ts's order.
     ["scripts/runnable-ref/upstream.js", "tools/grugops/upstream.js"],
+    // The bounded runner (plan 49-07, 2026-12-17, BOUND-01), in install.ts's order.
+    ["scripts/runnable-ref/run-bounded.js", "tools/grugops/run-bounded.js"],
+    // The recovery tool (plan 49-07, 2026-12-17, RECOV-02, RECOV-03), in install.ts's order.
+    ["scripts/runnable-ref/recover.js", "tools/grugops/recover.js"],
     // The MIT license for the programs above, copied beside them (quick task 261018-hs8, Task 4).
     ["LICENSE", "tools/grugops/LICENSE"],
     // The `{"type":"module"}` package file that lets Node load the programs above on a commonjs host (plan 37-40, D-21).

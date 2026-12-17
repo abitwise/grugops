@@ -150,8 +150,11 @@ describe("the derived sets (counts pinned so a derivation that shrinks fails her
   // `.opencode/agents/`, `.github/agents/` and `.pi/agents/`, which install copies for every chosen agent); the six
   // Consultant adapters are kit files, not created files. REMOVED_DIRS gains `.codex`, `.codex/agents`, `.pi/agents` and
   // the 26 `.agents/agents/grugops-*` directories.
-  it("install creates 153 files in an empty target (2 pointer files, .gitignore, 3 whole-file host entries, 4 launch agents, AGENTS.md, 10 runnables, tools/grugops/LICENSE, tools/grugops/package.json, 130 host role sub-agent files), and the round trip removes 51 directories", () => {
-    expect(CREATED.length, CREATED.join(", ")).toBe(153);
+  // Re-pinned 2026-12-17 (plan 49-07 (BOUND-01, RECOV-02, RECOV-03)): install materializes the bounded runner and the recovery
+  // tool, so `tools/grugops/run-bounded.js` and `tools/grugops/recover.js` entered CREATED (153 -> 155; measured by this test's
+  // failing run). REMOVED_DIRS is unchanged: `tools/grugops` was already there.
+  it("install creates 155 files in an empty target (2 pointer files, .gitignore, 3 whole-file host entries, 4 launch agents, AGENTS.md, 12 runnables, tools/grugops/LICENSE, tools/grugops/package.json, 130 host role sub-agent files), and the round trip removes 51 directories", () => {
+    expect(CREATED.length, CREATED.join(", ")).toBe(155);
     expect(CREATED.filter((r) => POINTER.has(r)).length).toBe(2);
     expect(CREATED, "the Pi prompt template is not among the files install created").toContain(PI_PROMPT_REL);
     expect(REMOVED_DIRS.length, REMOVED_DIRS.join(", ")).toBe(51);

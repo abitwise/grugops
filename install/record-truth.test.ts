@@ -376,8 +376,11 @@ const REMOVABLE: readonly string[] = BASE_RUN.status === 0 ? removableFiles(mark
  * the host upstream reader (one more RUNNABLES row) and records it; measured by this test's failing run (expected 52).
  * MOVED 52 -> 189 ON 2026-12-03 BY PLAN 47-14 (D-27): 137 files entered, the six Consultant adapters under .claude/agents/ (the base adapter and five lens adapters), the 130 committed host role sub-agent files (26 under each of .codex/agents/, .agents/agents/, .opencode/agents/, .github/agents/ and .pi/agents/), and .gitignore (plan 47-09's threads rule block, which install creates in an empty target); install records
  * each; measured by this test's failing run (expected 189).
+ * 189 -> 191 on 2026-12-17, plan 49-07 (BOUND-01, RECOV-02, RECOV-03): `tools/grugops/run-bounded.js` and `tools/grugops/recover.js` entered,
+ * because install materializes the bounded runner and the recovery tool (two more RUNNABLES rows) and records each;
+ * measured by this test's failing run (expected 191).
  */
-const REMOVABLE_COUNT = 189;
+const REMOVABLE_COUNT = 191;
 
 /**
  * The pointer files install created (plan 34-22, D-23, WR-10): the paths that hold both a `block` entry and a

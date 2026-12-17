@@ -7478,6 +7478,12 @@ const RUNNABLES: Array<[string, string]> = [
   // The host upstream reader (plan 44-03, 2026-11-25, UP-02, D-08): Workflow 20 and the Workflow 17 session
   // start run it through this path.
   ["scripts/runnable-ref/upstream.js", "tools/grugops/upstream.js"],
+  // The bounded runner (plan 49-07, 2026-12-17, BOUND-01): the role-switch protocol's `## Bounded runs and hand-back`
+  // runs every probe, and any command that may outlast the host's tool timeout, through this path.
+  ["scripts/runnable-ref/run-bounded.js", "tools/grugops/run-bounded.js"],
+  // The recovery tool (plan 49-07, 2026-12-17, RECOV-02, RECOV-03): Workflow 17 session start runs the salvage of a
+  // dead agent's edits and the worktree offer through this path.
+  ["scripts/runnable-ref/recover.js", "tools/grugops/recover.js"],
   // The MIT license asks that its notice go with every copy of the software. The programs above are
   // copies that stay in the user's repository, and a license in the kit home does not travel with it.
   // So the license goes next to them, by the same rule (quick task 261018-hs8, Task 4). NOTICE is not

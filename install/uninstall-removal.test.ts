@@ -120,8 +120,11 @@ const AGENTS = "AGENTS.md";
 // the derived set (measured: the assertion printed 9).
 // RUNNABLE_PATH_COUNT 9 -> 10 on 2026-11-25 (plan 44-03, UP-02, D-08): the host upstream reader tools/grugops/upstream.js
 // entered the derived set (measured: the assertion printed 10).
+// RUNNABLE_PATH_COUNT 10 -> 12 on 2026-12-17 (plan 49-07 (BOUND-01, RECOV-02, RECOV-03)): the bounded runner
+// tools/grugops/run-bounded.js and the recovery tool tools/grugops/recover.js entered the derived set (measured: the
+// assertion printed 12).
 const KIT_PATH_COUNT = 34;
-const RUNNABLE_PATH_COUNT = 10;
+const RUNNABLE_PATH_COUNT = 12;
 const REMOVED_BY_NAME = [...KIT_PATHS, ...RUNNABLE_PATHS, AGENTS];
 
 /** The link install itself makes at `rel` (linkOrCopy's symlinkSync(src, dest)): the kit source path. */

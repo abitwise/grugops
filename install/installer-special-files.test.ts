@@ -155,7 +155,11 @@ const READ_PATHS: readonly string[] = [...new Set([...SET.files, ...READ_ONLY_IN
 // 223 on 2026-12-09, plan 47.1-23 (G-47.1-1): `.grugops/test-skips.md` entered as a seeded file, because the seed now
 // carries the empty test skip registry and install asks its destination through readForWrite. Measured by this test's
 // failing run (expected 223). 222 -> 223.
-const READ_PATH_COUNT = 223;
+// 225 on 2026-12-17, plan 49-07 (BOUND-01, RECOV-02, RECOV-03): `tools/grugops/run-bounded.js` and `tools/grugops/recover.js` entered,
+// because install materializes the bounded runner and the recovery tool (two more RUNNABLES rows) and asks each
+// destination through readForWrite; a FIFO and a directory are planted at each by derivation. Measured by this test's
+// failing run (expected 225). 223 -> 225.
+const READ_PATH_COUNT = 225;
 
 // A path that carries the run's timestamp names a rename or backup destination that does not exist
 // before the run, so nothing can be planted at it; the special file at its SOURCE (the in-repo

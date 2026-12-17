@@ -89,9 +89,13 @@ import { markerLedger, type RawEntry } from "./ledger.test-support.js";
 // and five lens adapters, so the adapters part reads 27); and this repository now commits the role sub-agent set of
 // each host other than Claude Code, which install copies for every chosen agent: 26 files each under .codex/agents/,
 // .agents/agents/, .opencode/agents/, .github/agents/ and .pi/agents/, 130 in all.
-const RECORDED_FILE_COUNT = 187;
+// 187 -> 189 on 2026-12-17, plan 49-07 (BOUND-01, RECOV-02, RECOV-03): install materializes the bounded runner
+// `tools/grugops/run-bounded.js` and the recovery tool `tools/grugops/recover.js` (two more RUNNABLES rows) and records
+// each, so the runnables part reads 12 (measured: the case printed 189, and the removal side, RECORDED_FILE_COUNT - 1,
+// printed 188).
+const RECORDED_FILE_COUNT = 189;
 const RECORDED_FILE_COUNT_WHY =
-  "27 adapters + 7 skills + AGENTS.md + 10 runnables + tools/grugops/LICENSE + tools/grugops/package.json + the 9 files install created (CLAUDE.md, .github/copilot-instructions.md, the 3 whole-file host entries .agents/skills/grugops/SKILL.md, .opencode/commands/grugops.md, .pi/prompts/grugops.md, and the 4 launch files .agents/agents/grugops-orchestrator.md, .opencode/agents/grugops-orchestrator.md, .github/agents/grugops-orchestrator.agent.md, .pi/grugops-orchestrator.md) + .gitignore + the 130 host role sub-agent files (26 under each of .codex/agents/, .agents/agents/, .opencode/agents/, .github/agents/ and .pi/agents/)";
+  "27 adapters + 7 skills + AGENTS.md + 12 runnables + tools/grugops/LICENSE + tools/grugops/package.json + the 9 files install created (CLAUDE.md, .github/copilot-instructions.md, the 3 whole-file host entries .agents/skills/grugops/SKILL.md, .opencode/commands/grugops.md, .pi/prompts/grugops.md, and the 4 launch files .agents/agents/grugops-orchestrator.md, .opencode/agents/grugops-orchestrator.md, .github/agents/grugops-orchestrator.agent.md, .pi/grugops-orchestrator.md) + .gitignore + the 130 host role sub-agent files (26 under each of .codex/agents/, .agents/agents/, .opencode/agents/, .github/agents/ and .pi/agents/)";
 
 let SCRATCH = "";
 beforeAll(() => {

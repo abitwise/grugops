@@ -579,8 +579,10 @@ describe("the build stamp moves with every authority and cannot be hand-written 
   // 2026-12-17, plan 49-04 (RECOV-02, D-15): count 7 -> 8. recover.js is generated and stamped by plan 49-04, and plan
   // 49-07 adds its installer row (`tools/grugops/recover.js`) with run-bounded.js's. Until then it waits in
   // NOT_YET_INSTALLED beside run-bounded.js, asserted both ways below, and plan 49-07 empties the list.
+  // 2026-12-17, plan 49-07 (BOUND-01, RECOV-02, RECOV-03): both installer rows landed, so NOT_YET_INSTALLED is empty again
+  // and every target's .js is installed. The list stays, empty, for the next runnable added before its installer row.
   it("RUNNABLE_SET equals the installer's destination names for the EMBED_SPECS targets' .js, two-sided, count 8", () => {
-    const NOT_YET_INSTALLED: readonly string[] = ["scripts/runnable-ref/run-bounded.js", "scripts/runnable-ref/recover.js"];
+    const NOT_YET_INSTALLED: readonly string[] = [];
     // The RUNNABLES rows are read from install/install.ts's syntax tree: the array literal bound to `RUNNABLES`.
     // install.ts runs on import, so it is never imported here.
     const installTs = join(ROOT, "install", "install.ts");

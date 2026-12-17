@@ -648,18 +648,26 @@ are written only when that agent is chosen.
   `node tools/grugops/upstream.js requests` lists the build requests to carry upstream, the overdue
   waits and the requests a moved pin may answer, and changes no file.
 
+  `tools/grugops/run-bounded.js` runs one command under a time limit, as in
+  `node tools/grugops/run-bounded.js -- <command> [args]`, and stops everything the command started
+  when the limit is reached. Where a systemd user scope exists, it also sets a memory limit;
+  elsewhere it prints `memory: not enforced`. Agents run probes and long commands through it.
+  `tools/grugops/recover.js` helps after an agent stopped halfway. `salvage <task-id>` copies the
+  uncommitted edits in your checkout and in each agent worktree to local branches, and changes none
+  of your files. `worktrees` lists leftover agent worktrees, and `worktrees remove` removes only the
+  ones you choose.
+
   Install never overwrites a copy that is already there, so an updated program reaches your
   repository only after you remove the old copy and install again.
   A repository installed before a program shipped gets it by installing again.
-  These six programs are built together from one copy of the state model and carry one
+  These eight programs are built together from one copy of the state model and carry one
   build stamp, so update them together: remove `state-check.js`, `trace-render.js`,
-  `state-roll.js`, `claim.js`, `note.js` and `upstream.js`, then install again. When the build stamp of
-  `trace-render.js`, `state-roll.js`, `claim.js`, `note.js` or `upstream.js` differs from the stamp of
-  `state-check.js`, or is missing, state-check reports a `runnable-version-skew` finding that names
-  the program.
+  `state-roll.js`, `claim.js`, `note.js`, `upstream.js`, `run-bounded.js` and `recover.js`, then install
+  again. When the build stamp of any of the other seven differs from the stamp of `state-check.js`, or
+  is missing, state-check reports a `runnable-version-skew` finding that names the program.
   In a repository that declares upstream sources, `node tools/grugops/upstream.js check` also
   prints a `runnable-version-skew` line for each other program built apart from it, at session
-  start. The remedy is the same: remove the six programs and install again.
+  start. The remedy is the same: remove the eight programs and install again.
 - **seeded per-repo state** (skip-if-exists, never clobbered): `.grugops/factory.config.json`,
   the `.grugops/install.json` marker, the empty test skip registry `.grugops/test-skips.md`,
   `memory-bank/plans/`, and `memory-bank/`

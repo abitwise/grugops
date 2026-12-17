@@ -187,8 +187,11 @@ const INSTALLED_FILES: readonly string[] = INSTALLED.map((e) => e.path);
  * test's failing run (expected 220).
  * 221 on 2026-12-09, plan 47.1-23 (G-47.1-1): `.grugops/test-skips.md` entered as a seeded file, because the seed now
  * carries the empty test skip registry. Measured by this test's failing run (expected 221). 220 -> 221.
+ * 223 on 2026-12-17, plan 49-07 (BOUND-01, RECOV-02, RECOV-03): `tools/grugops/run-bounded.js` and `tools/grugops/recover.js` entered as
+ * files (two more RUNNABLES rows); an edit to either is left byte for byte by uninstall, as for every runnable. Measured
+ * by this test's failing run (expected 223). 221 -> 223.
  */
-const INSTALLED_FILE_COUNT = 221;
+const INSTALLED_FILE_COUNT = 223;
 
 /** Every directory a copy-mode variant created, with the variant whose tree it is edited in. */
 const INSTALLED_DIRS: ReadonlyArray<{ readonly path: string; readonly variant: VariantName }> = SET.paths

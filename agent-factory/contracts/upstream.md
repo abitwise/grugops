@@ -143,14 +143,14 @@ one line per cause:
 | `drift <source>: head-moved (HEAD <head>, pin <commit>)` | The checkout's HEAD differs from the pin. The line is informational: a newer upstream exists for a human to consider. |
 | `UNKNOWN - verify <source>: <reason>` | The source cannot be checked. Examples are a missing path, no git, a pinned commit absent from a shallow clone, and a malformed manifest. Others are a listed file that is not a regular file at the pin, and a partial clone on a git older than 2.45. That clone is refused before any object is read. It is the only line printed for its source. |
 | `no upstream sources declared` | The config has no `upstream` key, or there is no config file. It is the only line. |
-| `runnable-version-skew <program>: <reason>; remove claim.js, note.js, state-check.js, state-roll.js, trace-render.js and upstream.js and install them again together` | A program built with upstream.js sits beside it: claim.js, note.js, state-check.js, state-roll.js or trace-render.js. It has another build stamp, no stamp or more than one stamp, or it could not be inspected or read. An older trace-render.js drops `upstream:` refs from the trace. |
+| `runnable-version-skew <program>: <reason>; remove claim.js, note.js, recover.js, run-bounded.js, state-check.js, state-roll.js, trace-render.js and upstream.js and install them again together` | A program built with upstream.js sits beside it: claim.js, note.js, recover.js, run-bounded.js, state-check.js, state-roll.js or trace-render.js. It has another build stamp, no stamp or more than one stamp, or it could not be inspected or read. An older trace-render.js drops `upstream:` refs from the trace. |
 
 When a source has both drift causes, `blob-mismatch` comes before `head-moved`.
 
 A `runnable-version-skew` line follows the source lines, one per program, in the order claim.js,
-note.js, state-check.js, state-roll.js, trace-render.js. It appears only when sources are declared, `read` never prints it, and it never changes the
+note.js, recover.js, run-bounded.js, state-check.js, state-roll.js, trace-render.js. It appears only when sources are declared, `read` never prints it, and it never changes the
 exit code. An absent program, or one with the same build stamp, prints nothing. The remedy is the
-one the line names: remove the six programs and install them again together.
+one the line names: remove the eight programs and install them again together.
 
 - Exit 2 when any source is `UNKNOWN - verify`, so an unchecked source never hides behind the
   drift exit.
