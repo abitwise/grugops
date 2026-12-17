@@ -459,6 +459,25 @@ describe("EXIT-1: claim.js, an unexpected throw past every inner catch is exit 2
     expect(lstatSync(join(root, QUEUE_PENDING_REL, "t1.md")).isFile(), "the reclaim the message names is on disk").toBe(true);
   });
 
+  // 2026-12-17, plan 49-03 (D-12): `release` joins, under the same contract as `done`.
+  it("release: a throw at its output after the render says the release stands, and the log was rendered", () => {
+    const root = claimedQueueRepo();
+    const r = runWith("claim", ["release", "t1", "--root", root], STDOUT_THROW);
+    expectStopped("claim", r);
+    expect(r.stderr).toContain("t1 returned to pending/ and its claim was released.");
+    expect(r.stderr).not.toContain("not rendered");
+    expect(lstatSync(join(root, QUEUE_PENDING_REL, "t1.md")).isFile(), "the release the message names is on disk").toBe(true);
+  });
+
+  it("release: an EIO at the render's rename says the release stands and the log was not rendered", () => {
+    const root = claimedQueueRepo();
+    const r = runWith("claim", ["release", "t1", "--root", root], renderRenameFault());
+    expectStopped("claim", r);
+    expect(r.stderr).toContain("t1 returned to pending/ and its claim was released.");
+    expect(r.stderr).toContain(`${NOW_RUNNING_REL} was not rendered.`);
+    expect(r.stderr).not.toContain("The queue was not changed.");
+  });
+
   it("sweep: a render failure with nothing moved names no change", () => {
     const root = claimedQueueRepo();
     const r = runWith("claim", ["sweep", "--root", root], renderRenameFault());

@@ -53,7 +53,20 @@ import {
 // the same rule as `done`.
 // 2026-12-05, plan 47-29 (GAP-47-15-R10): "claim-synth" joined. A claim by the base consultant adapter reads the other
 // subtasks of pending/ and claimed/ and the claim records of claimed ones in its folder, so their pairs are reached there.
-const MODES = ["claim", "claim-synth", "done", "done-lens", "sweep", "free", "now-running", "now-running-new-queue"] as const;
+// 2026-12-17, plan 49-03 (D-12): "release" and "release-done" joined. `release` asks of the claim directory, its subtask
+// and pending/, and "release-done" of done/, so every new calling pair of releaseClaim and runRelease is reached.
+const MODES = [
+  "claim",
+  "claim-synth",
+  "done",
+  "done-lens",
+  "sweep",
+  "release",
+  "release-done",
+  "free",
+  "now-running",
+  "now-running-new-queue",
+] as const;
 type Mode = (typeof MODES)[number];
 
 /**
@@ -94,16 +107,18 @@ const ALLOWED_STATUS: Record<Mode, readonly number[]> = {
   done: [1, 2],
   "done-lens": [1, 2],
   sweep: [2],
+  release: [2],
+  "release-done": [2],
   free: [2],
   "now-running": [2],
   "now-running-new-queue": [2],
 };
 
 /** A success line of any command. `not-done` opens with another word, so it is no success line. */
-const SUCCESS_LINE = /^(claimed|done|free|swept|rendered) /m;
+const SUCCESS_LINE = /^(claimed|done|free|swept|rendered|released) /m;
 
 /** A sentence that says a change happened for certain; a message says this only over a tree that changed. */
-const CERTAIN_CHANGE = /stays claimed|moved to done\/ and|and that stands|directories were created/;
+const CERTAIN_CHANGE = /stays claimed|moved to done\/ and|and that stands|directories were created|returned to pending\/ and|was released;/;
 
 /** What stderr says when a queue change stands, for each mode that makes one. */
 const CHANGE_NAMED: Record<Mode, RegExp | null> = {
@@ -112,6 +127,8 @@ const CHANGE_NAMED: Record<Mode, RegExp | null> = {
   done: /t1 moved to done\/ and its claim was released\.|t1 may already have moved to done\//,
   "done-lens": /t1 moved to done\/ and its claim was released\.|t1 may already have moved to done\//,
   sweep: /The sweep may have moved tasks before it stopped|reclaimed s1|released s2/,
+  release: /t1 returned to pending\/ and its claim was released\.|t1 may already have returned to pending\//,
+  "release-done": /the claim of t1 was released; t1 is already in done\/\.|t1 may already have returned to pending\//,
   free: null,
   "now-running": null,
   "now-running-new-queue": /Empty queue directories were created/,
@@ -255,6 +272,11 @@ function fixture(mode: Mode): string {
       `task: t1\nlens: risk\nat: ${new Date(claimedAt + 1000).toISOString()}\n\nan answer\n`,
     );
   }
+  if (mode === "release") plantClaim(root, "t1", new Date().toISOString());
+  if (mode === "release-done") {
+    plantClaim(root, "t1", new Date().toISOString(), false);
+    writeFileSync(join(root, QUEUE_DONE_REL, "t1.md"), subtask("t1"));
+  }
   if (mode === "sweep") {
     plantClaim(root, "s1", "2020-01-01T00:00:00.000Z");
     plantClaim(root, "s2", new Date().toISOString(), false);
@@ -269,6 +291,8 @@ const MODE_ARGS: Record<Mode, readonly string[]> = {
   done: ["done", "t1"],
   "done-lens": ["done", "t1"],
   sweep: ["sweep"],
+  release: ["release", "t1"],
+  "release-done": ["release", "t1"],
   free: ["free"],
   "now-running": ["now-running"],
   "now-running-new-queue": ["now-running"],

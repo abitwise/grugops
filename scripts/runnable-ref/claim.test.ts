@@ -20,6 +20,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   utimesSync,
   writeFileSync,
@@ -2072,5 +2073,120 @@ describe("a landing that closes its subtask before the records commit leaves `ta
     const free = run(root, "free");
     expect(free.status, free.stderr).toBe(0);
     expect(free.stdout.startsWith("free 2")).toBe(true);
+  });
+});
+
+// ── release (plan 49-03, D-12): the human-only way out of a reported claim ────────────────────────────
+
+describe("release (plan 49-03, D-12)", () => {
+  /** A repository with `t1` claimed from another machine: no sweep would ever touch it. */
+  function foreignRepo(): string {
+    const root = repo("t1");
+    expect(runEnv(GONE_ENV, root, "claim", "t1", "--by", "grugops-qe-e2e").status).toBe(0);
+    const file = claimPath(root, "t1");
+    writeFileSync(file, readFileSync(file, "utf8").replace(/^host: .+$/m, "host: ffffffffffffffff"));
+    return root;
+  }
+
+  it("returns the subtask to pending/, releases the claim, re-renders the log, prints released and exits 0", () => {
+    const root = foreignRepo();
+    const r = run(root, "release", "t1");
+    expect(r.stderr).toBe("");
+    expect(r.stdout).toBe("released t1\n");
+    expect(r.status).toBe(0);
+    expect(readFileSync(join(root, QUEUE_PENDING_REL, "t1.md"), "utf8")).toContain("t1");
+    expect(existsSync(join(root, QUEUE_CLAIMED_REL, "t1"))).toBe(false);
+    expect(readFileSync(join(root, NOW_RUNNING_REL), "utf8")).not.toContain("| t1 |");
+  });
+
+  it("with pending/<task>.md already there it prints kept, changes nothing and exits 1", () => {
+    const root = foreignRepo();
+    writeFileSync(join(root, QUEUE_PENDING_REL, "t1.md"), "# a newer copy\n");
+    const before = treeDigest(join(root, QUEUE_REL));
+    const r = run(root, "release", "t1");
+    expect(r.stderr).toBe("");
+    expect(r.stdout).toBe("kept t1 (pending/t1.md already exists, so the claim stays)\n");
+    expect(r.status).toBe(1);
+    expect(treeDigest(join(root, QUEUE_REL))).toEqual(before);
+  });
+
+  it("with the subtask already in done/ it releases the claim, prints released (already done) and exits 0", () => {
+    const root = foreignRepo();
+    renameSync(join(root, QUEUE_CLAIMED_REL, "t1", "t1.md"), join(root, QUEUE_DONE_REL, "t1.md"));
+    const r = run(root, "release", "t1");
+    expect(r.stderr).toBe("");
+    expect(r.stdout).toBe("released t1 (already done)\n");
+    expect(r.status).toBe(0);
+    expect(existsSync(join(root, QUEUE_CLAIMED_REL, "t1"))).toBe(false);
+    expect(existsSync(join(root, QUEUE_PENDING_REL, "t1.md"))).toBe(false);
+  });
+
+  it("a claim directory with no subtask anywhere is removed: released (no subtask to return), exit 0", () => {
+    const root = repo();
+    mkdirSync(join(root, QUEUE_CLAIMED_REL, "orphan"), { recursive: true });
+    const r = run(root, "release", "orphan");
+    expect(r.stderr).toBe("");
+    expect(r.stdout).toBe("released orphan (no subtask to return)\n");
+    expect(r.status).toBe(0);
+    expect(existsSync(join(root, QUEUE_CLAIMED_REL, "orphan"))).toBe(false);
+    expect(run(root, "free").stdout).toBe("free 3\n");
+  });
+
+  it("with no claim directory it prints not-claimed and exits 1, and creates nothing", () => {
+    const root = repo("t1");
+    const before = treeDigest(root);
+    const r = run(root, "release", "t1");
+    expect(r.stderr).toBe("");
+    expect(r.stdout).toBe("not-claimed t1\n");
+    expect(r.status).toBe(1);
+    expect(treeDigest(root)).toEqual(before);
+  });
+
+  it("an unsafe task name exits 2 with one Error line and an empty stdout", () => {
+    const root = foreignRepo();
+    const before = treeDigest(root);
+    for (const task of ["..", "a/b", "a b"]) {
+      const r = run(root, "release", task);
+      expect(r.status, task).toBe(2);
+      expect(r.stdout, task).toBe("");
+      expect(r.stderr.startsWith("Error: "), task).toBe(true);
+      expect(r.stderr.trimEnd().split("\n"), task).toHaveLength(1);
+    }
+    expect(treeDigest(root)).toEqual(before);
+  });
+
+  it("takes exactly one task, and --root", () => {
+    const root = foreignRepo();
+    expect(run(root, "release").status).toBe(2);
+    expect(run(root, "release", "t1", "t2").status).toBe(2);
+    expect(run(root, "release", "t1", "--by", "x").status).toBe(2);
+    const elsewhere = run(tmpdir(), "release", "t1", "--root", root);
+    expect(elsewhere.stdout).toBe("released t1\n");
+  });
+
+  it("a link at claimed/<task> exits 2 and is not followed", () => {
+    const root = repo("t1");
+    const target = mkTmp("grugops-release-link-");
+    writeFileSync(join(target, "t1.md"), "# outside\n");
+    mkdirSync(join(root, QUEUE_CLAIMED_REL), { recursive: true });
+    const skipped = stageSymlinkOrSkip(
+      target,
+      join(root, QUEUE_CLAIMED_REL, "t1"),
+      "symlink leaving the repository root",
+      "scripts/runnable-ref/claim.test.ts: a claim directory release meets (plan 49-03)",
+    );
+    if (skipped !== null) {
+      console.warn(skipLine(skipped, "the claimed/ link case of done in this file (the same rule)"));
+      return;
+    }
+    const r = run(root, "release", "t1");
+    expect(r.status).toBe(2);
+    expect(r.stdout).toBe("");
+    expect(readFileSync(join(target, "t1.md"), "utf8")).toBe("# outside\n");
+  });
+
+  it("the usage line names release", () => {
+    const r = run(repo(), "nope");
+    expect(r.stderr).toContain("node claim.js release <task> [--root <dir>]");
   });
 });

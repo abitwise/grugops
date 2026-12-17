@@ -1752,3 +1752,79 @@ describe("claim.js — the sweep leaves a foreign, live or unknown claim at any 
     expect(mod.sweepQueue(root, TTL, GONE)).toEqual(swept({ released: ["t"] }));
   });
 });
+
+// ── releaseClaim: the human-only way out of a reported claim (plan 49-03, D-12) ──────────────────────
+
+describe("claim.js — releaseClaim: a named human's word returns the task, whatever its origin (D-12)", () => {
+  /** A claim of `task` whose origin is another machine, so no sweep would ever touch it. */
+  function foreignClaim(root: string, task: string, held = true): void {
+    mkdirSync(join(root, "claimed", task));
+    writeFileSync(
+      join(root, "claimed", task, "claim.md"),
+      `---\nby: a\nat: 2026-12-17T08:00:00.000Z\nhost: ${mod.hostId("another-machine")}\nsession: s\npid: 7\ntask: ${task}\n---\n`,
+    );
+    if (held) writeFileSync(join(root, "claimed", task, `${task}.md`), `# subtask ${task}\n`);
+  }
+
+  it("released: the subtask returns to pending/ and the claim directory goes", () => {
+    const root = makeQueueRoot("claim-release-");
+    foreignClaim(root, "t");
+    expect(mod.releaseClaim(root, "t")).toEqual({ kind: "released" });
+    expect(readFileSync(join(root, "pending", "t.md"), "utf8")).toBe("# subtask t\n");
+    expect(existsSync(join(root, "claimed", "t"))).toBe(false);
+  });
+
+  it("released: a tampered or record-less claim is released the same way, as the origin is never read", () => {
+    const root = makeQueueRoot("claim-release-unread-");
+    mkdirSync(join(root, "claimed", "tampered"));
+    writeFileSync(join(root, "claimed", "tampered", "claim.md"), "at: 1\nat: 2\n");
+    writeFileSync(join(root, "claimed", "tampered", "tampered.md"), "# subtask\n");
+    mkdirSync(join(root, "claimed", "orphan"));
+    writeFileSync(join(root, "claimed", "orphan", "orphan.md"), "# subtask\n");
+    expect(mod.releaseClaim(root, "tampered")).toEqual({ kind: "released" });
+    expect(mod.releaseClaim(root, "orphan")).toEqual({ kind: "released" });
+    expect(readdirSync(join(root, "pending")).sort()).toEqual(["orphan.md", "tampered.md"]);
+    expect(readdirSync(join(root, "claimed"))).toEqual([]);
+  });
+
+  it("kept: with pending/<task>.md already there nothing moves, and the newer pending file keeps its bytes (WR-07)", () => {
+    const root = makeQueueRoot("claim-release-kept-");
+    foreignClaim(root, "t");
+    writeFileSync(join(root, "pending", "t.md"), "# a newer copy\n");
+    expect(mod.releaseClaim(root, "t")).toEqual({ kind: "kept" });
+    expect(readFileSync(join(root, "pending", "t.md"), "utf8")).toBe("# a newer copy\n");
+    expect(readFileSync(join(root, "claimed", "t", "t.md"), "utf8")).toBe("# subtask t\n");
+    expect(existsSync(join(root, "claimed", "t", "claim.md"))).toBe(true);
+  });
+
+  it("released-done: with the subtask already in done/ the claim directory goes and nothing returns to pending/", () => {
+    const root = makeQueueRoot("claim-release-done-");
+    foreignClaim(root, "t", false);
+    writeFileSync(join(root, "done", "t.md"), "# finished\n");
+    expect(mod.releaseClaim(root, "t")).toEqual({ kind: "released-done" });
+    expect(existsSync(join(root, "claimed", "t"))).toBe(false);
+    expect(existsSync(join(root, "pending", "t.md"))).toBe(false);
+    expect(readFileSync(join(root, "done", "t.md"), "utf8")).toBe("# finished\n");
+  });
+
+  it("no-subtask: a claim directory with no subtask anywhere is removed, and nothing is returned", () => {
+    const root = makeQueueRoot("claim-release-empty-");
+    foreignClaim(root, "t", false);
+    expect(mod.releaseClaim(root, "t")).toEqual({ kind: "no-subtask" });
+    expect(existsSync(join(root, "claimed", "t"))).toBe(false);
+    expect(readdirSync(join(root, "pending"))).toEqual([]);
+  });
+
+  it("not-claimed: no claim directory, or an entry that is no directory, changes nothing", () => {
+    const root = makeQueueRoot("claim-release-none-");
+    expect(mod.releaseClaim(root, "t")).toEqual({ kind: "not-claimed" });
+    writeFileSync(join(root, "claimed", "stray"), "");
+    expect(mod.releaseClaim(root, "stray")).toEqual({ kind: "not-claimed" });
+    expect(readFileSync(join(root, "claimed", "stray"), "utf8")).toBe("");
+  });
+
+  it("an unsafe task name throws before anything is read", () => {
+    const root = makeQueueRoot("claim-release-unsafe-");
+    for (const task of ["..", "a/b", "", "a b"]) expect(() => mod.releaseClaim(root, task), task).toThrow();
+  });
+});
