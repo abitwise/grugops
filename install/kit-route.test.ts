@@ -3792,6 +3792,10 @@ describe("the closing line's reason is the cause launchOwned found (quick task 2
       expect(closingLineOf(r.stdout, h).endsWith(notOffered(h, WHY_NO_LEDGER)), closingLineOf(r.stdout, h)).toBe(true);
     }
     expectNoFabricatedCause(r.stdout, "case 1");
+    // Plan 49-07 (2026-12-17, TIDY-01): this run recorded no kit root, so the settings line names no path of its own.
+    expect(r.stdout.split(/\r?\n/).filter((l) => l.trimStart().startsWith("Settings: "))).toEqual([
+      "  Settings: edit .grugops/factory.config.json; every field is described in config/factory.config.md under the kit root (replaced on each update, so do not edit it).",
+    ]);
   });
 
   it("case 2: DRY_RUN over install's edited copy: each closing line gives the changed-since cause, and --check gives the same cause", () => {

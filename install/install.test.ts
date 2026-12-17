@@ -12347,6 +12347,70 @@ describe("bounded runner and recovery tool on a host (BOUND-01, RECOV-02, RECOV-
   });
 });
 
+// ── the closing notes name the settings file (plan 49-07, 2026-12-17, TIDY-01) ─────────────────────────────────────
+// Every install ends by naming the one settings file and the field reference, with the kit root the marker records, so
+// the path is the one the host's own route leads to. The no-kit-root wording is held in install/kit-route.test.ts, case 1
+// (a run whose install record cannot be written), which already stages that run.
+describe("the closing notes name the settings file and its field reference (TIDY-01)", () => {
+  const kitRootOf = (home: string): string => pathText(join(home, "agent-factory"));
+  const settingsLine = (kitRoot: string): string =>
+    `  Settings: edit .grugops/factory.config.json; every field is described in ${kitRoot}/config/factory.config.md (replaced on each update, so do not edit it).`;
+  /** Every settings line of the notes block, and the notes' own order around it. */
+  function settingsLines(stdout: string): string[] {
+    const notes = stdout.slice(stdout.indexOf("\n-- notes --\n"));
+    const at = notes.indexOf("  Settings: ");
+    if (at >= 0) expect(at, "the settings line follows the safety lines").toBeGreaterThan(notes.indexOf("only a named human approves a production deploy."));
+    return stdout.split("\n").filter((l) => l.trimStart().startsWith("Settings: "));
+  }
+
+  it("a normal install prints the settings file and the field reference under the recorded kit root, and both files are there", () => {
+    const target = makeFixture();
+    const home = mkTmp();
+    const r = runInstall(target, home, "--claude");
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    expect(readMarkerObject(target).kitRoot).toBe(kitRootOf(home));
+    expect(settingsLines(r.stdout)).toEqual([settingsLine(kitRootOf(home))]);
+    expect(existsSync(join(target, ".grugops", "factory.config.json"))).toBe(true);
+    expect(existsSync(join(home, "agent-factory", "config", "factory.config.md"))).toBe(true);
+  });
+
+  it("a DRY_RUN prints the same line, for the kit root a real run would record", () => {
+    const target = makeFixture();
+    const home = mkTmp();
+    const r = runInstall(target, home, "--claude", "--dry-run");
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    expect(existsSync(join(target, ".grugops", "install.json")), "premise: nothing was written").toBe(false);
+    expect(settingsLines(r.stdout)).toEqual([settingsLine(kitRootOf(home))]);
+  });
+
+  it("a re-install that kept the previous kit root prints that kit root, not this run's", () => {
+    const target = makeFixture();
+    const first = mkTmp();
+    const second = mkTmp();
+    expect(runInstall(target, first, "--claude").status).toBe(0);
+    const r = runInstall(target, second, "--codex");
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    expect(readMarkerObject(target).kitRoot, "premise: the previous kit root was kept").toBe(kitRootOf(first));
+    expect(settingsLines(r.stdout)).toEqual([settingsLine(kitRootOf(first))]);
+  });
+
+  it("a kit home path with a space and letters outside ASCII prints unchanged", () => {
+    const target = makeFixture();
+    const home = join(mkTmp(), "kit home \u00f5\u00fc");
+    const r = runInstall(target, home, "--claude");
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    expect(settingsLines(r.stdout)).toEqual([settingsLine(kitRootOf(home))]);
+  });
+
+  it.skipIf(process.platform === "win32")("an escape character in the kit home path is taken out of the line (win32 file names cannot hold one)", () => {
+    const target = makeFixture();
+    const home = join(mkTmp(), "kit\u001b[31mhome");
+    const r = runInstall(target, home, "--claude");
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    expect(settingsLines(r.stdout)).toEqual([settingsLine(kitRootOf(home).replace("\u001b", ""))]);
+  });
+});
+
 // ── agent selection (phase 34.1, D-03, D-04; plan 34.1-06) ─────────────────────────────────────────────────────────
 // With no agent flag, `--yes` (or no terminal) chooses the agents recorded in the target's marker, else the agents
 // detected in it, else refuses with exit 1 before the banner and before any write, naming every per-agent flag. The
