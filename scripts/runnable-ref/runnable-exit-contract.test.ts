@@ -33,6 +33,15 @@
 // (plan 45-01, BR-04, 2026-11-26), also writes nothing and prints in one write, so its row passes `--root` at a scratch
 // directory holding an empty `.grugops/` directory: the run reaches that write (the `no build requests` line).
 //
+// RUN-BOUNDED.JS DOES NOT PROMISE EXIT 2 (plan 49-01, D-07, 2026-12-17). It runs another program and passes that
+// program's own exit code through when no limit fired, so a child's exit 2 must stay the child's. Its own codes are 125
+// for could-not-run (a bad argument, a limit above its ceiling, a config it cannot read, an unexpected error), 124 for
+// the time limit (as GNU `timeout`) and 123 for the memory limit, read from scripts/bounded-run-model.ts
+// RUN_BOUNDED_EXIT. So it is not a member of RUNNABLES or the exit-2 STOPPED map: its own describe below forces an
+// escaped throw at the one top-level read (the realpath of the working directory, before any command starts) and
+// asserts exit 125, an empty stdout and one `Error: ` line; the census covers run-bounded.ts and .js like every other
+// runnable; and two rows hold the 124 and 123 its header contract prints equal to RUN_BOUNDED_EXIT.
+//
 // NOTE.JS TAKES NO ROOT AT ALL. Its store is the working directory's, so its rows run through runNote, with the fixture
 // as the working directory and the ambient root names blank, so the dial comes from the fixture.
 //
@@ -74,6 +83,7 @@ import {
   treeDigest,
   type FaultedRun,
 } from "../fault-inject.test-support.js";
+import { RUN_BOUNDED_EXIT } from "../bounded-run-model.js";
 
 const HERE = import.meta.dirname;
 const RUNNABLES = ["trace-render", "state-check", "state-roll", "claim", "note", "upstream"] as const;
@@ -574,8 +584,77 @@ describe("EXIT-1: a failing follow-up read after a symbolic link or a created di
   });
 });
 
+// ── run-bounded.js (plan 49-01, D-07): its own could-not-run code, 125, and the two limit codes ─────────────────────
+
+describe("run-bounded.js: an escaped throw is exit 125, and the limit codes match RUN_BOUNDED_EXIT (plan 49-01, D-07)", () => {
+  /** The committed run-bounded.js copied alone into an empty scratch directory beside only a package.json. */
+  const host = (() => {
+    const dir = mkTmp("grugops-exit-contract-run-bounded-");
+    const js = join(dir, "run-bounded.js");
+    copyFileSync(join(HERE, "run-bounded.js"), js);
+    writeFileSync(join(dir, "package.json"), '{"type":"module"}\n');
+    return js;
+  })();
+
+  it("an EIO at the top-level realpath of the working directory: exit 125, empty stdout, one `Error: ` line, no stack", () => {
+    const at = deriveReadSites(host).filter((s) => s.key === "<top>:realpathSync#0");
+    expect(at.map((s) => s.key), "PREMISE: exactly one derived read site of run-bounded.js is <top>:realpathSync#0").toEqual([
+      "<top>:realpathSync#0",
+    ]);
+    const site = { url: scriptUrl(host), line: (at[0] as { readonly line: number }).line };
+    const scratch = mkTmp("grugops-exit-contract-fault-");
+    const cwd = mkTmp("grugops-exit-contract-run-bounded-cwd-");
+    const marker = join(cwd, "ran");
+    const r = runFaulted(
+      host,
+      ["--time", "5", "--", process.execPath, "-e", `require('node:fs').writeFileSync(${JSON.stringify(marker)}, 'x')`],
+      { kind: "fs", fn: "realpathSync", site, code: "EIO" },
+      { scratch, cwd },
+    );
+    const all = `status ${r.status}\nstdout:\n${r.stdout}\nstderr:\n${r.stderr}`;
+    expect(r.fired, `PREMISE: the fault fired (site-not-via ${r.siteNotVia})\n${all}`).toBeGreaterThan(0);
+    expect(r.status, all).toBe(RUN_BOUNDED_EXIT.couldNotRun);
+    expect(r.status, all).toBe(125);
+    expect(r.stdout, all).toBe("");
+    expect(hasNodeStack(r.stderr), all).toBe(false);
+    expect(r.stderr.split("\n").filter((l) => l !== ""), all).toHaveLength(1);
+    expect(r.stderr.startsWith("Error: run-bounded stopped unexpectedly ("), all).toBe(true);
+    expect(r.stderr, all).toContain("(EIO: ");
+    expect(r.stderr.endsWith(" No command was started.\n"), all).toBe(true);
+    expect(existsSync(marker), "no command started").toBe(false);
+  });
+
+  /** The header contract's line for `code`, read from the source the runnable is built from. */
+  function contractLine(code: number): string {
+    const src = readFileSync(join(HERE, "run-bounded.ts"), "utf8");
+    const header = src.slice(0, src.indexOf("\nimport "));
+    const found = header.split("\n").filter((l) => l.startsWith(`//   exit ${code} `));
+    expect(found, `the header contract prints exactly one exit ${code} line`).toHaveLength(1);
+    return found[0] as string;
+  }
+
+  it("the header's exit 124 is the time limit and equals RUN_BOUNDED_EXIT.time", () => {
+    expect(RUN_BOUNDED_EXIT.time).toBe(124);
+    expect(contractLine(RUN_BOUNDED_EXIT.time)).toContain("the time limit fired");
+  });
+
+  it("the header's exit 123 is the memory limit and equals RUN_BOUNDED_EXIT.memory", () => {
+    expect(RUN_BOUNDED_EXIT.memory).toBe(123);
+    expect(contractLine(RUN_BOUNDED_EXIT.memory)).toContain("the memory limit fired");
+  });
+
+  it("the header's exit 125 is could-not-run and equals RUN_BOUNDED_EXIT.couldNotRun, and no exit 2 is promised", () => {
+    expect(RUN_BOUNDED_EXIT.couldNotRun).toBe(125);
+    expect(contractLine(RUN_BOUNDED_EXIT.couldNotRun)).toContain("could not run");
+    const src = readFileSync(join(HERE, "run-bounded.ts"), "utf8");
+    const header = src.slice(0, src.indexOf("\nimport "));
+    expect(header.split("\n").filter((l) => /^\/\/\s+exit 2 /.test(l)), "no `exit 2` contract line").toEqual([]);
+  });
+});
+
 describe("EXIT-1 census: one handler per runnable, before argv, and no fault switch in any shipped file", () => {
-  for (const name of RUNNABLES) {
+  // 2026-12-17, plan 49-01 (D-07): run-bounded joins the census; it is kept out of RUNNABLES and the exit-2 STOPPED map.
+  for (const name of [...RUNNABLES, "run-bounded"] as const) {
     it(`${name}: process.on("uncaughtException" appears once, before the first process.argv; no fault switch`, () => {
       for (const ext of [".ts", ".js"]) {
         const src = readFileSync(join(HERE, `${name}${ext}`), "utf8");

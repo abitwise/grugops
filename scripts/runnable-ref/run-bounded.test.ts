@@ -8,10 +8,11 @@
 // pinned by unit cases in scripts/bounded-run-model.test.ts.
 
 import { afterAll, describe, expect, it } from "vitest";
-import { spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { spawn, spawnSync } from "node:child_process";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir, totalmem } from "node:os";
+import { dirname, join } from "node:path";
+import { formatGiB, memoryBytesFromPercent } from "../bounded-run-model.js";
 
 const HERE = import.meta.dirname;
 const RUN_BOUNDED_JS = join(HERE, "run-bounded.js");
@@ -251,3 +252,127 @@ describe("EXIT-1 census for run-bounded (plan 49-01)", () => {
   });
 });
 
+// ── Task 2: the memory cap through a systemd user scope, signal forwarding (BOUND-02, D-06, D-07) ─────────────────
+
+/**
+ * The memory cases need a systemd user scope. The probe is the one run-bounded makes, with the same properties
+ * (49-RESEARCH.md M1, M6), so a case skips only for the reason run-bounded itself would print `memory: not enforced`,
+ * and the skip names that reason. On this project's Linux machine the probe exits 0 and the cases run.
+ */
+const SCOPE_PROBE =
+  process.platform === "linux"
+    ? spawnSync(
+        "systemd-run",
+        ["--user", "--scope", "--quiet", "--expand-environment=no", "-p", "MemoryMax=67108864", "-p", "MemorySwapMax=0", "-p", "RuntimeMaxSec=60", "-p", "OOMPolicy=stop", "true"],
+        { stdio: "ignore", timeout: 10_000 },
+      )
+    : null;
+const MEMORY_SKIP =
+  process.platform !== "linux"
+    ? `not Linux (${process.platform}), so no systemd user scope`
+    : SCOPE_PROBE?.status === 0
+      ? null
+      : `the systemd-run --user --scope probe did not exit 0 (status ${String(SCOPE_PROBE?.status)}, ` +
+        `${SCOPE_PROBE?.error?.message ?? "no spawn error"}), so this machine has no systemd user scope`;
+if (MEMORY_SKIP !== null) {
+  console.warn(`SKIP scripts/runnable-ref/run-bounded.test.ts memory-cap cases: ${MEMORY_SKIP}.`);
+}
+
+/** The grugops-bounded-* units systemd still lists for this user, by name. */
+function boundedUnits(): string[] {
+  const r = spawnSync("systemctl", ["--user", "list-units", "--all", "--no-legend", "--plain", "grugops-bounded-*"], {
+    encoding: "utf8",
+    timeout: 10_000,
+  });
+  return (r.stdout ?? "")
+    .split("\n")
+    .map((l) => l.trim().split(/\s+/)[0] ?? "")
+    .filter((n) => n.startsWith("grugops-bounded-"));
+}
+
+/** A node script that holds 512 MiB in filled Buffers, then waits forever. */
+const ALLOCATE_512M =
+  "const keep = []; for (let i = 0; i < 64; i++) keep.push(Buffer.alloc(8 * 1024 * 1024, 1)); setInterval(() => {}, 1000);";
+
+describe("the memory cap in a systemd user scope (BOUND-02, D-06, D-07)", () => {
+  it.skipIf(MEMORY_SKIP !== null)("the first stderr line names the applied cap: 25% of total RAM as GiB with one decimal", () => {
+    const cwd = mkTmp("grugops-run-bounded-scope-");
+    const r = run(cwd, ["--", process.execPath, "-e", "process.exit(0)"]);
+    expect(r.status, r.stderr).toBe(0);
+    const cap = formatGiB(memoryBytesFromPercent(25, totalmem()));
+    expect(lines(r)[0]).toBe(`run-bounded: time 600 s enforced; memory ${cap} enforced (systemd scope)`);
+  });
+
+  it.skipIf(MEMORY_SKIP !== null)("--memory 64M on a command holding 512 MiB exits 123 with the named last line, and no unit is left", () => {
+    const cwd = mkTmp("grugops-run-bounded-oom-");
+    const r = run(cwd, ["--time", "60", "--memory", "64M", "--", process.execPath, "-e", ALLOCATE_512M]);
+    expect(r.status, r.stderr).toBe(123);
+    const out = lines(r);
+    expect(out[0]).toBe("run-bounded: time 60 s enforced; memory 0.1 GiB enforced (systemd scope)");
+    expect(out[out.length - 1]).toBe("run-bounded: stopped at memory limit 0.1 GiB (process tree killed)");
+    expect(r.ms, "the cap fired well before the time limit").toBeLessThan(30_000);
+    expect(boundedUnits(), "reset-failed leaves no grugops-bounded-* unit behind").toEqual([]);
+  });
+
+  it.skipIf(MEMORY_SKIP !== null)("a command found but not executable is exit 126 inside the scope path, never systemd-run's own 1", () => {
+    const cwd = mkTmp("grugops-run-bounded-noexec-");
+    const file = join(cwd, "not-executable");
+    writeFileSync(file, "#!/bin/sh\nexit 0\n");
+    chmodSync(file, 0o644);
+    const r = run(cwd, ["--", file]);
+    expect(r.status, r.stderr).toBe(126);
+    expect(boundedUnits()).toEqual([]);
+  });
+});
+
+describe("no systemd user scope: the time limit only (D-06)", () => {
+  it("with systemd-run off PATH, the first line ends `memory: not enforced` and the command still runs", () => {
+    const cwd = mkTmp("grugops-run-bounded-noscope-");
+    const marker = join(cwd, "ran");
+    const env = { ...process.env, PATH: dirname(process.execPath) };
+    const r = run(cwd, ["--", process.execPath, "-e", `require('node:fs').writeFileSync(${JSON.stringify(marker)}, 'x')`], env);
+    expect(r.status, r.stderr).toBe(0);
+    expect(lines(r)[0]).toBe("run-bounded: time 600 s enforced; memory: not enforced");
+    expect(existsSync(marker), "the command ran with no memory cap").toBe(true);
+  });
+
+  it("with systemd-run off PATH, --time 2 still stops the command with exit 124", () => {
+    const cwd = mkTmp("grugops-run-bounded-noscope-time-");
+    const env = { ...process.env, PATH: dirname(process.execPath) };
+    const r = run(cwd, ["--time", "2", "--", process.execPath, "-e", NEVER_ENDS], env);
+    expect(r.status, r.stderr).toBe(124);
+    expect(lines(r).at(-1)).toBe("run-bounded: stopped at time limit 2 s (process tree killed)");
+  });
+});
+
+describe("a termination signal to run-bounded stops the child's tree (D-07)", () => {
+  for (const [label, env] of [
+    ["the default route", (): NodeJS.ProcessEnv => ({ ...process.env })],
+    ["the no-scope route", (): NodeJS.ProcessEnv => ({ ...process.env, PATH: dirname(process.execPath) })],
+  ] as const) {
+    it(`${label}: SIGTERM kills the child and run-bounded exits 143 with the named last line`, async () => {
+      const cwd = mkTmp("grugops-run-bounded-sigterm-");
+      const pidFile = join(cwd, "child.pid");
+      const script = `require('node:fs').writeFileSync(process.env.PID_FILE, String(process.pid)); ${NEVER_ENDS}`;
+      const p = spawn(process.execPath, [HOST_JS, "--", process.execPath, "-e", script], {
+        cwd,
+        env: { ...env(), PID_FILE: pidFile },
+        stdio: ["ignore", "ignore", "pipe"],
+      });
+      let stderr = "";
+      p.stderr.on("data", (d: Buffer) => (stderr += d.toString("utf8")));
+      const exited = new Promise<number | null>((resolve) => p.on("exit", (code) => resolve(code)));
+      const until = Date.now() + 10_000;
+      while (!existsSync(pidFile) && Date.now() < until) await new Promise((r) => setTimeout(r, 50));
+      expect(existsSync(pidFile), `PREMISE: the child started and wrote its pid\n${stderr}`).toBe(true);
+      const pid = Number(readFileSync(pidFile, "utf8"));
+      leftovers.push(pid);
+      p.kill("SIGTERM");
+      const code = await Promise.race([exited, new Promise<"hung">((r) => setTimeout(() => r("hung"), 10_000))]);
+      await new Promise((r) => setTimeout(r, 100));
+      expect(code, stderr).toBe(143);
+      expect(stderr.split("\n").filter((l) => l !== "").at(-1)).toBe("run-bounded: stopped by SIGTERM (process tree killed)");
+      expect(await goneWithin(pid, 3000), `child ${pid} still runs after SIGTERM`).toBe(true);
+    });
+  }
+});
