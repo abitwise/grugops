@@ -1470,3 +1470,27 @@ describe("thread verb (47-04)", () => {
     expect(text.endsWith("\n\nline one\nline two\n")).toBe(true);
   });
 });
+
+// (Plan 49-02, 2026-12-17, RECOV-05) A problem report is an ordinary `observation` written by the committed note.js,
+// with a fixed first body line (agent-factory/roles/_role-switch-protocol.md `## Bounded runs and hand-back`). No new
+// note kind exists for it, so the writer and the reader need no change; this case pins that.
+describe("a problem report is an ordinary observation (49-02, RECOV-05)", () => {
+  it("note.js add writes it with exit 0, and note.js read returns it as an observation whose body opens `problem-report: environment: `", () => {
+    const root = repo();
+    const body =
+      "problem-report: environment: the systemd user manager is absent, so run-bounded enforced no memory limit\n" +
+      "Tried: run-bounded printed `memory: not enforced` on its first line.\n" +
+      "A human decides whether to run the stress loop without a memory cap.";
+    const head = ["--kind", "observation", "--by", "qe-e2e", "--confidence", "high", "--ref", "ABC-1"];
+    const id = notedId(note(root, "add", "t1", ...head, "--body", body), "t1");
+    const read = note(root, "read", "t1");
+    expect(read.status, read.stdout + read.stderr).toBe(0);
+    const lines = read.stdout.slice(0, -1).split("\n");
+    expect(lines[0]).toBe("read t1: 1 current, 0 superseded, 0 skipped");
+    expect(lines[1]).toBe(`note ${id}`);
+    expect(lines).toContain("  kind: observation");
+    const at = lines.indexOf("  body:");
+    expect(at, "the body is printed").toBeGreaterThan(0);
+    expect((lines[at + 1] as string).startsWith("    problem-report: environment: "), lines[at + 1]).toBe(true);
+  });
+});

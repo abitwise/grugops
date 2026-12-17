@@ -148,6 +148,17 @@ describe("Workflow 17 reads as one command per step (plan 41-04; RUN-05, D-01, D
     );
   });
 
+  // (Plan 49-02, 2026-12-17, RECOV-05) The Orchestrator reads problem reports at each close. The ROADMAP note prefers an
+  // observation to a new stop bullet, so `## Stop conditions` names no problem report and WORKFLOW_STOP_BULLET_COUNT
+  // stays 69 (scripts/checkpoints.ts).
+  it("names each problem report to the human at the close in step 8, leaves that claim in place and keeps refilling, with no stop bullet (plan 49-02; RECOV-05)", () => {
+    const close = step(WF17, 8);
+    expect(close).toContain("When the returned agent's notes hold an `observation` whose body opens `problem-report:`, name it to the human.");
+    expect(close).toContain("Leave that task's claim in place, and do not re-spawn the task until a human answers.");
+    expect(close).toContain("Keep refilling other ready work.");
+    expect(section(WF17, "Stop conditions")).not.toContain("problem-report");
+  });
+
   it("makes `done` the role's last act in step 7, with its refusal and no hand move", () => {
     const done = step(WF17, 7);
     expect(done).toContain("as the role's last act");
