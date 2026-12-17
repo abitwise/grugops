@@ -33,3 +33,19 @@ When a role activates, run these five steps in order.
 A role's only memory of earlier roles is the shared verified context, read per Workflow 16, never the running conversation. If a fact is not published as a note, the next role does not know it. Each role starts from the verified context, so one role's scratch never leaks into the next, even in one window.
 
 Only the coordinator spawns, and only on Claude Code. In either mode the invariant holds: drop prior context, and treat the shared verified context as the only memory.
+
+## Bounded runs and hand-back
+
+Run every probe, fuzzer, stress loop, benchmark or one-off script through `node tools/grugops/run-bounded.js -- <command> [args]`.
+Route any command likely to outlast the host's tool timeout the same way. Gate commands keep their own runner.
+Pass `--time <seconds>` or `--memory <size>` only to ask for other limits, never above the ceilings.
+Read its first line for the limits that applied. Exit 124 is the time limit and 123 the memory limit, never the command's own failure.
+If `tools/grugops/run-bounded.js` is absent, do not run the probe, and name the scripted install in the hand-back.
+
+Stop only what you started, by its process id, never by its name.
+Before every hand-back, stop each background command you started. Say in the hand-back which you stopped, or that you started none.
+
+When a task or environment problem stops the work, publish an `observation` note per Workflow 16.
+Open its body with `problem-report: task: <one line>` or `problem-report: environment: <one line>`.
+Then say what you tried and what a human needs to decide. Leave secrets and credentials out.
+Do not run `claim.js done` for a task the problem stopped.

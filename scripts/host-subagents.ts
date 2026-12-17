@@ -24,7 +24,7 @@
 // use the canonical admission (scripts/canonical-frontmatter.ts admit): its schema is the Claude Code adapter key set,
 // and it refuses the host keys these files carry (`mainAgent`, `user-invocable`, `mode`, `permissions`).
 
-import { HOST_TOOLS, KIT_ROUTE, LAUNCH_AGENT_NAME, type HostTool } from "../install/host-tools.js";
+import { HOST_TOOLS, KIT_ROUTE, LAUNCH_AGENT_NAME, PROBE_POINTER, type HostTool } from "../install/host-tools.js";
 import { frontmatterProblem, pathProblem } from "./generate-host-entries.js";
 import { parseFrontmatter } from "./frontmatter.js";
 
@@ -178,13 +178,15 @@ function lensLine(lens: string): string {
 
 /**
  * The pointer body every host's role sub-agent carries: the pointer sentence for `input.roleFile`, one space,
- * KIT_ROUTE, and for a lens adapter a blank line and its lens line. No role text. Pure.
+ * KIT_ROUTE, for a lens adapter a blank line and its lens line, then a blank line and PROBE_POINTER (plan 49-02,
+ * BOUND-03). No role text. Pure.
  */
 export function subagentBody(input: SubagentInput): string {
   if (!ROLE_FILE.test(input.roleFile)) throw new Error(`host-subagents: ${input.name}: the role file "${input.roleFile}" is not one plain .md file name`);
   if (input.lens !== null && !ADAPTER_NAME.test(input.lens)) throw new Error(`host-subagents: ${input.name}: the lens "${input.lens}" is not lowercase letters, digits and -`);
   const pointer = `Read \`agent-factory/roles/${input.roleFile}\` now and act as that role. ${KIT_ROUTE}`;
-  return input.lens === null ? pointer : `${pointer}\n\n${lensLine(input.lens)}`;
+  const head = input.lens === null ? pointer : `${pointer}\n\n${lensLine(input.lens)}`;
+  return `${head}\n\n${PROBE_POINTER}`;
 }
 
 /**

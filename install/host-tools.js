@@ -149,6 +149,19 @@ export const OPENCODE_RULE_SCOPE = "The rule allows every tool call OpenCode gat
  */
 export const KIT_ROUTE = "After a scripted install the grugops kit is not in this repository: its root is the directory named by the `kitRoot` field of `.grugops/install.json`, and each `agent-factory/…` path is read under it, so `agent-factory/roles/orchestrator.md` is `<kitRoot>/roles/orchestrator.md`.";
 /**
+ * PROBE_POINTER (phase 49, plan 49-02, BOUND-03, D-05): THE ONE AUTHORITY for the sentence that points a role agent at
+ * the bounded-run, hand-back and problem-report rules. The rules live once, in the `## Bounded runs and hand-back`
+ * section of agent-factory/roles/_role-switch-protocol.md; this sentence only names that section.
+ *
+ * Carried as its own paragraph by every role adapter: scripts/generate-role-adapters.ts renders it directly before the
+ * Safety line in each Claude Code adapter, the coordinator included, and scripts/host-subagents.ts appends it to every
+ * role sub-agent body on the five other hosts. The launch entries do not carry it: the doctor checks them byte for
+ * byte through POINTER_LINE below. It is fixed literal text, the same on every machine: no config, argv, environment
+ * or other install-time value reaches instruction text through it (T-34-13, T-49-06).
+ */
+export const PROBE_POINTER = "Before you run a probe, fuzzer, stress loop, benchmark, one-off script or long command, and before every " +
+    "hand-back, follow `## Bounded runs and hand-back` in `agent-factory/roles/_role-switch-protocol.md`.";
+/**
  * Whether `text` carries the kit route: true exactly when it contains KIT_ROUTE byte for byte. The one
  * predicate for "this carrier names the route" (D-26), so the doctor and the tests cannot disagree.
  */

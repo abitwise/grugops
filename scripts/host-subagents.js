@@ -23,7 +23,7 @@
 // read keys through parseFrontmatter (scripts/frontmatter.ts), the transformation every generator uses. They do not
 // use the canonical admission (scripts/canonical-frontmatter.ts admit): its schema is the Claude Code adapter key set,
 // and it refuses the host keys these files carry (`mainAgent`, `user-invocable`, `mode`, `permissions`).
-import { HOST_TOOLS, KIT_ROUTE, LAUNCH_AGENT_NAME } from "../install/host-tools.js";
+import { HOST_TOOLS, KIT_ROUTE, LAUNCH_AGENT_NAME, PROBE_POINTER } from "../install/host-tools.js";
 import { frontmatterProblem, pathProblem } from "./generate-host-entries.js";
 import { parseFrontmatter } from "./frontmatter.js";
 /** The generated-file line every markdown render carries after its frontmatter (the Claude adapters' own line). */
@@ -147,7 +147,8 @@ function lensLine(lens) {
 }
 /**
  * The pointer body every host's role sub-agent carries: the pointer sentence for `input.roleFile`, one space,
- * KIT_ROUTE, and for a lens adapter a blank line and its lens line. No role text. Pure.
+ * KIT_ROUTE, for a lens adapter a blank line and its lens line, then a blank line and PROBE_POINTER (plan 49-02,
+ * BOUND-03). No role text. Pure.
  */
 export function subagentBody(input) {
     if (!ROLE_FILE.test(input.roleFile))
@@ -155,7 +156,8 @@ export function subagentBody(input) {
     if (input.lens !== null && !ADAPTER_NAME.test(input.lens))
         throw new Error(`host-subagents: ${input.name}: the lens "${input.lens}" is not lowercase letters, digits and -`);
     const pointer = `Read \`agent-factory/roles/${input.roleFile}\` now and act as that role. ${KIT_ROUTE}`;
-    return input.lens === null ? pointer : `${pointer}\n\n${lensLine(input.lens)}`;
+    const head = input.lens === null ? pointer : `${pointer}\n\n${lensLine(input.lens)}`;
+    return `${head}\n\n${PROBE_POINTER}`;
 }
 /**
  * yamlString: `s` as a YAML double-quoted scalar on one line. It escapes the backslash, the double quote and every

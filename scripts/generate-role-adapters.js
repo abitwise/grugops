@@ -137,7 +137,7 @@
 // must be added to both lists in the same change or their mirrored generator cannot resolve it.
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { HOST_TOOLS } from "../install/host-tools.js";
+import { HOST_TOOLS, PROBE_POINTER } from "../install/host-tools.js";
 import { parseModelsHosts, renderSubagent, resolveHostModel, subagentFileRel } from "./host-subagents.js";
 import { listAgentAdapterSpecs, INVARIANT, RESOLVER } from "./kit-model.js";
 import { parseFrontmatter, sectionEndIndex, unfencedHeadingIndex, } from "./frontmatter.js";
@@ -513,6 +513,9 @@ function specialistBody(a) {
         "",
         "Publish your typed notes per `agent-factory/workflows/16-context-read-write.md`. The shared verified context is the only memory — read what earlier roles published, publish your own, and expect nothing to have been passed to you by whoever activated you.",
         "",
+        // (Plan 49-02, BOUND-03) The bounded-run pointer, its own paragraph directly before the Safety line, which stays last.
+        PROBE_POINTER,
+        "",
         HARD_LIMIT,
     ];
 }
@@ -546,6 +549,9 @@ function coordinatorBody(a) {
         "  install, or a sub-agent at the nesting limit). Drain the same queue at concurrency one via",
         "  `agent-factory/roles/_role-switch-protocol.md` — one window, prior context dropped between",
         "  roles — and announce it.",
+        "",
+        // (Plan 49-02, BOUND-03) The bounded-run pointer, its own paragraph directly before the Safety line, which stays last.
+        PROBE_POINTER,
         "",
         HARD_LIMIT,
     ];

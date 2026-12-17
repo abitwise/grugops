@@ -9,7 +9,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { HOST_TOOLS, KIT_ROUTE } from "../install/host-tools.js";
+import { HOST_TOOLS, KIT_ROUTE, PROBE_POINTER } from "../install/host-tools.js";
 import { srcHostSubagentFiles } from "../install/kit-source.js";
 import { CONSULT_DYNAMIC_SLOT } from "./consult-model.js";
 import {
@@ -42,7 +42,17 @@ const READ_ONLY: SubagentInput = {
   capabilities: ["read", "shell"],
 };
 
-const POINTER = "Read `agent-factory/roles/probe.md` now and act as that role. " + KIT_ROUTE;
+const START = "Read `agent-factory/roles/probe.md` now and act as that role. " + KIT_ROUTE;
+
+// (Plan 49-02, 2026-12-17, BOUND-03) The bounded-run pointer every role sub-agent body ends with, as its own paragraph.
+// Typed here in full rather than read from install/host-tools.ts, so a moved constant fails this file; one case below
+// ties the literal to PROBE_POINTER.
+const PROBE =
+  "Before you run a probe, fuzzer, stress loop, benchmark, one-off script or long command, and before every " +
+  "hand-back, follow `## Bounded runs and hand-back` in `agent-factory/roles/_role-switch-protocol.md`.";
+
+/** The whole body of a role sub-agent with no lens: the start-here pointer, then the bounded-run pointer. */
+const POINTER = `${START}\n\n${PROBE}`;
 
 /** The frontmatter lines of a markdown render (between the two `---` fences) and the text after them. */
 function splitRender(text: string): { fm: string[]; rest: string } {
@@ -155,7 +165,7 @@ const LENS: SubagentInput = {
   capabilities: ["read", "shell", "web"],
 };
 
-const LENS_BODY = POINTER + "\n\nAnswer as the risk lens: read `## Lenses` in `agent-factory/workflows/19-consult.md`.";
+const LENS_BODY = START + "\n\nAnswer as the risk lens: read `## Lenses` in `agent-factory/workflows/19-consult.md`.\n\n" + PROBE;
 
 /**
  * A minimal TOML reader for this module's output only: comment lines, and `key = "basic string"` lines. It decodes the
@@ -641,5 +651,57 @@ describe("hostSpawnFindings: wildcards and Pi's missing tools key (47-19, WR-01)
       }
     }
     expect(checked).toBeGreaterThan(0);
+  });
+});
+
+// (Plan 49-02, 2026-12-17, BOUND-03, D-05) The bounded-run pointer: one fixed constant, its own last paragraph in every
+// role sub-agent body, after the start-here pointer and after the lens line when there is one.
+describe("the bounded-run pointer (49-02, BOUND-03)", () => {
+  const NON_CLAUDE = HOST_TOOLS.filter((h) => h.id !== "claude").map((h) => h.id);
+
+  it("the typed literal is PROBE_POINTER, which names the protocol section and file", () => {
+    expect(PROBE_POINTER).toBe(PROBE);
+    expect(PROBE_POINTER).toContain("`## Bounded runs and hand-back`");
+    expect(PROBE_POINTER).toContain("`agent-factory/roles/_role-switch-protocol.md`");
+  });
+
+  it("a body without a lens and a body with one each carry the pointer exactly once, as the last paragraph", () => {
+    for (const [label, input] of [["no lens", READ_ONLY], ["lens", LENS]] as const) {
+      const body = subagentBody(input);
+      expect(body.split(PROBE).length - 1, `${label}: one pointer`).toBe(1);
+      const paras = body.split("\n\n");
+      expect(paras[paras.length - 1], `${label}: the pointer is the last paragraph`).toBe(PROBE);
+      expect(paras[0], `${label}: the start-here pointer stays first`).toBe(START);
+    }
+    const lensParas = subagentBody(LENS).split("\n\n");
+    expect(lensParas, "lens: start-here, lens line, then the pointer").toHaveLength(3);
+    expect(lensParas[1]).toMatch(/^Answer as the risk lens: /);
+  });
+
+  it("every host renders the pointer exactly once for a role with tools and for a lens adapter", () => {
+    for (const h of NON_CLAUDE) {
+      for (const input of [ROLE, LENS, READ_ONLY]) {
+        const text = renderSubagent(h, input, null);
+        // Codex carries the body in one TOML string, so its paragraph break is the two-character escape.
+        const n = h === "codex" ? readToml(text).get("developer_instructions")!.split(PROBE).length - 1 : text.split(PROBE).length - 1;
+        expect(n, `${h} ${input.name}`).toBe(1);
+      }
+    }
+  });
+
+  it("every committed role sub-agent file on the five other hosts carries the pointer exactly once", () => {
+    let checked = 0;
+    for (const h of NON_CLAUDE) {
+      const files = srcHostSubagentFiles(ROOT, h);
+      expect(files, `${h}: the role directory is readable`).not.toBeNull();
+      for (const rel of files!) {
+        const text = readFileSync(join(ROOT, rel), "utf8");
+        const body = h === "codex" ? readToml(text).get("developer_instructions")! : text;
+        expect(body.split(PROBE).length - 1, rel).toBe(1);
+        if (h !== "codex") expect(text.trimEnd().endsWith(PROBE), `${rel}: the pointer is the last paragraph`).toBe(true);
+        checked += 1;
+      }
+    }
+    expect(checked, "26 role sub-agents on each of five hosts").toBe(130);
   });
 });

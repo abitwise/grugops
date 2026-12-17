@@ -291,8 +291,27 @@ const RECORDED_SAFETY_LINE: readonly { readonly from: string; readonly to: strin
 ];
 
 /**
- * Apply the one RECORDED_SAFETY_LINE record whose `from` occurs in `text`. Exactly one record must occur, exactly
- * once; anything else returns a finding instead of a text, so the caller reports it as a difference.
+ * (Plan 49-02, 2026-12-17, BOUND-03, D-05) The bounded-run pointer EVERY adapter carries, recorded once for all of
+ * them: one inserted paragraph directly before the D-15 Safety line, which stays the last paragraph. The pointer text
+ * is typed here in full and never imported from install/host-tools.ts, so a moved constant fails this file. The record
+ * applies after RECORDED_SAFETY_LINE and only where the D-15 line occurs exactly once, so a stale record, a missing
+ * Safety line or a doubled one fails loudly. Every other byte stays the baseline's. No comparison was deleted or
+ * weakened to admit this change (D-3).
+ */
+const RECORDED_PROBE_POINTER = {
+  insert:
+    "Before you run a probe, fuzzer, stress loop, benchmark, one-off script or long command, and before every " +
+    "hand-back, follow `## Bounded runs and hand-back` in `agent-factory/roles/_role-switch-protocol.md`.\n\n",
+  before: D15_SAFETY_LINE,
+  reason:
+    "Plan 49-02 (BOUND-03, D-05): every role adapter points at the bounded-run, hand-back and problem-report rules " +
+    "in `_role-switch-protocol.md`, as its own paragraph directly before the Safety line.",
+} as const;
+
+/**
+ * Apply the one RECORDED_SAFETY_LINE record whose `from` occurs in `text`, then the RECORDED_PROBE_POINTER insertion.
+ * Exactly one Safety record must occur, exactly once, and the D-15 line must then occur exactly once; anything else
+ * returns a finding instead of a text, so the caller reports it as a difference.
  */
 const applySafetyLine = (label: string, text: string): { text: string } | { finding: string } => {
   const hits = RECORDED_SAFETY_LINE.map((r) => ({ r, n: text.split(r.from).length - 1 })).filter((h) => h.n > 0);
@@ -302,7 +321,12 @@ const applySafetyLine = (label: string, text: string): { text: string } | { find
     };
   }
   const { r } = hits[0] as { r: (typeof RECORDED_SAFETY_LINE)[number] };
-  return { text: text.replace(r.from, r.to) };
+  const safe = text.replace(r.from, r.to);
+  const at = safe.split(RECORDED_PROBE_POINTER.before).length - 1;
+  if (at !== 1) {
+    return { finding: `${label} — RECORDED_PROBE_POINTER: the D-15 Safety line occurs ${String(at)} time(s) after the Safety record, expected exactly 1` };
+  }
+  return { text: safe.replace(RECORDED_PROBE_POINTER.before, RECORDED_PROBE_POINTER.insert + RECORDED_PROBE_POINTER.before) };
 };
 
 const recordedAddedNames = (): string[] => RECORDED_ADDED.map((r) => r.name).sort();

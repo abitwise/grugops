@@ -562,6 +562,41 @@ describe("generate-role-adapters.js (SPAWN-01 adapter generator)", () => {
     }
   });
 
+  // ── (3c) The bounded-run pointer (plan 49-02, 2026-12-17, BOUND-03, D-05) ─────────────────────
+  // The pointer text is written here in full, for the reason the D-15 case above gives.
+  it("every adapter, scratch and live, carries the bounded-run pointer exactly once, as its own paragraph directly before the Safety line (49-02)", () => {
+    const PROBE =
+      "Before you run a probe, fuzzer, stress loop, benchmark, one-off script or long command, and before every " +
+      "hand-back, follow `## Bounded runs and hand-back` in `agent-factory/roles/_role-switch-protocol.md`.";
+    const D15_HEAD = "Agents merge only where the delivery setting a named human chose allows them to";
+    const PUBLISH = "Publish your typed notes per `agent-factory/workflows/16-context-read-write.md`.";
+    const m = scratch(SAMPLE_ROLES);
+    expect(runIn(m).status).toBe(0);
+    const bodies: [string, string][] = [
+      ...Object.entries(snapshot(agentsDir(m))).map(([n, b]): [string, string] => [`scratch ${n}`, b]),
+      ...readdirSync(LIVE_AGENTS)
+        .filter((f) => f.endsWith(".md"))
+        .map((f): [string, string] => [`live ${f}`, readFileSync(join(LIVE_AGENTS, f), "utf8")]),
+    ];
+    expect(bodies.length, "PREMISE: adapters to check").toBeGreaterThan(SAMPLE_ROLES.length);
+    let lensBodies = 0;
+    let plainBodies = 0;
+    for (const [name, body] of bodies) {
+      expect(body.split(PROBE).length - 1, `${name}: the pointer occurs exactly once`).toBe(1);
+      const paras = body.trimEnd().split("\n\n");
+      const last = paras[paras.length - 1] as string;
+      expect(last.startsWith(D15_HEAD), `${name}: the Safety line stays the last paragraph`).toBe(true);
+      expect(paras[paras.length - 2], `${name}: the pointer is its own paragraph directly before the Safety line`).toBe(PROBE);
+      if (/^coordinator:\s*true\b/m.test(body)) continue;
+      // A specialist: the publish-notes line, then the pointer, then the Safety line.
+      expect((paras[paras.length - 3] as string).startsWith(PUBLISH), `${name}: the publish-notes line sits directly before the pointer`).toBe(true);
+      if (body.includes("read `## Lenses` in `agent-factory/workflows/19-consult.md`")) lensBodies += 1;
+      else plainBodies += 1;
+    }
+    expect(lensBodies, "PREMISE: at least one lens adapter carries the pointer").toBeGreaterThan(0);
+    expect(plainBodies, "PREMISE: at least one adapter without a lens carries the pointer").toBeGreaterThan(0);
+  });
+
   // ── (4) Grant arithmetic (D-09/D-10) — asserted against the LIVE committed adapters ──────────
   it("exactly one live adapter carries the coordinator marker and its grant closes over the set", () => {
     const files = readdirSync(LIVE_AGENTS).filter((f) => f.endsWith(".md")).sort();
