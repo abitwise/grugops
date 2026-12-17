@@ -50,7 +50,7 @@ key-decisions:
   - "A salvage branch name that already exists with other content gives a refused line and exit 1; the existing branch is never moved"
   - "An already salvaged line gets a note only when no note in the task's folder names the branch, so a session that stopped between snapshot and note is still recorded"
   - "isSafeQueueName is exported from scripts/claim.ts and reused, rather than copied into the recovery model"
-requirements-completed: [RECOV-02]
+requirements-completed: []
 duration: 33min
 completed: 2026-12-17
 actuals:
@@ -94,7 +94,7 @@ The tracer gate ran after Task 1: its verify passed again after the commit (685 
 ## Verification
 
 - Plan-level vitest run, one invocation over the plan's 8 files: 8 files and 1255 tests passed. It ran before the last fix commit (b617180e).
-- After that fix: `recover`, `runnable-exit-contract` and `recover-model` tests 75 passed; `generate-runnable-embeds` and `check-foundation-guards` tests 421 passed. `flow-guidance-text`, `checkpoints` and `state-check` tests were not rerun after it.
+- After that fix: `recover`, `runnable-exit-contract` and `recover-model` tests 75 passed; `generate-runnable-embeds` and `check-foundation-guards` tests 421 passed; `flow-guidance-text`, `checkpoints` and `state-check` tests 760 passed.
 - `npm run build` clean; 9 embed targets fresh; 111 committed `.js` files match a rebuild; the test typecheck is clean.
 - `check-diff-disposition`, `check-foundation-guards`, `check-imperative-lexicon`, `check-role-rules`, `check-kit-refs`, `check-claim-anchors`, `check-residual-citations` and `VALIDATE_KIT_ROOT=. node scripts/validate-agent-factory.js` passed.
 - Every acceptance grep of the three tasks matched as required.
@@ -135,6 +135,7 @@ The tracer gate ran after Task 1: its verify passed again after the commit (685 
 
 ## Known limits
 
+- RECOV-02 is not marked complete: `requirements.ready-ids` returned it as blocked, because an unfinished sibling plan of this phase also carries it. This plan's share is done.
 - A worktree carries no link to the task that made it. A live agent's worktree from another session can be snapshotted under a dead task's name. The snapshot changes nothing, and the note calls it unverified.
 - A nested git repository outside `.claude/worktrees/` is recorded by git as a link to its commit, so uncommitted edits inside it are not salvaged. One with no commit stops the run with exit 2.
 - A salvage commit can hold an untracked secret that no ignore rule covers. The branch is local, and Workflow 17 forbids pushing it (T-49-19). That is an instruction, not a mechanical block.

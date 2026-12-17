@@ -5,16 +5,16 @@ milestone_name: Branching, safe runs and roadmap
 current_phase: 49
 current_phase_name: Safe runs, recovery and claim check
 status: executing
-stopped_at: Completed 49-03-PLAN.md
-last_updated: "2026-12-17T08:41:13.637Z"
+stopped_at: Completed 49-04-PLAN.md
+last_updated: "2026-12-17T09:16:02.440Z"
 last_activity: 2026-12-17
 last_activity_desc: Phase 49 execution started
-state_head: cfdce22327c30b6cd1941e32baea435e8ff2cb51
+state_head: 60e295fe754fc57db0e8a42cca34191b2a2b99f1
 progress:
   total_phases: 5
   completed_phases: 0
   total_plans: 7
-  completed_plans: 3
+  completed_plans: 4
   percent: 0
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-16 at the v3.2 milestone start)
 ## Current Position
 
 Phase: 49 (Safe runs, recovery and claim check) — EXECUTING
-Plan: 4 of 7
+Plan: 5 of 7
 Status: Ready to execute
 Last activity: 2026-12-17 — Phase 49 execution started
 
@@ -1048,6 +1048,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 49 P01 | 30m | 3 tasks | 35 files |
 | Phase 49 P02 | 9 min | 3 tasks | 172 files |
 | Phase 49 P03 | 28min | 3 tasks | 27 files |
+| Phase 49 P04 | 33min | 3 tasks | 32 files |
 
 ## Accumulated Context
 
@@ -3007,6 +3008,10 @@ Recent decisions affecting current work:
 - [Phase 49]: 49-03: claim.js release is the one way out of a reported claim, run only on a named human's word and recorded as a decision note; it never reads the origin
 - [Phase 49]: 49-03: release removes a claim directory with no subtask anywhere (released <task> (no subtask to return)), since the sweep never reclaims a record-less directory
 - [Phase 49]: 49-03: RECOV-01 automatic recovery works on Claude Code only (CLAUDE_PID); the five other hosts route every leftover claim to a human, UNKNOWN - verify
+- [Phase 49]: recover.js salvage snapshots each checkout through a temporary index to a local grugops/salvage/ branch; .claude/worktrees/ is left out of the main-checkout snapshot and each worktree there gets its own branch (49-04)
+- [Phase 49]: Salvage commits use the fixed salvage identity with --no-gpg-sign, so a human's signing key never signs an unverified edit (49-04)
+- [Phase 49]: A salvage branch name that already exists with other content gives a refused line and exit 1; the branch is never moved (49-04)
+- [Phase 49]: Workflow 17 session start step 4 salvages before the re-spawn and records a low-confidence observation, once per branch; session start has eight steps (49-04)
 
 ### Pending Todos
 
@@ -3460,8 +3465,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-17T08:41:13.573Z
-Stopped at: Completed 49-03-PLAN.md
+Last session: 2026-12-17T09:16:02.376Z
+Stopped at: Completed 49-04-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
