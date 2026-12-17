@@ -249,6 +249,9 @@ function headCommit(dir) {
  */
 function snapshotTree(dir, head) {
     const tmp = nodeFs.mkdtempSync(nodePath.join(nodeOs.tmpdir(), "grugops-salvage-"));
+    // A run git stops ends in `process.exit`, which skips a `finally`, so the removal is an exit listener too.
+    const removeTmp = () => nodeFs.rmSync(tmp, { recursive: true, force: true });
+    process.once("exit", removeTmp);
     try {
         const withIndex = { GIT_INDEX_FILE: nodePath.join(tmp, "index") };
         gitOk(dir, head === null ? ["read-tree", "--empty"] : ["read-tree", head], withIndex);
@@ -260,7 +263,8 @@ function snapshotTree(dir, head) {
         return gitOk(dir, ["write-tree"], withIndex).trim();
     }
     finally {
-        nodeFs.rmSync(tmp, { recursive: true, force: true });
+        removeTmp();
+        process.removeListener("exit", removeTmp);
     }
 }
 /** The paths that differ between HEAD and `tree` (every path of `tree` when there is no HEAD). */

@@ -11,7 +11,7 @@
 
 import { describe, it, expect, afterAll } from "vitest";
 import { spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fixtureEnv, fixtureGit } from "./upstream-fixture.test-support.js";
@@ -382,6 +382,22 @@ describe("salvage refuses what it cannot do safely (D-12 exit 2)", () => {
     expectCouldNotRun(recover(repo, env, "salvage", "t1", "--force"));
     expectCouldNotRun(recover(repo, env, "salvage", "t1", "--by", "x", "--by", "y"));
     expect(fixtureGit(repo, ["for-each-ref", "refs/heads/grugops/"], env)).toBe("");
+  });
+
+  it("a snapshot git cannot make exits 2, names the cause, and leaves no temporary index behind", () => {
+    const { base, env } = scratch();
+    const repo = makeSalvageRepo(join(base, "repo"), env, { edits: EDITS });
+    // `git add` refuses a nested repository that has no commit, so the run stops between the index and the tree.
+    mkdirSync(join(repo, "nested"));
+    fixtureGit(join(repo, "nested"), ["init", "-q"], env);
+    const temp = join(base, "temp");
+    mkdirSync(temp);
+    const r = recover(repo, { ...env, TMPDIR: temp, TEMP: temp, TMP: temp }, "salvage", "ABC-7");
+    expect(r.status).toBe(2);
+    expect(r.stdout).toBe("");
+    expect(r.stderr).toMatch(/^Error: git add failed in /);
+    expect(readdirSync(temp)).toEqual([]);
+    expect(fixtureGit(repo, ["branch", "--list", "grugops/salvage/*"], env)).toBe("");
   });
 
   it("a root outside any git work tree exits 2", () => {
