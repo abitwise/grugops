@@ -1,9 +1,11 @@
-// recover.test.ts — the host recovery runnable's `salvage` (phase 49, plan 49-04, RECOV-02, D-14..D-18).
+// recover.test.ts — the host recovery runnable's `salvage` (phase 49, plan 49-04, RECOV-02, D-14..D-18), and its
+// `worktrees` and `worktrees remove` (plan 49-05, RECOV-03, D-19..D-23).
 //
 // Every case runs the COMMITTED recover.js copied alone into one empty temporary directory beside only a package.json,
 // with no node_modules and no sibling script reachable: the host emulation. Every repository is synthetic and built at
 // test time in a scratch directory by scripts/runnable-ref/recover-fixture.test-support.ts, under a scratch HOME, so
-// neither the developer's git config nor this repository reaches it. No case salvages this repository.
+// neither the developer's git config nor this repository reaches it. No case salvages this repository,
+// and no case lists or removes a worktree of it.
 //
 // THE CHECKOUT IS UNTOUCHED (D-15, T-49-16). Each salvage is bracketed by a digest of the working tree (every file and
 // link, `.git` skipped), the bytes of the real index, the HEAD file, the commit HEAD names and the checked-out branch.
@@ -11,7 +13,7 @@
 
 import { describe, it, expect, afterAll } from "vitest";
 import { spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fixtureEnv, fixtureGit } from "./upstream-fixture.test-support.js";
@@ -405,5 +407,35 @@ describe("salvage refuses what it cannot do safely (D-12 exit 2)", () => {
     const plain = join(base, "plain");
     mkdirSync(plain);
     expectCouldNotRun(recover(plain, env, "salvage", "t1"));
+  });
+});
+
+/** The fingerprint on the last line of a `worktrees` listing. */
+function listFingerprint(stdout: string): string {
+  const last = stdout.trimEnd().split("\n").at(-1) as string;
+  expect(last, `the listing ends on its list line\n${stdout}`).toMatch(/^list [0-9a-f]{12}$/);
+  return last.slice("list ".length);
+}
+
+describe("the worktree offer: list, choose by number, remove (RECOV-03, D-20, D-22, D-23; plan 49-05 Task 1)", () => {
+  it("lists one leftover worktree as number 1, and removing 1 removes it and its merged branch", () => {
+    const { base, env } = scratch();
+    const repo = makeSalvageRepo(join(base, "repo"), env);
+    const w1 = addAgentWorktree(repo, "w1", env);
+
+    const listed = recover(repo, env, "worktrees");
+    expect(listed.status, `${listed.stdout}\n${listed.stderr}`).toBe(0);
+    expect(listed.stderr).toBe("");
+    const fp = listFingerprint(listed.stdout);
+    expect(listed.stdout).toBe(`1 .claude/worktrees/w1 agent-w1 removable\nlist ${fp}\n`);
+    expect(existsSync(w1), "a listing removes nothing").toBe(true);
+
+    const removed = recover(repo, env, "worktrees", "remove", "1", "--list", fp);
+    expect(removed.status, `${removed.stdout}\n${removed.stderr}`).toBe(0);
+    expect(removed.stdout).toBe("removed .claude/worktrees/w1\ndeleted branch agent-w1\n");
+    expect(existsSync(w1)).toBe(false);
+    expect(fixtureGit(repo, ["for-each-ref", "--format=%(refname)", "refs/heads"], env)).toBe("refs/heads/main");
+    const left = fixtureGit(repo, ["worktree", "list", "--porcelain"], env).split("\n").filter((l) => l.startsWith("worktree "));
+    expect(left).toEqual([`worktree ${realpathSync(repo)}`]);
   });
 });

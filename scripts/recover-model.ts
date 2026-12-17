@@ -1,12 +1,15 @@
-// recover-model.ts — the one grammar of salvage: the git environment, the salvage branch name and commit message, the
-// `status --porcelain=v1 -z` parser and the factory-state rule (phase 49, plan 49-04, RECOV-02, D-14..D-18).
+// recover-model.ts — the one grammar of recovery. For salvage: the git environment, the salvage branch name and commit
+// message, the `status --porcelain=v1 -z` parser and the factory-state rule (phase 49, plan 49-04, RECOV-02,
+// D-14..D-18). For the worktree offer: the `worktree list --porcelain -z` parser, the removal verdict, the list
+// fingerprint and the answer grammar (plan 49-05, RECOV-03, D-19..D-23).
 //
 // WHAT IT IS. The authority module for the host recovery runnable. scripts/runnable-ref/recover.ts receives every
 // declaration here through its generated `<runnable-embeds>` region (scripts/generate-runnable-embeds.ts), so the host
 // program restates none of these rules.
 //
-// IT IS PURE. It imports only isSafeQueueName from ./claim.js, the queue's one name rule, and never throws on content:
-// git output and task ids are data, so every function returns a value or null.
+// IT IS PURE. It imports only isSafeQueueName from ./claim.js, the queue's one name rule, and sha256 from node:crypto,
+// and never throws on content: git output, task ids and a human's answer are data, so every function returns a value,
+// null or a refusal with its reason.
 //
 // THE SALVAGE BRANCH (D-15, T-49-18). `grugops/salvage/<task-id>-<yyyymmdd in UTC>-<first 7 of the tree id>`. The
 // tree id makes a second session start over the same edits find the same snapshot, and two checkouts salvaged on one
@@ -18,8 +21,15 @@
 // `grugops salvage <salvage@grugops.invalid>`, never by the human's git identity: the commit shows an agent tool made
 // it, and a host with no git identity configured can still salvage. The `.invalid` domain can receive no mail.
 //
+// THE REMOVAL VERDICT (D-21, T-49-22, T-49-23). `git worktree remove` deletes ignored files without a word
+// (49-RESEARCH.md M11), so a worktree is removable only when it is unlocked, holds no ignored file and no uncommitted
+// change, and another local branch or remote-tracking ref contains its commit. Every other one is refused with one
+// reason and gets no number, so no answer reaches it. The fingerprint names the numbered list a human answered, so an
+// answer to a list that has changed since is refused whole (T-49-25).
+//
 // Voice: clear professional voice (CLAUDE.md hard rule): these rules keep work a dead agent left behind.
 
+import { createHash } from "node:crypto";
 import { isSafeQueueName } from "./claim.js";
 
 /** The namespace every salvage branch lives under. */
@@ -119,4 +129,106 @@ export function parsePorcelainZ(text: string): readonly PorcelainEntry[] | null 
  */
 export function onlyFactoryState(paths: readonly string[]): boolean {
   return paths.every((p) => p.startsWith(".grugops/"));
+}
+
+/** One record of `git worktree list --porcelain -z`. `locked` and `prunable` are git's reason, "" when it gave none, or null. */
+export type WorktreeRecord = {
+  readonly path: string;
+  readonly head: string | null;
+  readonly branch: string | null;
+  readonly detached: boolean;
+  readonly bare: boolean;
+  readonly locked: string | null;
+  readonly prunable: string | null;
+};
+
+/**
+ * The records of `git worktree list --porcelain -z` output. Each is a run of NUL-ended attributes that opens on
+ * `worktree <path>` and is closed by an empty field. `branch` is the name below `refs/heads/`. An attribute a later git
+ * adds is passed over. Null when the text does not follow that grammar.
+ */
+export function parseWorktreeListZ(text: string): readonly WorktreeRecord[] | null {
+  if (text === "") return [];
+  if (!text.endsWith("\0\0")) return null;
+  const out: WorktreeRecord[] = [];
+  for (const block of text.slice(0, -2).split("\0\0")) {
+    const attributes = new Map<string, string>();
+    for (const field of block.split("\0")) {
+      const space = field.indexOf(" ");
+      attributes.set(space < 0 ? field : field.slice(0, space), space < 0 ? "" : field.slice(space + 1));
+    }
+    const path = attributes.get("worktree");
+    if (!block.startsWith("worktree ") || path === undefined || path === "" || attributes.has("")) return null;
+    out.push({
+      path,
+      head: attributes.get("HEAD") ?? null,
+      branch: attributes.get("branch")?.replace(/^refs\/heads\//, "") ?? null,
+      detached: attributes.has("detached"),
+      bare: attributes.has("bare"),
+      locked: attributes.get("locked") ?? null,
+      prunable: attributes.get("prunable") ?? null,
+    });
+  }
+  return out;
+}
+
+/**
+ * What the removal verdict reads about one worktree: git's lock reason ("" when it gave none) or null when unlocked,
+ * its ignored paths, whether it holds any other change, and whether a ref other than its own branch contains its commit.
+ */
+export type WorktreeFacts = {
+  readonly locked: string | null;
+  readonly ignored: readonly string[];
+  readonly uncommitted: boolean;
+  readonly containedElsewhere: boolean;
+};
+
+/** Whether a worktree may be offered for removal, or the one reason it may not. */
+export type RemovalVerdict = { readonly kind: "removable" } | { readonly kind: "refused"; readonly reason: string };
+
+/**
+ * The removal verdict (D-21). The first reason wins, in the order lock, ignored files, uncommitted changes, commits no
+ * other ref contains. The ignored reason names at most three paths, then counts the rest.
+ */
+export function classifyWorktreeRemoval(facts: WorktreeFacts): RemovalVerdict {
+  const refused = (reason: string): RemovalVerdict => ({ kind: "refused", reason });
+  if (facts.locked !== null) return refused(facts.locked === "" ? "locked" : `locked (${facts.locked})`);
+  if (facts.ignored.length > 0) {
+    const more = facts.ignored.length > 3 ? ` and ${facts.ignored.length - 3} more` : "";
+    return refused(`ignored files (${facts.ignored.slice(0, 3).join(", ")}${more})`);
+  }
+  if (facts.uncommitted) return refused("uncommitted changes");
+  if (!facts.containedElsewhere) return refused("commits no other branch contains");
+  return { kind: "removable" };
+}
+
+/** The fingerprint of a numbered list: the first 12 hex of sha256 over its paths, in order, joined by newlines. */
+export function worktreeListFingerprint(relPaths: readonly string[]): string {
+  return createHash("sha256").update(relPaths.join("\n")).digest("hex").slice(0, 12);
+}
+
+/** A human's answer to the numbered list: the chosen numbers in rising order, no removal, or a refusal with its reason. */
+export type RemovalAnswer =
+  | { readonly kind: "chosen"; readonly numbers: readonly number[] }
+  | { readonly kind: "none" }
+  | { readonly kind: "invalid"; readonly reason: string };
+
+/**
+ * The answer grammar of the offer (D-22): `all`, `none`, or one or more numbers from 1 to `count` separated by commas
+ * or spaces, duplicates collapsed. `all` of an empty list is no removal. Anything else is invalid and removes nothing.
+ */
+export function parseRemovalAnswer(answer: string, count: number): RemovalAnswer {
+  const text = answer.trim();
+  if (text === "none" || (text === "all" && count === 0)) return { kind: "none" };
+  if (text === "all") return { kind: "chosen", numbers: Array.from({ length: count }, (_, i) => i + 1) };
+  const numbers = new Set<number>();
+  for (const token of text.split(/\s*,\s*|\s+/)) {
+    const n = Number(token);
+    if (!/^[1-9]\d*$/.test(token) || n > count) {
+      const range = count === 0 ? "the list has no number to choose" : `choose all, none, or numbers from 1 to ${count}`;
+      return { kind: "invalid", reason: `"${token}" is not an answer to this list; ${range}` };
+    }
+    numbers.add(n);
+  }
+  return { kind: "chosen", numbers: [...numbers].sort((a, b) => a - b) };
 }

@@ -1,9 +1,10 @@
-// recover.ts — the host recovery runnable (phase 49, plan 49-04, RECOV-02, D-14..D-18).
+// recover.ts — the host recovery runnable: salvage (phase 49, plan 49-04, RECOV-02, D-14..D-18) and the worktree offer
+// (plan 49-05, RECOV-03, D-19..D-23).
 //
 // WHAT IT IS. A kit-shipped runnable in the shape of claim.ts and upstream.ts: authored here, compiled to a committed
 // recover.js, installed to tools/grugops/recover.js and run on a host with only Node and git present. Workflow 17 runs
-// it at session start for each claim the sweep printed `dead` or `reclaimed`, before anything is re-spawned (D-13,
-// D-19):
+// it at session start, before anything is re-spawned (D-13, D-19): `salvage` for each claim the sweep printed `dead` or
+// `reclaimed`, then `worktrees` once, then `worktrees remove` only on a human's answer:
 //   - `salvage TASK [--by ADAPTER] [--root DIR]` keeps what a dead agent left uncommitted without touching it (D-14,
 //     D-15). For the checkout at the git top level of the root (the current directory, or `--root DIR`), and then for
 //     each agent worktree under its `.claude/worktrees/` in path order, it reads the tracked and untracked files into
@@ -14,6 +15,13 @@
 //     checked-out branch stay exactly as they were. Ignored files are never read into the snapshot (D-16); each one is
 //     named on an `ignored` line instead. `ADAPTER` is the adapter the claim named in `by`; it goes into the commit
 //     subject, and `unknown` stands in when it is not given.
+//   - `worktrees [--root DIR]` lists the leftover agent worktrees under `.claude/worktrees/` and changes nothing. Each
+//     removable one gets a number, in path order; each refused one is listed apart with its reason and gets none (D-21),
+//     so no answer reaches it. The last line is the fingerprint of the numbered list.
+//   - `worktrees remove ANSWER --list FINGERPRINT [--root DIR]` removes what a human chose from that list: `all`,
+//     `none`, or numbers such as `1,3` (D-22). It lists again first, and refuses the whole answer when the fingerprint
+//     differs (T-49-25). Each chosen worktree is read once more just before `git worktree remove`, and its branch is
+//     then deleted with `git branch -d`, which keeps a branch git does not see as merged (D-23).
 // A second run over the same edits finds the branch whose commit has the same tree and the same parent and names it
 // (`already salvaged`), so session start never piles up branches. The factory's own state alone (a queue move under
 // `.grugops/`) is never salvaged.
@@ -29,28 +37,42 @@
 // be snapshotted under this task's name; the snapshot changes nothing, and the note Workflow 17 records calls it
 // unverified.
 //
-// WHAT IT NEVER DOES (D-15, T-49-16). It never stashes, resets, cleans, checks out, forces, deletes, pushes or merges
-// anything, and it never writes the real index or the working tree: its only writes are git objects, one new branch
-// per salvage, and the temporary index, whose directory it removes when the snapshot is written. Every git call is exec
+// WHAT IT NEVER DOES (D-15, D-23, T-49-16). No command here stashes, resets, cleans, checks out, forces, prunes, unlocks,
+// pushes or merges anything. `salvage` and `worktrees` delete nothing, and `salvage` never writes the real index or the
+// working tree: its only writes are git objects, one new branch per salvage, and the temporary index, whose directory it
+// removes when the snapshot is written. `worktrees remove` deletes only the worktrees the answer names and their merged
+// branches, never with a force flag, so git's own refusals stand and are printed. Every git call is exec
 // form with the shell option off, a 20 s timeout, and the embedded recoverGitEnv, which drops every inherited `GIT_*`
 // variable and sets GIT_OPTIONAL_LOCKS=0, so a status read never rewrites the real index (T-49-17). The salvage
 // commit's author and committer are the fixed `grugops salvage <salvage@grugops.invalid>` (49-RESEARCH.md A5), and its
 // subject ends in `unverified` (T-49-21). A salvage branch stays local; Workflow 17 forbids an agent to push or merge it.
 //
 // THE D-12 CONTRACT.
-//   exit 0 → the work is done: stdout holds one line per checkout, `salvaged TASK BRANCH COMMIT WHERE`,
+//   exit 0 → the work is done.
+//            `salvage`: stdout holds one line per checkout, `salvaged TASK BRANCH COMMIT WHERE`,
 //            `already salvaged TASK BRANCH COMMIT WHERE` or `nothing to salvage TASK WHERE`, where WHERE is
 //            `main-checkout` for the git top level and the path below it for a worktree, such as
 //            `.claude/worktrees/w1`. After a `salvaged` or `already salvaged` line comes, for the main checkout,
 //            `main-checkout may hold a human's own work in progress`, then up to 20 `ignored WHERE PATH` lines, one
 //            per ignored path git reports there, then `ignored WHERE ... and N more` when there are more.
+//            `worktrees`: `N WHERE BRANCH removable` lines (`detached` stands in for no branch), then
+//            `refused WHERE: REASON` lines, then `gone WHERE (its directory is missing; pruning it is the human's call)`
+//            lines, or `no agent worktrees under .claude/worktrees` when there are none of the three; last
+//            `list FINGERPRINT`. A refused worktree is a listing's normal content, so it does not move the exit code.
+//            `worktrees remove`: for each chosen worktree `removed WHERE`, then `deleted branch BRANCH` or
+//            `kept branch BRANCH: GIT'S WORDS`; or `removed nothing` for the answer `none`.
 //   exit 1 → an outcome to act on, never an error: a `refused ...` line. `refused .claude/worktrees is a symbolic
 //            link; worktrees there were not salvaged` leaves the worktrees out after the main checkout is salvaged;
 //            `refused TASK WHERE: the branch BRANCH already exists with other content (...)` changed nothing there.
+//            `refused .claude/worktrees is a symbolic link; worktrees there are not listed` is the whole output of
+//            `worktrees` and `worktrees remove` then, with no list line. `refused the list changed since it was shown;
+//            run recover.js worktrees again` and `refused the answer: REASON` removed nothing. `refused WHERE: REASON`
+//            left that one chosen worktree in place; the others are still removed.
 //   exit 2 → could not run: a bad argument, a task id or adapter outside the queue's name rule, a task id that makes
 //            no valid branch name, a root that is not in a git work tree, a git call that fails, times out or cannot
 //            start. Exit 2 prints nothing on stdout and one `Error: ` line on stderr, which names each salvage branch
-//            this run already made, so a message never denies a branch that stands. An unexpected error is exit 2 too.
+//            this run already made and each worktree it already removed, so a message never denies what it did. An
+//            unexpected error is exit 2 too.
 //
 // OUTPUT IS SANITIZED. Every value this program prints has each C0, C1 and DEL code point removed by the embedded
 // stripControlChars (V7), and stdout is written once, at the end.
@@ -59,7 +81,8 @@
 // else, as namespaces, so the names the generated region imports never collide with its own.
 //
 // NOTHING HERE IS RETYPED. The git environment, the salvage identity, the branch name, the commit message, the
-// porcelain parser and the factory-state rule sit in the generated region, copied verbatim from scripts/recover-model.ts
+// porcelain parser, the factory-state rule, the worktree list parser, the removal verdict, the list fingerprint and the
+// answer grammar sit in the generated region, copied verbatim from scripts/recover-model.ts
 // (with the queue's name rule from scripts/claim.ts and the sanitizer from scripts/state-rules.ts) by
 // scripts/generate-runnable-embeds.ts. scripts/runnable-embeds-freshness.ts fails CI when the region differs from a
 // fresh derivation. The part below holds only argv, the git calls, the exit codes and the output lines.
@@ -72,7 +95,8 @@ import * as nodeOs from "node:os";
 import * as nodePath from "node:path";
 
 // <runnable-embeds> GENERATED — do not edit by hand; run `npm run generate:runnable-embeds`
-export const RUNNABLE_SET_STAMP = "sha256:c9d24aa9d3004335ed05c2d7f71e16ddf20c64e85d4c43c136b3128352cf1805";
+import { createHash } from "node:crypto";
+export const RUNNABLE_SET_STAMP = "sha256:2f3f307247badee030baeca19914455ef184ebcc5447a9285a9627c9032f7139";
 export const RUNNABLE_SET = Object.freeze(["claim.js", "note.js", "recover.js", "run-bounded.js", "state-check.js", "state-roll.js", "trace-render.js", "upstream.js"] as const);
 export const RUNNABLE_SELF = "recover.js";
 // from scripts/state-rules.ts
@@ -153,17 +177,98 @@ export function parsePorcelainZ(text: string): readonly PorcelainEntry[] | null 
 export function onlyFactoryState(paths: readonly string[]): boolean {
   return paths.every((p) => p.startsWith(".grugops/"));
 }
+export type WorktreeRecord = {
+  readonly path: string;
+  readonly head: string | null;
+  readonly branch: string | null;
+  readonly detached: boolean;
+  readonly bare: boolean;
+  readonly locked: string | null;
+  readonly prunable: string | null;
+};
+export function parseWorktreeListZ(text: string): readonly WorktreeRecord[] | null {
+  if (text === "") return [];
+  if (!text.endsWith("\0\0")) return null;
+  const out: WorktreeRecord[] = [];
+  for (const block of text.slice(0, -2).split("\0\0")) {
+    const attributes = new Map<string, string>();
+    for (const field of block.split("\0")) {
+      const space = field.indexOf(" ");
+      attributes.set(space < 0 ? field : field.slice(0, space), space < 0 ? "" : field.slice(space + 1));
+    }
+    const path = attributes.get("worktree");
+    if (!block.startsWith("worktree ") || path === undefined || path === "" || attributes.has("")) return null;
+    out.push({
+      path,
+      head: attributes.get("HEAD") ?? null,
+      branch: attributes.get("branch")?.replace(/^refs\/heads\//, "") ?? null,
+      detached: attributes.has("detached"),
+      bare: attributes.has("bare"),
+      locked: attributes.get("locked") ?? null,
+      prunable: attributes.get("prunable") ?? null,
+    });
+  }
+  return out;
+}
+export type WorktreeFacts = {
+  readonly locked: string | null;
+  readonly ignored: readonly string[];
+  readonly uncommitted: boolean;
+  readonly containedElsewhere: boolean;
+};
+export type RemovalVerdict = { readonly kind: "removable" } | { readonly kind: "refused"; readonly reason: string };
+export function classifyWorktreeRemoval(facts: WorktreeFacts): RemovalVerdict {
+  const refused = (reason: string): RemovalVerdict => ({ kind: "refused", reason });
+  if (facts.locked !== null) return refused(facts.locked === "" ? "locked" : `locked (${facts.locked})`);
+  if (facts.ignored.length > 0) {
+    const more = facts.ignored.length > 3 ? ` and ${facts.ignored.length - 3} more` : "";
+    return refused(`ignored files (${facts.ignored.slice(0, 3).join(", ")}${more})`);
+  }
+  if (facts.uncommitted) return refused("uncommitted changes");
+  if (!facts.containedElsewhere) return refused("commits no other branch contains");
+  return { kind: "removable" };
+}
+export function worktreeListFingerprint(relPaths: readonly string[]): string {
+  return createHash("sha256").update(relPaths.join("\n")).digest("hex").slice(0, 12);
+}
+export type RemovalAnswer =
+  | { readonly kind: "chosen"; readonly numbers: readonly number[] }
+  | { readonly kind: "none" }
+  | { readonly kind: "invalid"; readonly reason: string };
+export function parseRemovalAnswer(answer: string, count: number): RemovalAnswer {
+  const text = answer.trim();
+  if (text === "none" || (text === "all" && count === 0)) return { kind: "none" };
+  if (text === "all") return { kind: "chosen", numbers: Array.from({ length: count }, (_, i) => i + 1) };
+  const numbers = new Set<number>();
+  for (const token of text.split(/\s*,\s*|\s+/)) {
+    const n = Number(token);
+    if (!/^[1-9]\d*$/.test(token) || n > count) {
+      const range = count === 0 ? "the list has no number to choose" : `choose all, none, or numbers from 1 to ${count}`;
+      return { kind: "invalid", reason: `"${token}" is not an answer to this list; ${range}` };
+    }
+    numbers.add(n);
+  }
+  return { kind: "chosen", numbers: [...numbers].sort((a, b) => a - b) };
+}
 // </runnable-embeds>
 
 /** Every salvage branch this run created, so a could-not-run message never denies one that stands. */
 const made: string[] = [];
 
+/** Every worktree this run removed, for the same reason; null until `worktrees remove` runs. */
+let removed: string[] | null = null;
+
+/** True once the command is `worktrees`, which makes no salvage branch. */
+let offering = false;
+
 // EXIT-1 (plan 37-20): a throw that escapes every inner catch is could-not-run, never the outcome code. Registered
 // before argv is read, and every binding the handler reads is declared above it.
 process.on("uncaughtException", (e) => stoppedUnexpectedly(e));
 
-/** The sentence that names the salvage branches this run made, or says it made none. */
+/** The sentence that names what this run already did: the salvage branches it made, or the worktrees it removed. */
 function madeSentence(): string {
+  if (removed !== null && removed.length > 0) return ` It already removed: ${removed.join(", ")}.`;
+  if (offering) return " It removed nothing.";
   return made.length === 0 ? " It made no salvage branch." : ` The salvage branches it made stand: ${made.join(", ")}.`;
 }
 
@@ -183,11 +288,14 @@ function printable(value: string): string {
 
 /** The command could not run: one sanitized message on stderr, nothing on stdout, exit 2. Never a pass. */
 function couldNotRun(message: string): never {
-  process.stderr.write(`Error: ${printable(message)}${made.length === 0 ? "" : printable(madeSentence())}\n`);
+  process.stderr.write(`Error: ${printable(message)}${made.length === 0 && (removed ?? []).length === 0 ? "" : printable(madeSentence())}\n`);
   process.exit(2);
 }
 
-const USAGE = "Usage: node recover.js salvage <task-id> [--by <adapter>] [--root <dir>]";
+const USAGE =
+  "Usage: node recover.js salvage <task-id> [--by <adapter>] [--root <dir>]" +
+  " | node recover.js worktrees [--root <dir>]" +
+  " | node recover.js worktrees remove <all|none|numbers> --list <fingerprint> [--root <dir>]";
 
 /** How long one git call may run, in milliseconds. */
 const GIT_TIMEOUT_MS = 20_000;
@@ -316,8 +424,11 @@ function ignoredLines(dir: string, where: string): string[] {
   return lines;
 }
 
-/** An agent worktree: its directory, and the path below the top level its lines name it by. */
-type AgentWorktree = { readonly dir: string; readonly where: string };
+/**
+ * An agent worktree git lists: its real directory, the path below the top level its lines name it by, git's record of
+ * it, and whether its directory is gone.
+ */
+type AgentWorktree = { readonly dir: string; readonly where: string; readonly record: WorktreeRecord; readonly gone: boolean };
 
 /** The lstat of `path`, or null when nothing is there. */
 function lstatOrNull(path: string): nodeFs.Stats | null {
@@ -335,26 +446,17 @@ function isBelow(base: string, path: string): boolean {
   return rel !== "" && rel !== ".." && !rel.startsWith(`..${nodePath.sep}`) && !nodePath.isAbsolute(rel);
 }
 
-/** The records of `git worktree list --porcelain -z`: each a map of its attribute lines, ended by an empty field. */
-function worktreeRecords(text: string): ReadonlyMap<string, string>[] {
-  const records: Map<string, string>[] = [];
-  let record = new Map<string, string>();
-  for (const field of text.split("\0")) {
-    if (field === "") {
-      if (record.size > 0) records.push(record);
-      record = new Map<string, string>();
-      continue;
-    }
-    const space = field.indexOf(" ");
-    record.set(space < 0 ? field : field.slice(0, space), space < 0 ? "" : field.slice(space + 1));
-  }
-  return records;
+/** The real path of `path`, whose last parts may be missing: the real path of the nearest part that exists, plus the rest. */
+function realPathOfMissing(path: string): string {
+  const parent = nodePath.dirname(path);
+  if (parent === path || lstatOrNull(path) !== null) return nodeFs.realpathSync(path);
+  return nodePath.join(realPathOfMissing(parent), nodePath.basename(path));
 }
 
 /**
  * The agent worktrees of the checkout at `top`, in path order (D-20), or null when `.claude` or `.claude/worktrees` is
- * a symbolic link (T-49-20). Each kept worktree's real path lies below the real path of `.claude/worktrees/`; a
- * prunable one, whose directory is gone, is skipped. A locked one is kept: a snapshot changes nothing.
+ * a symbolic link (T-49-20). Each one's real path lies below the real path of `.claude/worktrees/`; a worktree anywhere
+ * else is never returned. One whose directory is missing, or that git calls prunable, is marked `gone`.
  */
 function agentWorktrees(top: string): AgentWorktree[] | null {
   const realTop = nodeFs.realpathSync(top);
@@ -368,12 +470,13 @@ function agentWorktrees(top: string): AgentWorktree[] | null {
   }
   const base = nodeFs.realpathSync(folder);
   const found: AgentWorktree[] = [];
-  for (const record of worktreeRecords(gitOk(top, ["worktree", "list", "--porcelain", "-z"]))) {
-    const path = record.get("worktree");
-    if (path === undefined || record.has("prunable") || lstatOrNull(path) === null) continue;
-    const real = nodeFs.realpathSync(path);
+  const records = parseWorktreeListZ(gitOk(top, ["worktree", "list", "--porcelain", "-z"]));
+  if (records === null) return couldNotRun(`git worktree list gave output this program cannot read in ${top}`);
+  for (const record of records) {
+    const real = realPathOfMissing(record.path);
     if (!isBelow(base, real)) continue;
-    found.push({ dir: real, where: nodePath.relative(realTop, real).split(nodePath.sep).join("/") });
+    const gone = record.prunable !== null || lstatOrNull(record.path) === null;
+    found.push({ dir: real, where: nodePath.relative(realTop, real).split(nodePath.sep).join("/"), record, gone });
   }
   return found.sort((a, b) => (a.where < b.where ? -1 : a.where > b.where ? 1 : 0));
 }
@@ -423,49 +526,162 @@ function snapshotLines(dir: string, where: string): string[] {
   return [...(where === MAIN_CHECKOUT ? [HUMAN_WORK_LINE] : []), ...ignoredLines(dir, where)];
 }
 
-/** The parsed command line of `salvage`. */
-type SalvageArgs = { readonly task: string; readonly adapter: string; readonly root: string };
+/** The line that stands for every worktree when `.claude` or `.claude/worktrees` is a symbolic link (T-49-24). */
+const LINKED_LINE = `refused ${AGENT_WORKTREES_REL} is a symbolic link; worktrees there are not listed`;
 
-/** The `salvage` arguments, or could-not-run with the usage line. */
-function parseSalvageArgs(args: readonly string[]): SalvageArgs {
-  if (args[0] !== "salvage") couldNotRun(USAGE);
-  const task = args[1];
-  if (task === undefined || task.startsWith("--")) couldNotRun(USAGE);
+/** The ref of a local branch. */
+const branchRef = (branch: string): string => `refs/heads/${branch}`;
+
+/** The removal verdict on `w`, from its lock, its status and the refs that contain its commit (D-21). Reads only. */
+function removalVerdict(top: string, w: AgentWorktree): RemovalVerdict {
+  const entries = parsePorcelainZ(gitOk(w.dir, ["status", "--porcelain=v1", "-z", "--ignored"]));
+  if (entries === null) return couldNotRun(`git status gave output this program cannot read in ${w.dir}`);
+  const containing = gitOk(top, ["for-each-ref", "--contains", w.record.head ?? "", "--format=%(refname)", "refs/heads", "refs/remotes"]);
+  const own = w.record.branch === null ? null : branchRef(w.record.branch);
+  return classifyWorktreeRemoval({
+    locked: w.record.locked,
+    ignored: entries.filter((e) => e.xy === "!!").map((e) => e.path),
+    uncommitted: entries.some((e) => e.xy !== "!!"),
+    containedElsewhere: containing.split("\n").some((ref) => ref !== "" && ref !== own),
+  });
+}
+
+/** The offer: the removable worktrees in the order of their numbers, the lines for the rest, and the list's fingerprint. */
+type Offer = { readonly removable: readonly AgentWorktree[]; readonly apart: readonly string[]; readonly fingerprint: string };
+
+/** The offer for the checkout at `top`, or null when its worktree folder is a symbolic link. Reads only. */
+function worktreeOffer(top: string): Offer | null {
+  const worktrees = agentWorktrees(top);
+  if (worktrees === null) return null;
+  const removable: AgentWorktree[] = [];
+  const refused: string[] = [];
+  const gone: string[] = [];
+  for (const w of worktrees) {
+    if (w.gone) {
+      gone.push(`gone ${w.where} (its directory is missing; pruning it is the human's call)`);
+      continue;
+    }
+    const verdict = removalVerdict(top, w);
+    if (verdict.kind === "removable") removable.push(w);
+    else refused.push(`refused ${w.where}: ${verdict.reason}`);
+  }
+  return { removable, apart: [...refused, ...gone], fingerprint: worktreeListFingerprint(removable.map((w) => w.where)) };
+}
+
+/** What one command prints on stdout, and its exit code. */
+type Outcome = { readonly lines: readonly string[]; readonly code: 0 | 1 };
+
+/** `worktrees`: the numbered list, the refused and gone ones apart, and the list line. Changes nothing (D-22). */
+function listWorktrees(top: string): Outcome {
+  const offer = worktreeOffer(top);
+  if (offer === null) return { lines: [LINKED_LINE], code: 1 };
+  const numbered = offer.removable.map((w, i) => `${i + 1} ${w.where} ${w.record.branch ?? "detached"} removable`);
+  const lines = [...numbered, ...offer.apart];
+  if (lines.length === 0) lines.push(`no agent worktrees under ${AGENT_WORKTREES_REL}`);
+  return { lines: [...lines, `list ${offer.fingerprint}`], code: 0 };
+}
+
+/**
+ * Remove one chosen worktree and then its branch (D-23), after reading it again: the list, the lock, the status and the
+ * refs, so a change since the listing is refused (T-49-25). Never forces; git's own refusal is printed and stands.
+ */
+function removeWorktree(top: string, where: string): Outcome {
+  const w = agentWorktrees(top)?.find((x) => x.where === where && !x.gone);
+  if (w === undefined) return { lines: [`refused ${where}: it is no longer there`], code: 1 };
+  const verdict = removalVerdict(top, w);
+  if (verdict.kind === "refused") return { lines: [`refused ${where}: ${verdict.reason}`], code: 1 };
+  const run = git(top, ["worktree", "remove", "--", w.dir]);
+  if (run.status !== 0) return { lines: [`refused ${where}: git said ${complaint(run)}`], code: 1 };
+  removed?.push(where);
+  const lines = [`removed ${where}`];
+  const branch = w.record.branch;
+  if (branch !== null) {
+    const deleted = git(top, ["branch", "-d", "--", branch]);
+    lines.push(deleted.status === 0 ? `deleted branch ${branch}` : `kept branch ${branch}: ${complaint(deleted)}`);
+  }
+  return { lines, code: 0 };
+}
+
+/** `worktrees remove`: remove what `answer` chose from the list whose fingerprint is `fingerprint`, and nothing else. */
+function removeWorktrees(top: string, answer: string, fingerprint: string): Outcome {
+  const offer = worktreeOffer(top);
+  if (offer === null) return { lines: [LINKED_LINE], code: 1 };
+  if (fingerprint !== offer.fingerprint) {
+    return { lines: ["refused the list changed since it was shown; run recover.js worktrees again"], code: 1 };
+  }
+  const chosen = parseRemovalAnswer(answer, offer.removable.length);
+  if (chosen.kind === "invalid") return { lines: [`refused the answer: ${chosen.reason}`], code: 1 };
+  if (chosen.kind === "none") return { lines: ["removed nothing"], code: 0 };
+  const outcomes = chosen.numbers.map((n) => removeWorktree(top, (offer.removable[n - 1] as AgentWorktree).where));
+  return { lines: outcomes.flatMap((o) => o.lines), code: outcomes.some((o) => o.code === 1) ? 1 : 0 };
+}
+
+/** `salvage`: the main checkout, then each agent worktree whose directory is there. */
+function salvage(top: string, task: string, adapter: string): Outcome {
+  const probe = salvageBranchName(task, new Date(), "0000000");
+  if (probe === null || git(top, ["check-ref-format", "--branch", probe]).status !== 0) {
+    couldNotRun(`the task id ${task} makes no branch name git accepts under ${SALVAGE_BRANCH_PREFIX}`);
+  }
+  // The worktrees are listed before anything is written, so a list git cannot give stops the run with nothing made.
+  const worktrees = agentWorktrees(top);
+  const reports: CheckoutReport[] = [salvageCheckout(top, MAIN_CHECKOUT, task, adapter)];
+  if (worktrees === null) {
+    reports.push({ kind: "refused", lines: [`refused ${AGENT_WORKTREES_REL} is a symbolic link; worktrees there were not salvaged`] });
+  } else {
+    for (const w of worktrees) if (!w.gone) reports.push(salvageCheckout(w.dir, w.where, task, adapter));
+  }
+  return { lines: reports.flatMap((r) => r.lines), code: reports.some((r) => r.kind === "refused") ? 1 : 0 };
+}
+
+/** The `--flag value` pairs of `args`, each flag one of `allowed` and given once; anything else is could-not-run. */
+function parseOptions(args: readonly string[], allowed: readonly string[]): ReadonlyMap<string, string> {
   const options = new Map<string, string>();
-  for (let i = 2; i < args.length; i += 2) {
+  for (let i = 0; i < args.length; i += 2) {
     const flag = args[i] as string;
     const value = args[i + 1];
-    if ((flag !== "--by" && flag !== "--root") || value === undefined || options.has(flag)) couldNotRun(USAGE);
+    if (!allowed.includes(flag) || value === undefined || options.has(flag)) couldNotRun(USAGE);
     options.set(flag, value);
   }
-  if (!isSafeQueueName(task)) couldNotRun(`the task id ${task} is outside the queue's name rule ^[A-Za-z0-9._-]+$`);
-  const adapter = options.get("--by") ?? "unknown";
-  if (!isSafeQueueName(adapter)) couldNotRun(`the adapter ${adapter} is outside the queue's name rule ^[A-Za-z0-9._-]+$`);
-  let root: string;
+  return options;
+}
+
+/** The git top level of the `--root` directory, or of the current one; could-not-run when there is none. */
+function topLevel(root: string | undefined): string {
+  let dir: string;
   try {
-    root = nodeFs.realpathSync(nodePath.resolve(options.get("--root") ?? process.cwd()));
+    dir = nodeFs.realpathSync(nodePath.resolve(root ?? process.cwd()));
   } catch (e) {
     return couldNotRun(`the root cannot be read: ${(e as Error).message}`);
   }
-  return { task, adapter, root };
+  const top = gitOk(dir, ["rev-parse", "--show-toplevel"]).trim();
+  if (top === "") couldNotRun(`${dir} is not inside a git work tree`);
+  return top;
 }
 
-const parsed = parseSalvageArgs(process.argv.slice(2));
-const top = gitOk(parsed.root, ["rev-parse", "--show-toplevel"]).trim();
-if (top === "") couldNotRun(`${parsed.root} is not inside a git work tree`);
-const probe = salvageBranchName(parsed.task, new Date(), "0000000");
-if (probe === null || git(top, ["check-ref-format", "--branch", probe]).status !== 0) {
-  couldNotRun(`the task id ${parsed.task} makes no branch name git accepts under ${SALVAGE_BRANCH_PREFIX}`);
+/** Run the command `args` names, or stop with the usage line. */
+function dispatch(args: readonly string[]): Outcome {
+  if (args[0] === "salvage") {
+    const task = args[1];
+    if (task === undefined || task.startsWith("--")) return couldNotRun(USAGE);
+    const options = parseOptions(args.slice(2), ["--by", "--root"]);
+    if (!isSafeQueueName(task)) couldNotRun(`the task id ${task} is outside the queue's name rule ^[A-Za-z0-9._-]+$`);
+    const adapter = options.get("--by") ?? "unknown";
+    if (!isSafeQueueName(adapter)) couldNotRun(`the adapter ${adapter} is outside the queue's name rule ^[A-Za-z0-9._-]+$`);
+    return salvage(topLevel(options.get("--root")), task, adapter);
+  }
+  if (args[0] !== "worktrees") return couldNotRun(USAGE);
+  offering = true;
+  if (args[1] !== "remove") return listWorktrees(topLevel(parseOptions(args.slice(1), ["--root"]).get("--root")));
+  // The answer is every word up to the first flag, so `remove 1 3` and `remove "1 3"` read the same.
+  const firstFlag = args.findIndex((a, i) => i > 1 && a.startsWith("--"));
+  const answer = args.slice(2, firstFlag < 0 ? undefined : firstFlag).join(" ");
+  const options = parseOptions(args.slice(firstFlag < 0 ? args.length : firstFlag), ["--list", "--root"]);
+  const fingerprint = options.get("--list");
+  if (answer === "" || fingerprint === undefined) return couldNotRun(USAGE);
+  removed = [];
+  return removeWorktrees(topLevel(options.get("--root")), answer, fingerprint);
 }
 
-// The worktrees are listed before anything is written, so a list git cannot give stops the run with nothing made.
-const worktrees = agentWorktrees(top);
-const reports: CheckoutReport[] = [salvageCheckout(top, MAIN_CHECKOUT, parsed.task, parsed.adapter)];
-if (worktrees === null) {
-  reports.push({ kind: "refused", lines: [`refused ${AGENT_WORKTREES_REL} is a symbolic link; worktrees there were not salvaged`] });
-} else {
-  for (const w of worktrees) reports.push(salvageCheckout(w.dir, w.where, parsed.task, parsed.adapter));
-}
-const out = reports.flatMap((r) => r.lines);
-process.stdout.write(`${out.map(printable).join("\n")}\n`);
-process.exitCode = reports.some((r) => r.kind === "refused") ? 1 : 0;
+const outcome = dispatch(process.argv.slice(2));
+process.stdout.write(`${outcome.lines.map(printable).join("\n")}\n`);
+process.exitCode = outcome.code;

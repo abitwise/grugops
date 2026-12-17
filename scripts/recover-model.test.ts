@@ -1,20 +1,27 @@
 // recover-model.test.ts — the salvage grammar: the git environment, the branch name, the commit message, the porcelain
-// parser and the factory-state rule (phase 49, plan 49-04, RECOV-02, D-14..D-18).
+// parser and the factory-state rule (phase 49, plan 49-04, RECOV-02, D-14..D-18); and the worktree offer's rules: the
+// worktree list parser, the removal verdict, the list fingerprint and the answer grammar (plan 49-05, RECOV-03,
+// D-19..D-23).
 //
 // Every rule recover.js applies lives in scripts/recover-model.ts and reaches the host runnable through its generated
 // region, so these unit cases are the one place the rules are pinned. The runnable's own behaviour (the snapshot, the
-// untouched checkout, the printed lines) is pinned in scripts/runnable-ref/recover.test.ts.
+// untouched checkout, the worktree removal, the printed lines) is pinned in scripts/runnable-ref/recover.test.ts.
 
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import {
   SALVAGE_BRANCH_PREFIX,
   SALVAGE_IDENTITY,
+  classifyWorktreeRemoval,
   onlyFactoryState,
   parsePorcelainZ,
+  parseRemovalAnswer,
+  parseWorktreeListZ,
   recoverGitEnv,
   salvageBranchName,
   salvageCommitMessage,
   salvageIdentityEnv,
+  worktreeListFingerprint,
 } from "./recover-model.js";
 
 const TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
@@ -143,5 +150,107 @@ describe("onlyFactoryState", () => {
     expect(onlyFactoryState([".grugops/queue/pending/t1.md", "docs/adr.md"])).toBe(false);
     expect(onlyFactoryState([".grugops-old/x"])).toBe(false);
     expect(onlyFactoryState([".grugops"])).toBe(false);
+  });
+});
+
+describe("parseWorktreeListZ (49-RESEARCH.md M11; plan 49-05)", () => {
+  const HEAD = "a".repeat(40);
+
+  it("reads each record: branch, detached, bare, lock and prunable with and without a reason", () => {
+    const text =
+      `worktree /r\0HEAD ${HEAD}\0branch refs/heads/main\0\0` +
+      `worktree /r/.claude/worktrees/w 1\0HEAD ${HEAD}\0branch refs/heads/agent/x\0locked agent x\nline two\0\0` +
+      `worktree /r/w2\0HEAD ${HEAD}\0detached\0locked\0\0` +
+      `worktree /r/w3\0HEAD ${HEAD}\0detached\0prunable gitdir file points to non-existent location\0\0` +
+      "worktree /bare\0bare\0\0";
+    const none = { detached: false, bare: false, locked: null, prunable: null };
+    expect(parseWorktreeListZ(text)).toEqual([
+      { ...none, path: "/r", head: HEAD, branch: "main" },
+      { ...none, path: "/r/.claude/worktrees/w 1", head: HEAD, branch: "agent/x", locked: "agent x\nline two" },
+      { ...none, path: "/r/w2", head: HEAD, branch: null, detached: true, locked: "" },
+      { ...none, path: "/r/w3", head: HEAD, branch: null, detached: true, prunable: "gitdir file points to non-existent location" },
+      { ...none, path: "/bare", head: null, branch: null, bare: true },
+    ]);
+  });
+
+  it("an empty text is no record, and an attribute it does not know is passed over", () => {
+    expect(parseWorktreeListZ("")).toEqual([]);
+    expect(parseWorktreeListZ(`worktree /r\0HEAD ${HEAD}\0detached\0later-git x\0\0`)).toHaveLength(1);
+  });
+
+  it("a text outside the grammar is null", () => {
+    expect(parseWorktreeListZ("worktree /r\0detached\0"), "a record with no end").toBeNull();
+    expect(parseWorktreeListZ("worktree /r"), "no closing NUL").toBeNull();
+    expect(parseWorktreeListZ("HEAD abc\0worktree /r\0\0"), "a record that does not open on its path").toBeNull();
+    expect(parseWorktreeListZ("worktree\0\0"), "an empty path").toBeNull();
+    expect(parseWorktreeListZ("worktree /r\0detached\0\0\0"), "an empty record").toBeNull();
+  });
+});
+
+describe("classifyWorktreeRemoval (D-21, T-49-22, T-49-23; plan 49-05)", () => {
+  const CLEAN = { locked: null, ignored: [], uncommitted: false, containedElsewhere: true };
+  const reason = (facts: Parameters<typeof classifyWorktreeRemoval>[0]): string => {
+    const v = classifyWorktreeRemoval(facts);
+    return v.kind === "refused" ? v.reason : "(removable)";
+  };
+
+  it("a clean, unlocked worktree whose commit another ref contains is removable", () => {
+    expect(classifyWorktreeRemoval(CLEAN)).toEqual({ kind: "removable" });
+  });
+
+  it("refuses each of the four cases by its own reason", () => {
+    expect(reason({ ...CLEAN, locked: "" })).toBe("locked");
+    expect(reason({ ...CLEAN, locked: "agent x" })).toBe("locked (agent x)");
+    expect(reason({ ...CLEAN, ignored: ["secret.env"] })).toBe("ignored files (secret.env)");
+    expect(reason({ ...CLEAN, uncommitted: true })).toBe("uncommitted changes");
+    expect(reason({ ...CLEAN, containedElsewhere: false })).toBe("commits no other branch contains");
+  });
+
+  it("names at most three ignored paths, then counts the rest", () => {
+    expect(reason({ ...CLEAN, ignored: ["a", "b", "c"] })).toBe("ignored files (a, b, c)");
+    expect(reason({ ...CLEAN, ignored: ["a", "b", "c", "d", "e"] })).toBe("ignored files (a, b, c and 2 more)");
+  });
+
+  it("gives the first reason in the order lock, ignored files, uncommitted changes, commits", () => {
+    const all = { locked: "x", ignored: ["i"], uncommitted: true, containedElsewhere: false };
+    expect(reason(all)).toBe("locked (x)");
+    expect(reason({ ...all, locked: null })).toBe("ignored files (i)");
+    expect(reason({ ...all, locked: null, ignored: [] })).toBe("uncommitted changes");
+    expect(reason({ ...all, locked: null, ignored: [], uncommitted: false })).toBe("commits no other branch contains");
+  });
+});
+
+describe("worktreeListFingerprint (T-49-25; plan 49-05)", () => {
+  it("is the first 12 hex of sha256 over the paths joined by newlines, and moves with the list and its order", () => {
+    const paths = [".claude/worktrees/w1", ".claude/worktrees/w2"];
+    expect(worktreeListFingerprint(paths)).toBe(createHash("sha256").update(paths.join("\n")).digest("hex").slice(0, 12));
+    expect(worktreeListFingerprint([])).toBe("e3b0c44298fc");
+    expect(new Set([paths, [...paths].reverse(), paths.slice(0, 1), []].map(worktreeListFingerprint)).size).toBe(4);
+  });
+});
+
+describe("parseRemovalAnswer (D-22, T-49-26; plan 49-05)", () => {
+  it("`all` is every number, `none` is no removal", () => {
+    expect(parseRemovalAnswer("all", 3)).toEqual({ kind: "chosen", numbers: [1, 2, 3] });
+    expect(parseRemovalAnswer(" none ", 3)).toEqual({ kind: "none" });
+    expect(parseRemovalAnswer("all", 0), "nothing is numbered").toEqual({ kind: "none" });
+    expect(parseRemovalAnswer("none", 0)).toEqual({ kind: "none" });
+  });
+
+  it("numbers are separated by commas or spaces, and duplicates collapse", () => {
+    for (const answer of ["1,3", "1, 3", "1 3", "3,1", "3 1,3", " 1 ,3 "]) {
+      expect(parseRemovalAnswer(answer, 3), answer).toEqual({ kind: "chosen", numbers: [1, 3] });
+    }
+    expect(parseRemovalAnswer("2", 2)).toEqual({ kind: "chosen", numbers: [2] });
+  });
+
+  it("anything else is invalid with a reason", () => {
+    const refused = ["", " ", "0", "3", "1-2", "yes", "ALL", "all,1", "1,none", "1,,2", ",1", "1,", "-1", "+1", "01", "1.0", "1e0", "1;2", "99999999999999999999"];
+    for (const answer of refused) {
+      const v = parseRemovalAnswer(answer, 2);
+      expect(v.kind, JSON.stringify(answer)).toBe("invalid");
+      expect(v.kind === "invalid" && v.reason.length > 0, JSON.stringify(answer)).toBe(true);
+    }
+    expect(parseRemovalAnswer("1", 0).kind).toBe("invalid");
   });
 });

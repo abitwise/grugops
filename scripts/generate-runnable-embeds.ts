@@ -278,6 +278,9 @@ export function runnableSpecs(set: readonly EmbedSpec[]): readonly EmbedSpec[] {
  * sibling: the scrubbed git environment, the fixed salvage identity, the salvage branch name and commit message, the
  * `status --porcelain=v1 -z` parser and the factory-state rule. The row sits after the run-bounded.ts row and before
  * the module row. EMBED_SPEC_COUNT moves from 8 to 9.
+ * Plan 49-05 (2026-12-17, RECOV-03, D-19..D-23) adds four roots of scripts/recover-model.ts to the recover.ts row, for
+ * `recover.js worktrees` and `worktrees remove`: the worktree list parser, the removal verdict, the list fingerprint and
+ * the answer grammar. EMBED_SPEC_COUNT stays 9.
  */
 export const EMBED_SPECS: readonly EmbedSpec[] = Object.freeze([
   {
@@ -670,6 +673,10 @@ export const EMBED_SPECS: readonly EmbedSpec[] = Object.freeze([
           "salvageCommitMessage",
           "parsePorcelainZ",
           "onlyFactoryState",
+          "parseWorktreeListZ",
+          "classifyWorktreeRemoval",
+          "worktreeListFingerprint",
+          "parseRemovalAnswer",
         ],
       },
     ],
