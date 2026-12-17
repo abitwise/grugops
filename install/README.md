@@ -979,7 +979,10 @@ reads every file first and reports afterwards, in this order:
   commands copy a kit to the recorded kit home.
 
 - **The route target.** It reads `kitRoot` and reports a FAIL when
-  `<kitRoot>/roles/orchestrator.md` is not a readable file.
+  `<kitRoot>/roles/orchestrator.md` is not a readable file. When the recorded `kitRoot` itself does
+  not exist, the FAIL says that it does not exist on this machine and that a re-install replaces it,
+  and prints the install command. That command copies the kit to the recorded kit home; if that is not
+  your kit home on this machine, set its `GRUGOPS_HOME` to the one that is.
 - **The files each host reads here.** The files that can give a host's default session the route
   are `AGENTS.md`, `CLAUDE.md`, `.agents/skills/grugops/SKILL.md`, `.opencode/commands/grugops.md`,
   `.github/copilot-instructions.md` and `.pi/prompts/grugops.md`. A host counts a file only when it
@@ -1702,6 +1705,14 @@ each agent flag, and in the closing line; it never says that an agent is not ins
 warns about such a marker, and its warning names the kit home its install command copies the kit into.
 `INSTALL_MODE` other than `copy` or `symlink` is refused as bad usage (exit `2`) before anything is
 written.
+
+**Keep `.grugops/install.json` out of git.** It holds this machine's paths (`target`, `kitRoot` and
+`grugopsHome`) and the install ledger, the list of what install wrote here. A copy from another
+machine or folder names another `target`, so it is not used, and the next install there replaces it.
+Where the `target` happens to match, `--check` names a recorded `kitRoot` that does not resolve and a
+re-install replaces it: a run that writes the Claude Code kit always records its own kit root, and a
+run that does not keeps the recorded one only while its `roles/orchestrator.md` can be read. Leaving the file out of git also avoids publishing the path of
+your home folder. Install writes no ignore rule for it, so add one yourself if you want it.
 
 The marker is removed only when it is install's marker for this directory, its install ledger is
 well-formed, and nothing it records is left (see the next paragraph). It is never read through a symbolic link: a link at

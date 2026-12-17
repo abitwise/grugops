@@ -358,6 +358,7 @@ const COMMAND_TABLE: readonly Row[] = [
   ["install.ts", "nothing was there when --check asked again, so run install.js --check again: `", "builder in the same expression", "classifyCarrier: doctorCheckCommand(); --check takes no agent flag (plan 34.1-27, D-25, D-33)"],
   ["install.ts", "kit route cannot reach the Orchestrator. Re-run install.js `", "builder in the same expression", "the kit-route FAIL: doctorInstallCommand() then doctorCheckCommand() (plan 34.1-27, D-33)"],
   ["install.ts", "follows the route cannot reach the Orchestrator. Re-run install.js `", "builder in the same expression", "the kit-route FAIL: doctorInstallCommand() then doctorCheckCommand() (plan 34.1-27, D-33)"],
+  ["install.ts", "Orchestrator until then. Re-run install.js `", "builder in the same expression", "the kit-route FAIL for a recorded kitRoot that does not exist on this machine: doctorInstallCommand() then doctorCheckCommand() (plan 49-07, 2026-12-17, RECOV-04)"],
   ["install.ts", "Re-run install.js, which writes it where nothing is: `", "builder in the same expression", "absentRemedy: doctorInstallCommand() (plan 34.1-27, D-33; matrix row M9)"],
   ["install.ts", "is there now, so run install.js --check again: `", "builder in the same expression", "absentRemedy: doctorCheckCommand(); --check takes no agent flag (plan 34.1-27, D-25, D-33)"],
   ["install.ts", "Re-run install.js: it replaces install's own unedited copy with the current one: `", "builder in the same expression", "the carrier remedy: doctorInstallCommand() (plan 34.1-27, D-33)"],
@@ -429,6 +430,7 @@ const RERUN_TABLE: readonly RerunRow[] = [
   ["install.ts", "nothing was there when --check asked again, so run install.js --check again: `", "builder in the same expression", "classifyCarrier: doctorCheckCommand(); --check takes no agent flag (plan 34.1-27, D-25, D-33)", null],
   ["install.ts", "kit route cannot reach the Orchestrator. Re-run install.js `", "builder in the same expression", "the kit-route FAIL: doctorInstallCommand() then doctorCheckCommand() (plan 34.1-27, D-33)", null],
   ["install.ts", "follows the route cannot reach the Orchestrator. Re-run install.js `", "builder in the same expression", "the kit-route FAIL: doctorInstallCommand() then doctorCheckCommand() (plan 34.1-27, D-33)", null],
+  ["install.ts", "Orchestrator until then. Re-run install.js `", "builder in the same expression", "the kit-route FAIL for a recorded kitRoot that does not exist on this machine: doctorInstallCommand() then doctorCheckCommand() (plan 49-07, 2026-12-17, RECOV-04)", null],
   ["install.ts", "Re-run install.js, which writes it where nothing is: `", "builder in the same expression", "absentRemedy: doctorInstallCommand() (plan 34.1-27, D-33; matrix row M9)", null],
   ["install.ts", "is there now, so run install.js --check again: `", "builder in the same expression", "absentRemedy: doctorCheckCommand(); --check takes no agent flag (plan 34.1-27, D-25, D-33)", null],
   ["install.ts", "Re-run install.js: it replaces install's own unedited copy with the current one: `", "builder in the same expression", "the carrier remedy: doctorInstallCommand() (plan 34.1-27, D-33)", null],
@@ -570,7 +572,9 @@ describe("MSG-1 census over the product modules' string fragments (D-26)", () =>
     // MOVED install.ts 49 -> 52 ON 2026-12-03 BY PLAN 47-14 (D-27): plan 47-09's doctorThreadsIgnore re-run remedy
     // ("builder in the same expression" 16 -> 17), and plan 47-11's Pi package refusal prefix ("message prefix" 11 -> 12)
     // and PI_SET_VERIFY's flag-less install command ("builder argument" 34 -> 35).
-    expect(countBy(found, (f) => f.module)).toEqual({ "grugops.ts": 2, "host-tools.ts": 7, "install.ts": 52, "kit-source.ts": 1, "uninstall.ts": 10 });
+    // MOVED install.ts 52 -> 53 ON 2026-12-17 BY PLAN 49-07 (RECOV-04): the kit-route FAIL for a recorded kitRoot that
+    // does not exist on this machine ("builder in the same expression" 17 -> 18).
+    expect(countBy(found, (f) => f.module)).toEqual({ "grugops.ts": 2, "host-tools.ts": 7, "install.ts": 53, "kit-source.ts": 1, "uninstall.ts": 10 });
     // THE CLASSES (plan 34.1-28, D-33, brief §4): a fragment that names a binary is a builder argument (or the builder's
     // own signature), sits in an expression that prints a built command, or is one of the non-command classes, each
     // held by its own rule below. Plan 34.1-28 split the former "names no agent flag" (12, of which the --update hint
@@ -585,7 +589,7 @@ describe("MSG-1 census over the product modules' string fragments (D-26)", () =>
     // prefix, "message prefix" 7 -> 8.
     expect(countBy(COMMAND_TABLE, (r) => r[2])).toEqual({
       "builder argument": 35,
-      "builder in the same expression": 17,
+      "builder in the same expression": 18,
       "file text": 1,
       "message prefix": 12,
       "note naming a mode": 1,
@@ -732,7 +736,8 @@ describe("MSG-1 census over the product modules' string fragments (D-26)", () =>
     // MOVED install.ts 67 -> 69 ON 2026-12-03 BY PLAN 47-14 (D-27): plan 47-09's doctorThreadsIgnore re-run remedy
     // ("builder in the same expression" 19 -> 20) and plan 47-11's writeHostSubagentSets missing-member verify
     // ("agent-independent: shared footprint" 11 -> 12).
-    expect(countBy(found, (f) => f.module)).toEqual({ "grugops.ts": 1, "install.ts": 69, "user-file.ts": 2 });
+    // Plan 49-07 (2026-12-17, RECOV-04): install.ts 69 -> 70, the kit-route FAIL for a recorded kitRoot that does not exist.
+    expect(countBy(found, (f) => f.module)).toEqual({ "grugops.ts": 1, "install.ts": 70, "user-file.ts": 2 });
     // Plan 34.1-27 (DI-08): the stale-adapter WARN's re-run fragment moves from "agent-independent: doctor, recorded
     // agents" (12 -> 11) to "builder in the same expression" (1): the WARN prints doctorInstallCommand().
     // Plan 34.1-27 task 2 (D-33): every other doctor remedy (D1-D14, D16, D17) prints its command in the same expression,
@@ -755,7 +760,8 @@ describe("MSG-1 census over the product modules' string fragments (D-26)", () =>
       // Plan 34.1-44 (2026-10-13, D-37): 19 - 1 = 18, markerUnreadable prints no install command.
       // Quick task 261018-hs8 fix pass (2026-10-18, D-06): 18 + 1 = 19, the launch-file WARN's by-hand remedy.
       // Plan 47-14 (2026-12-03, D-27): 19 + 1 = 20, plan 47-09's doctorThreadsIgnore re-run remedy.
-      "builder in the same expression": 20,
+      // Plan 49-07 (2026-12-17, RECOV-04): 20 + 1 = 21, the kit-route FAIL for a recorded kitRoot that does not exist.
+      "builder in the same expression": 21,
       // Plan 34.1-33 (D-35): 9 - 2 + 4 = 11, the two marker remedies' may-remove and never-remove fragments.
       // Plan 34.1-43 (2026-10-13, D-37): 11 + 1 = 12, writeMarker's malformed-ledger re-run (I3).
       // Plan 34.1-44 (2026-10-13, D-37, 34.1 review CR-05): 12 - 2 = 10, the two may-remove fragments (I5, I6) deleted.

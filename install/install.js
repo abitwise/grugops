@@ -528,8 +528,8 @@ const DOCTOR_MARKER_READ = CHECK ? readInstallMarker(TARGET) : null;
 //     marker it leaves; taking the kit home from the marker as it was before the run would print the old one, and
 //     following that command would move the install back. One case does not match: when the run writes no kit file
 //     and Claude Code stays installed after it (for example `--codex` with a new GRUGOPS_HOME over a Claude Code
-//     install), writeMarker's kept() keeps the previous marker's grugopsHome, kitRoot and installMode, so the marker
-//     can hold an older kit home than the one this run's printed commands carry.
+//     install), writeMarker keeps the previous marker's installMode, and its grugopsHome and kitRoot while that kit root
+//     still resolves (RECOV-04), so the marker can hold an older kit home than the one this run's printed commands carry.
 // The kit home is a path, the default `~/.grugops` included (D-38, plan 34.1-47, review WR-25), so every printed
 // command, of either binary, states `GRUGOPS_HOME=<dir>` and an exported GRUGOPS_HOME in the user's shell cannot change
 // where it puts or reads the kit. A printed install command states its install mode as `INSTALL_MODE=<copy|symlink>`,
@@ -2166,6 +2166,18 @@ function kitRouteFindings(marker, ledger, markerFile, adapterKit, hosts) {
     if (!kitRoot) {
         docFail(`kit route: ${markerFile} records no \`kitRoot\`, so a host with no Claude Code adapter that follows the ` +
             `kit route cannot reach the Orchestrator. Re-run install.js \`${doctorInstallCommand()}\` (then \`${doctorCheckCommand()}\`)`);
+    }
+    else if (nothingAt(kitRoot)) {
+        // THE RECORDED KIT ROOT IS NOT HERE (plan 49-07, 2026-12-17, RECOV-04): one lstat that finds no entry (nothingAt). It
+        // asks for existence only: nothing is read from how the path is spelled, and no operating system is guessed. Anything
+        // at the path, and any other error, keeps the wording of the read below. The printed command states the recorded kit
+        // home (COMMAND_CONTEXT, D-36), which may be one this machine cannot have, so the line says where that command copies
+        // the kit and how to name another kit home. The recorded path is printed through printableLine.
+        docFail(`kit route: the \`kitRoot\` field of ${markerFile} names ${printableLine(kitRoot)}, which does not exist on this machine; ` +
+            `a re-install replaces it. A host with no Claude Code adapter that follows the route cannot reach the ` +
+            `Orchestrator until then. Re-run install.js \`${doctorInstallCommand()}\` (then \`${doctorCheckCommand()}\`). That ` +
+            `command copies the kit to ${printableLine(DOCTOR_KIT_HOME)}; if that is not your kit home on this machine, set its ` +
+            `GRUGOPS_HOME to the one that is`);
     }
     else {
         const orchestrator = join(kitRoot, "roles", "orchestrator.md");
@@ -6708,6 +6720,11 @@ function materializeRunnable() {
 //     name the previous kit root, and were made in the previous mode). With none, this run's values
 //     are written: they are what the next kit write will use, and the doctor's three-source kit-root
 //     cross-check (rule, marker, adapter KIT= line) reports any adapter that disagrees.
+//     A KIT ROOT THAT DOES NOT RESOLVE IS NOT KEPT (plan 49-07, 2026-12-17, RECOV-04). kitRoot and grugopsHome are kept
+//     as a pair, and only while `<kitRoot>/roles/orchestrator.md` can be read. When it cannot (the kit home was deleted,
+//     or the marker came from another machine), keeping it would send every agent that follows the route to a folder that
+//     is not there, so this run's pair is recorded and a note names the old and the new path. Only that read decides: no
+//     path spelling is compared or guessed from.
 //
 // CLAUDE CODE IS NOT INSTALLED AFTER THIS RUN (plan 34.1-08). No adapter in the target names a kit, so the marker's
 // kitRoot is the only route an agent has to the kit (KIT_ROUTE). The kit fields (grugopsHome, kitRoot, installMode)
@@ -6837,6 +6854,16 @@ function writeMarker() {
         verify(`${markerRel}: ${blockedAt(markerGate, markerPath)}. The marker was not written.`);
         return;
     }
+    // The kit fields describe the kit in the target: from this run when it wrote the kit or when Claude Code is not
+    // installed here after it, else from the previous marker (see A RUN THAT WROTE NO KIT FILE above), and kitRoot with
+    // grugopsHome only while the recorded kit root still resolves (RECOV-04, same place).
+    const prevKitRoot = kitFromThisRun ? null : prevString("kitRoot");
+    const keptKitRoot = prevKitRoot !== null && readUserFile(join(prevKitRoot, "roles", "orchestrator.md")).state === "ok" ? prevKitRoot : null;
+    if (prevKitRoot !== null && keptKitRoot === null && !sameRecordedPath(prevKitRoot, KIT_ROOT)) {
+        report("note", printableLine(`${markerRel}: kitRoot ${prevKitRoot} does not resolve on this machine, so this run's kit root ${KIT_ROOT} ` +
+            `${DRY_RUN ? "would be" : "was"} recorded; the Claude Code adapters in .claude still name the old kit until a run ` +
+            `with --claude writes them`));
+    }
     if (DRY_RUN) {
         report("would-add", ".grugops/install.json (marker)");
         return;
@@ -6846,19 +6873,16 @@ function writeMarker() {
         verify(`${markerRel}: ${markerDirWhy}. The marker was not written.`);
         return;
     }
-    // The kit fields describe the kit in the target: from this run when it wrote the kit or when Claude Code is not
-    // installed here after it, else from the previous marker (see A RUN THAT WROTE NO KIT FILE above). Field order is
-    // kept stable.
-    const kept = (k, current) => kitFromThisRun ? current : (prevString(k) ?? current);
     // The ledger this write records, computed once (after the mkdirp above, so a .grugops/ it created is recorded): the
     // next entries, or none of this run's when the previous ledger is malformed and is written back raw.
     const nextEntries = previousLedger.state === "malformed" ? null : nextLedgerEntries(previousLedger);
     const knownAfter = AGENTS_AFTER.filter((id) => HOST_TOOLS.some((h) => h.id === id));
     const marker = {
         ...(ver === null ? {} : { kitVersion: ver }),
-        grugopsHome: kept("grugopsHome", GRUGOPS_HOME),
-        kitRoot: kept("kitRoot", KIT_ROOT),
-        installMode: kept("installMode", INSTALL_MODE),
+        // Field order is kept stable.
+        grugopsHome: keptKitRoot === null ? GRUGOPS_HOME : (prevString("grugopsHome") ?? GRUGOPS_HOME),
+        kitRoot: keptKitRoot ?? KIT_ROOT,
+        installMode: kitFromThisRun ? INSTALL_MODE : (prevString("installMode") ?? INSTALL_MODE),
         // D-10 (plan 46-05): the package spec an npx run installed from; a checkout run writes no `source` key, so a
         // checkout install's key order is unchanged.
         ...(NPX_VERSION === null ? {} : { source: npxSourceSpec(NPX_VERSION) }),
