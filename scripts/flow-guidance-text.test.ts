@@ -480,20 +480,24 @@ describe("Workflow 17 sweeps only at session start (plan 41-04; RUN-02, D-11, D-
       .filter((l) => /^\d+\. /.test(l));
     // Moved 5 -> 6 steps by plan 47.1-08 (D-21, 2026-12-09): the one-time delivery notice is appended as step 6,
     // after the refill; steps 1 to 5 keep their numbers and their text.
-    expect(ordered).toHaveLength(6);
+    // Moved 6 -> 7 steps, 2026-12-17, plan 49-03 (RECOV-01, D-08 to D-12): the claim-origin report enters as step 3, before the re-spawn,
+    // which moves to step 4; the upstream check, the refill and the notice move to 5, 6 and 7 with their text unchanged.
+    expect(ordered).toHaveLength(7);
     expect(ordered[0]).toContain("`now-running.md`");
     expect(ordered[1]).toContain("claim.js sweep");
-    expect(ordered[2]).toContain("Re-spawn the adapter named in `by`");
-    expect(ordered[3]).toContain("`node tools/grugops/upstream.js check`");
-    expect(ordered[4]).toContain("`## Keep capacity full`");
-    expect(ordered[5]).toContain("`delivery-notice: shown`");
+    expect(ordered[2]).toContain("Report claim origin.");
+    expect(ordered[3]).toContain("Re-spawn the adapter named in `by`");
+    expect(ordered[4]).toContain("`node tools/grugops/upstream.js check`");
+    expect(ordered[5]).toContain("`## Keep capacity full`");
+    expect(ordered[6]).toContain("`delivery-notice: shown`");
   });
 
-  it("session start step 4 reports the pin check and routes untrusted sources to BLOCKED per Workflow 20 (D-14)", () => {
+  // 2026-12-17, plan 49-03 (RECOV-01, D-08 to D-12): the pin check moved from step 4 to step 5, its text unchanged.
+  it("session start step 5 reports the pin check and routes untrusted sources to BLOCKED per Workflow 20 (D-14)", () => {
     const step = section(WF17, "Session start")
       .split("\n")
-      .find((l) => l.startsWith("4. "));
-    expect(step, "no session-start step 4").toBeDefined();
+      .find((l) => l.startsWith("5. "));
+    expect(step, "no session-start step 5").toBeDefined();
     expect(step).toContain("If `.grugops/factory.config.json` declares `upstream`, run `node tools/grugops/upstream.js check`");
     expect(step).toContain("On `head-moved`, keep working at the pin, and never edit a pin.");
     // Plan 44-13 (2026-11-25, CR-02): the BLOCKED reason is Workflow 20's fixed `upstream <source>: <cause>`
@@ -504,18 +508,28 @@ describe("Workflow 17 sweeps only at session start (plan 41-04; RUN-02, D-11, D-
     expect(step).not.toContain("printed reason");
   });
 
-  it("session start step 4 also runs `upstream.js requests` and reports its lines per Workflow 20 (plan 45-11, D-12, BR-04)", () => {
+  // 2026-12-17, plan 49-03 (RECOV-01, D-08 to D-12): the pin check moved from step 4 to step 5, its text unchanged.
+  it("session start step 5 also runs `upstream.js requests` and reports its lines per Workflow 20 (plan 45-11, D-12, BR-04)", () => {
     // The five-step order case above is unchanged: the `requests` run joins step 4 and adds no step.
     const step = section(WF17, "Session start")
       .split("\n")
-      .find((l) => l.startsWith("4. "));
-    expect(step, "no session-start step 4").toBeDefined();
+      .find((l) => l.startsWith("5. "));
+    expect(step, "no session-start step 5").toBeDefined();
     expect(step).toContain("`node tools/grugops/upstream.js requests`");
     expect(step).toContain("per Workflow 20");
   });
 
-  /** Step 3 of `## Session start`. */
+  /** Step 4 of `## Session start`, the re-spawn (2026-12-17, plan 49-03 (RECOV-01, D-08 to D-12): it was step 3). */
   const respawn = (): string => {
+    const line = section(WF17, "Session start")
+      .split("\n")
+      .find((l) => l.startsWith("4. "));
+    expect(line, "no session-start step 4").toBeDefined();
+    return line as string;
+  };
+
+  /** Step 3 of `## Session start`, the claim-origin report (2026-12-17, plan 49-03 (RECOV-01, D-08 to D-12)). */
+  const originReport = (): string => {
     const line = section(WF17, "Session start")
       .split("\n")
       .find((l) => l.startsWith("3. "));
@@ -525,10 +539,13 @@ describe("Workflow 17 sweeps only at session start (plan 41-04; RUN-02, D-11, D-
 
   it("re-spawns the adapter named in `by` for each claim the sweep left, to finish it and run `done` (WR-03)", () => {
     // Moved by plan 41-26 under D-45 (41-UAT.md test 9, Olger, 2026-11-12): review finding WR-19.
-    const step3 = respawn();
-    expect(step3).toContain("Finish each other claim still in `now-running.md`.");
-    expect(step3).toContain("No agent runs it now.");
-    expect(step3).toContain("Re-spawn the adapter named in `by`, to finish the task and run `done`.");
+    // Moved 2026-12-17, plan 49-03 (RECOV-01, D-08 to D-12): the re-spawn is for a task on a `dead` line only, after the gone agents are reported.
+    const step4 = respawn();
+    expect(step4).toContain("Report each `dead` and `reclaimed` line as a claim whose agent is gone.");
+    expect(step4).toContain("Then finish each task named on a `dead` line.");
+    expect(step4).toContain("No agent runs it now.");
+    expect(step4).toContain("Re-spawn the adapter named in `by`, to finish the task and run `done`.");
+    expect(step4).not.toContain("Finish each other claim still in `now-running.md`.");
   });
 
   it("keys the re-spawn on a sub-agent spawn tool, and fills the slot the claim already holds (WR-03, RUN-04)", () => {
@@ -541,34 +558,95 @@ describe("Workflow 17 sweeps only at session start (plan 41-04; RUN-02, D-11, D-
 
   it("says what clears a row with an empty `by`, and stops on what the sweep cannot clear (WR-03, plan 41-10; WR-11, plan 41-19)", () => {
     // Moved by plan 41-26 under D-45 (41-UAT.md test 9, Olger, 2026-11-12): review finding WR-19.
-    // The stop sentence now opens the step, so the two empty-`by` sentences end it.
-    expect(respawn()).toContain(
-      "A row with an empty `by` names no adapter. " +
-        "A sweep after the TTL reclaims one whose directory holds no usable record.",
+    // Moved 2026-12-17, plan 49-03 (RECOV-01, D-08 to D-12): a directory with no usable record is now `unknown` and goes to a human (step 3), so no
+    // sweep reclaims it. A `dead` claim whose row has an empty `by` is named to the human too.
+    expect(respawn()).toContain("A row with an empty `by` names no adapter, so name that task to the human instead.");
+    expect(respawn()).not.toContain("A sweep after the TTL reclaims one whose directory holds no usable record.");
+    expect(originReport()).toContain(
+      "Name each `foreign`, `live`, `unknown`, `kept` or `left` line that `sweep` prints to the human, who resolves it.",
     );
-    expect(respawn()).toContain("Stop and name each entry `sweep` prints on a `kept` or `left` line, so a human resolves it.");
-    expect(respawn()).not.toContain("holds no usable record. Stop and name each entry");
     expect(respawn()).not.toContain("a later sweep reclaims it");
   });
 
   it("does nothing when the sweep left no claim, so the refill still runs (RUN-03 empty)", () => {
     // Moved by plan 41-26 under D-45 (41-UAT.md test 9, Olger, 2026-11-12): review finding WR-19.
-    expect(respawn()).toContain("each other claim still in `now-running.md`");
+    // Moved 2026-12-17, plan 49-03 (RECOV-01, D-08 to D-12): the re-spawn names the tasks on `dead` lines.
+    expect(respawn()).toContain("each task named on a `dead` line");
     expect(section(WF17, "Session start")).toContain("Refill per `## Keep capacity full`.");
   });
 
-  it("says a claim with no usable `at` is judged by its directory's modified time", () => {
+  it("says a dead claim with no usable `at` is judged by its directory's modified time", () => {
+    // Moved 2026-12-17, plan 49-03 (RECOV-01, D-08 to D-12): the modified-time rule applies to a dead claim of this machine only.
     expect(section(WF17, "Session start")).toContain(
-      "It judges a claim with no usable `at` by its directory's modified time against the same TTL.",
+      "It judges a dead claim with no usable `at` by its directory's modified time against the same TTL.",
     );
   });
 
-  it("says two sessions can sweep or re-spawn each other's claims", () => {
+  it("states the residuals that remain, and no longer the two-sessions residual (2026-12-17, plan 49-03 (RECOV-01, D-08 to D-12))", () => {
+    // Moved 2026-12-17, plan 49-03 (RECOV-01, D-08 to D-12): a second session now reads each claim's origin first and leaves a live or foreign claim
+    // alone, so the two-sessions residual is replaced by the two that remain.
     const start = section(WF17, "Session start");
+    expect(start).toContain("Two residuals remain, both accepted.");
+    expect(start).toContain("A process id the system has reused reads as live, so the sweep asks a human instead of acting.");
     expect(start).toContain(
-      "Two Orchestrator sessions on one repository can still sweep or re-spawn each other's claims, an accepted residual.",
+      "Two machines with the same host name share a host id, so a claim from the other machine can read as this machine's.",
     );
-    expect(start).not.toContain("sweep each other's long claims");
+    expect(start).not.toContain("can still sweep or re-spawn each other's claims");
+    expect(start).not.toContain("Wall-clock TTL only; no pid/host liveness.");
+  });
+
+  it("step 3 names the five reported line kinds, in the safe words, and never a host id (2026-12-17, plan 49-03 (RECOV-01, D-08 to D-12))", () => {
+    const step3 = originReport();
+    expect(step3.startsWith("3. Report claim origin. ")).toBe(true);
+    for (const kind of ["foreign", "live", "unknown", "kept", "left"]) expect(step3, kind).toContain(`\`${kind}\``);
+    expect(step3).toContain('Say "another machine" for a `foreign` line and "this machine" for a `live` line, and never print a host id.');
+    expect(step3).toContain("Never reclaim, re-spawn or release a task named on such a line.");
+  });
+
+  it("step 3 releases only on a named human's word, with the release command, then a decision note (2026-12-17, plan 49-03 (RECOV-01, D-08 to D-12))", () => {
+    const step3 = originReport();
+    expect(step3).toContain("Release one only on a named human's word, with `node tools/grugops/claim.js release <task-id>`.");
+    expect(step3).toContain(
+      "Then record a `decision` note naming that human, through `node tools/grugops/note.js add <folder> --kind decision` per WF16.",
+    );
+    expect(step3).toContain("Keeping a claim needs nothing.");
+    expect(step3.indexOf("Never reclaim, re-spawn or release")).toBeLessThan(step3.indexOf("Release one only"));
+    expect(WF17.split("claim.js release")).toHaveLength(2);
+  });
+
+  it("step 4 re-spawns only for a `dead` line, never for a claim step 3 reports (2026-12-17, plan 49-03 (RECOV-01, D-08 to D-12))", () => {
+    const step4 = respawn();
+    expect(step4).toContain("Then finish each task named on a `dead` line.");
+    for (const kind of ["foreign", "live", "unknown", "kept", "left"]) expect(step4, kind).not.toContain(`\`${kind}\``);
+  });
+
+  it("the sweep paragraph acts only on a dead claim of this machine and leaves the rest for a human (2026-12-17, plan 49-03 (RECOV-01, D-08 to D-12))", () => {
+    const start = section(WF17, "Session start");
+    expect(start).toContain("The sweep reads each claim's origin first");
+    expect(start).toContain("It acts only on a claim from this machine whose process is gone.");
+    expect(start).toContain("Inside the TTL it is printed as `dead <task>` and left for step 4.");
+    expect(start).toContain(
+      "A claim from another machine, from a running process or with no recorded origin is printed and left for a named human, at any age.",
+    );
+  });
+
+  /** The host-coverage paragraph of `## Session start` (RECOV-01, 2026-12-17, plan 49-03 (RECOV-01, D-08 to D-12)). */
+  const hostCoverage = (): string => {
+    const para = section(WF17, "Session start")
+      .split("\n\n")
+      .find((p) => p.startsWith("Only Claude Code sets"));
+    expect(para, "no host-coverage paragraph").toBeDefined();
+    return para as string;
+  };
+
+  it("states RECOV-01's host coverage as a known limit, with the five other hosts and `UNKNOWN - verify` (2026-12-17, plan 49-03 (RECOV-01, D-08 to D-12))", () => {
+    const para = hostCoverage();
+    expect(para.startsWith("Only Claude Code sets `CLAUDE_PID` today.")).toBe(true);
+    for (const host of ["Codex CLI", "Antigravity CLI", "OpenCode", "GitHub Copilot CLI", "Pi"]) expect(para, host).toContain(host);
+    expect(para).toContain("`pid: unknown`");
+    expect(para).toContain("Every leftover claim there is printed as `unknown` and waits for a named human.");
+    expect(para).toContain("Recovery without a human on those hosts is a known limit, not a gap.");
+    expect(para).toContain("`UNKNOWN - verify`");
   });
 
   it("keeps the re-spawn at session start: it runs in no other section (D-11, D-29)", () => {
@@ -582,7 +660,9 @@ describe("Workflow 17 sweeps only at session start (plan 41-04; RUN-02, D-11, D-
   });
 
   it("names no host in either section", () => {
-    for (const body of [section(WF17, "Keep capacity full"), section(WF17, "Session start")]) {
+    // Moved 2026-12-17, plan 49-03 (RECOV-01, D-08 to D-12): the host-coverage paragraph names the hosts, as a known limit, and no rule turns on them;
+    // the rest of `## Session start` still names none.
+    for (const body of [section(WF17, "Keep capacity full"), section(WF17, "Session start").replace(hostCoverage(), "")]) {
       expect(body).not.toMatch(HOST_NAME);
     }
   });
@@ -694,7 +774,13 @@ describe("Workflow 17 holds session compaction (plan 41-04; RUN-03, RUN-04, D-14
     const hand = step(WF17, 4);
     expect(hand).toContain("On Claude Code the tool is `Agent`, and `install/README.md` names each other host's tool.");
     expect(hand.replaceAll("Claude Code", "")).not.toMatch(HOST_NAME);
-    const lines = WF17.replace(hand, "").split("\n");
+    // 2026-12-17, plan 49-03 (RECOV-01, D-08): the `## Session start` host-coverage paragraph names the hosts too, as a
+    // known limit; it starts `Only Claude Code sets` and no rule turns on a host name in it.
+    const coverage = section(WF17, "Session start")
+      .split("\n\n")
+      .find((p) => p.startsWith("Only Claude Code sets"));
+    expect(coverage, "no host-coverage paragraph").toBeDefined();
+    const lines = WF17.replace(hand, "").replace(coverage as string, "").split("\n");
     const heads = lines.flatMap((l, i) => (/^#{2,3} /.test(l) ? [i] : []));
     expect(heads.length).toBeGreaterThan(10);
     const allowed = new Set(["## Platform depth and width", "### Operator tips (optional)"]);
@@ -723,6 +809,16 @@ describe("factory.config.md agrees with Workflow 17 (plan 41-04; D-01, D-04, D-1
     expect(stale).toContain("The sweep runs only at session start, including the fresh-session fallback");
     expect(stale).toContain("a long claim is reported, not reclaimed");
     expect(stale).not.toContain("coordinator's stale-claim sweep");
+  });
+
+  it("says the TTL applies only to a dead claim of this machine, and names the release command (2026-12-17, plan 49-03 (RECOV-01, D-08 to D-12))", () => {
+    const stale = row("stale_ttl_minutes");
+    expect(stale).toContain("for a claim from this machine whose process is gone");
+    expect(stale).toContain("reads each claim's origin first");
+    expect(stale).toContain("is never reclaimed, at any age");
+    expect(stale).toContain("`node tools/grugops/claim.js release <task-id>`");
+    expect(stale).not.toContain("No pid/host liveness is read");
+    expect(stale).not.toContain("wall-clock only");
   });
 
   it("says the Orchestrator claims one task per agent it starts", () => {
@@ -929,19 +1025,23 @@ describe("the queue text names a re-queued subtask and what the sweep leaves (pl
     );
   });
 
-  it("session start step 3 stops on each `kept` or `left` line (WR-07, WR-11)", () => {
+  it("session start step 3 names each `kept` or `left` line to a human (WR-07, WR-11)", () => {
+    // Moved 2026-12-17, plan 49-03 (RECOV-01, D-08 to D-12): step 3 now reports every line a human decides, `kept` and `left` among them.
     const line = section(WF17, "Session start")
       .split("\n")
       .find((l) => l.startsWith("3. "));
-    expect(line).toContain("Stop and name each entry `sweep` prints on a `kept` or `left` line, so a human resolves it.");
+    expect(line).toContain(
+      "Name each `foreign`, `live`, `unknown`, `kept` or `left` line that `sweep` prints to the human, who resolves it.",
+    );
   });
 
   it("the sweep paragraph says a newer pending copy stands and names what is never reclaimed (WR-07, WR-11)", () => {
+    // Moved 2026-12-17, plan 49-03 (RECOV-01, D-08 to D-12): a fresh claim is no longer simply left; a fresh dead claim is printed as `dead`.
     expect(section(WF17, "Session start")).toContain(
-      "A fresh claim is left untouched. " +
-        "A stale claim whose subtask already sits in `pending/` is kept and printed as `kept <task>`, and the pending copy stands. " +
+      "A stale dead claim whose subtask already sits in `pending/` is kept and printed as `kept <task>`, and the pending copy stands. " +
         "A stray file or an unsafe name in `claimed/` is never reclaimed, and the sweep prints it as `left <name>`.",
     );
+    expect(section(WF17, "Session start")).not.toContain("A fresh claim is left untouched.");
   });
 
   it("the Orchestrator points at step 1 of Workflow 17 for the subtask file, and no longer describes it itself (IN-04)", () => {
@@ -1794,30 +1894,40 @@ describe("the text-only four of the override round (plan 41-26; WR-18, WR-19, IN
     return line as string;
   };
 
-  it("session start step 3 opens with the stop on a kept or left line, before any re-spawn (WR-19)", () => {
+  // Moved 2026-12-17, plan 49-03 (RECOV-01, D-08 to D-12): the stop on a reported line is now its own step 3, the claim-origin report, and the
+  // re-spawn is step 4, so the report still comes before any re-spawn.
+  const sessionStep4 = (): string => {
+    const line = section(WF17, "Session start")
+      .split("\n")
+      .find((l) => l.startsWith("4. "));
+    expect(line, "no session-start step 4").toBeDefined();
+    return line as string;
+  };
+
+  it("session start step 3 opens with the report of a kept or left line, before any re-spawn (WR-19)", () => {
     expect(
       sessionStep3().startsWith(
-        "3. Stop and name each entry `sweep` prints on a `kept` or `left` line, so a human resolves it. " +
-          "Never re-spawn a task named on such a line. " +
-          "Finish each other claim still in `now-running.md`.",
+        "3. Report claim origin. " +
+          "Name each `foreign`, `live`, `unknown`, `kept` or `left` line that `sweep` prints to the human, who resolves it.",
       ),
     ).toBe(true);
+    expect(sessionStep3()).not.toContain("Re-spawn the adapter named in `by`");
   });
 
-  it("session start step 3 forbids the re-spawn of a kept task before it names the re-spawn (WR-19)", () => {
-    const line = sessionStep3();
-    const never = line.indexOf("Never re-spawn a task named on such a line.");
-    const respawnAt = line.indexOf("Re-spawn the adapter named in `by`");
+  it("session start forbids the re-spawn of a kept task before it names the re-spawn (WR-19)", () => {
+    const start = section(WF17, "Session start");
+    const never = start.indexOf("Never reclaim, re-spawn or release a task named on such a line.");
+    const respawnAt = start.indexOf("Re-spawn the adapter named in `by`");
     expect(never, "no never-re-spawn sentence").toBeGreaterThanOrEqual(0);
     expect(respawnAt, "no re-spawn sentence").toBeGreaterThanOrEqual(0);
     expect(never).toBeLessThan(respawnAt);
   });
 
-  it("session start step 3 ends on the slot and the empty-`by` sentences (WR-19)", () => {
+  it("session start step 4 ends on the slot and the empty-`by` sentences (WR-19)", () => {
     expect(
-      sessionStep3().endsWith(
-        "The re-spawn fills the slot the claim already holds. A row with an empty `by` names no adapter. " +
-          "A sweep after the TTL reclaims one whose directory holds no usable record.",
+      sessionStep4().endsWith(
+        "The re-spawn fills the slot the claim already holds. " +
+          "A row with an empty `by` names no adapter, so name that task to the human instead.",
       ),
     ).toBe(true);
   });
@@ -3097,9 +3207,10 @@ describe("the delivery question reaches brownfield, and existing installs hear o
     section(WF17, "Session start")
       .split("\n")
       .filter((l) => /^\d+\. /.test(l));
+  // Moved 2026-12-17, plan 49-03 (RECOV-01, D-08 to D-12): the delivery notice moved from step 6 to step 7, its text unchanged.
   const step6 = (): string => {
-    const line = startSteps().find((l) => l.startsWith("6. "));
-    expect(line, "no session-start step 6").toBeDefined();
+    const line = startSteps().find((l) => l.startsWith("7. "));
+    expect(line, "no session-start step 7").toBeDefined();
     return line as string;
   };
 
@@ -3115,7 +3226,7 @@ describe("the delivery question reaches brownfield, and existing installs hear o
 
   it("session start step 6 gives the notice only with no `delivery` key and no marker in either progress file (D-21)", () => {
     const s = step6();
-    expect(s.startsWith("6. Record the delivery notice once.")).toBe(true);
+    expect(s.startsWith("7. Record the delivery notice once.")).toBe(true);
     expect(s).toContain("Give it only when `.grugops/factory.config.json` has no `delivery` key.");
     expect(s).toContain(
       "Give it only when neither `memory-bank/60-progress.md` nor `memory-bank/plans/archive/progress.md` holds a `delivery-notice: shown` line.",
@@ -3133,7 +3244,7 @@ describe("the delivery question reaches brownfield, and existing installs hear o
   it("session start names `delivery` only in step 6, and step 6 shows no value (D-22)", () => {
     const lines = section(WF17, "Session start").split("\n").filter((l) => l.includes("delivery"));
     expect(lines).toHaveLength(1);
-    expect(lines[0].startsWith("6. ")).toBe(true);
+    expect(lines[0].startsWith("7. ")).toBe(true);
     expect(step6()).toContain("Say nothing else about `delivery` at session start, and never show its values.");
     for (const value of ["local-main", "merger", "push_main", "merge_style", "`target`"]) {
       expect(step6(), value).not.toContain(value);
