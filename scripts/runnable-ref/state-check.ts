@@ -16,13 +16,14 @@
 //            never surfacing as Node's own exit 1 (plan 37-20). Exit 2 is never a pass: it prints nothing on
 //            stdout.
 // With `--json`, stdout carries exactly one JSON document, `{ ok, marker, enforced, findings, rollable,
-// moveOnly, trace }`, where `ok` is
+// moveOnly, trace, unqueued }`, where `ok` is
 // false exactly when the exit code is 1, `marker` is "absent", "valid" or "invalid", and `enforced` is true
 // when the marker is valid. Each finding carries rel, key, measured, budget, unit, line and note (budget and
 // unit are null on a finding about no budget). The document also carries `rollable`, the surfaces a roll is
 // due on in the fixed order done, progress, and `moveOnly`, one { live, archive, liveCount, archivedCount }
 // per move-only surface, and `trace`, { compared, findings }: whether the rendered trace was compared with the
 // published notes, and the trace findings (plan 37-09). `compared` is false whenever the compare did not run.
+// `unqueued` holds one { folder, id, by } per UNQUEUED line (plan 49-06).
 //
 // THE MARKER DECIDES SEVERITY (D-04, D-05, D-14). With a valid marker every finding prints as `FINDING` and
 // fails. With no marker, or an unrecognized one, every finding prints as `WARN` and the exit code is 0; an
@@ -33,8 +34,8 @@
 // nfrIntegrityFindings; each expected NFR path is derived from an identifier, and no path is ever taken from
 // link text. It reports a name found both in a move-only live folder and in its archive folder
 // (.grugops/queue/done/ and memory-bank/50-decisions/, v3.0 D-7). These findings take the marker's severity
-// like the budget findings. Two report lines change no exit code by themselves: a `ROLLABLE` line per surface
-// a roll is due on (the Done column, or a progress file over budget that holds a dated status entry, D-08,
+// like the budget findings. Two report lines change no exit code by themselves (the TRACE and UNQUEUED lines,
+// described below, change none either): a `ROLLABLE` line per surface a roll is due on (the Done column, or a progress file over budget that holds a dated status entry, D-08,
 // D-09), naming the state-roll command; which `##` lines are dated entries is asked of the embedded
 // sectionEndIndex, the section-extent owner state-roll's planner asks too, so a fenced example heading is no
 // entry for either (plan 37-23, WR-02), and a `MOVE-ONLY` line per move-only surface with its live and
@@ -83,6 +84,14 @@
 // same directory with exit 2. A link at `memory-bank` or `memory-bank/plans`, the trace directory's ancestors above the
 // layout marker, stops the check at the marker first (exit 2, plan 37-35). Only an lstat ENOENT on a component whose
 // earlier components are real directories is an absent root.
+//
+// UNQUEUED (plan 49-06, UNQ-01). One `UNQUEUED <folder> <note-id> by <by>` line per sealed role note in a live context
+// folder that no claimed or done subtask names: an agent wrote it without taking a claim from the queue. The embedded
+// unqueuedNotes (scripts/claim.ts) holds the rule, and leaves out a note by the Orchestrator, which takes no claim, and
+// by the quality gate. The folder names come from the `ref:` line of each subtask in .grugops/queue/claimed/, in
+// .grugops/queue/done/ and in the done archive, through the embedded subtaskRefFolder; a pending subtask names none,
+// because nobody has claimed it, and a folder in the context archive is closed history and is not reported. It is a
+// report and never a finding or a gate: a repository from before the queue holds notes without claims.
 //
 // SIBLINGS (plan 37-24, D-17, WR-05, AUTH-1). state-check.js, trace-render.js, state-roll.js, claim.js and note.js are
 // installed side by side and never updated in place, and each embeds its own generated copy of shared authorities (the
@@ -136,8 +145,8 @@
 // and sanitizing rules from
 // scripts/state-rules.ts, the board grammar from scripts/board-model.ts, the trace model from
 // scripts/trace-model.ts, the non-blocking reader and the note read path from scripts/context-io.ts (never
-// its writer), and the stamp reader from scripts/runnable-stamp.ts. scripts/runnable-embeds-freshness.ts fails
-// CI when the region differs from a fresh derivation.
+// its writer), the subtask and UNQUEUED rules from scripts/claim.ts, and the stamp reader from
+// scripts/runnable-stamp.ts. scripts/runnable-embeds-freshness.ts fails CI when the region differs from a fresh derivation.
 // The one text retyped here is the renderer's counts line, which trace-model.ts does not export; the TRACE
 // case in state-check.test.ts holds it equal to the renderer's own output on one repository.
 //
@@ -156,7 +165,7 @@ import * as nodePath from "node:path";
 import { createHash } from "node:crypto";
 import { type Stats, closeSync, constants as fsConstants, fstatSync, lstatSync, openSync, readSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { join, parse, resolve, sep } from "node:path";
-export const RUNNABLE_SET_STAMP = "sha256:e7c3c84f67198ec4397dd44a02a8160b42d9e625a857da7587692b1bd582fcd4";
+export const RUNNABLE_SET_STAMP = "sha256:e2461f9d22fdcfb9cded0fa3a694e8e6d8f8f737052beb9b54ebdee5a644d712";
 export const RUNNABLE_SET = Object.freeze(["claim.js", "note.js", "recover.js", "run-bounded.js", "state-check.js", "state-roll.js", "trace-render.js", "upstream.js"] as const);
 export const RUNNABLE_SELF = "state-check.js";
 // from install/state-layout.ts
@@ -181,6 +190,7 @@ export const QUEUE_DONE_REL = `${QUEUE_REL}/done`;
 export const GRUGOPS_ARCHIVE_REL = `${GRUGOPS_DIR_REL}/archive`;
 export const CONTEXT_ARCHIVE_REL = `${GRUGOPS_ARCHIVE_REL}/context`;
 export const QUEUE_DONE_ARCHIVE_REL = `${GRUGOPS_ARCHIVE_REL}/queue-done`;
+export const QUEUE_CLAIMED_REL = `${QUEUE_REL}/claimed`;
 export const LAYOUT_MARKER_REL = `${STATE_ROOT_REL}/.layout`;
 export const LAYOUT_MARKER_CONTENT = "layout: v3";
 export const BUDGETS = Object.freeze({
@@ -1998,7 +2008,7 @@ export function readTaskNoteRefs(
   task: string,
   contextRoot: string,
   boundary: string,
-): { notes: { refs: string[] }[]; skipped: SkippedNoteEntry[] } {
+): { notes: { id: string; by: string; refs: string[] }[]; skipped: SkippedNoteEntry[] } {
   // Step 1: a name that is not one path component never reaches a join or the filesystem; assertSafeTask throws for
   // every such name.
   if (task === "" || task === "." || task === ".." || task.includes("/") || task.includes(sep) || task.includes("\0")) {
@@ -2019,12 +2029,56 @@ export function readTaskNoteRefs(
   assertSafeTask(task);
   const read = readRawNotesWithSkips(task, contextRoot, boundary);
   return {
-    notes: read.notes.map((raw) => ({ refs: recordFromParsed(raw.parsed, raw.id).refs })),
+    notes: read.notes.map((raw) => {
+      const { id, by, refs } = recordFromParsed(raw.parsed, raw.id);
+      return { id, by, refs };
+    }),
     skipped: read.skipped,
   };
 }
 export function normalizeKind(raw: string | undefined): string {
   return (raw ?? "").trim();
+}
+// from scripts/claim.ts
+export const QUEUE_TASK_NAME_RE = /^[A-Za-z0-9._-]+$/;
+export function isSafeQueueName(name: string): boolean {
+  // Reject empty, `.`/`..`, path separators, absolute paths, and anything outside the allowlist.
+  return QUEUE_TASK_NAME_RE.test(name) && name !== "." && name !== "..";
+}
+export function isOrchestratorName(name: string): boolean {
+  return name.toLowerCase().replace(/^grugops-/, "") === "orchestrator";
+}
+export function subtaskRefFolder(
+  text: string,
+): { kind: "folder"; folder: string } | { kind: "refused"; reason: string } {
+  const refs = text.split(/\r?\n/).filter((line) => line.startsWith("ref:"));
+  if (refs.length !== 1) {
+    return { kind: "refused", reason: `the subtask carries ${refs.length} ref: lines, not one` };
+  }
+  const folder = refLineFolder(refs[0]);
+  if (folder === null) {
+    return {
+      kind: "refused",
+      reason: `the line ${JSON.stringify(refs[0])} does not name one folder under .grugops/context/`,
+    };
+  }
+  return { kind: "folder", folder };
+}
+function refLineFolder(line: string): string | null {
+  const folder = /^ref: \.grugops\/context\/([A-Za-z0-9._-]+)\/?$/.exec(line)?.[1];
+  return folder === undefined || !isSafeQueueName(folder) ? null : folder;
+}
+const GATE_NOTE_AUTHOR = "§14-gate";
+export interface UnqueuedNote {
+  readonly folder: string;
+  readonly id: string;
+  readonly by: string;
+}
+export function unqueuedNotes(notes: readonly UnqueuedNote[], referencedFolders: ReadonlySet<string>): UnqueuedNote[] {
+  const byteOrder = (a: string, b: string): number => Buffer.compare(Buffer.from(a), Buffer.from(b));
+  return notes
+    .filter((n) => !referencedFolders.has(n.folder) && n.by !== GATE_NOTE_AUTHOR && !isOrchestratorName(n.by))
+    .sort((a, b) => byteOrder(a.folder, b.folder) || byteOrder(a.id, b.id));
 }
 // from scripts/upstream-model.ts
 export const UPSTREAM_SOURCE_ID_RE = /^[a-z][a-z0-9-]{0,31}$/;
@@ -2929,6 +2983,14 @@ type MoveOnlySurface = {
   readonly archivedCount: number | null;
 };
 
+/** One surface's findings and counts, and the two raw listings it read, so a later rule sees the same names. */
+type MoveOnlyReport = {
+  readonly findings: StateFinding[];
+  readonly surface: MoveOnlySurface;
+  readonly live: Listing;
+  readonly archive: Listing;
+};
+
 /**
  * The move-only report of one surface (SPLIT-06, v3.0 D-7): the embedded moveOnlyFindings over the raw
  * listings of the live folder and its archive folder, and their record counts by the embedded
@@ -2936,7 +2998,7 @@ type MoveOnlySurface = {
  * outside the root, or cannot be listed, is a finding by name, its count is unknown, and the two folders are
  * not compared.
  */
-function moveOnlyReport(liveRel: string, archiveRel: string): { findings: StateFinding[]; surface: MoveOnlySurface } {
+function moveOnlyReport(liveRel: string, archiveRel: string): MoveOnlyReport {
   const findings: StateFinding[] = [];
   const counted = (rel: string, listing: Listing): number | null => {
     if (listing.kind === "unlisted") {
@@ -2953,7 +3015,7 @@ function moveOnlyReport(liveRel: string, archiveRel: string): { findings: StateF
     const names = (l: Listing): readonly string[] => (l.kind === "listed" ? l.names : []);
     findings.push(...moveOnlyFindings(liveRel, names(live), archiveRel, names(archive)));
   }
-  return { findings, surface: { live: liveRel, archive: archiveRel, liveCount, archivedCount } };
+  return { findings, surface: { live: liveRel, archive: archiveRel, liveCount, archivedCount }, live, archive };
 }
 
 // ── Trace freshness (plan 37-09, SPLIT-05, SPLIT-03, D-01, D-03) ────────────────────────────────────────
@@ -3010,9 +3072,37 @@ function traceDirectory(rel: string, what: string): TraceDir {
  * CR-04), the same task read the renderer calls. The task position never follows a link, a notes directory that
  * resolves outside the root is refused, and every refusal throws, so the task is a read failure by name and the
  * trace is not compared (plan 37-21).
+ *
+ * Each task is read once per run and the answer, a refusal included, is kept (plan 49-06): the UNQUEUED report and the
+ * trace compare ask for the same live task, and both must see the same notes.
  */
-function readTraceTask(task: string, contextReal: string): TraceTaskRead {
-  return readTaskNoteRefs(task, contextReal, root);
+function readTraceTask(task: string, contextReal: string): TaskNotes {
+  return once(taskReads, nodePath.join(contextReal, task), () => readTaskNoteRefs(task, contextReal, root));
+}
+
+type TaskNotes = ReturnType<typeof readTaskNoteRefs>;
+type Kept<T> = { readonly value: T } | { readonly error: unknown };
+const taskReads = new Map<string, Kept<TaskNotes>>();
+const taskListings = new Map<string, Kept<string[]>>();
+
+/** The value `read` gives for `key`, read once: later calls get the kept value, or the kept error thrown again. */
+function once<T>(kept: Map<string, Kept<T>>, key: string, read: () => T): T {
+  let answer = kept.get(key);
+  if (answer === undefined) {
+    try {
+      answer = { value: read() };
+    } catch (error) {
+      answer = { error };
+    }
+    kept.set(key, answer);
+  }
+  if ("error" in answer) throw answer.error;
+  return answer.value;
+}
+
+/** The entries of one context root but its keepers, listed once per run, by the generated listContextTasks. */
+function contextTasks(contextReal: string): string[] {
+  return once(taskListings, contextReal, () => listContextTasks(contextReal));
 }
 
 /**
@@ -3096,7 +3186,7 @@ function traceReport(index: StateText): TraceReport {
   // task directory reaches readTraceTask and is one trace-not-compared finding by name, never dropped.
   const listTasks = (real: string): string[] => {
     try {
-      return listContextTasks(real);
+      return contextTasks(real);
     } catch (e) {
       couldNotRun(`the context root ${relOfRoot(real)} cannot be listed (${codeOf(e)}).`);
     }
@@ -3175,6 +3265,59 @@ function traceReport(index: StateText): TraceReport {
   // A complete read has no failed task, so no UNREADABLE TASK line follows the summary any more (plan 37-21).
   const lines = [`TRACE    ${summary}`];
   return { compared: true, findings, lines };
+}
+
+// ── UNQUEUED: role notes whose work took no queue claim (plan 49-06, UNQ-01) ─────────────────────────────
+
+/** Every sealed note of the live context root, by its folder. The archive context root is closed history. */
+function liveContextNotes(): UnqueuedNote[] {
+  const at = locate(CONTEXT_REL, "directory");
+  if (at.kind !== "inside" || !at.target.isDirectory()) return [];
+  const notes: UnqueuedNote[] = [];
+  let folders: string[];
+  try {
+    folders = contextTasks(at.real);
+  } catch {
+    return [];
+  }
+  for (const folder of folders) {
+    try {
+      for (const { id, by } of readTraceTask(folder, at.real).notes) notes.push({ folder, id, by });
+    } catch {
+      continue;
+    }
+  }
+  return notes;
+}
+
+/** The context folders that the subtask files at `rels` name on their `ref:` line. A file that names none adds none. */
+function refFolders(rels: readonly string[]): string[] {
+  const folders: string[] = [];
+  for (const rel of rels) {
+    const at = locate(rel);
+    if (at.kind !== "inside" || !at.entry.isFile()) continue;
+    let text: string | null;
+    try {
+      text = readRegularFileOrNull(at.real, READ_CEILING_BYTES, "subtask");
+    } catch {
+      continue;
+    }
+    const ref = subtaskRefFolder(text ?? "");
+    if (ref.kind === "folder") folders.push(ref.folder);
+  }
+  return folders;
+}
+
+/** The subtask file of each claim directory: `claimed/<task>/<task>.md`. */
+function claimedSubtasks(listing: Listing): string[] {
+  if (listing.kind !== "listed") return [];
+  return listing.names.filter(isSafeQueueName).map((task) => `${QUEUE_CLAIMED_REL}/${task}/${task}.md`);
+}
+
+/** The subtask files a queue record folder holds, under the record rule, whose names the queue can write. */
+function doneSubtasks(dirRel: string, listing: Listing): string[] {
+  if (listing.kind !== "listed") return [];
+  return recordEntryNames(listing.names).filter(isSafeQueueName).map((name) => `${dirRel}/${name}`);
 }
 
 // ── Sibling programs built together (plan 37-24, D-17, WR-05, AUTH-1) ────────────────────────────────────
@@ -3328,6 +3471,7 @@ let findings: StateFinding[];
 let rollable: RollableSurface[];
 let moveOnly: MoveOnlySurface[];
 let trace: TraceReport;
+let unqueued: UnqueuedNote[];
 try {
   // checkBudgets' call order and inputs (scripts/validate-agent-factory.ts).
   marker = readMarker();
@@ -3348,7 +3492,21 @@ try {
   const progress = progressReport();
   // The integrity, rollable and move-only reports follow the budgets (plan 37-05, D-08, D-09, D-13, v3.0 D-7).
   const nfrIntegrity = nfrFindings(nfrCatalog, nfrListing);
+  // The UNQUEUED report reads against the order work moves in (plan 49-06): the notes first, then claimed/, then done/
+  // and its archive. A subtask is claimed before its notes are written, so a task that moves on during this run is still
+  // found at a later stage, and its notes are never reported by mistake.
+  const contextNotes = liveContextNotes();
+  const claimedFolders = refFolders(claimedSubtasks(listDirectory(QUEUE_CLAIMED_REL)));
   const queueDone = moveOnlyReport(QUEUE_DONE_REL, QUEUE_DONE_ARCHIVE_REL);
+  const doneFolders = refFolders([
+    ...doneSubtasks(QUEUE_DONE_REL, queueDone.live),
+    ...doneSubtasks(QUEUE_DONE_ARCHIVE_REL, queueDone.archive),
+  ]);
+  unqueued = unqueuedNotes(contextNotes, new Set([...claimedFolders, ...doneFolders])).map((n) => ({
+    folder: printable(n.folder),
+    id: printable(n.id),
+    by: printable(n.by),
+  }));
   const decisions = moveOnlyReport(DECISIONS_REL, DECISIONS_ARCHIVE_REL);
   // Trace freshness comes last (plan 37-09, D-01, D-03): the renderer's model over both context roots.
   const traced = traceReport(traceIndexFile);
@@ -3403,15 +3561,17 @@ if (asJson) {
     rollable: rollable.map((r) => r.surface),
     moveOnly,
     trace: { compared: trace.compared, findings: trace.findings.map(asJsonFinding) },
+    unqueued,
   };
   out.push(JSON.stringify(report));
 } else {
   // A ROLLABLE line and a MOVE-ONLY count line are reports: neither changes the exit code; the finding beneath
-  // each does, by the marker.
+  // each does, by the marker. An UNQUEUED line is a report too, with no finding beneath it (plan 49-06).
   const reports = [
     ...rollable.map((r) => `ROLLABLE  ${formatRollable(r)} — run ${ROLL_COMMAND} ${printable(rootArg)}`),
     ...moveOnly.map((m) => `MOVE-ONLY ${m.live}: ${m.liveCount ?? "not listed"} live, ${m.archivedCount ?? "not listed"} archived`),
     ...trace.lines,
+    ...unqueued.map((n) => `UNQUEUED ${n.folder} ${n.id} by ${n.by}`),
   ];
   if (enforced) {
     for (const f of findings) out.push(`FINDING  ${formatFinding(f)}`);

@@ -362,6 +362,12 @@ function takeClaim(
   return at;
 }
 
+// ── isOrchestratorName: is this adapter or role name the Orchestrator's own (D-13, plan 49-06)? ───
+// The stem rule: lowercase, with a leading `grugops-` taken off. claimOwnerRefusal and unqueuedNotes share it.
+export function isOrchestratorName(name: string): boolean {
+  return name.toLowerCase().replace(/^grugops-/, "") === "orchestrator";
+}
+
 // ── claimOwnerRefusal: who may own a claim (D-13, T-41-04). ─────────────────────────────────────
 // The Orchestrator claims only in the name of the adapter it starts, never as itself. A reason is
 // returned for an empty name, a name outside the task-name allowlist, and a name whose stem is
@@ -371,7 +377,7 @@ export function claimOwnerRefusal(by: string): string | null {
   if (!isSafeQueueName(by)) {
     return `the claim owner ${JSON.stringify(by)} is not a plain name (^[A-Za-z0-9._-]+$)`;
   }
-  if (by.toLowerCase().replace(/^grugops-/, "") === "orchestrator") {
+  if (isOrchestratorName(by)) {
     return `the Orchestrator never owns a claim; claim in the name of the adapter it starts, not ${by}`;
   }
   return null;
@@ -903,6 +909,27 @@ export function subtaskRefFolder(
 function refLineFolder(line: string): string | null {
   const folder = /^ref: \.grugops\/context\/([A-Za-z0-9._-]+)\/?$/.exec(line)?.[1];
   return folder === undefined || !isSafeQueueName(folder) ? null : folder;
+}
+
+// ── unqueuedNotes: the role notes whose work took no queue claim (UNQ-01, plan 49-06). ───────────
+// A role works on a claimed subtask, and that subtask names the context folder its notes go to. So a note
+// by a role, in a folder that no claimed or done subtask names, was written by an agent that skipped the
+// queue. The Orchestrator takes no claim (D-13) and the gate's verdict is nobody's subtask, so neither is
+// one. Pure: the caller reads the notes and the subtasks. It is a report and never a gate, because a
+// repository from before the queue holds notes without claims. Sorted by folder, then id, in byte order.
+const GATE_NOTE_AUTHOR = "§14-gate"; // GATE_IDENTITY of scripts/context-io.ts; state-check.test.ts binds the two
+
+export interface UnqueuedNote {
+  readonly folder: string;
+  readonly id: string;
+  readonly by: string;
+}
+
+export function unqueuedNotes(notes: readonly UnqueuedNote[], referencedFolders: ReadonlySet<string>): UnqueuedNote[] {
+  const byteOrder = (a: string, b: string): number => Buffer.compare(Buffer.from(a), Buffer.from(b));
+  return notes
+    .filter((n) => !referencedFolders.has(n.folder) && n.by !== GATE_NOTE_AUTHOR && !isOrchestratorName(n.by))
+    .sort((a, b) => byteOrder(a.folder, b.folder) || byteOrder(a.id, b.id));
 }
 
 // ── subtaskConsultMark: is this subtask the consult synthesis (47-31, WR-06, Workflow 19 Panel step 13)? ──────────

@@ -18850,7 +18850,8 @@ describe("listContextTasks and readTaskNoteRefs: every entry is a task, a keeper
     writeFileSync(join(ctx, "taskA", "notes", "n1.md"), sealed(goodNoteText()));
     writeFileSync(join(ctx, "taskA", "notes", "junk.md"), "not a note\n");
     const read = mod.readTaskNoteRefs("taskA", ctx, realpathSync(ctx));
-    expect(read.notes).toEqual([{ refs: ["AUTH-01"] }]);
+    // 2026-12-17, plan 49-06 (UNQ-01): each note carries its id and author too; a note with no `id:` takes its file name.
+    expect(read.notes).toEqual([{ id: "n1", by: "engineer", refs: ["AUTH-01"] }]);
     expect(read.skipped.map((s) => `${s.file}:${s.arm}`)).toEqual(["junk.md:unparseable"]);
   });
 

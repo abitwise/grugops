@@ -249,6 +249,11 @@ export function runnableSpecs(set) {
  * Plan 49-05 (2026-12-17, RECOV-03, D-19..D-23) adds four roots of scripts/recover-model.ts to the recover.ts row, for
  * `recover.js worktrees` and `worktrees remove`: the worktree list parser, the removal verdict, the list fingerprint and
  * the answer grammar. EMBED_SPEC_COUNT stays 9.
+ * Plan 49-06 (2026-12-17, UNQ-01) adds a scripts/claim.ts authority to the state checker's row, after scripts/context-io.ts,
+ * with the roots subtaskRefFolder, isSafeQueueName, isOrchestratorName and unqueuedNotes: state-check reports each role
+ * note in a live context folder that no claimed or done subtask names, and the rule stays in claim.ts. The four roots
+ * reach nothing claim.ts imports. The install/state-layout.ts roots gain QUEUE_CLAIMED_REL. The same plan makes
+ * readTaskNoteRefs return each note's id and author beside its refs. EMBED_SPEC_COUNT stays 9.
  */
 export const EMBED_SPECS = Object.freeze([
     {
@@ -271,6 +276,7 @@ export const EMBED_SPECS = Object.freeze([
                     "DECISIONS_ARCHIVE_REL",
                     "QUEUE_DONE_REL",
                     "QUEUE_DONE_ARCHIVE_REL",
+                    "QUEUE_CLAIMED_REL",
                     "CONTEXT_REL",
                     "CONTEXT_ARCHIVE_REL",
                     "BUILD_REQUESTS_REL",
@@ -341,6 +347,7 @@ export const EMBED_SPECS = Object.freeze([
                     "HUMAN_STAMP_RE",
                 ],
             },
+            { module: "scripts/claim.ts", roots: ["subtaskRefFolder", "isSafeQueueName", "isOrchestratorName", "unqueuedNotes"] },
             { module: "scripts/upstream-model.ts", roots: ["UPSTREAM_SOURCE_ID_RE", "UPSTREAM_OBJECT_ID_RE", "UPSTREAM_ID_RE"] },
             {
                 module: "scripts/build-request-model.ts",

@@ -148,11 +148,14 @@ function countLines(stdout: string): string[] {
   return stdout.split("\n").filter((l) => l.startsWith("MOVE-ONLY "));
 }
 
-/** stdout without its MOVE-ONLY and TRACE count lines, for the cases that are about the findings alone. */
+/**
+ * stdout without its report lines, for the cases that are about the findings alone: the MOVE-ONLY and TRACE count lines
+ * and, since 2026-12-17 (plan 49-06), the UNQUEUED lines.
+ */
 function withoutCounts(stdout: string): string {
   return stdout
     .split("\n")
-    .filter((l) => !l.startsWith("MOVE-ONLY ") && !l.startsWith("TRACE "))
+    .filter((l) => !l.startsWith("MOVE-ONLY ") && !l.startsWith("TRACE ") && !l.startsWith("UNQUEUED "))
     .join("\n");
 }
 
@@ -372,6 +375,7 @@ type JsonReport = {
   rollable: string[];
   moveOnly: JsonMoveOnly[];
   trace: { compared: boolean; findings: (JsonFinding & { note: string | null })[] };
+  unqueued: { folder: string; id: string; by: string }[];
 };
 
 /** Run with `--json` and parse stdout, which must be exactly one JSON document on one line. */
@@ -477,6 +481,8 @@ describe("state-check.js --json — one document { ok, marker, enforced, finding
         { live: DECISIONS_REL, archive: DECISIONS_ARCHIVE_REL, liveCount: 0, archivedCount: 0 },
       ],
       trace: { compared: true, findings: [] },
+      // 2026-12-17, plan 49-06 (UNQ-01): the document gained `unqueued`, one { folder, id, by } per UNQUEUED line.
+      unqueued: [],
     });
     expect(r.stderr).toBe("");
   });
@@ -3002,5 +3008,59 @@ describe("IN-14 (plan 37-41, D-21): state-check refuses a leaf link at the board
   it("IN-14: every link row staged its link, and none was skipped on darwin or linux", () => {
     expect(in14LinksStaged + in14LinksSkipped).toBe(5);
     if (process.platform === "darwin" || process.platform === "linux") expect(in14LinksSkipped).toBe(0);
+  });
+});
+
+// ── UNQUEUED: role notes whose work took no queue claim (plan 49-06, UNQ-01) ──────────────────────────────────
+// On the 47-16 live runs OpenCode and Pi wrote a designer note with no queue at all, and nothing said so. A sealed
+// note by a role, in a live context folder that no claimed or done subtask names on its `ref:` line, is one UNQUEUED
+// line. It is a report: every case compares the exit code with the same repository without it.
+
+/** The UNQUEUED lines of a run's stdout. */
+function unqueuedLines(stdout: string): string[] {
+  return stdout.split("\n").filter((l) => l.startsWith("UNQUEUED"));
+}
+
+/** One sealed observation note by `by` in the live context folder, written through appendNote; its id. */
+function writeRoleNote(root: string, folder: string, by: string, at = "2026-12-03T10:00:00Z", refs: string[] = ["src/a.ts"]): string {
+  const note = { kind: "observation" as const, by, at, verified_by: "", confidence: "high", refs, supersedes: null };
+  return ctxio.appendNote(folder, note, "what the role saw", join(root, ...CONTEXT_REL.split("/")), undefined, root);
+}
+
+/** The text of a subtask whose `ref:` line names `folder` (Workflow 17 step 1). */
+function subtaskText(task: string, folder: string): string {
+  return `# subtask ${task}\nref: ${CONTEXT_REL}/${folder}/\n`;
+}
+
+/** The text and the JSON run of one repository, which must agree on the exit code and on what is unqueued. */
+function bothRuns(root: string): { status: number | null; lines: string[]; stdout: string; report: JsonReport } {
+  const text = run(root);
+  const json = runJson(root);
+  expect(json.status, `${text.stdout}${text.stderr}\n${json.stdout}`).toBe(text.status);
+  const lines = unqueuedLines(text.stdout);
+  expect(json.report.unqueued.map((u) => `UNQUEUED ${u.folder} ${u.id} by ${u.by}`)).toEqual(lines);
+  return { status: text.status, lines, stdout: text.stdout, report: json.report };
+}
+
+describe("state-check.js — UNQUEUED: a role note in a folder no claimed or done subtask names (plan 49-06, UNQ-01)", () => {
+  it("tracer: a designer note in abc-2 beside a done record naming abc-1 is one UNQUEUED line, and the exit code does not move", () => {
+    const build = (withNote: boolean): { root: string; id: string } => {
+      const root = cleanRepo(LAYOUT_MARKER_CONTENT);
+      plant(root, `${QUEUE_DONE_REL}/T-1.md`, subtaskText("T-1", "abc-1"));
+      writeRoleNote(root, "abc-1", "engineer");
+      const id = withNote ? writeRoleNote(root, "abc-2", "designer") : "";
+      renderOk(root);
+      return { root, id };
+    };
+    const without = bothRuns(build(false).root);
+    expect(without.status, without.stdout).toBe(0);
+    expect(without.lines).toEqual([]);
+    const { root, id } = build(true);
+    const r = bothRuns(root);
+    expect(r.status, r.stdout).toBe(without.status);
+    expect(r.lines).toEqual([`UNQUEUED abc-2 ${id} by designer`]);
+    expect(r.report.unqueued).toEqual([{ folder: "abc-2", id, by: "designer" }]);
+    expect(r.report.findings, "an UNQUEUED line is never a finding").toEqual([]);
+    expect(r.stdout).toContain("No findings.");
   });
 });

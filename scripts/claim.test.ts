@@ -619,6 +619,45 @@ describe("claim.js — claimOwnerRefusal: the Orchestrator never owns a claim (D
   });
 });
 
+describe("claim.js — isOrchestratorName: the stem rule claimOwnerRefusal and unqueuedNotes share (UNQ-01)", () => {
+  it.each(["orchestrator", "grugops-orchestrator", "GRUGOPS-Orchestrator", "Orchestrator"])("%j is the Orchestrator", (name) => {
+    expect(mod.isOrchestratorName(name)).toBe(true);
+  });
+
+  it.each(["", "designer", "grugops-designer", "my-orchestrator", "orchestrator-2", "grugops-grugops-orchestrator"])(
+    "%j is not",
+    (name) => {
+      expect(mod.isOrchestratorName(name)).toBe(false);
+    },
+  );
+});
+
+describe("claim.js — unqueuedNotes: role notes whose work took no claim (UNQ-01, plan 49-06)", () => {
+  const note = (folder: string, id: string, by = "designer") => ({ folder, id, by });
+
+  it("a note in a folder a subtask names is left out, and a note in the next folder is returned", () => {
+    expect(mod.unqueuedNotes([note("a-1", "n1"), note("a-2", "n2")], new Set(["a-1"]))).toEqual([note("a-2", "n2")]);
+  });
+
+  it("a note by the Orchestrator, under any spelling of its name, or by the gate is never returned", () => {
+    const notes = ["orchestrator", "grugops-orchestrator", "Orchestrator", "§14-gate"].map((by, i) => note("a-2", `n${i}`, by));
+    expect(mod.unqueuedNotes(notes, new Set())).toEqual([]);
+  });
+
+  it("no note gives no record, and the argument is not reordered", () => {
+    expect(mod.unqueuedNotes([], new Set(["a-1"]))).toEqual([]);
+    const notes = [note("b", "1"), note("a", "1")];
+    mod.unqueuedNotes(notes, new Set());
+    expect(notes).toEqual([note("b", "1"), note("a", "1")]);
+  });
+
+  it("records are sorted by folder, then by id, in byte order", () => {
+    // U+FFFD sorts before U+1F600 by bytes and after it by UTF-16 code units.
+    const inOrder = [note("B", "2"), note("a", "1"), note("a", "2"), note("a", "\u{FFFD}"), note("a", "\u{1F600}"), note("a-1", "0")];
+    expect(mod.unqueuedNotes([...inOrder].reverse(), new Set())).toEqual(inOrder);
+  });
+});
+
 describe("claim.js — claimedCount: what takes a slot", () => {
   it("counts a task directory and skips a keeper file", () => {
     const root = makeQueueRoot("claim-count-");

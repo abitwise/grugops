@@ -2338,6 +2338,9 @@ function strayEntryError(message, code) {
  * ancestor or the entry itself could not be inspected, or the entry is not a link and its stat or realpath failed:
  * it may be a task whose read failed), assertSafeTask's refusal of a directory whose name the writer never creates
  * (IN-09), and every failure of the notes walk.
+ *
+ * Each note also carries its `id` and its `by` (plan 49-06, UNQ-01): state-check's UNQUEUED report names the note and
+ * its role from the same read the trace compare uses. The trace model reads `refs` alone.
  */
 export function readTaskNoteRefs(task, contextRoot, boundary) {
     // Step 1: a name that is not one path component never reaches a join or the filesystem; assertSafeTask throws for
@@ -2363,7 +2366,10 @@ export function readTaskNoteRefs(task, contextRoot, boundary) {
     assertSafeTask(task);
     const read = readRawNotesWithSkips(task, contextRoot, boundary);
     return {
-        notes: read.notes.map((raw) => ({ refs: recordFromParsed(raw.parsed, raw.id).refs })),
+        notes: read.notes.map((raw) => {
+            const { id, by, refs } = recordFromParsed(raw.parsed, raw.id);
+            return { id, by, refs };
+        }),
         skipped: read.skipped,
     };
 }
