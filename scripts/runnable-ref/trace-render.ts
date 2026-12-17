@@ -107,8 +107,8 @@ import * as nodePath from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import { type Stats, closeSync, constants as fsConstants, fstatSync, lstatSync, openSync, readSync, readdirSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { join, parse, resolve, sep } from "node:path";
-export const RUNNABLE_SET_STAMP = "sha256:19b93bff06c000136cb30402a385d36814d85c4acdc97836504e42dea9f6d139";
-export const RUNNABLE_SET = Object.freeze(["claim.js", "note.js", "run-bounded.js", "state-check.js", "state-roll.js", "trace-render.js", "upstream.js"] as const);
+export const RUNNABLE_SET_STAMP = "sha256:c9d24aa9d3004335ed05c2d7f71e16ddf20c64e85d4c43c136b3128352cf1805";
+export const RUNNABLE_SET = Object.freeze(["claim.js", "note.js", "recover.js", "run-bounded.js", "state-check.js", "state-roll.js", "trace-render.js", "upstream.js"] as const);
 export const RUNNABLE_SELF = "trace-render.js";
 // from install/state-layout.ts
 export const STATE_ROOT_REL = "memory-bank/plans";

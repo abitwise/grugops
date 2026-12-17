@@ -1994,8 +1994,9 @@ describe("state-check.js — a sibling built from other authorities is runnable-
     // 2026-11-25, plan 44-01 (UP-01, D-08): the six-member set, read from a run of this case; upstream.js joins it.
     // 2026-12-17, plan 49-01 (BOUND-01, D-07): the seven-member set, read from a run of this case; run-bounded.js
     // joins it.
+    // 2026-12-17, plan 49-04 (RECOV-02, D-15): the eight-member set, read from a run of this case; recover.js joins it.
     expect(lines[0]).toContain(
-      "remove claim.js, note.js, run-bounded.js, state-check.js, state-roll.js, trace-render.js and upstream.js and install them again together",
+      "remove claim.js, note.js, recover.js, run-bounded.js, state-check.js, state-roll.js, trace-render.js and upstream.js and install them again together",
     );
     expect(r.stdout.split("\n").filter((l) => /^(WARN|FINDING) /.test(l)), "the skew is the only finding").toHaveLength(1);
 

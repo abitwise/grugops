@@ -2616,8 +2616,23 @@ const SECTION_EXTENT_OWNER_COUNT = 1;
  *     bound, or reads a grant or spawn verdict. Their committed `.js` twins landed in the same commit as the modules.
  *   Re-derived rather than incremented: `git ls-files '*.ts'` minus the `.test.ts` and `.d.ts` members reports 134
  *   with both modules staged (2026-12-17, plan 49-01).
+ *
+ * 134 -> 137 (plan 49-04, RECOV-02, D-14..D-18), THREE MODULES:
+ *   - `scripts/recover-model.ts` — the one grammar of salvage: the scrubbed git environment, the fixed salvage
+ *     identity, the salvage branch name and commit message, the porcelain parser and the factory-state rule, embedded
+ *     into recover.ts. It imports isSafeQueueName from ./claim.js and does no I/O.
+ *   - `scripts/runnable-ref/recover.ts` — the host recovery runnable: `salvage` snapshots a checkout's edits through
+ *     a temporary index to a local salvage branch. Its generated region carries the model; its hand-written part runs
+ *     the git calls.
+ *   - `scripts/runnable-ref/recover-fixture.test-support.ts` — the test harness that builds the scratch checkouts
+ *     recover.test.ts salvages. It is excluded from emit, like upstream-fixture.test-support.ts.
+ *   ALL OWNER ANSWERS ARE UNCHANGED: none declares a function named for the frontmatter parser, builds a section
+ *     bound, or reads a grant or spawn verdict. The two emitted modules' committed `.js` twins landed in the same
+ *     commit as the modules.
+ *   Re-derived rather than incremented: `git ls-files '*.ts'` minus the `.test.ts` and `.d.ts` members reports 137
+ *   with the three modules staged (2026-12-17, plan 49-04).
  */
-const NON_TEST_MODULE_COUNT = 134;
+const NON_TEST_MODULE_COUNT = 137;
 
 // ─────────────────────────────────────────────────────────────────────────────────────────────
 // (Plan 29-40, gap G-29-1 of 29-UAT.md, closing V-29-35-01) THE FRONTMATTER-PARSER NAME OWNER SET.
@@ -3309,7 +3324,11 @@ describe("LANG-07: exactly ONE module owns the section-extent predicate (plan 29
     // run-bounded argument rules; the plan-49-01 runnable under scripts/runnable-ref/ sits outside this flat reader. It
     // imports nothing, so both readers agree on its empty import set. Re-derived: `ls scripts/*.ts` minus the tests
     // and the `.d.ts` files reports 84 with the module tracked (2026-12-17).
-    expect(flat.length, "the `scripts/`-scoped reader's own corpus").toBe(84);
+    // 84 → 85 (plan 49-04, RECOV-02): `scripts/recover-model.ts`, the salvage grammar; the plan-49-04 runnable and its
+    // fixture harness under scripts/runnable-ref/ sit outside this flat reader. It imports ./claim.js, so both readers
+    // agree on its import set. Re-derived: `ls scripts/*.ts` minus the tests and the `.d.ts` files reports 85 with the
+    // module tracked (2026-12-17).
+    expect(flat.length, "the `scripts/`-scoped reader's own corpus").toBe(85);
     let compared = 0;
     for (const n of flat) {
       for (const spec of ["frontmatter", "canonical-frontmatter", "audit-model"]) {
@@ -3357,7 +3376,8 @@ describe("LANG-07: exactly ONE module owns the section-extent predicate (plan 29
     // 81 → 82 (plan 47-01): `consult-model.ts`, three specs per module as ever (2026-12-03).
     // 82 → 83 (plan 47-05): `host-subagents.ts`, three specs per module as ever (2026-12-03).
     // 83 → 84 (plan 49-01): `bounded-run-model.ts`, three specs per module as ever (2026-12-17).
-    expect(compared, "the comparison must really have run over the whole corpus").toBe(84 * 3);
+    // 84 → 85 (plan 49-04): `recover-model.ts`, three specs per module as ever (2026-12-17).
+    expect(compared, "the comparison must really have run over the whole corpus").toBe(85 * 3);
     // NON-VACUITY: the comparison would be clean over two readers that both return nothing, so at
     // least one module must have produced a non-empty answer through the NEW reader.
     expect(
@@ -3621,7 +3641,9 @@ describe("LANG-07: exactly ONE module owns the section-extent predicate (plan 29
       // 83 → 84 (plan 49-01, BOUND-01, BOUND-02): `bounded-run-model.ts`, the same module the flat reader gained; both
       // pins move in one commit for the same reason. Re-derived: `ls scripts/*.ts` minus the tests reports 84
       // (2026-12-17).
-    ).toBe(84);
+      // 84 → 85 (plan 49-04, RECOV-02): `recover-model.ts`, the same module the flat reader gained; both pins move in
+      // one commit for the same reason. Re-derived: `ls scripts/*.ts` minus the tests reports 85 (2026-12-17).
+    ).toBe(85);
 
     // THE ELEMENT COUNT, DERIVED INDEPENDENTLY OF THE WALK THAT PRODUCES IT. A vacuity floor catches
     // an EMPTY denominator and has never caught a SILENTLY SHORT one, so the set is compared against
@@ -10518,7 +10540,13 @@ const censusRelationshipFindings = (c: TripwireCensus): string[] => {
 // `scripts/runnable-ref/run-bounded.test.ts`, sits outside this flat scan. The pin moved because a module landed, not to
 // make a red go away. Re-derived rather than incremented: `ls scripts/*.test.ts | wc -l` reports 95 on this tree
 // (2026-12-17, plan 49-01).
-const TRIPWIRE_MODULES = 95;
+//
+// 95 -> 96 (plan 49-04, 2026-12-17): ONE test module, `scripts/recover-model.test.ts` — the unit cases of the salvage
+// grammar (the scrubbed git environment, the branch name across UTC midnight and for an unsafe task, the porcelain
+// renames and ignored entries, the factory-state rule). The plan's runnable test, `scripts/runnable-ref/recover.test.ts`,
+// sits outside this flat scan. The pin moved because a module landed, not to make a red go away. Re-derived rather than
+// incremented: `ls scripts/*.test.ts | wc -l` reports 96 on this tree (2026-12-17, plan 49-04).
+const TRIPWIRE_MODULES = 96;
 /**
  * Corpus-derived floors, expressed as RATES so the floor grows with the corpus it floors.
  * Each is set well below its measured live value: the point is to catch a measurement that

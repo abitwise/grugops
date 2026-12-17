@@ -126,7 +126,9 @@ export type QueueStage = (typeof QUEUE_STAGES)[number];
 
 // ── Task-name allowlist (path-traversal mitigation, T-20-04) ─────────────────────────────────────
 export const QUEUE_TASK_NAME_RE = /^[A-Za-z0-9._-]+$/;
-function isSafeQueueName(name: string): boolean {
+// Exported for scripts/recover-model.ts (plan 49-04, RECOV-02, T-49-18): a salvage branch name holds a task id, and
+// the queue's one name rule decides it.
+export function isSafeQueueName(name: string): boolean {
   // Reject empty, `.`/`..`, path separators, absolute paths, and anything outside the allowlist.
   return QUEUE_TASK_NAME_RE.test(name) && name !== "." && name !== "..";
 }

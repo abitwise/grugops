@@ -239,6 +239,13 @@ export function runnableSpecs(set) {
  * sweepStale; the roots name all four so the runnable can call each. EMBED_SPEC_COUNT stays 8.
  * Plan 49-03 Task 2 (2026-12-17, D-12) adds releaseClaim to the same roots, for `claim.js release`, the one way out
  * of a claim the sweep leaves for a named human. EMBED_SPEC_COUNT stays 8.
+ * Plan 49-04 (2026-12-17, RECOV-02, D-14..D-18) adds the row of the host recovery runnable,
+ * scripts/runnable-ref/recover.ts, a runnable, so recover.js joins RUNNABLE_SET and the build stamp, which moves in every
+ * runnable's region. Its authorities are the output sanitizer from scripts/state-rules.ts, the queue's name rule
+ * isSafeQueueName from scripts/claim.ts, and last scripts/recover-model.ts, which imports that rule from its earlier row
+ * sibling: the scrubbed git environment, the fixed salvage identity, the salvage branch name and commit message, the
+ * `status --porcelain=v1 -z` parser and the factory-state rule. The row sits after the run-bounded.ts row and before
+ * the module row. EMBED_SPEC_COUNT moves from 8 to 9.
  */
 export const EMBED_SPECS = Object.freeze([
     {
@@ -616,6 +623,26 @@ export const EMBED_SPECS = Object.freeze([
         ],
     },
     {
+        target: "scripts/runnable-ref/recover.ts",
+        authorities: [
+            { module: "scripts/state-rules.ts", roots: ["stripControlChars"] },
+            { module: "scripts/claim.ts", roots: ["isSafeQueueName"] },
+            {
+                module: "scripts/recover-model.ts",
+                roots: [
+                    "SALVAGE_BRANCH_PREFIX",
+                    "SALVAGE_IDENTITY",
+                    "recoverGitEnv",
+                    "salvageIdentityEnv",
+                    "salvageBranchName",
+                    "salvageCommitMessage",
+                    "parsePorcelainZ",
+                    "onlyFactoryState",
+                ],
+            },
+        ],
+    },
+    {
         target: "install/state-migrate.ts",
         kind: "module",
         authorities: [
@@ -668,8 +695,9 @@ export const EMBED_SPECS = Object.freeze([
  * 2026-11-05, plan 41-07: six rows; the new one is the host note writer, scripts/runnable-ref/note.ts (RUN-02, D-35).
  * 2026-11-25, plan 44-01: seven rows; the new one is the host upstream reader, scripts/runnable-ref/upstream.ts (UP-01, D-08).
  * 2026-12-17, plan 49-01: eight rows; the new one is the host bounded runner, scripts/runnable-ref/run-bounded.ts (BOUND-01, D-07).
+ * 2026-12-17, plan 49-04: nine rows; the new one is the host recovery runnable, scripts/runnable-ref/recover.ts (RECOV-02, D-15).
  */
-export const EMBED_SPEC_COUNT = 8;
+export const EMBED_SPEC_COUNT = 9;
 /** Names the generator never embeds, each with the reason it gives. */
 const REFUSED_NAMES = Object.freeze({
     LEGACY_STATE_ROOT_REL: "its quoted value is the spelling the old-state-path gate counts (research Pitfall 2); choose roots whose " +

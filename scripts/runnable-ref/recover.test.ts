@@ -1,0 +1,270 @@
+// recover.test.ts — the host recovery runnable's `salvage` (phase 49, plan 49-04, RECOV-02, D-14..D-18).
+//
+// Every case runs the COMMITTED recover.js copied alone into one empty temporary directory beside only a package.json,
+// with no node_modules and no sibling script reachable: the host emulation. Every repository is synthetic and built at
+// test time in a scratch directory by scripts/runnable-ref/recover-fixture.test-support.ts, under a scratch HOME, so
+// neither the developer's git config nor this repository reaches it. No case salvages this repository.
+//
+// THE CHECKOUT IS UNTOUCHED (D-15, T-49-16). Each salvage is bracketed by a digest of the working tree (every file and
+// link, `.git` skipped), the bytes of the real index, the HEAD file, the commit HEAD names and the checked-out branch.
+// A salvage that changed one of them fails, and so does a stash entry.
+
+import { describe, it, expect, afterAll } from "vitest";
+import { spawnSync } from "node:child_process";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fixtureEnv, fixtureGit } from "./upstream-fixture.test-support.js";
+import { makeSalvageRepo, worktreeDigest } from "./recover-fixture.test-support.js";
+
+const tmpRoots: string[] = [];
+afterAll(() => {
+  for (const d of tmpRoots) rmSync(d, { recursive: true, force: true });
+});
+
+function mkTmp(prefix: string): string {
+  const d = mkdtempSync(join(tmpdir(), prefix));
+  tmpRoots.push(d);
+  return d;
+}
+
+let hostMemo: string | undefined;
+
+/** The committed recover.js, copied alone into an empty directory beside only a package.json. */
+function hostProgram(): string {
+  if (hostMemo !== undefined) return hostMemo;
+  const host = mkTmp("grugops-recover-host-");
+  const committed = join(import.meta.dirname, "recover.js");
+  expect(existsSync(committed), "the committed program recover.js exists").toBe(true);
+  copyFileSync(committed, join(host, "recover.js"));
+  writeFileSync(join(host, "package.json"), '{"type":"module"}\n');
+  hostMemo = join(host, "recover.js");
+  return hostMemo;
+}
+
+interface Ran {
+  readonly status: number | null;
+  readonly stdout: string;
+  readonly stderr: string;
+}
+
+/** The committed recover.js run with its working directory in `cwd`, under `env`. */
+function recover(cwd: string, env: NodeJS.ProcessEnv, ...args: string[]): Ran {
+  const r = spawnSync(process.execPath, [hostProgram(), ...args], { encoding: "utf8", cwd, env, timeout: 120_000 });
+  expect(r.error, "the program did not finish in bounded time").toBeUndefined();
+  return { status: r.status, stdout: r.stdout ?? "", stderr: r.stderr ?? "" };
+}
+
+/** A scratch tree with a fixture home: `<tmp>/home`, and the directory `<tmp>` the repository sits in. */
+function scratch(): { readonly base: string; readonly env: NodeJS.ProcessEnv } {
+  const base = mkTmp("grugops-recover-");
+  return { base, env: fixtureEnv(join(base, "home")) };
+}
+
+/** What a salvage must leave exactly as it was (D-15). */
+interface CheckoutState {
+  readonly tree: string;
+  readonly index: string;
+  readonly headFile: string;
+  readonly head: string;
+  readonly branch: string;
+}
+
+/** The state of the checkout at `dir`, whose git directory is `gitDir`. */
+function checkoutState(dir: string, gitDir: string, env: NodeJS.ProcessEnv): CheckoutState {
+  const indexPath = join(gitDir, "index");
+  return {
+    tree: worktreeDigest(dir),
+    index: existsSync(indexPath) ? readFileSync(indexPath).toString("base64") : "(no index)",
+    headFile: readFileSync(join(gitDir, "HEAD"), "utf8"),
+    head: spawnSync("git", ["rev-parse", "--verify", "-q", "HEAD"], { cwd: dir, env, encoding: "utf8" }).stdout.trim(),
+    branch: fixtureGit(dir, ["symbolic-ref", "HEAD"], env),
+  };
+}
+
+/** The `salvaged` line of a run, split into its fields; fails when there is none. */
+function salvagedLine(stdout: string): { task: string; branch: string; commit: string; where: string } {
+  const line = stdout.split("\n").find((l) => l.startsWith("salvaged "));
+  expect(line, `a salvaged line\n${stdout}`).toBeDefined();
+  const [, task, branch, commit, where] = (line as string).split(" ");
+  return { task: task as string, branch: branch as string, commit: commit as string, where: where as string };
+}
+
+/** The paths the commit `commit` holds, in `dir`. */
+function commitPaths(dir: string, commit: string, env: NodeJS.ProcessEnv): string[] {
+  return fixtureGit(dir, ["ls-tree", "-r", "--name-only", commit], env).split("\n").filter((p) => p !== "");
+}
+
+const EDITS = {
+  tracked: { "docs/adr.md": "# ADR\n\nAccepted, with an amendment the agent never committed.\n" },
+  untracked: { "notes/draft.md": "A draft the agent wrote.\n" },
+  ignored: { "secret.env": "TOKEN=fixture-not-a-secret\n" },
+} as const;
+
+describe("salvage of the main checkout (RECOV-02, D-14..D-16)", () => {
+  it("snapshots a tracked edit and an untracked file to a local salvage branch, and leaves the checkout as it was", () => {
+    const { base, env } = scratch();
+    const repo = makeSalvageRepo(join(base, "repo"), env, { edits: EDITS });
+    const head = fixtureGit(repo, ["rev-parse", "HEAD"], env);
+    const before = checkoutState(repo, join(repo, ".git"), env);
+
+    const r = recover(repo, env, "salvage", "ABC-7.t2", "--by", "grugops-engineer-mid");
+    expect(r.status, `${r.stdout}\n${r.stderr}`).toBe(0);
+    expect(r.stderr).toBe("");
+    const s = salvagedLine(r.stdout);
+    expect(s.task).toBe("ABC-7.t2");
+    expect(s.where).toBe("main-checkout");
+    expect(s.branch).toMatch(/^grugops\/salvage\/ABC-7\.t2-\d{8}-[0-9a-f]{7}$/);
+    expect(s.commit).toMatch(/^[0-9a-f]{40}$/);
+
+    // The branch exists, points at the commit, and the commit holds both edits on HEAD's parent.
+    expect(fixtureGit(repo, ["rev-parse", `refs/heads/${s.branch}`], env)).toBe(s.commit);
+    expect(fixtureGit(repo, ["rev-parse", `${s.commit}^`], env)).toBe(head);
+    expect(fixtureGit(repo, ["show", `${s.commit}:docs/adr.md`], env)).toBe(EDITS.tracked["docs/adr.md"].trimEnd());
+    expect(fixtureGit(repo, ["show", `${s.commit}:notes/draft.md`], env)).toBe(EDITS.untracked["notes/draft.md"].trimEnd());
+    expect(fixtureGit(repo, ["log", "-1", "--format=%s", s.commit], env)).toBe("grugops salvage: ABC-7.t2 (grugops-engineer-mid), unverified");
+    expect(fixtureGit(repo, ["log", "-1", "--format=%an <%ae>|%cn <%ce>", s.commit], env)).toBe(
+      "grugops salvage <salvage@grugops.invalid>|grugops salvage <salvage@grugops.invalid>",
+    );
+    expect(fixtureGit(repo, ["branch", "--show-current"], env)).toBe("main");
+
+    // Nothing the human or the next agent sees moved.
+    expect(checkoutState(repo, join(repo, ".git"), env)).toEqual(before);
+    expect(fixtureGit(repo, ["stash", "list"], env)).toBe("");
+    expect(readFileSync(join(repo, "secret.env"), "utf8")).toBe(EDITS.ignored["secret.env"]);
+  });
+
+  it("never copies an ignored file into the commit, and names it on an ignored line", () => {
+    const { base, env } = scratch();
+    const repo = makeSalvageRepo(join(base, "repo"), env, {
+      edits: { ...EDITS, ignored: { "secret.env": "TOKEN=x\n", "build/out.bin": "bytes\n" } },
+    });
+    const r = recover(repo, env, "salvage", "t1", "--by", "grugops-engineer-junior");
+    expect(r.status, r.stderr).toBe(0);
+    const s = salvagedLine(r.stdout);
+    const paths = commitPaths(repo, s.commit, env);
+    expect(paths).toContain("notes/draft.md");
+    expect(paths).not.toContain("secret.env");
+    expect(paths.some((p) => p.startsWith("build/"))).toBe(false);
+    const lines = r.stdout.trimEnd().split("\n");
+    expect(lines).toContain("ignored main-checkout secret.env");
+    expect(lines).toContain("ignored main-checkout build/");
+  });
+
+  it("names at most 20 ignored paths, then counts the rest", () => {
+    const { base, env } = scratch();
+    const ignored: Record<string, string> = {};
+    for (let i = 0; i < 23; i++) ignored[`k${String(i).padStart(2, "0")}.env`] = "x\n";
+    const repo = makeSalvageRepo(join(base, "repo"), env, { edits: { untracked: { "n.md": "n\n" }, ignored } });
+    const r = recover(repo, env, "salvage", "t1");
+    expect(r.status, r.stderr).toBe(0);
+    const lines = r.stdout.trimEnd().split("\n").filter((l) => l.startsWith("ignored "));
+    expect(lines).toHaveLength(21);
+    expect(lines[20]).toBe("ignored main-checkout ... and 3 more");
+  });
+
+  it("a clean checkout prints `nothing to salvage` and makes no branch", () => {
+    const { base, env } = scratch();
+    const repo = makeSalvageRepo(join(base, "repo"), env);
+    const before = checkoutState(repo, join(repo, ".git"), env);
+    const r = recover(repo, env, "salvage", "t1", "--by", "grugops-qe-e2e");
+    expect(r.status, r.stderr).toBe(0);
+    expect(r.stdout).toBe("nothing to salvage t1 main-checkout\n");
+    expect(fixtureGit(repo, ["for-each-ref", "refs/heads/grugops/"], env)).toBe("");
+    expect(checkoutState(repo, join(repo, ".git"), env)).toEqual(before);
+  });
+
+  it("a checkout whose only edits are under .grugops/ prints `nothing to salvage`", () => {
+    const { base, env } = scratch();
+    const repo = makeSalvageRepo(join(base, "repo"), env, {
+      edits: { untracked: { ".grugops/queue/pending/t1.md": "# subtask t1\nref: .grugops/context/t1/\n" } },
+    });
+    const r = recover(repo, env, "salvage", "t1");
+    expect(r.status, r.stderr).toBe(0);
+    expect(r.stdout).toBe("nothing to salvage t1 main-checkout\n");
+    expect(fixtureGit(repo, ["for-each-ref", "refs/heads/grugops/"], env)).toBe("");
+  });
+
+  it("a second run over the same edits prints `already salvaged` naming the same branch, and makes no new one", () => {
+    const { base, env } = scratch();
+    const repo = makeSalvageRepo(join(base, "repo"), env, { edits: EDITS });
+    const first = salvagedLine(recover(repo, env, "salvage", "t1", "--by", "grugops-engineer-mid").stdout);
+    const before = checkoutState(repo, join(repo, ".git"), env);
+    const again = recover(repo, env, "salvage", "t1", "--by", "grugops-engineer-mid");
+    expect(again.status, again.stderr).toBe(0);
+    expect(again.stdout.split("\n")[0]).toBe(`already salvaged t1 ${first.branch} ${first.commit} main-checkout`);
+    expect(again.stdout).toContain("ignored main-checkout secret.env");
+    expect(fixtureGit(repo, ["for-each-ref", "--format=%(refname)", "refs/heads/grugops/"], env)).toBe(`refs/heads/${first.branch}`);
+    expect(checkoutState(repo, join(repo, ".git"), env)).toEqual(before);
+  });
+
+  it("an ambient GIT_DIR and GIT_INDEX_FILE pointing elsewhere change nothing (T-49-17)", () => {
+    const { base, env } = scratch();
+    const repo = makeSalvageRepo(join(base, "repo"), env, { edits: EDITS });
+    const other = makeSalvageRepo(join(base, "other"), env);
+    const otherIndex = readFileSync(join(other, ".git", "index"));
+    const r = recover(repo, { ...env, GIT_DIR: join(other, ".git"), GIT_INDEX_FILE: join(other, ".git", "index"), GIT_WORK_TREE: other }, "salvage", "t1");
+    expect(r.status, r.stderr).toBe(0);
+    const s = salvagedLine(r.stdout);
+    expect(fixtureGit(repo, ["rev-parse", `refs/heads/${s.branch}`], env)).toBe(s.commit);
+    expect(fixtureGit(other, ["for-each-ref", "refs/heads/grugops/"], env)).toBe("");
+    expect(readFileSync(join(other, ".git", "index")).equals(otherIndex)).toBe(true);
+  });
+
+  it("--root names the checkout from another working directory", () => {
+    const { base, env } = scratch();
+    const repo = makeSalvageRepo(join(base, "repo"), env, { edits: EDITS });
+    const elsewhere = join(base, "elsewhere");
+    mkdirSync(elsewhere);
+    const r = recover(elsewhere, env, "salvage", "t1", "--root", repo);
+    expect(r.status, r.stderr).toBe(0);
+    expect(salvagedLine(r.stdout).where).toBe("main-checkout");
+  });
+});
+
+describe("salvage refuses what it cannot do safely (D-12 exit 2)", () => {
+  /** One `Error: ` line on stderr, nothing on stdout, exit 2. */
+  function expectCouldNotRun(r: Ran): void {
+    const all = `status ${r.status}\nstdout:\n${r.stdout}\nstderr:\n${r.stderr}`;
+    expect(r.status, all).toBe(2);
+    expect(r.stdout, all).toBe("");
+    expect(r.stderr.startsWith("Error: "), all).toBe(true);
+    expect(r.stderr.split("\n").filter((l) => l !== ""), all).toHaveLength(1);
+  }
+
+  it("an unsafe task name exits 2 with one Error line and makes no branch", () => {
+    const { base, env } = scratch();
+    const repo = makeSalvageRepo(join(base, "repo"), env, { edits: EDITS });
+    for (const task of ["../x", "a/b", ".."]) {
+      expectCouldNotRun(recover(repo, env, "salvage", task));
+    }
+    expect(fixtureGit(repo, ["for-each-ref", "refs/heads/grugops/"], env)).toBe("");
+  });
+
+  it("a task id the queue allows but git refuses as a ref exits 2 before any snapshot", () => {
+    const { base, env } = scratch();
+    const repo = makeSalvageRepo(join(base, "repo"), env, { edits: EDITS });
+    const r = recover(repo, env, "salvage", "a..b");
+    expectCouldNotRun(r);
+    expect(r.stderr).toContain("makes no branch name git accepts");
+    expect(fixtureGit(repo, ["for-each-ref", "refs/heads/grugops/"], env)).toBe("");
+  });
+
+  it("an unsafe adapter, an unknown verb, a missing task and a stray flag each exit 2", () => {
+    const { base, env } = scratch();
+    const repo = makeSalvageRepo(join(base, "repo"), env, { edits: EDITS });
+    expectCouldNotRun(recover(repo, env, "salvage", "t1", "--by", "a/b"));
+    expectCouldNotRun(recover(repo, env, "sweep", "t1"));
+    expectCouldNotRun(recover(repo, env, "salvage"));
+    expectCouldNotRun(recover(repo, env, "salvage", "t1", "--force"));
+    expectCouldNotRun(recover(repo, env, "salvage", "t1", "--by", "x", "--by", "y"));
+    expect(fixtureGit(repo, ["for-each-ref", "refs/heads/grugops/"], env)).toBe("");
+  });
+
+  it("a root outside any git work tree exits 2", () => {
+    const { base, env } = scratch();
+    const plain = join(base, "plain");
+    mkdirSync(plain);
+    expectCouldNotRun(recover(plain, env, "salvage", "t1"));
+  });
+});
