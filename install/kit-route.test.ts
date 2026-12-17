@@ -293,6 +293,49 @@ describe("kit route: Pi's /grugops names a route that resolves after a scripted 
     expect(fails.length, c.stdout).toBe(1);
   });
 
+  /** Set the marker's kit home and kit root by hand, as a marker carried from another machine holds them. */
+  function recordKit(target: string, kitHome: string): string {
+    const kitRoot = pathText(join(kitHome, "agent-factory"));
+    const m = readMarkerObject(target);
+    writeFileSync(join(target, ...MARKER_REL.split("/")), `${JSON.stringify({ ...m, grugopsHome: pathText(kitHome), kitRoot }, null, 2)}\n`);
+    return kitRoot;
+  }
+  const GONE = "which does not exist on this machine; a re-install replaces it";
+
+  it("RECOV-04: a recorded kitRoot that does not exist: --check FAILs naming it, says a re-install replaces it and prints the install command; a re-install with a kit home here then passes --check", () => {
+    const { target, kitHome } = installed();
+    const gone = join(dirname(kitHome), "another-machine", ".grugops");
+    const kitRoot = recordKit(target, gone);
+    const c = check(target, kitHome);
+    expect(c.status, c.stdout + c.stderr).toBe(1);
+    const fails = c.stdout.split("\n").filter((l) => l.startsWith("  FAIL") && l.includes("kit route:"));
+    expect(fails.length, c.stdout).toBe(1);
+    expect(fails[0]).toContain(`names ${kitRoot}, ${GONE}`);
+    expect(fails[0]).toContain("Re-run install.js `");
+    // The printed command states the recorded kit home (D-36), so the line says how to use another one.
+    expect(fails[0]).toContain(`copies the kit to ${pathText(gone)}`);
+    expect(fails[0]).toContain("set its GRUGOPS_HOME");
+    const r = runInstall(target, kitHome, []);
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    const after = check(target, kitHome);
+    expect(after.status, after.stdout + after.stderr).toBe(0);
+    expect(after.stdout).not.toContain("does not exist on this machine");
+  });
+
+  it("RECOV-04: a recorded kitRoot that exists without roles/orchestrator.md keeps the not-present wording", () => {
+    const { target, kitHome } = installed();
+    const empty = join(dirname(kitHome), "no-kit", ".grugops");
+    mkdirSync(join(empty, "agent-factory"), { recursive: true });
+    const kitRoot = recordKit(target, empty);
+    const c = check(target, kitHome);
+    expect(c.status, c.stdout + c.stderr).toBe(1);
+    expect(c.stdout).not.toContain("does not exist on this machine");
+    const fails = c.stdout.split("\n").filter((l) => l.startsWith("  FAIL") && l.includes("kit route:"));
+    expect(fails.length, c.stdout).toBe(1);
+    expect(fails[0]).toContain("which is not present");
+    expect(pathText(fails[0])).toContain(`${kitRoot}/roles/orchestrator.md`);
+  });
+
   it("the AGENTS.md install copies into an empty target carries KIT_ROUTE, and the route it names resolves", () => {
     const { target } = installed();
     const agents = readFileSync(join(target, "AGENTS.md"), "utf8");

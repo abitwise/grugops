@@ -248,3 +248,93 @@ describe("install's marker is bound to its directory, and only install's own mar
     expect(snapshotTree(t)).toBe(before);
   });
 });
+
+// ── a recorded kit root that does not resolve is replaced, never kept (plan 49-07, 2026-12-17, RECOV-04) ─────────────
+// A run that wrote no Claude Code kit file over a Claude Code install keeps the marker's kit fields, because the adapters
+// still name that kit (plan 33.1-32). It used to keep a kitRoot that leads nowhere too, so every agent that follows the
+// marker's route was sent to a folder that is not there. Now it keeps the recorded pair only while
+// `<kitRoot>/roles/orchestrator.md` can be read. Only that read decides: no path spelling is compared or guessed from.
+describe("a re-install that wrote no kit file replaces a recorded kitRoot that does not resolve (plan 49-07, RECOV-04)", () => {
+  const ORCHESTRATOR = ".claude/agents/grugops-orchestrator.md";
+  const kitLine = (t: string): string[] => readFileSync(at(t, ORCHESTRATOR), "utf8").split("\n").filter((l) => /^KIT="(?!\$)/.test(l));
+  const kitRootOf = (home: string): string => pathText(join(home, "agent-factory"));
+  /** A Claude Code install from kit home `first`; returns the target. */
+  function claudeInstall(first: string): string {
+    const t = makeFixture(fresh("kitroot"));
+    const r = runInstall(t, first, ["--claude"], { home: HOME, timeoutMs: 180_000 });
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    expect(markerOf(t).kitRoot).toBe(kitRootOf(first));
+    return t;
+  }
+  const replacedNotes = (stdout: string): string[] => lines(stdout, "note").filter((l) => l.includes("does not resolve on this machine"));
+
+  for (const [what, breakKit] of [
+    ["does not exist", (home: string) => rmSync(home, { recursive: true })],
+    ["holds no roles/orchestrator.md", (home: string) => rmSync(join(home, "agent-factory", "roles", "orchestrator.md"))],
+  ] as ReadonlyArray<readonly [string, (home: string) => void]>) {
+    it(`a run without --claude over a recorded kitRoot that ${what} records this run's kit root and kit home, and a note names both`, () => {
+      const first = join(fresh("kit-a"), ".grugops");
+      const second = join(fresh("kit-b"), ".grugops");
+      const t = claudeInstall(first);
+      breakKit(first);
+      const r = runInstall(t, second, ["--codex"], { home: HOME, timeoutMs: 180_000 });
+      expect(r.status, r.stdout + r.stderr).toBe(0);
+      expect(markerOf(t).kitRoot).toBe(kitRootOf(second));
+      expect(markerOf(t).grugopsHome).toBe(pathText(second));
+      const notes = replacedNotes(r.stdout);
+      expect(notes.length, r.stdout).toBe(1);
+      expect(notes[0]).toContain(`kitRoot ${kitRootOf(first)} does not resolve on this machine, so this run's kit root ${kitRootOf(second)} was recorded`);
+      expect(notes[0]).toContain("until a run with --claude writes them");
+      // The adapters were not written by this run, so they still name the earlier kit; a run with --claude writes them.
+      expect(kitLine(t)).toEqual([`KIT="${kitRootOf(first)}"`]);
+    });
+  }
+
+  it("a DRY_RUN of the same re-install says what would be recorded and leaves the marker byte for byte", () => {
+    const first = join(fresh("kit-a"), ".grugops");
+    const second = join(fresh("kit-b"), ".grugops");
+    const t = claudeInstall(first);
+    rmSync(first, { recursive: true });
+    const before = readFileSync(at(t, MARKER_REL));
+    const r = runInstall(t, second, ["--codex"], { dryRun: true, home: HOME, timeoutMs: 180_000 });
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    const notes = replacedNotes(r.stdout);
+    expect(notes.length, r.stdout).toBe(1);
+    expect(notes[0]).toContain(`this run's kit root ${kitRootOf(second)} would be recorded`);
+    expect(readFileSync(at(t, MARKER_REL)).equals(before)).toBe(true);
+  });
+
+  it("control: the same re-install over a recorded kitRoot that still resolves keeps it, with no such note", () => {
+    const first = join(fresh("kit-a"), ".grugops");
+    const second = join(fresh("kit-b"), ".grugops");
+    const t = claudeInstall(first);
+    const r = runInstall(t, second, ["--codex"], { home: HOME, timeoutMs: 180_000 });
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    expect(markerOf(t).kitRoot).toBe(kitRootOf(first));
+    expect(markerOf(t).grugopsHome).toBe(pathText(first));
+    expect(replacedNotes(r.stdout), r.stdout).toEqual([]);
+  });
+
+  it("a re-install with --claude from the same kit files and another kit home rewrites the adapters' KIT= line to the new kit root", () => {
+    const first = join(fresh("kit-a"), ".grugops");
+    const second = join(fresh("kit-b"), ".grugops");
+    const t = claudeInstall(first);
+    expect(kitLine(t)).toEqual([`KIT="${kitRootOf(first)}"`]);
+    rmSync(first, { recursive: true });
+    const r = runInstall(t, second, ["--claude"], { home: HOME, timeoutMs: 180_000 });
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    expect(kitLine(t)).toEqual([`KIT="${kitRootOf(second)}"`]);
+    expect(markerOf(t).kitRoot).toBe(kitRootOf(second));
+    expect(replacedNotes(r.stdout), r.stdout).toEqual([]);
+  });
+
+  it("install writes no ignore rule for .grugops/install.json: no .gitignore in the target names it (the commit question is documented, not enforced)", () => {
+    const t = makeFixture(fresh("ignore"));
+    expect(install(t).status).toBe(0);
+    const ignore = readFileSync(at(t, ".gitignore"), "utf8");
+    expect(ignore, "control: install wrote its threads rule").toContain("threads/");
+    expect(ignore).not.toContain("install.json");
+    expect(ignore.split("\n").filter((l) => /^[^#]*\.grugops\/?\s*$/.test(l)), "a rule for the whole .grugops folder would hide it too").toEqual([]);
+    expect(existsSync(at(t, ".grugops/.gitignore"))).toBe(false);
+  });
+});
