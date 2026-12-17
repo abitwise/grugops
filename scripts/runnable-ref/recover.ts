@@ -5,8 +5,9 @@
 // it at session start for each claim the sweep printed `dead` or `reclaimed`, before anything is re-spawned (D-13,
 // D-19):
 //   - `salvage TASK [--by ADAPTER] [--root DIR]` keeps what a dead agent left uncommitted without touching it (D-14,
-//     D-15). For the checkout at the git top level of the root (the current directory, or `--root DIR`), it reads the
-//     tracked and untracked files into a temporary index (`GIT_INDEX_FILE` in a fresh directory under the system
+//     D-15). For the checkout at the git top level of the root (the current directory, or `--root DIR`), and then for
+//     each agent worktree under its `.claude/worktrees/` in path order, it reads the tracked and untracked files into
+//     a temporary index (`GIT_INDEX_FILE` in a fresh directory under the system
 //     temporary folder), writes a tree from it, and, when that tree differs from HEAD's outside `.grugops/`, builds a
 //     commit with `commit-tree` and creates the local branch `grugops/salvage/<TASK>-<yyyymmdd>-<tree7>` at it with
 //     `update-ref` and an empty old value, which only creates. The working tree, the real index, HEAD and the
@@ -16,6 +17,17 @@
 // A second run over the same edits finds the branch whose commit has the same tree and the same parent and names it
 // (`already salvaged`), so session start never piles up branches. The factory's own state alone (a queue move under
 // `.grugops/`) is never salvaged.
+//
+// WHICH CHECKOUTS (D-18, D-20). The main checkout first, because an agent on the sequential path or on a host with no
+// worktree isolation edits there; its snapshot line is followed by `main-checkout may hold a human's own work in
+// progress`, since those edits may be the human's and not the dead agent's. Then each worktree `git worktree list
+// --porcelain -z` names whose real path lies under the real path of `.claude/worktrees/`, the one folder grugops knows
+// an agent host uses today; a worktree anywhere else is a human's and is neither salvaged nor named. A locked worktree
+// is still snapshotted, because a snapshot changes nothing; a prunable one has no directory and is skipped. When
+// `.claude` or `.claude/worktrees` is a symbolic link, no worktree there is salvaged and a `refused` line says so
+// (T-49-20). A worktree carries no link to the task that made it, so a live agent's worktree from another session can
+// be snapshotted under this task's name; the snapshot changes nothing, and the note Workflow 17 records calls it
+// unverified.
 //
 // WHAT IT NEVER DOES (D-15, T-49-16). It never stashes, resets, cleans, checks out, forces, deletes, pushes or merges
 // anything, and it never writes the real index or the working tree: its only writes are git objects, one new branch
@@ -28,11 +40,13 @@
 // THE D-12 CONTRACT.
 //   exit 0 → the work is done: stdout holds one line per checkout, `salvaged TASK BRANCH COMMIT WHERE`,
 //            `already salvaged TASK BRANCH COMMIT WHERE` or `nothing to salvage TASK WHERE`, where WHERE is
-//            `main-checkout` for the git top level. After a `salvaged` or `already salvaged` line come up to 20
-//            `ignored WHERE PATH` lines, one per ignored path git reports there, then `ignored WHERE ... and N more`
-//            when there are more.
-//   exit 1 → an outcome to act on, never an error: a `refused ...` line, such as a branch name that already exists
-//            with other content; nothing was changed for that checkout.
+//            `main-checkout` for the git top level and the path below it for a worktree, such as
+//            `.claude/worktrees/w1`. After a `salvaged` or `already salvaged` line comes, for the main checkout,
+//            `main-checkout may hold a human's own work in progress`, then up to 20 `ignored WHERE PATH` lines, one
+//            per ignored path git reports there, then `ignored WHERE ... and N more` when there are more.
+//   exit 1 → an outcome to act on, never an error: a `refused ...` line. `refused .claude/worktrees is a symbolic
+//            link; worktrees there were not salvaged` leaves the worktrees out after the main checkout is salvaged;
+//            `refused TASK WHERE: the branch BRANCH already exists with other content (...)` changed nothing there.
 //   exit 2 → could not run: a bad argument, a task id or adapter outside the queue's name rule, a task id that makes
 //            no valid branch name, a root that is not in a git work tree, a git call that fails, times out or cannot
 //            start. Exit 2 prints nothing on stdout and one `Error: ` line on stderr, which names each salvage branch
@@ -184,6 +198,18 @@ const GIT_MAX_BUFFER = 64 * 1024 * 1024;
 /** How many ignored paths a checkout's report names before it counts the rest. */
 const IGNORED_SHOWN = 20;
 
+/** The name the main checkout's lines use. */
+const MAIN_CHECKOUT = "main-checkout";
+
+/** The line after each main-checkout snapshot (D-18). */
+const HUMAN_WORK_LINE = `${MAIN_CHECKOUT} may hold a human's own work in progress`;
+
+/**
+ * The folder, below the git top level, that agent worktrees live in (D-20): Claude Code's. Another host's folder is
+ * added only once it is verified.
+ */
+const AGENT_WORKTREES_REL = ".claude/worktrees";
+
 /** What one git call gave. */
 type GitRun = { readonly status: number | null; readonly stdout: string; readonly stderr: string };
 
@@ -240,8 +266,11 @@ function snapshotTree(dir: string, head: string | null): string {
   try {
     const withIndex = { GIT_INDEX_FILE: nodePath.join(tmp, "index") };
     gitOk(dir, head === null ? ["read-tree", "--empty"] : ["read-tree", head], withIndex);
-    // The one call that reads pathspec magic, for the exclusion: `.` and the excluded folder are fixed text.
-    gitOk(dir, ["add", "-A", "--", ".", ":(exclude).claude/worktrees"], { ...withIndex, GIT_LITERAL_PATHSPECS: "0" });
+    // The one call that reads pathspec magic, for the exclusion: `.` and the excluded folder are fixed text. git
+    // refuses a pathspec beyond a symbolic link, and never walks into one, so a linked `.claude` needs no exclusion.
+    const claudeDir = lstatOrNull(nodePath.join(dir, nodePath.dirname(AGENT_WORKTREES_REL)));
+    const exclude = claudeDir?.isDirectory() === true ? [`:(exclude)${AGENT_WORKTREES_REL}`] : [];
+    gitOk(dir, ["add", "-A", "--", ".", ...exclude], { ...withIndex, GIT_LITERAL_PATHSPECS: "0" });
     return gitOk(dir, ["write-tree"], withIndex).trim();
   } finally {
     nodeFs.rmSync(tmp, { recursive: true, force: true });
@@ -283,6 +312,68 @@ function ignoredLines(dir: string, where: string): string[] {
   return lines;
 }
 
+/** An agent worktree: its directory, and the path below the top level its lines name it by. */
+type AgentWorktree = { readonly dir: string; readonly where: string };
+
+/** The lstat of `path`, or null when nothing is there. */
+function lstatOrNull(path: string): nodeFs.Stats | null {
+  try {
+    return nodeFs.lstatSync(path);
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw e;
+  }
+}
+
+/** True when `path` lies strictly below `base`, both real paths. */
+function isBelow(base: string, path: string): boolean {
+  const rel = nodePath.relative(base, path);
+  return rel !== "" && rel !== ".." && !rel.startsWith(`..${nodePath.sep}`) && !nodePath.isAbsolute(rel);
+}
+
+/** The records of `git worktree list --porcelain -z`: each a map of its attribute lines, ended by an empty field. */
+function worktreeRecords(text: string): ReadonlyMap<string, string>[] {
+  const records: Map<string, string>[] = [];
+  let record = new Map<string, string>();
+  for (const field of text.split("\0")) {
+    if (field === "") {
+      if (record.size > 0) records.push(record);
+      record = new Map<string, string>();
+      continue;
+    }
+    const space = field.indexOf(" ");
+    record.set(space < 0 ? field : field.slice(0, space), space < 0 ? "" : field.slice(space + 1));
+  }
+  return records;
+}
+
+/**
+ * The agent worktrees of the checkout at `top`, in path order (D-20), or null when `.claude` or `.claude/worktrees` is
+ * a symbolic link (T-49-20). Each kept worktree's real path lies below the real path of `.claude/worktrees/`; a
+ * prunable one, whose directory is gone, is skipped. A locked one is kept: a snapshot changes nothing.
+ */
+function agentWorktrees(top: string): AgentWorktree[] | null {
+  const realTop = nodeFs.realpathSync(top);
+  let folder = realTop;
+  for (const part of AGENT_WORKTREES_REL.split("/")) {
+    folder = nodePath.join(folder, part);
+    const st = lstatOrNull(folder);
+    if (st === null) return [];
+    if (st.isSymbolicLink()) return null;
+    if (!st.isDirectory()) return [];
+  }
+  const base = nodeFs.realpathSync(folder);
+  const found: AgentWorktree[] = [];
+  for (const record of worktreeRecords(gitOk(top, ["worktree", "list", "--porcelain", "-z"]))) {
+    const path = record.get("worktree");
+    if (path === undefined || record.has("prunable") || lstatOrNull(path) === null) continue;
+    const real = nodeFs.realpathSync(path);
+    if (!isBelow(base, real)) continue;
+    found.push({ dir: real, where: nodePath.relative(realTop, real).split(nodePath.sep).join("/") });
+  }
+  return found.sort((a, b) => (a.where < b.where ? -1 : a.where > b.where ? 1 : 0));
+}
+
 /** What a salvage of one checkout gave: its lines and whether it is an outcome to act on. */
 type CheckoutReport = { readonly kind: "salvaged" | "already" | "nothing" | "refused"; readonly lines: string[] };
 
@@ -298,7 +389,7 @@ function salvageCheckout(dir: string, where: string, task: string, adapter: stri
   if (found !== null) {
     return {
       kind: "already",
-      lines: [`already salvaged ${task} ${found.branch} ${found.commit} ${where}`, ...ignoredLines(dir, where)],
+      lines: [`already salvaged ${task} ${found.branch} ${found.commit} ${where}`, ...snapshotLines(dir, where)],
     };
   }
   const name = salvageBranchName(task, new Date(), tree);
@@ -320,7 +411,12 @@ function salvageCheckout(dir: string, where: string, task: string, adapter: stri
     };
   }
   made.push(name);
-  return { kind: "salvaged", lines: [`salvaged ${task} ${name} ${commit} ${where}`, ...ignoredLines(dir, where)] };
+  return { kind: "salvaged", lines: [`salvaged ${task} ${name} ${commit} ${where}`, ...snapshotLines(dir, where)] };
+}
+
+/** The lines after a snapshot: for the main checkout the human-work line (D-18), then the ignored paths (D-16). */
+function snapshotLines(dir: string, where: string): string[] {
+  return [...(where === MAIN_CHECKOUT ? [HUMAN_WORK_LINE] : []), ...ignoredLines(dir, where)];
 }
 
 /** The parsed command line of `salvage`. */
@@ -358,7 +454,14 @@ if (probe === null || git(top, ["check-ref-format", "--branch", probe]).status !
   couldNotRun(`the task id ${parsed.task} makes no branch name git accepts under ${SALVAGE_BRANCH_PREFIX}`);
 }
 
-const reports: CheckoutReport[] = [salvageCheckout(top, "main-checkout", parsed.task, parsed.adapter)];
+// The worktrees are listed before anything is written, so a list git cannot give stops the run with nothing made.
+const worktrees = agentWorktrees(top);
+const reports: CheckoutReport[] = [salvageCheckout(top, MAIN_CHECKOUT, parsed.task, parsed.adapter)];
+if (worktrees === null) {
+  reports.push({ kind: "refused", lines: [`refused ${AGENT_WORKTREES_REL} is a symbolic link; worktrees there were not salvaged`] });
+} else {
+  for (const w of worktrees) reports.push(salvageCheckout(w.dir, w.where, parsed.task, parsed.adapter));
+}
 const out = reports.flatMap((r) => r.lines);
 process.stdout.write(`${out.map(printable).join("\n")}\n`);
 process.exitCode = reports.some((r) => r.kind === "refused") ? 1 : 0;
