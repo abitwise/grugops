@@ -62,6 +62,7 @@ import {
   NFR_DIR_REL,
   PROGRESS_ARCHIVE_REL,
   PROGRESS_REL,
+  QUEUE_CLAIMED_REL,
   QUEUE_DONE_ARCHIVE_REL,
   QUEUE_DONE_REL,
   STATE_ROOT_REL,
@@ -162,6 +163,9 @@ const MODE_ARGS: Record<Mode, readonly string[]> = {
  * rows replaced by six).
  * 2026-10-24, plan 37-38: 15, 18 and 10, unchanged. The walk's outside-boundary refusal now names the notes directory
  * (a message, regenerated into trace-render and state-check); no read site arrives or leaves.
+ * 2026-12-17, plan 49-06 (UNQ-01): 15, 18 and 10, unchanged. state-check's UNQUEUED report reads the claimed folder and
+ * each claimed and done subtask through listDirectory and readRegularFileOrNull; only pairs arrive (+4: claimedFolders#0
+ * and taskFolders#0 three times).
  */
 const TRACE_RENDER_READ_SITES = 15;
 const STATE_CHECK_READ_SITES = 18;
@@ -266,7 +270,8 @@ const READ_SITE_ROWS: readonly ReadSiteRow[] = [
 
   // state-check: the embedded reader (the state reader, the trace reader, the note walk, the sibling stamp read, and
   // since plan 45-04, 2026-11-26, D-05, each build-request record the grammar check opens: buildRequestFindings#0; and
-  // since plan 47-24, 2026-12-06, CON-07, the factory config the risk-pin check reads: consultRiskPinReport#0).
+  // since plan 47-24, 2026-12-06, CON-07, the factory config the risk-pin check reads: consultRiskPinReport#0; and
+  // since plan 49-06, 2026-12-17, UNQ-01, each claimed and done subtask the UNQUEUED report reads: taskFolders#0).
   ...rows("state-check", SC, "readRegularFileOrNull:openSync#0", [
     "readRawNotesWithSkips#0",
     "readState#0",
@@ -274,6 +279,7 @@ const READ_SITE_ROWS: readonly ReadSiteRow[] = [
     "runnableSkewFindings#0",
     "buildRequestFindings#0",
     "consultRiskPinReport#0",
+    "taskFolders#0",
   ]),
   ...rows("state-check", SC, "readRegularFileOrNull:fstatSync#0", [
     "readRawNotesWithSkips#0",
@@ -282,6 +288,7 @@ const READ_SITE_ROWS: readonly ReadSiteRow[] = [
     "runnableSkewFindings#0",
     "buildRequestFindings#0",
     "consultRiskPinReport#0",
+    "taskFolders#0",
   ]),
   ...rows("state-check", SC, "readRegularFileOrNull:readSync#0", [
     "readRawNotesWithSkips#0",
@@ -290,6 +297,7 @@ const READ_SITE_ROWS: readonly ReadSiteRow[] = [
     "runnableSkewFindings#0",
     "buildRequestFindings#0",
     "consultRiskPinReport#0",
+    "taskFolders#0",
   ]),
   ...rows("state-check", SC, "readRawNotesWithSkips:readdirSync#0"),
   // state-check: the one absence owner (plan 37-28, D-18), under each caller, and the generated listing.
@@ -311,6 +319,8 @@ const READ_SITE_ROWS: readonly ReadSiteRow[] = [
   ...rows("state-check", SC, "listDirectory:readdirSync#0", [
     "moveOnlyReport#0",
     "moveOnlyReport#1",
+    // 2026-12-17, plan 49-06 (UNQ-01): the claimed folder.
+    "claimedFolders#0",
     "<top>#0",
     "<top>#1",
     "<top>#2",
@@ -521,6 +531,10 @@ const BUILD_REQUEST_BR_1 =
   "## Upstream IDs\n\n- DEC-12\n\n## Options\n\n- (recommended) The server store owns it.\n- The client store owns it.\n\n" +
   "## Blocks\n\n- ABC-014\n\n## History\n\n- 2026-12-01: open, by BA/PM\n\n## Answer\n";
 
+/** The claimed and the done subtask of stateCheckRepo (plan 49-06). */
+const CLAIMED_SUBTASK_REL = `${QUEUE_CLAIMED_REL}/T-1/T-1.md`;
+const DONE_SUBTASK_REL = `${QUEUE_DONE_REL}/T-0.md`;
+
 /**
  * state-check's full repository: the D-14 marker; a board with a Done row; a ticket; NFR-001.md with its index
  * line; a trace rendered from both context roots; a progress file over budget with a dated entry; the queue-done
@@ -553,6 +567,10 @@ function stateCheckRepo(): string | { readonly skip: string } {
   mkdirSync(join(root, ...TRACE_DIR_REL.split("/")), { recursive: true });
   plant(root, PROGRESS_REL, PROGRESS_OVER_BUDGET);
   for (const dir of [QUEUE_DONE_REL, QUEUE_DONE_ARCHIVE_REL, DECISIONS_REL, DECISIONS_ARCHIVE_REL]) plant(root, `${dir}/.gitkeep`, "");
+  // Plan 49-06 (UNQ-01): one claimed and one done subtask, so the UNQUEUED report's folder listing and record reads are
+  // reached (taskA holds a note by a role).
+  plant(root, CLAIMED_SUBTASK_REL, `# subtask T-1\nref: ${CONTEXT_REL}/taskA/\n`);
+  plant(root, DONE_SUBTASK_REL, `# subtask T-0\nref: ${CONTEXT_REL}/taskA/\n`);
   renderOk(root);
   return root;
 }
@@ -1088,6 +1106,11 @@ const ENOENT_EXEMPT: ReadonlyMap<string, ExemptRow> = new Map<string, ExemptRow>
         `${TRACE_DIR_REL}/ABC-001.md`,
         `${TRACE_DIR_REL}/ABC-002.md`,
         PROGRESS_REL,
+        // Plan 49-06 (UNQ-01): the live context root, the claimed folder and the two subtask files.
+        CONTEXT_REL,
+        QUEUE_CLAIMED_REL,
+        CLAIMED_SUBTASK_REL,
+        DONE_SUBTASK_REL,
         QUEUE_DONE_REL,
         QUEUE_DONE_ARCHIVE_REL,
         DECISIONS_REL,

@@ -53,8 +53,10 @@ import {
   NFR_DIR_REL,
   PROGRESS_REL,
   QUEUE_REL,
+  QUEUE_CLAIMED_REL,
   QUEUE_DONE_ARCHIVE_REL,
   QUEUE_DONE_REL,
+  QUEUE_PENDING_REL,
   STATE_ROOT_REL,
   TICKETS_REL,
   TRACE_DIR_REL,
@@ -2655,10 +2657,13 @@ function enclosingFunction(n: ts.Node): string {
 /** The folders state-check lists, other than the trace directory (a D-20 position already), by their constant. */
 // 2026-11-26, plan 45-04 (BR-07): 6 -> 7 members. BUILD_REQUESTS_REL joins: state-check lists the build-request
 // folder for its per-file byte budget, so a link at it is the folder's one finding like the other listed folders.
+// 2026-12-17, plan 49-06 (UNQ-01): 7 -> 8 members. QUEUE_CLAIMED_REL joins: state-check lists the claimed folder to
+// learn which context folders a claimed subtask names, and a link at it is its one unqueued-not-checked finding.
 const LISTED_FOLDERS = [
   TICKETS_REL,
   NFR_DIR_REL,
   BUILD_REQUESTS_REL,
+  QUEUE_CLAIMED_REL,
   QUEUE_DONE_REL,
   QUEUE_DONE_ARCHIVE_REL,
   DECISIONS_REL,
@@ -2668,17 +2673,22 @@ const LISTED_FOLDER_NAMES = [
   "TICKETS_REL",
   "NFR_DIR_REL",
   "BUILD_REQUESTS_REL",
+  "QUEUE_CLAIMED_REL",
   "QUEUE_DONE_REL",
   "QUEUE_DONE_ARCHIVE_REL",
   "DECISIONS_REL",
   "DECISIONS_ARCHIVE_REL",
 ];
 
-/** The byte-budget key a linked folder's one finding carries; a move-only folder's is move-only-unlisted. */
+/**
+ * The byte-budget key a linked folder's one finding carries; the claimed folder's is unqueued-not-checked (plan 49-06)
+ * and a move-only folder's is move-only-unlisted.
+ */
 function folderKey(folder: string): string {
   if (folder === TICKETS_REL) return "ticketBytes";
   if (folder === NFR_DIR_REL) return "nfrBytes";
   if (folder === BUILD_REQUESTS_REL) return "buildRequestBytes";
+  if (folder === QUEUE_CLAIMED_REL) return "unqueued-not-checked";
   return "move-only-unlisted";
 }
 
@@ -2687,7 +2697,7 @@ const OVER_BUDGET_TICKET = `${TICKETS_REL}/ABC-2.md`;
 /**
  * A migrated, rendered repository with real record files in every listed folder: two tickets (ABC-2.md one byte
  * over BUDGETS.ticketBytes), one NFR file the catalog indexes, one admitted build request under its budget (plan
- * 45-04), and two records in each move-only folder.
+ * 45-04), two records in each move-only folder, and one claimed subtask (plan 49-06).
  */
 function folderRepo(): string {
   const root = tracedRepo(LAYOUT_MARKER_CONTENT);
@@ -2696,6 +2706,7 @@ function folderRepo(): string {
   plant(root, `${NFR_DIR_REL}/NFR-001.md`, "# NFR-001\n");
   appendTo(root, NFR_CATALOG_REL, NFR_LINE_001);
   plant(root, `${BUILD_REQUESTS_REL}/BR-1.md`, buildRequestOfBytes(1024));
+  plant(root, `${QUEUE_CLAIMED_REL}/T-5/T-5.md`, "# T-5.md\n");
   const records: Readonly<Record<string, readonly string[]>> = {
     [QUEUE_DONE_REL]: ["T-1.md", "T-2.md"],
     [QUEUE_DONE_ARCHIVE_REL]: ["T-3.md", "T-4.md"],
@@ -2716,8 +2727,8 @@ let folderRowsRun = 0;
 let folderRowsSkipped = 0;
 
 describe("flagged: a link at a listed folder is the folder's one finding, and no file beneath it is read (plan 37-35)", () => {
-  it("LISTED_FOLDERS has 7 members, and each is a listDirectory or moveOnlyReport argument in the committed state-check.ts", () => {
-    expect(LISTED_FOLDERS).toHaveLength(7);
+  it("LISTED_FOLDERS has 8 members, and each is a listDirectory or moveOnlyReport argument in the committed state-check.ts", () => {
+    expect(LISTED_FOLDERS).toHaveLength(8);
     const source = handWrittenCheck();
     const args = new Set(
       callsUnder(source)
@@ -2779,14 +2790,17 @@ describe("flagged: a link at a listed folder is the folder's one finding, and no
 
   it("every folder row ran, and none was skipped on darwin or linux", () => {
     // 2026-11-26, plan 45-04 (BR-07): 9 -> 10. LISTED_FOLDERS gained BUILD_REQUESTS_REL, so one more in-root row.
-    expect(FOLDER_ROWS).toHaveLength(10);
+    // 2026-12-17, plan 49-06 (UNQ-01): 10 -> 11. LISTED_FOLDERS gained QUEUE_CLAIMED_REL, so one more in-root row.
+    expect(FOLDER_ROWS).toHaveLength(11);
     expect(folderRowsRun).toBe(FOLDER_ROWS.length);
     if (process.platform === "darwin" || process.platform === "linux") expect(folderRowsSkipped).toBe(0);
   });
 });
 
 describe("flagged: a link at .grugops/queue (plan 37-35)", () => {
-  it("an in-root link at .grugops/queue is exactly one move-only-unlisted finding naming .grugops/queue/done, exit 1, the trace fresh", () => {
+  // 2026-12-17, plan 49-06 (UNQ-01): one finding -> two. The repository holds a role note, so state-check also asks the
+  // claimed folder beneath the link, and that folder is an unqueued-not-checked finding for the same reason.
+  it("an in-root link at .grugops/queue is one move-only-unlisted finding naming .grugops/queue/done and one unqueued-not-checked finding naming .grugops/queue/claimed, exit 1, the trace fresh", () => {
     expect(dirname(QUEUE_DONE_REL), "PREMISE: .grugops/queue is the parent of the queue-done folder").toBe(QUEUE_REL);
     expect(D20_POSITIONS.includes(QUEUE_REL), "PREMISE: .grugops/queue is not a D-20 position").toBe(false);
     const root = tracedRepo(LAYOUT_MARKER_CONTENT);
@@ -2799,8 +2813,9 @@ describe("flagged: a link at .grugops/queue (plan 37-35)", () => {
     const r = run(root);
     const all = `json: status ${j.status}\n${j.stdout}\n${j.stderr}\ntext: status ${r.status}\n${r.stdout}\n${r.stderr}`;
     expect(j.status, all).toBe(1);
-    expect(findingIds(j.report), all).toEqual([`move-only-unlisted|${QUEUE_DONE_REL}`]);
-    expect((j.report.findings[0] as NotedFinding).note ?? "", all).toContain(`${QUEUE_REL} ${ROOT_CHAIN_LINK_REFUSAL}`);
+    expect(findingIds(j.report), all).toEqual([`move-only-unlisted|${QUEUE_DONE_REL}`, `unqueued-not-checked|${QUEUE_CLAIMED_REL}`]);
+    for (const f of j.report.findings as NotedFinding[]) expect(f.note ?? "", all).toContain(`${QUEUE_REL} ${ROOT_CHAIN_LINK_REFUSAL}`);
+    expect(j.report.unqueued, `the queue was not read, so no note is reported\n${all}`).toEqual([]);
     expect(j.report.moveOnly[0], all).toEqual({ live: QUEUE_DONE_REL, archive: QUEUE_DONE_ARCHIVE_REL, liveCount: null, archivedCount: 0 });
     expect(j.report.trace, all).toEqual({ compared: true, findings: [] });
     expect(r.status, all).toBe(1);
@@ -3062,5 +3077,184 @@ describe("state-check.js — UNQUEUED: a role note in a folder no claimed or don
     expect(r.report.unqueued).toEqual([{ folder: "abc-2", id, by: "designer" }]);
     expect(r.report.findings, "an UNQUEUED line is never a finding").toEqual([]);
     expect(r.stdout).toContain("No findings.");
+  });
+
+  /**
+   * The 47-16 live-run shape: `.grugops/` with `context/`, `factory.config.json` and `install.json`, and no `queue/`. One
+   * designer observation stands in one folder, written with no claim. OpenCode named the folder `demo-1`, Pi `DEMO-1`.
+   */
+  function liveRunShape(folder: string, withNote: boolean): { root: string; id: string } {
+    const root = mkTmp("grugops-state-check-47-16-");
+    plant(root, FACTORY_CONFIG_REL, "{}\n");
+    plant(root, `${GRUGOPS_DIR_REL}/install.json`, "{}\n");
+    mkdirSync(join(root, ...CONTEXT_REL.split("/")), { recursive: true });
+    const id = withNote ? writeRoleNote(root, folder, "designer", "2026-12-03T10:00:00Z", ["DEMO-1"]) : "";
+    expect(readdirSync(join(root, GRUGOPS_DIR_REL)), "PREMISE: the run made no queue").not.toContain("queue");
+    return { root, id };
+  }
+
+  it("the OpenCode shape of 47-16 prints `UNQUEUED demo-1 <id> by designer` and keeps its exit code", () => {
+    const without = bothRuns(liveRunShape("demo-1", false).root);
+    const { root, id } = liveRunShape("demo-1", true);
+    const r = bothRuns(root);
+    expect(without.lines).toEqual([]);
+    expect(r.lines, r.stdout).toEqual([`UNQUEUED demo-1 ${id} by designer`]);
+    expect(r.status, r.stdout).toBe(without.status);
+    expect(r.report.findings.filter((f) => f.key.startsWith("unqueued"))).toEqual([]);
+  });
+
+  it("the Pi shape of 47-16 prints `UNQUEUED DEMO-1 <id> by designer` and keeps its exit code", () => {
+    const without = bothRuns(liveRunShape("DEMO-1", false).root);
+    const { root, id } = liveRunShape("DEMO-1", true);
+    const r = bothRuns(root);
+    expect(without.lines).toEqual([]);
+    expect(r.lines, r.stdout).toEqual([`UNQUEUED DEMO-1 ${id} by designer`]);
+    expect(r.status, r.stdout).toBe(without.status);
+    expect(r.report.findings.filter((f) => f.key.startsWith("unqueued"))).toEqual([]);
+  });
+
+  /** A migrated, clean repository `build` fills, rendered; state-check must exit 0 on it, as it does on the empty one. */
+  function migrated(build: (root: string) => void): ReturnType<typeof bothRuns> {
+    const root = cleanRepo(LAYOUT_MARKER_CONTENT);
+    build(root);
+    renderOk(root);
+    const r = bothRuns(root);
+    expect(r.status, r.stdout).toBe(0);
+    expect(r.report.findings, r.stdout).toEqual([]);
+    return r;
+  }
+
+  it("an older repository whose claimed, done and archived subtasks name every folder prints no line", () => {
+    const r = migrated((root) => {
+      plant(root, `${QUEUE_CLAIMED_REL}/.gitkeep`, "");
+      plant(root, `${QUEUE_CLAIMED_REL}/T-1/T-1.md`, subtaskText("T-1", "a-1"));
+      plant(root, `${QUEUE_CLAIMED_REL}/T-1/owner.md`, subtaskText("T-1", "a-9"));
+      plant(root, `${QUEUE_DONE_REL}/T-2.md`, subtaskText("T-2", "a-2"));
+      plant(root, `${QUEUE_DONE_ARCHIVE_REL}/T-3.md`, subtaskText("T-3", "a-3"));
+      for (const folder of ["a-1", "a-2", "a-3"]) writeRoleNote(root, folder, "engineer");
+    });
+    expect(r.lines).toEqual([]);
+    expect(r.report.trace.compared).toBe(true);
+  });
+
+  it("a note by the Orchestrator and the gate's verdict in an unreferenced folder print no line", () => {
+    const r = migrated((root) => {
+      writeRoleNote(root, "a-1", "orchestrator");
+      const verdict = ctxio.emitVerdict("a-1", "ABC-1", "clean", "0123456789abcdef0123456789abcdef01234567", join(root, ...CONTEXT_REL.split("/")));
+      expect(verdict, "PREMISE: the gate wrote its verdict").not.toBeNull();
+    });
+    expect(r.lines).toEqual([]);
+  });
+
+  it("a folder in the context archive that no subtask names is closed history: no line", () => {
+    const r = migrated((root) => plantNote(root, CONTEXT_ARCHIVE_REL, "old-1", "n1", ["src/a.ts"]));
+    expect(r.lines).toEqual([]);
+  });
+
+  it("a folder that only a pending subtask names is reported: the agent wrote without a claim", () => {
+    let id = "";
+    const r = migrated((root) => {
+      plant(root, `${QUEUE_PENDING_REL}/T-1.md`, subtaskText("T-1", "a-1"));
+      id = writeRoleNote(root, "a-1", "engineer");
+    });
+    expect(r.lines).toEqual([`UNQUEUED a-1 ${id} by engineer`]);
+  });
+
+  it("a done record with no ref: line, or one that leaves the context, names no folder", () => {
+    let id = "";
+    const r = migrated((root) => {
+      plant(root, `${QUEUE_DONE_REL}/T-1.md`, "# subtask T-1\n");
+      plant(root, `${QUEUE_DONE_REL}/T-2.md`, `# subtask T-2\nref: ${CONTEXT_REL}/../a-1/\n`);
+      id = writeRoleNote(root, "a-1", "engineer");
+    });
+    expect(r.lines).toEqual([`UNQUEUED a-1 ${id} by engineer`]);
+  });
+
+  it("adjacency: with a-1 named by a done record and a-2 by none, only the notes of a-2 print", () => {
+    let id = "";
+    const r = migrated((root) => {
+      plant(root, `${QUEUE_DONE_REL}/T-1.md`, subtaskText("T-1", "a-1"));
+      writeRoleNote(root, "a-1", "engineer");
+      id = writeRoleNote(root, "a-2", "engineer");
+    });
+    expect(r.lines).toEqual([`UNQUEUED a-2 ${id} by engineer`]);
+  });
+
+  it("empty: with no .grugops/context/ there is no line and `unqueued` is []", () => {
+    const r = migrated(() => {});
+    expect(r.lines).toEqual([]);
+    expect(r.report.unqueued).toEqual([]);
+  });
+
+  it("ordering: notes written in reverse print sorted by folder, then by id", () => {
+    const ids: Record<string, string> = {};
+    const r = migrated((root) => {
+      for (const [folder, at] of [
+        ["b-1", "2026-12-03T10:00:00Z"],
+        ["a-1", "2026-12-03T12:00:00Z"],
+        ["a-1", "2026-12-03T11:00:00Z"],
+      ] as const) {
+        ids[`${folder} ${at.slice(11, 13)}`] = writeRoleNote(root, folder, "engineer", at);
+      }
+    });
+    expect(r.lines).toEqual(["a-1 11", "a-1 12", "b-1 10"].map((k) => `UNQUEUED ${k.slice(0, 3)} ${ids[k]} by engineer`));
+  });
+
+  it("an unsealed file in notes/ is not a note, so it is never reported", () => {
+    const r = migrated((root) => plant(root, `${CONTEXT_REL}/a-1/notes/x.md`, "---\nkind: observation\nby: designer\n---\n\nhand-written\n"));
+    expect(r.lines).toEqual([]);
+  });
+
+  // A subtask that could not be read may name the folder. So the report names that subtask and accuses nobody.
+  const unreadable: readonly { readonly title: string; readonly rel: string; readonly stage: (at: string) => void }[] = [
+    { title: "a done record that is a directory", rel: `${QUEUE_DONE_REL}/T-1.md`, stage: (at) => mkdirSync(at, { recursive: true }) },
+    { title: "a claimed subtask that is a directory", rel: `${QUEUE_CLAIMED_REL}/T-1/T-1.md`, stage: (at) => mkdirSync(at, { recursive: true }) },
+    {
+      title: "an archived record over the reader's ceiling",
+      rel: `${QUEUE_DONE_ARCHIVE_REL}/T-1.md`,
+      stage: (at) => {
+        mkdirSync(dirname(at), { recursive: true });
+        writeFileSync(at, Buffer.alloc(16 * 1024 * 1024 + 1, 0x78));
+      },
+    },
+  ];
+  for (const { title, rel, stage } of unreadable) {
+    it(`${title} is one unqueued-not-checked finding naming it, and no UNQUEUED line prints`, () => {
+      const root = cleanRepo(LAYOUT_MARKER_CONTENT);
+      writeRoleNote(root, "a-1", "engineer");
+      stage(join(root, ...rel.split("/")));
+      renderOk(root);
+      const r = bothRuns(root);
+      expect(r.status, r.stdout).toBe(1);
+      expect(r.report.findings.map((f) => `${f.key}|${f.rel}`), r.stdout).toEqual([`unqueued-not-checked|${rel}`]);
+      expect(r.lines).toEqual([]);
+    });
+  }
+
+  it("with no role note the queue is not read for this report, so the same unreadable record is no finding", () => {
+    const r = migrated((root) => {
+      mkdirSync(join(root, ...`${QUEUE_DONE_REL}/T-1.md`.split("/")), { recursive: true });
+      writeRoleNote(root, "a-1", "orchestrator");
+    });
+    expect(r.lines).toEqual([]);
+  });
+
+  it("a stray file in the live context root is named once, by the trace, and the readable notes still print", () => {
+    const root = cleanRepo(LAYOUT_MARKER_CONTENT);
+    const id = writeRoleNote(root, "a-1", "engineer");
+    renderOk(root);
+    plant(root, `${CONTEXT_REL}/stray.txt`, "x");
+    const r = bothRuns(root);
+    expect(r.status).toBe(1);
+    expect(r.report.findings.map((f) => `${f.key}|${f.rel}`), r.stdout).toEqual([`trace-not-compared|${CONTEXT_REL}/stray.txt`]);
+    expect(r.lines).toEqual([`UNQUEUED a-1 ${id} by engineer`]);
+  });
+
+  it("with a hand-written trace index, which stops the trace compare, the same stray file is an unqueued-not-checked finding", () => {
+    const root = cleanRepo(LAYOUT_MARKER_CONTENT);
+    plant(root, TRACEABILITY_REL, "# my own trace\n");
+    plant(root, `${CONTEXT_REL}/stray.txt`, "x");
+    const r = bothRuns(root);
+    expect(r.report.findings.map((f) => `${f.key}|${f.rel}`), r.stdout).toContain(`unqueued-not-checked|${CONTEXT_REL}/stray.txt`);
   });
 });
