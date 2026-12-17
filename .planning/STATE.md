@@ -5,16 +5,16 @@ milestone_name: Branching, safe runs and roadmap
 current_phase: 49
 current_phase_name: Safe runs, recovery and claim check
 status: executing
-stopped_at: Completed 49-04-PLAN.md
-last_updated: "2026-12-17T09:16:02.440Z"
+stopped_at: Completed 49-05-PLAN.md
+last_updated: "2026-12-17T09:31:06.519Z"
 last_activity: 2026-12-17
 last_activity_desc: Phase 49 execution started
-state_head: 60e295fe754fc57db0e8a42cca34191b2a2b99f1
+state_head: cf12234760a02c719875e526a01d20df84a68f6d
 progress:
   total_phases: 5
   completed_phases: 0
   total_plans: 7
-  completed_plans: 4
+  completed_plans: 5
   percent: 0
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-16 at the v3.2 milestone start)
 ## Current Position
 
 Phase: 49 (Safe runs, recovery and claim check) — EXECUTING
-Plan: 5 of 7
+Plan: 6 of 7
 Status: Ready to execute
 Last activity: 2026-12-17 — Phase 49 execution started
 
@@ -1049,6 +1049,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 49 P02 | 9 min | 3 tasks | 172 files |
 | Phase 49 P03 | 28min | 3 tasks | 27 files |
 | Phase 49 P04 | 33min | 3 tasks | 32 files |
+| Phase 49 P05 | 11min | 3 tasks | 27 files |
 
 ## Accumulated Context
 
@@ -3012,6 +3013,10 @@ Recent decisions affecting current work:
 - [Phase 49]: Salvage commits use the fixed salvage identity with --no-gpg-sign, so a human's signing key never signs an unverified edit (49-04)
 - [Phase 49]: A salvage branch name that already exists with other content gives a refused line and exit 1; the branch is never moved (49-04)
 - [Phase 49]: Workflow 17 session start step 4 salvages before the re-spawn and records a low-confidence observation, once per branch; session start has eight steps (49-04)
+- [Phase 49]: recover.js worktrees numbers only the removable worktrees under .claude/worktrees/; remove needs the list's fingerprint and an answer of all, none or numbers, and never forces (49-05)
+- [Phase 49]: The worktree check names its own git status options and refuses files under assume-unchanged or skip-worktree, because git worktree remove would delete those edits without a word (49-05)
+- [Phase 49]: A worktree git cannot read is refused by name and never stops the rest of the list (49-05)
+- [Phase 49]: Workflow 17 session start step 5 offers the worktree list once, after the salvage and before the re-spawn, and removes nothing without an answer; session start has nine steps (49-05)
 
 ### Pending Todos
 
@@ -3465,8 +3470,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-17T09:16:02.376Z
-Stopped at: Completed 49-04-PLAN.md
+Last session: 2026-12-17T09:31:06.454Z
+Stopped at: Completed 49-05-PLAN.md
 Resume file: None
 
 ## Operator Next Steps

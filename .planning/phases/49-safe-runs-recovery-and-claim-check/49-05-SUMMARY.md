@@ -42,7 +42,7 @@ key-decisions:
   - "One worktree git cannot read is refused by name and never stops the rest of the list"
   - "A linked .claude or .claude/worktrees gives one refused line, exit 1 and no list line, as salvage does"
   - "When no worktree is numbered, session start asks nothing and only reports the refused and gone lines"
-requirements-completed: [RECOV-03]
+requirements-completed: []
 coverage:
   - id: D1
     description: "recover.js worktrees lists removable agent worktrees by number in path order, the refused and gone ones apart, and ends with the list's fingerprint"
@@ -86,7 +86,7 @@ coverage:
         status: pass
     human_judgment: true
     rationale: "The tests pin the instruction text. Whether a live Orchestrator asks and waits for the answer was not run."
-duration: 12min
+duration: 11min
 completed: 2026-12-17
 actuals:
   tokens: 41220
@@ -168,6 +168,7 @@ The tracer gate ran after Task 1: its verify passed again after the commit (49 t
 
 ## Known limits
 
+- RECOV-03 is not marked complete: `requirements.ready-ids` returned it as blocked, because an unfinished sibling plan of this phase also carries it. This plan's share is done.
 - Many real agent worktrees hold ignored files such as `node_modules/`, so they will be refused. That is D-21's safe direction; a human removes those by hand.
 - "Contained by another local branch" follows D-21 as written, so a salvage branch counts. No commit is lost by it: the salvage branch still holds the commits, and `git branch -d` keeps an unmerged branch.
 - A commit that only a detached worktree's reflog holds is not looked for. `git worktree remove` deletes that reflog.
