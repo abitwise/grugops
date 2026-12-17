@@ -5,16 +5,16 @@ milestone_name: Branching, safe runs and roadmap
 current_phase: 49
 current_phase_name: Safe runs, recovery and claim check
 status: executing
-stopped_at: Completed 49-05-PLAN.md
-last_updated: "2026-12-17T09:31:06.519Z"
+stopped_at: Completed 49-06-PLAN.md
+last_updated: "2026-12-17T09:57:13.857Z"
 last_activity: 2026-12-17
 last_activity_desc: Phase 49 execution started
-state_head: cf12234760a02c719875e526a01d20df84a68f6d
+state_head: d4b4ae8861b003f28ccd7f0e1712b43cc2ee0f3d
 progress:
   total_phases: 5
   completed_phases: 0
   total_plans: 7
-  completed_plans: 5
+  completed_plans: 6
   percent: 0
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-16 at the v3.2 milestone start)
 ## Current Position
 
 Phase: 49 (Safe runs, recovery and claim check) — EXECUTING
-Plan: 6 of 7
+Plan: 7 of 7
 Status: Ready to execute
 Last activity: 2026-12-17 — Phase 49 execution started
 
@@ -1050,6 +1050,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 49 P03 | 28min | 3 tasks | 27 files |
 | Phase 49 P04 | 33min | 3 tasks | 32 files |
 | Phase 49 P05 | 11min | 3 tasks | 27 files |
+| Phase 49 P06 | 24min | 3 tasks | 33 files |
 
 ## Accumulated Context
 
@@ -3017,6 +3018,9 @@ Recent decisions affecting current work:
 - [Phase 49]: The worktree check names its own git status options and refuses files under assume-unchanged or skip-worktree, because git worktree remove would delete those edits without a word (49-05)
 - [Phase 49]: A worktree git cannot read is refused by name and never stops the rest of the list (49-05)
 - [Phase 49]: Workflow 17 session start step 5 offers the worktree list once, after the salvage and before the re-spawn, and removes nothing without an answer; session start has nine steps (49-05)
+- [Phase 49]: An UNQUEUED line is never a finding, but a folder, subtask or note the report could not read is one unqueued-not-checked finding under the marker's severity
+- [Phase 49]: While a subtask or a queue folder is unread state-check prints no UNQUEUED line, because that subtask may name the folder
+- [Phase 49]: readTaskNoteRefs returns each note's id and author, so the trace compare and the UNQUEUED report share one read
 
 ### Pending Todos
 
@@ -3470,8 +3474,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-17T09:31:06.454Z
-Stopped at: Completed 49-05-PLAN.md
+Last session: 2026-12-17T09:57:13.792Z
+Stopped at: Completed 49-06-PLAN.md
 Resume file: None
 
 ## Operator Next Steps

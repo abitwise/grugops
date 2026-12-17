@@ -39,7 +39,7 @@ Design rule for the whole milestone (research): the role byte budget is 68,000 B
 
 ### Claim-on-spawn check
 
-- [ ] **UNQ-01**: `state-check.js` prints an `UNQUEUED` report line for each role note that no claimed or done subtask refers to, without changing its exit code, with tests including fixtures shaped like the OpenCode and Pi 47-16 runs.
+- [x] **UNQ-01**: `state-check.js` prints an `UNQUEUED` report line for each role note that no claimed or done subtask refers to, without changing its exit code, with tests including fixtures shaped like the OpenCode and Pi 47-16 runs.
 - [ ] **UNQ-02**: A live rerun on OpenCode and Pi either shows the queue on the path or shows the `UNQUEUED` line firing, and flag 2 in `47-SECURITY.md` points at that record.
 
 ### Small fixes
@@ -119,7 +119,7 @@ Which phases cover which requirements. Filled during roadmap creation.
 | RECOV-03 | Phase 49 | Pending |
 | RECOV-04 | Phase 49 | Pending |
 | RECOV-05 | Phase 49 | Complete |
-| UNQ-01 | Phase 49 | Pending |
+| UNQ-01 | Phase 49 | Complete |
 | TIDY-01 | Phase 49 | Pending |
 | WIN-01 | Phase 50 | Pending |
 | WIN-02 | Phase 50 | Pending |
