@@ -258,7 +258,7 @@ const DECIDER_MANIFEST: Readonly<Record<string, Readonly<Record<string, string>>
     "scripts/check-diff-disposition.js": "2f9362840df4b4810c2af8293ef91cb3ce25a547d8387f3aa1dfae83dc04804d",
     "scripts/check-role-rules.js": "3aa61f4e6372581c5ca1ff08758f01fd9b0c4e09428d610a6fe8407c8f78d22a",
     "scripts/checkpoints.js": "e2e5086f14591fe8d8028f2e4fdf5f271f382014b998f615d1e1b696d819815e",
-    "scripts/context-io.js": "ffe36789b74664086a43dc81d256daa9c2fd6100dfa60fe61dcaf8c4a1e87fe3",
+    "scripts/context-io.js": "25ff790d9036c58356a09065171d79964be83e327764976fd5533c9e2e9f3d84",
     "scripts/dead-vocabulary.js": "30bcf47c67b0713c3d1fd42aff76cf60cd74ece10b6cd2c7490602ce7eaf37bc",
     "scripts/frontmatter.js": "6d49e535272b457411277ff963f92722b0de38d15e0761dcb8ec93ca44878623",
     "scripts/generate-safety-surface.js": "ba7bdf982d67dc30169859ace1e3b7743c534a61d8756520fcd8e1b876380f6f",
