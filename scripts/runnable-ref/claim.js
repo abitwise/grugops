@@ -20,6 +20,9 @@
 //     age. A dead claim whose `at` does not parse is judged by the directory's modified time (WR-04). A stale dead claim
 //     whose subtask is already pending is kept and reported (WR-07), and so is each claimed/ entry it cannot judge
 //     (WR-11). Workflow 17 runs it at session start only (D-11).
+//   - `release TASK` returns claimed/TASK/TASK.md to pending/ and releases the claim, whatever its origin (plan 49-03,
+//     D-12). It is run only on a named human's word, for a claim the sweep left for a human, and the Orchestrator then
+//     records a `decision` note naming that human. It never reads the claim record. Keeping a claim needs no command.
 //   - `free` prints queue.wip_limit minus the claimed/ count read from disk, the number a refill trusts. It writes nothing.
 // A command that changes the queue renders the log before it reports (D-02). Two commands run in parallel each render
 // and the last rename wins, so the log can lag the disk until the next render, and `free` counts claimed/ from disk.
@@ -34,11 +37,15 @@
 //            one `dead TASK (this machine; its process is gone)`, `live TASK (this machine; its process is still
 //            running; a named human decides)`, `foreign TASK (another machine; a named human decides)` or `unknown TASK
 //            (origin not recorded or not readable; a named human decides)` line each, each group in name order. No
-//            line names a host id or a hostname (D-09).
+//            line names a host id or a hostname (D-09). For `release` the line is `released TASK`, `released TASK
+//            (already done)` when the subtask already sits in done/, or `released TASK (no subtask to return)` when
+//            the claim directory held no subtask anywhere; each removes the claim directory.
 //   exit 1 → an outcome to act on, never an error: stdout holds one line (`lost TASK`; `not-done TASK: ...`, which
 //            leaves the task in claimed/; or `refused TASK: lens tasks of FOLDER are still open: ...` or
 //            `refused TASK: PATH cannot be judged (...); ...`, which leave the task in pending/ and name each open lens
-//            task or each file the gate cannot judge, see THE SYNTHESIS WAITS below).
+//            task or each file the gate cannot judge, see THE SYNTHESIS WAITS below); for `release`, `not-claimed TASK`
+//            when there is no claim directory, or `kept TASK (pending/TASK.md already exists, so the claim stays)`,
+//            both of which change nothing.
 //   exit 2 → could not run or refused: a bad argument, a root with no .grugops directory, a symbolic link or a
 //            non-directory on the way to the queue, a task name outside the allowlist, a refused owner, a level outside
 //            the closed set, no pending subtask, a task already in done/, a task with no claim directory, a tampered
@@ -110,7 +117,7 @@ import * as nodePath from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import { closeSync, constants as fsConstants, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, realpathSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { join, parse, resolve, sep } from "node:path";
-export const RUNNABLE_SET_STAMP = "sha256:9db0c9adb0461b79f67c9ee10e12fb1a1c3a11a85fa24a25434bd6ee2caa7b01";
+export const RUNNABLE_SET_STAMP = "sha256:19b93bff06c000136cb30402a385d36814d85c4acdc97836504e42dea9f6d139";
 export const RUNNABLE_SET = Object.freeze(["claim.js", "note.js", "run-bounded.js", "state-check.js", "state-roll.js", "trace-render.js", "upstream.js"]);
 export const RUNNABLE_SELF = "claim.js";
 // from install/state-layout.ts
@@ -627,6 +634,24 @@ export function sweepQueue(queueRoot, ttlMs, context, now = Date.now()) {
         foreign: lists.foreign.sort(),
         unknown: lists.unknown.sort(),
     };
+}
+export function releaseClaim(queueRoot, task) {
+    assertSafeQueueTask(task);
+    const claimDir = join(queueRoot, "claimed", task);
+    if (queueEntry(claimDir)?.isDirectory() !== true)
+        return { kind: "not-claimed" };
+    const subtask = stagePath(queueRoot, task, "claimed");
+    if (queueEntry(subtask) !== null) {
+        const pending = stagePath(queueRoot, task, "pending");
+        if (queueEntry(pending) !== null)
+            return { kind: "kept" };
+        atomicRename(subtask, pending);
+        rmSync(claimDir, { recursive: true, force: true });
+        return { kind: "released" };
+    }
+    const finished = queueEntry(stagePath(queueRoot, task, "done")) !== null;
+    rmSync(claimDir, { recursive: true, force: true });
+    return { kind: finished ? "released-done" : "no-subtask" };
 }
 export function claimedEntryNames(queueRoot) {
     const entries = readdirSync(join(queueRoot, "claimed"), { withFileTypes: true });
@@ -1394,7 +1419,7 @@ function codeOf(e) {
 }
 const USAGE = "Usage: node claim.js claim <task> --by <adapter> [--level <level>] [--root <dir>] | " +
     "node claim.js done <task> [--root <dir>] | node claim.js now-running [--root <dir>] | " +
-    "node claim.js sweep [--root <dir>] | node claim.js free [--root <dir>]";
+    "node claim.js sweep [--root <dir>] | node claim.js release <task> [--root <dir>] | node claim.js free [--root <dir>]";
 /** The config file under .grugops/. install/state-layout.ts has no constant for it, so it is typed here, once. */
 const CONFIG_NAME = "factory.config.json";
 /** The in-flight log this program renders. */
@@ -1411,6 +1436,7 @@ const COMMANDS = new Map([
     ["done", { task: true, flags: ["--root"] }],
     ["now-running", { task: false, flags: ["--root"] }],
     ["sweep", { task: false, flags: ["--root"] }],
+    ["release", { task: true, flags: ["--root"] }],
     ["free", { task: false, flags: ["--root"] }],
 ]);
 const args = process.argv.slice(2);
@@ -1796,6 +1822,54 @@ function runSweep() {
             lines.push(`(${note})`);
     process.stdout.write(lines.map((line) => `${printable(line)}\n`).join(""));
 }
+/**
+ * `release` (plan 49-03, D-12): the rules are all releaseClaim's. Run only on a named human's word. The claim directory
+ * is asked of the root-chain owner first, so a link there stops the command before anything moves, and a missing one is
+ * `not-claimed` with no queue directory created. `queueChange` says before the move that the task may already be back in
+ * pending/, so a stop between the rename and the removal is never reported as no change.
+ */
+function runRelease(task) {
+    try {
+        assertSafeQueueTask(task);
+    }
+    catch (e) {
+        couldNotRun(`${e.message}.`);
+    }
+    const claimDirRel = `${QUEUE_CLAIMED_REL}/${task}`;
+    const claimDir = rootChainPresence(root, claimDirRel, "directory");
+    if (claimDir.kind === "absent") {
+        process.stdout.write(`not-claimed ${printable(task)}\n`);
+        process.exitCode = 1;
+        return;
+    }
+    const claimDirProblem = directoryProblem(claimDir);
+    if (claimDirProblem !== null)
+        couldNotRun(`${claimDirRel} cannot be used: ${claimDirProblem}.`);
+    ensureQueueDirs();
+    queueChange = `${task} may already have returned to pending/; run release again to finish.`;
+    const outcome = releaseClaim(queueRoot, task);
+    if (outcome.kind === "not-claimed" || outcome.kind === "kept") {
+        queueChange = ""; // both outcomes move nothing
+        const line = outcome.kind === "kept"
+            ? `kept ${task} (pending/${task}.md already exists, so the claim stays)`
+            : `not-claimed ${task}`;
+        process.stdout.write(`${printable(line)}\n`);
+        process.exitCode = 1;
+        return;
+    }
+    if (outcome.kind === "released") {
+        renderAfter(`${task} returned to pending/ and its claim was released.`);
+        process.stdout.write(`released ${printable(task)}\n`);
+    }
+    else if (outcome.kind === "released-done") {
+        renderAfter(`the claim of ${task} was released; ${task} is already in done/.`);
+        process.stdout.write(`released ${printable(task)} (already done)\n`);
+    }
+    else {
+        renderAfter(`the claim of ${task} was released; it held no subtask to return.`);
+        process.stdout.write(`released ${printable(task)} (no subtask to return)\n`);
+    }
+}
 /** `free`: the claimed/ count comes from disk on every call, and nothing is written. */
 function runFree() {
     const config = readQueueConfig();
@@ -1826,6 +1900,8 @@ else if (command === "done")
     runDone(positional[0]);
 else if (command === "sweep")
     runSweep();
+else if (command === "release")
+    runRelease(positional[0]);
 else if (command === "free")
     runFree();
 else

@@ -29,6 +29,9 @@
 //     modified time instead (WR-04). A claim from another machine, from a process still running, or
 //     with no readable origin is reported and left for a named human, at any age.
 //
+//   releaseClaim (plan 49-03, D-12) returns one claim to pending/ on a named human's word, whatever its
+//     origin, and never reads the record; a pending/<task>.md that already exists stands (WR-07).
+//
 //   The origin of a claim (plan 49-03, D-08, D-09): claim.md records `host:` (hostId, a short hash of
 //     the hostname, never the hostname), `session:` and `pid:`. The program that calls claimPending
 //     reads those from its host and passes them in, through claimOrigin; nothing here reads the
@@ -774,6 +777,39 @@ export function sweepQueue(
     foreign: lists.foreign.sort(),
     unknown: lists.unknown.sort(),
   };
+}
+
+// ── releaseClaim: a named human's word returns a reported claim (plan 49-03, D-12). ─────────────
+// The one way out of a claim the sweep leaves for a human (`foreign`, `live`, `unknown`, `kept`). It
+// never reads the claim record or its origin: a named human has already decided, and a tampered or
+// missing record must not stop that decision. The subtask returns to pending/ by atomic rename before
+// the claim directory goes, as a reclaim does, and a pending/<task>.md that already exists stands
+// (WR-07): nothing moves and the outcome is `kept`. A claim directory whose subtask already sits in
+// done/ is removed (`released-done`); one with no subtask anywhere is removed too (`no-subtask`), as it
+// holds a slot and no work. No claim directory, or an entry there that is no directory, is
+// `not-claimed`, and nothing changes. Keeping a claim needs no command.
+export type ReleaseOutcome =
+  | { kind: "released" }
+  | { kind: "released-done" }
+  | { kind: "kept" }
+  | { kind: "not-claimed" }
+  | { kind: "no-subtask" };
+
+export function releaseClaim(queueRoot: string, task: string): ReleaseOutcome {
+  assertSafeQueueTask(task);
+  const claimDir = join(queueRoot, "claimed", task);
+  if (queueEntry(claimDir)?.isDirectory() !== true) return { kind: "not-claimed" };
+  const subtask = stagePath(queueRoot, task, "claimed");
+  if (queueEntry(subtask) !== null) {
+    const pending = stagePath(queueRoot, task, "pending");
+    if (queueEntry(pending) !== null) return { kind: "kept" };
+    atomicRename(subtask, pending);
+    rmSync(claimDir, { recursive: true, force: true });
+    return { kind: "released" };
+  }
+  const finished = queueEntry(stagePath(queueRoot, task, "done")) !== null;
+  rmSync(claimDir, { recursive: true, force: true });
+  return { kind: finished ? "released-done" : "no-subtask" };
 }
 
 // ── claimedEntryNames / claimedCount / freeSlots: what the width cap sees (RUN-02). ─────────────

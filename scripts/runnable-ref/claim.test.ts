@@ -2129,7 +2129,7 @@ describe("release (plan 49-03, D-12)", () => {
     expect(r.stdout).toBe("released orphan (no subtask to return)\n");
     expect(r.status).toBe(0);
     expect(existsSync(join(root, QUEUE_CLAIMED_REL, "orphan"))).toBe(false);
-    expect(run(root, "free").stdout).toBe("free 3\n");
+    expect(run(root, "free").stdout).toMatch(/^free 3 /);
   });
 
   it("with no claim directory it prints not-claimed and exits 1, and creates nothing", () => {

@@ -269,6 +269,8 @@ export function runnableSpecs(set: readonly EmbedSpec[]): readonly EmbedSpec[] {
  * to the scripts/claim.ts roots of the claim.ts row: `claim` records where a claim came from, and `sweep` reads that
  * origin before any TTL decision. sweepQueue was a root already and now reaches classifyClaimOrigin through
  * sweepStale; the roots name all four so the runnable can call each. EMBED_SPEC_COUNT stays 8.
+ * Plan 49-03 Task 2 (2026-12-17, D-12) adds releaseClaim to the same roots, for `claim.js release`, the one way out
+ * of a claim the sweep leaves for a named human. EMBED_SPEC_COUNT stays 8.
  */
 export const EMBED_SPECS: readonly EmbedSpec[] = Object.freeze([
   {
@@ -498,6 +500,7 @@ export const EMBED_SPECS: readonly EmbedSpec[] = Object.freeze([
           "claimOrigin",
           "pidLiveness",
           "classifyClaimOrigin",
+          "releaseClaim",
         ],
       },
       {

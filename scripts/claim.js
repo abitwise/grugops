@@ -29,6 +29,9 @@
 //     modified time instead (WR-04). A claim from another machine, from a process still running, or
 //     with no readable origin is reported and left for a named human, at any age.
 //
+//   releaseClaim (plan 49-03, D-12) returns one claim to pending/ on a named human's word, whatever its
+//     origin, and never reads the record; a pending/<task>.md that already exists stands (WR-07).
+//
 //   The origin of a claim (plan 49-03, D-08, D-09): claim.md records `host:` (hostId, a short hash of
 //     the hostname, never the hostname), `session:` and `pid:`. The program that calls claimPending
 //     reads those from its host and passes them in, through claimOrigin; nothing here reads the
@@ -613,6 +616,24 @@ export function sweepQueue(queueRoot, ttlMs, context, now = Date.now()) {
         foreign: lists.foreign.sort(),
         unknown: lists.unknown.sort(),
     };
+}
+export function releaseClaim(queueRoot, task) {
+    assertSafeQueueTask(task);
+    const claimDir = join(queueRoot, "claimed", task);
+    if (queueEntry(claimDir)?.isDirectory() !== true)
+        return { kind: "not-claimed" };
+    const subtask = stagePath(queueRoot, task, "claimed");
+    if (queueEntry(subtask) !== null) {
+        const pending = stagePath(queueRoot, task, "pending");
+        if (queueEntry(pending) !== null)
+            return { kind: "kept" };
+        atomicRename(subtask, pending);
+        rmSync(claimDir, { recursive: true, force: true });
+        return { kind: "released" };
+    }
+    const finished = queueEntry(stagePath(queueRoot, task, "done")) !== null;
+    rmSync(claimDir, { recursive: true, force: true });
+    return { kind: finished ? "released-done" : "no-subtask" };
 }
 // ── claimedEntryNames / claimedCount / freeSlots: what the width cap sees (RUN-02). ─────────────
 // Names every entry in claimed/ except a keeper: a name that starts with `.` and is a regular file,
