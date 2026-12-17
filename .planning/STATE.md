@@ -5,16 +5,16 @@ milestone_name: Branching, safe runs and roadmap
 current_phase: 49
 current_phase_name: Safe runs, recovery and claim check
 status: executing
-stopped_at: Completed 49-01-PLAN.md
-last_updated: "2026-12-17T07:59:28.992Z"
+stopped_at: Completed 49-02-PLAN.md
+last_updated: "2026-12-17T08:11:16.590Z"
 last_activity: 2026-12-17
 last_activity_desc: Phase 49 execution started
-state_head: 71c23b0cedbb5f28d8182468460557805b09e8b6
+state_head: 0c7b6dfc8fa126888b64a995c913809a9bbacc93
 progress:
   total_phases: 5
   completed_phases: 0
   total_plans: 7
-  completed_plans: 1
+  completed_plans: 2
   percent: 0
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-16 at the v3.2 milestone start)
 ## Current Position
 
 Phase: 49 (Safe runs, recovery and claim check) — EXECUTING
-Plan: 2 of 7
+Plan: 3 of 7
 Status: Ready to execute
 Last activity: 2026-12-17 — Phase 49 execution started
 
@@ -1046,6 +1046,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 48 P12 | 70 min | 3 tasks | 2 files |
 | Phase 48 P13 | 2min | 3 tasks | 4 files |
 | Phase 49 P01 | 30m | 3 tasks | 35 files |
+| Phase 49 P02 | 9 min | 3 tasks | 172 files |
 
 ## Accumulated Context
 
@@ -2998,6 +2999,9 @@ Recent decisions affecting current work:
 - [Phase 49]: bounded_run: a default above its ceiling is lowered to the ceiling at run time, never reset, so a ceiling a human set is never loosened; the validator still refuses that config
 - [Phase 49]: bounded_run: a missing key gives its default with no note, so run-bounded's first stderr line is always the limits line
 - [Phase 49]: run-bounded passes --expand-environment=no to systemd-run so arguments reach the command verbatim, and resolves the command through PATH before starting a scope so 126/127 survive systemd-run's own exit 1
+- [Phase 49]: 49-02: PROBE_POINTER, a fixed literal in install/host-tools.ts, points all 157 role adapters at ## Bounded runs and hand-back in _role-switch-protocol.md; launch entries do not carry it (BOUND-03)
+- [Phase 49]: 49-02: a problem report is an observation whose body opens problem-report: task: or problem-report: environment:; Workflow 17 step 8 names it to the human and leaves the claim until a human answers, with no new stop bullet (RECOV-05)
+- [Phase 49]: 49-02: in docs/usage.md only run-bounded on Linux is marked run by the kit's tests; every other out-of-memory method is UNKNOWN - verify (BOUND-04)
 
 ### Pending Todos
 
@@ -3451,8 +3455,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-17T07:59:28.928Z
-Stopped at: Completed 49-01-PLAN.md
+Last session: 2026-12-17T08:11:16.527Z
+Stopped at: Completed 49-02-PLAN.md
 Resume file: None
 
 ## Operator Next Steps

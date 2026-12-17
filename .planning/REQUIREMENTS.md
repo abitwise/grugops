@@ -26,8 +26,8 @@ Design rule for the whole milestone (research): the role byte budget is 68,000 B
 
 - [ ] **BOUND-01**: A role agent runs any probe, fuzzer, stress loop, benchmark or one-off script through `tools/grugops/run-bounded.js`, which enforces a wall-clock limit and kills the whole process tree on Linux, macOS and Windows.
 - [x] **BOUND-02**: `run-bounded.js` applies a memory cap where a systemd user scope exists and prints which limits applied (`memory: not enforced` otherwise).
-- [ ] **BOUND-03**: Every role adapter on all six hosts carries one pointer to the probe rule in `_role-switch-protocol.md`, which also says to stop every background command the agent started before hand-back and to state that in the hand-back.
-- [ ] **BOUND-04**: The run docs say how to start the Orchestrator so a child's out-of-memory kill cannot stop it, each method marked `UNKNOWN - verify` unless run live.
+- [x] **BOUND-03**: Every role adapter on all six hosts carries one pointer to the probe rule in `_role-switch-protocol.md`, which also says to stop every background command the agent started before hand-back and to state that in the hand-back.
+- [x] **BOUND-04**: The run docs say how to start the Orchestrator so a child's out-of-memory kill cannot stop it, each method marked `UNKNOWN - verify` unless run live.
 
 ### Recovery
 
@@ -35,7 +35,7 @@ Design rule for the whole milestone (research): the role byte budget is 68,000 B
 - [ ] **RECOV-02**: A dead agent's uncommitted edit is recorded as an unverified `observation` note and moved to a salvage branch, never discarded and never adopted as verified.
 - [ ] **RECOV-03**: Session start lists leftover agent worktrees and offers to remove them; it refuses any worktree holding ignored files, unmerged commits or a lock, and deletes nothing unasked.
 - [ ] **RECOV-04**: `install --check` reports a recorded `kitRoot` that does not exist on this machine, and a re-install replaces it instead of keeping it.
-- [ ] **RECOV-05**: An agent on an unattended run can report a task or environment problem as a problem-report `observation` note.
+- [x] **RECOV-05**: An agent on an unattended run can report a task or environment problem as a problem-report `observation` note.
 
 ### Claim-on-spawn check
 
@@ -112,13 +112,13 @@ Which phases cover which requirements. Filled during roadmap creation.
 |-------------|-------|--------|
 | BOUND-01 | Phase 49 | Pending |
 | BOUND-02 | Phase 49 | Complete |
-| BOUND-03 | Phase 49 | Pending |
-| BOUND-04 | Phase 49 | Pending |
+| BOUND-03 | Phase 49 | Complete |
+| BOUND-04 | Phase 49 | Complete |
 | RECOV-01 | Phase 49 | Pending |
 | RECOV-02 | Phase 49 | Pending |
 | RECOV-03 | Phase 49 | Pending |
 | RECOV-04 | Phase 49 | Pending |
-| RECOV-05 | Phase 49 | Pending |
+| RECOV-05 | Phase 49 | Complete |
 | UNQ-01 | Phase 49 | Pending |
 | TIDY-01 | Phase 49 | Pending |
 | WIN-01 | Phase 50 | Pending |
