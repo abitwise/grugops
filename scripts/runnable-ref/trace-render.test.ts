@@ -2138,7 +2138,10 @@ describe("IN-11: a stray context-root entry is named with its own remedy", () =>
         stdout:
           `FINDING  ${rootRel}/my task: ${note} (trace-not-compared)\n` +
           "MOVE-ONLY .grugops/queue/done: 0 live, 0 archived\n" +
-          "MOVE-ONLY memory-bank/50-decisions: 0 live, 0 archived\n",
+          "MOVE-ONLY memory-bank/50-decisions: 0 live, 0 archived\n" +
+          // 2026-12-17, plan 49-06 (UNQ-01): taskA holds an engineer's note that no subtask names, so in the live root it
+          // is one report line. The archive root is closed history and prints none.
+          (rootRel === CONTEXT_REL ? "UNQUEUED taskA n1 by engineer\n" : ""),
         stderr: "",
       });
       expect(treeDigest(root)).toEqual(before);

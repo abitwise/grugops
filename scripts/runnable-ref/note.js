@@ -104,7 +104,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { closeSync, constants as fsConstants, fstatSync, linkSync, lstatSync, mkdirSync, openSync, readSync, readdirSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync, writeSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, parse, resolve, sep } from "node:path";
-export const RUNNABLE_SET_STAMP = "sha256:e2461f9d22fdcfb9cded0fa3a694e8e6d8f8f737052beb9b54ebdee5a644d712";
+export const RUNNABLE_SET_STAMP = "sha256:925516efcf677562875bd9c030a1a0507a9e5f4ddcbbcc7259e1abb6cc07687d";
 export const RUNNABLE_SET = Object.freeze(["claim.js", "note.js", "recover.js", "run-bounded.js", "state-check.js", "state-roll.js", "trace-render.js", "upstream.js"]);
 export const RUNNABLE_SELF = "note.js";
 // from install/state-layout.ts

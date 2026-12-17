@@ -78,7 +78,10 @@ export type IntegrityKey =
   | "build-request-refused"
   // Plan 47-24 (2026-12-06, GAP-47-15-R07, CON-07): a factory config whose consult.lenses.pin names `risk`, which would
   // make the risk lens always-on; the note is the CON-07 line of install/consult-pin.ts, the validator's own line.
-  | "consult-risk-pin";
+  | "consult-risk-pin"
+  // Plan 49-06 (2026-12-17, UNQ-01): a folder, a subtask or a note the UNQUEUED report needs and could not read, so the
+  // check for role notes without a queue claim is not complete. An UNQUEUED line itself is a report and has no key.
+  | "unqueued-not-checked";
 
 /** An integrity finding: about no budget, so it carries its note in place of a measure. */
 export function integrityFinding(rel: string, key: IntegrityKey, note: string, line?: number): StateFinding {

@@ -91,7 +91,10 @@
 // by the quality gate. The folder names come from the `ref:` line of each subtask in .grugops/queue/claimed/, in
 // .grugops/queue/done/ and in the done archive, through the embedded subtaskRefFolder; a pending subtask names none,
 // because nobody has claimed it, and a folder in the context archive is closed history and is not reported. It is a
-// report and never a finding or a gate: a repository from before the queue holds notes without claims.
+// report and never a finding or a gate: a repository from before the queue holds notes without claims. A folder,
+// subtask or note the report needs and cannot read is an `unqueued-not-checked` finding under the marker's severity,
+// unless the trace or the move-only report already names that path. While a subtask or a queue folder is unread no
+// UNQUEUED line prints, because the subtask may name the folder.
 //
 // SIBLINGS (plan 37-24, D-17, WR-05, AUTH-1). state-check.js, trace-render.js, state-roll.js, claim.js and note.js are
 // installed side by side and never updated in place, and each embeds its own generated copy of shared authorities (the
@@ -165,7 +168,7 @@ import * as nodePath from "node:path";
 import { createHash } from "node:crypto";
 import { type Stats, closeSync, constants as fsConstants, fstatSync, lstatSync, openSync, readSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { join, parse, resolve, sep } from "node:path";
-export const RUNNABLE_SET_STAMP = "sha256:e2461f9d22fdcfb9cded0fa3a694e8e6d8f8f737052beb9b54ebdee5a644d712";
+export const RUNNABLE_SET_STAMP = "sha256:925516efcf677562875bd9c030a1a0507a9e5f4ddcbbcc7259e1abb6cc07687d";
 export const RUNNABLE_SET = Object.freeze(["claim.js", "note.js", "recover.js", "run-bounded.js", "state-check.js", "state-roll.js", "trace-render.js", "upstream.js"] as const);
 export const RUNNABLE_SELF = "state-check.js";
 // from install/state-layout.ts
@@ -272,7 +275,10 @@ export type IntegrityKey =
   | "build-request-refused"
   // Plan 47-24 (2026-12-06, GAP-47-15-R07, CON-07): a factory config whose consult.lenses.pin names `risk`, which would
   // make the risk lens always-on; the note is the CON-07 line of install/consult-pin.ts, the validator's own line.
-  | "consult-risk-pin";
+  | "consult-risk-pin"
+  // Plan 49-06 (2026-12-17, UNQ-01): a folder, a subtask or a note the UNQUEUED report needs and could not read, so the
+  // check for role notes without a queue claim is not complete. An UNQUEUED line itself is a report and has no key.
+  | "unqueued-not-checked";
 export function integrityFinding(rel: string, key: IntegrityKey, note: string, line?: number): StateFinding {
   return { rel, key, measured: null, budget: null, unit: null, ...(line === undefined ? {} : { line }), note };
 }
@@ -3269,55 +3275,120 @@ function traceReport(index: StateText): TraceReport {
 
 // ── UNQUEUED: role notes whose work took no queue claim (plan 49-06, UNQ-01) ─────────────────────────────
 
-/** Every sealed note of the live context root, by its folder. The archive context root is closed history. */
-function liveContextNotes(): UnqueuedNote[] {
-  const at = locate(CONTEXT_REL, "directory");
-  if (at.kind !== "inside" || !at.target.isDirectory()) return [];
+/** A path the report needs and could not read, as a finding: a failed read is never "no data" (READ-1). */
+function notChecked(rel: string, condition: string): StateFinding {
+  return integrityFinding(
+    rel,
+    "unqueued-not-checked",
+    `it could not be read (${condition}), so the check for role notes without a queue claim is not complete`,
+  );
+}
+
+/** Why a path that is present was not read, in the words the other reports use. */
+function whyNotLocated(at: Exclude<Located, { kind: "absent" } | { kind: "inside" }>): string {
+  return at.kind === "outside" ? "it resolves outside the repository root" : at.reason;
+}
+
+/**
+ * Every sealed note of the live context root by someone other than the Orchestrator and the gate, and a finding per
+ * task or note file that could not be read. The archive context root is closed history, so it is not read here.
+ */
+function liveRoleNotes(): { readonly notes: UnqueuedNote[]; readonly unread: StateFinding[] } {
   const notes: UnqueuedNote[] = [];
+  const unread: StateFinding[] = [];
+  const at = locate(CONTEXT_REL, "directory");
+  if (at.kind === "absent") return { notes, unread };
+  if (at.kind !== "inside") return { notes, unread: [notChecked(CONTEXT_REL, whyNotLocated(at))] };
   let folders: string[];
   try {
     folders = contextTasks(at.real);
-  } catch {
-    return [];
+  } catch (e) {
+    return { notes, unread: [notChecked(CONTEXT_REL, codeOf(e))] };
   }
   for (const folder of folders) {
     try {
-      for (const { id, by } of readTraceTask(folder, at.real).notes) notes.push({ folder, id, by });
-    } catch {
-      continue;
+      const read = readTraceTask(folder, at.real);
+      for (const { id, by } of read.notes) notes.push({ folder, id, by });
+      for (const s of read.skipped) {
+        if (TRACE_TRUST_SKIP_ARMS.includes(s.arm)) continue;
+        unread.push(notChecked(`${CONTEXT_REL}/${folder}/notes/${s.file}`, s.detail === "" ? s.arm : `${s.arm}: ${s.detail}`));
+      }
+    } catch (e) {
+      unread.push(notChecked(`${CONTEXT_REL}/${folder}`, e instanceof Error ? e.message : String(e)));
     }
   }
-  return notes;
+  return { notes: unqueuedNotes(notes, new Set()), unread };
 }
 
-/** The context folders that the subtask files at `rels` name on their `ref:` line. A file that names none adds none. */
-function refFolders(rels: readonly string[]): string[] {
+/** The context folders some subtasks name. `complete` is false when one of them could not be read, so a name may be missing. */
+type TaskFolders = { readonly folders: readonly string[]; readonly unread: readonly StateFinding[]; readonly complete: boolean };
+const NO_TASK_FOLDERS: TaskFolders = { folders: [], unread: [], complete: true };
+
+/**
+ * The context folders that the subtask files at `rels` name on their `ref:` line. A subtask with no usable `ref:` line
+ * names none. In `claims` the paths were built from the entries of claimed/, so an entry that is not a directory is no
+ * claim (a keeper file), and a claim that holds no subtask file names no folder. In `records` the folder has just listed
+ * each file, so one that is gone was not read.
+ */
+function taskFolders(rels: readonly string[], from: "claims" | "records"): TaskFolders {
   const folders: string[] = [];
+  const unread: StateFinding[] = [];
   for (const rel of rels) {
     const at = locate(rel);
-    if (at.kind !== "inside" || !at.entry.isFile()) continue;
+    if (from === "claims" && (at.kind === "absent" || (at.kind === "error" && at.code === "ENOTDIR"))) continue;
+    if (at.kind === "absent") {
+      unread.push(notChecked(rel, "it vanished after it was listed"));
+      continue;
+    }
+    if (at.kind !== "inside") {
+      unread.push(notChecked(rel, whyNotLocated(at)));
+      continue;
+    }
+    if (at.entry.isSymbolicLink()) {
+      unread.push(notChecked(rel, "it is a symbolic link"));
+      continue;
+    }
     let text: string | null;
     try {
       text = readRegularFileOrNull(at.real, READ_CEILING_BYTES, "subtask");
-    } catch {
+    } catch (e) {
+      unread.push(notChecked(rel, e instanceof ReadPositionRefusal ? e.condition : codeOf(e)));
       continue;
     }
-    const ref = subtaskRefFolder(text ?? "");
+    if (text === null) {
+      unread.push(notChecked(rel, "it vanished after it was seen"));
+      continue;
+    }
+    const ref = subtaskRefFolder(text);
     if (ref.kind === "folder") folders.push(ref.folder);
   }
-  return folders;
+  return { folders, unread, complete: unread.length === 0 };
 }
 
-/** The subtask file of each claim directory: `claimed/<task>/<task>.md`. */
-function claimedSubtasks(listing: Listing): string[] {
-  if (listing.kind !== "listed") return [];
-  return listing.names.filter(isSafeQueueName).map((task) => `${QUEUE_CLAIMED_REL}/${task}/${task}.md`);
+/** The folders the claimed subtasks name: the subtask of a claim is `claimed/<task>/<task>.md`. */
+function claimedFolders(): TaskFolders {
+  const listing = listDirectory(QUEUE_CLAIMED_REL);
+  if (listing.kind === "absent") return NO_TASK_FOLDERS;
+  if (listing.kind === "unlisted") {
+    return { folders: [], unread: [notChecked(QUEUE_CLAIMED_REL, listing.note)], complete: false };
+  }
+  const tasks = listing.names.filter(isSafeQueueName);
+  return taskFolders(tasks.map((task) => `${QUEUE_CLAIMED_REL}/${task}/${task}.md`), "claims");
 }
 
-/** The subtask files a queue record folder holds, under the record rule, whose names the queue can write. */
-function doneSubtasks(dirRel: string, listing: Listing): string[] {
-  if (listing.kind !== "listed") return [];
-  return recordEntryNames(listing.names).filter(isSafeQueueName).map((name) => `${dirRel}/${name}`);
+/**
+ * The folders the records of queue/done/ and its archive name, from the two listings the move-only report already made.
+ * An unlisted folder is that report's own finding, so here it only makes the answer incomplete.
+ */
+function doneFolders(queueDone: MoveOnlyReport): TaskFolders {
+  const rels = (dirRel: string, listing: Listing): string[] =>
+    listing.kind === "listed" ? recordEntryNames(listing.names).map((name) => `${dirRel}/${name}`) : [];
+  const read = taskFolders(
+    [...rels(QUEUE_DONE_REL, queueDone.live), ...rels(QUEUE_DONE_ARCHIVE_REL, queueDone.archive)],
+    "records",
+  );
+  const listed = queueDone.live.kind !== "unlisted" && queueDone.archive.kind !== "unlisted";
+  return { ...read, complete: read.complete && listed };
 }
 
 // ── Sibling programs built together (plan 37-24, D-17, WR-05, AUTH-1) ────────────────────────────────────
@@ -3495,14 +3566,15 @@ try {
   // The UNQUEUED report reads against the order work moves in (plan 49-06): the notes first, then claimed/, then done/
   // and its archive. A subtask is claimed before its notes are written, so a task that moves on during this run is still
   // found at a later stage, and its notes are never reported by mistake.
-  const contextNotes = liveContextNotes();
-  const claimedFolders = refFolders(claimedSubtasks(listDirectory(QUEUE_CLAIMED_REL)));
+  // With no role note there is nothing to report, so no subtask is read. With a subtask that could not be read, a folder
+  // may look unnamed when it is not, so the report names the subtask and no note.
+  const roleNotes = liveRoleNotes();
+  const asked = roleNotes.notes.length > 0;
+  const claimed = asked ? claimedFolders() : NO_TASK_FOLDERS;
   const queueDone = moveOnlyReport(QUEUE_DONE_REL, QUEUE_DONE_ARCHIVE_REL);
-  const doneFolders = refFolders([
-    ...doneSubtasks(QUEUE_DONE_REL, queueDone.live),
-    ...doneSubtasks(QUEUE_DONE_ARCHIVE_REL, queueDone.archive),
-  ]);
-  unqueued = unqueuedNotes(contextNotes, new Set([...claimedFolders, ...doneFolders])).map((n) => ({
+  const done = asked ? doneFolders(queueDone) : NO_TASK_FOLDERS;
+  const named = new Set([...claimed.folders, ...done.folders]);
+  unqueued = (claimed.complete && done.complete ? unqueuedNotes(roleNotes.notes, named) : []).map((n) => ({
     folder: printable(n.folder),
     id: printable(n.id),
     by: printable(n.by),
@@ -3510,6 +3582,8 @@ try {
   const decisions = moveOnlyReport(DECISIONS_REL, DECISIONS_ARCHIVE_REL);
   // Trace freshness comes last (plan 37-09, D-01, D-03): the renderer's model over both context roots.
   const traced = traceReport(traceIndexFile);
+  // The trace compare reads the same notes, so a path it already names is one finding and not two.
+  const notesUnread = roleNotes.unread.filter((u) => !traced.findings.some((t) => t.rel === u.rel));
   trace = { ...traced, findings: sortFindings(traced.findings).map(printableFinding) };
   // The sibling programs' build stamps (plan 37-24, D-17, WR-05): a finding under the marker's severity.
   const skew = runnableSkewFindings();
@@ -3530,6 +3604,9 @@ try {
     ...nfrIntegrity,
     ...queueDone.findings,
     ...decisions.findings,
+    ...notesUnread,
+    ...claimed.unread,
+    ...done.unread,
     ...traced.findings,
     ...skew,
     ...consultRiskPin,
