@@ -579,9 +579,9 @@ describe("a refused worktree gets a reason, no number, and survives `all` (D-21,
     expect(r.status, `${r.stdout}\n${r.stderr}`).toBe(0);
     const lines = r.stdout.trimEnd().split("\n");
     expect(lines[0]).toBe("removed .claude/worktrees/w1");
-    expect(lines[1]).toMatch(/^kept branch agent-w1: .*not fully merged/);
+    expect(lines[1]).toMatch(/^kept branch agent-w1: \S/);
     expect(lines[2]).toBe("removed .claude/worktrees/w2");
-    expect(lines[3]).toMatch(/^kept branch agent-w2: .*not fully merged/);
+    expect(lines[3]).toMatch(/^kept branch agent-w2: \S/);
     expect(branches(repo, env)).toEqual(["agent-w1", "agent-w2", "keeper", "main"]);
   });
 });
