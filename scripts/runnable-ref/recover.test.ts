@@ -11,11 +11,11 @@
 
 import { describe, it, expect, afterAll } from "vitest";
 import { spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fixtureEnv, fixtureGit } from "./upstream-fixture.test-support.js";
-import { makeSalvageRepo, worktreeDigest } from "./recover-fixture.test-support.js";
+import { addAgentWorktree, makeSalvageRepo, worktreeDigest } from "./recover-fixture.test-support.js";
 
 const tmpRoots: string[] = [];
 afterAll(() => {
@@ -219,6 +219,129 @@ describe("salvage of the main checkout (RECOV-02, D-14..D-16)", () => {
     const r = recover(elsewhere, env, "salvage", "t1", "--root", repo);
     expect(r.status, r.stderr).toBe(0);
     expect(salvagedLine(r.stdout).where).toBe("main-checkout");
+  });
+});
+
+/** The line D-18 asks for after a main-checkout snapshot. */
+const HUMAN_LINE = "main-checkout may hold a human's own work in progress";
+
+/** The git directory of the linked worktree at `path`, as git names it. */
+function worktreeGitDir(path: string, env: NodeJS.ProcessEnv): string {
+  return fixtureGit(path, ["rev-parse", "--absolute-git-dir"], env);
+}
+
+describe("salvage of agent worktrees under .claude/worktrees/ (D-15, D-18, D-20; plan 49-04 Task 2)", () => {
+  it("salvages a dirty worktree after the main checkout, names it by its path, and leaves its files and index as they were", () => {
+    const { base, env } = scratch();
+    const repo = makeSalvageRepo(join(base, "repo"), env);
+    const w1 = addAgentWorktree(repo, "w1", env, EDITS);
+    const gitDir = worktreeGitDir(w1, env);
+    const before = checkoutState(w1, gitDir, env);
+    const r = recover(repo, env, "salvage", "t1", "--by", "grugops-engineer-mid");
+    expect(r.status, `${r.stdout}\n${r.stderr}`).toBe(0);
+    const lines = r.stdout.trimEnd().split("\n");
+    expect(lines[0]).toBe("nothing to salvage t1 main-checkout");
+    const s = salvagedLine(r.stdout);
+    expect(s.where).toBe(".claude/worktrees/w1");
+    expect(lines).toContain("ignored .claude/worktrees/w1 secret.env");
+    expect(lines, "no main-checkout warning for a worktree-only salvage").not.toContain(HUMAN_LINE);
+    expect(fixtureGit(repo, ["rev-parse", `refs/heads/${s.branch}`], env)).toBe(s.commit);
+    expect(fixtureGit(repo, ["show", `${s.commit}:notes/draft.md`], env)).toBe("A draft the agent wrote.");
+    expect(checkoutState(w1, gitDir, env)).toEqual(before);
+    expect(checkoutState(repo, join(repo, ".git"), env).branch).toBe("refs/heads/main");
+
+    const again = recover(repo, env, "salvage", "t1", "--by", "grugops-engineer-mid");
+    expect(again.status, again.stderr).toBe(0);
+    expect(again.stdout).toContain(`already salvaged t1 ${s.branch} ${s.commit} .claude/worktrees/w1`);
+  });
+
+  it("salvages a dirty main checkout and two dirty worktrees in path order, and no snapshot holds a worktree", () => {
+    const { base, env } = scratch();
+    const repo = makeSalvageRepo(join(base, "repo"), env, { edits: { untracked: { "main.md": "m\n" } } });
+    addAgentWorktree(repo, "w2", env, { untracked: { "two.md": "2\n" } });
+    addAgentWorktree(repo, "w1", env, { tracked: { "a.txt": "line one\nedited in w1\n" } });
+    const r = recover(repo, env, "salvage", "t1");
+    expect(r.status, r.stderr).toBe(0);
+    const salvaged = r.stdout.split("\n").filter((l) => l.startsWith("salvaged "));
+    expect(salvaged.map((l) => l.split(" ")[4])).toEqual(["main-checkout", ".claude/worktrees/w1", ".claude/worktrees/w2"]);
+    for (const line of salvaged) {
+      const paths = commitPaths(repo, line.split(" ")[3] as string, env);
+      expect(paths.filter((p) => p.startsWith(".claude/")), line).toEqual([]);
+    }
+  });
+
+  it("a worktree outside .claude/worktrees/ is neither salvaged nor named (D-20)", () => {
+    const { base, env } = scratch();
+    const repo = makeSalvageRepo(join(base, "repo"), env);
+    const outside = join(base, "outside-wt");
+    fixtureGit(repo, ["worktree", "add", "-q", "-b", "human-work", outside], env);
+    writeFileSync(join(outside, "human.md"), "a human's worktree\n");
+    const r = recover(repo, env, "salvage", "t1");
+    expect(r.status, r.stderr).toBe(0);
+    expect(r.stdout).toBe("nothing to salvage t1 main-checkout\n");
+    expect(fixtureGit(repo, ["for-each-ref", "refs/heads/grugops/"], env)).toBe("");
+  });
+
+  it("a locked worktree is still snapshotted, and one whose directory is gone is skipped", () => {
+    const { base, env } = scratch();
+    const repo = makeSalvageRepo(join(base, "repo"), env);
+    const locked = addAgentWorktree(repo, "locked", env, { untracked: { "l.md": "l\n" } });
+    fixtureGit(repo, ["worktree", "lock", "--reason", "agent x", locked], env);
+    const gone = addAgentWorktree(repo, "gone", env, { untracked: { "g.md": "g\n" } });
+    rmSync(gone, { recursive: true, force: true });
+    const r = recover(repo, env, "salvage", "t1");
+    expect(r.status, r.stderr).toBe(0);
+    expect(salvagedLine(r.stdout).where).toBe(".claude/worktrees/locked");
+    expect(r.stdout).not.toContain("gone");
+  });
+
+  for (const linked of [".claude/worktrees", ".claude"]) {
+    it(`a symbolic link at ${linked} is refused by name, exit 1, after the main checkout is salvaged`, () => {
+      const { base, env } = scratch();
+      const repo = makeSalvageRepo(join(base, "repo"), env, { edits: { untracked: { "main.md": "m\n" } } });
+      const store = join(base, "store");
+      mkdirSync(join(store, "worktrees"), { recursive: true });
+      if (linked === ".claude") symlinkSync(store, join(repo, ".claude"));
+      else {
+        mkdirSync(join(repo, ".claude"));
+        symlinkSync(join(store, "worktrees"), join(repo, ".claude", "worktrees"));
+      }
+      const target = join(store, "worktrees", "w1");
+      fixtureGit(repo, ["worktree", "add", "-q", "-b", "agent-w1", target], env);
+      writeFileSync(join(target, "hidden.md"), "h\n");
+      const r = recover(repo, env, "salvage", "t1");
+      expect(r.status, `${r.stdout}\n${r.stderr}`).toBe(1);
+      const lines = r.stdout.trimEnd().split("\n");
+      expect(lines[0]).toMatch(/^salvaged t1 grugops\/salvage\/t1-\d{8}-[0-9a-f]{7} [0-9a-f]{40} main-checkout$/);
+      expect(lines).toContain("refused .claude/worktrees is a symbolic link; worktrees there were not salvaged");
+      expect(r.stdout).not.toContain("w1");
+    });
+  }
+
+  it("an unborn HEAD with an untracked file gets a salvage commit with no parent (49-RESEARCH.md A6)", () => {
+    const { base, env } = scratch();
+    const repo = makeSalvageRepo(join(base, "repo"), env, { unborn: true, edits: { untracked: { "draft.md": "d\n" } } });
+    const before = checkoutState(repo, join(repo, ".git"), env);
+    const r = recover(repo, env, "salvage", "t1");
+    expect(r.status, r.stderr).toBe(0);
+    const s = salvagedLine(r.stdout);
+    expect(fixtureGit(repo, ["log", "-1", "--format=%P", s.commit], env)).toBe("");
+    expect(commitPaths(repo, s.commit, env)).toEqual([".gitignore", "draft.md"]);
+    expect(checkoutState(repo, join(repo, ".git"), env)).toEqual(before);
+    expect(before.head, "PREMISE: HEAD names no commit").toBe("");
+  });
+
+  it("the line after a main-checkout snapshot says it may hold a human's own work (D-18)", () => {
+    const { base, env } = scratch();
+    const repo = makeSalvageRepo(join(base, "repo"), env, { edits: EDITS });
+    const first = recover(repo, env, "salvage", "t1").stdout.split("\n");
+    expect(first[0]).toMatch(/^salvaged t1 /);
+    expect(first[1]).toBe(HUMAN_LINE);
+    const again = recover(repo, env, "salvage", "t1").stdout.split("\n");
+    expect(again[0]).toMatch(/^already salvaged t1 /);
+    expect(again[1]).toBe(HUMAN_LINE);
+    const clean = makeSalvageRepo(join(base, "clean"), env);
+    expect(recover(clean, env, "salvage", "t1").stdout).not.toContain(HUMAN_LINE);
   });
 });
 

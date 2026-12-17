@@ -42,6 +42,12 @@
 // asserts exit 125, an empty stdout and one `Error: ` line; the census covers run-bounded.ts and .js like every other
 // runnable; and two rows hold the 124 and 123 its header contract prints equal to RUN_BOUNDED_EXIT.
 //
+// RECOVER.JS (plan 49-04, RECOV-02, D-12, 2026-12-17). Its one command, `salvage`, makes local salvage branches and then
+// prints every line in one write at the end, so its row runs `salvage --root` against a scratch git repository with an
+// uncommitted edit, built by recover-fixture.test-support.ts under a scratch HOME, and injects the throw at that single
+// write: exit 2, nothing on stdout, and one line that names the salvage branch that stands. The census below then
+// covers recover.ts and recover.js like every other runnable.
+//
 // NOTE.JS TAKES NO ROOT AT ALL. Its store is the working directory's, so its rows run through runNote, with the fixture
 // as the working directory and the ambient root names blank, so the dial comes from the fixture.
 //
@@ -69,7 +75,8 @@ import {
   QUEUE_REL,
   TRACE_DIR_REL,
 } from "../../install/state-layout.js";
-import { SYNTHETIC_ENTRY, fixtureEnv, makeProduct, makeUpstream, syntheticFiles } from "./upstream-fixture.test-support.js";
+import { SYNTHETIC_ENTRY, fixtureEnv, fixtureGit, makeProduct, makeUpstream, syntheticFiles } from "./upstream-fixture.test-support.js";
+import { makeSalvageRepo } from "./recover-fixture.test-support.js";
 import {
   FAULT_LOG_ENV,
   FAULT_SPEC_ENV,
@@ -86,7 +93,8 @@ import {
 import { RUN_BOUNDED_EXIT } from "../bounded-run-model.js";
 
 const HERE = import.meta.dirname;
-const RUNNABLES = ["trace-render", "state-check", "state-roll", "claim", "note", "upstream"] as const;
+// 2026-12-17, plan 49-04 (RECOV-02, D-12): recover joins the runnables that promise exit 2.
+const RUNNABLES = ["trace-render", "state-check", "state-roll", "claim", "note", "upstream", "recover"] as const;
 type Runnable = (typeof RUNNABLES)[number];
 
 /** Each runnable's could-not-run sentence for an unexpected throw: the last words of its one stderr line. */
@@ -97,6 +105,7 @@ const STOPPED: Record<Runnable, { readonly opens: string; readonly ends: string 
   claim: { opens: "Error: the queue tool stopped unexpectedly (", ends: " The command did not finish.\n" },
   note: { opens: "Error: the note tool stopped unexpectedly (", ends: " The command did not finish.\n" },
   upstream: { opens: "Error: the upstream reader stopped unexpectedly (", ends: " The command did not finish.\n" },
+  recover: { opens: "Error: the recovery tool stopped unexpectedly (", ends: " The command did not finish.\n" },
 };
 
 const ctxio: typeof import("../context-io.js") = await import(pathToFileURL(join(HERE, "..", "context-io.js")).href);
@@ -126,6 +135,7 @@ const HOST: Record<Runnable, string> = {
   claim: hostCopy("claim"),
   note: hostCopy("note"),
   upstream: hostCopy("upstream"),
+  recover: hostCopy("recover"),
 };
 
 /**
@@ -578,6 +588,30 @@ describe("EXIT-1: upstream.js, an unexpected throw past every inner catch is exi
     expectStopped("upstream", r);
     expect(r.stderr).toContain(`stopped unexpectedly (${INJECTED_STDOUT_MESSAGE}).`);
     expect(treeDigest(root)).toEqual(before);
+  });
+});
+
+describe("EXIT-1: recover.js, an unexpected throw past every inner catch is exit 2, and no message denies a branch (plan 49-04, D-12)", () => {
+  it("salvage: a throw at its one stdout write is exit 2 with nothing on stdout, and the message names the branch that stands", () => {
+    const base = mkTmp("grugops-exit-contract-recover-");
+    const home = join(base, "home");
+    const env = fixtureEnv(home);
+    const repo = makeSalvageRepo(join(base, "repo"), env, { edits: { untracked: { "draft.md": "d\n" } } });
+    // The run reads git under its own scrubbed environment; a scratch HOME keeps the developer's git config out of it.
+    const scratchHome = { HOME: home, XDG_CONFIG_HOME: home };
+    const plain = runPlainEnv(scratchHome, "recover", "salvage", "t0", "--root", makeSalvageRepo(join(base, "plain"), env, { edits: { untracked: { "x.md": "x\n" } } }));
+    expect(plain.status, `PREMISE: the run reaches its single stdout write\n${plain.stderr}`).toBe(0);
+    expect(plain.stdout, "PREMISE: the run reaches its single stdout write").toMatch(/^salvaged t0 /);
+
+    const r = runFaulted(HOST.recover, ["salvage", "t1", "--root", repo], STDOUT_THROW, {
+      scratch: mkTmp("grugops-exit-contract-fault-"),
+      cwd: dirname(HOST.recover),
+      env: { ...NO_ORIGIN, ...scratchHome },
+    });
+    expectStopped("recover", r);
+    const branch = /The salvage branches it made stand: (\S+?)\. The command did not finish\./.exec(r.stderr)?.[1];
+    expect(branch, r.stderr).toMatch(/^grugops\/salvage\/t1-\d{8}-[0-9a-f]{7}$/);
+    expect(fixtureGit(repo, ["rev-parse", "--verify", `refs/heads/${branch as string}`], env), "the named branch is on disk").toMatch(/^[0-9a-f]{40}$/);
   });
 });
 
