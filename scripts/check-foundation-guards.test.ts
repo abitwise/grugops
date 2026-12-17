@@ -2604,8 +2604,20 @@ const SECTION_EXTENT_OWNER_COUNT = 1;
  *   Re-derived rather than incremented: `git ls-files '*.ts'` minus the `.test.ts` and `.d.ts` members reports 132
  *   with the module tracked, and `git diff 924aae2f..7101b365 --name-status` adds no other non-test module
  *   (2026-12-08, post-wave fix of plan 47.1-01).
+ *
+ * 132 -> 134 (plan 49-01, BOUND-01, BOUND-02, D-01..D-07), TWO MODULES:
+ *   - `scripts/bounded-run-model.ts` — the one grammar of the `bounded_run` config object, the `--time` and
+ *     `--memory` argument rules and the run-bounded exit codes, embedded into run-bounded.ts and imported by the
+ *     structure validator. It imports nothing and does no I/O.
+ *   - `scripts/runnable-ref/run-bounded.ts` — the host bounded runner: it spawns one command in exec form and stops
+ *     its process tree at the wall-clock limit. Its generated region carries the model; its hand-written part reads
+ *     the config and spawns and kills the child.
+ *   BOTH OWNER ANSWERS ARE UNCHANGED: neither declares a function named for the frontmatter parser, builds a section
+ *     bound, or reads a grant or spawn verdict. Their committed `.js` twins landed in the same commit as the modules.
+ *   Re-derived rather than incremented: `git ls-files '*.ts'` minus the `.test.ts` and `.d.ts` members reports 134
+ *   with both modules staged (2026-12-17, plan 49-01).
  */
-const NON_TEST_MODULE_COUNT = 132;
+const NON_TEST_MODULE_COUNT = 134;
 
 // ─────────────────────────────────────────────────────────────────────────────────────────────
 // (Plan 29-40, gap G-29-1 of 29-UAT.md, closing V-29-35-01) THE FRONTMATTER-PARSER NAME OWNER SET.
@@ -3293,7 +3305,11 @@ describe("LANG-07: exactly ONE module owns the section-extent predicate (plan 29
     // imports ../install/host-tools.js and ./generate-host-entries.js, so both readers agree on its import set.
     // Re-derived: `ls scripts/*.ts` minus the tests and the `.d.ts` files reports 83 with the module tracked
     // (2026-12-03).
-    expect(flat.length, "the `scripts/`-scoped reader's own corpus").toBe(83);
+    // 83 → 84 (plan 49-01, BOUND-01, BOUND-02): `scripts/bounded-run-model.ts`, the `bounded_run` grammar and the
+    // run-bounded argument rules; the plan-49-01 runnable under scripts/runnable-ref/ sits outside this flat reader. It
+    // imports nothing, so both readers agree on its empty import set. Re-derived: `ls scripts/*.ts` minus the tests
+    // and the `.d.ts` files reports 84 with the module tracked (2026-12-17).
+    expect(flat.length, "the `scripts/`-scoped reader's own corpus").toBe(84);
     let compared = 0;
     for (const n of flat) {
       for (const spec of ["frontmatter", "canonical-frontmatter", "audit-model"]) {
@@ -3340,7 +3356,8 @@ describe("LANG-07: exactly ONE module owns the section-extent predicate (plan 29
     // 80 → 81 (plan 46-13): `release-ci-gate.ts`, three specs per module as ever (2026-11-29).
     // 81 → 82 (plan 47-01): `consult-model.ts`, three specs per module as ever (2026-12-03).
     // 82 → 83 (plan 47-05): `host-subagents.ts`, three specs per module as ever (2026-12-03).
-    expect(compared, "the comparison must really have run over the whole corpus").toBe(83 * 3);
+    // 83 → 84 (plan 49-01): `bounded-run-model.ts`, three specs per module as ever (2026-12-17).
+    expect(compared, "the comparison must really have run over the whole corpus").toBe(84 * 3);
     // NON-VACUITY: the comparison would be clean over two readers that both return nothing, so at
     // least one module must have produced a non-empty answer through the NEW reader.
     expect(
@@ -3601,7 +3618,10 @@ describe("LANG-07: exactly ONE module owns the section-extent predicate (plan 29
       // (2026-12-03).
       // 82 → 83 (plan 47-05, HOST-01, HOST-02): `host-subagents.ts`, the same module the flat reader gained; both pins
       // move in one commit for the same reason. Re-derived: `ls scripts/*.ts` minus the tests reports 83 (2026-12-03).
-    ).toBe(83);
+      // 83 → 84 (plan 49-01, BOUND-01, BOUND-02): `bounded-run-model.ts`, the same module the flat reader gained; both
+      // pins move in one commit for the same reason. Re-derived: `ls scripts/*.ts` minus the tests reports 84
+      // (2026-12-17).
+    ).toBe(84);
 
     // THE ELEMENT COUNT, DERIVED INDEPENDENTLY OF THE WALK THAT PRODUCES IT. A vacuity floor catches
     // an EMPTY denominator and has never caught a SILENTLY SHORT one, so the set is compared against
@@ -10491,7 +10511,14 @@ const censusRelationshipFindings = (c: TripwireCensus): string[] => {
 // role sub-agent renderer (the five host shapes, the paths, the spawn-grant scan, the TOML escaping). The pin moved
 // because a module landed, not to make a red go away. Re-derived rather than incremented: `ls scripts/*.test.ts | wc
 // -l` reports 94 on this tree (2026-12-03, plan 47-05).
-const TRIPWIRE_MODULES = 94;
+//
+// 94 -> 95 (plan 49-01, 2026-12-17): ONE test module, `scripts/bounded-run-model.test.ts` — the unit cases of the
+// `bounded_run` grammar (the per-key fallback, the default-at-most-ceiling rule, the validator findings) and the
+// `--time` and `--memory` argument rules with their boundary and precision edges. The plan's other test module,
+// `scripts/runnable-ref/run-bounded.test.ts`, sits outside this flat scan. The pin moved because a module landed, not to
+// make a red go away. Re-derived rather than incremented: `ls scripts/*.test.ts | wc -l` reports 95 on this tree
+// (2026-12-17, plan 49-01).
+const TRIPWIRE_MODULES = 95;
 /**
  * Corpus-derived floors, expressed as RATES so the floor grows with the corpus it floors.
  * Each is set well below its measured live value: the point is to catch a measurement that

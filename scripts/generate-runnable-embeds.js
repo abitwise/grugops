@@ -226,6 +226,13 @@ export function runnableSpecs(set) {
  * `risk` pin in consult.lenses.pin with that line. It imports nothing, so its place in the row is free. The claim.ts and
  * note.ts rows embed scripts/consult-model.ts, which now imports the line from install/consult-pin.ts, but their roots
  * do not reach parseConsultConfig, so neither row reaches that import and neither changes. EMBED_SPEC_COUNT stays 7.
+ * Plan 49-01 (2026-12-17, BOUND-01, BOUND-02, D-01..D-07) adds the row of the host bounded runner,
+ * scripts/runnable-ref/run-bounded.ts, a runnable, so run-bounded.js joins RUNNABLE_SET and the build stamp, which moves
+ * in every runnable's region. Its authorities are the state directory name from install/state-layout.ts (for the walk up
+ * to the `.grugops` directory whose config it reads), the output sanitizer from scripts/state-rules.ts, and last
+ * scripts/bounded-run-model.ts, which imports nothing: the `bounded_run` defaults and parser, the `--time` and
+ * `--memory` argument rules, the byte and GiB arithmetic and the exit codes, so the runnable restates no bound. The row
+ * sits after the upstream.ts row and before the module row. EMBED_SPEC_COUNT moves from 7 to 8.
  */
 export const EMBED_SPECS = Object.freeze([
     {
@@ -579,6 +586,25 @@ export const EMBED_SPECS = Object.freeze([
         ],
     },
     {
+        target: "scripts/runnable-ref/run-bounded.ts",
+        authorities: [
+            { module: "install/state-layout.ts", roots: ["GRUGOPS_DIR_REL"] },
+            { module: "scripts/state-rules.ts", roots: ["stripControlChars"] },
+            {
+                module: "scripts/bounded-run-model.ts",
+                roots: [
+                    "BOUNDED_RUN_DEFAULTS",
+                    "RUN_BOUNDED_EXIT",
+                    "parseBoundedRunConfig",
+                    "parseTimeArg",
+                    "parseMemoryArg",
+                    "memoryBytesFromPercent",
+                    "formatGiB",
+                ],
+            },
+        ],
+    },
+    {
         target: "install/state-migrate.ts",
         kind: "module",
         authorities: [
@@ -630,8 +656,9 @@ export const EMBED_SPECS = Object.freeze([
  * 2026-11-04, plan 41-03: five rows; the new one is the host queue tool, scripts/runnable-ref/claim.ts (RUN-05, D-01).
  * 2026-11-05, plan 41-07: six rows; the new one is the host note writer, scripts/runnable-ref/note.ts (RUN-02, D-35).
  * 2026-11-25, plan 44-01: seven rows; the new one is the host upstream reader, scripts/runnable-ref/upstream.ts (UP-01, D-08).
+ * 2026-12-17, plan 49-01: eight rows; the new one is the host bounded runner, scripts/runnable-ref/run-bounded.ts (BOUND-01, D-07).
  */
-export const EMBED_SPEC_COUNT = 7;
+export const EMBED_SPEC_COUNT = 8;
 /** Names the generator never embeds, each with the reason it gives. */
 const REFUSED_NAMES = Object.freeze({
     LEGACY_STATE_ROOT_REL: "its quoted value is the spelling the old-state-path gate counts (research Pitfall 2); choose roots whose " +

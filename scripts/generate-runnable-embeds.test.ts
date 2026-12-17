@@ -348,7 +348,10 @@ describe("the build stamp in every committed region (plan 37-24, D-17, WR-05, AU
 
   // 2026-11-25, plan 44-01 (UP-01, D-08): six runnable targets; the new one is the host upstream reader,
   // scripts/runnable-ref/upstream.ts, and the one generation that added it moved every stamp.
-  it("each of the six runnable targets holds exactly one stamp line inside its region, and the six stamps are equal", () => {
+  // 2026-12-17, plan 49-01 (BOUND-01, D-07): six -> seven runnable targets; the new one is the host bounded runner,
+  // scripts/runnable-ref/run-bounded.ts, after upstream.ts in EMBED_SPECS order, and the one generation that added it
+  // moved every stamp.
+  it("each of the seven runnable targets holds exactly one stamp line inside its region, and the seven stamps are equal", () => {
     expect(RUNNABLES.map((s) => s.target)).toEqual([
       "scripts/runnable-ref/state-check.ts",
       "scripts/runnable-ref/trace-render.ts",
@@ -356,6 +359,7 @@ describe("the build stamp in every committed region (plan 37-24, D-17, WR-05, AU
       "scripts/runnable-ref/claim.ts",
       "scripts/runnable-ref/note.ts",
       "scripts/runnable-ref/upstream.ts",
+      "scripts/runnable-ref/run-bounded.ts",
     ]);
     const stamps = RUNNABLES.map((s) => {
       const text = readFileSync(join(ROOT, s.target), "utf8");
@@ -376,8 +380,10 @@ describe("the build stamp in every committed region (plan 37-24, D-17, WR-05, AU
       expect(readRunnableStamp(text), js).toEqual({ kind: "stamp", stamp: own });
       // 2026-11-25, plan 44-01 (UP-01, D-08): the generated line, copied from the committed upstream.js; upstream.js
       // joins the set in the generator's order.
+      // 2026-12-17, plan 49-01 (BOUND-01, D-07): run-bounded.js joins the set, copied from the committed
+      // run-bounded.js after the regeneration; the set is written in name order.
       expect(text).toContain(
-        'export const RUNNABLE_SET = Object.freeze(["claim.js", "note.js", "state-check.js", "state-roll.js", "trace-render.js", "upstream.js"]);',
+        'export const RUNNABLE_SET = Object.freeze(["claim.js", "note.js", "run-bounded.js", "state-check.js", "state-roll.js", "trace-render.js", "upstream.js"]);',
       );
       const self = s.target.split("/").pop()?.replace(/\.ts$/, ".js") ?? "";
       expect(text.split("\n").filter((l) => l.startsWith("export const RUNNABLE_SELF = "))).toEqual([
@@ -560,8 +566,12 @@ describe("the build stamp moves with every authority and cannot be hand-written 
   // 2026-11-25, plan 44-03 (UP-02, D-08): the installer row `tools/grugops/upstream.js` landed, so NOT_YET_INSTALLED is
   // empty and every target's .js is installed. The list stays, empty, so a future runnable added before its installer
   // row has one named place to wait.
-  it("RUNNABLE_SET equals the installer's destination names for the EMBED_SPECS targets' .js, two-sided, count 6", () => {
-    const NOT_YET_INSTALLED: readonly string[] = [];
+  // 2026-12-17, plan 49-01 (BOUND-01, D-07): count 6 -> 7. run-bounded.js is generated and stamped by plan 49-01, and
+  // plan 49-07 adds its installer row (`tools/grugops/run-bounded.js`, one count move for both new runnables). Until
+  // then it waits in NOT_YET_INSTALLED, asserted both ways below, so this case turns red the moment plan 49-07 lands
+  // the row, and that plan empties NOT_YET_INSTALLED again.
+  it("RUNNABLE_SET equals the installer's destination names for the EMBED_SPECS targets' .js, two-sided, count 7", () => {
+    const NOT_YET_INSTALLED: readonly string[] = ["scripts/runnable-ref/run-bounded.js"];
     // The RUNNABLES rows are read from install/install.ts's syntax tree: the array literal bound to `RUNNABLES`.
     // install.ts runs on import, so it is never imported here.
     const installTs = join(ROOT, "install", "install.ts");
@@ -601,7 +611,7 @@ describe("the build stamp moves with every authority and cannot be hand-written 
       const m = /^export const RUNNABLE_SET = Object\.freeze\((\[.*\]) as const\);$/.exec(line[0] as string);
       expect(m, s.target).not.toBeNull();
       const set = JSON.parse((m as RegExpExecArray)[1] as string) as string[];
-      expect(set).toHaveLength(6);
+      expect(set).toHaveLength(7);
       expect([...set].sort(), `${s.target}: RUNNABLE_SET against the installer`).toEqual([...expectedSet].sort());
       expect([...expectedSet].sort(), "the other direction").toEqual([...set].sort());
     }
@@ -612,10 +622,12 @@ describe("the build stamp moves with every authority and cannot be hand-written 
 
 describe("a module row is generated and fresh but never stamped (plan 38-02)", () => {
   // 2026-11-25, plan 44-01 (UP-01, D-08): seven rows; the new runnable is the host upstream reader.
-  it("EMBED_SPEC_COUNT is 7: six runnables and one module, install/state-migrate.ts", () => {
-    expect(EMBED_SPEC_COUNT).toBe(7);
-    expect(EMBED_SPECS.length).toBe(7);
-    expect(RUNNABLES).toHaveLength(6);
+  // 2026-12-17, plan 49-01 (BOUND-01, D-07): 7 -> 8 rows; the new runnable is the host bounded runner,
+  // scripts/runnable-ref/run-bounded.ts. Re-derived: EMBED_SPECS holds seven runnable rows and one module row.
+  it("EMBED_SPEC_COUNT is 8: seven runnables and one module, install/state-migrate.ts", () => {
+    expect(EMBED_SPEC_COUNT).toBe(8);
+    expect(EMBED_SPECS.length).toBe(8);
+    expect(RUNNABLES).toHaveLength(7);
     expect(MODULES.map((s) => s.target)).toEqual(["install/state-migrate.ts"]);
   });
 

@@ -2132,6 +2132,8 @@ describe("30-03 D-13 — the derived, pinned set of config-resolving sites", () 
       "the host note writer (plan 41-07, D-35): its generated region copies the one reader, because the embedded `appendNote` admits through it. A copy the freshness gate holds equal to the authority, so not a second reader, and its hand-written part reads no dial.",
     "scripts/runnable-ref/upstream.ts":
       "the host upstream reader (plan 44-01, D-08, D-13): reads only the `upstream` block, through its generated copy of parseUpstreamConfig, to check each declared source at its pin. A NON-GOVERNANCE reader that decides no checkpoint and writes nothing; it spells the file name itself, as claim.ts does, because it is a kit-shipped runnable with no context-io.js beside it on a host.",
+    "scripts/runnable-ref/run-bounded.ts":
+      "the host bounded runner (plan 49-01, BOUND-01, BOUND-02, D-04): reads only the `bounded_run` block, through its generated copy of parseBoundedRunConfig, from the first .grugops directory found walking up from the working directory, to bound one command's wall clock and memory. A NON-GOVERNANCE reader that decides no checkpoint and writes nothing; it spells the file name itself, as claim.ts does, because it is a kit-shipped runnable with no context-io.js beside it on a host.",
     "scripts/runnable-ref/upstream-fixture.test-support.ts":
       "test harness (plan 44-01): WRITES a synthetic `upstream` declaration into a scratch product's .grugops/factory.config.json so upstream.test.ts can run the committed upstream.js. It opens no config for a value and reads no dial.",
   };
@@ -2200,8 +2202,16 @@ describe("30-03 D-13 — the derived, pinned set of config-resolving sites", () 
    * is a test harness that WRITES a synthetic declaration into a scratch product and reads no dial.
    * Re-derived by the scan below: 16 sites with both modules tracked. AUTO-06's one governance reader is
    * unmoved.
+   *
+   * 16 → 17 (2026-12-17, plan 49-01, BOUND-01, BOUND-02, D-04). ONE ENTRANT, and the question was asked of
+   * it: is `scripts/runnable-ref/run-bounded.ts` a second GOVERNANCE READER? It is not. It reads the
+   * `bounded_run` block and nothing else, through its generated copy of scripts/bounded-run-model.ts
+   * parseBoundedRunConfig, to bound one command's wall clock and memory; it decides no checkpoint and writes
+   * nothing, and it spells the file name itself for the reason claim.ts does. scripts/bounded-run-model.ts
+   * names the file only in comments, so the scan counts it as a mention and not a site. Re-derived by the
+   * scan below: 17 sites with the module tracked. AUTO-06's one governance reader is unmoved.
    */
-  const CONFIG_PATH_SITE_COUNT = 16;
+  const CONFIG_PATH_SITE_COUNT = 17;
 
   /**
    * Refuse a zero-length set BY NAME rather than reporting a pass over nothing. This mirrors
