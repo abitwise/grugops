@@ -38,11 +38,13 @@
 //   child's code → no limit fired: the command's own exit code, or 128 plus the signal number when a signal ended it.
 //   exit 124     → the time limit fired (as GNU `timeout`): the process tree was killed.
 //   exit 123     → the memory limit fired inside the systemd scope: the scope's process tree was killed.
-//   exit 125     → run-bounded could not run: a bad argument, a limit above its ceiling, a config it cannot read, a
-//                  damaged config (not valid JSON, a top level or `bounded_run` that is not an object, or an
-//                  unusable ceiling; the line names the file), a bare `.cmd` or `.bat` command on Windows, or an
-//                  unexpected error. Nothing starts, and an unexpected error after the start kills the process tree
-//                  first.
+//   exit 125     → run-bounded could not run: a bad argument, a handle the grammar refuses or a mode beside anything
+//                  else, a limit above its ceiling, a config it cannot read, a damaged config (not valid JSON, a top
+//                  level or `bounded_run` that is not an object, or an unusable ceiling; the line names the file), a
+//                  bare `.cmd` or `.bat` command on Windows, or an unexpected error. Nothing starts, and an
+//                  unexpected error after the start kills the process tree first.
+//   exit 0       → also for --check-left and --stop-left: `nothing left H` or `stopped H (N processes)` on stdout.
+//   exit 1       → also for --check-left and --stop-left, with two meanings the stdout line tells apart: a `left running:` line means something still runs; a `refused H: REASON` line means the handle was refused and nothing was signalled.
 //   exit 126/127 → the command was found but is not executable / was not found.
 // Its own lines go to stderr, so the command's stdout stays the caller's to pipe. The first line names the limits that
 // apply, such as `run-bounded: time 600 s enforced; memory 7.4 GiB enforced (systemd scope)` or
@@ -372,7 +374,10 @@ function stoppedUnexpectedly(e: unknown): never {
   const message = e instanceof Error ? e.message : String(e);
   const running = child !== null && !childReaped;
   if (running) stopTree();
-  if (route?.kind === "scope") resetFailed(route.unit);
+  if (route?.kind === "scope") {
+    if (running) endScope(route.unit);
+    else resetFailed(route.unit);
+  }
   process.stderr.write(
     `Error: run-bounded stopped unexpectedly (${printable(message)}).` +
       `${running ? " The command's process tree was killed." : " No command was started."}\n`,
@@ -547,24 +552,46 @@ function resetFailed(unit: string): void {
 }
 
 /**
+ * Stop `unit`'s scope and clear its failed state, then read again, briefly, until systemd no longer lists it, so no unit
+ * is left behind after a kill or after a run that left nothing (plan 49-15, IN-01, T-49-05). A stop of a unit that is
+ * already gone exits 5 and does no harm; every status here is ignored.
+ */
+function endScope(unit: string): void {
+  for (let i = 0; i < RESULT_READS; i += 1) {
+    nodeChild.spawnSync("systemctl", ["--user", "stop", `${unit}.scope`], { stdio: "ignore", shell: false, timeout: CONTROL_TIMEOUT_MS });
+    resetFailed(unit);
+    const fields = unitFields(unit, ["LoadState"]);
+    if (fields === null || fields.get("LoadState") !== "loaded") return;
+    pause(50);
+  }
+}
+
+/** The properties `names` of `unit`'s scope as this user's systemd shows them, or null when it cannot be asked. */
+function unitFields(unit: string, names: readonly string[]): Map<string, string> | null {
+  const r = nodeChild.spawnSync("systemctl", ["--user", "show", `${unit}.scope`, ...names.flatMap((n) => ["-p", n])], {
+    encoding: "utf8",
+    shell: false,
+    stdio: ["ignore", "pipe", "ignore"],
+    timeout: CONTROL_TIMEOUT_MS,
+  });
+  if (r.error !== undefined || r.status !== 0) return null;
+  return new Map(
+    (r.stdout ?? "")
+      .split("\n")
+      .filter((l) => l.includes("="))
+      .map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1).trim()] as const),
+  );
+}
+
+/**
  * The scope's `Result` once systemd has settled it: `oom-kill`, `timeout`, another value, or null when it cannot be
  * read. After a signal death systemd may still be stopping the scope, so it is read again, briefly, until it names a
  * limit or the scope is no longer active or deactivating.
  */
 function scopeResult(unit: string, settle: boolean): string | null {
   for (let i = 0; i < RESULT_READS; i += 1) {
-    const r = nodeChild.spawnSync("systemctl", ["--user", "show", `${unit}.scope`, "-p", "ActiveState", "-p", "Result"], {
-      encoding: "utf8",
-      shell: false,
-      timeout: CONTROL_TIMEOUT_MS,
-    });
-    if (r.error !== undefined || r.status !== 0) return null;
-    const fields = new Map(
-      (r.stdout ?? "")
-        .split("\n")
-        .filter((l) => l.includes("="))
-        .map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1).trim()] as const),
-    );
+    const fields = unitFields(unit, ["ActiveState", "Result"]);
+    if (fields === null) return null;
     const result = fields.get("Result") ?? null;
     const state = fields.get("ActiveState") ?? "";
     if (result === "oom-kill" || result === "timeout") return result;
@@ -775,6 +802,94 @@ function groupMode(stop: boolean, raw: string, handle: { readonly pgid: number; 
   }
 }
 
+/** What a scope holds now: systemd cannot be asked, the unit has ended, or it runs with `count` processes. */
+type ScopeState =
+  | { readonly kind: "unreadable" }
+  | { readonly kind: "gone" }
+  | { readonly kind: "running"; readonly members: readonly ProcStat[] | null; readonly count: number };
+
+/**
+ * The state of `unit`'s scope. An active scope's members are the pids in `cgroup.procs` under its ControlGroup that
+ * still run, named from /proc; when that file cannot be read, the count is TasksCurrent alone, with no names.
+ */
+function scopeState(unit: string): ScopeState {
+  const f = unitFields(unit, ["LoadState", "ActiveState", "ControlGroup", "TasksCurrent"]);
+  if (f === null) return { kind: "unreadable" };
+  const active = f.get("ActiveState") ?? "";
+  if (f.get("LoadState") !== "loaded" || active === "inactive" || active === "failed") return { kind: "gone" };
+  const cgroup = f.get("ControlGroup") ?? "";
+  let members: ProcStat[] | null = null;
+  if (cgroup.startsWith("/") && !cgroup.split("/").includes("..")) {
+    try {
+      members = nodeFs
+        .readFileSync(`/sys/fs/cgroup${cgroup}/cgroup.procs`, "utf8")
+        .split("\n")
+        .filter((t) => PROC_PID_RE.test(t))
+        .map((t) => procStatOf(Number(t)))
+        .filter((p): p is ProcStat => p !== null && p.state !== "Z");
+    } catch {
+      members = null;
+    }
+  }
+  const tasks = f.get("TasksCurrent") ?? "";
+  const count = members !== null ? members.length : PROC_PID_RE.test(tasks) ? Number(tasks) : 0;
+  return { kind: "running", members, count };
+}
+
+/** The `left running:` line for a scope that still runs: systemd ends its processes at the time limit. */
+function scopeLine(unit: string, members: readonly ProcStat[] | null, count: number | null): string {
+  return leftRunningLine(members === null ? [] : named(members), true, unit, count);
+}
+
+/**
+ * On the scope route, after the command ended with no limit fired and no signal forwarded: the line naming what is
+ * still in the scope (a process that called setsid included), or null when the scope holds nothing. It looks every
+ * LEFTOVER_POLL_MS for at most LEFTOVER_GRACE_MS and signals nothing (D-25); the scope's own time and memory limits
+ * still apply to what is left.
+ */
+function scopeLeftovers(unit: string): string | null {
+  const until = Date.now() + LEFTOVER_GRACE_MS;
+  for (;;) {
+    const s = scopeState(unit);
+    if (s.kind === "unreadable") return scopeLine(unit, null, null);
+    if (s.kind === "gone" || s.count === 0) return null;
+    if (Date.now() >= until) return scopeLine(unit, s.members, s.count);
+    pause(LEFTOVER_POLL_MS);
+  }
+}
+
+/**
+ * `--check-left` or `--stop-left` on a scope handle, asking only this user's systemd manager. A unit that is not found
+ * or has ended (inactive, or failed when systemd ended it at its time limit) is cleared and gives `nothing left H`, exit
+ * 0. Check prints the `left running:` line, exit 1. Stop is refused while the run-bounded pid the unit name holds still
+ * runs (`its run is still going`); otherwise it sends SIGKILL to the scope, stops it, clears it, checks again, and
+ * prints `stopped H (N processes)`, exit 0, or the `left running:` line, exit 1.
+ */
+function scopeMode(stop: boolean, raw: string, handle: { readonly unit: string; readonly pid: number }): never {
+  const unit = handle.unit;
+  const going = exists(handle.pid);
+  if (stop && going) refuseHandle(raw, "its run is still going, and run-bounded's own limits end it");
+  const s = scopeState(unit);
+  if (s.kind === "unreadable") refuseHandle(raw, "this user's systemd manager cannot be asked about the unit");
+  if (s.kind === "gone" || s.count === 0) {
+    if (!going) endScope(unit);
+    answer(`nothing left ${raw}`, 0);
+  }
+  if (!stop) answer(scopeLine(unit, s.members, s.count), 1);
+  killScope(unit);
+  endScope(unit);
+  const until = Date.now() + STOP_LEFT_WAIT_MS;
+  for (;;) {
+    const now = scopeState(unit);
+    if (now.kind === "gone" || (now.kind === "running" && now.count === 0)) {
+      endScope(unit);
+      answer(`stopped ${raw} (${processCount(s.count)})`, 0);
+    }
+    if (Date.now() >= until) answer(now.kind === "running" ? scopeLine(unit, now.members, now.count) : scopeLine(unit, null, null), 1);
+    pause(LEFTOVER_POLL_MS);
+  }
+}
+
 /** The two modes, each alone with one value: `--check-left <handle>` and `--stop-left <handle>` (D-25). */
 function leftMode(argv: readonly string[]): never {
   const mode = argv[0];
@@ -793,7 +908,7 @@ function leftMode(argv: readonly string[]): never {
     refuse("--check-left and --stop-left do not run on Windows, where run-bounded looks for nothing left running (phase 50, WIN-03)");
   }
   if (handle.kind === "group") groupMode(mode === "--stop-left", raw, handle);
-  return refuseHandle(raw, "a scope handle is not read yet");
+  return scopeMode(mode === "--stop-left", raw, handle);
 }
 
 // ── argv ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -889,9 +1004,12 @@ let stoppedBy: "time" | null = null;
 /** The termination signal run-bounded received and forwarded, once one arrived. */
 let forwarded: NodeJS.Signals | null = null;
 
-/** The scope's failed state is cleared, then the run ends with `code` after `line`. */
-function finish(line: string, code: number): never {
-  if (route?.kind === "scope") resetFailed(route.unit);
+/**
+ * The scope is stopped and cleared (IN-01), then the run ends with `code` after `line`. `keepUnit` leaves a scope that
+ * still holds what the command left running to the Orchestrator's `--check-left` or `--stop-left` (D-25).
+ */
+function finish(line: string, code: number, keepUnit = false): never {
+  if (route?.kind === "scope" && !keepUnit) endScope(route.unit);
   say(line);
   process.exit(code);
 }
@@ -949,13 +1067,16 @@ child.on("exit", (code, signal) => {
     if (result === "oom-kill") finish(`stopped at memory limit ${formatGiB(memoryBytes)} (process tree killed)`, RUN_BOUNDED_EXIT.memory);
     if (result === "timeout") finishTime();
   }
-  // What the command left running is reported, never stopped (D-25); the line comes before the last line.
+  // What the command left running is reported, never stopped (D-25); the line comes before the last line, and a scope
+  // that holds it is left for the Orchestrator. Windows looks for nothing (phase 50, WIN-03).
   const pid = child?.pid;
-  const left = route?.kind === "group" && pid !== undefined ? groupLeftovers(pid) : null;
+  let left: string | null = null;
+  if (route?.kind === "group" && pid !== undefined) left = groupLeftovers(pid);
+  if (route?.kind === "scope") left = scopeLeftovers(route.unit);
   if (left !== null) say(left);
   if (signal !== null) {
     const number = nodeOs.constants.signals[signal] ?? 0;
-    finish(`finished with exit ${128 + number} (the command was ended by ${signal})`, 128 + number);
+    finish(`finished with exit ${128 + number} (the command was ended by ${signal})`, 128 + number, left !== null);
   }
-  finish(`finished with exit ${code ?? 0}`, code ?? 0);
+  finish(`finished with exit ${code ?? 0}`, code ?? 0, left !== null);
 });
