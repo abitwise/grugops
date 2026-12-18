@@ -6,7 +6,8 @@
 // the host's tool timeout (D-05), so a runaway run ends at a wall-clock limit with every process it started:
 //   node run-bounded.js [--time <seconds>] [--memory <N>K|M|G|<P>%] -- <command> [args...]
 // `--time` is whole seconds; with none the limit is `bounded_run.time_default_seconds` (600 s by default) and a value
-// above `bounded_run.time_ceiling_seconds` (3600 s by default) is refused (D-01, D-02). `--memory` is a byte size in
+// above `bounded_run.time_ceiling_seconds` (3600 s by default) is refused (D-01, D-02). No time value may be above
+// 2147483 s (about 24.8 days), the longest a Node timer holds (BOUNDED_RUN_MAX_SECONDS, plan 49-14, WR-08). `--memory` is a byte size in
 // binary units or a percent of total RAM; with none the cap is `bounded_run.memory_default_percent` (25% by default)
 // and a value above `bounded_run.memory_ceiling_percent` (50% by default) is refused (D-03). The four numbers are read
 // at each run from the `bounded_run` object of the factory.config.json in the first `.grugops` directory found walking
@@ -81,7 +82,7 @@ import * as nodeFs from "node:fs";
 import * as nodeOs from "node:os";
 import * as nodePath from "node:path";
 // <runnable-embeds> GENERATED — do not edit by hand; run `npm run generate:runnable-embeds`
-export const RUNNABLE_SET_STAMP = "sha256:0161dccd47d06e192c95862ee387279a846a9717977bb259d56af955a7a8a8d6";
+export const RUNNABLE_SET_STAMP = "sha256:9b334130268685bf08528f30ba14a1900ba5c7fe28c745d0e6616ca33342c7b5";
 export const RUNNABLE_SET = Object.freeze(["claim.js", "note.js", "recover.js", "run-bounded.js", "state-check.js", "state-roll.js", "trace-render.js", "upstream.js"]);
 export const RUNNABLE_SELF = "run-bounded.js";
 // from install/state-layout.ts
@@ -104,8 +105,12 @@ export const BOUNDED_RUN_DEFAULTS = Object.freeze({
     memory_default_percent: 25,
     memory_ceiling_percent: 50,
 });
+export const BOUNDED_RUN_MAX_SECONDS = 2147483;
 export const RUN_BOUNDED_EXIT = Object.freeze({ time: 124, memory: 123, couldNotRun: 125 });
 const CONFIG_REFUSAL_CAUSE = "a limit a human set cannot be read, so fix the file first";
+function isTimeKey(key) {
+    return key === "time_default_seconds" || key === "time_ceiling_seconds";
+}
 function isCeilingKey(key) {
     return key === "time_ceiling_seconds" || key === "memory_ceiling_percent";
 }
@@ -149,6 +154,8 @@ export function parseBoundedRunConfig(text) {
             problem = `bounded_run.${key} is not a positive whole number`;
         else if (isPercentKey(key) && value > 100)
             problem = `bounded_run.${key} is above 100`;
+        else if (isTimeKey(key) && value > BOUNDED_RUN_MAX_SECONDS)
+            problem = `bounded_run.${key} is above ${BOUNDED_RUN_MAX_SECONDS}`;
         if (problem !== null) {
             if (isCeilingKey(key))
                 return refused(problem);
@@ -176,6 +183,12 @@ export function parseTimeArg(raw, ceilingSeconds) {
     }
     if (seconds < 1)
         return { kind: "refused", reason: `--time must be at least 1 second; it was given ${raw}` };
+    if (seconds > BOUNDED_RUN_MAX_SECONDS) {
+        return {
+            kind: "refused",
+            reason: `--time ${seconds} is above ${BOUNDED_RUN_MAX_SECONDS} s (about 24.8 days), the longest a Node timer can hold`,
+        };
+    }
     if (seconds > ceilingSeconds) {
         return {
             kind: "refused",

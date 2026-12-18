@@ -128,12 +128,12 @@ The `bounded_run` object sets the limits `node tools/grugops/run-bounded.js` app
 
 | Key | Default | Meaning |
 |-----|---------|---------|
-| `time_default_seconds` | `600` | The wall-clock limit, in seconds, for a run that passes no `--time`. At the limit run-bounded kills the command's whole process tree and exits 124. |
-| `time_ceiling_seconds` | `3600` | The largest `--time` an agent may ask for. run-bounded refuses a larger value with exit 125 and names this key. A longer run is for a named human to start, not an agent. |
+| `time_default_seconds` | `600` | The wall-clock limit, in seconds, for a run that passes no `--time`. At the limit run-bounded kills the command's whole process tree and exits 124. At most 2147483 (about 24.8 days). |
+| `time_ceiling_seconds` | `3600` | The largest `--time` an agent may ask for. run-bounded refuses a larger value with exit 125 and names this key. A longer run is for a named human to start, not an agent. At most 2147483 (about 24.8 days). |
 | `memory_default_percent` | `25` | The memory cap, as a percent of total RAM, for a run that passes no `--memory`. At most 100. |
 | `memory_ceiling_percent` | `50` | The largest `--memory` an agent may ask for, as a percent of total RAM. run-bounded refuses a larger value with exit 125 and names this key. A larger run is for a named human to start. At most 100. |
 
-An agent may ask for less than a default, or more, up to its ceiling. The structure validator refuses a default above its ceiling, a value that is not a positive whole number, a percent above 100 and an unknown key, each by `bounded_run.<key>`. If such a file reaches run-bounded anyway, it never raises a ceiling: it lowers the default to the ceiling and prints a note.
+An agent may ask for less than a default, or more, up to its ceiling. The structure validator refuses a default above its ceiling, a value that is not a positive whole number, a percent above 100, a time above 2147483 and an unknown key, each by `bounded_run.<key>`. If such a file reaches run-bounded anyway, it never raises a ceiling. A default above its ceiling is lowered to it, and an unusable default falls back to the built-in number, each with a note. run-bounded refuses to run, with exit 125, when the file is not valid JSON, when it or `bounded_run` is not an object, or when a ceiling is unusable.
 
 The memory cap is enforced only where a systemd user scope exists (Linux with a user systemd). There the command runs in its own scope with `MemoryMax` set to the cap; past the cap the kernel ends the command inside that scope and run-bounded exits 123. Elsewhere (macOS, Windows, Linux without a user systemd) run-bounded keeps the time limit, prints `memory: not enforced` and still runs the command. Its first line always names the limits that apply.
 

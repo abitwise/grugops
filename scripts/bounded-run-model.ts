@@ -14,11 +14,15 @@
 // A default above its ceiling is lowered to the ceiling at run time, never the ceiling raised, so a bound a human set
 // in the config is never loosened; the structure validator refuses that config by name.
 //   Which values fall back and which are refused (plan 49-14, WR-07): an unusable default (not a positive whole
-// number, or a percent above 100) falls back to its built-in number with a note, because a default is only the start
-// of a run an agent may shorten or lengthen up to the ceiling. A file that is not valid JSON, a top level or a
+// number, a percent above 100, or a time above the maximum below) falls back to its built-in number with a note,
+// because a default is only the start of a run an agent may shorten or lengthen up to the ceiling. A file that is not valid JSON, a top level or a
 // `bounded_run` that is not an object, and a ceiling that is present and unusable are refused, and run-bounded exits
 // 125 before anything starts: each may hold a ceiling a human set that cannot be read, and the built-in ceiling could
 // be looser than that one.
+//   No time value is above BOUNDED_RUN_MAX_SECONDS, 2147483 s (about 24.8 days), the whole seconds a Node timer can hold
+// (plan 49-14, WR-08): Node runs a longer timer after 1 ms, so a longer limit would stop the command at once. The
+// argument rule refuses a longer `--time`, the parser refuses a longer ceiling and lets a longer default fall back, and
+// the structure validator reports either key.
 //
 // THE EXIT CODES (D-07). 124 for the time limit, as GNU `timeout`; 123 for the memory limit; 125 when run-bounded
 // itself could not run (a bad argument, a limit above its ceiling, a config it cannot read or that is damaged, an
@@ -36,6 +40,12 @@ export const BOUNDED_RUN_DEFAULTS = Object.freeze({
 
 /** The four keys of `bounded_run`, in documentation order. */
 export type BoundedRunKey = keyof typeof BOUNDED_RUN_DEFAULTS;
+
+/**
+ * The largest time limit, in whole seconds, that a Node timer can hold: setTimeout takes at most 2147483647 ms and runs
+ * a longer delay after 1 ms (plan 49-14, WR-08). About 24.8 days.
+ */
+export const BOUNDED_RUN_MAX_SECONDS = 2147483;
 
 /** The exit codes run-bounded.js owns (D-07). Every other code is the child's own. */
 export const RUN_BOUNDED_EXIT = Object.freeze({ time: 124, memory: 123, couldNotRun: 125 });
@@ -56,6 +66,11 @@ export type BoundedRunConfigResult =
 
 /** The cause every config refusal ends with. */
 const CONFIG_REFUSAL_CAUSE = "a limit a human set cannot be read, so fix the file first";
+
+/** The keys that are seconds, so at most BOUNDED_RUN_MAX_SECONDS. */
+function isTimeKey(key: string): boolean {
+  return key === "time_default_seconds" || key === "time_ceiling_seconds";
+}
 
 /** True for the two ceiling keys, whose unusable value is refused, never replaced by the built-in one. */
 function isCeilingKey(key: string): boolean {
@@ -80,7 +95,8 @@ const BOUNDED_RUN_PAIRS: readonly (readonly [BoundedRunKey, BoundedRunKey])[] = 
 
 /**
  * Read the `bounded_run` object from the text of factory.config.json (D-04). `text` is null when there is no file. A
- * value is kept only when it is a positive safe integer, and at most 100 for a percent key. A missing file, object or
+ * value is kept only when it is a positive safe integer, at most 100 for a percent key and at most
+ * BOUNDED_RUN_MAX_SECONDS for a time key. A missing file, object or
  * key gives the built-in number with no note. An unusable default falls back to BOUNDED_RUN_DEFAULTS with a note naming
  * `bounded_run.<key>`; a default above its resolved ceiling is lowered to the ceiling, with a note. Text that is not
  * valid JSON, a top level or `bounded_run` that is not an object, and an unusable ceiling are refused (plan 49-14,
@@ -111,6 +127,7 @@ export function parseBoundedRunConfig(text: string | null): BoundedRunConfigResu
     let problem: string | null = null;
     if (!isPositiveWhole(value)) problem = `bounded_run.${key} is not a positive whole number`;
     else if (isPercentKey(key) && value > 100) problem = `bounded_run.${key} is above 100`;
+    else if (isTimeKey(key) && value > BOUNDED_RUN_MAX_SECONDS) problem = `bounded_run.${key} is above ${BOUNDED_RUN_MAX_SECONDS}`;
     if (problem !== null) {
       if (isCeilingKey(key)) return refused(problem);
       notes.push(`${problem}, default ${fallback}`);
@@ -131,7 +148,8 @@ export function parseBoundedRunConfig(text: string | null): BoundedRunConfigResu
 
 /**
  * The structure validator's findings for the value of `bounded_run` (D-04): a non-object, a key that is not one of the
- * four, a value that is not a positive whole number, a percent above 100, and a default above its ceiling (a missing
+ * four, a value that is not a positive whole number, a percent above 100, a time value above BOUNDED_RUN_MAX_SECONDS,
+ * and a default above its ceiling (a missing
  * side read at its built-in value). Each finding names `bounded_run.<key>` and the fix. An empty list means the value
  * is good. A value already refused is not compared with its pair.
  */
@@ -158,6 +176,13 @@ export function boundedRunFindings(value: unknown): string[] {
       findings.push(`bounded_run.${key} must be at most 100 (a percent of total RAM); it is ${v}. Set 100 or less`);
       continue;
     }
+    if (isTimeKey(key) && v > BOUNDED_RUN_MAX_SECONDS) {
+      findings.push(
+        `bounded_run.${key} must be at most ${BOUNDED_RUN_MAX_SECONDS} (about 24.8 days); it is ${v}. ` +
+          `Set ${BOUNDED_RUN_MAX_SECONDS} or less, because a Node timer holds no longer limit`,
+      );
+      continue;
+    }
     good[key as BoundedRunKey] = v;
   }
   for (const [def, ceil] of BOUNDED_RUN_PAIRS) {
@@ -179,8 +204,9 @@ export type BoundedArg<K extends string> = { readonly kind: "ok" } & { readonly 
 const WHOLE_DIGITS_RE = /^[0-9]+$/;
 
 /**
- * The `--time` value (D-02): whole decimal seconds, at least 1 and at most `ceilingSeconds`. A value above the ceiling
- * is refused naming `bounded_run.time_ceiling_seconds`, because a longer run is for a named human to start.
+ * The `--time` value (D-02): whole decimal seconds, at least 1 and at most `ceilingSeconds`. A value above
+ * BOUNDED_RUN_MAX_SECONDS is refused first, whatever the ceiling (WR-08). A value above the ceiling is refused naming
+ * `bounded_run.time_ceiling_seconds`, because a longer run is for a named human to start.
  */
 export function parseTimeArg(raw: string, ceilingSeconds: number): BoundedArg<"seconds"> {
   if (!WHOLE_DIGITS_RE.test(raw)) {
@@ -191,6 +217,12 @@ export function parseTimeArg(raw: string, ceilingSeconds: number): BoundedArg<"s
     return { kind: "refused", reason: `--time ${raw} is not a whole number of seconds this program can hold` };
   }
   if (seconds < 1) return { kind: "refused", reason: `--time must be at least 1 second; it was given ${raw}` };
+  if (seconds > BOUNDED_RUN_MAX_SECONDS) {
+    return {
+      kind: "refused",
+      reason: `--time ${seconds} is above ${BOUNDED_RUN_MAX_SECONDS} s (about 24.8 days), the longest a Node timer can hold`,
+    };
+  }
   if (seconds > ceilingSeconds) {
     return {
       kind: "refused",
