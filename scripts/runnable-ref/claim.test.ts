@@ -2281,3 +2281,169 @@ describe("adopt TASK (plan 49-11, CR-02, D-26)", () => {
     expect(r.stderr).toContain("node claim.js adopt <task> [--root <dir>]");
   });
 });
+
+// ── adopt: one winner, and a death at any point leaves a claim somebody can act on (plan 49-11, CR-02) ──────────────
+
+/** The host copy started with `extra` in its environment, without waiting, so two can run at once. */
+function runAsyncEnv(extra: Readonly<Record<string, string>>, cwd: string, ...args: string[]): Promise<Ran> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [HOST_JS, ...args], { cwd, env: { ...HOST_ENV, ...extra } });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.on("data", (d: Buffer) => (stdout += d.toString("utf8")));
+    child.stderr.on("data", (d: Buffer) => (stderr += d.toString("utf8")));
+    child.on("error", reject);
+    child.on("close", (status) => resolve({ status, stdout, stderr }));
+  });
+}
+
+const ROUNDS = 20;
+
+describe("adopt: exactly one session wins (plan 49-11, CR-02, T-49-46)", () => {
+  it(`two adoptions of one dead claim started together give one adopted and one not-adopted, ${ROUNDS} rounds`, async () => {
+    for (let round = 0; round < ROUNDS; round += 1) {
+      const root = repoClaiming("t1");
+      const both = await Promise.all([
+        runAsyncEnv({ ...ALIVE_ENV, CLAUDE_CODE_SESSION_ID: "s-a" }, root, "adopt", "t1"),
+        runAsyncEnv({ ...ALIVE_ENV, CLAUDE_CODE_SESSION_ID: "s-b" }, root, "adopt", "t1"),
+      ]);
+      const all = `round ${round}: ${JSON.stringify(both)}`;
+      expect(both.map((r) => r.status).sort(), all).toEqual([0, 1]);
+      expect(both.find((r) => r.status === 0)?.stdout, all).toBe("adopted t1 by grugops-qe-e2e\n");
+      expect(both.find((r) => r.status === 1)?.stdout, all).toMatch(
+        /^not-adopted t1: (another session is taking it over|its process is still running)\n$/,
+      );
+      const text = readFileSync(claimPath(root, "t1"), "utf8");
+      expect(text.match(/^at:/gm) ?? [], all).toHaveLength(1);
+      const winner = both[0]?.status === 0 ? "s-a" : "s-b";
+      expect(text, all).toMatch(new RegExp(`^session: ${winner}$`, "m"));
+      expect(existsSync(join(root, QUEUE_CLAIMED_REL, "t1", "adopting")), all).toBe(false);
+    }
+  }, 120_000);
+
+  it(`an adoption and a sweep past the TTL started together leave the subtask in exactly one place, ${ROUNDS} rounds`, async () => {
+    for (let round = 0; round < ROUNDS; round += 1) {
+      const root = repoClaiming("t1");
+      configure(root, { stale_ttl_minutes: 1 });
+      age(root, "t1", 60 * MINUTE_MS);
+      const [adopt, sweep] = await Promise.all([
+        runAsyncEnv(ALIVE_ENV, root, "adopt", "t1"),
+        runAsyncEnv({}, root, "sweep"),
+      ]);
+      const all = `round ${round}: ${JSON.stringify({ adopt, sweep })}`;
+      expect(sweep.status, all).toBe(0);
+      const inPending = existsSync(join(root, QUEUE_PENDING_REL, "t1.md"));
+      const inClaimed = existsSync(join(root, QUEUE_CLAIMED_REL, "t1", "t1.md"));
+      expect([inPending, inClaimed].filter(Boolean), all).toHaveLength(1);
+      if (adopt.status === 0) {
+        expect(adopt.stdout, all).toBe("adopted t1 by grugops-qe-e2e\n");
+        expect(inClaimed, all).toBe(true);
+        expect(sweep.stdout, all).not.toContain("reclaimed t1");
+        expect(existsSync(join(root, QUEUE_CLAIMED_REL, "t1", "adopting")), all).toBe(false);
+      } else {
+        expect(adopt.status, all).toBe(1);
+        expect(adopt.stdout, all).toMatch(/^not-adopted t1: (there is no claim|another session is taking it over)\n$/);
+        expect(sweep.stdout, all).toContain("reclaimed t1\n");
+        expect(existsSync(join(root, QUEUE_CLAIMED_REL, "t1")), all).toBe(false);
+      }
+    }
+  }, 120_000);
+});
+
+describe("adopt: a death at any point leaves a claim somebody can act on (plan 49-11, CR-02, T-49-47)", () => {
+  it("a session that died inside adopt leaves adopting/: the sweep prints unknown at any age and moves nothing", () => {
+    const root = repoClaiming("t1");
+    configure(root, { stale_ttl_minutes: 1 });
+    mkdirSync(join(root, QUEUE_CLAIMED_REL, "t1", "adopting"));
+    age(root, "t1", 60 * MINUTE_MS);
+    const before = treeDigest(join(root, QUEUE_CLAIMED_REL));
+    const r = run(root, "sweep");
+    expect(r.stderr).toBe("");
+    expect(r.stdout).toBe("swept 0\nunknown t1 (origin not recorded or not readable; a named human decides)\n");
+    expect(treeDigest(join(root, QUEUE_CLAIMED_REL))).toEqual(before);
+    const adopt = runEnv(ALIVE_ENV, root, "adopt", "t1");
+    expect(adopt.stdout).toBe("not-adopted t1: another session is taking it over\n");
+    expect(adopt.status).toBe(1);
+  });
+
+  it("release of a claim a dead adoption left returns the subtask and removes the whole claim directory", () => {
+    const root = repoClaiming("t1");
+    mkdirSync(join(root, QUEUE_CLAIMED_REL, "t1", "adopting"));
+    const r = run(root, "release", "t1");
+    expect(r.stdout).toBe("released t1\n");
+    expect(r.status).toBe(0);
+    expect(readFileSync(join(root, QUEUE_PENDING_REL, "t1.md"), "utf8")).toBe(subtask("t1"));
+    expect(existsSync(join(root, QUEUE_CLAIMED_REL, "t1"))).toBe(false);
+  });
+
+  it("a session that died after its adoption leaves a dead claim, timed from the adoption, that can be adopted again", () => {
+    const root = repoClaiming("t1");
+    configure(root, { stale_ttl_minutes: 30 });
+    age(root, "t1", 60 * MINUTE_MS);
+    expect(runEnv(GONE_ENV, root, "adopt", "t1").stdout).toBe("adopted t1 by grugops-qe-e2e\n");
+    const inside = run(root, "sweep");
+    expect(inside.stdout).toBe("swept 0\ndead t1 (this machine; its process is gone)\n");
+    const again = runEnv(ALIVE_ENV, root, "adopt", "t1");
+    expect(again.stdout).toBe("adopted t1 by grugops-qe-e2e\n");
+    expect(run(root, "sweep").stdout).toBe(`swept 0\nlive t1 (${LIVE_LINE})\n`);
+  });
+
+  it("past the TTL counted from the adoption's at, a dead adopted claim is reclaimed", () => {
+    const root = repoClaiming("t1");
+    configure(root, { stale_ttl_minutes: 30 });
+    expect(runEnv(GONE_ENV, root, "adopt", "t1").status).toBe(0);
+    age(root, "t1", 31 * MINUTE_MS);
+    expect(run(root, "sweep").stdout).toBe("swept 1\nreclaimed t1\n");
+    expect(readFileSync(join(root, QUEUE_PENDING_REL, "t1.md"), "utf8")).toBe(subtask("t1"));
+  });
+});
+
+describe("adopt: what it refuses (plan 49-11, D-11, D-12, T-49-44)", () => {
+  it("an unsafe task name exits 2 with one Error line and changes nothing", () => {
+    const root = repoClaiming("t1");
+    const before = treeDigest(root);
+    for (const task of ["..", "a/b", "a b", ""]) expectRefused(runEnv(ALIVE_ENV, root, "adopt", task), "invalid task name");
+    expect(treeDigest(root)).toEqual(before);
+  });
+
+  it("an unknown flag and --by exit 2 with the usage", () => {
+    const root = repoClaiming("t1");
+    expectRefused(runEnv(ALIVE_ENV, root, "adopt", "t1", "--force"), "--force", "Usage: node claim.js");
+    expectRefused(runEnv(ALIVE_ENV, root, "adopt", "t1", "--by", "grugops-security"), "--by", "Usage: node claim.js");
+    expectRefused(runEnv(ALIVE_ENV, root, "adopt"), "Usage: node claim.js");
+    expectRefused(runEnv(ALIVE_ENV, root, "adopt", "t1", "t2"), "Usage: node claim.js");
+  });
+
+  it("a link at claimed/<task> exits 2 and is not followed", () => {
+    const root = repo("t1");
+    const target = mkTmp("grugops-adopt-link-");
+    writeFileSync(join(target, "claim.md"), "---\nby: grugops-qe-e2e\nat: 2000-01-01T00:00:00.000Z\ntask: t1\n---\n");
+    writeFileSync(join(target, "t1.md"), "# outside\n");
+    mkdirSync(join(root, QUEUE_CLAIMED_REL), { recursive: true });
+    const skipped = stageSymlinkOrSkip(
+      target,
+      join(root, QUEUE_CLAIMED_REL, "t1"),
+      "symlink leaving the repository root",
+      "scripts/runnable-ref/claim.test.ts: a claim directory adopt meets (plan 49-11)",
+    );
+    if (skipped !== null) {
+      console.warn(skipLine(skipped, "the claimed/ link case of release in this file (the same rule)"));
+      return;
+    }
+    const before = treeDigest(target);
+    const r = runEnv(ALIVE_ENV, root, "adopt", "t1");
+    expectRefused(r, "claimed/t1");
+    expect(treeDigest(target)).toEqual(before);
+  });
+
+  it("a foreign claim gives not-adopted (another machine) and stays byte for byte", () => {
+    const root = repoClaiming("t1");
+    const file = claimPath(root, "t1");
+    writeFileSync(file, readFileSync(file, "utf8").replace(/^host: .+$/m, "host: ffffffffffffffff"));
+    const before = treeDigest(join(root, QUEUE_REL));
+    const r = runEnv(ALIVE_ENV, root, "adopt", "t1");
+    expect(r.stdout).toBe("not-adopted t1: it was claimed on another machine\n");
+    expect(r.status).toBe(1);
+    expect(treeDigest(join(root, QUEUE_REL))).toEqual(before);
+  });
+});

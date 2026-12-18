@@ -50,6 +50,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { skipLine, stageShapeOrSkip } from "./check-platform-shapes.js";
+import { treeDigest } from "./fault-inject.test-support.js";
 
 const ROOT = join(import.meta.dirname, "..");
 const CLAIM_JS = join(ROOT, "scripts", "claim.js");
@@ -1919,5 +1920,223 @@ describe("claim.js — adoptClaim: the origin lines name the claim's holder now 
     expect(mod.sweepStale(root, 1, ADOPT_CONTEXT, Date.now() + 60 * 60 * 1000, lists)).toEqual([]);
     expect(lists).toEqual({ dead: [], live: ["t"] });
     expect(existsSync(join(root, "claimed", "t", "t.md"))).toBe(true);
+  });
+});
+
+// ── adoptClaim and the sweep share one lock (plan 49-11, CR-02, T-49-44, T-49-46, T-49-47) ──────────────────────────
+
+/** A dead claim of HERE on `task`, taken through claimPending, with its subtask in the claim directory. */
+function deadClaim(prefix: string, task = "t"): string {
+  const root = makeQueueRoot(prefix, [task]);
+  expect(mod.claimPending(root, task, "grugops-qe-e2e", undefined, DEAD_ORIGIN).kind).toBe("claimed");
+  return root;
+}
+
+/** Replace the claim record of `task` with `text`. */
+function setRecord(root: string, text: string, task = "t"): void {
+  writeFileSync(join(root, "claimed", task, "claim.md"), text);
+}
+
+const HOUR = 60 * 60 * 1000;
+
+describe("claim.js — adoptClaim: only a claim that is dead under the lock is adopted (plan 49-11, D-11, D-12)", () => {
+  const cases: readonly { name: string; reason: string; arrange: (root: string) => void }[] = [
+    { name: "no claim directory", reason: "there is no claim", arrange: (root) => rmSync(join(root, "claimed", "t"), { recursive: true }) },
+    {
+      name: "a lock another session holds",
+      reason: "another session is taking it over",
+      arrange: (root) => mkdirSync(join(root, "claimed", "t", mod.ADOPT_LOCK_NAME)),
+    },
+    {
+      name: "a claim whose process still runs",
+      reason: "its process is still running",
+      arrange: (root) => setRecord(root, `---\nby: grugops-qe-e2e\nat: 2026-12-18T08:00:00.000Z\nhost: ${HERE}\nsession: s\npid: 5151\ntask: t\n---\n`),
+    },
+    {
+      name: "a claim of another machine",
+      reason: "it was claimed on another machine",
+      arrange: (root) =>
+        setRecord(root, `---\nby: grugops-qe-e2e\nat: 2026-12-18T08:00:00.000Z\nhost: ${mod.hostId("another")}\nsession: s\npid: 4242\ntask: t\n---\n`),
+    },
+    {
+      name: "a claim with no recorded pid",
+      reason: "its origin cannot be read",
+      arrange: (root) => setRecord(root, `---\nby: grugops-qe-e2e\nat: 2026-12-18T08:00:00.000Z\nhost: ${HERE}\nsession: s\npid: unknown\ntask: t\n---\n`),
+    },
+    {
+      name: "a record written before origins were recorded",
+      reason: "its origin cannot be read",
+      arrange: (root) => setRecord(root, "---\nby: grugops-qe-e2e\nat: 2026-12-18T08:00:00.000Z\ntask: t\n---\n"),
+    },
+    {
+      name: "a tampered record",
+      reason: "its origin cannot be read",
+      arrange: (root) => setRecord(root, `---\nby: grugops-qe-e2e\nat: 1\nat: 2\n${DEAD_LINES}task: t\n---\n`),
+    },
+    {
+      name: "a claim with no record",
+      reason: "its origin cannot be read",
+      arrange: (root) => rmSync(join(root, "claimed", "t", "claim.md")),
+    },
+    {
+      name: "a dead claim that holds no subtask",
+      reason: "it holds no subtask",
+      arrange: (root) => rmSync(join(root, "claimed", "t", "t.md")),
+    },
+    {
+      name: "a record whose by is empty",
+      reason: "its record names no adapter to start",
+      arrange: (root) => setRecord(root, `---\nby: \nat: 2026-12-18T08:00:00.000Z\n${DEAD_LINES}task: t\n---\n`),
+    },
+    {
+      name: "a record whose by names the Orchestrator",
+      reason: "its record names no adapter to start",
+      arrange: (root) => setRecord(root, `---\nby: grugops-orchestrator\nat: 2026-12-18T08:00:00.000Z\n${DEAD_LINES}task: t\n---\n`),
+    },
+    {
+      name: "a record whose agent is not a plain name",
+      reason: "its record names no adapter to start",
+      arrange: (root) => setRecord(root, `---\nby: grugops-qe-e2e\nagent: a b\nat: 2026-12-18T08:00:00.000Z\n${DEAD_LINES}task: t\n---\n`),
+    },
+    {
+      name: "a record whose level is outside the closed set",
+      reason: "its record names no adapter to start",
+      arrange: (root) => setRecord(root, `---\nby: grugops-qe-e2e\nlevel: staff\nat: 2026-12-18T08:00:00.000Z\n${DEAD_LINES}task: t\n---\n`),
+    },
+  ];
+
+  for (const c of cases) {
+    it(`${c.name}: not-adopted (${c.reason}), and the queue is byte for byte as it was`, () => {
+      const root = deadClaim("claim-adopt-refuse-");
+      c.arrange(root);
+      const before = treeDigest(root);
+      expect(mod.adoptClaim(root, "t", ADOPTER, ADOPT_CONTEXT)).toEqual({ kind: "not-adopted", reason: c.reason });
+      expect(treeDigest(root)).toEqual(before);
+    });
+  }
+
+  it("no reason names a host id, a hostname or a process id (D-09, T-49-48)", () => {
+    expect(Object.values(mod.ADOPT_REASONS)).toHaveLength(7);
+    for (const reason of Object.values(mod.ADOPT_REASONS)) expect(reason).not.toMatch(/[0-9]/);
+  });
+
+  it("an unsafe task name throws before anything is read", () => {
+    const root = makeQueueRoot("claim-adopt-unsafe-");
+    for (const task of ["..", "a/b", "", "a b"]) expect(() => mod.adoptClaim(root, task, ADOPTER, ADOPT_CONTEXT), task).toThrow();
+  });
+
+  it("a claim directory removed under the lock (a done or a release) is `there is no claim`, and nothing is recreated", () => {
+    const root = deadClaim("claim-adopt-gone-");
+    const context: import("./claim.js").SweepContext = {
+      host: HERE,
+      liveness: () => {
+        rmSync(join(root, "claimed", "t"), { recursive: true, force: true });
+        return "gone";
+      },
+    };
+    expect(mod.adoptClaim(root, "t", ADOPTER, context)).toEqual({ kind: "not-adopted", reason: "there is no claim" });
+    expect(existsSync(join(root, "claimed", "t"))).toBe(false);
+  });
+
+  it("a throw inside the adoption leaves the lock, and every sweep then lists the claim as unknown, at any age", () => {
+    const root = deadClaim("claim-adopt-throw-");
+    const context: import("./claim.js").SweepContext = {
+      host: HERE,
+      liveness: () => {
+        throw new Error("the session died here");
+      },
+    };
+    expect(() => mod.adoptClaim(root, "t", ADOPTER, context)).toThrow("the session died here");
+    expect(lstatSync(join(root, "claimed", "t", mod.ADOPT_LOCK_NAME)).isDirectory()).toBe(true);
+    const unknown: string[] = [];
+    const before = treeDigest(root);
+    expect(mod.sweepStale(root, 1, GONE, Date.now() + HOUR, { unknown })).toEqual([]);
+    expect(unknown).toEqual(["t"]);
+    expect(treeDigest(root)).toEqual(before);
+    // A named human's release still works on it.
+    expect(mod.releaseClaim(root, "t")).toEqual({ kind: "released" });
+    expect(existsSync(join(root, "claimed", "t"))).toBe(false);
+    expect(existsSync(join(root, "pending", "t.md"))).toBe(true);
+  });
+
+  it("adjacency: adopting one of two dead claims changes neither the record nor the subtask of the other", () => {
+    const root = makeQueueRoot("claim-adopt-adjacent-", ["a", "b"]);
+    for (const task of ["a", "b"]) expect(mod.claimPending(root, task, "grugops-qe-e2e", undefined, DEAD_ORIGIN).kind).toBe("claimed");
+    const before = treeDigest(join(root, "claimed", "b"));
+    expect(mod.adoptClaim(root, "a", ADOPTER, ADOPT_CONTEXT).kind).toBe("adopted");
+    expect(treeDigest(join(root, "claimed", "b"))).toEqual(before);
+    const lists = { dead: [] as string[], live: [] as string[] };
+    mod.sweepStale(root, HOUR, ADOPT_CONTEXT, Date.now(), lists);
+    expect(lists).toEqual({ dead: ["b"], live: ["a"] });
+  });
+});
+
+describe("claim.js — sweepStale takes the adoption lock before it moves anything (plan 49-11, CR-02, T-49-46)", () => {
+  it("a claim directory holding the lock is unknown at any age, and nothing in it moves", () => {
+    const root = deadClaim("claim-sweep-locked-");
+    mkdirSync(join(root, "claimed", "t", mod.ADOPT_LOCK_NAME));
+    const before = treeDigest(root);
+    for (const now of [Date.now(), Date.now() + 10 * HOUR]) {
+      const lists = { dead: [] as string[], unknown: [] as string[] };
+      expect(mod.sweepStale(root, HOUR, GONE, now, lists)).toEqual([]);
+      expect(lists).toEqual({ dead: [], unknown: ["t"] });
+    }
+    expect(treeDigest(root)).toEqual(before);
+  });
+
+  it("the record is read again under the lock: a claim adopted since the first read is left, and the lock goes", () => {
+    const root = deadClaim("claim-sweep-reread-");
+    let calls = 0;
+    // The first read sees the dead taker; by the second, under the lock, another session has adopted it.
+    const context: import("./claim.js").SweepContext = { host: HERE, liveness: () => (calls++ === 0 ? "gone" : "alive") };
+    const before = treeDigest(root);
+    const lists = { dead: [] as string[], live: [] as string[], unknown: [] as string[] };
+    expect(mod.sweepStale(root, HOUR, context, Date.now() + 10 * HOUR, lists)).toEqual([]);
+    expect(calls).toBe(2);
+    expect(lists).toEqual({ dead: [], live: ["t"], unknown: [] });
+    expect(treeDigest(root)).toEqual(before);
+  });
+
+  it("a record adopted since the first read and dead again is judged by its new at: inside the TTL it is dead and stays", () => {
+    const root = deadClaim("claim-sweep-reread-at-");
+    setRecord(root, `---\nby: grugops-qe-e2e\nat: 2000-01-01T00:00:00.000Z\n${DEAD_LINES}task: t\n---\n`);
+    let calls = 0;
+    const context: import("./claim.js").SweepContext = {
+      host: HERE,
+      liveness: () => {
+        // Between the first read and the second, a session adopts the claim now and dies.
+        if (calls++ === 0) setRecord(root, `---\nby: grugops-qe-e2e\nat: ${new Date().toISOString()}\n${DEAD_LINES}task: t\n---\n`);
+        return "gone";
+      },
+    };
+    const lists = { dead: [] as string[] };
+    expect(mod.sweepStale(root, HOUR, context, Date.now(), lists)).toEqual([]);
+    expect(lists).toEqual({ dead: ["t"] });
+    expect(readdirSync(join(root, "claimed", "t")).sort()).toEqual(["claim.md", "t.md"]);
+  });
+
+  it("a kept claim (a newer pending file) leaves no lock behind", () => {
+    const root = deadClaim("claim-sweep-kept-");
+    writeFileSync(join(root, "pending", "t.md"), "# a newer copy\n");
+    const lists = { kept: [] as string[] };
+    expect(mod.sweepStale(root, HOUR, GONE, Date.now() + 10 * HOUR, lists)).toEqual([]);
+    expect(lists).toEqual({ kept: ["t"] });
+    expect(readdirSync(join(root, "claimed", "t")).sort()).toEqual(["claim.md", "t.md"]);
+  });
+
+  it("a reclaim removes the whole claim directory, the lock with it", () => {
+    const root = deadClaim("claim-sweep-reclaim-");
+    expect(mod.sweepStale(root, HOUR, GONE, Date.now() + 10 * HOUR)).toEqual(["t"]);
+    expect(readdirSync(join(root, "claimed"))).toEqual([]);
+    expect(readFileSync(join(root, "pending", "t.md"), "utf8")).toContain("# subtask t");
+  });
+
+  it("the release of a finished claim in sweepQueue takes no lock: a leftover lock never stops it", () => {
+    const root = deadClaim("claim-sweep-done-locked-");
+    mkdirSync(join(root, "claimed", "t", mod.ADOPT_LOCK_NAME));
+    writeFileSync(join(root, "done", "t.md"), "# finished\n");
+    rmSync(join(root, "claimed", "t", "t.md"));
+    expect(mod.sweepQueue(root, HOUR, GONE)).toEqual(swept({ released: ["t"] }));
+    expect(existsSync(join(root, "claimed", "t"))).toBe(false);
   });
 });
