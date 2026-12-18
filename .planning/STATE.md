@@ -4,17 +4,17 @@ milestone: v3.2
 milestone_name: Branching, safe runs and roadmap
 current_phase: 49
 current_phase_name: Safe runs, recovery and claim check
-status: executing
-stopped_at: Completed 49-16-PLAN.md
-last_updated: "2026-12-18T11:34:05.738Z"
+status: verifying
+stopped_at: Completed 49-17-PLAN.md
+last_updated: "2026-12-18T13:10:37.973Z"
 last_activity: 2026-12-18
 last_activity_desc: Phase 49 execution started
-state_head: 85133bd439dd01e339500e3822164029aa1d0854
+state_head: d5b64a77b457fbb39fdfb79d0fa026c4c46b9e11
 progress:
   total_phases: 5
   completed_phases: 0
   total_plans: 17
-  completed_plans: 16
+  completed_plans: 17
   percent: 0
 ---
 
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-12-16 at the v3.2 milestone start)
 
 Phase: 49 (Safe runs, recovery and claim check) — EXECUTING
 Plan: 17 of 17
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-12-18 — Phase 49 execution started
 
 
@@ -1061,6 +1061,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 49 P14 | 12min | 3 tasks | 25 files |
 | Phase 49 P15 | 20 min | 3 tasks | 24 files |
 | Phase 49 P16 | 10 min | 3 tasks | 7 files |
+| Phase 49 P17 | 94min | 3 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -3055,6 +3056,8 @@ Recent decisions affecting current work:
 - [Phase 49]: Plan 49-16: an agent stops nothing a bounded command left running; it publishes a left-running: <task-id> observation and says so in the hand-back, and Workflow 17 step 8 has the Orchestrator check, stop by handle or record when to check again (D-25)
 - [Phase 49]: Plan 49-16: REQUIREMENTS.md BOUND-03 names the left-running exception, landed in the same commit as the protocol (D-28)
 - [Phase 49]: Plan 49-16: agents read run-bounded's last line, not exit 123/124, to tell a limit from the command's own exit (IN-02)
+- [Phase 49]: Plan 49-17: the full run of b774bac7 failed the mkfifo census against a plan 49-15 test (real, not EDQUOT); b9d50f3e staged that FIFO through stageShapeOrSkip, and the full run of b9d50f3e on a clean copy gave 16551 tests, 16549 passed, 2 skipped, 0 failed, with every ubuntu CI gate at exit 0
+- [Phase 49]: Plan 49-17: all 18 rows of 49-REVIEW-DISPOSITION.md are fixed, each naming its plan and fix commits and proven by passing tests by name in that run; WR-09 closed by reporting and an Orchestrator decision (D-25)
 
 ### Pending Todos
 
@@ -3508,8 +3511,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-18T11:34:05.668Z
-Stopped at: Completed 49-16-PLAN.md
+Last session: 2026-12-18T13:10:37.900Z
+Stopped at: Completed 49-17-PLAN.md
 Resume file: None
 
 ## Operator Next Steps

@@ -187,7 +187,7 @@ Full phase details + milestone summary: `milestones/v3.1-ROADMAP.md` · requirem
   4. An agent on an unattended run can report a task or environment problem as a problem-report `observation` note, and `state-check.js` prints an `UNQUEUED` line for each role note that no claimed or done subtask refers to without changing its exit code, tested with fixtures shaped like the OpenCode and Pi 47-16 runs (RECOV-05, UNQ-01)
   5. `install --check` reports a recorded `kitRoot` that does not exist on this machine and a re-install replaces it; the installer's closing notes name `.grugops/factory.config.json` and print the resolved path of its field reference (`<kit>/config/factory.config.md`), and README step 1 says the same (RECOV-04, TIDY-01)
 
-**Plans:** 16/17 plans executed (49-08 to 49-17: gap closure round 1)
+**Plans:** 17/17 plans executed (49-08 to 49-17: gap closure round 1)
 
 Plans:
 **Wave 1**
@@ -225,7 +225,7 @@ Plans:
 - [x] 49-16-PLAN.md — gap fix: leftover hand-over in the protocol and Workflow 17, IN-02 wording, BOUND-03 reworded (D-28) (BOUND-01, BOUND-03, BOUND-04)
 
 **Wave 10** *(blocked on Wave 9 completion)*
-- [ ] 49-17-PLAN.md — gap fix: end-to-end recovery on installed programs, full-suite gate, review disposition (BOUND-01, BOUND-02, BOUND-03, RECOV-01, RECOV-02, RECOV-03, UNQ-01)
+- [x] 49-17-PLAN.md — gap fix: end-to-end recovery on installed programs, full-suite gate, review disposition (BOUND-01, BOUND-02, BOUND-03, RECOV-01, RECOV-02, RECOV-03, UNQ-01)
 
 **Notes**: First because it closes the only major-severity safety todo (a second OOM kill), and its probe rule bounds this milestone's own later runs. The claim-on-spawn check rides here because both it and recovery edit Workflow 17 and the queue readers. At session start, recovery runs before worktree cleanup. Recovery never stashes, cleans, resets, uses `--force` or runs `branch -D`, and nothing stops background work by process name (that kills Node-based host CLIs, the Orchestrator included). `UNQUEUED` is a report line, not a gate: older repositories have notes without claims, and only a recorded decision promotes it. The probe rule is both protocol text and a runnable, because `timeout` is missing on stock macOS and is a pause command on Windows; `--max-old-space-size` does not cap Buffer memory and `ulimit -v` kills node at start. Adding `run-bounded.js` moves `RUNNABLE_SET_STAMP` for every runnable. Prefer an `observation` to a new stop bullet (`WORKFLOW_STOP_BULLET_COUNT`); Workflow 17 text is pinned by `flow-guidance-text.test.ts`. Any `AGENTS.md` edit is its own task, with claim anchors re-measured. The `kitRoot` check is an existence test only, with no OS guessing; whether `install.json` is meant to be committed is tested and documented. Standard patterns; no research phase needed.
 
@@ -299,7 +299,7 @@ Plans:
 
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
-| 49. Safe runs, recovery and claim check | v3.2 | 16/17 | In Progress | - |
+| 49. Safe runs, recovery and claim check | v3.2 | 17/17 | In Progress | - |
 | 50. Windows CI green | v3.2 | 0/0 | Not started | - |
 | 51. Branching model | v3.2 | 0/0 | Not started | - |
 | 52. Host roadmap | v3.2 | 0/0 | Not started | - |
