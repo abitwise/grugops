@@ -5,16 +5,16 @@ milestone_name: Branching, safe runs and roadmap
 current_phase: 49
 current_phase_name: Safe runs, recovery and claim check
 status: executing
-stopped_at: Completed 49-08-PLAN.md
-last_updated: "2026-12-18T08:53:28.543Z"
+stopped_at: Completed 49-09-PLAN.md
+last_updated: "2026-12-18T09:15:05.625Z"
 last_activity: 2026-12-18
 last_activity_desc: Phase 49 execution started
-state_head: ce859c6f28cf12f6dd4f845c0c02cd65aea9c2c6
+state_head: a3c00db64998ee0318f93bd4917fb07f67a8c187
 progress:
   total_phases: 5
   completed_phases: 0
   total_plans: 17
-  completed_plans: 8
+  completed_plans: 9
   percent: 0
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-16 at the v3.2 milestone start)
 ## Current Position
 
 Phase: 49 (Safe runs, recovery and claim check) — EXECUTING
-Plan: 9 of 17
+Plan: 10 of 17
 Status: Ready to execute
 Last activity: 2026-12-18 — Phase 49 execution started
 
@@ -1053,6 +1053,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 49 P06 | 24min | 3 tasks | 33 files |
 | Phase 49 P07 | 60min | 3 tasks | 20 files |
 | Phase 49 P08 | 6 min | 2 tasks | 9 files |
+| Phase 49 P09 | 19 min | 2 tasks | 23 files |
 
 ## Accumulated Context
 
@@ -3027,6 +3028,8 @@ Recent decisions affecting current work:
 - [Phase 49]: The doctor's FAIL for a missing kitRoot says where its printed command copies the kit, because that command states the recorded kit home
 - [Phase 49]: The closing settings line prints the kit root the marker records, and names no path when the run recorded none
 - [Phase 49]: 49-08: version-skew tests read the built-together set from the stamped .js files on disk (stampedPrograms / builtTogetherRemedy), never from the program's own RUNNABLE_SET
+- [Phase 49]: 49-09: the salvage snapshot is HEAD's tree plus what git status names, applied through update-index on stdin; the real index is never copied, so a force-added ignored file is named and never saved (D-16, D-27)
+- [Phase 49]: 49-09: every status entry the written tree does not hold gets a not salvaged line and exit 1; a staged-only version is named with its object id (D-24)
 
 ### Pending Todos
 
@@ -3480,8 +3483,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-18T08:53:28.464Z
-Stopped at: Completed 49-08-PLAN.md
+Last session: 2026-12-18T09:15:05.557Z
+Stopped at: Completed 49-09-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
