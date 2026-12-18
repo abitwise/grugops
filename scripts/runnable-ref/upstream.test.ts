@@ -21,11 +21,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
+  builtTogetherRemedy,
   callingSites,
   deriveReadSites,
   hasNodeStack,
   runFaulted,
   scriptUrl,
+  stampedPrograms,
 } from "../fault-inject.test-support.js";
 import { RUNNABLE_STAMP_LINE, readRunnableStamp } from "../runnable-stamp.js";
 import { BUILD_REQUESTS_REL, STATE_ROOT_REL } from "../../install/state-layout.js";
@@ -1487,9 +1489,19 @@ describe("upstream.js — injection: the fixture's command-line entry writes the
 // ── Version skew (plan 44-11, WR-03, TRC-02) ─────────────────────────────────────────────────────────────────
 
 describe("upstream.js — version skew: a sibling program from another build is reported, never fixed (plan 44-11, WR-03, TRC-02)", () => {
-  /** The remedy every skew line ends with: the whole RUNNABLE_SET, as one sentence list. */
-  const REMEDY =
-    "remove claim.js, note.js, state-check.js, state-roll.js, trace-render.js and upstream.js and install them again together";
+  /**
+   * The remedy every skew line ends with: the whole built-together set, as one sentence list. 2026-12-18, plan 49-08
+   * (GATE-01): read from the stamped programs beside this test, never from upstream.js's own RUNNABLE_SET, so a
+   * program joining the set moves no expectation here and a set that disagrees with the disk still fails.
+   */
+  const REMEDY = builtTogetherRemedy(import.meta.dirname);
+
+  it("PREMISE: the stamped programs beside this test hold upstream.js and trace-render.js, and more than three", () => {
+    const names = stampedPrograms(import.meta.dirname);
+    expect(names).toContain("upstream.js");
+    expect(names).toContain("trace-render.js");
+    expect(names.length).toBeGreaterThan(3);
+  });
 
   /** A stamp no real build carries: `sha256:` and 64 zeros. */
   const ZERO_STAMP = `sha256:${"0".repeat(64)}`;

@@ -66,6 +66,7 @@ import { renderTraceIndex } from "../trace-model.js";
 import { RUNNABLE_STAMP_LINE, readRunnableStamp } from "../runnable-stamp.js";
 import { ciWorkflow, ubuntuBlockCommands } from "../ci-workflow.testkit.js";
 import { EMBED_CLOSE } from "../generate-runnable-embeds.js";
+import { builtTogetherRemedy, stampedPrograms } from "../fault-inject.test-support.js";
 import { consultRiskPinLine } from "../../install/consult-pin.js";
 
 /**
@@ -1886,15 +1887,17 @@ describe("state-check.js — a host's rendered trace is fresh, checked with the 
 
 // ── Sibling programs built together (plan 37-24, D-17, WR-05, AUTH-1) ─────────────────────────────────────
 //
-// The four programs of RUNNABLE_SET are installed side by side and never updated in place. Each case copies the
-// four COMMITTED .js files into one new directory, edits only the copies, and runs the copied state-check.js, which
-// reads its siblings from its own directory. The stamp line is read and written through scripts/runnable-stamp.ts,
-// the one owner of its shape. claim.js joined on 2026-11-04 (plan 41-03): it shares authorities with the others.
+// The programs of RUNNABLE_SET are installed side by side and never updated in place. Each case copies every
+// COMMITTED .js file that carries a build stamp into one new directory, edits only the copies, and runs the copied
+// state-check.js, which reads its siblings from its own directory. The stamp line is read and written through
+// scripts/runnable-stamp.ts, the one owner of its shape. claim.js joined on 2026-11-04 (plan 41-03): it shares
+// authorities with the others. 2026-12-18, plan 49-08 (GATE-01): the set is read from the stamped programs beside
+// this test, never spelled out here, so a program joining it moves no expectation in this file.
 
-/** The four programs a host installs together. */
-const SIBLING_NAMES = ["state-check.js", "trace-render.js", "state-roll.js", "claim.js"] as const;
+/** The programs a host installs together: every stamped .js file beside this test. */
+const SIBLING_NAMES = stampedPrograms(import.meta.dirname);
 
-/** The four committed programs copied into one new directory. */
+/** The committed programs copied into one new directory. */
 function siblingHost(): string {
   const dir = mkTmp("grugops-state-check-siblings-");
   for (const n of SIBLING_NAMES) copyFileSync(join(import.meta.dirname, n), join(dir, n));
@@ -1952,14 +1955,17 @@ function removeStampLine(text: string): string {
 }
 
 describe("state-check.js — a sibling built from other authorities is runnable-version-skew (plan 37-24, D-17, WR-05)", () => {
-  it("PREMISE: the four committed programs carry one equal stamp", () => {
+  it("PREMISE: the committed programs built together carry one equal stamp", () => {
+    for (const n of ["state-check.js", "trace-render.js", "state-roll.js", "claim.js"]) {
+      expect(SIBLING_NAMES, "the cases below edit this copy").toContain(n);
+    }
     const own = committedStamp();
     for (const n of SIBLING_NAMES) {
       expect(readRunnableStamp(readFileSync(join(import.meta.dirname, n), "utf8")), n).toEqual({ kind: "stamp", stamp: own });
     }
   });
 
-  it("the four committed programs in one directory, a clean repository with the marker: exit 0, no runnable-version-skew", () => {
+  it("the committed programs built together in one directory, a clean repository with the marker: exit 0, no runnable-version-skew", () => {
     const dir = siblingHost();
     const root = cleanRepo(LAYOUT_MARKER_CONTENT);
     const r = runSiblings(dir, root);
@@ -2003,9 +2009,8 @@ describe("state-check.js — a sibling built from other authorities is runnable-
     // 2026-12-17, plan 49-01 (BOUND-01, D-07): the seven-member set, read from a run of this case; run-bounded.js
     // joins it.
     // 2026-12-17, plan 49-04 (RECOV-02, D-15): the eight-member set, read from a run of this case; recover.js joins it.
-    expect(lines[0]).toContain(
-      "remove claim.js, note.js, recover.js, run-bounded.js, state-check.js, state-roll.js, trace-render.js and upstream.js and install them again together",
-    );
+    // 2026-12-18, plan 49-08 (GATE-01): the set is read from the stamped programs beside this test, not spelled out.
+    expect(lines[0]).toContain(builtTogetherRemedy(import.meta.dirname));
     expect(r.stdout.split("\n").filter((l) => /^(WARN|FINDING) /.test(l)), "the skew is the only finding").toHaveLength(1);
 
     const j = runSiblings(dir, root, "--json");

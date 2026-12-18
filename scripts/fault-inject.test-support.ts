@@ -44,6 +44,7 @@ import { lstatSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpa
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
+import { RUNNABLE_STAMP_LINE } from "./runnable-stamp.js";
 
 /** The node:fs functions READ-1 treats as reads. Plans 37-25 and 37-26 import this list. */
 export const FS_READ_FNS = Object.freeze([
@@ -612,6 +613,33 @@ export function treeDigest(root: string): ReadonlyMap<string, string> {
   walk(root, "");
   entries.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
   return new Map(entries);
+}
+
+/**
+ * The names of the regular `.js` files directly in `dir` that hold a build stamp line (RUNNABLE_STAMP_LINE of
+ * scripts/runnable-stamp.ts), sorted by code units: the programs built together, read from the files on disk
+ * (plan 49-08, GATE-01). A test that expects the built-together set reads it here, never from the list constant
+ * inside the program it tests, so a program that is stamped but missing from that constant, or listed there but
+ * absent from disk, still turns the test red, and a program joining the set moves no expectation.
+ */
+export function stampedPrograms(dir: string): readonly string[] {
+  const names: string[] = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (!entry.isFile() || !entry.name.endsWith(".js")) continue;
+    const text = readFileSync(join(dir, entry.name), "utf8");
+    if (text.split("\n").some((l) => RUNNABLE_STAMP_LINE.test(l))) names.push(entry.name);
+  }
+  return names.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+}
+
+/**
+ * The remedy sentence a version-skew line ends with, over stampedPrograms(dir):
+ * `remove A, B and C and install them again together` (plan 49-08, GATE-01).
+ */
+export function builtTogetherRemedy(dir: string): string {
+  const names = stampedPrograms(dir);
+  const list = names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+  return `remove ${list} and install them again together`;
 }
 
 /** A V8 stack frame line, as Node prints an uncaught throw. */
