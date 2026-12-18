@@ -1548,19 +1548,21 @@ describe("salvage-left lines (D-24; plan 49-13)", () => {
   });
 });
 
-// ── the fresh worktree of Workflow 17 step 4 (plan 49-13, D-29, D-30, T-49-65, T-49-74) ─────────────
+// ── the fresh worktree of Workflow 17 session start (plan 49-13, D-29, D-30, T-49-65, T-49-74) ─────────────
+// 2026-12-18, plan 49-18 (D-31, WR-01): the `git worktree add` command moved from step 4 to step 6's sub-bullets, so
+// the worktree is made after the adoption and after the step-5 offer. The reader below now reads step 6's block.
 
-/** The code spans of Workflow 17 `## Session start` step 4, its line and its sub-bullets, that open `git worktree add`. */
-function stepFourWorktreeSpans(): string[] {
+/** The code spans of Workflow 17 `## Session start` step 6, its line and its sub-bullets, that open `git worktree add`. */
+function stepSixWorktreeSpans(): string[] {
   const text = readFileSync(join(import.meta.dirname, "..", "..", "agent-factory", "workflows", "17-task-claim.md"), "utf8");
   const lines = text.split("\n");
   const start = lines.findIndex((l) => l.startsWith("## Session start"));
   expect(start, "Workflow 17 has a session start section").toBeGreaterThanOrEqual(0);
-  const four = lines.findIndex((l, i) => i > start && l.startsWith("4. "));
-  const five = lines.findIndex((l, i) => i > four && l.startsWith("5. "));
-  expect(four, "session start has a step 4").toBeGreaterThan(start);
-  expect(five, "session start has a step 5 after step 4").toBeGreaterThan(four);
-  const step = lines.slice(four, five).join("\n");
+  const six = lines.findIndex((l, i) => i > start && l.startsWith("6. "));
+  const seven = lines.findIndex((l, i) => i > six && l.startsWith("7. "));
+  expect(six, "session start has a step 6").toBeGreaterThan(start);
+  expect(seven, "session start has a step 7 after step 6").toBeGreaterThan(six);
+  const step = lines.slice(six, seven).join("\n");
   return [...step.matchAll(/`(git worktree add[^`]*)`/g)].map((m) => m[1] as string);
 }
 
@@ -1569,10 +1571,10 @@ function plantedBytes(dir: string, paths: readonly string[]): Record<string, str
   return Object.fromEntries(paths.map((p) => [p, existsSync(join(dir, p)) ? readFileSync(join(dir, p)).toString("base64") : "(absent)"]));
 }
 
-describe("the fresh worktree of Workflow 17 step 4 (D-29, D-30; plan 49-13)", () => {
+describe("the fresh worktree of Workflow 17 step 6 (D-29, D-30; plan 49-13, moved by plan 49-18, D-31, WR-01)", () => {
   it("gives the new agent a new working tree on a new branch at HEAD, leaves the old checkout as it was, and is refused the second time", () => {
-    const spans = stepFourWorktreeSpans();
-    expect(spans, "session start step 4 holds exactly one `git worktree add` command").toHaveLength(1);
+    const spans = stepSixWorktreeSpans();
+    expect(spans, "session start step 6 holds exactly one `git worktree add` command").toHaveLength(1);
     const command = (spans[0] as string).replaceAll("<new-branch>", "grugops/retry/t1-1").replaceAll("<name>", "t1-retry-1");
     expect(command, "no placeholder is left").not.toContain("<");
     const [program, ...args] = command.split(" ");

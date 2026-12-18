@@ -12492,6 +12492,155 @@ describe("bounded runner and recovery tool on a host (BOUND-01, RECOV-02, RECOV-
     indexes.forEach((p, i) => expect(readFileSync(p).equals(indexBytes[i] as Buffer), `the index ${p} changed`).toBe(true));
   }, 180_000);
 
+  // 2026-12-18, plan 49-18 (G-49-1, D-31, WR-01): the UAT run's path. A complete salvage of the main checkout prints a
+  // `salvaged ... main-checkout` line and no `salvage-left:` line, yet the dead agent's edits stay in that checkout
+  // (salvage copies, D-15). Workflow 17 now sends the new agent to a fresh worktree at HEAD, made in session start step 6
+  // after the step-5 offer, and the agent runs claim.js and note.js from the main checkout. Every program is an installed
+  // copy under tools/grugops/, run with its working directory in a mkTmp fixture; nothing from scripts/ runs here.
+  it("after a complete salvage of the main checkout, the new agent starts in a fresh worktree at HEAD and finishes through the main checkout (G-49-1, D-31)", () => {
+    const target = mkTmp();
+    const home = mkTmp();
+    const base = hostBaseEnv();
+    const git = (cwd: string, ...args: string[]): string => {
+      const g = spawnSync("git", args, { cwd, env: base, encoding: "utf8", timeout: 30_000 });
+      expect(g.status, `git ${args.join(" ")}\n${g.stderr}`).toBe(0);
+      return g.stdout.trim();
+    };
+    git(target, "init", "-q", "-b", "main", ".");
+    writeFileSync(join(target, ".gitignore"), ".claude/worktrees/\n");
+    writeFileSync(join(target, "notes.txt"), "committed line\n");
+    git(target, "add", "-A");
+    git(target, "commit", "-q", "-m", "fixture base");
+    const r = runInstall(target, home, "--claude");
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    mkdirSync(join(target, ".grugops", "queue", "pending"), { recursive: true });
+    writeFileSync(join(target, ".grugops", "queue", "pending", "T1.md"), "# subtask T1\nref: .grugops/context/T1/\n");
+    git(target, "add", "-A");
+    git(target, "commit", "-q", "-m", "install and one pending subtask");
+
+    // Session A's process has ended: a child started and awaited. B is this test process.
+    const sessionA = { ...base, CLAUDE_PID: String(spawnSync(process.execPath, ["-e", ""]).pid), CLAUDE_CODE_SESSION_ID: "s-a" };
+    const sessionB = { ...base, CLAUDE_PID: String(process.pid), CLAUDE_CODE_SESSION_ID: "s-b" };
+    /** Runs the installed `tools/grugops/<program>` with `cwd` as its working directory, the only root either program reads. */
+    const host = (cwd: string, env: NodeJS.ProcessEnv, program: string, ...args: string[]) => {
+      const h = spawnSync(process.execPath, [join("tools", "grugops", program), ...args], { cwd, env, encoding: "utf8", timeout: 60_000 });
+      expect(h.error, `${program} ${args.join(" ")} did not finish in bounded time`).toBeUndefined();
+      return { status: h.status, stdout: h.stdout ?? "", stderr: h.stderr ?? "", all: `${h.stdout ?? ""}${h.stderr ?? ""}` };
+    };
+
+    const claimed = host(target, sessionA, "claim.js", "claim", "T1", "--by", "grugops-qe-e2e");
+    expect(claimed.status, claimed.all).toBe(0);
+    expect(claimed.stdout).toBe("claimed T1 by grugops-qe-e2e\n");
+
+    // Session A's agent edits a tracked file of the main checkout and leaves an untracked test file beside it.
+    const planted = "committed line\nedited by the agent of session A\n";
+    const plantedTest = "test('dead agent', () => {});\n";
+    writeFileSync(join(target, "notes.txt"), planted);
+    writeFileSync(join(target, "sub.test.js"), plantedTest);
+    const stagedBefore = git(target, "ls-files", "--stage");
+    const headBefore = git(target, "rev-parse", "HEAD");
+    const branchBefore = git(target, "symbolic-ref", "HEAD");
+
+    const swept = host(target, sessionB, "claim.js", "sweep");
+    expect(swept.status, swept.all).toBe(0);
+    expect(swept.stdout).toBe("swept 0\ndead T1 (this machine; its process is gone)\n");
+
+    const salvage = host(target, sessionB, "recover.js", "salvage", "T1", "--by", "grugops-qe-e2e");
+    expect(salvage.status, salvage.all).toBe(0);
+    const salvageLines = salvage.stdout.split("\n");
+    const salvaged = salvageLines.filter((l) => l.startsWith("salvaged T1 "));
+    expect(salvaged.length, salvage.stdout).toBe(1);
+    const salvagedLine = salvaged[0] as string;
+    expect(salvagedLine.split(" ")[4], salvage.stdout).toBe("main-checkout");
+    expect(salvageLines.filter((l) => l.startsWith("salvage-left:")), salvage.stdout).toEqual([]);
+    const warning = salvageLines[salvageLines.indexOf(salvagedLine) + 1] ?? "";
+    expect(warning).toBe("main-checkout may hold a human's own work in progress");
+    const dirty = git(target, "status", "--porcelain");
+    expect(dirty, "PREMISE (G-49-1): the complete salvage left the dead edits in the main checkout").toContain("notes.txt");
+    expect(dirty, "PREMISE (G-49-1): the complete salvage left the dead edits in the main checkout").toContain("sub.test.js");
+
+    // The written rule fires on this output: Workflow 17 step 4's trigger names the `salvaged` line and `main-checkout`.
+    const wf17 = readFileSync(join(REPO_ROOT, "agent-factory", "workflows", "17-task-claim.md"), "utf8").split("\n");
+    const trigger = wf17.find((l) => l.startsWith("   - The new agent needs a fresh worktree when a"));
+    expect(trigger, "Workflow 17 step 4 lost its fresh-worktree trigger bullet").toBeDefined();
+    const spans = [...(trigger as string).matchAll(/`([^`]+)`/g)].map((m) => m[1]);
+    expect(spans).toContain("salvaged");
+    expect(spans).toContain("main-checkout");
+
+    // Step 4: the salvage note, recorded from the main checkout, opens its body with the `salvaged` line.
+    const step4Body = [salvagedLine, warning, "dead adapter: grugops-qe-e2e", "Nobody verified the edit."].join("\n");
+    const step4Note = host(target, sessionB, "note.js", "add", "T1", "--kind", "observation", "--by", "orchestrator", "--confidence", "low", "--body", step4Body);
+    expect(step4Note.status, step4Note.all).toBe(0);
+    expect(step4Note.stdout.startsWith("noted T1 "), step4Note.all).toBe(true);
+
+    // Step 5: no worktree exists yet, so the offer has nothing of the new agent's to list (WR-01).
+    const listed = host(target, sessionB, "recover.js", "worktrees");
+    expect(listed.status, listed.all).toBe(0);
+    expect(listed.stdout).toContain("no agent worktrees under .claude/worktrees");
+
+    // Step 6: adopt, then run the one `git worktree add` command of step 6's block with its placeholders filled.
+    const adopted = host(target, sessionB, "claim.js", "adopt", "T1");
+    expect(adopted.status, adopted.all).toBe(0);
+    expect(adopted.stdout).toBe("adopted T1 by grugops-qe-e2e\n");
+    const start = wf17.findIndex((l) => l.startsWith("## Session start"));
+    const s6 = wf17.findIndex((l, i) => i > start && l.startsWith("6. "));
+    const s7 = wf17.findIndex((l, i) => i > s6 && l.startsWith("7. "));
+    expect(s6 > start && s7 > s6, "PREMISE: session start has a step 6 and a step 7").toBe(true);
+    const commands = wf17
+      .slice(s6, s7)
+      .flatMap((l) => [...l.matchAll(/`([^`]+)`/g)].map((m) => m[1] as string))
+      .filter((c) => c.startsWith("git worktree add"));
+    expect(commands.length, "session start step 6 holds exactly one `git worktree add` command").toBe(1);
+    const filled = (commands[0] as string).replace("<new-branch>", "grugops/retry/T1-1").replace("<name>", "T1-retry-1");
+    expect(filled).not.toContain("<");
+    const [cmd, ...args] = filled.split(" ");
+    expect(cmd).toBe("git");
+    const added = spawnSync("git", args, { cwd: target, env: base, encoding: "utf8", timeout: 30_000 });
+    expect(added.status, added.stderr).toBe(0);
+
+    // The fresh worktree is at HEAD and holds none of the dead agent's edits.
+    const fresh = join(target, ".claude", "worktrees", "T1-retry-1");
+    expect(git(fresh, "status", "--porcelain")).toBe("");
+    expect(git(fresh, "rev-parse", "HEAD")).toBe(git(target, "rev-parse", "HEAD"));
+    expect(readFileSync(join(fresh, "notes.txt"), "utf8")).toBe("committed line\n");
+    expect(existsSync(join(fresh, "sub.test.js"))).toBe(false);
+
+    // The new agent works in the fresh worktree.
+    const agentText = "committed line\nwritten by the new agent\n";
+    writeFileSync(join(fresh, "notes.txt"), agentText);
+
+    // Control: from the worktree both programs read the worktree's own `.grugops/`, so the main-checkout rule is needed.
+    const doneThere = host(fresh, sessionB, "claim.js", "done", "T1");
+    expect(doneThere.status, doneThere.all).toBe(2);
+    expect(doneThere.stderr).toContain("no claim directory");
+    expect(existsSync(join(target, ".grugops", "queue", "claimed", "T1"))).toBe(true);
+    const readThere = host(fresh, sessionB, "note.js", "read", "T1");
+    expect(readThere.all.includes(salvagedLine), readThere.all).toBe(false);
+
+    // Per `## Steps`, from the main checkout: read the salvage note, write the agent's note, finish the claim.
+    const readMain = host(target, sessionB, "note.js", "read", "T1");
+    expect(readMain.status, readMain.all).toBe(0);
+    const readLines = readMain.stdout.split("\n");
+    const opens = readLines.some((l, i) => l === "  body:" && readLines[i + 1] === `    ${salvagedLine}`);
+    expect(opens, readMain.stdout).toBe(true);
+    const agentNote = host(target, sessionB, "note.js", "add", "T1", "--kind", "observation", "--by", "qe-e2e", "--confidence", "low", "--ref", "ABC-1", "--body", "finished in the fresh worktree");
+    expect(agentNote.status, agentNote.all).toBe(0);
+    expect(agentNote.stdout.startsWith("noted T1 "), agentNote.all).toBe(true);
+    const done = host(target, sessionB, "claim.js", "done", "T1");
+    expect(done.status, done.all).toBe(0);
+    expect(done.stdout).toBe("done T1\n");
+    expect(existsSync(join(target, ".grugops", "queue", "done", "T1.md"))).toBe(true);
+
+    // D-15: the old checkout keeps its bytes, staged entries, HEAD and branch; the salvage commit holds the dead edit.
+    expect(readFileSync(join(target, "notes.txt"), "utf8")).toBe(planted);
+    expect(readFileSync(join(target, "sub.test.js"), "utf8")).toBe(plantedTest);
+    expect(git(target, "ls-files", "--stage")).toBe(stagedBefore);
+    expect(git(target, "rev-parse", "HEAD")).toBe(headBefore);
+    expect(git(target, "symbolic-ref", "HEAD")).toBe(branchBefore);
+    expect(git(target, "show", `${salvagedLine.split(" ")[3]}:notes.txt`)).toBe(planted.trimEnd());
+    expect(readFileSync(join(fresh, "notes.txt"), "utf8")).toBe(agentText);
+  }, 180_000);
+
   it.skipIf(process.platform !== "linux")("the installed run-bounded.js, off the scope route, reports a leftover with a handle, leaves it running, and --stop-left stops it (WR-09, D-25)", async () => {
     const target = mkTmp();
     expect(spawnSync("git", ["init", "-q", target], { encoding: "utf8" }).status).toBe(0);
