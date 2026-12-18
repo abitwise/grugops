@@ -1547,3 +1547,79 @@ describe("salvage-left lines (D-24; plan 49-13)", () => {
     expect(r.stdout.trimEnd().split("\n")).toEqual([expect.stringMatching(INDEX_REFUSED), "salvage-left: t1: git cannot read its index"]);
   });
 });
+
+// ── the fresh worktree of Workflow 17 step 4 (plan 49-13, D-29, D-30, T-49-65, T-49-74) ─────────────
+
+/** The code spans of Workflow 17 `## Session start` step 4, its line and its sub-bullets, that open `git worktree add`. */
+function stepFourWorktreeSpans(): string[] {
+  const text = readFileSync(join(import.meta.dirname, "..", "..", "agent-factory", "workflows", "17-task-claim.md"), "utf8");
+  const lines = text.split("\n");
+  const start = lines.findIndex((l) => l.startsWith("## Session start"));
+  expect(start, "Workflow 17 has a session start section").toBeGreaterThanOrEqual(0);
+  const four = lines.findIndex((l, i) => i > start && l.startsWith("4. "));
+  const five = lines.findIndex((l, i) => i > four && l.startsWith("5. "));
+  expect(four, "session start has a step 4").toBeGreaterThan(start);
+  expect(five, "session start has a step 5 after step 4").toBeGreaterThan(four);
+  const step = lines.slice(four, five).join("\n");
+  return [...step.matchAll(/`(git worktree add[^`]*)`/g)].map((m) => m[1] as string);
+}
+
+/** The bytes of each of `paths` in `dir`, or `(absent)`. */
+function plantedBytes(dir: string, paths: readonly string[]): Record<string, string> {
+  return Object.fromEntries(paths.map((p) => [p, existsSync(join(dir, p)) ? readFileSync(join(dir, p)).toString("base64") : "(absent)"]));
+}
+
+describe("the fresh worktree of Workflow 17 step 4 (D-29, D-30; plan 49-13)", () => {
+  it("gives the new agent a new working tree on a new branch at HEAD, leaves the old checkout as it was, and is refused the second time", () => {
+    const spans = stepFourWorktreeSpans();
+    expect(spans, "session start step 4 holds exactly one `git worktree add` command").toHaveLength(1);
+    const command = (spans[0] as string).replaceAll("<new-branch>", "grugops/retry/t1-1").replaceAll("<name>", "t1-retry-1");
+    expect(command, "no placeholder is left").not.toContain("<");
+    const [program, ...args] = command.split(" ");
+    expect(program).toBe("git");
+
+    // The fixture of the salvage-left case (a): a salvage left a staged-only version unsaved, and refused nothing.
+    const { base, env } = scratch();
+    const repo = makeSalvageRepo(join(base, "repo"), env);
+    stageThenDelete(repo, "s.txt", "staged only\n", env);
+    writeFiles(repo, { "a.txt": "line one\nedit 1\n" });
+    const salvaged = recover(repo, env, "salvage", "t1");
+    expect(salvaged.status, salvaged.stdout).toBe(1);
+    expect(salvaged.stdout).toContain("not salvaged main-checkout s.txt ");
+    expect(salvageLeft(salvaged.stdout)).toEqual([STAGED_ONLY_LEFT]);
+    expect(salvaged.stdout, "no line refused the main checkout").not.toMatch(/^refused /m);
+
+    const planted = ["a.txt", "docs/adr.md", ".gitignore", "s.txt"];
+    const { tree: _tree, ...before } = checkoutState(repo, join(repo, ".git"), env);
+    const bytesBefore = plantedBytes(repo, planted);
+    const worktreesBefore = fixtureGit(repo, ["worktree", "list", "--porcelain"], env).split("\n").filter((l) => l.startsWith("worktree "));
+
+    const made = spawnSync("git", args, { cwd: repo, env, encoding: "utf8", shell: false });
+    expect(made.status, `${made.stdout}\n${made.stderr}`).toBe(0);
+    const folder = join(repo, ".claude", "worktrees", "t1-retry-1");
+    expect(existsSync(folder), "the folder lies under .claude/worktrees/").toBe(true);
+    const top = fixtureGit(folder, ["rev-parse", "--show-toplevel"], env);
+    expect(realpathSync(top)).toBe(realpathSync(folder));
+    expect(realpathSync(top), "the new agent's working tree is not the old checkout").not.toBe(realpathSync(repo));
+    expect(fixtureGit(folder, ["symbolic-ref", "HEAD"], env)).toBe("refs/heads/grugops/retry/t1-1");
+    expect(fixtureGit(folder, ["rev-parse", "HEAD"], env)).toBe(before.head);
+
+    const { tree: _after, ...after } = checkoutState(repo, join(repo, ".git"), env);
+    expect(after, "the old checkout's index, HEAD and branch are as they were").toEqual(before);
+    expect(plantedBytes(repo, planted), "the planted files are as they were").toEqual(bytesBefore);
+
+    const listed = recover(repo, env, "worktrees");
+    expect(listed.status, listed.stdout).toBe(0);
+    expect(listed.stdout, "a later session offers it on a numbered line (D-20, D-22)").toMatch(
+      /^\d+ \.claude\/worktrees\/t1-retry-1 grugops\/retry\/t1-1 removable$/m,
+    );
+
+    const again = spawnSync("git", args, { cwd: repo, env, encoding: "utf8", shell: false });
+    expect(again.status, "git refuses a branch and a folder that exist (D-30)").not.toBe(0);
+    const { tree: _again, ...afterAgain } = checkoutState(repo, join(repo, ".git"), env);
+    expect(afterAgain).toEqual(before);
+    expect(plantedBytes(repo, planted)).toEqual(bytesBefore);
+    const worktreesAfter = fixtureGit(repo, ["worktree", "list", "--porcelain"], env).split("\n").filter((l) => l.startsWith("worktree "));
+    expect(worktreesAfter, "only one worktree was added").toHaveLength(worktreesBefore.length + 1);
+  });
+});

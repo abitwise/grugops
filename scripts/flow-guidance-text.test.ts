@@ -668,7 +668,10 @@ describe("Workflow 17 sweeps only at session start (plan 41-04; RUN-02, D-11, D-
     expect(step4).toContain(
       "The line after a `salvaged` main checkout warns of a human's own work in progress. Repeat that warning in the note and to the human.",
     );
-    expect(step4).toContain("Name each `ignored` and `refused` line to the human.");
+    // 2026-12-18, plan 49-13 (D-24): the sentence now names the `not salvaged` lines too and asks nothing yet; the
+    // sub-bullets under step 4 say what follows. The plan replaces this sentence, so its old wording is gone.
+    expect(step4).toContain("Name each `ignored`, `not salvaged` and `refused` line to the human, and ask nothing about it yet.");
+    expect(step4).not.toContain("Name each `ignored` and `refused` line to the human.");
   });
 
   it("step 4 never pushes, merges or deletes a salvage branch, and never discards an edit (2026-12-17, plan 49-04 (RECOV-02, D-13 to D-19))", () => {
@@ -4715,5 +4718,83 @@ describe("the frozen stop bullet names the no-checks line by how it starts, and 
     expect(b).not.toContain("reported` line");
     expect(RB_WAIT).toHaveLength(4);
     expect(b).toContain([RB_BASE_HEAD, RB_HEAD_RETRY, ...RB_WAIT, ...RB_STATE].join(" "));
+  });
+});
+
+// 2026-12-18, plan 49-13 (D-24, D-29, D-30, CR-02, D-26, WR-12): the recovery routine after a salvage that could not
+// save everything, the adoption before each re-spawn, and the done condition that asks for what the sweep does.
+describe("Workflow 17 recovery routine (D-24, D-29, D-30, CR-02, WR-12; plan 49-13)", () => {
+  /** Session start step 4's line and the lines after it, up to step 5. */
+  const stepFour = (): { line: string; bullets: string[] } => {
+    const lines = section(WF17, "Session start").split("\n");
+    const four = lines.findIndex((l) => l.startsWith("4. "));
+    const five = lines.findIndex((l) => l.startsWith("5. "));
+    expect(four, "no session-start step 4").toBeGreaterThanOrEqual(0);
+    expect(five, "no session-start step 5 after step 4").toBeGreaterThan(four);
+    const between = lines.slice(four + 1, five);
+    for (const l of between) expect(l, "only sub-bullets sit between steps 4 and 5").toMatch(/^ {3}- /);
+    return { line: lines[four] as string, bullets: between.map((l) => l.slice("   - ".length)) };
+  };
+
+  const STEP4_BULLETS = [
+    "Look at each checkout a `not salvaged` or `refused` line names, before any new agent starts on the task. Change nothing in it.",
+    "When the line names a submodule or a git repository of its own, judge whether the task can have touched it. If so, run the same command with `--root <its path>`, which saves the edits in that repository.",
+    "When the reason can pass by itself, such as a time limit, run the same command once more.",
+    "For each `salvage-left:` line still true after that, record one `observation` note in the task's folder. Open its body with that line, and copy the lines it stands for below it.",
+    "Count the notes in that folder that open with the same `salvage-left:` line, the new one included. At three, start no new agent: ask a named human first, and leave the claim in place. Record the answer in a `decision` note, and count only the notes after it.",
+    "When the last run still prints a `salvage-left:` line, start the new agent in a fresh worktree, never in the old checkout. Do so even when no line refused that checkout. Run `git worktree add -b <new-branch> .claude/worktrees/<name> HEAD`, with a branch and a folder that do not exist yet. Name both in the note.",
+    "When git cannot make that worktree, start no agent, and ask a named human at once. This rule is the one exception to the count of three. Leave the claim in place, and record the answer in a `decision` note.",
+    "Then let step 6 start over with a new agent, in that worktree when one was made, and ask nobody. The new agent uses that branch for the rest of the ticket.",
+  ];
+
+  it("step 4 names the `not salvaged` lines and carries the eight recovery bullets, in order, before step 5 (D-24, D-29, D-30)", () => {
+    const { line, bullets } = stepFour();
+    expect(line).toContain("Name each `ignored`, `not salvaged` and `refused` line to the human, and ask nothing about it yet.");
+    expect(bullets).toEqual(STEP4_BULLETS);
+    const count = bullets.findIndex((b) => b.startsWith("Count the notes"));
+    expect(bullets[count]).toContain("At three,");
+    const worktree = bullets.findIndex((b) => b.startsWith("When the last run still prints a `salvage-left:` line"));
+    const startOver = bullets.findIndex((b) => b.startsWith("Then let step 6 start over"));
+    expect(worktree, "the worktree bullet opens on a `salvage-left:` line").toBeGreaterThanOrEqual(0);
+    expect(worktree).toBeLessThan(startOver);
+    expect(bullets[worktree]).toContain(".claude/worktrees/<name>");
+    for (const b of bullets) expect(b, "the worktree is never limited to a refused main checkout (D-29)").not.toContain("main-checkout");
+    expect(bullets[worktree + 1]).toContain("ask a named human at once");
+    expect(bullets[worktree + 1]).toContain("the one exception to the count of three");
+    const gitCommands = bullets.flatMap((b) => [...b.matchAll(/`git ([^`]*)`/g)].map((m) => m[1] as string));
+    expect(gitCommands.map((c) => c.split(" ").slice(0, 2).join(" ")), "`git worktree add` is the only git command").toEqual(["worktree add"]);
+    for (const b of bullets) {
+      for (const word of ["stash", "reset", "clean", "--force", "rm ", "worktree remove"]) expect(b, word).not.toContain(word);
+    }
+  });
+
+  it("step 6 adopts the claim before each re-spawn and gives the agent the fresh worktree (CR-02, D-26, D-29)", () => {
+    const line = section(WF17, "Session start")
+      .split("\n")
+      .find((l) => l.startsWith("6. ")) as string;
+    const adopt = "Before each re-spawn, run `node tools/grugops/claim.js adopt <task-id>`.";
+    const sentences = [
+      adopt,
+      "It makes the claim this session's, so no other session takes the task.",
+      "Re-spawn only on its `adopted` line.",
+      "On a `not-adopted` line start nothing, and report that line to the human.",
+    ];
+    const workspace = "When step 4 made a fresh worktree, give the agent that folder as its only workspace, never the old checkout.";
+    expect(line).toContain(`No agent runs it now. ${sentences.join(" ")} Re-spawn the adapter named in \`by\``);
+    expect(line).toContain(`Where no sub-agent spawn tool exists, switch to that role instead. ${workspace}`);
+    expect(line.indexOf(adopt)).toBeLessThan(line.indexOf("Re-spawn the adapter named in `by`"));
+    expect(line.indexOf(workspace)).toBeGreaterThan(line.indexOf("Re-spawn the adapter named in `by`"));
+    expect(line.indexOf(workspace)).toBeLessThan(line.indexOf("The re-spawn fills the slot the claim already holds."));
+    expect(occurrences(WF17, "claim.js adopt")).toBe(1);
+  });
+
+  it("the done condition asks for what the sweep does, not for a reclaim of every stale or tampered claim (WR-12)", () => {
+    const done = section(WF17, "Done condition");
+    expect(done).toContain(
+      "Each stale claim from this machine whose process is gone was reclaimed by the session-start sweep. " +
+        "Each fresh one was adopted before its re-spawn. " +
+        "Every other leftover claim was reported to a named human.",
+    );
+    expect(done).not.toContain("Any stale or tampered claim was reclaimed by the session-start sweep.");
   });
 });
