@@ -23,6 +23,10 @@
 //   - `release TASK` returns claimed/TASK/TASK.md to pending/ and releases the claim, whatever its origin (plan 49-03,
 //     D-12). It is run only on a named human's word, for a claim the sweep left for a human, and the Orchestrator then
 //     records a `decision` note naming that human. It never reads the claim record. Keeping a claim needs no command.
+//     It is the way out of a `foreign`, `live` or `unknown` claim, and of a `kept` one only with the human's choice
+//     (plan 49-12, WR-11, D-26): `release TASK --keep pending` keeps the pending copy and drops the claimed one, and
+//     `--keep claimed` moves the claimed copy onto the pending one. Without `--keep` a kept claim changes nothing.
+//     Either way the subtask left in pending/ carries one `returned:` line (plan 49-12, WR-10).
 //   - `adopt TASK` gives a dead claim a living holder before Workflow 17 re-spawns its agent (plan 49-11, CR-02, D-26).
 //     Only a claim that classes as `dead` when it is read again under the lock is adopted: the origin lines and `at` are
 //     rewritten for this session, and `by`, `agent` and `level` stay as the record names them. So the origin lines name
@@ -51,8 +55,9 @@
 //            running; a named human decides)`, `foreign TASK (another machine; a named human decides)` or `unknown TASK
 //            (origin not recorded or not readable; a named human decides)` line each, each group in name order. No
 //            line names a host id or a hostname (D-09). For `release` the line is `released TASK`, `released TASK
-//            (already done)` when the subtask already sits in done/, or `released TASK (no subtask to return)` when
-//            the claim directory held no subtask anywhere; each removes the claim directory. For `adopt` the line is
+//            (already done)` when the subtask already sits in done/, `released TASK (no subtask to return)` when
+//            the claim directory held no subtask anywhere, or with `--keep` on a kept claim `released TASK (kept the
+//            pending copy)` or `released TASK (kept the claimed copy)`; each removes the claim directory. For `adopt` the line is
 //            `adopted TASK by ADAPTER`, the adapter the record names.
 //   exit 1 → an outcome to act on, never an error: stdout holds one line (`lost TASK`; `not-done TASK: ...`, which
 //            leaves the task in claimed/; or `refused TASK: lens tasks of FOLDER are still open: ...` or
@@ -137,7 +142,7 @@ import * as nodePath from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import { type Stats, closeSync, constants as fsConstants, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, realpathSync, renameSync, rmSync, rmdirSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { join, parse, resolve, sep } from "node:path";
-export const RUNNABLE_SET_STAMP = "sha256:e6e81dd09dde1d704d6b61aa16ba7b795413d0b9752ecd825ca5e215022410ce";
+export const RUNNABLE_SET_STAMP = "sha256:01873a6dd0a1b10fad6c20e7397473618f1b8ecc1cc8a603178371af67523200";
 export const RUNNABLE_SET = Object.freeze(["claim.js", "note.js", "recover.js", "run-bounded.js", "state-check.js", "state-roll.js", "trace-render.js", "upstream.js"] as const);
 export const RUNNABLE_SELF = "claim.js";
 // from install/state-layout.ts
@@ -660,7 +665,7 @@ export function sweepStale(
       // The mark goes on before the move (plan 49-12, WR-10). A read that fails throws before anything moves, and the
       // lock this sweep took goes first, so the claim reads as it did before the sweep.
       try {
-        markClaimedCopy(subtask);
+        markReturnedCopy(subtask);
       } catch (e) {
         rmSync(lock, { recursive: true, force: true });
         throw e;
@@ -750,26 +755,35 @@ export function markReturned(text: string, at: string): string {
   const kept = lines.filter((line) => !line.startsWith("returned:"));
   return `${[...kept, `returned: ${at}`].join("\n")}\n`;
 }
-function markClaimedCopy(subtask: string): void {
-  const text = readClaimRecord(subtask);
+function markReturnedCopy(path: string): void {
+  const text = readClaimRecord(path);
   if (text === null) return;
-  atomicWrite(subtask, markReturned(text, new Date().toISOString()));
+  atomicWrite(path, markReturned(text, new Date().toISOString()));
 }
 export type ReleaseOutcome =
   | { kind: "released" }
   | { kind: "released-done" }
+  | { kind: "released-kept-pending" }
+  | { kind: "released-kept-claimed" }
   | { kind: "kept" }
   | { kind: "not-claimed" }
   | { kind: "no-subtask" };
-export function releaseClaim(queueRoot: string, task: string): ReleaseOutcome {
+export type ReleaseKeep = "pending" | "claimed";
+export function releaseClaim(queueRoot: string, task: string, keep?: ReleaseKeep): ReleaseOutcome {
   assertSafeQueueTask(task);
   const claimDir = join(queueRoot, "claimed", task);
   if (queueEntry(claimDir)?.isDirectory() !== true) return { kind: "not-claimed" };
   const subtask = stagePath(queueRoot, task, "claimed");
   if (queueEntry(subtask) !== null) {
     const pending = stagePath(queueRoot, task, "pending");
-    if (queueEntry(pending) !== null) return { kind: "kept" };
-    markClaimedCopy(subtask); // before the move (plan 49-12, WR-10); a read that fails throws before anything moves
+    if (queueEntry(pending) !== null) {
+      if (keep === undefined) return { kind: "kept" };
+      markReturnedCopy(keep === "pending" ? pending : subtask);
+      if (keep === "claimed") atomicRename(subtask, pending);
+      removeReclaimedClaim(claimDir);
+      return { kind: keep === "pending" ? "released-kept-pending" : "released-kept-claimed" };
+    }
+    markReturnedCopy(subtask); // before the move (plan 49-12, WR-10); a read that fails throws before anything moves
     atomicRename(subtask, pending);
     rmSync(claimDir, { recursive: true, force: true });
     return { kind: "released" };
@@ -1712,7 +1726,8 @@ function codeOf(e: unknown): string {
 const USAGE =
   "Usage: node claim.js claim <task> --by <adapter> [--level <level>] [--root <dir>] | " +
   "node claim.js done <task> [--root <dir>] | node claim.js now-running [--root <dir>] | " +
-  "node claim.js sweep [--root <dir>] | node claim.js release <task> [--root <dir>] | node claim.js adopt <task> [--root <dir>] | " +
+  "node claim.js sweep [--root <dir>] | node claim.js release <task> [--keep pending|claimed] [--root <dir>] | " +
+  "node claim.js adopt <task> [--root <dir>] | " +
   "node claim.js free [--root <dir>]";
 
 /** The config file under .grugops/. install/state-layout.ts has no constant for it, so it is typed here, once. */
@@ -1736,7 +1751,7 @@ const COMMANDS: ReadonlyMap<string, { readonly task: boolean; readonly flags: re
   ["done", { task: true, flags: ["--root"] }],
   ["now-running", { task: false, flags: ["--root"] }],
   ["sweep", { task: false, flags: ["--root"] }],
-  ["release", { task: true, flags: ["--root"] }],
+  ["release", { task: true, flags: ["--keep", "--root"] }],
   ["adopt", { task: true, flags: ["--root"] }],
   ["free", { task: false, flags: ["--root"] }],
 ]);
@@ -2110,9 +2125,16 @@ function runSweep(): void {
  * `release` (plan 49-03, D-12): the rules are all releaseClaim's. Run only on a named human's word. The claim directory
  * is asked of the root-chain owner first, so a link there stops the command before anything moves, and a missing one is
  * `not-claimed` with no queue directory created. `queueChange` says before the move that the task may already be back in
- * pending/, so a stop between the rename and the removal is never reported as no change.
+ * pending/, so a stop between the rename and the removal is never reported as no change. `--keep pending|claimed`
+ * (plan 49-12, WR-11, D-26) names the copy of a `kept` claim a named human keeps; any other value is refused before
+ * anything is read, and without it a kept claim changes nothing.
  */
 function runRelease(task: string): void {
+  const keepArg = flags.get("--keep");
+  if (keepArg !== undefined && keepArg !== "pending" && keepArg !== "claimed") {
+    couldNotRun(`--keep takes pending or claimed; it was given ${keepArg}. ${USAGE}.`);
+  }
+  const keep: ReleaseKeep | undefined = keepArg;
   try {
     assertSafeQueueTask(task);
   } catch (e) {
@@ -2128,8 +2150,11 @@ function runRelease(task: string): void {
   const claimDirProblem = directoryProblem(claimDir);
   if (claimDirProblem !== null) couldNotRun(`${claimDirRel} cannot be used: ${claimDirProblem}.`);
   ensureQueueDirs();
-  queueChange = `${task} may already have returned to pending/; run release again to finish.`;
-  const outcome = releaseClaim(queueRoot, task);
+  queueChange =
+    keep === undefined
+      ? `${task} may already have returned to pending/; run release again to finish.`
+      : `${task} may already have returned to pending/; run release again with --keep ${keep} to finish.`;
+  const outcome = releaseClaim(queueRoot, task, keep);
   if (outcome.kind === "not-claimed" || outcome.kind === "kept") {
     queueChange = ""; // both outcomes move nothing
     const line =
@@ -2143,6 +2168,10 @@ function runRelease(task: string): void {
   if (outcome.kind === "released") {
     renderAfter(`${task} returned to pending/ and its claim was released.`);
     process.stdout.write(`released ${printable(task)}\n`);
+  } else if (outcome.kind === "released-kept-pending" || outcome.kind === "released-kept-claimed") {
+    const kept = outcome.kind === "released-kept-pending" ? "pending" : "claimed";
+    renderAfter(`${task} returned to pending/ (the ${kept} copy kept) and its claim was released.`);
+    process.stdout.write(`released ${printable(task)} (kept the ${kept} copy)\n`);
   } else if (outcome.kind === "released-done") {
     renderAfter(`the claim of ${task} was released; ${task} is already in done/.`);
     process.stdout.write(`released ${printable(task)} (already done)\n`);

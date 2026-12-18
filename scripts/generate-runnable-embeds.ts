@@ -269,8 +269,9 @@ export function runnableSpecs(set: readonly EmbedSpec[]): readonly EmbedSpec[] {
  * to the scripts/claim.ts roots of the claim.ts row: `claim` records where a claim came from, and `sweep` reads that
  * origin before any TTL decision. sweepQueue was a root already and now reaches classifyClaimOrigin through
  * sweepStale; the roots name all four so the runnable can call each. EMBED_SPEC_COUNT stays 8.
- * Plan 49-03 Task 2 (2026-12-17, D-12) adds releaseClaim to the same roots, for `claim.js release`, the one way out
- * of a claim the sweep leaves for a named human. EMBED_SPEC_COUNT stays 8.
+ * Plan 49-03 Task 2 (2026-12-17, D-12) adds releaseClaim to the same roots, for `claim.js release`, the way out of a
+ * `foreign`, `live` or `unknown` claim the sweep leaves for a named human, and since plan 49-12 (WR-11) of a `kept` one
+ * with the human's choice of copy (`--keep`). EMBED_SPEC_COUNT stays 8.
  * Plan 49-04 (2026-12-17, RECOV-02, D-14..D-18) adds the row of the host recovery runnable,
  * scripts/runnable-ref/recover.ts, a runnable, so recover.js joins RUNNABLE_SET and the build stamp, which moves in every
  * runnable's region. Its authorities are the output sanitizer from scripts/state-rules.ts, the queue's name rule
@@ -300,7 +301,9 @@ export function runnableSpecs(set: readonly EmbedSpec[]): readonly EmbedSpec[] {
  * Plan 49-12 (2026-12-18, WR-10, D-26) adds the root wasReturned of scripts/claim.ts and the root QUEUE_PENDING_REL of
  * install/state-layout.ts to the state checker's row: a pending subtask the sweep or `release` returned carries a
  * `returned:` line, and state-check counts the folder it names as claimed. sweepStale and releaseClaim reach the writer
- * markReturned already, through the claim.ts row's roots. EMBED_SPEC_COUNT stays 9.
+ * markReturned already, through the claim.ts row's roots. EMBED_SPEC_COUNT stays 9. Its Task 2 (WR-11) gives releaseClaim
+ * a third argument, `keep`, for `claim.js release TASK --keep pending|claimed`; releaseClaim is a root already, and it
+ * now reaches removeReclaimedClaim, so no root is added. EMBED_SPEC_COUNT stays 9.
  */
 export const EMBED_SPECS: readonly EmbedSpec[] = Object.freeze([
   {

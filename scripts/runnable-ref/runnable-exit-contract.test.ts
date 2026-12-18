@@ -322,11 +322,13 @@ function claimRenderRenameFault(): Parameters<typeof runFaulted>[2] {
   const callers = callingSites(HOST.claim, "atomicWrite");
   expect(callers.map((c) => c.scope).sort(), "PREMISE: the adoption, the mark and the render write through atomicWrite").toEqual([
     "adoptClaim",
-    "markClaimedCopy",
+    "markReturnedCopy",
     "renderNowRunning",
   ]);
   const render = callers.find((c) => c.scope === "renderNowRunning") as { readonly line: number };
-  return { ...renderRenameFault(), via: { url, line: render.line } };
+  const fault = renderRenameFault();
+  if (fault.kind !== "fs") throw new Error("PREMISE: renderRenameFault is an fs fault");
+  return { ...fault, via: { url, line: render.line } };
 }
 
 const NOW_RUNNING_REL = `${QUEUE_REL}/now-running.md`;
@@ -578,7 +580,7 @@ describe("EXIT-1: claim.js, an unexpected throw past every inner catch is exit 2
 
   it("adopt: an EIO at the render's rename says the adoption stands and the log was not rendered", () => {
     const root = claimedQueueRepo();
-    // 2026-12-18, plan 49-12: the scoping moved into claimRenderRenameFault, whose premise names markClaimedCopy too.
+    // 2026-12-18, plan 49-12: the scoping moved into claimRenderRenameFault, whose premise names markReturnedCopy too.
     const r = runWith("claim", ["adopt", "t1", "--root", root], claimRenderRenameFault());
     expectStopped("claim", r);
     expect(r.stderr).toContain("t1 was adopted by this session for grugops-qe-e2e and stays claimed.");

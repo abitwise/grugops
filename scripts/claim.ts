@@ -32,7 +32,8 @@
 //     with no readable origin is reported and left for a named human, at any age.
 //
 //   releaseClaim (plan 49-03, D-12) returns one claim to pending/ on a named human's word, whatever its
-//     origin, and never reads the record; a pending/<task>.md that already exists stands (WR-07).
+//     origin, and never reads the record; a pending/<task>.md that already exists stands (WR-07) unless the
+//     human chooses which copy to keep (`keep`, plan 49-12, WR-11).
 //
 //   adoptClaim (plan 49-11, CR-02, D-26) gives a dead claim a living holder before its agent is re-spawned: under the
 //     lock claimed/<task>/adopting/ (ADOPT_LOCK_NAME), which sweepStale takes too, it reads the record again and, only
@@ -686,7 +687,7 @@ function stagePath(queueRoot: string, task: string, stage: QueueStage): string {
 // A NEWER PENDING FILE ALWAYS STANDS (WR-07). When pending/<task>.md already exists, a stale dead claim's
 // subtask is not moved onto it, because a rename would replace it. Nothing moves for that task: the
 // claim directory and its subtask stay, the task is not counted as reclaimed, and it is pushed onto
-// `kept` so the caller can name it. A human decides which copy is right.
+// `kept` so the caller can name it. A human decides which copy is right, and settles it with releaseClaim's `keep`.
 //
 // The TTL VALUE and the context are supplied by the CALLER: `context.host` is this machine's hostId and
 // `context.liveness` answers for a recorded pid (pidLiveness in production, injected in tests). The TTL
@@ -764,7 +765,7 @@ export function sweepStale(
       // The mark goes on before the move (plan 49-12, WR-10). A read that fails throws before anything moves, and the
       // lock this sweep took goes first, so the claim reads as it did before the sweep.
       try {
-        markClaimedCopy(subtask);
+        markReturnedCopy(subtask);
       } catch (e) {
         rmSync(lock, { recursive: true, force: true });
         throw e;
@@ -796,10 +797,11 @@ function sweepVerdict(
   return now - since <= ttlMs ? "dead" : "stale";
 }
 
-// Removes a reclaimed claim directory the sweep holds the lock of: every entry but the lock first, then the lock, then
-// the directory. While the lock stands no adoption can start, so an adoption that starts later finds neither a record
-// nor a subtask, says `there is no claim`, and removes the then empty directory itself; that is the one way the last
-// step can meet ENOTEMPTY, and the reclaim stands.
+// Removes a reclaimed claim directory the sweep holds the lock of, or a `kept` claim directory a named human settles with
+// releaseClaim's `keep` (plan 49-12): every entry but the lock first, then the lock, then the directory. While the lock
+// stands no adoption can start, so an adoption that starts later finds neither a record nor a subtask, says `there is no
+// claim`, and removes the then empty directory itself; that is the one way the last step can meet ENOTEMPTY, and the
+// reclaim stands.
 function removeReclaimedClaim(claimDir: string): void {
   for (const name of readdirSync(claimDir)) {
     if (name !== ADOPT_LOCK_NAME) rmSync(join(claimDir, name), { recursive: true, force: true });
@@ -899,41 +901,62 @@ export function wasReturned(text: string): boolean {
   return text.split("\n").some((line) => RETURNED_LINE_RE.test(line));
 }
 
-// Marks the claimed copy at `subtask` as returned, through atomicWrite. A copy that is no regular file is returned as it
-// is, without a mark. A read or a write that fails is thrown, before the caller moves anything.
-function markClaimedCopy(subtask: string): void {
-  const text = readClaimRecord(subtask);
+// Marks the copy of a subtask at `path` as returned, through atomicWrite: the claimed copy before it moves, or the pending
+// copy a named human keeps (releaseClaim with `keep`). A copy that is no regular file is left as it is, without a mark. A
+// read or a write that fails is thrown, before the caller moves anything.
+function markReturnedCopy(path: string): void {
+  const text = readClaimRecord(path);
   if (text === null) return;
-  atomicWrite(subtask, markReturned(text, new Date().toISOString()));
+  atomicWrite(path, markReturned(text, new Date().toISOString()));
 }
 
-// ── releaseClaim: a named human's word returns a reported claim (plan 49-03, D-12). ─────────────
-// The one way out of a claim the sweep leaves for a human (`foreign`, `live`, `unknown`, `kept`). It
-// never reads the claim record or its origin: a named human has already decided, and a tampered or
-// missing record must not stop that decision. The subtask gains the `returned:` mark as a reclaim gives it
-// (plan 49-12) and returns to pending/ by atomic rename before the claim directory goes, and a
-// pending/<task>.md that already exists stands (WR-07): nothing moves and the outcome is `kept`. A claim
-// directory whose subtask already sits in done/ is removed (`released-done`); one with no subtask anywhere
-// is removed too (`no-subtask`), as it holds a slot and no work. No claim directory, or an entry there that
-// is no directory, is `not-claimed`, and nothing changes. Keeping a claim needs no command.
+// ── releaseClaim: a named human's word returns a reported claim (plan 49-03, D-12; plan 49-12, WR-11). ─────────────
+// The way out of a claim the sweep leaves for a human: `foreign`, `live` and `unknown`, and `kept` only with the human's
+// choice of copy. It never reads the claim record or its origin: a named human has already decided, and a tampered or
+// missing record must not stop that decision. The subtask gains the `returned:` mark as a reclaim gives it (plan 49-12)
+// and returns to pending/ by atomic rename before the claim directory goes. A pending/<task>.md that already exists
+// stands (WR-07): with no `keep`, nothing moves and the outcome is `kept`, so no copy is dropped without the human's
+// choice (D-12). A claim directory whose subtask already sits in done/ is removed (`released-done`); one with no subtask
+// anywhere is removed too (`no-subtask`), as it holds a slot and no work. No claim directory, or an entry there that is
+// no directory, is `not-claimed`, and nothing changes. Keeping a claim needs no command.
 // It takes no adoption lock (plan 49-11): a release is a named human's decision, and a lock a dead adoption left, which
 // makes the sweep list the claim as `unknown`, is exactly what that human clears here.
+//
+// THE CHOICE (plan 49-12, WR-11, D-26). `keep` settles a `kept` claim, and only one: with both copies there, `pending`
+// marks the pending copy and removes the claim directory, the claimed copy with it (`released-kept-pending`); `claimed`
+// marks the claimed copy, moves it onto the pending path and removes the claim directory (`released-kept-claimed`). With
+// only the claimed copy there, `keep` changes nothing and the release is plain. While the claim directory stands no other
+// session can take the task, so the pending copy cannot move under the command. The claim directory goes through
+// removeReclaimedClaim, the lock a dead adoption left last. A stop between the steps leaves at least one copy on disk:
+// with `pending` both copies stand until the claim directory goes; with `claimed` the moved copy stands in pending/, and
+// the same command run again finds the claim directory with no subtask and removes it (`no-subtask`).
 export type ReleaseOutcome =
   | { kind: "released" }
   | { kind: "released-done" }
+  | { kind: "released-kept-pending" }
+  | { kind: "released-kept-claimed" }
   | { kind: "kept" }
   | { kind: "not-claimed" }
   | { kind: "no-subtask" };
 
-export function releaseClaim(queueRoot: string, task: string): ReleaseOutcome {
+/** Which copy of a `kept` claim a named human keeps (plan 49-12, WR-11). */
+export type ReleaseKeep = "pending" | "claimed";
+
+export function releaseClaim(queueRoot: string, task: string, keep?: ReleaseKeep): ReleaseOutcome {
   assertSafeQueueTask(task);
   const claimDir = join(queueRoot, "claimed", task);
   if (queueEntry(claimDir)?.isDirectory() !== true) return { kind: "not-claimed" };
   const subtask = stagePath(queueRoot, task, "claimed");
   if (queueEntry(subtask) !== null) {
     const pending = stagePath(queueRoot, task, "pending");
-    if (queueEntry(pending) !== null) return { kind: "kept" };
-    markClaimedCopy(subtask); // before the move (plan 49-12, WR-10); a read that fails throws before anything moves
+    if (queueEntry(pending) !== null) {
+      if (keep === undefined) return { kind: "kept" };
+      markReturnedCopy(keep === "pending" ? pending : subtask);
+      if (keep === "claimed") atomicRename(subtask, pending);
+      removeReclaimedClaim(claimDir);
+      return { kind: keep === "pending" ? "released-kept-pending" : "released-kept-claimed" };
+    }
+    markReturnedCopy(subtask); // before the move (plan 49-12, WR-10); a read that fails throws before anything moves
     atomicRename(subtask, pending);
     rmSync(claimDir, { recursive: true, force: true });
     return { kind: "released" };
