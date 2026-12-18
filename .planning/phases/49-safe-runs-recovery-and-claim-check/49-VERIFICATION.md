@@ -1,8 +1,8 @@
 ---
 phase: 49-safe-runs-recovery-and-claim-check
-verified: 2026-12-18T13:40:00Z
-status: human_needed
-score: 5/5 must-haves verified
+verified: 2026-12-18T22:55:00Z
+status: gaps_found
+score: 18/19 must-haves verified
 covered_files:
   - ".planning/phases/49-safe-runs-recovery-and-claim-check/49-01-PLAN.md"
   - ".planning/phases/49-safe-runs-recovery-and-claim-check/49-01-SUMMARY.md"
@@ -38,40 +38,160 @@ covered_files:
   - ".planning/phases/49-safe-runs-recovery-and-claim-check/49-16-SUMMARY.md"
   - ".planning/phases/49-safe-runs-recovery-and-claim-check/49-17-PLAN.md"
   - ".planning/phases/49-safe-runs-recovery-and-claim-check/49-17-SUMMARY.md"
+  - ".planning/phases/49-safe-runs-recovery-and-claim-check/49-18-PLAN.md"
+  - ".planning/phases/49-safe-runs-recovery-and-claim-check/49-18-SUMMARY.md"
+  - ".planning/phases/49-safe-runs-recovery-and-claim-check/49-19-PLAN.md"
+  - ".planning/phases/49-safe-runs-recovery-and-claim-check/49-19-SUMMARY.md"
   - "README.md"
   - "agent-factory/roles/_role-switch-protocol.md"
+  - "agent-factory/workflows/16-context-read-write.md"
   - "agent-factory/workflows/17-task-claim.md"
+  - "docs/audit/29-style-dispositions/49-18.md"
+  - "docs/audit/29-style-dispositions/49-19.md"
   - "docs/usage.md"
   - "install/host-tools.ts"
+  - "install/install.test.ts"
   - "install/install.ts"
   - "scripts/bounded-run-model.ts"
   - "scripts/claim.ts"
+  - "scripts/flow-guidance-text.test.ts"
   - "scripts/recover-model.ts"
   - "scripts/runnable-ref/claim.ts"
+  - "scripts/runnable-ref/recover.test.ts"
   - "scripts/runnable-ref/recover.ts"
   - "scripts/runnable-ref/run-bounded.js"
   - "scripts/runnable-ref/run-bounded.ts"
   - "scripts/runnable-ref/state-check.ts"
-covered_digest: "v4:sha256:52afdba242e30369d9481b41a1df24a32fe465a3a76adaab3730342844831e92"
+covered_digest: "v4:sha256:f2e5deea446fb8537f5501c26daa17fa0a2ee2a53d9b4a185bb3374e2fc56ece"
 behavior_unverified: 0
 overrides_applied: 0
-re_verification: false
+re_verification:
+  previous_status: human_needed
+  previous_score: 5/5 roadmap truths
+  gaps_closed:
+    - "G-49-1 core path: after a complete salvage of the main checkout, the re-spawn of a `dead` task starts in a fresh worktree at HEAD, made in step 6 after the step-5 offer (D-31, 49-18)"
+    - "G-49-1 reclaimed path: the refill reads a returned subtask's folder and starts its agent in a fresh worktree after the claim (D-31, WR-05 of round 2, 49-19)"
+    - "Round-2 WR-01: the new agent's worktree is no longer offered for removal in the same session"
+    - "Round-2 WR-05: the reclaimed path has a count-of-three hold and a fresh-worktree rule"
+  gaps_remaining:
+    - "CR-01 (round 3): a mid-session re-spawn through `## Keep capacity full` (task still in `claimed/`) has no workspace rule and starts in the dirty main checkout"
+  regressions: []
+gaps:
+  - truth: "After a complete salvage of a dirty main checkout, Workflow 17 sends the new agent to a fresh worktree at HEAD, and no new agent starts in a checkout that a `salvaged` or `already salvaged` line for `main-checkout` names (49-18 truth 1 and prohibition 1; D-31)"
+    status: partial
+    reason: "Closed for the session-start re-spawn of a `dead` task (step 6) and for a `reclaimed` task (refill). Open on the third documented path to a new agent: `## Keep capacity full` line 85 says to re-spawn the same adapter when an agent returned and its task is still in `claimed/`, and step 8 of `## Steps` routes a claimed task there. That bullet, `## Steps` step 4 (\"the task reference and nothing else\") and the refill bullets at lines 78-79 name no workspace. A fresh spawn works in the Orchestrator's checkout, which D-15 leaves holding the dead agent's edits. Round-3 review CR-01; no test covers a second spawn into an existing worktree."
+    artifacts:
+      - path: "agent-factory/workflows/17-task-claim.md"
+        issue: "line 85 (unchanged since commit 983b399d, Phase 41) re-spawns with no workspace rule; lines 78-79 and Steps step 4 dispatch every other ready subtask into the same checkout (round-3 WR-01); step 4 line 96 states 'The new agent starts from committed state' for all cases"
+      - path: "scripts/flow-guidance-text.test.ts"
+        issue: "pins the step-4, step-6 and reclaimed-refill text only; nothing fails when the re-spawn bullet names no worktree"
+      - path: "install/install.test.ts"
+        issue: "the two G-49-1 cases (49-18, 49-19) never spawn a second agent into the existing worktree"
+    missing:
+      - "One sentence in the `## Keep capacity full` re-spawn bullet: a re-spawn works in the folder the task's worktree note names, when one does (review CR-01 fix); pin it in flow-guidance-text.test.ts; extend the 49-18 install case to read the step-6 note back and check it names the folder a second spawn would get"
+      - "A human decision recorded for round-3 WR-01: either every new agent of the session starts in a fresh worktree while any salvage note names `main-checkout`, or the residual (other tasks build on the unverified edit) is recorded and accepted by a named human"
 human_verification:
-  - test: "Start a real host session (Claude Code first) in a repository with a dead agent's leftovers: a stale claim whose process is gone, an uncommitted edit, a leftover agent worktree. Watch the Orchestrator follow Workflow 17 session-start steps 2 to 6."
-    expected: "It runs the sweep, runs `recover.js salvage` for each `dead` or `reclaimed` line, records an unverified `observation` note naming the branch, offers the worktrees once with the fingerprint, asks the human before any removal, and adopts before each re-spawn."
-    why_human: "Whether a host model follows the new Workflow 17 recovery steps is `UNKNOWN - verify`. The programs were run directly and behave as specified; no test exercises a model following the prose."
+  - test: "Re-run UAT test 1 (G-49-1) on a live host after CR-01 is closed: Claude Code in a repository with a dead agent's stale claim, an uncommitted edit and a leftover agent worktree. Make the first re-spawned agent return without `done`, so the refill re-spawns it."
+    expected: "Sweep, salvage, an unverified `observation` note, one fingerprinted worktree offer, `adopt`, then a fresh worktree at HEAD for the re-spawn; the re-spawned agent does not see the dead edit, runs `claim.js` and `note.js` from the main checkout, and `git status` of the main checkout shows the old edit untouched. The mid-session re-spawn goes to the same worktree."
+    why_human: "Whether a live host model reads and follows the new Workflow 17 text is `UNKNOWN - verify` (49-19 summary coverage D5). Tests prove the text and the programs only. Whether each host can start a sub-agent in a named folder is also `UNKNOWN - verify`."
   - test: "Run `node tools/grugops/run-bounded.js --time 3 -- <command that spawns children>` on macOS and on Windows (PowerShell), and stop a whole tree."
     expected: "The whole process tree is gone at the limit, exit 124, last stderr line `stopped at time limit`."
-    why_human: "Only Linux was run here. BOUND-01 names Linux, macOS and Windows; macOS and Windows tree kill is `UNKNOWN - verify` until Phase 50 runs it on `windows-latest` and a human runs macOS."
-  - test: "Try each start method in docs/usage.md `Keep the Orchestrator running when a command runs out of memory` against a real out-of-memory kill of a child."
-    expected: "The Orchestrator survives the child's kill with the method applied."
-    why_human: "BOUND-04 asks only that each method be marked `UNKNOWN - verify` unless run live. They are so marked; whether they work is not shown. Only the run-bounded method is backed by the kit's own Linux tests."
-  - test: "On Codex CLI, Antigravity CLI, OpenCode, GitHub Copilot CLI and Pi, check whether a shell command can see a process id for its session."
-    expected: "A claim records a usable `pid`, so the sweep can class a leftover claim `dead` there."
-    why_human: "Only Claude Code sets `CLAUDE_PID` today. On the other five hosts every leftover claim prints `unknown` and waits for a named human. Workflow 17 states this as a known limit. Host session identity there is `UNKNOWN - verify`."
+    why_human: "Only Linux was run. UAT test 2 was skipped as a deferred follow-up (macOS needs a human with a Mac; Windows tree kill is Phase 50 WIN-03)."
+  - test: "docs/usage.md out-of-memory methods 2 to 4: record the live Linux results of UAT test 3 and say that `CLAUDE_CODE_TOOL_MEMORY_LIMIT` caps RAM only."
+    expected: "The three methods read as run live on Linux on 2026-12-18; method 4 states that with swap on a command spills to swap instead of being killed."
+    why_human: "UAT test 3 passed on Linux, but the doc edit is a recorded deferred follow-up, not yet made. BOUND-04 as worded is satisfied either way."
+  - test: "Host session identity on Codex CLI, Antigravity CLI, OpenCode, GitHub Copilot CLI and Pi."
+    expected: "A claim records a usable `pid` so the sweep classes a leftover claim `dead` there."
+    why_human: "UAT test 4 ran: none of the five hosts exports a process id, so every leftover claim there prints `unknown` and waits for a named human. This is a stated known limit in Workflow 17, deferred to a follow-up; a human decides whether to schedule it."
 ---
 
 # Phase 49: Safe runs, recovery and claim check Verification Report
+
+**Phase Goal:** An agent's probe or stress run cannot take down the Orchestrator, what a dead agent leaves behind is reported and salvaged and never silently deleted or adopted, and a role note that skipped the queue shows up in a report
+**Verified:** 2026-12-18T22:55:00Z
+**Status:** gaps_found
+**Re-verification:** Yes, after gap-closure plans 49-18 and 49-19 (UAT gap G-49-1, decision D-31). The first-round report is kept below as "Initial verification (round 1)", unchanged except for its heading.
+
+## Re-verification summary
+
+Plans 49-18 and 49-19 do what they set out to do on the two paths the UAT run and the round-2 review named: the re-spawn of a `dead` task at session start, and a `reclaimed` task started by the refill. Both now go to a fresh worktree at HEAD, made after the step-5 offer and after the claim, and the agent runs `claim.js` and `note.js` from the main checkout. I checked the committed text and ran the new tests. The 11 requirement IDs stay satisfied. The ROADMAP's five success criteria still hold.
+
+One path is left open, and I rate it a gap, not a warning: the round-3 review's CR-01 is real. `## Keep capacity full` line 85 re-spawns the same adapter for a task that is still in `claimed/`, and nothing in Workflow 17 tells that agent where to work. The main checkout still holds the dead agent's edits (D-15 keeps them there), so the G-49-1 behaviour comes back on a path the workflow documents.
+
+### CR-01 judged against the code
+
+- **Is it real?** Yes. I read lines 59, 67, 78-88 and 102-109 of `agent-factory/workflows/17-task-claim.md`. The word "worktree" appears only at lines 49, 81, 96 and 102-109. Line 85 (re-spawn of a still-claimed task) is unchanged since Phase 41 (`git log -S` finds commit 983b399d), and `## Steps` step 4 says to spawn "with the task reference and nothing else". Step 6's third sub-bullet (line 108) hands an agent the folder only for the re-spawn that follows `adopted`. A first worktree agent that returns without `done` is a normal case line 85 handles. Its re-spawn gets no folder.
+- **Does it defeat a requirement?** No. RECOV-02 says a dead agent's edit is recorded as an unverified `observation` note and moved to a salvage branch, never discarded and never adopted as verified. The programs and the note rule do that, and the main checkout's edits are never marked verified. ROADMAP success criterion 3 reads the same way. Both stay SATISFIED.
+- **Does it defeat a must-have of 49-18?** Yes, in part. 49-18's first truth sends "the new agent" to a fresh worktree after a complete salvage, and its first prohibition says MUST NOT start a new agent in a checkout that a `salvaged ... main-checkout` line names. D-31 uses the same word for the same reason ("D-13's 'starts from committed state' is true only through this rule"). A fresh spawn from line 85 is a new agent, and the workflow starts it in that checkout. That truth is therefore PARTIAL, and I count it as the one failed must-have (18 of 19). The 49-19 truths, which are scoped to the reclaimed path, hold.
+- **How big is it?** Small to fix (one sentence, one pin, one extra step in an existing install case) but it matters: the plan's own threat model says "the Orchestrator does what step 4 and step 6 say, literally", and T-49-77 (high) is recorded as mitigated in 49-SECURITY.md with `threats_open: 0`. For this path that is not yet true. The same gap, in wider form, is round-3 WR-01: every other ready subtask the refill dispatches also works in the dirty checkout. D-31 as worded ("the new agent") can be read either way, so I list the choice as a human decision, not as a separate failed truth.
+- **Gap-closure cap:** the ROADMAP allows at most four rounds. Round 1 was plans 49-08 to 49-17, and 49-18 and 49-19 are the round for G-49-1. One more small plan fits within the cap.
+
+### Open round-3 warnings, none blocking a requirement
+
+| Finding | Blocks a must-have? | Reading |
+| ------- | ------------------- | ------- |
+| WR-01 (every other refill dispatch uses the dirty checkout) | Part of the decision under CR-01 | Needs a named human to choose scope; the residual is not recorded anywhere yet. |
+| WR-02 (a reclaimed task held at three is not asked about in a later session) | No | D-24's gate stays true inside the session; across sessions the task waits silently. Edge of an added safeguard. |
+| WR-03 ("while three notes" is false at four) | No | Same added safeguard; fix is the words "three or more". |
+| WR-04 (`.claude/worktrees/` not ignored on a real host; both fixtures ignore it) | No | Workflow 17's own command makes a folder the main checkout then shows as untracked; broad staging commits a gitlink. Real, not a requirement. |
+| WR-05 (worktree agent's queue and note state sit on another branch than its code, against Workflow 05's landing rule) | No | Records are not lost; the landing rule is not met for that case. Fix before Phase 51 relies on landing. |
+| WR-06 (the hold at three is tested only on an empty case) | No, but it weakens the 49-19 test-tier prohibition | I read the install case: it asserts zero `salvage-left:` notes, so the hold branch is never reached by a behavioural test; only pinned text covers it. The prohibition is held by text, not by a failing-first test. |
+
+## Re-verification evidence (plans 49-18 and 49-19)
+
+### Plan-level must-haves
+
+| # | Plan | Truth | Status | Evidence |
+| - | ---- | ----- | ------ | -------- |
+| 1 | 49-18 | A complete salvage of the main checkout sends the new agent to a fresh worktree at HEAD with none of the dead edits | PARTIAL, see CR-01 | Step 4 line 102 holds the trigger ("The new agent needs a fresh worktree when a `salvaged` or `already salvaged` line names `main-checkout`"). Step 6 lines 105-108 start the re-spawn there. The mid-session re-spawn of line 85 has no such rule. |
+| 2 | 49-18 | Step 4 decides only; the one `git worktree add` sits in step 6 after adoption and after the step-5 offer | VERIFIED | The plan's own node location check printed `0,0,1,0,0,1` (step 4, step 5, step 6, Keep capacity full, Steps, whole file). Step 5 line 104: "The offer runs before step 6 makes any worktree for a new agent, so this session never offers one." |
+| 3 | 49-18 | A worktree agent runs every `claim.js` and `note.js` command from the main checkout | VERIFIED | `## Steps` line 49 holds the three sentences; WF16 holds "runs `note.js` from the main checkout" (grep 1). The install case ran green and asserts `claim.js done` from the worktree exits 2 and leaves the claim. |
+| 4 | 49-18 | The old checkout keeps its bytes, untracked files, index, HEAD and branch (D-15) | VERIFIED | Step 4 line 96 keeps "Never stash, reset, clean or force anything." (grep 1). I ran `npx vitest run install/install.test.ts -t "G-49-1, D-31" --maxWorkers 1`: 2 passed (the 49-18 and the 49-19 cases), which compare planted bytes and `git ls-files --stage`. |
+| 5 | 49-18 | When git cannot make the worktree, no agent starts and a named human is asked at once | VERIFIED (text) | Line 109, pinned in `flow-guidance-text.test.ts` (424 tests passed, run by me). Not run against a failing `git`; text only. |
+| 6 | 49-18 | A test fails when the trigger no longer fires on `recover.js` output for a complete, a repeated or a partial salvage, or fires on a clean checkout | VERIFIED | `recover.test.ts` describe "Workflow 17 never starts a new agent on a salvaged checkout": ran with `-t`, 5 passed, 111 skipped. |
+| 7 | 49-18 | Step 4 says the new agent starts from committed state and how | VERIFIED as written; the claim is wider than the paths it covers (CR-01) | Line 96 closes with "The new agent starts from committed state, with the salvage note in its context. When its checkout still holds edits, it starts in a fresh worktree." The old sentence "The re-spawned agent starts from committed state" is gone (grep 0). |
+| 8 | 49-18 | Step 5 says what is still open across sessions (T-49-74) | VERIFIED | Line 104: a second session lists such a worktree as removable until its agent changes a file; nothing in it is lost. |
+| 9 | 49-19 | A `reclaimed` task whose salvage named `main-checkout` is started by the refill in a fresh worktree made after the claim | VERIFIED | Line 81, "Start such a subtask's agent in a fresh worktree when a note opens with a `salvaged` or `already salvaged` line for `main-checkout`... Make the worktree after the claim, per `## Session start` step 6". The install case "reclaimed T1" passed in my run. |
+| 10 | 49-19 | Before claiming a subtask with a `returned:` line, the refill reads its folder | VERIFIED | Line 80 (grep 1). |
+| 11 | 49-19 | The refill leaves the reclaimed task in `pending/` while three notes since the last `decision` note open with the same `salvage-left:` line | VERIFIED as text; the hold is not behaviour-tested (WR-06); wording false at four notes (WR-03) | Line 80 and the step-4 bullet at line 101 ("A `reclaimed` task has no claim, so it waits in `pending/` until that answer."). |
+| 12 | 49-19 | The old checkout keeps every planted byte through the reclaimed path | VERIFIED | Same install run. |
+| 13 | 49-19 | The review disposition records round-2 WR-01 and WR-05 fixed and 49-SECURITY.md amends T-49-65 and T-49-74 | VERIFIED | The summary records the five-line diff; 49-SECURITY.md carries the amendments. The disposition file has since been rebuilt by hand for round 3 (13 open); round-2 records sit in lower sections. |
+| 14 | 49-19 | Full suite on a clean copy of the last commit has 0 failed tests | VERIFIED from the executor's record, not by me | The summary records 16562 tests, 16560 passed, 2 skipped, 0 failed on 3c13a041. `git diff --name-only 3c13a041 HEAD -- install scripts agent-factory` is empty: the later commits change `.planning/` files only. I did not run the full suite, as instructed. |
+
+Prohibitions of 49-18 and 49-19: RECOV-02 "MUST NOT start a new agent in a checkout that a `salvaged ... main-checkout` line names" is PARTIAL for the same reason as truth 1 (flagged, not silently green). "MUST NOT tell anyone to stash, reset, clean, force or delete in the old checkout" holds (step 4 and step 6 text; banned-word loops pinned). "MUST NOT make the worktree before the step-5 offer, nor remove it anywhere but in the offer" holds (location check). "MUST NOT invent a root flag for `note.js`" holds (judgment tier: no flag named in the workflow). 49-19: "MUST NOT let the refill claim a reclaimed task while the count of three waits" holds in text only, see WR-06; "MUST NOT start a reclaimed task's new agent in `main-checkout`" holds by the install case; "MUST NOT run the disposition script or write acceptance in a human's name" holds (the disposition file says findings are open; nothing records Olger's acceptance).
+
+### Checks I ran
+
+| Check | Result |
+| ----- | ------ |
+| `npx vitest run scripts/flow-guidance-text.test.ts --maxWorkers 1` | 424 passed |
+| `npx vitest run install/install.test.ts --maxWorkers 1 -t "G-49-1, D-31"` | 2 passed, 526 skipped |
+| `npx vitest run scripts/runnable-ref/recover.test.ts --maxWorkers 1 -t "Workflow 17 never starts"` | 5 passed, 111 skipped |
+| `node scripts/check-imperative-lexicon.js`, `node scripts/check-diff-disposition.js` | ALL CHECKS PASSED, both |
+| Plan 49-18 location check, and the plan greps (trigger bullet 1, old sentence 0, main-checkout rule 1, refill bullets 1, reclaimed sentence 1, step-5 sentence 1, WF16 sentence 1, `T1-retry-1` 4, `reclaimed T1` 1, `triggerFires` 5, both disposition files present) | all as the plans expect |
+| Full suite | not run, by instruction; the executor's run on 3c13a041 is the evidence, with only `.planning/` commits since |
+
+One vitest process ran at a time with `--maxWorkers 1`. No program of the kit was run against this repository. `git status` shows only the untracked `grugops-roadmap-proposal.md`, which I did not touch. `~/.grugops` exists with a modification time of 21:35 UTC, before this run; I did not create it and left it.
+
+### Requirements coverage (re-checked)
+
+All 11 IDs (BOUND-01 to BOUND-04, RECOV-01 to RECOV-05, UNQ-01, TIDY-01) appear in the plan frontmatter, are `[x]` in REQUIREMENTS.md and `Complete` in its traceability table, and none is orphaned. 49-18 claims RECOV-02 and RECOV-03; 49-19 claims RECOV-01 to RECOV-03. Statuses are unchanged from round 1 (table below in the initial report), with RECOV-02's G-49-1 residual recorded as the gap above, not as a failed requirement.
+
+### UAT record
+
+`49-UAT.md` was not edited: its human-recorded results stand (test 1 issue and G-49-1, test 2 skipped, test 3 pass, test 4 skipped). Its status stays `diagnosed`. Test 1 needs a re-run after CR-01 is closed (first item under human verification). Tests 2 and 4 stay deferred follow-ups; test 3's docs edit is also a recorded follow-up.
+
+### Anti-patterns in the files changed by 49-18 and 49-19
+
+No `TBD`, `FIXME` or `XXX` in the changed kit text or tests. No stub: the changes are workflow text and tests, and the tests run real installed programs.
+
+---
+
+# Initial verification (round 1), kept as evidence
+
+The text below is the first report (2026-12-18T13:40:00Z), unchanged except for its heading; its `status: human_needed` and `score: 5/5` are superseded by the frontmatter above.
+
+## Round 1 report: Phase 49 Verification
 
 **Phase Goal:** An agent's probe or stress run cannot take down the Orchestrator, what a dead agent leaves behind is reported and salvaged and never silently deleted or adopted, and a role note that skipped the queue shows up in a report
 **Verified:** 2026-12-18T13:40:00Z
