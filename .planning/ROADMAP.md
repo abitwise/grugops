@@ -187,7 +187,7 @@ Full phase details + milestone summary: `milestones/v3.1-ROADMAP.md` · requirem
   4. An agent on an unattended run can report a task or environment problem as a problem-report `observation` note, and `state-check.js` prints an `UNQUEUED` line for each role note that no claimed or done subtask refers to without changing its exit code, tested with fixtures shaped like the OpenCode and Pi 47-16 runs (RECOV-05, UNQ-01)
   5. `install --check` reports a recorded `kitRoot` that does not exist on this machine and a re-install replaces it; the installer's closing notes name `.grugops/factory.config.json` and print the resolved path of its field reference (`<kit>/config/factory.config.md`), and README step 1 says the same (RECOV-04, TIDY-01)
 
-**Plans:** 12/17 plans executed (49-08 to 49-17: gap closure round 1)
+**Plans:** 13/17 plans executed (49-08 to 49-17: gap closure round 1)
 
 Plans:
 **Wave 1**
@@ -212,7 +212,7 @@ Plans:
 
 **Wave 6** *(blocked on Wave 5 completion)*
 - [x] 49-06-PLAN.md — state-check UNQUEUED report line and JSON field, 47-16-shaped fixtures, daily-sweep report (UNQ-01)
-- [ ] 49-13-PLAN.md — gap fix: `salvage-left:` line and Workflow 17 text: count of three, fresh worktree for the new agent, adopt before re-spawn (D-24, D-29, D-30, WR-12) (RECOV-01, RECOV-02, RECOV-03, UNQ-01)
+- [x] 49-13-PLAN.md — gap fix: `salvage-left:` line and Workflow 17 text: count of three, fresh worktree for the new agent, adopt before re-spawn (D-24, D-29, D-30, WR-12) (RECOV-01, RECOV-02, RECOV-03, UNQ-01)
 
 **Wave 7** *(blocked on Wave 6 completion)*
 - [x] 49-07-PLAN.md — installer rows for run-bounded.js and recover.js, kitRoot existence check and replacement, install.json per-machine docs, closing settings note and README step 1 (RECOV-04, TIDY-01)
@@ -299,7 +299,7 @@ Plans:
 
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
-| 49. Safe runs, recovery and claim check | v3.2 | 12/17 | In Progress | - |
+| 49. Safe runs, recovery and claim check | v3.2 | 13/17 | In Progress | - |
 | 50. Windows CI green | v3.2 | 0/0 | Not started | - |
 | 51. Branching model | v3.2 | 0/0 | Not started | - |
 | 52. Host roadmap | v3.2 | 0/0 | Not started | - |
