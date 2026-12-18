@@ -187,7 +187,7 @@ Full phase details + milestone summary: `milestones/v3.1-ROADMAP.md` · requirem
   4. An agent on an unattended run can report a task or environment problem as a problem-report `observation` note, and `state-check.js` prints an `UNQUEUED` line for each role note that no claimed or done subtask refers to without changing its exit code, tested with fixtures shaped like the OpenCode and Pi 47-16 runs (RECOV-05, UNQ-01)
   5. `install --check` reports a recorded `kitRoot` that does not exist on this machine and a re-install replaces it; the installer's closing notes name `.grugops/factory.config.json` and print the resolved path of its field reference (`<kit>/config/factory.config.md`), and README step 1 says the same (RECOV-04, TIDY-01)
 
-**Plans:** 17/19 plans executed (49-08 to 49-17: gap closure round 1; 49-18 and 49-19: UAT gap G-49-1, D-31)
+**Plans:** 18/19 plans executed (49-08 to 49-17: gap closure round 1; 49-18 and 49-19: UAT gap G-49-1, D-31)
 
 Plans:
 **Wave 1**
@@ -228,7 +228,7 @@ Plans:
 - [x] 49-17-PLAN.md — gap fix: end-to-end recovery on installed programs, full-suite gate, review disposition (BOUND-01, BOUND-02, BOUND-03, RECOV-01, RECOV-02, RECOV-03, UNQ-01)
 
 **Wave 11** *(blocked on Wave 10 completion)*
-- [ ] 49-18-PLAN.md — UAT gap G-49-1 (D-31): fresh worktree at HEAD after any salvage that leaves the main checkout changed, made in step 6 after the offer (WR-01), claim.js and note.js from the main checkout (RECOV-02, RECOV-03)
+- [x] 49-18-PLAN.md — UAT gap G-49-1 (D-31): fresh worktree at HEAD after any salvage that leaves the main checkout changed, made in step 6 after the offer (WR-01), claim.js and note.js from the main checkout (RECOV-02, RECOV-03)
 
 **Wave 12** *(blocked on Wave 11 completion)*
 - [ ] 49-19-PLAN.md — UAT gap G-49-1 (D-31): the refill starts a reclaimed task in a fresh worktree and holds it at the count of three (WR-05), review and security records, full-suite gate (RECOV-01, RECOV-02, RECOV-03)
@@ -305,7 +305,7 @@ Plans:
 
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
-| 49. Safe runs, recovery and claim check | v3.2 | 17/19 | In Progress | - |
+| 49. Safe runs, recovery and claim check | v3.2 | 18/19 | In Progress | - |
 | 50. Windows CI green | v3.2 | 0/0 | Not started | - |
 | 51. Branching model | v3.2 | 0/0 | Not started | - |
 | 52. Host roadmap | v3.2 | 0/0 | Not started | - |
