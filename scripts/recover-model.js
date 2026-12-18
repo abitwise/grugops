@@ -1,7 +1,8 @@
 // recover-model.ts — the one grammar of recovery. For salvage: the git environment, the salvage branch name and commit
 // message, the `status --porcelain=v1 -z` parser and the factory-state rule (phase 49, plan 49-04, RECOV-02,
-// D-14..D-18). For the worktree offer: the `worktree list --porcelain -z` parser, the removal verdict, the list
-// fingerprint and the answer grammar (plan 49-05, RECOV-03, D-19..D-23).
+// D-14..D-18), and the snapshot plan, which says from `git status` what a snapshot reads, removes and leaves out
+// (plan 49-09, CR-01, CR-03). For the worktree offer: the `worktree list --porcelain -z` parser, the removal verdict,
+// the list fingerprint and the answer grammar (plan 49-05, RECOV-03, D-19..D-23).
 //
 // WHAT IT IS. The authority module for the host recovery runnable. scripts/runnable-ref/recover.ts receives every
 // declaration here through its generated `<runnable-embeds>` region (scripts/generate-runnable-embeds.ts), so the host
@@ -124,6 +125,44 @@ export function parsePorcelainZ(text) {
  */
 export function onlyFactoryState(paths) {
     return paths.every((p) => p.startsWith(".grugops/"));
+}
+/** The one text of each reason a change is left out of a snapshot. */
+export const LEFT_OUT_REASON = Object.freeze({
+    nestedRepository: "a git repository of its own; its files stay in it",
+});
+/** The status pairs of an unmerged path. */
+const UNMERGED_PAIRS = new Set(["DD", "AU", "UD", "UA", "DU", "AA", "UU"]);
+/**
+ * The snapshot plan for the entries of `git status --porcelain=v1 -z --untracked-files=all --no-renames`. Rules, in
+ * this order for each entry: a path `otherCheckout` answers true for is passed over, because this run judges that
+ * checkout on its own; an untracked path that ends in `/` is a git repository of its own and is left out; an unmerged
+ * pair is read when its path is on disk and removed when it is not; a pair whose second letter is D, or `D` then a
+ * space, is removed; everything else is read. A path under `.grugops/` is never left out. The removals are applied
+ * first, because git refuses a path that lies beyond a symbolic link that replaced its folder.
+ */
+export function planSnapshot(entries, facts) {
+    const read = [];
+    const remove = [];
+    const left = [];
+    const leave = (path, reason) => {
+        if (!path.startsWith(".grugops/"))
+            left.push({ path, reason });
+    };
+    for (const e of entries) {
+        if (facts.otherCheckout(e.path))
+            continue;
+        if (e.from !== null)
+            remove.push(e.from);
+        if (e.xy === "??" && e.path.endsWith("/"))
+            leave(e.path, LEFT_OUT_REASON.nestedRepository);
+        else if (UNMERGED_PAIRS.has(e.xy))
+            (facts.kindOf(e.path) === "absent" ? remove : read).push(e.path);
+        else if (e.xy[1] === "D" || e.xy === "D ")
+            remove.push(e.path);
+        else
+            read.push(e.path);
+    }
+    return { read, remove, left };
 }
 /**
  * The records of `git worktree list --porcelain -z` output. Each is a run of NUL-ended attributes that opens on

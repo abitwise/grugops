@@ -7,14 +7,17 @@
 // `reclaimed`, then `worktrees` once, then `worktrees remove` only on a human's answer:
 //   - `salvage TASK [--by ADAPTER] [--root DIR]` keeps what a dead agent left uncommitted without touching it (D-14,
 //     D-15). For the checkout at the git top level of the root (the current directory, or `--root DIR`), and then for
-//     each agent worktree under its `.claude/worktrees/` in path order, it reads the tracked and untracked files into
-//     a temporary index (`GIT_INDEX_FILE` in a fresh directory under the system
-//     temporary folder), writes a tree from it, and, when that tree differs from HEAD's outside `.grugops/`, builds a
-//     commit with `commit-tree` and creates the local branch `grugops/salvage/<TASK>-<yyyymmdd>-<tree7>` at it with
-//     `update-ref` and an empty old value, which only creates. The working tree, the real index, HEAD and the
-//     checked-out branch stay exactly as they were. Ignored files are never read into the snapshot (D-16); each one is
-//     named on an `ignored` line instead. `ADAPTER` is the adapter the claim named in `by`; it goes into the commit
-//     subject, and `unknown` stands in when it is not given.
+//     each agent worktree under its `.claude/worktrees/` in path order, it builds a snapshot from what `git status`
+//     names there (plan 49-09): in a temporary index (`GIT_INDEX_FILE` in a fresh directory under the system temporary
+//     folder) started from HEAD's tree, it removes each path status names as deleted and reads each changed or new
+//     path from disk, through `update-index` with the paths NUL-ended on stdin, never as a pathspec, so no ignore rule
+//     can stop it. The real index is never copied or written. It writes a tree from that index, and, when the tree
+//     differs from HEAD's outside `.grugops/`, builds a commit with `commit-tree` and creates the local branch
+//     `grugops/salvage/<TASK>-<yyyymmdd>-<tree7>` at it with `update-ref` and an empty old value, which only creates.
+//     The working tree, the real index, HEAD and the checked-out branch stay exactly as they were. Ignored files are
+//     never read into the snapshot (D-16); each one is named on an `ignored` line instead. Each change the snapshot does
+//     not hold is named on a `not salvaged` line. `ADAPTER` is the adapter the claim named in `by`; it goes into the
+//     commit subject, and `unknown` stands in when it is not given.
 //   - `worktrees [--root DIR]` lists the leftover agent worktrees under `.claude/worktrees/` and changes nothing. Each
 //     removable one gets a number, in path order; each refused one is listed apart with its reason and gets none (D-21),
 //     so no answer reaches it. The last line is the fingerprint of the numbered list.
@@ -33,7 +36,10 @@
 // an agent host uses today; a worktree anywhere else is a human's and is neither salvaged nor named. A locked worktree
 // is still snapshotted, because a snapshot changes nothing; a prunable one has no directory and is skipped. When
 // `.claude` or `.claude/worktrees` is a symbolic link, no worktree there is salvaged and a `refused` line says so
-// (T-49-20). A worktree carries no link to the task that made it, so a live agent's worktree from another session can
+// (T-49-20). A snapshot passes over every path inside a worktree git lists below the checkout (an agent's, or a human's
+// own), because that is a checkout of its own, and so the main snapshot never holds a worktree's files, whatever
+// ignore rule names `.claude/worktrees` (49-REVIEW.md CR-01). Any other file under `.claude/worktrees/` is an ordinary
+// untracked file and is read. A worktree carries no link to the task that made it, so a live agent's worktree from another session can
 // be snapshotted under this task's name; the snapshot changes nothing, and the note Workflow 17 records calls it
 // unverified.
 //
@@ -56,13 +62,18 @@
 //            `.claude/worktrees/w1`. After a `salvaged` or `already salvaged` line comes, for the main checkout,
 //            `main-checkout may hold a human's own work in progress`, then up to 20 `ignored WHERE PATH` lines, one
 //            per ignored path git reports there, then `ignored WHERE ... and N more` when there are more.
+//            `nothing to salvage` is printed only for a checkout where no change is left out.
 //            `worktrees`: `N WHERE BRANCH removable` lines (`detached` stands in for no branch), then
 //            `refused WHERE: REASON` lines, then `gone WHERE (its directory is missing; pruning it is the human's call)`
 //            lines, or `no agent worktrees under .claude/worktrees` when there are none of the three; last
 //            `list FINGERPRINT`. A refused worktree is a listing's normal content, so it does not move the exit code.
 //            `worktrees remove`: for each chosen worktree `removed WHERE`, then `deleted branch BRANCH` or
 //            `kept branch BRANCH: GIT'S WORDS`; or `removed nothing` for the answer `none`.
-//   exit 1 → an outcome to act on, never an error: a `refused ...` line. `refused .claude/worktrees is a symbolic
+//   exit 1 → an outcome to act on, never an error: a `not salvaged ...` line or a `refused ...` line. After a
+//            checkout's `salvaged` or `already salvaged` line and its human-work line, and before its `ignored` lines,
+//            comes one `not salvaged WHERE PATH (REASON)` line per change the snapshot does not hold, such as a nested
+//            git repository (`a git repository of its own; its files stay in it`). When nothing else changed there,
+//            those lines stand alone and no `nothing to salvage` line is printed. `refused .claude/worktrees is a symbolic
 //            link; worktrees there were not salvaged` leaves the worktrees out after the main checkout is salvaged;
 //            `refused TASK WHERE: the branch BRANCH already exists with other content (...)` changed nothing there.
 //            `refused .claude/worktrees is a symbolic link; worktrees there are not listed` is the whole output of
@@ -97,7 +108,7 @@ import * as nodePath from "node:path";
 
 // <runnable-embeds> GENERATED — do not edit by hand; run `npm run generate:runnable-embeds`
 import { createHash } from "node:crypto";
-export const RUNNABLE_SET_STAMP = "sha256:925516efcf677562875bd9c030a1a0507a9e5f4ddcbbcc7259e1abb6cc07687d";
+export const RUNNABLE_SET_STAMP = "sha256:3735b24c471f43eacaed7a0289811c071cbe64085b229008074d28b53a1a545b";
 export const RUNNABLE_SET = Object.freeze(["claim.js", "note.js", "recover.js", "run-bounded.js", "state-check.js", "state-roll.js", "trace-render.js", "upstream.js"] as const);
 export const RUNNABLE_SELF = "recover.js";
 // from scripts/state-rules.ts
@@ -177,6 +188,34 @@ export function parsePorcelainZ(text: string): readonly PorcelainEntry[] | null 
 }
 export function onlyFactoryState(paths: readonly string[]): boolean {
   return paths.every((p) => p.startsWith(".grugops/"));
+}
+export type DiskKind = "file" | "directory" | "absent";
+export type LeftOut = { readonly path: string; readonly reason: string };
+export type SnapshotPlan = { readonly read: readonly string[]; readonly remove: readonly string[]; readonly left: readonly LeftOut[] };
+export const LEFT_OUT_REASON = Object.freeze({
+  nestedRepository: "a git repository of its own; its files stay in it",
+});
+export type SnapshotFacts = {
+  readonly kindOf: (path: string) => DiskKind;
+  readonly otherCheckout: (path: string) => boolean;
+};
+const UNMERGED_PAIRS: ReadonlySet<string> = new Set(["DD", "AU", "UD", "UA", "DU", "AA", "UU"]);
+export function planSnapshot(entries: readonly PorcelainEntry[], facts: SnapshotFacts): SnapshotPlan {
+  const read: string[] = [];
+  const remove: string[] = [];
+  const left: LeftOut[] = [];
+  const leave = (path: string, reason: string): void => {
+    if (!path.startsWith(".grugops/")) left.push({ path, reason });
+  };
+  for (const e of entries) {
+    if (facts.otherCheckout(e.path)) continue;
+    if (e.from !== null) remove.push(e.from);
+    if (e.xy === "??" && e.path.endsWith("/")) leave(e.path, LEFT_OUT_REASON.nestedRepository);
+    else if (UNMERGED_PAIRS.has(e.xy)) (facts.kindOf(e.path) === "absent" ? remove : read).push(e.path);
+    else if (e.xy[1] === "D" || e.xy === "D ") remove.push(e.path);
+    else read.push(e.path);
+  }
+  return { read, remove, left };
 }
 export type WorktreeRecord = {
   readonly path: string;
@@ -326,33 +365,41 @@ const AGENT_WORKTREES_REL = ".claude/worktrees";
 /** What one git call gave; `stopped` says why it has no exit status: it could not start, timed out or was killed. */
 type GitRun = { readonly status: number | null; readonly stdout: string; readonly stderr: string; readonly stopped: string | null };
 
+/** What a git call may add: variables laid over recoverGitEnv, text for its stdin, and its time limit. */
+type GitOptions = { readonly env?: Readonly<Record<string, string>>; readonly input?: string; readonly timeout?: number };
+
+/** The git verb of `args`, past any leading `-c NAME=VALUE` pairs: the name a complaint uses. */
+function verbOf(args: readonly string[]): string {
+  let i = 0;
+  while (args[i] === "-c") i += 2;
+  return args[i] ?? "";
+}
+
 /**
- * Runs `git -C <dir> <args>`: exec form with the shell option off, a timeout, the embedded recoverGitEnv with `extra`
- * laid over it. A launch failure, a timeout or a signal is reported in `stopped`, for the caller to judge.
+ * Runs `git -C <dir> <args>`: exec form with the shell option off, a timeout, the embedded recoverGitEnv with the
+ * options' variables laid over it, and the options' stdin text. A launch failure, a timeout or a signal is reported in
+ * `stopped`, for the caller to judge.
  */
-function tryGit(
-  dir: string,
-  args: readonly string[],
-  extra: Readonly<Record<string, string>> = {},
-  timeout: number = GIT_TIMEOUT_MS,
-): GitRun {
+function tryGit(dir: string, args: readonly string[], options: GitOptions = {}): GitRun {
   const r = nodeChild.spawnSync("git", ["-C", dir, ...args], {
     shell: false,
-    timeout,
+    timeout: options.timeout ?? GIT_TIMEOUT_MS,
     maxBuffer: GIT_MAX_BUFFER,
     windowsHide: true,
     encoding: "utf8",
-    env: { ...recoverGitEnv(process.env), ...extra },
+    env: { ...recoverGitEnv(process.env), ...(options.env ?? {}) },
+    ...(options.input === undefined ? {} : { input: options.input }),
   });
+  const verb = verbOf(args);
   let stopped: string | null = null;
-  if (r.error !== undefined) stopped = `git ${args[0]} could not run in ${dir}: ${r.error.message}`;
-  else if (r.signal !== null) stopped = `git ${args[0]} was stopped by ${r.signal} in ${dir}`;
+  if (r.error !== undefined) stopped = `git ${verb} could not run in ${dir}: ${r.error.message}`;
+  else if (r.signal !== null) stopped = `git ${verb} was stopped by ${r.signal} in ${dir}`;
   return { status: stopped === null ? r.status : null, stdout: r.stdout ?? "", stderr: r.stderr ?? "", stopped };
 }
 
 /** tryGit, where a launch failure, a timeout or a signal is could-not-run. */
-function git(dir: string, args: readonly string[], extra: Readonly<Record<string, string>> = {}): GitRun {
-  const run = tryGit(dir, args, extra);
+function git(dir: string, args: readonly string[], options: GitOptions = {}): GitRun {
+  const run = tryGit(dir, args, options);
   if (run.stopped !== null) couldNotRun(run.stopped);
   return run;
 }
@@ -363,9 +410,9 @@ function complaint(run: GitRun): string {
 }
 
 /** `git -C <dir> <args>` that must exit 0; its stdout. Any other status is could-not-run, naming git's complaint. */
-function gitOk(dir: string, args: readonly string[], extra: Readonly<Record<string, string>> = {}): string {
-  const run = git(dir, args, extra);
-  if (run.status !== 0) couldNotRun(`git ${args[0]} failed in ${dir}: ${complaint(run)}`);
+function gitOk(dir: string, args: readonly string[], options: GitOptions = {}): string {
+  const run = git(dir, args, options);
+  if (run.status !== 0) couldNotRun(`git ${verbOf(args)} failed in ${dir}: ${complaint(run)}`);
   return run.stdout;
 }
 
@@ -383,24 +430,80 @@ function headCommit(dir: string): string | null {
 }
 
 /**
- * The tree of `dir`'s tracked and untracked files, never its ignored ones (D-16), built in a temporary index so the
- * real index is never read into or written (D-15). An agent worktree under `.claude/worktrees/` is a checkout of its
- * own, never a part of this one, so that folder is left out.
+ * The settings every call that builds a snapshot passes with `-c`: a sparse checkout must never read as deletions,
+ * and a line-ending warning must not stop a snapshot.
  */
-function snapshotTree(dir: string, head: string | null): string {
+const SNAPSHOT_SETTINGS: readonly string[] = ["-c", "core.sparseCheckout=false", "-c", "index.sparse=false", "-c", "core.safecrlf=false"];
+
+/**
+ * The entries `git status` gives for `dir` on its real index: every untracked file, submodules never hidden, no rename
+ * pairing. GIT_OPTIONAL_LOCKS=0 (recoverGitEnv) keeps the read from rewriting the index.
+ */
+function statusEntries(dir: string): readonly PorcelainEntry[] {
+  const text = gitOk(dir, ["status", "--porcelain=v1", "-z", "--untracked-files=all", "--ignore-submodules=none", "--no-renames"]);
+  const entries = parsePorcelainZ(text);
+  if (entries === null) return couldNotRun(`git status gave output this program cannot read in ${dir}`);
+  return entries;
+}
+
+/**
+ * The facts planSnapshot asks about the checkout at `dir`. A path is another checkout when it is, or lies below, the
+ * directory of a worktree `records` names below `dir` (an agent's, or a human's own worktree inside the repository),
+ * or when it is exactly `.claude/worktrees` and that is a symbolic link, which the `refused` line already names. A
+ * listed path that cannot be resolved is compared as git wrote it.
+ */
+function snapshotFacts(dir: string, records: readonly WorktreeRecord[]): SnapshotFacts {
+  const realDir = nodeFs.realpathSync(dir);
+  const nested: string[] = [];
+  for (const record of records) {
+    let real: string;
+    try {
+      real = realPathOfMissing(record.path);
+    } catch {
+      real = record.path;
+    }
+    for (const candidate of new Set([real, record.path])) if (isBelow(realDir, candidate)) nested.push(candidate);
+  }
+  const onDisk = (path: string): string => nodePath.join(realDir, ...path.replace(/\/$/, "").split("/"));
+  return {
+    kindOf: (path) => {
+      const st = lstatOrNull(onDisk(path));
+      return st === null ? "absent" : st.isDirectory() ? "directory" : "file";
+    },
+    otherCheckout: (path) => {
+      const abs = onDisk(path);
+      if (path.replace(/\/$/, "") === AGENT_WORKTREES_REL && lstatOrNull(abs)?.isSymbolicLink() === true) return true;
+      return nested.some((w) => abs === w || isBelow(w, abs));
+    },
+  };
+}
+
+/**
+ * The tree of the snapshot `plan` describes for `dir` (D-15, D-16), built in a temporary index from HEAD's tree, so
+ * the real index is never copied or written and no pathspec ever reaches git: the removals and the paths to read go
+ * to `update-index` on stdin, each ended by a NUL. Removals go first, because git refuses a path that lies beyond a
+ * symbolic link that replaced its folder. Only the paths `git status` named are read, so a clean filter never runs
+ * over an unchanged file.
+ */
+function snapshotTree(dir: string, head: string | null, plan: SnapshotPlan): string {
   const tmp = nodeFs.mkdtempSync(nodePath.join(nodeOs.tmpdir(), "grugops-salvage-"));
   // A run git stops ends in `process.exit`, which skips a `finally`, so the removal is an exit listener too.
   const removeTmp = (): void => nodeFs.rmSync(tmp, { recursive: true, force: true });
   process.once("exit", removeTmp);
   try {
-    const withIndex = { GIT_INDEX_FILE: nodePath.join(tmp, "index") };
-    gitOk(dir, head === null ? ["read-tree", "--empty"] : ["read-tree", head], withIndex);
-    // The one call that reads pathspec magic, for the exclusion: `.` and the excluded folder are fixed text. git
-    // refuses a pathspec beyond a symbolic link, and never walks into one, so a linked `.claude` needs no exclusion.
-    const claudeDir = lstatOrNull(nodePath.join(dir, nodePath.dirname(AGENT_WORKTREES_REL)));
-    const exclude = claudeDir?.isDirectory() === true ? [`:(exclude)${AGENT_WORKTREES_REL}`] : [];
-    gitOk(dir, ["add", "-A", "--", ".", ...exclude], { ...withIndex, GIT_LITERAL_PATHSPECS: "0" });
-    return gitOk(dir, ["write-tree"], withIndex).trim();
+    const options: GitOptions = { env: { GIT_INDEX_FILE: nodePath.join(tmp, "index") } };
+    gitOk(dir, [...SNAPSHOT_SETTINGS, "read-tree", head ?? "--empty"], options);
+    // An empty index has nothing to remove; a record's zeros are as long as HEAD's id, so a SHA-256 repository works too.
+    if (head !== null && plan.remove.length > 0) {
+      const zeros = "0".repeat(head.length);
+      const records = plan.remove.map((p) => `0 ${zeros}\t${p}\0`).join("");
+      gitOk(dir, [...SNAPSHOT_SETTINGS, "update-index", "-z", "--index-info"], { ...options, input: records });
+    }
+    if (plan.read.length > 0) {
+      const paths = plan.read.map((p) => `${p}\0`).join("");
+      gitOk(dir, [...SNAPSHOT_SETTINGS, "update-index", "--add", "--remove", "--replace", "-z", "--stdin"], { ...options, input: paths });
+    }
+    return gitOk(dir, [...SNAPSHOT_SETTINGS, "write-tree"], options).trim();
   } finally {
     removeTmp();
     process.removeListener("exit", removeTmp);
@@ -471,6 +574,13 @@ function realPathOfMissing(path: string): string {
   return nodePath.join(realPathOfMissing(parent), nodePath.basename(path));
 }
 
+/** Every worktree `git worktree list` names for the repository of `top`, the main one included. */
+function worktreeRecords(top: string): readonly WorktreeRecord[] {
+  const records = parseWorktreeListZ(gitOk(top, ["worktree", "list", "--porcelain", "-z"]));
+  if (records === null) return couldNotRun(`git worktree list gave output this program cannot read in ${top}`);
+  return records;
+}
+
 /**
  * The agent worktrees of the checkout at `top`, in path order (D-20), or null when `.claude` or `.claude/worktrees` is
  * a symbolic link (T-49-20). Each one's real path lies below the real path of `.claude/worktrees/`; a worktree anywhere
@@ -488,9 +598,7 @@ function agentWorktrees(top: string): AgentWorktree[] | null {
   }
   const base = nodeFs.realpathSync(folder);
   const found: AgentWorktree[] = [];
-  const records = parseWorktreeListZ(gitOk(top, ["worktree", "list", "--porcelain", "-z"]));
-  if (records === null) return couldNotRun(`git worktree list gave output this program cannot read in ${top}`);
-  for (const record of records) {
+  for (const record of worktreeRecords(top)) {
     const real = realPathOfMissing(record.path);
     if (!isBelow(base, real)) continue;
     const gone = lstatOrNull(record.path) === null;
@@ -499,22 +607,35 @@ function agentWorktrees(top: string): AgentWorktree[] | null {
   return found.sort((a, b) => (a.where < b.where ? -1 : a.where > b.where ? 1 : 0));
 }
 
-/** What a salvage of one checkout gave: its lines and whether it is an outcome to act on. */
-type CheckoutReport = { readonly kind: "salvaged" | "already" | "nothing" | "refused"; readonly lines: string[] };
+/** What a salvage of one checkout gave: its lines, and whether it is an outcome to act on (a refusal or a left-out change). */
+type CheckoutReport = { readonly kind: "salvaged" | "already" | "nothing" | "left" | "refused"; readonly lines: string[]; readonly act: boolean };
 
-/** Salvage the checkout at `dir`, reported as `where`. Writes git objects and at most one new branch, nothing else. */
-function salvageCheckout(dir: string, where: string, task: string, adapter: string): CheckoutReport {
+/** One `not salvaged WHERE PATH (REASON)` line per change the snapshot of `where` does not hold. */
+function notSalvagedLines(where: string, left: readonly LeftOut[]): string[] {
+  return left.map((l) => `not salvaged ${where} ${l.path} (${l.reason})`);
+}
+
+/**
+ * Salvage the checkout at `dir`, reported as `where`; `records` are the repository's worktrees. Writes git objects and
+ * at most one new branch, nothing else. Each change the snapshot does not hold is named on a `not salvaged` line, and
+ * then the report is an outcome to act on; `nothing to salvage` is printed only when there is none.
+ */
+function salvageCheckout(dir: string, where: string, task: string, adapter: string, records: readonly WorktreeRecord[]): CheckoutReport {
   const head = headCommit(dir);
-  const tree = snapshotTree(dir, head);
+  const plan = planSnapshot(statusEntries(dir), snapshotFacts(dir, records));
+  const tree = snapshotTree(dir, head, plan);
   const changed = changedPaths(dir, head, tree);
+  const left = notSalvagedLines(where, plan.left);
+  const act = left.length > 0;
   if (changed.length === 0 || onlyFactoryState(changed)) {
-    return { kind: "nothing", lines: [`nothing to salvage ${task} ${where}`] };
+    return act ? { kind: "left", lines: left, act } : { kind: "nothing", lines: [`nothing to salvage ${task} ${where}`], act };
   }
   const found = existingSalvage(dir, tree, head);
   if (found !== null) {
     return {
       kind: "already",
-      lines: [`already salvaged ${task} ${found.branch} ${found.commit} ${where}`, ...snapshotLines(dir, where)],
+      lines: [`already salvaged ${task} ${found.branch} ${found.commit} ${where}`, ...snapshotLines(dir, where, left)],
+      act,
     };
   }
   const name = salvageBranchName(task, new Date(), tree);
@@ -526,22 +647,26 @@ function salvageCheckout(dir: string, where: string, task: string, adapter: stri
   const commit = gitOk(
     dir,
     ["commit-tree", "--no-gpg-sign", tree, ...parent, "-m", salvageCommitMessage(task, adapter)],
-    salvageIdentityEnv(),
+    { env: salvageIdentityEnv() },
   ).trim();
   const created = git(dir, ["update-ref", "-m", `grugops salvage ${task}`, `refs/heads/${name}`, commit, ""]);
   if (created.status !== 0) {
     return {
       kind: "refused",
       lines: [`refused ${task} ${where}: the branch ${name} already exists with other content (${complaint(created)}); nothing was changed`],
+      act: true,
     };
   }
   made.push(name);
-  return { kind: "salvaged", lines: [`salvaged ${task} ${name} ${commit} ${where}`, ...snapshotLines(dir, where)] };
+  return { kind: "salvaged", lines: [`salvaged ${task} ${name} ${commit} ${where}`, ...snapshotLines(dir, where, left)], act };
 }
 
-/** The lines after a snapshot: for the main checkout the human-work line (D-18), then the ignored paths (D-16). */
-function snapshotLines(dir: string, where: string): string[] {
-  return [...(where === MAIN_CHECKOUT ? [HUMAN_WORK_LINE] : []), ...ignoredLines(dir, where)];
+/**
+ * The lines after a snapshot: for the main checkout the human-work line (D-18), then the `not salvaged` lines `left`,
+ * then the ignored paths (D-16).
+ */
+function snapshotLines(dir: string, where: string, left: readonly string[]): string[] {
+  return [...(where === MAIN_CHECKOUT ? [HUMAN_WORK_LINE] : []), ...left, ...ignoredLines(dir, where)];
 }
 
 /** The line that stands for every worktree when `.claude` or `.claude/worktrees` is a symbolic link (T-49-24). */
@@ -631,7 +756,7 @@ function removeWorktree(top: string, where: string): Outcome {
   if (w === undefined) return { lines: [`refused ${where}: it is no longer there`], code: 1 };
   const verdict = removalVerdict(top, w);
   if (verdict.kind === "refused") return { lines: [`refused ${where}: ${verdict.reason}`], code: 1 };
-  const run = tryGit(top, ["worktree", "remove", "--", w.dir], {}, REMOVE_TIMEOUT_MS);
+  const run = tryGit(top, ["worktree", "remove", "--", w.dir], { timeout: REMOVE_TIMEOUT_MS });
   if (run.status !== 0) return { lines: [`refused ${where}: git said ${complaint(run)}`], code: 1 };
   removed?.push(where);
   const lines = [`removed ${where}`];
@@ -664,14 +789,17 @@ function salvage(top: string, task: string, adapter: string): Outcome {
     couldNotRun(`the task id ${task} makes no branch name git accepts under ${SALVAGE_BRANCH_PREFIX}`);
   }
   // The worktrees are listed before anything is written, so a list git cannot give stops the run with nothing made.
+  const records = worktreeRecords(top);
   const worktrees = agentWorktrees(top);
-  const reports: CheckoutReport[] = [salvageCheckout(top, MAIN_CHECKOUT, task, adapter)];
+  const reports: CheckoutReport[] = [salvageCheckout(top, MAIN_CHECKOUT, task, adapter, records)];
   if (worktrees === null) {
-    reports.push({ kind: "refused", lines: [`refused ${AGENT_WORKTREES_REL} is a symbolic link; worktrees there were not salvaged`] });
+    reports.push({ kind: "refused", lines: [`refused ${AGENT_WORKTREES_REL} is a symbolic link; worktrees there were not salvaged`], act: true });
   } else {
-    for (const w of worktrees) if (!w.gone && w.record.prunable === null) reports.push(salvageCheckout(w.dir, w.where, task, adapter));
+    for (const w of worktrees) {
+      if (!w.gone && w.record.prunable === null) reports.push(salvageCheckout(w.dir, w.where, task, adapter, records));
+    }
   }
-  return { lines: reports.flatMap((r) => r.lines), code: reports.some((r) => r.kind === "refused") ? 1 : 0 };
+  return { lines: reports.flatMap((r) => r.lines), code: reports.some((r) => r.act) ? 1 : 0 };
 }
 
 /** The `--flag value` pairs of `args`, each flag one of `allowed` and given once; anything else is could-not-run. */

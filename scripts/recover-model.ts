@@ -1,7 +1,8 @@
 // recover-model.ts — the one grammar of recovery. For salvage: the git environment, the salvage branch name and commit
 // message, the `status --porcelain=v1 -z` parser and the factory-state rule (phase 49, plan 49-04, RECOV-02,
-// D-14..D-18). For the worktree offer: the `worktree list --porcelain -z` parser, the removal verdict, the list
-// fingerprint and the answer grammar (plan 49-05, RECOV-03, D-19..D-23).
+// D-14..D-18), and the snapshot plan, which says from `git status` what a snapshot reads, removes and leaves out
+// (plan 49-09, CR-01, CR-03). For the worktree offer: the `worktree list --porcelain -z` parser, the removal verdict,
+// the list fingerprint and the answer grammar (plan 49-05, RECOV-03, D-19..D-23).
 //
 // WHAT IT IS. The authority module for the host recovery runnable. scripts/runnable-ref/recover.ts receives every
 // declaration here through its generated `<runnable-embeds>` region (scripts/generate-runnable-embeds.ts), so the host
@@ -129,6 +130,58 @@ export function parsePorcelainZ(text: string): readonly PorcelainEntry[] | null 
  */
 export function onlyFactoryState(paths: readonly string[]): boolean {
   return paths.every((p) => p.startsWith(".grugops/"));
+}
+
+/** What is on disk at a path: a regular file or a symbolic link (`file`), a folder, or nothing. */
+export type DiskKind = "file" | "directory" | "absent";
+
+/** A change the snapshot does not hold, with the reason a `not salvaged` line gives. */
+export type LeftOut = { readonly path: string; readonly reason: string };
+
+/**
+ * The plan of one snapshot (D-15, D-16): the paths read from disk into the temporary index, the paths removed from
+ * it, and the changes left out with their reasons. A path in none of the three is a checkout of its own.
+ */
+export type SnapshotPlan = { readonly read: readonly string[]; readonly remove: readonly string[]; readonly left: readonly LeftOut[] };
+
+/** The one text of each reason a change is left out of a snapshot. */
+export const LEFT_OUT_REASON = Object.freeze({
+  nestedRepository: "a git repository of its own; its files stay in it",
+});
+
+/** What planSnapshot asks about the checkout: the kind of a path on disk, and whether a path is another checkout. */
+export type SnapshotFacts = {
+  readonly kindOf: (path: string) => DiskKind;
+  readonly otherCheckout: (path: string) => boolean;
+};
+
+/** The status pairs of an unmerged path. */
+const UNMERGED_PAIRS: ReadonlySet<string> = new Set(["DD", "AU", "UD", "UA", "DU", "AA", "UU"]);
+
+/**
+ * The snapshot plan for the entries of `git status --porcelain=v1 -z --untracked-files=all --no-renames`. Rules, in
+ * this order for each entry: a path `otherCheckout` answers true for is passed over, because this run judges that
+ * checkout on its own; an untracked path that ends in `/` is a git repository of its own and is left out; an unmerged
+ * pair is read when its path is on disk and removed when it is not; a pair whose second letter is D, or `D` then a
+ * space, is removed; everything else is read. A path under `.grugops/` is never left out. The removals are applied
+ * first, because git refuses a path that lies beyond a symbolic link that replaced its folder.
+ */
+export function planSnapshot(entries: readonly PorcelainEntry[], facts: SnapshotFacts): SnapshotPlan {
+  const read: string[] = [];
+  const remove: string[] = [];
+  const left: LeftOut[] = [];
+  const leave = (path: string, reason: string): void => {
+    if (!path.startsWith(".grugops/")) left.push({ path, reason });
+  };
+  for (const e of entries) {
+    if (facts.otherCheckout(e.path)) continue;
+    if (e.from !== null) remove.push(e.from);
+    if (e.xy === "??" && e.path.endsWith("/")) leave(e.path, LEFT_OUT_REASON.nestedRepository);
+    else if (UNMERGED_PAIRS.has(e.xy)) (facts.kindOf(e.path) === "absent" ? remove : read).push(e.path);
+    else if (e.xy[1] === "D" || e.xy === "D ") remove.push(e.path);
+    else read.push(e.path);
+  }
+  return { read, remove, left };
 }
 
 /** One record of `git worktree list --porcelain -z`. `locked` and `prunable` are git's reason, "" when it gave none, or null. */
