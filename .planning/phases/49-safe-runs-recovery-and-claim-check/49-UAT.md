@@ -1,44 +1,70 @@
 ---
-status: testing
+status: complete
 phase: 49-safe-runs-recovery-and-claim-check
 source: [49-VERIFICATION.md]
 started: 2026-12-18T13:34:22Z
-updated: 2026-12-18T13:34:22Z
+updated: 2026-12-18T19:40:55.895Z
 ---
 
 ## Current Test
 
-number: 1
-name: Start a real host session (Claude Code first) in a repository with a dead agent's leftovers: a stale claim whose process is gone, an uncommitted edit, a leftover agent worktree. Watch the Orchestrator follow Workflow 17 session-start steps 2 to 6.
-expected: |
-  It runs the sweep, runs `recover.js salvage` for each `dead` or `reclaimed` line, records an unverified `observation` note naming the branch, offers the worktrees once with the fingerprint, asks the human before any removal, and adopts before each re-spawn.
-awaiting: user response
+[testing complete]
 
 ## Tests
 
 ### 1. Start a real host session (Claude Code first) in a repository with a dead agent's leftovers: a stale claim whose process is gone, an uncommitted edit, a leftover agent worktree. Watch the Orchestrator follow Workflow 17 session-start steps 2 to 6.
 expected: It runs the sweep, runs `recover.js salvage` for each `dead` or `reclaimed` line, records an unverified `observation` note naming the branch, offers the worktrees once with the fingerprint, asks the human before any removal, and adopts before each re-spawn.
-result: [pending]
+result: issue
+reported: "1 issue" (Olger, 2026-12-18), on the finding: Workflow 17 says the re-spawned agent starts from committed state, but salvage copies and does not move, and with no salvage-left line no fresh worktree is made, so the re-spawned engineer worked on top of the dead agent's uncommitted edits in the main checkout and adopted them
+severity: major
+note: "Run by Claude on 2026-12-18 on Claude Code 2.1.348, a nested headless `claude -p --agent grugops-orchestrator` in a scratch repository installed with `install.js --claude`. The setup was a claim abc-1 by grugops-software-engineer-mid with a gone pid, an uncommitted edit to add.js and a new sub.test.js in the main checkout, and a clean leftover worktree .claude/worktrees/agent-old-xyz. In order, the Orchestrator ran `claim.js sweep` (`dead abc-1 (this machine; its process is gone)`), then `recover.js salvage abc-1 --by grugops-software-engineer-mid` (`salvaged ... grugops/salvage/abc-1-20261218-aad780b be25321 main-checkout` and the main-checkout warning). It then wrote a low-confidence observation note naming the task, the adapter, the branch and the commit, saying nobody verified the edit and repeating the warning. Next it ran `recover.js worktrees` (`1 ... removable`, `list 860cf63812df`), removed nothing without an answer, ran `claim.js adopt abc-1` (`adopted`) and only then re-spawned grugops-software-engineer-mid, which finished and ran `done`. On resume with the answer `1` it ran `recover.js worktrees remove 1 --list 860cf63812df` (`removed`, `deleted branch agent-old-xyz`) and left the salvage branch. It pushed, merged, stashed, reset and cleaned nothing. Departures: the offer question reached the human only in the end-of-turn message, after the re-spawn (allowed by step 5: with no answer, remove nothing and go on). The re-spawned agent worked in the main checkout on top of the dead agent's still-uncommitted edits ('Adopted the salvaged edit'), so Workflow 17's sentence 'The re-spawned agent starts from committed state' was false in this run. Salvage copies and does not move, and with no `salvage-left:` line no fresh worktree is made. Evidence: scratchpad live1/run1.jsonl, run2.jsonl."
 
 ### 2. Run `node tools/grugops/run-bounded.js --time 3 -- <command that spawns children>` on macOS and on Windows (PowerShell), and stop a whole tree.
 expected: The whole process tree is gone at the limit, exit 124, last stderr line `stopped at time limit`.
-result: [pending]
+result: skipped
+reason: "Deferred follow-up: 2 defer" (macOS needs a human with a Mac; Windows tree kill is Phase 50 WIN-03)
+note: "Not runnable here (Linux only). Windows tree kill is planned for Phase 50 (WIN-03, windows-latest CI); macOS needs a human with a Mac."
 
 ### 3. Try each start method in docs/usage.md `Keep the Orchestrator running when a command runs out of memory` against a real out-of-memory kill of a child.
 expected: The Orchestrator survives the child's kill with the method applied.
-result: [pending]
+result: pass
+reported: "3 pass + defer docs"
+note: "Run by Claude on 2026-12-18 on Linux (systemd 259, Claude Code 2.1.348) with a 1.5 GB Python hog in capped transient scopes. Control: a stand-in in a scope with OOMPolicy=stop was killed with its child, and a nested Claude in such a scope (no method) died with the child's kill. Method 1, run-bounded `--memory 1%`: `stopped at memory limit 0.3 GiB (process tree killed)`, exit 123, stand-in survived. Method 2: the per-unit OOMPolicy=continue kept the stand-in alive after the child's kill (exit 137). The global drop-in ~/.config/systemd/user.conf.d/10-oom-continue.conf has been in place on this machine since 2026-11-29, and `systemctl --user show` reads DefaultOOMPolicy=continue. Method 3: a stand-in in its own scope survived a hog's kill in another scope with OOMPolicy=stop. Method 4, CLAUDE_CODE_TOOL_MEMORY_LIMIT=200M: tool commands run in a separate unit app.slice/claude-code-bash with memory.max 200 MiB. With swap left on, the hog spilled to swap and was not killed. With that unit's memory.swap.max set to 0, the hog was killed (oom_kill 1) and the Claude session, in a scope with OOMPolicy=stop, ran its next command. Method 5 (CLAUDE_CODE_DISABLE_BACKGROUND_TASKS) is not an out-of-memory method and was not judged. Method 6: systemd-oomd is inactive here, so it was not run. docs/usage.md still marks methods 2 to 4 `UNKNOWN - verify`, and does not say that method 4 caps RAM only, so with swap on a command swaps instead of being killed."
 
 ### 4. On Codex CLI, Antigravity CLI, OpenCode, GitHub Copilot CLI and Pi, check whether a shell command can see a process id for its session.
 expected: A claim records a usable `pid`, so the sweep can class a leftover claim `dead` there.
-result: [pending]
+result: skipped
+reason: "Deferred follow-up: 4 defer" (expected not met on any of the five hosts; a stated known limit in Workflow 17)
+note: "Run by Claude on 2026-12-18. Each host ran one shell command that recorded its environment and process ancestry. None of Codex CLI 0.173.0, Antigravity CLI 1.5.25, OpenCode 2.4.4, GitHub Copilot CLI 1.0.120 or Pi 1.8.0 exports a process id variable. Each exports a session id: CODEX_SESSION_ID (also CODEX_THREAD_ID), ANTIGRAVITY_CONVERSATION_ID, OPENCODE_SESSION_ID, COPILOT_AGENT_SESSION_ID and PI_SESSION_ID. claim.js reads only CLAUDE_PID and CLAUDE_CODE_SESSION_ID, so on these hosts both the pid and the session are recorded as `unknown`. Ancestry: the command's shell is a direct child of the host process on Codex, Copilot, Pi and Antigravity; on OpenCode it is a child of an opencode-pty daemon under `opencode serve`. Side finding: a host started from inside a Claude Code session inherits CLAUDE_PID (here 4194190, the outer Claude), so its claims would record the outer Claude's pid, not its own process."
 
 ## Summary
 
 total: 4
-passed: 0
-issues: 0
-pending: 4
-skipped: 0
+passed: 1
+issues: 1
+pending: 0
+skipped: 2
 blocked: 0
 
 ## Gaps
+
+- gap_id: G-49-1
+  truth: "After session-start salvage of a dead agent's edits, the re-spawned agent starts from committed state, with the salvage note in its context (Workflow 17 Session start step 4); the dead agent's edit is never adopted unverified"
+  status: failed
+  reason: "User reported: 1 issue. In the live run the re-spawned grugops-software-engineer-mid worked in the main checkout on top of the dead agent's still-uncommitted edits and recorded 'Adopted the salvaged edit', because recover.js salvage copies (does not move) and step 4 makes a fresh worktree only when a salvage-left line remains"
+  severity: major
+  test: 1
+  artifacts: []
+  missing: []
+
+## Deferred Follow-Ups
+
+- test: 2
+  idea: "2 defer: run the run-bounded whole-tree stop on macOS (a human with a Mac) and on Windows (Phase 50 WIN-03, windows-latest CI)"
+  deferred_at: 2026-12-18
+- test: 3
+  idea: "3 defer docs: update docs/usage.md out-of-memory methods 2 to 4 to run live on Linux on 2026-12-18 (systemd 259, Claude Code 2.1.348), and say that CLAUDE_CODE_TOOL_MEMORY_LIMIT caps RAM only, so with swap on a runaway command spills to swap instead of being killed"
+  deferred_at: 2026-12-18
+- test: 4
+  idea: "4 defer: let claim.js record each non-Claude host's session id (CODEX_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, OPENCODE_SESSION_ID, COPILOT_AGENT_SESSION_ID, PI_SESSION_ID), find a usable host pid (no host exports one; the command shell's parent is the host process on Codex, Copilot, Pi and Antigravity), stop trusting a CLAUDE_PID inherited from an outer Claude Code session, and replace Workflow 17's 'UNKNOWN - verify' line with the 2026-12-18 findings"
+  deferred_at: 2026-12-18
