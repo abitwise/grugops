@@ -36,70 +36,123 @@ describe("the built-in numbers (D-01..D-04, D-07)", () => {
   });
 });
 
-describe("parseBoundedRunConfig: read at use, never throws, falls back per key", () => {
-  const values = (c: ReturnType<typeof parseBoundedRunConfig>) => ({
-    time_default_seconds: c.time_default_seconds,
-    time_ceiling_seconds: c.time_ceiling_seconds,
-    memory_default_percent: c.memory_default_percent,
-    memory_ceiling_percent: c.memory_ceiling_percent,
-  });
+describe("parseBoundedRunConfig: read at use, never throws, refuses a damaged file, falls back per default", () => {
+  type Parsed = ReturnType<typeof parseBoundedRunConfig>;
+
+  /** The kept bounds of a result; a refusal fails the case and prints its reason. */
+  function kept(r: Parsed): Extract<Parsed, { kind: "ok" }> {
+    if (r.kind === "refused") throw new Error(`refused: ${r.reason}`);
+    return r as Extract<Parsed, { kind: "ok" }>;
+  }
+
+  /** The reason of a refusal; a result that is not refused fails the case. */
+  function refusal(r: Parsed): string {
+    expect(r.kind, JSON.stringify(r)).toBe("refused");
+    return (r as { readonly reason: string }).reason;
+  }
+
+  /** The words every refusal ends with: why the run does not start, and what to do. */
+  const CAUSE = "a limit a human set cannot be read, so fix the file first";
+
+  const values = (c: Parsed) => {
+    const k = kept(c);
+    return {
+      time_default_seconds: k.time_default_seconds,
+      time_ceiling_seconds: k.time_ceiling_seconds,
+      memory_default_percent: k.memory_default_percent,
+      memory_ceiling_percent: k.memory_ceiling_percent,
+    };
+  };
 
   it("no config file gives the defaults and no note", () => {
     const c = parseBoundedRunConfig(null);
     expect(values(c)).toEqual(BOUNDED_RUN_DEFAULTS);
-    expect(c.notes).toEqual([]);
+    expect(kept(c).notes).toEqual([]);
   });
 
   it("a config with no bounded_run gives the defaults and no note (a missing key is never an error)", () => {
     const c = parseBoundedRunConfig('{"mode":"lean","queue":{"wip_limit":3}}');
     expect(values(c)).toEqual(BOUNDED_RUN_DEFAULTS);
-    expect(c.notes).toEqual([]);
+    expect(kept(c).notes).toEqual([]);
   });
 
-  it("invalid JSON gives the defaults and a note per key naming bounded_run.<key>", () => {
-    const c = parseBoundedRunConfig("{not json");
+  it("an empty bounded_run gives the defaults and no note (D-04)", () => {
+    const c = parseBoundedRunConfig('{"bounded_run":{}}');
     expect(values(c)).toEqual(BOUNDED_RUN_DEFAULTS);
-    expect(c.notes).toHaveLength(4);
-    for (const key of Object.keys(BOUNDED_RUN_DEFAULTS)) {
-      expect(c.notes.some((n) => n.startsWith(`bounded_run.${key} not read`) && n.includes("not valid JSON"))).toBe(true);
-    }
+    expect(kept(c).notes).toEqual([]);
   });
 
-  it("a bounded_run that is not an object gives the defaults and a note per key", () => {
-    const c = parseBoundedRunConfig('{"bounded_run":"fast"}');
-    expect(values(c)).toEqual(BOUNDED_RUN_DEFAULTS);
-    expect(c.notes).toHaveLength(4);
-    expect(c.notes[0]).toContain("bounded_run is not an object");
+  // Changed 2026-12-18 by plan 49-14 (WR-07): this case expected the defaults and a note per key. Invalid JSON may hold
+  // a ceiling a human set that cannot be read, so the file is refused and the run never starts under 3600 s.
+  it("invalid JSON is refused, never read as the defaults", () => {
+    const reason = refusal(parseBoundedRunConfig("{not json"));
+    expect(reason).toBe(`the config is not valid JSON; ${CAUSE}`);
   });
+
+  it("a trailing comma is invalid JSON and is refused (the reviewer's second input, WR-07)", () => {
+    const reason = refusal(parseBoundedRunConfig('{"bounded_run":{"time_ceiling_seconds":60},}'));
+    expect(reason).toBe(`the config is not valid JSON; ${CAUSE}`);
+  });
+
+  // Changed 2026-12-18 by plan 49-14 (WR-07): this case expected the defaults and a note per key.
+  for (const raw of ['"fast"', "[]", "null", "5"]) {
+    it(`a bounded_run of ${raw}, not an object, is refused`, () => {
+      const reason = refusal(parseBoundedRunConfig(`{"bounded_run":${raw}}`));
+      expect(reason).toBe(`bounded_run is not an object; ${CAUSE}`);
+    });
+  }
 
   it("a missing key falls back silently while the set keys are kept", () => {
     const c = parseBoundedRunConfig('{"bounded_run":{"time_default_seconds":300,"time_ceiling_seconds":900}}');
     expect(values(c)).toEqual({ ...BOUNDED_RUN_DEFAULTS, time_default_seconds: 300, time_ceiling_seconds: 900 });
-    expect(c.notes).toEqual([]);
+    expect(kept(c).notes).toEqual([]);
   });
 
-  for (const [label, raw] of [
+  const UNUSABLE = [
     ["a zero", "0"],
     ["a negative", "-5"],
     ["a string", '"60"'],
     ["a decimal", "1.5"],
     ["null", "null"],
-  ] as const) {
-    it(`${label} falls back to the default with a note naming the key`, () => {
-      const c = parseBoundedRunConfig(`{"bounded_run":{"time_ceiling_seconds":${raw}}}`);
-      expect(c.time_ceiling_seconds).toBe(3600);
-      expect(c.notes).toEqual(["bounded_run.time_ceiling_seconds is not a positive whole number, default 3600"]);
+  ] as const;
+
+  // Changed 2026-12-18 by plan 49-14 (WR-07): these five values were tested on time_ceiling_seconds, where they fell
+  // back to 3600 with a note. A default may still fall back; the twin loop below refuses them on a ceiling.
+  for (const [label, raw] of UNUSABLE) {
+    it(`${label} as a default falls back to the built-in default with a note naming the key`, () => {
+      const c = kept(parseBoundedRunConfig(`{"bounded_run":{"time_default_seconds":${raw}}}`));
+      expect(c.time_default_seconds).toBe(600);
+      expect(c.notes).toEqual(["bounded_run.time_default_seconds is not a positive whole number, default 600"]);
     });
   }
 
-  it("a percent of 101 falls back to the default with a note", () => {
-    const c = parseBoundedRunConfig('{"bounded_run":{"memory_ceiling_percent":101}}');
-    expect(c.memory_ceiling_percent).toBe(50);
-    expect(c.notes).toEqual(["bounded_run.memory_ceiling_percent is above 100, default 50"]);
+  for (const [label, raw] of UNUSABLE) {
+    it(`${label} as a ceiling is refused naming the key (the reviewer's first input is the string, WR-07)`, () => {
+      const reason = refusal(parseBoundedRunConfig(`{"bounded_run":{"time_ceiling_seconds":${raw}}}`));
+      expect(reason).toBe(`bounded_run.time_ceiling_seconds is not a positive whole number; ${CAUSE}`);
+    });
+  }
+
+  it("a memory ceiling of 0 is refused naming the key", () => {
+    const reason = refusal(parseBoundedRunConfig('{"bounded_run":{"memory_ceiling_percent":0}}'));
+    expect(reason).toBe(`bounded_run.memory_ceiling_percent is not a positive whole number; ${CAUSE}`);
+  });
+
+  // Changed 2026-12-18 by plan 49-14 (WR-07): this case tested 101 on memory_ceiling_percent, where it fell back to 50
+  // with a note. Split: a default of 101 still falls back, a ceiling of 101 is refused.
+  it("a percent default of 101 falls back to the default with a note", () => {
+    const c = kept(parseBoundedRunConfig('{"bounded_run":{"memory_default_percent":101}}'));
+    expect(c.memory_default_percent).toBe(25);
+    expect(c.notes).toEqual(["bounded_run.memory_default_percent is above 100, default 25"]);
+  });
+
+  it("a percent ceiling of 101 is refused naming the key", () => {
+    const reason = refusal(parseBoundedRunConfig('{"bounded_run":{"memory_ceiling_percent":101}}'));
+    expect(reason).toBe(`bounded_run.memory_ceiling_percent is above 100; ${CAUSE}`);
   });
 
   it("a time default above its ceiling is lowered to the ceiling, never the ceiling raised (the safe direction)", () => {
-    const c = parseBoundedRunConfig('{"bounded_run":{"time_default_seconds":900,"time_ceiling_seconds":300}}');
+    const c = kept(parseBoundedRunConfig('{"bounded_run":{"time_default_seconds":900,"time_ceiling_seconds":300}}'));
     expect(c.time_ceiling_seconds).toBe(300);
     expect(c.time_default_seconds).toBe(300);
     expect(c.notes).toEqual([
@@ -108,14 +161,14 @@ describe("parseBoundedRunConfig: read at use, never throws, falls back per key",
   });
 
   it("a ceiling set below the built-in default keeps the ceiling and lowers the default", () => {
-    const c = parseBoundedRunConfig('{"bounded_run":{"time_ceiling_seconds":5}}');
+    const c = kept(parseBoundedRunConfig('{"bounded_run":{"time_ceiling_seconds":5}}'));
     expect(c.time_ceiling_seconds).toBe(5);
     expect(c.time_default_seconds).toBe(5);
     expect(c.notes).toHaveLength(1);
   });
 
   it("a memory default above its ceiling is lowered to the ceiling", () => {
-    const c = parseBoundedRunConfig('{"bounded_run":{"memory_default_percent":40,"memory_ceiling_percent":30}}');
+    const c = kept(parseBoundedRunConfig('{"bounded_run":{"memory_default_percent":40,"memory_ceiling_percent":30}}'));
     expect(c.memory_ceiling_percent).toBe(30);
     expect(c.memory_default_percent).toBe(30);
     expect(c.notes).toEqual([
@@ -123,14 +176,18 @@ describe("parseBoundedRunConfig: read at use, never throws, falls back per key",
     ]);
   });
 
-  it("never throws on any JSON value at the top", () => {
+  // Changed 2026-12-18 by plan 49-14 (WR-07): the first assertion stays for every value; the second expected 600 and now
+  // expects a refusal, because a file whose top level is not an object holds no readable limit.
+  it("never throws on any JSON value at the top, and refuses each that is not an object", () => {
     for (const text of ["null", "[]", "42", '"x"', "true", '{"bounded_run":[]}', '{"bounded_run":null}']) {
       expect(() => parseBoundedRunConfig(text)).not.toThrow();
-      expect(parseBoundedRunConfig(text).time_default_seconds).toBe(600);
+      expect(parseBoundedRunConfig(text).kind, text).toBe("refused");
+    }
+    for (const text of ["null", "[]", "42", '"x"', "true"]) {
+      expect(refusal(parseBoundedRunConfig(text))).toBe(`the config is not an object; ${CAUSE}`);
     }
   });
 });
-
 describe("boundedRunFindings: the validator's findings, each naming bounded_run.<key>", () => {
   it("a full good object has no finding", () => {
     expect(

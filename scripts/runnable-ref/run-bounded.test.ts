@@ -9,7 +9,7 @@
 
 import { afterAll, describe, expect, it } from "vitest";
 import { spawn, spawnSync } from "node:child_process";
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir, totalmem } from "node:os";
 import { dirname, join } from "node:path";
 import { formatGiB, memoryBytesFromPercent } from "../bounded-run-model.js";
@@ -228,6 +228,68 @@ describe("refusals start nothing and exit 125 (D-02)", () => {
     const cwd = mkTmp("grugops-run-bounded-mem-");
     const r = run(cwd, ["--memory", "51%", "--", process.execPath, "-e", "0"]);
     expect(r.stderr).toContain("bounded_run.memory_ceiling_percent");
+  });
+});
+
+describe("a damaged config is refused before anything starts (WR-07; plan 49-14)", () => {
+  /** A scratch working directory whose .grugops/factory.config.json holds `text`, with the config's real path. */
+  function withConfig(prefix: string, text: string): { readonly cwd: string; readonly config: string } {
+    const cwd = mkTmp(prefix);
+    mkdirSync(join(cwd, ".grugops"));
+    const config = join(cwd, ".grugops", "factory.config.json");
+    writeFileSync(config, text);
+    return { cwd, config: realpathSync(config) };
+  }
+
+  /** A command that leaves a marker file when it runs. */
+  function marked(cwd: string): { readonly marker: string; readonly argv: readonly string[] } {
+    const marker = join(cwd, "ran");
+    return { marker, argv: [process.execPath, "-e", `require('node:fs').writeFileSync(${JSON.stringify(marker)}, 'x')`] };
+  }
+
+  for (const [label, text, reason] of [
+    ["a ceiling of \"60\" (the reviewer's first input)", '{"bounded_run":{"time_ceiling_seconds":"60"}}\n', "bounded_run.time_ceiling_seconds is not a positive whole number"],
+    ["a trailing comma (the reviewer's second input)", '{"bounded_run":{"time_ceiling_seconds":60},}\n', "the config is not valid JSON"],
+    ["text that is not JSON", "{not json\n", "the config is not valid JSON"],
+    ["a top level that is an array", "[]\n", "the config is not an object"],
+    ["a bounded_run that is a string", '{"bounded_run":"fast"}\n', "bounded_run is not an object"],
+    ["a bounded_run that is null", '{"bounded_run":null}\n', "bounded_run is not an object"],
+    ["a ceiling of 0", '{"bounded_run":{"time_ceiling_seconds":0}}\n', "bounded_run.time_ceiling_seconds is not a positive whole number"],
+    ["a memory ceiling of 101", '{"bounded_run":{"memory_ceiling_percent":101}}\n', "bounded_run.memory_ceiling_percent is above 100"],
+  ] as const) {
+    it(`${label}: --time 3600 gives exit 125, one refused line naming the file, and the command never starts`, () => {
+      const { cwd, config } = withConfig("grugops-run-bounded-damaged-", text);
+      const { marker, argv } = marked(cwd);
+      const r = run(cwd, ["--time", "3600", "--", ...argv]);
+      expect(r.status, r.stderr).toBe(125);
+      expect(r.stdout).toBe("");
+      const out = lines(r);
+      expect(out, r.stderr).toHaveLength(1);
+      expect(out[0]).toMatch(/^run-bounded: refused: /);
+      expect(out[0]).toContain(config);
+      expect(out[0]).toContain(reason);
+      expect(existsSync(marker), "the command never started").toBe(false);
+    });
+  }
+
+  it("an unusable default is kept with a note and the built-in number, and the command runs (D-04)", () => {
+    const { cwd } = withConfig("grugops-run-bounded-bad-default-", '{"bounded_run":{"time_default_seconds":"60"}}\n');
+    const { marker, argv } = marked(cwd);
+    const r = run(cwd, ["--", ...argv]);
+    expect(r.status, r.stderr).toBe(0);
+    const out = lines(r);
+    expect(out[0]).toMatch(/^run-bounded: time 600 s enforced; memory/);
+    expect(out).toContain("run-bounded: note: bounded_run.time_default_seconds is not a positive whole number, default 600");
+    expect(existsSync(marker)).toBe(true);
+  });
+
+  it("an empty bounded_run prints no note and runs under the built-in numbers (D-04)", () => {
+    const { cwd } = withConfig("grugops-run-bounded-empty-", '{"bounded_run":{}}\n');
+    const { marker, argv } = marked(cwd);
+    const r = run(cwd, ["--", ...argv]);
+    expect(r.status, r.stderr).toBe(0);
+    expect(lines(r).some((l) => l.startsWith("run-bounded: note: "))).toBe(false);
+    expect(existsSync(marker)).toBe(true);
   });
 });
 
