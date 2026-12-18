@@ -86,7 +86,7 @@ import * as nodeOs from "node:os";
 import * as nodePath from "node:path";
 
 // <runnable-embeds> GENERATED — do not edit by hand; run `npm run generate:runnable-embeds`
-export const RUNNABLE_SET_STAMP = "sha256:9b334130268685bf08528f30ba14a1900ba5c7fe28c745d0e6616ca33342c7b5";
+export const RUNNABLE_SET_STAMP = "sha256:205d517fcfed483e103945ceec7e4d62b37c8faa42cd6e251cb4afeda5afb533";
 export const RUNNABLE_SET = Object.freeze(["claim.js", "note.js", "recover.js", "run-bounded.js", "state-check.js", "state-roll.js", "trace-render.js", "upstream.js"] as const);
 export const RUNNABLE_SELF = "run-bounded.js";
 // from install/state-layout.ts
@@ -245,6 +245,103 @@ export function parseMemoryArg(raw: string, totalBytes: number, ceilingPercent: 
   }
   return { kind: "ok", bytes };
 }
+export type ProcStat = {
+  readonly pid: number;
+  readonly comm: string;
+  readonly state: string;
+  readonly pgid: number;
+  readonly start: number;
+};
+const CANONICAL_DIGITS_RE = /^(0|[1-9][0-9]*)$/;
+function wholeOrNull(text: string | undefined): number | null {
+  if (text === undefined || !CANONICAL_DIGITS_RE.test(text)) return null;
+  const n = Number(text);
+  return Number.isSafeInteger(n) ? n : null;
+}
+export function parseProcStat(text: string): ProcStat | null {
+  const open = text.indexOf(" (");
+  const close = text.lastIndexOf(")");
+  if (open < 1 || close < open + 1 || text[close + 1] !== " ") return null;
+  const pid = wholeOrNull(text.slice(0, open));
+  const rest = text.slice(close + 2).split(" ");
+  const state = rest[0] ?? "";
+  const pgid = wholeOrNull(rest[2]);
+  const start = wholeOrNull(rest[19]);
+  if (pid === null || pgid === null || start === null || !/^[A-Za-z]$/.test(state)) return null;
+  return { pid, comm: text.slice(open + 2, close), state, pgid, start };
+}
+const LSTART_MONTHS = Object.freeze(["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]);
+export function parsePsLine(line: string): ProcStat | null {
+  const f = line.trim().split(/\s+/);
+  if (f.length < 9) return null;
+  const pid = wholeOrNull(f[0]);
+  const pgid = wholeOrNull(f[1]);
+  const state = (f[2] ?? "").slice(0, 1);
+  const month = LSTART_MONTHS.indexOf(f[4] ?? "");
+  const day = wholeOrNull(f[5]);
+  const clock = /^([0-9]{2}):([0-9]{2}):([0-9]{2})$/.exec(f[6] ?? "");
+  const year = wholeOrNull(f[7]);
+  if (pid === null || pgid === null || !/^[A-Za-z]$/.test(state) || month < 0 || day === null || clock === null || year === null) {
+    return null;
+  }
+  const ms = new Date(year, month, day, Number(clock[1]), Number(clock[2]), Number(clock[3])).getTime();
+  if (!Number.isSafeInteger(ms)) return null;
+  return { pid, comm: f.slice(8).join(" "), state, pgid, start: Math.floor(ms / 1000) };
+}
+export const LEFT_SHOWN = 5;
+const LEFT_HANDLE_MAX_CHARS = 160;
+const LEFT_NAME_MAX_CHARS = 32;
+export type LeftWitness = { readonly pid: number; readonly start: number };
+export type LeftHandle =
+  | { readonly kind: "scope"; readonly unit: string; readonly pid: number }
+  | { readonly kind: "group"; readonly pgid: number; readonly witnesses: readonly LeftWitness[] };
+const SCOPE_HANDLE_RE = /^grugops-bounded-([1-9][0-9]{0,9})-[0-9a-f]{8}$/;
+const GROUP_HANDLE_RE = /^group-([1-9][0-9]{0,9})((?:-[1-9][0-9]{0,9}\.(?:0|[1-9][0-9]{0,19})){1,5})$/;
+export function parseLeftHandle(text: string): LeftHandle | null {
+  if (text.length > LEFT_HANDLE_MAX_CHARS) return null;
+  const scope = SCOPE_HANDLE_RE.exec(text);
+  if (scope !== null) {
+    const pid = wholeOrNull(scope[1]);
+    return pid === null || pid < 2 ? null : { kind: "scope", unit: text, pid };
+  }
+  const group = GROUP_HANDLE_RE.exec(text);
+  if (group === null) return null;
+  const pgid = wholeOrNull(group[1]);
+  if (pgid === null || pgid < 2) return null;
+  const witnesses: LeftWitness[] = [];
+  for (const pair of (group[2] as string).slice(1).split("-")) {
+    const [pidText, startText] = pair.split(".");
+    const pid = wholeOrNull(pidText);
+    const start = wholeOrNull(startText);
+    if (pid === null || pid < 2 || start === null) return null;
+    witnesses.push({ pid, start });
+  }
+  return { kind: "group", pgid, witnesses };
+}
+export function formatLeftHandle(handle: LeftHandle): string | null {
+  const text =
+    handle.kind === "scope"
+      ? handle.unit
+      : `group-${handle.pgid}${handle.witnesses.map((w) => `-${w.pid}.${w.start}`).join("")}`;
+  return parseLeftHandle(text) === null ? null : text;
+}
+export function leftRunningLine(
+  processes: readonly { readonly pid: number; readonly name: string }[],
+  limitApplies: boolean,
+  handle: string | null,
+  total: number | null = processes.length,
+): string {
+  const shown = processes.slice(0, LEFT_SHOWN).map((p) => {
+    const name = stripControlChars(p.name, false).slice(0, LEFT_NAME_MAX_CHARS);
+    return name === "" ? `pid ${p.pid}` : `pid ${p.pid} ${name}`;
+  });
+  const count = total === null ? null : Math.max(total, processes.length);
+  const more = count === null ? 0 : count - shown.length;
+  const named = shown.length === 0 ? "" : ` (${shown.join(", ")}${more > 0 ? ` and ${more} more` : ""})`;
+  const what = count === null ? "an unknown number of processes" : `${count} ${count === 1 ? "process" : "processes"}`;
+  const limit = limitApplies ? "systemd ends them at the time limit" : "no limit applies to them now";
+  return `left running: ${what}${named}; ${limit}; ${handle === null ? "no handle" : `handle ${handle}`}`;
+}
 // </runnable-embeds>
 
 
@@ -309,7 +406,9 @@ function pause(ms: number): void {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 }
 
-const USAGE = "Usage: node run-bounded.js [--time <seconds>] [--memory <N>K|M|G|<P>%] -- <command> [args...]";
+const USAGE =
+  "Usage: node run-bounded.js [--time <seconds>] [--memory <N>K|M|G|<P>%] -- <command> [args...], " +
+  "or node run-bounded.js --check-left <handle>, or node run-bounded.js --stop-left <handle>";
 
 /** The config file under .grugops/. install/state-layout.ts has no constant for it, so it is typed here, once. */
 const CONFIG_NAME = "factory.config.json";
@@ -500,10 +599,209 @@ function stopTree(): void {
   if (route?.kind === "scope") killScope(route.unit);
 }
 
+// ── left running (plan 49-15, D-25, WR-09) ──────────────────────────────────────────────────────────────
+
+/** How long run-bounded watches, after the command ended, for processes it left, in milliseconds (D-25). */
+const LEFTOVER_GRACE_MS = 500;
+
+/** How often it looks in that time, and while `--stop-left` waits, in milliseconds. */
+const LEFTOVER_POLL_MS = 50;
+
+/** How long `--stop-left` waits for the group or scope it stopped to empty, in milliseconds. */
+const STOP_LEFT_WAIT_MS = 1_000;
+
+/** A /proc entry that names a process. */
+const PROC_PID_RE = /^[0-9]+$/;
+
+/**
+ * Every process the system lists now, or null when the listing cannot be read: on Linux from `/proc/<pid>/stat`, a
+ * process that ends while it is read left out; elsewhere from `ps -A` in the C locale (`UNKNOWN - verify` on macOS).
+ */
+function processTable(): ProcStat[] | null {
+  if (process.platform === "linux") {
+    let entries: string[];
+    try {
+      entries = nodeFs.readdirSync("/proc");
+    } catch {
+      return null;
+    }
+    const table: ProcStat[] = [];
+    for (const entry of entries) {
+      if (!PROC_PID_RE.test(entry)) continue;
+      const p = procStatOf(Number(entry));
+      if (p !== null) table.push(p);
+    }
+    return table;
+  }
+  const r = nodeChild.spawnSync("ps", ["-A", "-o", "pid=", "-o", "pgid=", "-o", "stat=", "-o", "lstart=", "-o", "comm="], {
+    encoding: "utf8",
+    shell: false,
+    stdio: ["ignore", "pipe", "ignore"],
+    env: { ...process.env, LC_ALL: "C" },
+    timeout: CONTROL_TIMEOUT_MS,
+  });
+  if (r.error !== undefined || r.status !== 0) return null;
+  return (r.stdout ?? "")
+    .split("\n")
+    .map(parsePsLine)
+    .filter((p): p is ProcStat => p !== null);
+}
+
+/** The process `pid` as the system lists it, or null once it has ended or when it cannot be read. */
+function procStatOf(pid: number): ProcStat | null {
+  if (process.platform !== "linux") return processTable()?.find((p) => p.pid === pid) ?? null;
+  try {
+    return parseProcStat(nodeFs.readFileSync(`/proc/${pid}/stat`, "utf8"));
+  } catch {
+    return null;
+  }
+}
+
+/** The members of process group `pgid` that still run (a zombie has ended), or null when the list cannot be read. */
+function groupMembers(pgid: number): ProcStat[] | null {
+  const table = processTable();
+  return table === null ? null : table.filter((p) => p.pgid === pgid && p.state !== "Z");
+}
+
+/** True while `target` (a pid, or a group as its negative) names any process, a zombie included; signal 0 sends nothing. */
+function exists(target: number): boolean {
+  try {
+    process.kill(target, 0);
+    return true;
+  } catch (e) {
+    return codeOf(e) !== "ESRCH";
+  }
+}
+
+/** The pids and names of `members`, for the line. */
+function named(members: readonly ProcStat[]): { readonly pid: number; readonly name: string }[] {
+  return members.map((m) => ({ pid: m.pid, name: m.comm }));
+}
+
+/** A fresh group handle naming the first LEFT_SHOWN of `members` with their start times, or null. */
+function groupHandle(pgid: number, members: readonly ProcStat[]): string | null {
+  if (members.length === 0) return null;
+  const witnesses = members.slice(0, LEFT_SHOWN).map((m) => ({ pid: m.pid, start: m.start }));
+  return formatLeftHandle({ kind: "group", pgid, witnesses });
+}
+
+/**
+ * Off the scope route, after the command ended with no limit fired and no signal forwarded: the line naming what it
+ * left running in its process group (the command's pid), or null when nothing is left. It looks every
+ * LEFTOVER_POLL_MS for at most LEFTOVER_GRACE_MS, so a process that ends by itself in that time is not reported, and a
+ * run that left nothing is not held. It signals nothing (D-25). When the process list cannot be read, signal 0 to the
+ * group alone decides, and the line ends `no handle`. A process that called setsid has left the group and is not seen.
+ */
+function groupLeftovers(pgid: number): string | null {
+  const until = Date.now() + LEFTOVER_GRACE_MS;
+  for (;;) {
+    const members = groupMembers(pgid);
+    if (members === null ? !exists(-pgid) : members.length === 0) return null;
+    if (Date.now() >= until) {
+      return members === null
+        ? leftRunningLine([], false, null, null)
+        : leftRunningLine(named(members), false, groupHandle(pgid, members));
+    }
+    pause(LEFTOVER_POLL_MS);
+  }
+}
+
+/** A mode's answer: one line on stdout, which the caller asked for, then `code`. */
+function answer(line: string, code: number): never {
+  process.stdout.write(`${printable(line)}\n`);
+  process.exit(code);
+}
+
+/** The handle `raw` is refused and nothing was signalled: `refused H: REASON`, exit 1. */
+function refuseHandle(raw: string, reason: string): never {
+  return answer(`refused ${raw}: ${reason}`, 1);
+}
+
+/** `N process` or `N processes`. */
+function processCount(n: number): string {
+  return `${n} ${n === 1 ? "process" : "processes"}`;
+}
+
+/** This process's own process group, or null when it cannot be read. */
+function ownGroup(): number | null {
+  if (process.platform !== "linux") return procStatOf(process.pid)?.pgid ?? null;
+  try {
+    return parseProcStat(nodeFs.readFileSync("/proc/self/stat", "utf8"))?.pgid ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * `--check-left` or `--stop-left` on a group handle. The proof comes first, and each failure is `refused H: REASON`
+ * with nothing signalled: the caller's own group is refused; a group whose leader (the process whose pid is the group
+ * id) still runs in it is refused, because a finished command's group has no leader; and the group is refused unless at
+ * least one witness still runs in it with the same start time, which proves the group never emptied, so its id was
+ * never free for reuse. An empty group is `nothing left H`, exit 0, and is never signalled. Check then prints the
+ * `left running:` line with a fresh handle, exit 1. Stop sends SIGKILL to the group, waits up to STOP_LEFT_WAIT_MS for
+ * it to empty, and prints `stopped H (N processes)`, exit 0, or the `left running:` line, exit 1. A witness that left
+ * the group and joined it again, or a reuse in the moment between the proof and the signal, is a named residual.
+ */
+function groupMode(stop: boolean, raw: string, handle: { readonly pgid: number; readonly witnesses: readonly LeftWitness[] }): never {
+  const pgid = handle.pgid;
+  const own = ownGroup();
+  if (own === null) refuseHandle(raw, "this process's own group cannot be read, so the handle cannot be proved");
+  if (own === pgid) refuseHandle(raw, "it is the caller's own process group");
+  const leader = procStatOf(pgid);
+  if (leader !== null && leader.pgid === pgid && leader.state !== "Z") {
+    refuseHandle(raw, "its leader still runs, so it is not the group of a finished command");
+  }
+  const members = groupMembers(pgid);
+  if (members === null) refuseHandle(raw, "the process list cannot be read, so the handle cannot be proved");
+  if (members.length === 0) answer(`nothing left ${raw}`, 0);
+  const proved = members.some((m) => handle.witnesses.some((w) => w.pid === m.pid && w.start === m.start));
+  if (!proved) {
+    refuseHandle(raw, "no process it names still runs in that group with the same start time, so the group id may now be another's");
+  }
+  if (!stop) answer(leftRunningLine(named(members), false, groupHandle(pgid, members)), 1);
+  try {
+    process.kill(-pgid, "SIGKILL");
+  } catch {
+    // ESRCH: the group emptied after the proof.
+  }
+  const until = Date.now() + STOP_LEFT_WAIT_MS;
+  for (;;) {
+    const now = exists(-pgid) ? groupMembers(pgid) : [];
+    if (now !== null && now.length === 0) answer(`stopped ${raw} (${processCount(members.length)})`, 0);
+    if (Date.now() >= until) {
+      answer(now === null ? leftRunningLine([], false, null, null) : leftRunningLine(named(now), false, groupHandle(pgid, now)), 1);
+    }
+    pause(LEFTOVER_POLL_MS);
+  }
+}
+
+/** The two modes, each alone with one value: `--check-left <handle>` and `--stop-left <handle>` (D-25). */
+function leftMode(argv: readonly string[]): never {
+  const mode = argv[0];
+  if (argv.length !== 2 || (mode !== "--check-left" && mode !== "--stop-left")) {
+    refuse(`--check-left and --stop-left each take exactly one handle and nothing else. ${USAGE}`);
+  }
+  const raw = argv[1] as string;
+  const handle = parseLeftHandle(raw);
+  if (handle === null) {
+    refuse(
+      `${JSON.stringify(raw.slice(0, 200))} is not a handle run-bounded prints ` +
+        "(grugops-bounded-<pid>-<8 hex>, or group-<pgid>-<pid>.<start> with one to five witnesses)",
+    );
+  }
+  if (process.platform === "win32") {
+    refuse("--check-left and --stop-left do not run on Windows, where run-bounded looks for nothing left running (phase 50, WIN-03)");
+  }
+  if (handle.kind === "group") groupMode(mode === "--stop-left", raw, handle);
+  return refuseHandle(raw, "a scope handle is not read yet");
+}
+
 // ── argv ────────────────────────────────────────────────────────────────────────────────────────────────
 
 const args = process.argv.slice(2);
 const dashes = args.indexOf("--");
+// A mode is any `--check-left` or `--stop-left` before `--`; after `--` they are the command's own arguments.
+if ((dashes === -1 ? args : args.slice(0, dashes)).some((a) => a === "--check-left" || a === "--stop-left")) leftMode(args);
 if (dashes === -1) refuse(`the command must follow \`--\`. ${USAGE}`);
 const own = args.slice(0, dashes);
 const command = args.slice(dashes + 1);
@@ -651,6 +949,10 @@ child.on("exit", (code, signal) => {
     if (result === "oom-kill") finish(`stopped at memory limit ${formatGiB(memoryBytes)} (process tree killed)`, RUN_BOUNDED_EXIT.memory);
     if (result === "timeout") finishTime();
   }
+  // What the command left running is reported, never stopped (D-25); the line comes before the last line.
+  const pid = child?.pid;
+  const left = route?.kind === "group" && pid !== undefined ? groupLeftovers(pid) : null;
+  if (left !== null) say(left);
   if (signal !== null) {
     const number = nodeOs.constants.signals[signal] ?? 0;
     finish(`finished with exit ${128 + number} (the command was ended by ${signal})`, 128 + number);

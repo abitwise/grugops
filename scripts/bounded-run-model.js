@@ -6,8 +6,10 @@
 // validator imports boundedRunFindings, so the host runnable and the validator apply one rule set and neither restates
 // it.
 //
-// IT IMPORTS NOTHING AND NEVER THROWS ON CONTENT. A host runs the embedded copy with bare Node, and the config file is
-// user content that may be malformed, so every parser here returns a value or a refusal and never throws.
+// IT IMPORTS ONE RULE AND NEVER THROWS ON CONTENT. A host runs the embedded copy with bare Node, and the config file and
+// a process's own name are content that may be malformed, so every parser here returns a value or a refusal and never
+// throws. The one import is the output sanitizer stripControlChars from scripts/state-rules.ts, which imports nothing
+// and sits before this module in run-bounded.ts's embed row.
 //
 // THE NUMBERS (D-01..D-04). With no `bounded_run` object, or a key missing from it, a run gets 600 s of wall clock (at
 // most 3600 s) and a memory cap of 25% of total RAM (at most 50%). A missing key is never an error and prints no note.
@@ -28,7 +30,17 @@
 // itself could not run (a bad argument, a limit above its ceiling, a config it cannot read or that is damaged, an
 // unexpected error). A child's own exit code passes through when no limit fired, so none of these may be 1 or 2.
 //
+// LEFT RUNNING (plan 49-15, D-25, WR-09). A command may end and leave processes running. run-bounded stops none of
+// them: it prints one line naming them and a handle, and the Orchestrator decides whether to check on them or stop them
+// with that handle. This module holds the parts of that which are pure text: the /proc and `ps` row parsers, the
+// handle grammar and the line. A handle is either the systemd scope's unit name, `grugops-bounded-<pid>-<8 hex>`, or
+// `group-<pgid>-<pid>.<start>[-<pid>.<start>]...`, which names the process group and one to five witnesses, each a
+// process of that group with its start time. Every number is digits only, a group or pid of 1 or 0 is refused (a
+// signal to group 1 would reach every process), and a handle is at most 160 characters. Every name printed goes
+// through stripControlChars and is cut to 32 characters, because a process chooses its own name.
+//
 // Voice: clear professional voice (CLAUDE.md hard rule): these rules bound what an agent may run.
+import { stripControlChars } from "./state-rules.js";
 /** The built-in bounds, used for a missing config, object or key (D-01..D-04). */
 export const BOUNDED_RUN_DEFAULTS = Object.freeze({
     time_default_seconds: 600,
@@ -249,4 +261,126 @@ export function parseMemoryArg(raw, totalBytes, ceilingPercent) {
         };
     }
     return { kind: "ok", bytes };
+}
+/** A non-empty run of ASCII digits with no leading zero, or a single zero. */
+const CANONICAL_DIGITS_RE = /^(0|[1-9][0-9]*)$/;
+/** `text` as a safe integer when it is canonical digits, else null. */
+function wholeOrNull(text) {
+    if (text === undefined || !CANONICAL_DIGITS_RE.test(text))
+        return null;
+    const n = Number(text);
+    return Number.isSafeInteger(n) ? n : null;
+}
+/**
+ * Read one `/proc/PID/stat` text: pid (field 1), comm (field 2, between the first ` (` and the LAST `)`, since a name
+ * may hold spaces and parentheses), state (field 3), process group (field 5) and start time in clock ticks since boot
+ * (field 22). Null for any text it cannot read. Never throws.
+ */
+export function parseProcStat(text) {
+    const open = text.indexOf(" (");
+    const close = text.lastIndexOf(")");
+    if (open < 1 || close < open + 1 || text[close + 1] !== " ")
+        return null;
+    const pid = wholeOrNull(text.slice(0, open));
+    const rest = text.slice(close + 2).split(" ");
+    const state = rest[0] ?? "";
+    const pgid = wholeOrNull(rest[2]);
+    const start = wholeOrNull(rest[19]);
+    if (pid === null || pgid === null || start === null || !/^[A-Za-z]$/.test(state))
+        return null;
+    return { pid, comm: text.slice(open + 2, close), state, pgid, start };
+}
+/** The three-letter month names `ps -o lstart=` prints in the C locale. */
+const LSTART_MONTHS = Object.freeze(["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]);
+/**
+ * Read one line of `ps -A -o pid= -o pgid= -o stat= -o lstart= -o comm=` in the C locale: pid, process group, the
+ * state letter (the first of `stat`), `lstart` as five fields such as `Fri Dec 18 11:03:50 2026` turned into epoch
+ * seconds in local time, and the rest as the name. Used off Linux, where there is no /proc; that listing is
+ * `UNKNOWN - verify` on macOS. Null for any line it cannot read. Never throws.
+ */
+export function parsePsLine(line) {
+    const f = line.trim().split(/\s+/);
+    if (f.length < 9)
+        return null;
+    const pid = wholeOrNull(f[0]);
+    const pgid = wholeOrNull(f[1]);
+    const state = (f[2] ?? "").slice(0, 1);
+    const month = LSTART_MONTHS.indexOf(f[4] ?? "");
+    const day = wholeOrNull(f[5]);
+    const clock = /^([0-9]{2}):([0-9]{2}):([0-9]{2})$/.exec(f[6] ?? "");
+    const year = wholeOrNull(f[7]);
+    if (pid === null || pgid === null || !/^[A-Za-z]$/.test(state) || month < 0 || day === null || clock === null || year === null) {
+        return null;
+    }
+    const ms = new Date(year, month, day, Number(clock[1]), Number(clock[2]), Number(clock[3])).getTime();
+    if (!Number.isSafeInteger(ms))
+        return null;
+    return { pid, comm: f.slice(8).join(" "), state, pgid, start: Math.floor(ms / 1000) };
+}
+/** How many leftover processes the line names, and how many witnesses a group handle holds at most. */
+export const LEFT_SHOWN = 5;
+/** The longest handle, in characters. */
+const LEFT_HANDLE_MAX_CHARS = 160;
+/** The longest process name the line prints, in characters, after control characters are removed. */
+const LEFT_NAME_MAX_CHARS = 32;
+/** A scope handle: the unit name run-bounded gives its scope, without `.scope`. */
+const SCOPE_HANDLE_RE = /^grugops-bounded-([1-9][0-9]{0,9})-[0-9a-f]{8}$/;
+/** A group handle: the group, then one to five `<pid>.<start>` witnesses, digits only. */
+const GROUP_HANDLE_RE = /^group-([1-9][0-9]{0,9})((?:-[1-9][0-9]{0,9}\.(?:0|[1-9][0-9]{0,19})){1,5})$/;
+/**
+ * Read a handle run-bounded printed, or null when it is not one: another unit name, a letter or a leading zero in a
+ * number, no witness or more than five, a group or pid below 2, a number too large to hold, or more than 160
+ * characters. Never throws.
+ */
+export function parseLeftHandle(text) {
+    if (text.length > LEFT_HANDLE_MAX_CHARS)
+        return null;
+    const scope = SCOPE_HANDLE_RE.exec(text);
+    if (scope !== null) {
+        const pid = wholeOrNull(scope[1]);
+        return pid === null || pid < 2 ? null : { kind: "scope", unit: text, pid };
+    }
+    const group = GROUP_HANDLE_RE.exec(text);
+    if (group === null)
+        return null;
+    const pgid = wholeOrNull(group[1]);
+    if (pgid === null || pgid < 2)
+        return null;
+    const witnesses = [];
+    for (const pair of group[2].slice(1).split("-")) {
+        const [pidText, startText] = pair.split(".");
+        const pid = wholeOrNull(pidText);
+        const start = wholeOrNull(startText);
+        if (pid === null || pid < 2 || start === null)
+            return null;
+        witnesses.push({ pid, start });
+    }
+    return { kind: "group", pgid, witnesses };
+}
+/** The text of `handle`, or null when the grammar would refuse it (no witness, too many, too long). */
+export function formatLeftHandle(handle) {
+    const text = handle.kind === "scope"
+        ? handle.unit
+        : `group-${handle.pgid}${handle.witnesses.map((w) => `-${w.pid}.${w.start}`).join("")}`;
+    return parseLeftHandle(text) === null ? null : text;
+}
+/**
+ * The line that reports what a finished command left running, without the `run-bounded: ` prefix:
+ * `left running: N process(es) (pid P NAME, ... and K more); <limit>; handle H`, where `<limit>` is `systemd ends them
+ * at the time limit` on the scope route and `no limit applies to them now` off it, and the end is `no handle` when none
+ * could be built. At most LEFT_SHOWN processes are named. `total` is the count when it differs from the processes
+ * named (a count systemd gave without names), or null when the number is unknown. Every name has its control
+ * characters removed and is cut to 32 characters.
+ */
+export function leftRunningLine(processes, limitApplies, handle, total = processes.length) {
+    const shown = processes.slice(0, LEFT_SHOWN).map((p) => {
+        const name = stripControlChars(p.name, false).slice(0, LEFT_NAME_MAX_CHARS);
+        return name === "" ? `pid ${p.pid}` : `pid ${p.pid} ${name}`;
+    });
+    const count = total === null ? null : Math.max(total, processes.length);
+    const more = count === null ? 0 : count - shown.length;
+    const named = shown.length === 0 ? "" : ` (${shown.join(", ")}${more > 0 ? ` and ${more} more` : ""})`;
+    const what = count === null ? "an unknown number of processes" : `${count} ${count === 1 ? "process" : "processes"}`;
+    const limit = limitApplies ? "systemd ends them at the time limit" : "no limit applies to them now";
+    return `left running: ${what}${named}; ${limit}; ${handle === null ? "no handle" : `handle ${handle}`}`;
 }

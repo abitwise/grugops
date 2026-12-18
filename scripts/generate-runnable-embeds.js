@@ -279,6 +279,11 @@ export function runnableSpecs(set) {
  * markReturned already, through the claim.ts row's roots. EMBED_SPEC_COUNT stays 9. Its Task 2 (WR-11) gives releaseClaim
  * a third argument, `keep`, for `claim.js release TASK --keep pending|claimed`; releaseClaim is a root already, and it
  * now reaches removeReclaimedClaim, so no root is added. EMBED_SPEC_COUNT stays 9.
+ * Plan 49-15 (2026-12-18, D-25, WR-09) adds the roots parseProcStat, parsePsLine, LEFT_SHOWN, parseLeftHandle,
+ * formatLeftHandle and leftRunningLine of scripts/bounded-run-model.ts to the run-bounded.ts row: a command that ends
+ * and leaves processes running gets one `left running:` line with a handle, and `--check-left` and `--stop-left` act
+ * on that handle. leftRunningLine imports stripControlChars from scripts/state-rules.ts, an earlier authority of the
+ * same row, so the region holds it once. EMBED_SPEC_COUNT stays 9.
  */
 export const EMBED_SPECS = Object.freeze([
     {
@@ -658,6 +663,12 @@ export const EMBED_SPECS = Object.freeze([
                     "parseMemoryArg",
                     "memoryBytesFromPercent",
                     "formatGiB",
+                    "parseProcStat",
+                    "parsePsLine",
+                    "LEFT_SHOWN",
+                    "parseLeftHandle",
+                    "formatLeftHandle",
+                    "leftRunningLine",
                 ],
             },
         ],
