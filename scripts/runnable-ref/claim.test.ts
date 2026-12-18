@@ -2217,9 +2217,91 @@ describe("release (plan 49-03, D-12)", () => {
     expect(readFileSync(join(target, "t1.md"), "utf8")).toBe("# outside\n");
   });
 
+  // 2026-12-18, plan 49-12 (WR-11): the usage part of release names --keep before --root.
   it("the usage line names release", () => {
     const r = run(repo(), "nope");
-    expect(r.stderr).toContain("node claim.js release <task> [--root <dir>]");
+    expect(r.stderr).toContain("node claim.js release <task> [--keep pending|claimed] [--root <dir>]");
+  });
+});
+
+// ── release --keep (plan 49-12, WR-11, D-26) ───────────────────────────────────────────────────────────────
+
+describe("release --keep: a named human settles a kept claim (plan 49-12, WR-11, D-26)", () => {
+  const NEWER = "# subtask t1\nref: .grugops/context/NEW/\n";
+  /** A kept claim: t1 claimed through the program, and a newer pending/t1.md beside it. */
+  function keptRepo(): string {
+    const root = repoClaiming("t1");
+    writeFileSync(join(root, QUEUE_PENDING_REL, "t1.md"), NEWER);
+    return root;
+  }
+
+  it("--keep pending: the pending copy stays with the mark, the claim goes, `released t1 (kept the pending copy)`, exit 0", () => {
+    const root = keptRepo();
+    const r = run(root, "release", "t1", "--keep", "pending");
+    expect(r.stderr).toBe("");
+    expect(r.stdout).toBe("released t1 (kept the pending copy)\n");
+    expect(r.status).toBe(0);
+    expectReturnedSubtask(root, "t1", NEWER);
+    expect(existsSync(join(root, QUEUE_CLAIMED_REL, "t1"))).toBe(false);
+    expect(readdirSync(join(root, QUEUE_PENDING_REL))).toEqual(["t1.md"]);
+    expect(rows(root)).toEqual([]);
+  });
+
+  it("--keep claimed: pending/t1.md holds the claimed text with the mark, `released t1 (kept the claimed copy)`, exit 0", () => {
+    const root = keptRepo();
+    const r = run(root, "release", "t1", "--keep", "claimed");
+    expect(r.stderr).toBe("");
+    expect(r.stdout).toBe("released t1 (kept the claimed copy)\n");
+    expect(r.status).toBe(0);
+    expectReturnedSubtask(root, "t1");
+    expect(existsSync(join(root, QUEUE_CLAIMED_REL, "t1"))).toBe(false);
+    expect(readdirSync(join(root, QUEUE_PENDING_REL))).toEqual(["t1.md"]);
+    expect(rows(root)).toEqual([]);
+  });
+
+  it("no --keep: the kept line, exit 1, and the queue tree is unchanged (D-12)", () => {
+    const root = keptRepo();
+    const before = treeDigest(join(root, QUEUE_REL));
+    const r = run(root, "release", "t1");
+    expect(r.stdout).toBe("kept t1 (pending/t1.md already exists, so the claim stays)\n");
+    expect(r.status).toBe(1);
+    expect(treeDigest(join(root, QUEUE_REL))).toEqual(before);
+  });
+
+  it("only the claimed copy there: either value is a plain release", () => {
+    for (const keep of ["pending", "claimed"]) {
+      const root = repoClaiming("t1");
+      const r = run(root, "release", "t1", "--keep", keep);
+      expect(r.stdout, keep).toBe("released t1\n");
+      expect(r.status, keep).toBe(0);
+      expectReturnedSubtask(root, "t1");
+    }
+  });
+
+  for (const [title, args] of [
+    ["--keep both", ["release", "t1", "--keep", "both"]],
+    ["--keep with no value", ["release", "t1", "--keep"]],
+    ["--keep followed by another option", ["release", "t1", "--keep", "--root", "."]],
+    ["--keep twice", ["release", "t1", "--keep", "pending", "--keep", "claimed"]],
+    ["--keep on sweep", ["sweep", "--keep", "pending"]],
+    ["--keep on adopt", ["adopt", "t1", "--keep", "pending"]],
+    ["--keep on claim", ["claim", "t1", "--by", "grugops-qe-e2e", "--keep", "pending"]],
+    ["--keep on done", ["done", "t1", "--keep", "claimed"]],
+  ] as const) {
+    it(`${title}: exit 2, one Error line, nothing changed`, () => {
+      const root = keptRepo();
+      const before = treeDigest(root);
+      const r = run(root, ...args);
+      expect(r.status, r.stderr).toBe(2);
+      expect(r.stdout).toBe("");
+      expect(r.stderr.startsWith("Error: "), r.stderr).toBe(true);
+      expect(r.stderr.trimEnd().split("\n")).toHaveLength(1);
+      expect(treeDigest(root)).toEqual(before);
+    });
+  }
+
+  it("a value other than pending or claimed is refused by name", () => {
+    expect(run(keptRepo(), "release", "t1", "--keep", "both").stderr).toContain("--keep takes pending or claimed");
   });
 });
 

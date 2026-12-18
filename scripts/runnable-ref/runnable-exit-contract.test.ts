@@ -510,6 +510,58 @@ describe("EXIT-1: claim.js, an unexpected throw past every inner catch is exit 2
     expect(r.stderr).not.toContain("The queue was not changed.");
   });
 
+  // 2026-12-18, plan 49-12 (WR-11, D-26): `release --keep` joins with the two rows `release` has, and one row more: a
+  // stop at the removal of the claim directory leaves at least one copy, and the same command run again finishes.
+  const KEPT_NEWER = "# subtask t1\nref: .grugops/context/NEW/\n";
+  /** claimedQueueRepo with a newer pending/t1.md beside the claim: a kept claim. */
+  function keptQueueRepo(): string {
+    const root = claimedQueueRepo();
+    writeFileSync(join(root, QUEUE_PENDING_REL, "t1.md"), KEPT_NEWER, "utf8");
+    return root;
+  }
+
+  it("release --keep: a throw at its output after the render says the release stands, and the log was rendered", () => {
+    const root = keptQueueRepo();
+    const r = runWith("claim", ["release", "t1", "--keep", "claimed", "--root", root], STDOUT_THROW);
+    expectStopped("claim", r);
+    expect(r.stderr).toContain("t1 returned to pending/ (the claimed copy kept) and its claim was released.");
+    expect(r.stderr).not.toContain("not rendered");
+    expect(existsSync(join(root, QUEUE_CLAIMED_REL, "t1")), "the release the message names is on disk").toBe(false);
+    expect(readFileSync(join(root, QUEUE_PENDING_REL, "t1.md"), "utf8")).toMatch(/^# subtask t1\nref: \.grugops\/context\/t1\/\nreturned: /);
+  });
+
+  it("release --keep: an EIO at the render's rename says the release stands and the log was not rendered", () => {
+    const root = keptQueueRepo();
+    const r = runWith("claim", ["release", "t1", "--keep", "pending", "--root", root], claimRenderRenameFault());
+    expectStopped("claim", r);
+    expect(r.stderr).toContain("t1 returned to pending/ (the pending copy kept) and its claim was released.");
+    expect(r.stderr).toContain(`${NOW_RUNNING_REL} was not rendered.`);
+    expect(r.stderr).not.toContain("The queue was not changed.");
+    expect(readFileSync(join(root, QUEUE_PENDING_REL, "t1.md"), "utf8").startsWith(KEPT_NEWER)).toBe(true);
+  });
+
+  for (const keep of ["pending", "claimed"] as const) {
+    it(`release --keep ${keep}: a stop at the removal of the claim directory leaves a copy, and a second run finishes`, () => {
+      const root = keptQueueRepo();
+      const key = "removeReclaimedClaim:rmdirSync#0";
+      const at = deriveFsCallSites(HOST.claim, "rmdirSync").filter((s) => s.key === key);
+      expect(at.map((s) => s.key), `PREMISE: exactly one derived rmdir of claim.js is ${key}`).toEqual([key]);
+      const site = { url: scriptUrl(HOST.claim), line: (at[0] as { readonly line: number }).line };
+      const args = ["release", "t1", "--keep", keep, "--root", root];
+      const r = runWith("claim", args, { kind: "fs", fn: "rmdirSync", site, code: "EIO" });
+      expect(r.fired, `PREMISE: the injected fault fired\n${r.stderr}`).toBeGreaterThan(0);
+      expectStopped("claim", r);
+      expect(r.stderr).toContain("t1 may already have returned to pending/");
+      expect(r.stderr).not.toContain("The queue was not changed.");
+      const kept = keep === "pending" ? KEPT_NEWER : "# subtask t1\nref: .grugops/context/t1/\n";
+      expect(readFileSync(join(root, QUEUE_PENDING_REL, "t1.md"), "utf8").startsWith(kept), "at least one copy stands").toBe(true);
+      const again = runPlain("claim", ...args);
+      expect(again.status, `${again.stdout}${again.stderr}`).toBe(0);
+      expect(existsSync(join(root, QUEUE_CLAIMED_REL, "t1")), "the second run finished").toBe(false);
+      expect(readFileSync(join(root, QUEUE_PENDING_REL, "t1.md"), "utf8").startsWith(kept)).toBe(true);
+    });
+  }
+
   // 2026-12-18, plan 49-11 (CR-02, D-26): `adopt` joins with the two rows `release` has. adoptClaim writes the record
   // through atomicWrite too, so the render's rename is found by its caller, renderNowRunning, and the adoption's own
   // write is never the one that fails.

@@ -1891,6 +1891,84 @@ const ADOPT_CONTEXT: import("./claim.js").SweepContext = {
   liveness: (pid) => (pid === DEAD_ORIGIN.pid ? "gone" : "alive"),
 };
 
+// ── releaseClaim with a choice: a named human settles a `kept` claim (plan 49-12, WR-11, D-26) ─────────────────────
+
+describe("claim.js — releaseClaim with keep: a named human's choice settles a kept claim (plan 49-12, WR-11)", () => {
+  const CLAIMED_TEXT = "# subtask t\nref: .grugops/context/OLD/\n";
+  const PENDING_TEXT = "# subtask t\nref: .grugops/context/NEW/\n";
+  /** A kept claim of `t`: the claimed copy and a newer pending copy, from another machine. */
+  function keptClaim(prefix: string): string {
+    const root = makeQueueRoot(prefix);
+    mkdirSync(join(root, "claimed", "t"));
+    writeFileSync(
+      join(root, "claimed", "t", "claim.md"),
+      `---\nby: a\nat: 2026-12-17T08:00:00.000Z\nhost: ${mod.hostId("another-machine")}\nsession: s\npid: 7\ntask: t\n---\n`,
+    );
+    writeFileSync(join(root, "claimed", "t", "t.md"), CLAIMED_TEXT);
+    writeFileSync(join(root, "pending", "t.md"), PENDING_TEXT);
+    return root;
+  }
+
+  it("keep pending: the pending text stays and gains the mark, the claimed copy and the claim directory go", () => {
+    const root = keptClaim("claim-keep-pending-");
+    expect(mod.releaseClaim(root, "t", "pending")).toEqual({ kind: "released-kept-pending" });
+    expectReturned(join(root, "pending", "t.md"), PENDING_TEXT);
+    expect(existsSync(join(root, "claimed", "t"))).toBe(false);
+    expect(readdirSync(join(root, "pending"))).toEqual(["t.md"]);
+  });
+
+  it("keep claimed: pending/<task>.md now holds the claimed text with the mark, and the claim directory goes", () => {
+    const root = keptClaim("claim-keep-claimed-");
+    expect(mod.releaseClaim(root, "t", "claimed")).toEqual({ kind: "released-kept-claimed" });
+    expectReturned(join(root, "pending", "t.md"), CLAIMED_TEXT);
+    expect(existsSync(join(root, "claimed", "t"))).toBe(false);
+    expect(readdirSync(join(root, "pending"))).toEqual(["t.md"]);
+  });
+
+  it("no keep: still `kept`, and no byte changes (D-12)", () => {
+    const root = keptClaim("claim-keep-none-");
+    const before = treeDigest(root);
+    expect(mod.releaseClaim(root, "t")).toEqual({ kind: "kept" });
+    expect(treeDigest(root)).toEqual(before);
+  });
+
+  it("only the claimed copy there: either value is a plain release", () => {
+    for (const keep of ["pending", "claimed"] as const) {
+      const root = keptClaim(`claim-keep-plain-${keep}-`);
+      rmSync(join(root, "pending", "t.md"));
+      expect(mod.releaseClaim(root, "t", keep)).toEqual({ kind: "released" });
+      expectReturned(join(root, "pending", "t.md"), CLAIMED_TEXT);
+      expect(existsSync(join(root, "claimed", "t"))).toBe(false);
+    }
+  });
+
+  it("a claim directory a dead adoption left is cleared too, the lock with it", () => {
+    const root = keptClaim("claim-keep-lock-");
+    mkdirSync(join(root, "claimed", "t", mod.ADOPT_LOCK_NAME));
+    expect(mod.releaseClaim(root, "t", "claimed")).toEqual({ kind: "released-kept-claimed" });
+    expect(readdirSync(join(root, "claimed"))).toEqual([]);
+  });
+
+  it("a stop after the claimed copy moved leaves one copy, and the same command run again finishes", () => {
+    const root = keptClaim("claim-keep-stop-");
+    // What `--keep claimed` leaves when it stops between its two steps: the marked claimed copy in pending/, the claim
+    // directory standing without its subtask.
+    writeFileSync(join(root, "pending", "t.md"), mod.markReturned(CLAIMED_TEXT, "2026-12-18T10:00:00.000Z"));
+    rmSync(join(root, "claimed", "t", "t.md"));
+    expect(mod.releaseClaim(root, "t", "claimed")).toEqual({ kind: "no-subtask" });
+    expect(existsSync(join(root, "claimed", "t"))).toBe(false);
+    expectReturned(join(root, "pending", "t.md"), CLAIMED_TEXT);
+  });
+
+  it("a stop after the pending copy was marked leaves both copies, and the same command run again finishes", () => {
+    const root = keptClaim("claim-keep-stop-pending-");
+    writeFileSync(join(root, "pending", "t.md"), mod.markReturned(PENDING_TEXT, "2026-12-18T10:00:00.000Z"));
+    expect(mod.releaseClaim(root, "t", "pending")).toEqual({ kind: "released-kept-pending" });
+    expectReturned(join(root, "pending", "t.md"), PENDING_TEXT);
+    expect(existsSync(join(root, "claimed", "t"))).toBe(false);
+  });
+});
+
 // ── the `returned:` mark: the queue remembers that a returned task was claimed (plan 49-12, WR-10, D-26) ─────────────
 
 describe("claim.js — markReturned and wasReturned: one `returned:` line, the newest (plan 49-12, WR-10)", () => {
