@@ -301,6 +301,9 @@ export function runnableSpecs(set: readonly EmbedSpec[]): readonly EmbedSpec[] {
  * Plan 49-13 (2026-12-18, D-24) adds the roots REFUSED_REASON and salvageLeftLines of scripts/recover-model.ts to the
  * recover.ts row: each salvage run that leaves something unsaved ends with one fixed `salvage-left:` line per reason,
  * which the Orchestrator records and counts. EMBED_SPEC_COUNT stays 9.
+ * Plan 49-14 (2026-12-18, WR-07) adds no root to the run-bounded.ts row: parseBoundedRunConfig now returns
+ * BoundedRunConfigResult, kind `ok` or `refused`, and the closure brings that type from the root it already names. A
+ * damaged config is refused with exit 125. EMBED_SPEC_COUNT stays 9.
  * Plan 49-12 (2026-12-18, WR-10, D-26) adds the root wasReturned of scripts/claim.ts and the root QUEUE_PENDING_REL of
  * install/state-layout.ts to the state checker's row: a pending subtask the sweep or `release` returned carries a
  * `returned:` line, and state-check counts the folder it names as claimed. sweepStale and releaseClaim reach the writer

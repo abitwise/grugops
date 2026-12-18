@@ -13,10 +13,16 @@
 // most 3600 s) and a memory cap of 25% of total RAM (at most 50%). A missing key is never an error and prints no note.
 // A default above its ceiling is lowered to the ceiling at run time, never the ceiling raised, so a bound a human set
 // in the config is never loosened; the structure validator refuses that config by name.
+//   Which values fall back and which are refused (plan 49-14, WR-07): an unusable default (not a positive whole
+// number, or a percent above 100) falls back to its built-in number with a note, because a default is only the start
+// of a run an agent may shorten or lengthen up to the ceiling. A file that is not valid JSON, a top level or a
+// `bounded_run` that is not an object, and a ceiling that is present and unusable are refused, and run-bounded exits
+// 125 before anything starts: each may hold a ceiling a human set that cannot be read, and the built-in ceiling could
+// be looser than that one.
 //
 // THE EXIT CODES (D-07). 124 for the time limit, as GNU `timeout`; 123 for the memory limit; 125 when run-bounded
-// itself could not run (a bad argument, a limit above its ceiling, a config it cannot read, an unexpected error). A
-// child's own exit code passes through when no limit fired, so none of these may be 1 or 2.
+// itself could not run (a bad argument, a limit above its ceiling, a config it cannot read or that is damaged, an
+// unexpected error). A child's own exit code passes through when no limit fired, so none of these may be 1 or 2.
 //
 // Voice: clear professional voice (CLAUDE.md hard rule): these rules bound what an agent may run.
 /** The built-in bounds, used for a missing config, object or key (D-01..D-04). */
@@ -28,6 +34,12 @@ export const BOUNDED_RUN_DEFAULTS = Object.freeze({
 });
 /** The exit codes run-bounded.js owns (D-07). Every other code is the child's own. */
 export const RUN_BOUNDED_EXIT = Object.freeze({ time: 124, memory: 123, couldNotRun: 125 });
+/** The cause every config refusal ends with. */
+const CONFIG_REFUSAL_CAUSE = "a limit a human set cannot be read, so fix the file first";
+/** True for the two ceiling keys, whose unusable value is refused, never replaced by the built-in one. */
+function isCeilingKey(key) {
+    return key === "time_ceiling_seconds" || key === "memory_ceiling_percent";
+}
 /** The keys that are a percent of total RAM, so at most 100. */
 function isPercentKey(key) {
     return key === "memory_default_percent" || key === "memory_ceiling_percent";
@@ -43,45 +55,46 @@ const BOUNDED_RUN_PAIRS = [
 ];
 /**
  * Read the `bounded_run` object from the text of factory.config.json (D-04). `text` is null when there is no file. A
- * value is kept only when it is a positive safe integer, and at most 100 for a percent key; anything else falls back to
- * BOUNDED_RUN_DEFAULTS with a note naming `bounded_run.<key>`. A missing key falls back with no note. A default above
- * its resolved ceiling is lowered to the ceiling, with a note. Never throws.
+ * value is kept only when it is a positive safe integer, and at most 100 for a percent key. A missing file, object or
+ * key gives the built-in number with no note. An unusable default falls back to BOUNDED_RUN_DEFAULTS with a note naming
+ * `bounded_run.<key>`; a default above its resolved ceiling is lowered to the ceiling, with a note. Text that is not
+ * valid JSON, a top level or `bounded_run` that is not an object, and an unusable ceiling are refused (plan 49-14,
+ * WR-07), because each may hide a ceiling a human set. Never throws.
  */
 export function parseBoundedRunConfig(text) {
-    let config = null;
-    let invalidJson = false;
+    const refused = (why) => ({ kind: "refused", reason: `${why}; ${CONFIG_REFUSAL_CAUSE}` });
+    let config = {};
     if (text !== null) {
         try {
             config = JSON.parse(text);
         }
         catch {
-            invalidJson = true;
+            return refused("the config is not valid JSON");
         }
     }
-    const block = typeof config === "object" && config !== null && !Array.isArray(config) ? config.bounded_run : undefined;
-    const notObject = block !== undefined && (typeof block !== "object" || block === null || Array.isArray(block));
-    const values = (!notObject && block !== undefined ? block : {});
+    if (typeof config !== "object" || config === null || Array.isArray(config))
+        return refused("the config is not an object");
+    const block = config.bounded_run;
+    if (block !== undefined && (typeof block !== "object" || block === null || Array.isArray(block))) {
+        return refused("bounded_run is not an object");
+    }
+    const values = (block ?? {});
     const notes = [];
     const resolved = { ...BOUNDED_RUN_DEFAULTS };
     for (const key of Object.keys(BOUNDED_RUN_DEFAULTS)) {
         const fallback = BOUNDED_RUN_DEFAULTS[key];
-        if (invalidJson) {
-            notes.push(`bounded_run.${key} not read, the config is not valid JSON, default ${fallback}`);
-            continue;
-        }
-        if (notObject) {
-            notes.push(`bounded_run.${key} not read, bounded_run is not an object, default ${fallback}`);
-            continue;
-        }
         const value = values[key];
         if (value === undefined)
             continue;
-        if (!isPositiveWhole(value)) {
-            notes.push(`bounded_run.${key} is not a positive whole number, default ${fallback}`);
-            continue;
-        }
-        if (isPercentKey(key) && value > 100) {
-            notes.push(`bounded_run.${key} is above 100, default ${fallback}`);
+        let problem = null;
+        if (!isPositiveWhole(value))
+            problem = `bounded_run.${key} is not a positive whole number`;
+        else if (isPercentKey(key) && value > 100)
+            problem = `bounded_run.${key} is above 100`;
+        if (problem !== null) {
+            if (isCeilingKey(key))
+                return refused(problem);
+            notes.push(`${problem}, default ${fallback}`);
             continue;
         }
         resolved[key] = value;
@@ -92,7 +105,7 @@ export function parseBoundedRunConfig(text) {
             resolved[def] = resolved[ceil];
         }
     }
-    return { ...resolved, notes };
+    return { kind: "ok", ...resolved, notes };
 }
 /**
  * The structure validator's findings for the value of `bounded_run` (D-04): a non-object, a key that is not one of the

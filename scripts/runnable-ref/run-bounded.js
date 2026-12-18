@@ -10,7 +10,9 @@
 // binary units or a percent of total RAM; with none the cap is `bounded_run.memory_default_percent` (25% by default)
 // and a value above `bounded_run.memory_ceiling_percent` (50% by default) is refused (D-03). The four numbers are read
 // at each run from the `bounded_run` object of the factory.config.json in the first `.grugops` directory found walking
-// up from the working directory; with none the built-in numbers apply (D-04).
+// up from the working directory; with none the built-in numbers apply (D-04). An unusable default falls back to its
+// built-in number with a note; a file that is not valid JSON, a top level or `bounded_run` that is not an object, and an
+// unusable ceiling are refused with exit 125, so a damaged file never raises a ceiling a human set (plan 49-14, WR-07).
 //   `--` is required, and everything after it is the command and its arguments, passed as an argument array to an
 // exec-form spawn with the shell option off. run-bounded never joins them into a command string, never reads, parses
 // or classifies the command, and starts no shell unless the caller names one after `--` (CLAUDE.md, 33.1 D-17).
@@ -35,8 +37,10 @@
 //   exit 124     → the time limit fired (as GNU `timeout`): the process tree was killed.
 //   exit 123     → the memory limit fired inside the systemd scope: the scope's process tree was killed.
 //   exit 125     → run-bounded could not run: a bad argument, a limit above its ceiling, a config it cannot read, a
-//                  bare `.cmd` or `.bat` command on Windows, or an unexpected error. Nothing starts, and an
-//                  unexpected error after the start kills the process tree first.
+//                  damaged config (not valid JSON, a top level or `bounded_run` that is not an object, or an
+//                  unusable ceiling; the line names the file), a bare `.cmd` or `.bat` command on Windows, or an
+//                  unexpected error. Nothing starts, and an unexpected error after the start kills the process tree
+//                  first.
 //   exit 126/127 → the command was found but is not executable / was not found.
 // Its own lines go to stderr, so the command's stdout stays the caller's to pipe. The first line names the limits that
 // apply, such as `run-bounded: time 600 s enforced; memory 7.4 GiB enforced (systemd scope)` or
@@ -77,7 +81,7 @@ import * as nodeFs from "node:fs";
 import * as nodeOs from "node:os";
 import * as nodePath from "node:path";
 // <runnable-embeds> GENERATED — do not edit by hand; run `npm run generate:runnable-embeds`
-export const RUNNABLE_SET_STAMP = "sha256:884e48b14e3b7339a0cd820e7e181659a1dd625ec41b2218f80a92154c727c71";
+export const RUNNABLE_SET_STAMP = "sha256:0161dccd47d06e192c95862ee387279a846a9717977bb259d56af955a7a8a8d6";
 export const RUNNABLE_SET = Object.freeze(["claim.js", "note.js", "recover.js", "run-bounded.js", "state-check.js", "state-roll.js", "trace-render.js", "upstream.js"]);
 export const RUNNABLE_SELF = "run-bounded.js";
 // from install/state-layout.ts
@@ -101,6 +105,10 @@ export const BOUNDED_RUN_DEFAULTS = Object.freeze({
     memory_ceiling_percent: 50,
 });
 export const RUN_BOUNDED_EXIT = Object.freeze({ time: 124, memory: 123, couldNotRun: 125 });
+const CONFIG_REFUSAL_CAUSE = "a limit a human set cannot be read, so fix the file first";
+function isCeilingKey(key) {
+    return key === "time_ceiling_seconds" || key === "memory_ceiling_percent";
+}
 function isPercentKey(key) {
     return key === "memory_default_percent" || key === "memory_ceiling_percent";
 }
@@ -112,40 +120,39 @@ const BOUNDED_RUN_PAIRS = [
     ["memory_default_percent", "memory_ceiling_percent"],
 ];
 export function parseBoundedRunConfig(text) {
-    let config = null;
-    let invalidJson = false;
+    const refused = (why) => ({ kind: "refused", reason: `${why}; ${CONFIG_REFUSAL_CAUSE}` });
+    let config = {};
     if (text !== null) {
         try {
             config = JSON.parse(text);
         }
         catch {
-            invalidJson = true;
+            return refused("the config is not valid JSON");
         }
     }
-    const block = typeof config === "object" && config !== null && !Array.isArray(config) ? config.bounded_run : undefined;
-    const notObject = block !== undefined && (typeof block !== "object" || block === null || Array.isArray(block));
-    const values = (!notObject && block !== undefined ? block : {});
+    if (typeof config !== "object" || config === null || Array.isArray(config))
+        return refused("the config is not an object");
+    const block = config.bounded_run;
+    if (block !== undefined && (typeof block !== "object" || block === null || Array.isArray(block))) {
+        return refused("bounded_run is not an object");
+    }
+    const values = (block ?? {});
     const notes = [];
     const resolved = { ...BOUNDED_RUN_DEFAULTS };
     for (const key of Object.keys(BOUNDED_RUN_DEFAULTS)) {
         const fallback = BOUNDED_RUN_DEFAULTS[key];
-        if (invalidJson) {
-            notes.push(`bounded_run.${key} not read, the config is not valid JSON, default ${fallback}`);
-            continue;
-        }
-        if (notObject) {
-            notes.push(`bounded_run.${key} not read, bounded_run is not an object, default ${fallback}`);
-            continue;
-        }
         const value = values[key];
         if (value === undefined)
             continue;
-        if (!isPositiveWhole(value)) {
-            notes.push(`bounded_run.${key} is not a positive whole number, default ${fallback}`);
-            continue;
-        }
-        if (isPercentKey(key) && value > 100) {
-            notes.push(`bounded_run.${key} is above 100, default ${fallback}`);
+        let problem = null;
+        if (!isPositiveWhole(value))
+            problem = `bounded_run.${key} is not a positive whole number`;
+        else if (isPercentKey(key) && value > 100)
+            problem = `bounded_run.${key} is above 100`;
+        if (problem !== null) {
+            if (isCeilingKey(key))
+                return refused(problem);
+            notes.push(`${problem}, default ${fallback}`);
             continue;
         }
         resolved[key] = value;
@@ -156,7 +163,7 @@ export function parseBoundedRunConfig(text) {
             resolved[def] = resolved[ceil];
         }
     }
-    return { ...resolved, notes };
+    return { kind: "ok", ...resolved, notes };
 }
 const WHOLE_DIGITS_RE = /^[0-9]+$/;
 export function parseTimeArg(raw, ceilingSeconds) {
@@ -272,9 +279,9 @@ const REAP_GRACE_MS = 5_000;
 /** How many times, 50 ms apart, the scope's Result is read while systemd settles it after a signal death. */
 const RESULT_READS = 20;
 /**
- * The text of factory.config.json in the first `.grugops` directory found walking up from `start`, or null when no
- * `.grugops` directory or no config file exists (the built-in numbers apply, D-04). A `.grugops` entry that is not a
- * real directory, or a config that is a symbolic link, not a regular file, too large or unreadable, is refused: a
+ * The path and text of factory.config.json in the first `.grugops` directory found walking up from `start`, or null
+ * when no `.grugops` directory or no config file exists (the built-in numbers apply, D-04). A `.grugops` entry that is
+ * not a real directory, or a config that is a symbolic link, not a regular file, too large or unreadable, is refused: a
  * ceiling a human set must never be silently replaced by the built-in one.
  */
 function configText(start) {
@@ -300,7 +307,7 @@ function configText(start) {
         dir = up;
     }
 }
-/** The config text in the `.grugops` directory `grugops`, or null when it has no config file. */
+/** The config path and text in the `.grugops` directory `grugops`, or null when it has no config file. */
 function readConfigIn(grugops) {
     const file = nodePath.join(grugops, CONFIG_NAME);
     let st;
@@ -317,7 +324,7 @@ function readConfigIn(grugops) {
     if (st.size > CONFIG_CEILING_BYTES)
         refuse(`${file} is larger than ${CONFIG_CEILING_BYTES} bytes, so its bounds are not read`);
     try {
-        return nodeFs.readFileSync(file, "utf8");
+        return { file, text: nodeFs.readFileSync(file, "utf8") };
     }
     catch (e) {
         return refuse(`${file} cannot be read (${codeOf(e)})`);
@@ -472,7 +479,12 @@ for (let i = 0; i < own.length; i += 1) {
     i += 1;
 }
 // ── the bounds ──────────────────────────────────────────────────────────────────────────────────────────
-const bounds = parseBoundedRunConfig(configText(nodeFs.realpathSync(process.cwd())));
+const found = configText(nodeFs.realpathSync(process.cwd()));
+const parsed = parseBoundedRunConfig(found === null ? null : found.text);
+// A damaged config is refused before anything starts (plan 49-14, WR-07); only a file that was read can be refused.
+if (parsed.kind === "refused")
+    refuse(`${found === null ? CONFIG_NAME : found.file}: ${parsed.reason}`);
+const bounds = parsed;
 const totalBytes = nodeOs.totalmem();
 const timeRaw = flags.get("--time");
 let seconds = bounds.time_default_seconds;
