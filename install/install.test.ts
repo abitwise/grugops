@@ -12345,6 +12345,186 @@ describe("bounded runner and recovery tool on a host (BOUND-01, RECOV-02, RECOV-
       expect(existsSync(join(target, ...rel.split("/"))), `${rel} survived the uninstall\n${u.stdout}`).toBe(false);
     }
   });
+
+  // 2026-12-18, plan 49-17 (CR-01, CR-02, WR-09, WR-10, D-25, D-26): the round's fixes shown together, in the order a
+  // session meets them, through the copies a scripted install lays down under tools/grugops/ and nothing from scripts/.
+  // Every program runs with its working directory in a mkTmp fixture. Git runs with a scratch HOME, no system config and
+  // an empty global config, so no setting of this machine reaches the fixture.
+
+  /** Processes the leftover case made, by pid and start time, for afterEach to stop when the case failed first. */
+  const made: { readonly pid: number; readonly start: string | null }[] = [];
+  /** The start time of `pid` from /proc (field 22), or null once it has ended. */
+  const startOf = (pid: number): string | null => {
+    try {
+      const text = readFileSync(`/proc/${pid}/stat`, "utf8");
+      return text.slice(text.lastIndexOf(")") + 2).split(" ")[19] ?? null;
+    } catch {
+      return null;
+    }
+  };
+  afterEach(() => {
+    for (const { pid, start } of made.splice(0)) {
+      if (start === null || startOf(pid) !== start) continue;
+      try {
+        process.kill(pid, "SIGKILL");
+      } catch {
+        // already gone, which is the expected state
+      }
+    }
+  });
+  /** True while `pid` names a live process this user may signal. */
+  const alive = (pid: number): boolean => {
+    try {
+      process.kill(pid, 0);
+      return true;
+    } catch (e) {
+      return (e as NodeJS.ErrnoException).code !== "ESRCH";
+    }
+  };
+
+  /** This process's environment without any GIT_* name and without the two names claim.js reads for a claim's origin. */
+  function hostBaseEnv(): NodeJS.ProcessEnv {
+    const gitHome = mkTmp();
+    writeFileSync(join(gitHome, "gitconfig-empty"), "");
+    const env: NodeJS.ProcessEnv = {};
+    for (const [key, value] of Object.entries(process.env)) {
+      if (!/^GIT_/i.test(key) && key !== "CLAUDE_PID" && key !== "CLAUDE_CODE_SESSION_ID") env[key] = value;
+    }
+    return {
+      ...env,
+      HOME: gitHome,
+      XDG_CONFIG_HOME: gitHome,
+      GIT_CONFIG_NOSYSTEM: "1",
+      GIT_CONFIG_GLOBAL: join(gitHome, "gitconfig-empty"),
+      GIT_AUTHOR_NAME: "Fixture Author",
+      GIT_AUTHOR_EMAIL: "author@fixture.invalid",
+      GIT_COMMITTER_NAME: "Fixture Committer",
+      GIT_COMMITTER_EMAIL: "committer@fixture.invalid",
+    };
+  }
+
+  it("a dead session's task goes from sweep to salvage, adoption, done and state-check through the installed programs, with no step by hand (CR-01, CR-02, WR-10)", () => {
+    const target = mkTmp();
+    const home = mkTmp();
+    const base = hostBaseEnv();
+    const git = (cwd: string, ...args: string[]): string => {
+      const g = spawnSync("git", args, { cwd, env: base, encoding: "utf8", timeout: 30_000 });
+      expect(g.status, `git ${args.join(" ")}\n${g.stderr}`).toBe(0);
+      return g.stdout.trim();
+    };
+    git(target, "init", "-q", "-b", "main", ".");
+    writeFileSync(join(target, ".gitignore"), ".claude/worktrees/\n");
+    writeFileSync(join(target, "notes.txt"), "committed line\n");
+    git(target, "add", "-A");
+    git(target, "commit", "-q", "-m", "fixture base");
+    const r = runInstall(target, home, "--claude");
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    mkdirSync(join(target, ".grugops", "queue", "pending"), { recursive: true });
+    writeFileSync(join(target, ".grugops", "queue", "pending", "T1.md"), "# subtask T1\nref: .grugops/context/T1/\n");
+    git(target, "add", "-A");
+    git(target, "commit", "-q", "-m", "install and one pending subtask");
+
+    // Session A's process has ended: a child started and awaited. B is this test process, and C another session of it.
+    const sessionA = { ...base, CLAUDE_PID: String(spawnSync(process.execPath, ["-e", ""]).pid), CLAUDE_CODE_SESSION_ID: "s-a" };
+    const sessionB = { ...base, CLAUDE_PID: String(process.pid), CLAUDE_CODE_SESSION_ID: "s-b" };
+    const sessionC = { ...base, CLAUDE_PID: String(process.pid), CLAUDE_CODE_SESSION_ID: "s-c" };
+    const host = (env: NodeJS.ProcessEnv, program: string, ...args: string[]) => {
+      const h = spawnSync(process.execPath, [join("tools", "grugops", program), ...args], { cwd: target, env, encoding: "utf8", timeout: 60_000 });
+      expect(h.error, `${program} ${args.join(" ")} did not finish in bounded time`).toBeUndefined();
+      return { status: h.status, stdout: h.stdout ?? "", stderr: h.stderr ?? "", all: `${h.stdout ?? ""}${h.stderr ?? ""}` };
+    };
+
+    const claimed = host(sessionA, "claim.js", "claim", "T1", "--by", "grugops-qe-e2e");
+    expect(claimed.status, claimed.all).toBe(0);
+    expect(claimed.stdout).toBe("claimed T1 by grugops-qe-e2e\n");
+
+    // Session A's agent edits a tracked file of the main checkout and leaves an untracked file in its own worktree.
+    const planted = "committed line\nedited by the agent of session A\n";
+    writeFileSync(join(target, "notes.txt"), planted);
+    const w1 = join(target, ".claude", "worktrees", "w1");
+    mkdirSync(dirname(w1), { recursive: true });
+    git(target, "worktree", "add", "-q", "-b", "agent-w1", w1);
+    writeFileSync(join(w1, "draft.md"), "draft of session A\n");
+    const indexOf = (cwd: string): string => resolve(cwd, git(cwd, "rev-parse", "--git-path", "index"));
+    const indexes = [indexOf(target), indexOf(w1)];
+    const indexBytes = indexes.map((p) => readFileSync(p));
+
+    const sweptB = host(sessionB, "claim.js", "sweep");
+    expect(sweptB.status, sweptB.all).toBe(0);
+    expect(sweptB.stdout).toBe("swept 0\ndead T1 (this machine; its process is gone)\n");
+
+    const salvage = host(sessionB, "recover.js", "salvage", "T1");
+    expect(salvage.status, salvage.all).toBe(0);
+    const salvaged = salvage.stdout.split("\n").filter((l) => l.startsWith("salvaged T1 "));
+    expect(salvaged.map((l) => l.split(" ")[4]), salvage.stdout).toEqual(["main-checkout", ".claude/worktrees/w1"]);
+    expect(salvage.stdout.split("\n").filter((l) => l.startsWith("salvage-left:")), salvage.stdout).toEqual([]);
+    expect(git(target, "show", `${salvaged[0]?.split(" ")[3]}:notes.txt`)).toBe(planted.trimEnd());
+    expect(git(target, "show", `${salvaged[1]?.split(" ")[3]}:draft.md`)).toBe("draft of session A");
+
+    const listed = host(sessionB, "recover.js", "worktrees");
+    expect(listed.status, listed.all).toBe(0);
+    expect(listed.stdout.split("\n"), listed.stdout).toContain("refused .claude/worktrees/w1: uncommitted changes");
+
+    const adopted = host(sessionB, "claim.js", "adopt", "T1");
+    expect(adopted.status, adopted.all).toBe(0);
+    expect(adopted.stdout).toBe("adopted T1 by grugops-qe-e2e\n");
+
+    const sweptC = host(sessionC, "claim.js", "sweep");
+    expect(sweptC.status, sweptC.all).toBe(0);
+    expect(sweptC.stdout).toBe("swept 0\nlive T1 (this machine; its process is still running; a named human decides)\n");
+    expect(sweptC.stdout.split("\n").filter((l) => l.startsWith("dead "))).toEqual([]);
+
+    const note = host(sessionB, "note.js", "add", "T1", "--kind", "observation", "--by", "qe-e2e", "--confidence", "low", "--ref", "ABC-1", "--body", "finished after adoption");
+    expect(note.status, note.all).toBe(0);
+    const done = host(sessionB, "claim.js", "done", "T1");
+    expect(done.status, done.all).toBe(0);
+    expect(done.stdout).toBe("done T1\n");
+    expect(existsSync(join(target, ".grugops", "queue", "done", "T1.md"))).toBe(true);
+
+    expect(host(sessionB, "trace-render.js", ".").status).toBe(0);
+    const checked = host(sessionB, "state-check.js", ".");
+    expect(checked.all.split("\n").filter((l) => l.includes("UNQUEUED")), checked.all).toEqual([]);
+    expect(checked.status, checked.all).toBe(0);
+
+    // D-15: the planted bytes are where they were, and neither checkout's real index moved.
+    expect(readFileSync(join(target, "notes.txt"), "utf8")).toBe(planted);
+    expect(readFileSync(join(w1, "draft.md"), "utf8")).toBe("draft of session A\n");
+    indexes.forEach((p, i) => expect(readFileSync(p).equals(indexBytes[i] as Buffer), `the index ${p} changed`).toBe(true));
+  }, 180_000);
+
+  it.skipIf(process.platform !== "linux")("the installed run-bounded.js, off the scope route, reports a leftover with a handle, leaves it running, and --stop-left stops it (WR-09, D-25)", async () => {
+    const target = mkTmp();
+    expect(spawnSync("git", ["init", "-q", target], { encoding: "utf8" }).status).toBe(0);
+    const r = runInstall(target, mkTmp(), "--claude");
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    const bounded = join(target, ...BOUNDED_REL.split("/"));
+    const pidFile = join(mkTmp(), "child.pid");
+    // An empty folder as PATH, so no systemd-run is found; Node and the command are given by full path.
+    const env = { ...process.env, PATH: mkTmp(), PID_FILE: pidFile };
+    const leave =
+      "const { spawn } = require('node:child_process');" +
+      "const c = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });" +
+      "require('node:fs').writeFileSync(process.env.PID_FILE, String(c.pid)); process.exit(3);";
+    const run = spawnSync(process.execPath, [bounded, "--", process.execPath, "-e", leave], { cwd: target, env, encoding: "utf8", timeout: 60_000 });
+    expect(existsSync(pidFile), "PREMISE: the command started its child and wrote its pid").toBe(true);
+    const pid = Number(readFileSync(pidFile, "utf8"));
+    made.push({ pid, start: startOf(pid) });
+    expect(run.error).toBeUndefined();
+    expect(run.status, run.stderr).toBe(3);
+    const out = run.stderr.split("\n").filter((l) => l !== "");
+    expect(out.at(-1)).toBe("run-bounded: finished with exit 3");
+    const m = new RegExp(`^run-bounded: left running: 1 process \\(pid ${pid} [^)]+\\); no limit applies to them now; handle (group-\\S+)$`).exec(out.at(-2) ?? "");
+    expect(m, run.stderr).not.toBeNull();
+    expect(alive(pid), "the run stops nothing it reports").toBe(true);
+
+    const handle = (m as RegExpExecArray)[1] as string;
+    const stopped = spawnSync(process.execPath, [bounded, "--stop-left", handle], { cwd: target, env, encoding: "utf8", timeout: 60_000 });
+    expect(stopped.status, stopped.stderr).toBe(0);
+    expect(stopped.stdout).toBe(`stopped ${handle} (1 process)\n`);
+    const until = Date.now() + 3000;
+    while (alive(pid) && Date.now() < until) await new Promise((res) => setTimeout(res, 50));
+    expect(alive(pid), `child ${pid} still runs 3 s after --stop-left`).toBe(false);
+  }, 180_000);
 });
 
 // ── the closing notes name the settings file (plan 49-07, 2026-12-17, TIDY-01) ─────────────────────────────────────
