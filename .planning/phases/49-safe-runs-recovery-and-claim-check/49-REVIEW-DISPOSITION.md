@@ -5,7 +5,7 @@ titles: json
 findings:
   - id: WR-01
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "The fresh worktree that step 4 makes for the new agent is offered for removal at step 5"
   - id: WR-02
     severity: warning
@@ -21,7 +21,7 @@ findings:
     title: "A misspelled `bounded_run` key leaves the built-in ceiling in force with no note (WR-07 partly open)"
   - id: WR-05
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "The count-of-three human gate and the fresh-worktree rule have no path for a `reclaimed` task"
   - id: WR-06
     severity: warning
@@ -87,7 +87,7 @@ findings:
     severity: warning
     disposition: fixed
     title: "Two run-bounded test assumptions depend on the machine"
-open: 11
+open: 9
 total: 21
 recorded: 2026-12-18T13:28:32.780Z
 ---
@@ -98,11 +98,11 @@ The table below is the record for the round-2 review (49-REVIEW.md, 2026-12-18, 
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
-| WR-01 | warning | open | - |
+| WR-01 | warning | fixed | plan 49-18 (eeffe9f7, a16dbc02, 87551fc4) |
 | WR-02 | warning | open | - |
 | WR-03 | warning | open | - |
 | WR-04 | warning | open | - |
-| WR-05 | warning | open | - |
+| WR-05 | warning | fixed | plan 49-19 (72e3979d) |
 | WR-06 | warning | open | - |
 | IN-01 | info | open | - |
 | IN-02 | info | open | - |
