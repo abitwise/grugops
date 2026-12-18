@@ -13,6 +13,7 @@ created: "2026-12-17"
 > Per-phase security contract: threat register, accepted risks, and audit trail.
 > Checked on 2026-12-17 at HEAD cfc80661 by the execute-phase orchestrator (ASVS L1, block_on: high). This was a search and read of the code for each mitigation. No separate auditor agent ran: the workflow skips it at L1 when no threat is open. The register comes from the seven plans' `<threat_model>` blocks, written at plan time. The two SUMMARYs with a Threat Flags section (49-01, 49-02) report none.
 > Checked again on 2026-12-18 at HEAD 10d60ff1, after gap closure, by a gsd-security-auditor agent (ASVS L1, block_on: high, read-only). It checked the 52 `<threat_model>` rows of gap plans 49-08 to 49-17 (42 new IDs, plus T-49-SC again) against the code that passed the full suite on b9d50f3e; only `.planning/` files changed after that commit. The one gap SUMMARY with a Threat Flags section (49-13) reports none.
+> Checked again on 2026-12-18 at HEAD 02d18d84, after gap closure G-49-1, by the execute-phase orchestrator (ASVS L1, block_on: high). It added the ten `<threat_model>` rows of plans 49-18 and 49-19 (T-49-77 to T-49-86; T-49-SC again) and found each mitigation in the code and tests that passed the full suite on 3c13a041. No auditor agent ran: the workflow skips it at L1 when no threat is open. The 49-19 SUMMARY's Threat Flags section reports none.
 
 ---
 
@@ -39,6 +40,9 @@ created: "2026-12-17"
 | marker on disk -> doctor and writeMarker | `.grugops/install.json` may come from another machine or be hand-edited | 49-07 |
 | recorded path -> terminal | kit root text is printed in the closing notes | 49-07 |
 | kit home -> target | installed runnables run in the user's repository | 49-07 |
+| dead agent's checkout -> new agent | the salvaged edits are unverified and stay in the main checkout (D-15) | 49-18, 49-19 |
+| worktree -> queue and notes | `claim.js` and `note.js` act on the `.grugops/` of their working directory | 49-18 |
+| notes -> refill | the refill decides where to start from the first body line of notes step 4 wrote | 49-19 |
 
 ---
 
@@ -126,6 +130,16 @@ created: "2026-12-17"
 | T-49-58 | Repudiation | a finding marked fixed without proof (49-17) | medium | mitigate | Each row needs its passing test by name from the full run; the verify script counts the rows and checks WR-09's reason. Evidence: `49-REVIEW-DISPOSITION.md:87-104` (18 rows); test names in `49-17-SUMMARY.md:170-187`; the plan's verify script, run again: 18 rows, 0 not fixed, exit 0. The full run's JSON result is not kept in the repository | closed |
 | T-49-59 | Tampering | the end-to-end cases act on the real repository or leave a process behind (49-17) | medium | mitigate | Every program runs with its working directory in a mkdtempSync fixture; the leftover child is stopped by `--stop-left` or by its own pid; the copy for the gate is a separate clone. Evidence: `install.test.ts:209-216` mkdtempSync fixtures; `:12355-12375` afterEach stops by pid and start time; `:12495` `--stop-left`; the separate clone (`49-17-SUMMARY.md:114`) | closed |
 | T-49-60 | Denial of service | the full run fills `/tmp` or runs beside another suite (49-17) | low | mitigate | The copy lives on disk, one vitest process at a time, and an EDQUOT result is rerun and never counted as a pass. Evidence: `49-17-SUMMARY.md:39` copy in ~/.cache; `:155` one vitest process; `:157-158` no EDQUOT | closed |
+| T-49-77 | Tampering | the new agent builds on a dead agent's unverified edit left in the main checkout after a complete salvage (49-18, G-49-1) | high | mitigate | Step 4's trigger sends the new agent to a fresh worktree at HEAD whenever a `salvaged` or `already salvaged` line names `main-checkout` or a `salvage-left:` line remains. Evidence: `agent-factory/workflows/17-task-claim.md:102` trigger bullet; `scripts/runnable-ref/recover.test.ts:1655` triggerFires on real complete, repeated, partial and clean output (`:1677`, `:1691`, `:1703`, `:1713`); `install/install.test.ts` case `T1-retry-1` | closed |
+| T-49-78 | Tampering | an agent in the fresh worktree writes notes to, or finishes a claim against, the worktree's committed copy of `.grugops/` (49-18) | medium | mitigate | `## Steps` and Workflow 16 step 3 send every `claim.js` and `note.js` command to the main checkout; the install case shows `claim.js done` from the worktree exits 2 and leaves the claim. Evidence: `17-task-claim.md` `## Steps`; `16-context-read-write.md:31`; `install/install.test.ts` case `T1-retry-1` | closed |
+| T-49-79 | Denial of service | step 5 offers the new agent's worktree for removal (49-18, WR-01) | medium | mitigate | The one `git worktree add` sits in step 6's sub-bullets, after the adoption and the offer; a structural test pins one in step 6 and none before it; the cross-session residual stays as T-49-74 records. Evidence: `17-task-claim.md:106`; `scripts/flow-guidance-text.test.ts` step-6-only case; `49-REVIEW-DISPOSITION.md:101` WR-01 fixed | closed |
+| T-49-80 | Tampering | the old checkout is stashed, reset or cleaned to reach committed state (49-18) | high | mitigate | D-15 kept: "Never stash, reset, clean or force anything." stays in step 4 word for word (one occurrence); both end-to-end cases assert the old checkout's bytes, index, HEAD and branch. Evidence: `17-task-claim.md` step 4; `49-18-SUMMARY.md` mutation run on the D-15 sentence; `49-19-SUMMARY.md` planted bytes and staged entries kept | closed |
+| T-49-81 | Tampering | the end-to-end case acts on this repository (49-18) | medium | mitigate | Every program runs in a mkTmp fixture with a scratch HOME and empty git config. Evidence: `install/install.test.ts:13851`, `:13964-13965` mkTmp targets | closed |
+| T-49-82 | Tampering | the refill starts a reclaimed task's new agent in the main checkout that holds the dead agent's edits (49-19, WR-05, G-49-1) | high | mitigate | The refill reads the folder before claiming a subtask with a `returned:` line and starts its agent in a fresh worktree on a `salvaged`, `already salvaged` or `salvage-left:` opening line. Evidence: `17-task-claim.md:80-81`; `install/install.test.ts` reclaimed-path case (`swept 1`, `reclaimed T1`, clean worktree at HEAD); `scripts/flow-guidance-text.test.ts:507-508` | closed |
+| T-49-83 | Elevation of privilege | the refill claims a reclaimed task past the count of three, skipping the named human (49-19, D-24, WR-05) | medium | mitigate | The refill bullet leaves it in `pending/` while three notes since the last `decision` note open with the same `salvage-left:` line; step 4's count bullet says so. Evidence: `17-task-claim.md:80`; `scripts/flow-guidance-text.test.ts:507` pin | closed |
+| T-49-84 | Repudiation | the disposition file marks a finding fixed with no commit, or the disposition script drops accepted rows (49-19) | low | mitigate | Hand edit with real short hashes, diff against a backup limited to five lines, no script run. Evidence: `49-REVIEW-DISPOSITION.md:101` (eeffe9f7, a16dbc02, 87551fc4), `:105` (72e3979d); `49-19-SUMMARY.md` five-line diff | closed |
+| T-49-85 | Denial of service | the full run fills `/tmp`, runs beside another suite or overheats the machine (49-19) | low | mitigate | The copy lived on disk, one vitest process, one background run, no EDQUOT or ENOSPC in the log. Evidence: `49-19-SUMMARY.md` full gate on a clean clone of 3c13a041 (16560 passed, 2 skipped, 0 failed) | closed |
+| T-49-86 | Tampering | the reclaimed case acts on this repository (49-19) | medium | mitigate | Every program runs in a mkTmp fixture under a scratch HOME with empty git config. Evidence: `install/install.test.ts` reclaimed-path case; `49-19-SUMMARY.md` Threat Flags | closed |
 *Disposition: mitigate (implementation required) · accept (documented risk) · transfer (third-party)*
 
 ---
@@ -142,7 +156,7 @@ created: "2026-12-17"
 | AR-49-06 | T-49-28 | UNQUEUED is a report, not enforcement (ROADMAP note); an agent can edit files, as every queue rule already records | plan-time disposition `accept`; no separate human acceptance recorded | 2026-12-17 |
 | AR-49-07 | T-49-29 | The read uses the existing bounded context readers and the record ceilings; no new unbounded read | plan-time disposition `accept`; no separate human acceptance recorded | 2026-12-17 |
 | AR-49-08 | T-49-34 | D-09 (locked) makes the host id a hash of the hostname alone and D-08 (locked) fixes the record to three new fields, so a claim from a second machine with the same name reads as this machine's; its pid usually names no process here, so it reads `dead`, which leads to a salvage snapshot (non-destructive) and a re-spawn. Today's session start already re-spawns every claim not on a `kept` or `left` line, whatever its origin, so this is no worse than today; a container whose hostname changes per run reads `foreign`, the safe direction. A per-machine random id would amend D-09, a named human's call; recorded in the Workflow 17 residual sentences (49-RESEARCH.md Q3, accepted) | plan-time disposition `accept`; no separate human acceptance recorded | 2026-12-17 |
-| AR-49-09 | T-49-SC | No plan installs a package, and both package files are unchanged since 4b4f2d0d (plans 49-01 to 49-07) and since f6637291^ (gap plans 49-08 to 49-17). | plan-time disposition `accept`; no separate human acceptance recorded | 2026-12-17 |
+| AR-49-09 | T-49-SC | No plan installs a package, and both package files are unchanged since 4b4f2d0d (plans 49-01 to 49-07) and since f6637291^ (gap plans 49-08 to 49-17); gap plans 49-18 and 49-19 install no package and leave both package files unchanged since 6ba936e9. | plan-time disposition `accept`; no separate human acceptance recorded | 2026-12-17 |
 | AR-49-10 | T-49-39 | A bounded wait on a large repository is better than a salvage that can never finish; each call still has a limit | plan-time disposition `accept`; no separate human acceptance recorded | 2026-12-18 |
 | AR-49-11 | T-49-47 | It reads as `unknown`, is printed at each session start, and `release` clears it on a human's word | plan-time disposition `accept`; no separate human acceptance recorded | 2026-12-18 |
 | AR-49-12 | T-49-50 | UNQUEUED is a report and not a gate, and an agent that edits the queue could as easily write a `done/` record | plan-time disposition `accept`; no separate human acceptance recorded | 2026-12-18 |
@@ -162,6 +176,7 @@ created: "2026-12-17"
 | 2026-12-18 | 35 | 35 | 0 | plan 49-14 amendment of T-49-04 (no audit run) |
 | 2026-12-18 | 35 | 35 | 0 | plan 49-15 amendment of T-49-03, T-49-05, T-49-07 (no audit run) |
 | 2026-12-18 | 77 | 77 | 0 | gsd-security-auditor (/gsd-secure-phase 49 after gap closure 49-08 to 49-17; 52 plan rows: 42 new IDs plus T-49-SC again) |
+| 2026-12-18 | 87 | 87 | 0 | execute-phase orchestrator (/gsd-secure-phase 49 after gap closure 49-18, 49-19; 10 new IDs plus T-49-SC again) |
 
 ---
 
@@ -172,7 +187,7 @@ created: "2026-12-17"
 - [x] `threats_open: 0` confirmed
 - [x] `status: verified` set in frontmatter
 
-**Approval:** verified 2026-12-17; verified again 2026-12-18 after gap closure (77 threats, 0 open)
+**Approval:** verified 2026-12-17; verified again 2026-12-18 after gap closure (77 threats, 0 open); verified again 2026-12-18 after gap closure G-49-1 (87 threats, 0 open)
 
 ## Security Audit 2026-12-18
 
@@ -180,4 +195,12 @@ created: "2026-12-17"
 |---|---|
 | Threats found | 77 |
 | Closed | 77 |
+| Open | 0 |
+
+## Security Audit 2026-12-18
+
+| Metric | Count |
+|---|---|
+| Threats found | 87 |
+| Closed | 87 |
 | Open | 0 |
