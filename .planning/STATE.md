@@ -5,16 +5,16 @@ milestone_name: Branching, safe runs and roadmap
 current_phase: 49
 current_phase_name: Safe runs, recovery and claim check
 status: executing
-stopped_at: Completed 49-14-PLAN.md
-last_updated: "2026-12-18T10:59:39.515Z"
+stopped_at: Completed 49-15-PLAN.md
+last_updated: "2026-12-18T11:22:14.294Z"
 last_activity: 2026-12-18
 last_activity_desc: Phase 49 execution started
-state_head: 1160b2b6e038e507c28b5d8cdb38796db58fc877
+state_head: 5549102af0232564a0a04c629c5133ed03e7b208
 progress:
   total_phases: 5
   completed_phases: 0
   total_plans: 17
-  completed_plans: 14
+  completed_plans: 15
   percent: 0
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-16 at the v3.2 milestone start)
 ## Current Position
 
 Phase: 49 (Safe runs, recovery and claim check) — EXECUTING
-Plan: 15 of 17
+Plan: 16 of 17
 Status: Ready to execute
 Last activity: 2026-12-18 — Phase 49 execution started
 
@@ -1059,6 +1059,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 49 P12 | 30min | 2 tasks | 26 files |
 | Phase 49 P13 | 15min | 3 tasks | 25 files |
 | Phase 49 P14 | 12min | 3 tasks | 25 files |
+| Phase 49 P15 | 20 min | 3 tasks | 24 files |
 
 ## Accumulated Context
 
@@ -3048,6 +3049,8 @@ Recent decisions affecting current work:
 - [Phase 49]: Phase 49-13: Workflow 17 step 4 starts the new agent in a fresh worktree (git worktree add -b <new-branch> .claude/worktrees/<name> HEAD) whenever a salvage-left line is still printed, and asks a named human at once when git cannot make it (D-29, D-30); a test runs the command as worded
 - [Phase 49]: Plan 49-14: a ceiling fails closed and a default fails soft. parseBoundedRunConfig refuses invalid JSON, a non-object top level or bounded_run, and an unusable ceiling, and run-bounded exits 125 naming the file; an unusable default falls back with a note (WR-07, D-04 kept)
 - [Phase 49]: Plan 49-14: BOUNDED_RUN_MAX_SECONDS = 2147483 caps every time value; parseTimeArg applies it before the ceiling, the parser refuses a longer ceiling and lets a longer default fall back, the validator reports either key (WR-08)
+- [Phase 49]: Plan 49-15 (D-25, WR-09): a finished command's leftovers are reported, never stopped by run-bounded. One 'run-bounded: left running: ...; handle H' line comes before the last line, and the exit code stays the command's own. Only 'run-bounded.js --stop-left H' signals them, after proof: not the caller's own group, no running leader, and a witness with the same start time still in the group; a scope handle is refused while its run still goes.
+- [Phase 49]: Plan 49-15 (IN-01): on the scope route, systemctl --user stop and reset-failed run after every kill and after a run that left nothing, until systemd no longer lists the unit; a scope holding leftovers is kept for --check-left or --stop-left, which clear it.
 
 ### Pending Todos
 
@@ -3501,8 +3504,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-18T10:59:39.445Z
-Stopped at: Completed 49-14-PLAN.md
+Last session: 2026-12-18T11:22:14.224Z
+Stopped at: Completed 49-15-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
