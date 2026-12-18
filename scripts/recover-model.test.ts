@@ -13,6 +13,7 @@ import type { DiskKind, PorcelainEntry } from "./recover-model.js";
 import {
   LEFT_OUT_REASON,
   SALVAGE_BRANCH_PREFIX,
+  REFUSED_REASON,
   SALVAGE_IDENTITY,
   classifyWorktreeRemoval,
   onlyFactoryState,
@@ -25,6 +26,7 @@ import {
   salvageBranchName,
   salvageCommitMessage,
   salvageIdentityEnv,
+  salvageLeftLines,
   unheldChanges,
   worktreeListFingerprint,
   worktreeRecordFor,
@@ -497,5 +499,36 @@ describe("classifyWorktreeRemoval: commits only its reflog holds (WR-05; plan 49
       "commits only its reflog holds (abcdef0)",
       "removable",
     ]);
+  });
+});
+
+// 2026-12-18, plan 49-13 (D-24, T-49-43, T-49-66): one fixed line per task and reason, which the Orchestrator records in
+// an `observation` note and counts. It holds fixed text only, never a path, an object id or git's own words.
+describe("salvageLeftLines (D-24; plan 49-13)", () => {
+  it("gives one `salvage-left: TASK: REASON` line per distinct reason, sorted", () => {
+    expect(
+      salvageLeftLines("t1", [LEFT_OUT_REASON.stagedOnly, REFUSED_REASON.unreadableIndex, LEFT_OUT_REASON.stagedOnly]),
+    ).toEqual(["salvage-left: t1: git cannot read its index", "salvage-left: t1: only the staging area holds this version"]);
+  });
+
+  it("gives no line when nothing was left out", () => {
+    expect(salvageLeftLines("t1", [])).toEqual([]);
+  });
+
+  it("gives the same lines for the same reasons in any order", () => {
+    const reasons = [REFUSED_REASON.lostGitFile, LEFT_OUT_REASON.submodule, REFUSED_REASON.gitFailed];
+    expect(salvageLeftLines("t1", [...reasons].reverse())).toEqual(salvageLeftLines("t1", reasons));
+  });
+
+  it("holds one fixed text per refusal salvage can print", () => {
+    expect(REFUSED_REASON).toEqual({
+      unreadableIndex: "git cannot read its index",
+      lostGitFile: "its .git file is missing or damaged",
+      pathUnreadable: "its path cannot be read",
+      gitFailed: "git could not snapshot it",
+      branchTaken: "the branch already exists with other content",
+      linkedWorktrees: "worktrees there were not salvaged",
+    });
+    expect(Object.isFrozen(REFUSED_REASON)).toBe(true);
   });
 });

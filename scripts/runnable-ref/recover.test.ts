@@ -1410,3 +1410,122 @@ describe("the answer and the list it answers (D-22, T-49-25, T-49-26; plan 49-05
     expect(paths.map((p) => existsSync(p))).toEqual([true, true]);
   });
 });
+
+// ── the salvage-left lines (plan 49-13, D-24, T-49-43, T-49-66) ─────────────────────────────────────
+
+/** The `salvage-left:` lines of a run. */
+function salvageLeft(stdout: string): string[] {
+  return stdout.split("\n").filter((l) => l.startsWith("salvage-left: "));
+}
+
+/** The committed note.js, copied beside the host recover.js copy so both run as a host runs them. */
+function hostNote(): string {
+  const js = join(hostProgram(), "..", "note.js");
+  if (!existsSync(js)) copyFileSync(join(import.meta.dirname, "note.js"), js);
+  return js;
+}
+
+/** The host note.js run in `cwd`, under `env` without the names that would point its governance root elsewhere. */
+function note(cwd: string, env: NodeJS.ProcessEnv, ...args: string[]): Ran {
+  const clean = Object.fromEntries(
+    Object.entries(env).filter(([name]) => !["CLAUDE_PROJECT_DIR", "GRUGOPS_PROJECT_DIR", "GRUGOPS_HOST_DELIVERED_ROOT"].includes(name)),
+  );
+  const r = spawnSync(process.execPath, [hostNote(), ...args], { encoding: "utf8", cwd, env: clean, timeout: 60_000 });
+  expect(r.error, "the program did not finish in bounded time").toBeUndefined();
+  return { status: r.status, stdout: r.stdout ?? "", stderr: r.stderr ?? "" };
+}
+
+/** Stage `path` with `text` in the checkout at `dir` and delete it from disk, so only the staging area holds it. */
+function stageThenDelete(dir: string, path: string, text: string, env: NodeJS.ProcessEnv): void {
+  writeFiles(dir, { [path]: text });
+  fixtureGit(dir, ["add", "--", path], env);
+  rmSync(join(dir, path));
+}
+
+const STAGED_ONLY_LEFT = "salvage-left: t1: only the staging area holds this version";
+
+describe("salvage-left lines (D-24; plan 49-13)", () => {
+  it("(a) three runs over the same unsaved version each end with the same one line, with no path, object id or WHERE", () => {
+    const { base, env } = scratch();
+    const repo = makeSalvageRepo(join(base, "repo"), env);
+    stageThenDelete(repo, "s.txt", "staged only\n", env);
+    const object = stagedObject(repo, "s.txt", env).slice(0, 7);
+    const seen: string[] = [];
+    for (const n of [1, 2, 3]) {
+      writeFiles(repo, { "a.txt": `line one\nedit ${n}\n` });
+      const r = recover(repo, env, "salvage", "t1");
+      expect(r.status, `${r.stdout}\n${r.stderr}`).toBe(1);
+      const lines = r.stdout.trimEnd().split("\n");
+      expect(salvageLeft(r.stdout)).toEqual([STAGED_ONLY_LEFT]);
+      expect(lines.at(-1), "the line comes after all other lines of the run").toBe(STAGED_ONLY_LEFT);
+      expect(lines).toContain(`not salvaged main-checkout s.txt (only the staging area holds this version, object ${object})`);
+      for (const word of ["s.txt", object, "main-checkout", "object"]) expect(lines.at(-1)).not.toContain(word);
+      seen.push(lines.at(-1) as string);
+    }
+    expect(new Set(seen).size, "the same bytes each time").toBe(1);
+    expect(salvageBranches(repo, env), "each run saved its new edit").toHaveLength(3);
+  });
+
+  it("(b) three `observation` notes that open with the line read back through the committed note.js", () => {
+    const { base, env } = scratch();
+    const repo = makeSalvageRepo(join(base, "repo"), env);
+    mkdirSync(join(repo, ".grugops"), { recursive: true });
+    stageThenDelete(repo, "s.txt", "staged only\n", env);
+    for (const n of [1, 2, 3]) {
+      writeFiles(repo, { "a.txt": `line one\nedit ${n}\n` });
+      const r = recover(repo, env, "salvage", "t1");
+      expect(r.status, r.stdout).toBe(1);
+      const left = salvageLeft(r.stdout);
+      expect(left).toEqual([STAGED_ONLY_LEFT]);
+      const copied = r.stdout.split("\n").filter((l) => l.startsWith("not salvaged "));
+      const body = [left[0] as string, ...copied].join("\n");
+      const added = note(repo, env, "add", "t1", "--kind", "observation", "--by", "orchestrator", "--confidence", "high", "--body", body);
+      expect(added.status, `${added.stdout}\n${added.stderr}`).toBe(0);
+    }
+    const read = note(repo, env, "read", "t1");
+    expect(read.status, `${read.stdout}\n${read.stderr}`).toBe(0);
+    const opening = read.stdout.split("\n").filter((l) => l === STAGED_ONLY_LEFT);
+    expect(opening, read.stdout).toHaveLength(3);
+  });
+
+  it("(c) a run that leaves nothing out prints no line and keeps exit 0", () => {
+    const { base, env } = scratch();
+    const repo = makeSalvageRepo(join(base, "repo"), env, { edits: { tracked: { "a.txt": "line one\nedited\n" } } });
+    const r = recover(repo, env, "salvage", "t1");
+    expect(r.status, r.stdout).toBe(0);
+    expect(salvageLeft(r.stdout)).toEqual([]);
+    expect(r.stdout).not.toContain("salvage-left");
+  });
+
+  it("(d) two reasons in two checkouts print two lines, sorted, and a reason that occurs twice prints once", () => {
+    const { base, env } = scratch();
+    const repo = makeSalvageRepo(join(base, "repo"), env);
+    stageThenDelete(repo, "s.txt", "staged only\n", env);
+    const w1 = addAgentWorktree(repo, "w1", env);
+    stageThenDelete(w1, "s2.txt", "staged in w1\n", env);
+    writeFiles(w1, { "x.env": "TOKEN=fixture\n" });
+    fixtureGit(w1, ["add", "-f", "--", "x.env"], env);
+    const r = recover(repo, env, "salvage", "t1");
+    expect(r.status, r.stdout).toBe(1);
+    expect(salvageLeft(r.stdout)).toEqual(["salvage-left: t1: git ignores it, so it is never copied", STAGED_ONLY_LEFT]);
+    expect(r.stdout.trimEnd().split("\n").slice(-2)).toEqual(salvageLeft(r.stdout));
+  });
+
+  it("(e) an `ignored` line gives no line", () => {
+    const { base, env } = scratch();
+    const repo = makeSalvageRepo(join(base, "repo"), env, { edits: EDITS });
+    const r = recover(repo, env, "salvage", "t1");
+    expect(r.status, r.stdout).toBe(0);
+    expect(r.stdout).toContain("ignored main-checkout secret.env");
+    expect(salvageLeft(r.stdout)).toEqual([]);
+  });
+
+  it("a refusal gives its fixed reason without git's own words", () => {
+    const { base, env } = scratch();
+    const repo = makeSalvageRepo(join(base, "repo"), env);
+    garbleIndex(repo);
+    const r = recover(repo, env, "salvage", "t1");
+    expect(r.status, r.stdout).toBe(1);
+    expect(r.stdout.trimEnd().split("\n")).toEqual([expect.stringMatching(INDEX_REFUSED), "salvage-left: t1: git cannot read its index"]);
+  });
+});
