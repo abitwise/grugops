@@ -312,6 +312,15 @@ describe("The kit text names the host note writer (plan 41-11; CR-01, RUN-02, RU
     }
   });
 
+  // 2026-12-18, plan 49-18 (D-31): note.js has no root flag (T-41-34), so an agent Workflow 17 starts in a fresh worktree
+  // writes and reads its notes from the main checkout.
+  it("sends an agent in a fresh worktree to the main checkout for `note.js` (plan 49-18, D-31)", () => {
+    const record = step(WF16, 3);
+    const rootRule = "Write a note on every host from the repository root.";
+    const worktree = "An agent Workflow 17 starts in a fresh worktree runs `note.js` from the main checkout.";
+    expect(record).toContain(`${rootRule} ${worktree}`);
+  });
+
   it("says what each exit of the writer means, and stops when the program is absent", () => {
     const record = step(WF16, 3);
     for (const sentence of [
@@ -749,7 +758,14 @@ describe("Workflow 17 sweeps only at session start (plan 41-04; RUN-02, D-11, D-
     expect(step5).toContain("show the human the whole list once, with each `refused` and `gone` line.");
     expect(step5).toContain("Ask which ones to remove. The answer is `all`, the numbers, or `none`.");
     expect(step5).toContain("When no line is numbered, ask nothing, and report each `refused` and `gone` line.");
-    expect(step5).toContain("The offer runs before the re-spawn, so a worktree a new agent is about to use is never offered.");
+    // 2026-12-18, plan 49-18 (WR-01, D-31): step 6 now makes the new agent's worktree after this offer, and the residual
+    // T-49-74 records what a second session at the same time still sees.
+    expect(step5).toContain(
+      "The offer runs before step 6 makes any worktree for a new agent, so this session never offers one. " +
+        "A second session at the same time lists such a worktree as removable until its agent changes a file. " +
+        "Nothing written in it is lost: `recover.js` refuses a worktree with any change, ignored file, lock or unmerged commit.",
+    );
+    expect(step5).not.toContain("The offer runs before the re-spawn, so a worktree a new agent is about to use is never offered.");
   });
 
   it("step 5 removes only on the human's answer, with the list's fingerprint, and nothing without one (2026-12-17, plan 49-05 (RECOV-03, D-19 to D-23))", () => {

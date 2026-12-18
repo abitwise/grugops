@@ -1625,3 +1625,131 @@ describe("the fresh worktree of Workflow 17 step 6 (D-29, D-30; plan 49-13, move
     expect(worktreesAfter, "only one worktree was added").toHaveLength(worktreesBefore.length + 1);
   });
 });
+
+// ── the D-31 trigger of Workflow 17 step 4, run against real salvage output (plan 49-18, G-49-1, D-31, WR-01) ──────
+// In the UAT run a complete salvage of the main checkout printed `salvaged ... main-checkout` and no `salvage-left:`
+// line, so the D-29 rule made no worktree and the new agent built on the dead agent's edits. The rule now lives in the
+// step-4 bullet that opens "The new agent needs a fresh worktree when a"; its code spans are the trigger set, so a
+// reworded or narrowed bullet makes a case below fail. The cases run the committed recover.js in host emulation.
+
+const TRIGGER_OPENING = "The new agent needs a fresh worktree when a";
+
+/** The backtick code spans of Workflow 17 session start step 4's trigger bullet; fails with a PREMISE when it is absent. */
+function triggerSpans(): Set<string> {
+  const text = readFileSync(join(import.meta.dirname, "..", "..", "agent-factory", "workflows", "17-task-claim.md"), "utf8");
+  const lines = text.split("\n");
+  const start = lines.findIndex((l) => l.startsWith("## Session start"));
+  const four = lines.findIndex((l, i) => i > start && l.startsWith("4. "));
+  const five = lines.findIndex((l, i) => i > four && l.startsWith("5. "));
+  expect(start >= 0 && four > start && five > four, "PREMISE: Workflow 17 session start has a step 4 and a step 5").toBe(true);
+  const bullet = lines.slice(four + 1, five).find((l) => l.startsWith(`   - ${TRIGGER_OPENING}`));
+  expect(bullet, `PREMISE: session start step 4 holds a sub-bullet opening "${TRIGGER_OPENING}"`).toBeDefined();
+  return new Set([...(bullet as string).matchAll(/`([^`]+)`/g)].map((m) => m[1] as string));
+}
+
+/**
+ * True when the written trigger fires on a salvage run's stdout: a `salvaged ` or `already salvaged ` line whose last
+ * field is `main-checkout`, each kind only when the set names it and `main-checkout`, or a `salvage-left: ` line when
+ * the set names `salvage-left:`. A `not salvaged ...` line never matches the `salvaged ` prefix.
+ */
+function triggerFires(stdout: string, spans: ReadonlySet<string>): boolean {
+  return stdout.split("\n").some((line) => {
+    if (line.startsWith("salvage-left: ")) return spans.has("salvage-left:");
+    const kind = line.startsWith("salvaged ") ? "salvaged" : line.startsWith("already salvaged ") ? "already salvaged" : null;
+    if (kind === null || !spans.has(kind)) return false;
+    return line.split(" ").at(-1) === "main-checkout" && spans.has("main-checkout");
+  });
+}
+
+describe("Workflow 17 never starts a new agent on a salvaged checkout (G-49-1, D-31, WR-01; plan 49-18)", () => {
+  const COMPLETE = { tracked: { "a.txt": "line one\nedit by the dead agent\n" }, untracked: { "new.txt": "a file the dead agent left\n" } };
+
+  it("fires on a complete salvage of the main checkout, which leaves the checkout as it was", () => {
+    const spans = triggerSpans();
+    const { base, env } = scratch();
+    const repo = makeSalvageRepo(join(base, "repo"), env, { edits: COMPLETE });
+    const statusBefore = fixtureGit(repo, ["status", "--porcelain"], env);
+    const r = recover(repo, env, "salvage", "t1", "--by", "grugops-qe-e2e");
+    expect(r.status, r.stderr).toBe(0);
+    expect(salvagedLine(r.stdout).where).toBe("main-checkout");
+    expect(salvageLeft(r.stdout), r.stdout).toEqual([]);
+    expect(fixtureGit(repo, ["status", "--porcelain"], env), "PREMISE: salvage copies and leaves the edits in place (D-15)").toBe(statusBefore);
+    expect(triggerFires(r.stdout, spans), r.stdout).toBe(true);
+  });
+
+  it("fires on a repeated salvage of the same checkout, which prints `already salvaged`", () => {
+    const spans = triggerSpans();
+    const { base, env } = scratch();
+    const repo = makeSalvageRepo(join(base, "repo"), env, { edits: COMPLETE });
+    expect(recover(repo, env, "salvage", "t1").status).toBe(0);
+    const again = recover(repo, env, "salvage", "t1");
+    expect(again.status, again.stderr).toBe(0);
+    const line = again.stdout.split("\n").find((l) => l.startsWith("already salvaged t1 "));
+    expect(line, again.stdout).toBeDefined();
+    expect((line as string).split(" ").at(-1)).toBe("main-checkout");
+    expect(again.stdout.split("\n").some((l) => l.startsWith("salvaged ")), again.stdout).toBe(false);
+    expect(triggerFires(again.stdout, spans), again.stdout).toBe(true);
+  });
+
+  it("fires on a partial salvage, which leaves a `salvage-left:` line", () => {
+    const spans = triggerSpans();
+    const { base, env } = scratch();
+    const repo = makeSalvageRepo(join(base, "repo"), env);
+    stageThenDelete(repo, "s.txt", "staged only\n", env);
+    writeFiles(repo, { "a.txt": "line one\nedit 1\n" });
+    const r = recover(repo, env, "salvage", "t1");
+    expect(r.status, r.stdout).toBe(1);
+    expect(salvageLeft(r.stdout)).toEqual([STAGED_ONLY_LEFT]);
+    expect(triggerFires(r.stdout, spans), r.stdout).toBe(true);
+  });
+
+  it("does not fire on a clean checkout, so the trigger is not `always`", () => {
+    const spans = triggerSpans();
+    const { base, env } = scratch();
+    const repo = makeSalvageRepo(join(base, "repo"), env);
+    const r = recover(repo, env, "salvage", "t1", "--by", "grugops-qe-e2e");
+    expect(r.status, r.stderr).toBe(0);
+    expect(r.stdout).toBe("nothing to salvage t1 main-checkout\n");
+    expect(triggerFires(r.stdout, spans), r.stdout).toBe(false);
+  });
+
+  it("after a complete salvage, the step-6 command gives a clean worktree at HEAD, the old checkout keeps everything, and only a changed worktree is refused for removal", () => {
+    const spans = stepSixWorktreeSpans();
+    expect(spans, "session start step 6 holds exactly one `git worktree add` command").toHaveLength(1);
+    const command = (spans[0] as string).replaceAll("<new-branch>", "grugops/retry/t1-1").replaceAll("<name>", "t1-retry-1");
+    expect(command, "no placeholder is left").not.toContain("<");
+    const [program, ...args] = command.split(" ");
+    expect(program).toBe("git");
+
+    const { base, env } = scratch();
+    const repo = makeSalvageRepo(join(base, "repo"), env, { edits: COMPLETE });
+    const salvaged = recover(repo, env, "salvage", "t1");
+    expect(salvaged.status, salvaged.stderr).toBe(0);
+    expect(salvagedLine(salvaged.stdout).where).toBe("main-checkout");
+    const planted = ["a.txt", "new.txt", "docs/adr.md", ".gitignore"];
+    const { tree: _tree, ...before } = checkoutState(repo, join(repo, ".git"), env);
+    const bytesBefore = plantedBytes(repo, planted);
+
+    const made = spawnSync("git", args, { cwd: repo, env, encoding: "utf8", shell: false });
+    expect(made.status, `${made.stdout}\n${made.stderr}`).toBe(0);
+    const folder = join(repo, ".claude", "worktrees", "t1-retry-1");
+    expect(fixtureGit(folder, ["status", "--porcelain"], env), "the new worktree holds no edit").toBe("");
+    expect(fixtureGit(folder, ["rev-parse", "HEAD"], env)).toBe(before.head);
+    expect(readFileSync(join(folder, "a.txt"), "utf8"), "the committed a.txt").toBe(SALVAGE_COMMITTED["a.txt"]);
+    expect(existsSync(join(folder, "new.txt")), "no untracked file of the dead agent").toBe(false);
+
+    const { tree: _after, ...after } = checkoutState(repo, join(repo, ".git"), env);
+    expect(after, "the old checkout's index, HEAD and branch are as they were (D-15)").toEqual(before);
+    expect(plantedBytes(repo, planted), "the planted files are as they were (D-15)").toEqual(bytesBefore);
+
+    // T-49-74: a second session at the same time lists the worktree as removable until its agent changes a file.
+    const unchanged = recover(repo, env, "worktrees");
+    expect(unchanged.status, unchanged.stdout).toBe(0);
+    expect(unchanged.stdout).toMatch(/^\d+ \.claude\/worktrees\/t1-retry-1 grugops\/retry\/t1-1 removable$/m);
+    writeFiles(folder, { "a.txt": "line one\nthe new agent's edit\n" });
+    const changed = recover(repo, env, "worktrees");
+    expect(changed.status, changed.stdout).toBe(0);
+    expect(changed.stdout.split("\n"), changed.stdout).toContain("refused .claude/worktrees/t1-retry-1: uncommitted changes");
+    expect(changed.stdout).not.toMatch(/^\d+ \.claude\/worktrees\/t1-retry-1 /m);
+  });
+});
