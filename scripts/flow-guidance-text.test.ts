@@ -159,6 +159,37 @@ describe("Workflow 17 reads as one command per step (plan 41-04; RUN-05, D-01, D
     expect(section(WF17, "Stop conditions")).not.toContain("problem-report");
   });
 
+  // 2026-12-18, plan 49-16 (D-25): step 8 decides on each `left-running:` note an agent publishes (the protocol's
+  // `## Bounded runs and hand-back`). The sentence closes the step 8 line; six sub-bullets follow it, before
+  // `## Keep capacity full`, so no `## Stop conditions` bullet is added and WORKFLOW_STOP_BULLET_COUNT stays 69.
+  it("step 8 decides on each `left-running:` note: check, stop by handle or record when to check again, escalate, verify none is left (2026-12-18, plan 49-16; D-25)", () => {
+    expect(step(WF17, 8).endsWith(
+      "Keep refilling other ready work. When the notes hold an `observation` whose body opens `left-running:`, " +
+        "decide now what happens to the processes it names.",
+    )).toBe(true);
+    const expected = [
+      "   - Run `node tools/grugops/run-bounded.js --check-left <handle>` with the handle from that note. Exit 0 means nothing is left.",
+      "   - Run `node tools/grugops/run-bounded.js --stop-left <handle>` unless open work still needs those processes. Never stop one by its name or by a bare process id.",
+      "   - Record a `decision` note when open work needs them. Name the newest handle and the point to check again: the next agent return, or the ticket's landing.",
+      "   - Run the check again at that point, and decide again.",
+      "   - Escalate each `refused` line of either command to the human, and each `left running:` line that ends `no handle`.",
+      "   - Verify that none is left before the last open ticket lands. Stop each one, or name it to the human. A fresh session checks the handles in the notes of its unfinished tasks.",
+    ];
+    const lines = WF17.split("\n");
+    const at = lines.indexOf(step(WF17, 8));
+    expect(lines.slice(at + 1, at + 1 + expected.length)).toEqual(expected);
+    expect(lines[at + 1 + expected.length]).toBe("");
+    expect(lines[at + 2 + expected.length]).toBe("## Keep capacity full");
+    const runBounded = readFileSync(join(ROOT, "scripts/runnable-ref/run-bounded.ts"), "utf8");
+    for (const mode of ["--check-left", "--stop-left"]) expect(runBounded, mode).toContain(mode);
+    for (const bullet of expected) {
+      expect(APPROVED_STEP_VERBS, bullet).toContain(bullet.slice("   - ".length).split(" ")[0]);
+      for (const banned of ["pkill", "killall", "kill -9"]) expect(bullet, banned).not.toContain(banned);
+    }
+    expect(occurrences(WF17, "--stop-left")).toBe(1);
+    expect(occurrences(WF17, "left-running:")).toBe(1);
+  });
+
   it("makes `done` the role's last act in step 7, with its refusal and no hand move", () => {
     const done = step(WF17, 7);
     expect(done).toContain("as the role's last act");

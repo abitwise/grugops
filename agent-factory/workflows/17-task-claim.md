@@ -64,7 +64,13 @@ Run these in order, from the repository root. `<task>` is the subtask id. If `to
 
 7. Run `node tools/grugops/claim.js done <task>` as the role's last act, once its notes are published (role). It moves the subtask to `done/`, releases the claim directory and re-renders `now-running.md`. It refuses with exit 1 when the task's context folder holds no sealed note since the claim's `at`. Its `not-done <task>:` line names any unsealed notes it found. Publish what is missing with `node tools/grugops/note.js add` per WF16, then run it again. Any other exit, or exit 1 without that line, is a genuine failure. Stop, surface it and leave the claim in place. Never move a subtask by hand. A Workflow 05 landing runs `done` before it commits the landing records, so its release lands with the merge. A consultant lens task, claimed `--by grugops-consultant-<lens>`, completes on its lens thread per Workflow 19, not on a sealed note.
 
-8. Verify each close when the agent returns (Orchestrator). Confirm `done/<task>.md` exists and the notes are published. A task still in `claimed/` follows `## Keep capacity full`. When the returned agent's notes hold an `observation` whose body opens `problem-report:`, name it to the human. Leave that task's claim in place, and do not re-spawn the task until a human answers. Keep refilling other ready work.
+8. Verify each close when the agent returns (Orchestrator). Confirm `done/<task>.md` exists and the notes are published. A task still in `claimed/` follows `## Keep capacity full`. When the returned agent's notes hold an `observation` whose body opens `problem-report:`, name it to the human. Leave that task's claim in place, and do not re-spawn the task until a human answers. Keep refilling other ready work. When the notes hold an `observation` whose body opens `left-running:`, decide now what happens to the processes it names.
+   - Run `node tools/grugops/run-bounded.js --check-left <handle>` with the handle from that note. Exit 0 means nothing is left.
+   - Run `node tools/grugops/run-bounded.js --stop-left <handle>` unless open work still needs those processes. Never stop one by its name or by a bare process id.
+   - Record a `decision` note when open work needs them. Name the newest handle and the point to check again: the next agent return, or the ticket's landing.
+   - Run the check again at that point, and decide again.
+   - Escalate each `refused` line of either command to the human, and each `left running:` line that ends `no handle`.
+   - Verify that none is left before the last open ticket lands. Stop each one, or name it to the human. A fresh session checks the handles in the notes of its unfinished tasks.
 
 ## Keep capacity full
 A refill runs on every agent return or completion notice and on every user turn. No timer and no polling drives it. The same text holds on every host: the rules turn on whether a sub-agent spawn tool exists, never on a host name.
