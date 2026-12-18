@@ -496,6 +496,169 @@ describe("each checkout gets its own outcome (49-REVIEW.md WR-01, WR-02, WR-06; 
   });
 });
 
+/** The line for a worktree folder no git call may run in (49-REVIEW.md WR-03). */
+const LOST_GIT_LINE = (where: string): string => `refused t1 ${where}: its .git file is missing or damaged, so git cannot work in it`;
+
+/** The state of a worktree folder git cannot work in: its files, its `.git` entry, and the index and HEAD of its record. */
+function damagedState(dir: string, admin: string): Record<string, string> {
+  const read = (path: string): string => (existsSync(path) ? readFileSync(path).toString("base64") : "(none)");
+  return { tree: worktreeDigest(dir), dotGit: read(join(dir, ".git")), index: read(join(admin, "index")), head: read(join(admin, "HEAD")) };
+}
+
+/** The lines of a second run over the same state: each `salvaged` line reads `already salvaged`, every other line stays. */
+function againLines(lines: readonly string[]): string[] {
+  return lines.map((l) => (l.startsWith("salvaged ") ? `already ${l}` : l));
+}
+
+describe("a worktree folder git cannot work in is never read as the checkout above it (49-REVIEW.md WR-03, D-24; plan 49-10)", () => {
+  const variants = [
+    { label: "without its .git file", locked: false, relativePaths: false, damage: "remove" },
+    { label: "without its .git file, locked", locked: true, relativePaths: false, damage: "remove" },
+    { label: "without its .git file, made under worktree.useRelativePaths", locked: false, relativePaths: true, damage: "remove" },
+    { label: "with garbage in its .git file", locked: false, relativePaths: false, damage: "garbage" },
+  ] as const;
+  for (const v of variants) {
+    it(`a worktree ${v.label}: its files are saved through git's record of it, at their own paths on its HEAD, and it is still refused, exit 1`, () => {
+      const { base, env } = scratch();
+      const repo = makeSalvageRepo(join(base, "repo"), env);
+      const w1 = addAgentWorktree(repo, "w1", env, {}, { relativePaths: v.relativePaths });
+      const w1Head = commitFiles(w1, env, { "w1-base.md": "b\n" });
+      writeFiles(w1, { "a.txt": "line one\nedited in w1\n", "new/w1.md": "n\n" });
+      addAgentWorktree(repo, "w2", env, { untracked: { "two.md": "2\n" } });
+      if (v.locked) lockWorktree(repo, w1, env, "agent x");
+      if (v.damage === "remove") rmSync(join(w1, ".git"));
+      else writeFileSync(join(w1, ".git"), "not a gitfile\n");
+      const admin = join(repo, ".git", "worktrees", "w1");
+      const before = damagedState(w1, admin);
+      const mainBefore = checkoutState(repo, join(repo, ".git"), env);
+
+      const r = recover(repo, env, "salvage", "t1");
+      expect(r.status, `${r.stdout}\n${r.stderr}`).toBe(1);
+      expect(r.stderr).toBe("");
+      const lines = r.stdout.trimEnd().split("\n");
+      expect(lines[0], "the main checkout never holds the worktree's files").toBe("nothing to salvage t1 main-checkout");
+      const salvaged = salvagedLines(r.stdout);
+      expect(salvaged.map((s) => s.where), r.stdout).toEqual([".claude/worktrees/w1", ".claude/worktrees/w2"]);
+      const w1Line = lines.findIndex((l) => l.startsWith("salvaged ") && l.endsWith(" .claude/worktrees/w1"));
+      expect(lines.slice(w1Line + 1), r.stdout).toContain(LOST_GIT_LINE(".claude/worktrees/w1"));
+      expect(lines.indexOf(LOST_GIT_LINE(".claude/worktrees/w1")), "the refusal comes before the next checkout").toBeLessThan(
+        lines.findIndex((l) => l.endsWith(" .claude/worktrees/w2")),
+      );
+      const commit = salvaged[0]?.commit as string;
+      expect(fixtureGit(repo, ["log", "-1", "--format=%P", commit], env), "the parent is w1's HEAD").toBe(w1Head);
+      const paths = commitPaths(repo, commit, env);
+      expect(paths.filter((p) => p.startsWith(".claude/")), "no path under .claude/worktrees/w1/").toEqual([]);
+      expect(paths).toEqual(expect.arrayContaining(["a.txt", "new/w1.md", "w1-base.md"]));
+      expect(fixtureGit(repo, ["show", `${commit}:a.txt`], env)).toBe("line one\nedited in w1");
+      expect(damagedState(w1, admin), "the worktree folder and its record are as they were").toEqual(before);
+      expect(checkoutState(repo, join(repo, ".git"), env)).toEqual(mainBefore);
+
+      const again = recover(repo, env, "salvage", "t1");
+      expect(again.status, again.stderr).toBe(1);
+      expect(again.stdout.trimEnd().split("\n")).toEqual(againLines(lines));
+      expect(salvageBranches(repo, env), "no second branch").toHaveLength(2);
+    });
+  }
+
+  for (const record of ["names another folder", "is gone"] as const) {
+    it(`a .claude/worktrees folder without .git whose record ${record} is refused with nothing saved, and no commit holds its files`, () => {
+      const { base, env } = scratch();
+      const repo = makeSalvageRepo(join(base, "repo"), env, { edits: { untracked: { "main.md": "m\n" } } });
+      const w3 = addAgentWorktree(repo, "w3", env, { untracked: { "w3.md": "3\n" } });
+      const admin = join(repo, ".git", "worktrees", "w3");
+      if (record === "is gone") rmSync(admin, { recursive: true, force: true });
+      else writeFileSync(join(admin, "gitdir"), `${join(repo, ".claude", "worktrees", "elsewhere", ".git")}\n`);
+      rmSync(join(w3, ".git"));
+
+      const r = recover(repo, env, "salvage", "t1");
+      expect(r.status, `${r.stdout}\n${r.stderr}`).toBe(1);
+      const lines = r.stdout.trimEnd().split("\n");
+      expect(lines).toContain(LOST_GIT_LINE(".claude/worktrees/w3"));
+      const salvaged = salvagedLines(r.stdout);
+      expect(salvaged.map((s) => s.where), r.stdout).toEqual(["main-checkout"]);
+      expect(commitPaths(repo, salvaged[0]?.commit as string, env).filter((p) => p.includes("w3"))).toEqual([]);
+      expect(existsSync(join(w3, "w3.md")), "its files stay on disk").toBe(true);
+
+      const listed = recover(repo, env, "worktrees");
+      expect(listed.status, listed.stderr).toBe(0);
+      expect(listed.stdout.split("\n")).toContain("refused .claude/worktrees/w3: its .git file is missing or damaged, so git cannot work in it");
+      expect(listed.stdout).not.toMatch(/^\d+ \.claude\/worktrees\/w3 /m);
+    });
+  }
+
+  it("a worktree with garbage in its .git file is refused in the listing with git's words, never read as the checkout above it", () => {
+    const { base, env } = scratch();
+    const repo = makeSalvageRepo(join(base, "repo"), env);
+    const kept = addAgentWorktree(repo, "kept", env);
+    addAgentWorktree(repo, "ok", env);
+    writeFileSync(join(kept, ".git"), "not a gitfile\n");
+    const r = recover(repo, env, "worktrees");
+    expect(r.status, `${r.stdout}\n${r.stderr}`).toBe(0);
+    const lines = r.stdout.split("\n");
+    expect(lines[0]).toBe("1 .claude/worktrees/ok agent-ok removable");
+    expect(lines[1]).toMatch(/^refused \.claude\/worktrees\/kept: git rev-parse failed: fatal: invalid gitfile format/);
+  });
+});
+
+/** Write bytes git cannot read as an index over the real index of the checkout at `repo`. */
+function garbleIndex(repo: string): void {
+  writeFileSync(join(repo, ".git", "index"), "garbage bytes, not an index at all\n");
+}
+
+const INDEX_REFUSED = /^refused t1 main-checkout: git cannot read its index, so what only the index held is not saved \(\S.*\)$/;
+
+describe("a checkout whose index git cannot read still has its files on disk saved (D-24, D-15; plan 49-10)", () => {
+  it("the edits and new files on disk are saved from HEAD, a force-added ignored file is not, the index is unchanged, and it is refused, exit 1", () => {
+    const { r, repo, env, lines, commit } = salvageAfter((repo, env) => {
+      addAgentWorktree(repo, "w1", env, { untracked: { "w1.md": "w\n" } });
+      writeFiles(repo, { "a.txt": "line one\nedited\n", "notes/new.md": "n\n", "secret.env": "TOKEN=fixture\n" });
+      fixtureGit(repo, ["add", "-f", "--", "secret.env"], env);
+      garbleIndex(repo);
+    });
+    expect(r.status, `${r.stdout}\n${r.stderr}`).toBe(1);
+    expect(r.stderr).toBe("");
+    expect(lines[0]).toMatch(/^salvaged t1 grugops\/salvage\/t1-\d{8}-[0-9a-f]{7} [0-9a-f]{40} main-checkout$/);
+    const paths = commitPaths(repo, commit as string, env);
+    expect(paths).toEqual(expect.arrayContaining(["a.txt", "notes/new.md"]));
+    expect(paths, "a force-added ignored file is never read (D-16, D-27)").not.toContain("secret.env");
+    expect(fixtureGit(repo, ["show", `${commit as string}:a.txt`], env)).toBe("line one\nedited");
+    expect(lines).toContain("ignored main-checkout secret.env");
+    const refusal = lines.findIndex((l) => INDEX_REFUSED.test(l));
+    expect(refusal, r.stdout).toBeGreaterThan(0);
+    expect(refusal, "the refusal closes the main checkout's lines").toBeLessThan(lines.findIndex((l) => l.endsWith(" .claude/worktrees/w1")));
+    expect(salvagedLines(r.stdout).map((s) => s.where)).toEqual(["main-checkout", ".claude/worktrees/w1"]);
+
+    const again = recover(repo, env, "salvage", "t1");
+    expect(again.status).toBe(1);
+    expect(again.stdout.trimEnd().split("\n")).toEqual(againLines(lines));
+    expect(salvageBranches(repo, env), "no second branch").toHaveLength(2);
+  });
+
+  it("with nothing changed on disk it prints the refusal and no `nothing to salvage` line", () => {
+    const { r, repo, env, lines } = salvageAfter((repo) => garbleIndex(repo));
+    expect(r.status, `${r.stdout}\n${r.stderr}`).toBe(1);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatch(INDEX_REFUSED);
+    expect(salvageBranches(repo, env)).toEqual([]);
+    expect(recover(repo, env, "salvage", "t1").stdout.trimEnd().split("\n")).toEqual(lines);
+  });
+
+  it("under a sparse checkout it is refused with nothing saved, so no file off the disk reads as deleted", () => {
+    const { r, repo, env, lines } = salvageAfter((repo, env) => {
+      fixtureGit(repo, ["sparse-checkout", "set", "--no-cone", "/docs/"], env);
+      expect(existsSync(join(repo, "a.txt")), "PREMISE: a.txt left the disk").toBe(false);
+      writeFiles(repo, { "docs/adr.md": "# ADR\n\nSparse edit.\n" });
+      garbleIndex(repo);
+    });
+    expect(r.status, `${r.stdout}\n${r.stderr}`).toBe(1);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatch(
+      /^refused t1 main-checkout: git cannot read its index, and a sparse checkout leaves files off the disk that would read as deleted \(\S.*\)$/,
+    );
+    expect(salvageBranches(repo, env)).toEqual([]);
+  });
+});
+
 /** The rules a Claude Code setup may use to ignore `.claude/worktrees` (49-REVIEW.md CR-01), and the control. */
 const WORKTREE_IGNORE_RULES = [
   ".claude/worktrees/",

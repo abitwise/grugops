@@ -77,12 +77,20 @@ export function makeSalvageRepo(
 
 /**
  * An agent worktree of the repository `top` at `<top>/.claude/worktrees/<name>`, on a new branch `agent-<name>` from
- * HEAD, with `edits` applied. Returns its path.
+ * HEAD, with `edits` applied. With `relativePaths` git records it under `worktree.useRelativePaths=true`, so its `.git`
+ * file and its `gitdir` record hold relative paths (plan 49-10). Returns its path.
  */
-export function addAgentWorktree(top: string, name: string, env: NodeJS.ProcessEnv, edits: SalvageEdits = {}): string {
+export function addAgentWorktree(
+  top: string,
+  name: string,
+  env: NodeJS.ProcessEnv,
+  edits: SalvageEdits = {},
+  options: { readonly relativePaths?: boolean } = {},
+): string {
   const path = join(top, ".claude", "worktrees", name);
   mkdirSync(dirname(path), { recursive: true });
-  fixtureGit(top, ["worktree", "add", "-q", "-b", `agent-${name}`, path], env);
+  const relative = options.relativePaths === true ? ["-c", "worktree.useRelativePaths=true"] : [];
+  fixtureGit(top, [...relative, "worktree", "add", "-q", "-b", `agent-${name}`, path], env);
   applyEdits(path, edits);
   return path;
 }

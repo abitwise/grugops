@@ -27,6 +27,7 @@ import {
   salvageIdentityEnv,
   unheldChanges,
   worktreeListFingerprint,
+  worktreeRecordFor,
 } from "./recover-model.js";
 
 const TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
@@ -410,5 +411,50 @@ describe("parseIndexEntriesZ: `git ls-files -s -v -z` (plan 49-09)", () => {
     for (const bad of [`H 100644 ${O} 0\ta.txt`, `H 100644 ${O} 0 a.txt\0`, `H 100644 xyz 0\ta.txt\0`, `H 100644 ${O} 4\ta.txt\0`, `H 100644 ${O} 0\t\0`]) {
       expect(parseIndexEntriesZ(bad), JSON.stringify(bad)).toBeNull();
     }
+  });
+});
+
+describe("worktreeRecordFor: the one admin folder whose `gitdir` names this folder's `.git` (WR-03, D-24, T-49-62; plan 49-10)", () => {
+  const C = "/r/.git/worktrees";
+  it("an absolute `gitdir` that names FOLDER/.git answers its admin folder; the line end git writes is no part of it", () => {
+    const records = [
+      { admin: `${C}/w1`, gitdir: "/r/.claude/worktrees/w1/.git\n" },
+      { admin: `${C}/w2`, gitdir: "/r/.claude/worktrees/w2/.git\n" },
+    ];
+    expect(worktreeRecordFor("/r/.claude/worktrees/w2", records)).toBe(`${C}/w2`);
+    expect(worktreeRecordFor("/r/.claude/worktrees/w1", [{ admin: `${C}/w1`, gitdir: "/r/.claude/worktrees/w1/.git\r\n" }])).toBe(`${C}/w1`);
+  });
+
+  it("a relative `gitdir` (worktree.useRelativePaths) is resolved against its admin folder", () => {
+    const records = [{ admin: `${C}/w2`, gitdir: "../../../.claude/worktrees/w2/.git\n" }];
+    expect(worktreeRecordFor("/r/.claude/worktrees/w2", records)).toBe(`${C}/w2`);
+    expect(worktreeRecordFor("/r/.claude/worktrees/w2/", records), "a trailing separator on the folder").toBe(`${C}/w2`);
+    expect(worktreeRecordFor("/r/.claude/worktrees/w1", records)).toBeNull();
+  });
+
+  it("`.` and `..` in either path are resolved before the paths are compared", () => {
+    const records = [{ admin: `${C}/w1`, gitdir: "/r/.claude/./worktrees/x/../w1/.git" }];
+    expect(worktreeRecordFor("/r/.claude/worktrees/sub/../w1", records)).toBe(`${C}/w1`);
+  });
+
+  it("no record, a record that names another folder, and two records that name this one all answer null", () => {
+    expect(worktreeRecordFor("/r/.claude/worktrees/w3", [])).toBeNull();
+    expect(worktreeRecordFor("/r/.claude/worktrees/w3", [{ admin: `${C}/w3`, gitdir: "/r/.claude/worktrees/elsewhere/.git\n" }])).toBeNull();
+    const twice = [
+      { admin: `${C}/w3`, gitdir: "/r/.claude/worktrees/w3/.git\n" },
+      { admin: `${C}/w3a`, gitdir: "../../../.claude/worktrees/w3/.git\n" },
+    ];
+    expect(worktreeRecordFor("/r/.claude/worktrees/w3", twice)).toBeNull();
+  });
+
+  it("a `gitdir` that names the folder itself, its parent, or the folder with no `.git` is no match", () => {
+    for (const gitdir of ["/r/.claude/worktrees/w1", "/r/.claude/worktrees/.git", "/r/.claude/worktrees/w1/.git/x", "", "\n"]) {
+      expect(worktreeRecordFor("/r/.claude/worktrees/w1", [{ admin: `${C}/w1`, gitdir }]), JSON.stringify(gitdir)).toBeNull();
+    }
+  });
+
+  it("a Windows drive path with either separator compares as one path", () => {
+    const records = [{ admin: "C:/r/.git/worktrees/w1", gitdir: "C:/r/.claude/worktrees/w1/.git\n" }];
+    expect(worktreeRecordFor("C:\\r\\.claude\\worktrees\\w1", records)).toBe("C:/r/.git/worktrees/w1");
   });
 });
