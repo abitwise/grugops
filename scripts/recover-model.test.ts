@@ -18,12 +18,14 @@ import {
   onlyFactoryState,
   parsePorcelainZ,
   parseRemovalAnswer,
+  parseIndexEntriesZ,
   parseWorktreeListZ,
   planSnapshot,
   recoverGitEnv,
   salvageBranchName,
   salvageCommitMessage,
   salvageIdentityEnv,
+  unheldChanges,
   worktreeListFingerprint,
 } from "./recover-model.js";
 
@@ -263,9 +265,22 @@ describe("parseRemovalAnswer (D-22, T-49-26; plan 49-05)", () => {
 /** Status entries from `XY PATH` pairs, as parsePorcelainZ gives them under `--no-renames`. */
 const statusOf = (...pairs: readonly string[]): PorcelainEntry[] => pairs.map((p) => ({ xy: p.slice(0, 2), path: p.slice(3), from: null }));
 
-/** Facts where every path is a file on disk unless `kinds` says otherwise, and no path is another checkout. */
-function facts(kinds: Readonly<Record<string, DiskKind>> = {}, others: readonly string[] = []) {
-  return { kindOf: (p: string): DiskKind => kinds[p] ?? "file", otherCheckout: (p: string): boolean => others.includes(p) };
+/**
+ * Facts where every path is a readable file on disk unless `kinds` says otherwise, no path is another checkout unless
+ * `others` names it, none is ignored unless `ignored` names it, and only `unreadable` cannot be read.
+ */
+function facts(
+  kinds: Readonly<Record<string, DiskKind>> = {},
+  others: readonly string[] = [],
+  ignored: readonly string[] = [],
+  unreadable: readonly string[] = [],
+) {
+  return {
+    kindOf: (p: string): DiskKind => kinds[p] ?? "file",
+    otherCheckout: (p: string): boolean => others.includes(p),
+    ignored: new Set(ignored),
+    readable: (p: string): boolean => !unreadable.includes(p),
+  };
 }
 
 describe("planSnapshot: what a snapshot reads, removes and leaves out (D-15, D-16; plan 49-09)", () => {
@@ -304,5 +319,96 @@ describe("planSnapshot: what a snapshot reads, removes and leaves out (D-15, D-1
 
   it("a path under .grugops/ is never left out", () => {
     expect(planSnapshot(statusOf("?? .grugops/nested/"), facts()).left).toEqual([]);
+  });
+});
+
+describe("planSnapshot: what git ignores, a submodule, an unreadable file and a staged-only version (CR-03, D-16, D-27; plan 49-09)", () => {
+  it("a path in `ignored` is left out and never read", () => {
+    const plan = planSnapshot(statusOf("A  x.ign", "?? n.md"), facts({}, [], ["x.ign"]));
+    expect(plan).toEqual({ read: ["n.md"], remove: [], left: [{ path: "x.ign", reason: LEFT_OUT_REASON.ignored }] });
+    expect(LEFT_OUT_REASON.ignored).toBe("git ignores it, so it is never copied");
+  });
+
+  it("a folder is a submodule: its commit id is read, and it is also left out", () => {
+    const plan = planSnapshot(statusOf(" M sub"), facts({ sub: "directory" }));
+    expect(plan).toEqual({ read: ["sub"], remove: [], left: [{ path: "sub", reason: LEFT_OUT_REASON.submodule }] });
+    expect(LEFT_OUT_REASON.submodule).toBe("a submodule; only its commit id is kept");
+  });
+
+  it("a file this user cannot read is left out and never read", () => {
+    const plan = planSnapshot(statusOf("?? locked.txt", " M a.txt"), facts({}, [], [], ["locked.txt"]));
+    expect(plan).toEqual({ read: ["a.txt"], remove: [], left: [{ path: "locked.txt", reason: LEFT_OUT_REASON.unreadable }] });
+    expect(LEFT_OUT_REASON.unreadable).toBe("this user cannot read it");
+  });
+
+  it("a removal whose first letter is neither a space nor D is a version only the staging area holds", () => {
+    const plan = planSnapshot(statusOf("AD s.txt", "MD m.txt", " D w.txt", "D  d.txt"), facts({ "s.txt": "absent", "m.txt": "absent", "w.txt": "absent", "d.txt": "absent" }));
+    expect(plan.remove).toEqual(["s.txt", "m.txt", "w.txt", "d.txt"]);
+    expect(plan.left).toEqual([
+      { path: "s.txt", reason: LEFT_OUT_REASON.stagedOnly },
+      { path: "m.txt", reason: LEFT_OUT_REASON.stagedOnly },
+    ]);
+    expect(LEFT_OUT_REASON.stagedOnly).toBe("only the staging area holds this version");
+  });
+
+  it("every reason is held once, in the frozen LEFT_OUT_REASON", () => {
+    expect(Object.isFrozen(LEFT_OUT_REASON)).toBe(true);
+    expect(LEFT_OUT_REASON.unopened).toBe("git could not open the folder");
+    expect(LEFT_OUT_REASON.notHeld).toBe("the snapshot does not hold this change");
+    expect(new Set(Object.values(LEFT_OUT_REASON)).size).toBe(Object.keys(LEFT_OUT_REASON).length);
+  });
+});
+
+describe("unheldChanges: every status entry the written tree does not hold is named (CR-03; plan 49-09)", () => {
+  it("an entry whose path the tree's diff lacks is left out: staged-only when its first letter is not a space or ?, else not held", () => {
+    const entries = statusOf("MM a.txt", " M b.txt", "?? c.txt", "A  d.txt");
+    const plan = planSnapshot(entries, facts());
+    expect(unheldChanges(entries, ["d.txt"], plan)).toEqual([
+      { path: "a.txt", reason: LEFT_OUT_REASON.stagedOnly },
+      { path: "b.txt", reason: LEFT_OUT_REASON.notHeld },
+      { path: "c.txt", reason: LEFT_OUT_REASON.notHeld },
+    ]);
+  });
+
+  it("an entry under .grugops/, one passed over, and one already left out are not named again", () => {
+    const entries = statusOf("?? .grugops/q.md", "?? .claude/worktrees/w1/", "?? nested/", "AD s.txt");
+    const plan = planSnapshot(entries, facts({ "s.txt": "absent" }, [".claude/worktrees/w1/"]));
+    expect(unheldChanges(entries, [], plan)).toEqual([]);
+  });
+
+  it("names each path once", () => {
+    const entries = statusOf("D  x.txt", "?? x.txt");
+    expect(unheldChanges(entries, [], planSnapshot(entries, facts()))).toEqual([{ path: "x.txt", reason: LEFT_OUT_REASON.stagedOnly }]);
+  });
+
+  it("a tree that holds every entry names nothing", () => {
+    const entries = statusOf(" M a.txt", "?? c.txt");
+    expect(unheldChanges(entries, ["a.txt", "c.txt"], planSnapshot(entries, facts()))).toEqual([]);
+  });
+});
+
+describe("parseIndexEntriesZ: `git ls-files -s -v -z` (plan 49-09)", () => {
+  const O = "5626abf0f72e58d7a153368ba57db4c673c0e171";
+  it("reads TAG MODE OBJECT STAGE, a tab and the path, per NUL-ended entry", () => {
+    expect(parseIndexEntriesZ(`H 100644 ${O} 0\ta.txt\0h 100755 ${O} 0\tdir/run me.sh\0S 120000 ${O} 0\tlink\0`)).toEqual([
+      { tag: "H", mode: "100644", object: O, stage: 0, path: "a.txt" },
+      { tag: "h", mode: "100755", object: O, stage: 0, path: "dir/run me.sh" },
+      { tag: "S", mode: "120000", object: O, stage: 0, path: "link" },
+    ]);
+  });
+
+  it("reads the stages of an unmerged path and a SHA-256 id", () => {
+    const long = "a".repeat(64);
+    expect(parseIndexEntriesZ(`M 100644 ${long} 1\tc.txt\0M 100644 ${O} 3\tc.txt\0`)?.map((e) => [e.stage, e.object.length])).toEqual([
+      [1, 64],
+      [3, 40],
+    ]);
+  });
+
+  it("empty output is no entry, and text outside the grammar is null", () => {
+    expect(parseIndexEntriesZ("")).toEqual([]);
+    for (const bad of [`H 100644 ${O} 0\ta.txt`, `H 100644 ${O} 0 a.txt\0`, `H 100644 xyz 0\ta.txt\0`, `H 100644 ${O} 4\ta.txt\0`, `H 100644 ${O} 0\t\0`]) {
+      expect(parseIndexEntriesZ(bad), JSON.stringify(bad)).toBeNull();
+    }
   });
 });

@@ -13,7 +13,20 @@
 
 import { describe, it, expect, afterAll } from "vitest";
 import { spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fixtureEnv, fixtureGit } from "./upstream-fixture.test-support.js";
@@ -25,6 +38,7 @@ import {
   deleteWorktreeDirectory,
   lockWorktree,
   makeSalvageRepo,
+  SALVAGE_COMMITTED,
   worktreeDigest,
   writeFiles,
 } from "./recover-fixture.test-support.js";
@@ -407,6 +421,245 @@ describe("salvage with `.claude/worktrees` ignored (CR-01; plan 49-09)", () => {
       });
     }
   }
+});
+
+/** True when the tests run as root, who can read every file and open every folder. */
+const RUNS_AS_ROOT = process.getuid?.() === 0;
+
+/**
+ * A salvage of the main checkout of a fresh fixture after `plant` changed it, with the checkout's state taken after the
+ * plant and again after the run, which must be equal (D-15). The run's exit code and stdout are returned with the
+ * salvage commit, when there is one.
+ */
+function salvageAfter(plant: (repo: string, env: NodeJS.ProcessEnv) => void): {
+  readonly r: Ran;
+  readonly repo: string;
+  readonly env: NodeJS.ProcessEnv;
+  readonly lines: readonly string[];
+  readonly commit: string | null;
+} {
+  const { base, env } = scratch();
+  const repo = makeSalvageRepo(join(base, "repo"), env);
+  plant(repo, env);
+  const before = checkoutState(repo, join(repo, ".git"), env);
+  const r = recover(repo, env, "salvage", "t1");
+  expect(checkoutState(repo, join(repo, ".git"), env), "the checkout is as it was").toEqual(before);
+  expect(r.stdout, "a change is never reported as nothing to salvage").not.toContain("nothing to salvage");
+  const line = r.stdout.split("\n").find((l) => l.startsWith("salvaged "));
+  return { r, repo, env, lines: r.stdout.trimEnd().split("\n"), commit: line === undefined ? null : (line.split(" ")[3] as string) };
+}
+
+/** The staged object id of `path` in the real index of `repo`. */
+function stagedObject(repo: string, path: string, env: NodeJS.ProcessEnv): string {
+  return fixtureGit(repo, ["ls-files", "-s", "--", path], env).split(" ")[1] as string;
+}
+
+describe("salvage keeps or names every uncommitted change (CR-03, D-16, D-24, D-27; plan 49-09)", () => {
+  it("an ignored file staged with `git add -f` is not in the commit and is named, exit 1 (D-27)", () => {
+    const { r, repo, env, lines, commit } = salvageAfter((repo, env) => {
+      commitIgnoreRule(repo, env, "*.ign");
+      writeFiles(repo, { "x.ign": "TOKEN=fixture\n", "notes/n.md": "n\n" });
+      fixtureGit(repo, ["add", "-f", "--", "x.ign"], env);
+    });
+    expect(r.status, r.stdout).toBe(1);
+    expect(lines).toContain("not salvaged main-checkout x.ign (git ignores it, so it is never copied)");
+    expect(commitPaths(repo, commit as string, env)).toContain("notes/n.md");
+    expect(commitPaths(repo, commit as string, env)).not.toContain("x.ign");
+  });
+
+  it("an ignored file staged with `git add -f` and nothing else prints only its line, exit 1", () => {
+    const { r } = salvageAfter((repo, env) => {
+      writeFiles(repo, { "x.env": "TOKEN=fixture\n" });
+      fixtureGit(repo, ["add", "-f", "--", "x.env"], env);
+    });
+    expect(r.status, r.stdout).toBe(1);
+    expect(r.stdout).toBe("not salvaged main-checkout x.env (git ignores it, so it is never copied)\n");
+  });
+
+  it("a file staged and then deleted from disk (AD) is named with its staged object, which reads back, exit 1 (D-24)", () => {
+    let object = "";
+    const { r, repo, env } = salvageAfter((repo, env) => {
+      writeFiles(repo, { "s.txt": "staged only\n" });
+      fixtureGit(repo, ["add", "--", "s.txt"], env);
+      object = stagedObject(repo, "s.txt", env);
+      rmSync(join(repo, "s.txt"));
+    });
+    expect(r.status, r.stdout).toBe(1);
+    expect(r.stdout).toBe(`not salvaged main-checkout s.txt (only the staging area holds this version, object ${object.slice(0, 7)})\n`);
+    expect(fixtureGit(repo, ["cat-file", "-p", object.slice(0, 7)], env)).toBe("staged only");
+  });
+
+  it("a staged change reverted on disk (MM, disk equal to HEAD) is named with its staged object, exit 1", () => {
+    let object = "";
+    const { r, repo, env } = salvageAfter((repo, env) => {
+      writeFiles(repo, { "a.txt": "staged edit\n" });
+      fixtureGit(repo, ["add", "--", "a.txt"], env);
+      object = stagedObject(repo, "a.txt", env);
+      writeFiles(repo, { "a.txt": "line one\n" });
+      expect(fixtureGit(repo, ["status", "--porcelain"], env), "PREMISE: MM").toBe("MM a.txt");
+    });
+    expect(r.status, r.stdout).toBe(1);
+    expect(r.stdout).toBe(`not salvaged main-checkout a.txt (only the staging area holds this version, object ${object.slice(0, 7)})\n`);
+    expect(fixtureGit(repo, ["cat-file", "-p", object.slice(0, 7)], env)).toBe("staged edit");
+  });
+
+  it("a file staged and edited again is held as it is on disk", () => {
+    const { r, repo, env, commit } = salvageAfter((repo, env) => {
+      writeFiles(repo, { "a.txt": "staged\n" });
+      fixtureGit(repo, ["add", "--", "a.txt"], env);
+      writeFiles(repo, { "a.txt": "on disk\n" });
+    });
+    expect(r.status, r.stdout).toBe(0);
+    expect(fixtureGit(repo, ["show", `${commit as string}:a.txt`], env)).toBe("on disk");
+  });
+
+  /** A submodule `sub` committed in `repo` as a gitlink, from a repository with one commit. */
+  function addSubmodule(repo: string, env: NodeJS.ProcessEnv): string {
+    const sub = join(repo, "sub");
+    mkdirSync(sub);
+    fixtureGit(sub, ["init", "-q", "-b", "main"], env);
+    writeFiles(sub, { "s.txt": "s\n" });
+    fixtureGit(sub, ["add", "-A"], env);
+    fixtureGit(sub, ["commit", "-q", "-m", "sub base"], env);
+    fixtureGit(repo, ["add", "--", "sub"], env);
+    fixtureGit(repo, ["commit", "-q", "-m", "add sub"], env);
+    return sub;
+  }
+
+  it("an edit inside a submodule is named, exit 1", () => {
+    const { r } = salvageAfter((repo, env) => {
+      const sub = addSubmodule(repo, env);
+      writeFiles(sub, { "s.txt": "edited in the submodule\n" });
+    });
+    expect(r.status, r.stdout).toBe(1);
+    expect(r.stdout).toBe("not salvaged main-checkout sub (a submodule; only its commit id is kept)\n");
+  });
+
+  it("a moved submodule commit is in the tree, and the submodule is named, exit 1", () => {
+    let moved = "";
+    const { r, repo, env, lines, commit } = salvageAfter((repo, env) => {
+      const sub = addSubmodule(repo, env);
+      moved = commitFiles(sub, env, { "s.txt": "moved\n" });
+    });
+    expect(r.status, r.stdout).toBe(1);
+    expect(lines).toContain("not salvaged main-checkout sub (a submodule; only its commit id is kept)");
+    expect(fixtureGit(repo, ["ls-tree", commit as string, "sub"], env)).toBe(`160000 commit ${moved}\tsub`);
+  });
+
+  it("a nested repository with a commit stores no commit pointer and is named, exit 1", () => {
+    const { r, repo, env, lines, commit } = salvageAfter((repo, env) => {
+      const n = join(repo, "n");
+      mkdirSync(n);
+      fixtureGit(n, ["init", "-q"], env);
+      commitFiles(n, env, { "inner.md": "i\n" });
+      writeFiles(repo, { "outer.md": "o\n" });
+    });
+    expect(r.status, r.stdout).toBe(1);
+    expect(lines).toContain("not salvaged main-checkout n/ (a git repository of its own; its files stay in it)");
+    expect(commitPaths(repo, commit as string, env).filter((p) => p.startsWith("n"))).toEqual([]);
+  });
+
+  it.skipIf(RUNS_AS_ROOT)("a file this user cannot read is named, and the other edits are still salvaged (skipped as root)", () => {
+    const { r, repo, env, lines, commit } = salvageAfter((repo) => {
+      writeFiles(repo, { "locked.txt": "secret\n", "notes/n.md": "n\n" });
+      chmodSync(join(repo, "locked.txt"), 0o000);
+    });
+    expect(r.status, `${r.stdout}\n${r.stderr}`).toBe(1);
+    expect(lines).toContain("not salvaged main-checkout locked.txt (this user cannot read it)");
+    expect(commitPaths(repo, commit as string, env)).toContain("notes/n.md");
+    expect(commitPaths(repo, commit as string, env)).not.toContain("locked.txt");
+  });
+
+  it.skipIf(RUNS_AS_ROOT)("a folder git cannot open is named (skipped as root)", () => {
+    let closed = "";
+    try {
+      const { r, lines } = salvageAfter((repo) => {
+        writeFiles(repo, { "closed/inner.md": "i\n", "notes/n.md": "n\n" });
+        closed = join(repo, "closed");
+        chmodSync(closed, 0o000);
+      });
+      expect(r.status, `${r.stdout}\n${r.stderr}`).toBe(1);
+      expect(lines).toContain("not salvaged main-checkout closed/ (git could not open the folder)");
+    } finally {
+      if (closed !== "") chmodSync(closed, 0o755);
+    }
+  });
+
+  for (const flag of ["--assume-unchanged", "--skip-worktree"]) {
+    it(`an edit in a file marked ${flag} is in the commit`, () => {
+      const { r, repo, env, commit } = salvageAfter((repo, env) => {
+        fixtureGit(repo, ["update-index", flag, "a.txt"], env);
+        writeFiles(repo, { "a.txt": "line one\nhidden edit\n" });
+        expect(fixtureGit(repo, ["status", "--porcelain"], env), "PREMISE: git status reports nothing").toBe("");
+      });
+      expect(r.status, r.stdout).toBe(0);
+      expect(fixtureGit(repo, ["show", `${commit as string}:a.txt`], env)).toBe("line one\nhidden edit");
+    });
+  }
+
+  it("a marked file that did not change is not mentioned, and the clean checkout prints `nothing to salvage`", () => {
+    const { base, env } = scratch();
+    const repo = makeSalvageRepo(join(base, "repo"), env);
+    fixtureGit(repo, ["update-index", "--assume-unchanged", "a.txt"], env);
+    const r = recover(repo, env, "salvage", "t1");
+    expect(r.status, r.stdout).toBe(0);
+    expect(r.stdout).toBe("nothing to salvage t1 main-checkout\n");
+  });
+
+  it("a sparse checkout's missing files are not deletions, and a file outside the cone is read", () => {
+    const { r, repo, env, commit } = salvageAfter((repo, env) => {
+      fixtureGit(repo, ["sparse-checkout", "set", "--no-cone", "/docs/"], env);
+      expect(existsSync(join(repo, "a.txt")), "PREMISE: a.txt left the disk").toBe(false);
+      writeFiles(repo, { "docs/adr.md": "# ADR\n\nSparse edit.\n", "outside.md": "o\n" });
+    });
+    expect(r.status, r.stdout).toBe(0);
+    const paths = commitPaths(repo, commit as string, env);
+    expect(paths).toEqual(expect.arrayContaining(["a.txt", ".gitignore", "docs/adr.md", "outside.md"]));
+    expect(fixtureGit(repo, ["show", `${commit as string}:a.txt`], env)).toBe("line one");
+  });
+
+  it("20 left-out paths print 20 lines and no count; 21 print 20 lines and `... and 1 more`", () => {
+    for (const count of [20, 21]) {
+      const { r } = salvageAfter((repo, env) => {
+        const files: Record<string, string> = {};
+        for (let i = 0; i < count; i++) files[`f${String(i).padStart(2, "0")}.env`] = "x\n";
+        writeFiles(repo, files);
+        fixtureGit(repo, ["add", "-f", "--", ...Object.keys(files)], env);
+      });
+      expect(r.status, r.stdout).toBe(1);
+      const lines = r.stdout.trimEnd().split("\n");
+      expect(lines.filter((l) => / \(git ignores it, so it is never copied\)$/.test(l)), String(count)).toHaveLength(20);
+      if (count === 20) expect(lines, "no count line").toHaveLength(20);
+      else expect(lines).toEqual([...lines.slice(0, 20), "not salvaged main-checkout ... and 1 more"]);
+    }
+  });
+});
+
+describe("a salvage reads only the files that changed (WR-04; plan 49-09)", () => {
+  it("a clean filter runs over no unchanged tracked file, and over each changed file at least once", () => {
+    const { base, env } = scratch();
+    const repo = join(base, "repo");
+    const log = join(base, "filter.log");
+    mkdirSync(repo);
+    fixtureGit(repo, ["init", "-q", "-b", "main", "."], env);
+    fixtureGit(repo, ["config", "filter.count.clean", `printf '%s\\n' %f >> '${log}'; cat`], env);
+    const committed = { ...SALVAGE_COMMITTED, ".gitattributes": "* filter=count\n", "docs/other.md": "o\n" };
+    writeFiles(repo, committed);
+    // git re-reads a file as new as its index, so the committed files get an old modified time before they are added.
+    const old = new Date("2001-01-01T00:00:00Z");
+    for (const path of Object.keys(committed)) utimesSync(join(repo, ...path.split("/")), old, old);
+    fixtureGit(repo, ["add", "-A"], env);
+    fixtureGit(repo, ["commit", "-q", "-m", "fixture base"], env);
+    writeFiles(repo, { "a.txt": "line one\nchanged\n", "new.md": "new\n" });
+    writeFileSync(log, "");
+
+    const r = recover(repo, env, "salvage", "t1");
+    expect(r.status, `${r.stdout}\n${r.stderr}`).toBe(0);
+    const named = readFileSync(log, "utf8").split("\n").filter((l) => l !== "");
+    const unchanged = Object.keys(committed).filter((p) => p !== "a.txt");
+    expect(named.filter((p) => unchanged.includes(p)), `the filter ran over unchanged files: ${named.join(", ")}`).toEqual([]);
+    expect(named).toEqual(expect.arrayContaining(["a.txt", "new.md"]));
+  });
 });
 
 describe("salvage refuses what it cannot do safely (D-12 exit 2)", () => {

@@ -5,7 +5,8 @@
 // scripts/runnable-ref/recover.test.ts salvages with the committed recover.js: one commit, a tracked edit, untracked
 // files, an ignored file under a `.gitignore` rule, an unborn-HEAD variant, and agent worktrees under
 // `.claude/worktrees/<name>`, which a case can lock, give an unmerged commit, or delete by hand, and a worktree a human
-// made elsewhere. Nothing here is a committed repository, and no salvage or removal ever runs against this repository.
+// made elsewhere; and (plan 49-09) a committed ignore rule. Nothing here is a committed repository, and no salvage
+// or removal ever runs against this repository.
 //
 // ISOLATED GIT. Every git call runs under fixtureEnv from upstream-fixture.test-support.ts: a scratch HOME, no system
 // config, an empty global config, fixed names and dates, and no inherited GIT_* variable.
@@ -128,8 +129,18 @@ export function addOutsideWorktree(top: string, path: string, branch: string, en
  */
 export function worktreeDigest(dir: string): string {
   const entries: string[] = [];
+  // A file or folder this user cannot read (plan 49-09's unreadable cases) is recorded by its kind and mode alone.
+  const denied = (e: unknown): boolean => (e as NodeJS.ErrnoException).code === "EACCES";
   const walk = (abs: string, rel: string): void => {
-    for (const name of readdirSync(abs).sort()) {
+    let names: string[];
+    try {
+      names = readdirSync(abs).sort();
+    } catch (e) {
+      if (!denied(e)) throw e;
+      entries.push(`${rel}\0unreadable dir\0${lstatSync(abs).mode}`);
+      return;
+    }
+    for (const name of names) {
       if (rel === "" && name === ".git") continue;
       const child = join(abs, name);
       const r = rel === "" ? name : `${rel}/${name}`;
@@ -140,7 +151,13 @@ export function worktreeDigest(dir: string): string {
       } else if (st.isSymbolicLink()) {
         entries.push(`${r}\0link\0${readlinkSync(child)}`);
       } else if (st.isFile()) {
-        entries.push(`${r}\0file\0${createHash("sha256").update(readFileSync(child)).digest("hex")}`);
+        let bytes: Buffer | null = null;
+        try {
+          bytes = readFileSync(child);
+        } catch (e) {
+          if (!denied(e)) throw e;
+        }
+        entries.push(bytes === null ? `${r}\0unreadable file\0${st.mode}\0${st.size}` : `${r}\0file\0${createHash("sha256").update(bytes).digest("hex")}`);
       } else {
         entries.push(`${r}\0other`);
       }
