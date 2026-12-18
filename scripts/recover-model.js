@@ -2,7 +2,8 @@
 // message, the `status --porcelain=v1 -z` parser and the factory-state rule (phase 49, plan 49-04, RECOV-02,
 // D-14..D-18); the snapshot plan, which says from `git status` what a snapshot reads, removes and leaves out, the rule
 // that names every change the written tree does not hold, and the `ls-files -s -v -z` parser
-// (plan 49-09, CR-01, CR-03). For the worktree offer: the `worktree list --porcelain -z` parser, the removal verdict,
+// (plan 49-09, CR-01, CR-03); the match of a worktree folder to the one record git keeps for it, so a worktree whose
+// `.git` file is lost can still be salvaged (plan 49-10, WR-03, D-24). For the worktree offer: the `worktree list --porcelain -z` parser, the removal verdict,
 // the list fingerprint and the answer grammar (plan 49-05, RECOV-03, D-19..D-23).
 //
 // WHAT IT IS. The authority module for the host recovery runnable. scripts/runnable-ref/recover.ts receives every
@@ -257,6 +258,45 @@ export function parseWorktreeListZ(text) {
         });
     }
     return out;
+}
+/** `path` with `/` separators, without `.` parts, with each `..` taken against the part before it, and no trailing `/`. */
+function normalizedPath(path) {
+    const parts = [];
+    const text = path.replace(/\\/g, "/");
+    for (const part of text.split("/")) {
+        if (part === "" || part === ".")
+            continue;
+        if (part === ".." && parts.length > 0 && parts[parts.length - 1] !== "..")
+            parts.pop();
+        else
+            parts.push(part);
+    }
+    const root = text.startsWith("/") ? "/" : "";
+    return root + parts.join("/");
+}
+/** True for `/x` and for a Windows drive path `C:/x` or `C:\\x`. */
+function isAbsolutePath(path) {
+    return path.startsWith("/") || /^[A-Za-z]:[\\/]/.test(path);
+}
+/**
+ * The admin folder of the one record whose `gitdir` text names `FOLDER/.git`, or null when no record or more than one
+ * does (49-REVIEW.md WR-03, D-24, T-49-62). The text loses the one line end git writes; a relative text is resolved
+ * against its admin folder, as git resolves it under `worktree.useRelativePaths`; `.` and `..` are resolved in both
+ * paths before they are compared. This is the record a second try may hand to git as GIT_DIR, so a record that names
+ * another folder, or a folder two records name, is never used.
+ */
+export function worktreeRecordFor(folder, records) {
+    const want = normalizedPath(`${folder.replace(/[\\/]+$/, "")}/.git`);
+    const found = [];
+    for (const record of records) {
+        const text = record.gitdir.replace(/\r?\n$/, "");
+        if (text === "")
+            continue;
+        const named = normalizedPath(isAbsolutePath(text) ? text : `${record.admin}/${text}`);
+        if (named === want)
+            found.push(record.admin);
+    }
+    return found.length === 1 ? found[0] : null;
 }
 /**
  * The removal verdict (D-21). The first reason wins, in the order lock, ignored files, uncommitted changes, files git

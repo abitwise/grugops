@@ -258,6 +258,9 @@ export function runnableSpecs(set) {
  * scripts/recover-model.ts to the recover.ts row: the salvage snapshot is built from `git status` through that plan,
  * never from a pathspec. Its Task 2 adds unheldChanges, which names every status entry the written tree does not hold,
  * and parseIndexEntriesZ, the `ls-files -s -v -z` parser. EMBED_SPEC_COUNT stays 9.
+ * Plan 49-10 (2026-12-18, WR-03, D-24) adds the root worktreeRecordFor of scripts/recover-model.ts to the recover.ts row:
+ * a worktree whose `.git` file is lost is salvaged through the one record git keeps for it. It brings its type
+ * WorktreeAdminRecord and its two path helpers. EMBED_SPEC_COUNT stays 9.
  */
 export const EMBED_SPECS = Object.freeze([
     {
@@ -660,6 +663,7 @@ export const EMBED_SPECS = Object.freeze([
                     "planSnapshot",
                     "unheldChanges",
                     "parseIndexEntriesZ",
+                    "worktreeRecordFor",
                 ],
             },
         ],
