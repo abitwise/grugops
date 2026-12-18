@@ -490,6 +490,39 @@ describe("EXIT-1: claim.js, an unexpected throw past every inner catch is exit 2
     expect(r.stderr).not.toContain("The queue was not changed.");
   });
 
+  // 2026-12-18, plan 49-11 (CR-02, D-26): `adopt` joins with the two rows `release` has. adoptClaim writes the record
+  // through atomicWrite too, so the render's rename is found by its caller, renderNowRunning, and the adoption's own
+  // write is never the one that fails.
+  it("adopt: a throw at its output after the render says the adoption stands, and the log was rendered", () => {
+    const root = claimedQueueRepo();
+    const r = runWith("claim", ["adopt", "t1", "--root", root], STDOUT_THROW);
+    expectStopped("claim", r);
+    expect(r.stderr).toContain("t1 was adopted by this session for grugops-qe-e2e and stays claimed.");
+    expect(r.stderr).not.toContain("not rendered");
+    const record = readFileSync(join(root, QUEUE_CLAIMED_REL, "t1", "claim.md"), "utf8");
+    expect(record, "the adoption the message names is on disk").toMatch(/^pid: unknown$/m);
+    expect(existsSync(join(root, QUEUE_CLAIMED_REL, "t1", "adopting")), "the adoption left no lock").toBe(false);
+  });
+
+  it("adopt: an EIO at the render's rename says the adoption stands and the log was not rendered", () => {
+    const root = claimedQueueRepo();
+    const fault = renderRenameFault();
+    const url = scriptUrl(HOST.claim);
+    const callers = callingSites(HOST.claim, "atomicWrite");
+    expect(callers.map((c) => c.scope).sort(), "PREMISE: the render and the adoption write through atomicWrite").toEqual([
+      "adoptClaim",
+      "renderNowRunning",
+    ]);
+    const render = callers.find((c) => c.scope === "renderNowRunning") as { readonly line: number };
+    const r = runWith("claim", ["adopt", "t1", "--root", root], { ...fault, via: { url, line: render.line } });
+    expectStopped("claim", r);
+    expect(r.stderr).toContain("t1 was adopted by this session for grugops-qe-e2e and stays claimed.");
+    expect(r.stderr).toContain(`${NOW_RUNNING_REL} was not rendered.`);
+    expect(r.stderr).not.toContain("The queue was not changed.");
+    const record = readFileSync(join(root, QUEUE_CLAIMED_REL, "t1", "claim.md"), "utf8");
+    expect(record, "the adoption the message names is on disk").toMatch(/^pid: unknown$/m);
+  });
+
   it("sweep: a render failure with nothing moved names no change", () => {
     const root = claimedQueueRepo();
     const r = runWith("claim", ["sweep", "--root", root], renderRenameFault());

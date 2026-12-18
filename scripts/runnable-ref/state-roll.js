@@ -86,7 +86,7 @@ import * as nodePath from "node:path";
 import { randomUUID } from "node:crypto";
 import { closeSync, constants as fsConstants, fstatSync, lstatSync, openSync, readSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { join, sep } from "node:path";
-export const RUNNABLE_SET_STAMP = "sha256:1fee0d926abf0c96d473bea821cab3efaabcd5c163b7ed151e7c2ccd6b686f25";
+export const RUNNABLE_SET_STAMP = "sha256:12de221eea921dff23f609adb72c32ffa67c0476054eb0d2d5ceddccb315662c";
 export const RUNNABLE_SET = Object.freeze(["claim.js", "note.js", "recover.js", "run-bounded.js", "state-check.js", "state-roll.js", "trace-render.js", "upstream.js"]);
 export const RUNNABLE_SELF = "state-roll.js";
 // from install/state-layout.ts

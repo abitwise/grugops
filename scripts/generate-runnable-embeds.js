@@ -263,7 +263,8 @@ export function runnableSpecs(set) {
  * WorktreeAdminRecord and its two path helpers. EMBED_SPEC_COUNT stays 9.
  * Plan 49-11 (2026-12-18, CR-02, D-26) adds the root adoptClaim of scripts/claim.ts to the claim.ts row, for
  * `claim.js adopt`: a session takes over a dead claim before it re-spawns the agent. It brings ADOPT_LOCK_NAME, the
- * fixed reasons and the shared record writer claimRecordText. EMBED_SPEC_COUNT stays 9.
+ * fixed reasons and the shared record writer claimRecordText. Its Task 2 makes sweepStale take the same lock, which
+ * sweepQueue reaches already, so no root is added. EMBED_SPEC_COUNT stays 9.
  */
 export const EMBED_SPECS = Object.freeze([
     {

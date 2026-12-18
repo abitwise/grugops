@@ -96,7 +96,7 @@
 // joined under the queue root. The queue root itself is a fixed literal (.grugops/queue) in
 // production; tests pass an explicit temp root. The queue root is never derived from argv / env / a
 // queue file's content as an absolute path.
-import { mkdirSync, writeFileSync, readFileSync, readdirSync, renameSync, unlinkSync, rmSync, lstatSync, } from "node:fs";
+import { mkdirSync, writeFileSync, readFileSync, readdirSync, renameSync, unlinkSync, rmSync, rmdirSync, lstatSync, } from "node:fs";
 import { join } from "node:path";
 import { isEntrypoint } from "./is-entry.js";
 import { createHash, randomUUID } from "node:crypto";
@@ -561,18 +561,37 @@ export function sweepStale(queueRoot, ttlMs, context, now = Date.now(), lists = 
         const entry = queueEntry(claimDir);
         if (entry === null || !entry.isDirectory())
             continue; // no claim directory; it stays where it is
-        // One read of the record. A record with more than one `at:`, `host:`, `session:` or `pid:` line is
-        // tampered (CR-02): it carries no origin to trust, so it is `unknown` and left, never reclaimed.
-        const text = readClaimRecord(join(claimDir, "claim.md"));
-        const origin = classifyClaimOrigin(text === null ? null : claimRecordFields(text), context.host, context.liveness);
-        if (origin !== "dead") {
-            lists[origin]?.push(task);
+        // An adoption is under way, or one stopped half way (plan 49-11): the claim is a named human's, at any age.
+        const lock = join(claimDir, ADOPT_LOCK_NAME);
+        if (queueEntry(lock) !== null) {
+            lists.unknown?.push(task);
             continue;
         }
-        const claim = claimStateOfText(text);
-        const since = claim.kind === "usable" ? claim.atMs : entry.mtimeMs;
-        if (now - since <= ttlMs) {
-            lists.dead?.push(task); // a dead claim inside the TTL: left for the Orchestrator (D-13)
+        const verdict = sweepVerdict(claimDir, entry.mtimeMs, ttlMs, context, now);
+        if (verdict !== "stale") {
+            lists[verdict]?.push(task); // inside the TTL a dead claim is left for the Orchestrator (D-13)
+            continue;
+        }
+        // A dead claim past the TTL: take the adoption lock before anything moves (plan 49-11, T-49-46). EEXIST is an
+        // adoption that began since the look above; ENOENT is a claim that went (a done, a release or another sweep).
+        try {
+            mkdirSync(lock);
+        }
+        catch (e) {
+            if (errnoCode(e) === "EEXIST") {
+                lists.unknown?.push(task);
+                continue;
+            }
+            if (errnoCode(e) === "ENOENT")
+                continue;
+            throw e;
+        }
+        // Under the lock the record is read and classed again: a session may have adopted the claim since the first read.
+        // The directory's own time is the one read before the lock, because taking the lock changes it.
+        const again = sweepVerdict(claimDir, entry.mtimeMs, ttlMs, context, now);
+        if (again !== "stale") {
+            rmSync(lock, { recursive: true, force: true });
+            lists[again]?.push(task);
             continue;
         }
         // Reclaim a dead claim past the TTL. Return the subtask to pending/ (atomic rename) BEFORE releasing
@@ -581,15 +600,48 @@ export function sweepStale(queueRoot, ttlMs, context, now = Date.now(), lists = 
         if (queueEntry(subtask) !== null) {
             const pending = stagePath(queueRoot, task, "pending");
             if (queueEntry(pending) !== null) {
+                rmSync(lock, { recursive: true, force: true });
                 lists.kept?.push(task); // a newer pending file stands (WR-07)
                 continue;
             }
             atomicRename(subtask, pending);
         }
-        rmSync(claimDir, { recursive: true, force: true });
+        removeReclaimedClaim(claimDir);
         reclaimed.push(task);
     }
     return reclaimed;
+}
+// What the sweep may do with one claim directory: its origin class, with `stale` for a dead claim past the TTL. One read
+// of the record. A record with more than one `at:`, `host:`, `session:` or `pid:` line is tampered (CR-02): it carries
+// no origin to trust, so it is `unknown` and left, never reclaimed. A dead claim whose `at` does not parse is judged by
+// `dirMtimeMs`, the directory's modified time (WR-04).
+function sweepVerdict(claimDir, dirMtimeMs, ttlMs, context, now) {
+    const text = readClaimRecord(join(claimDir, "claim.md"));
+    const origin = classifyClaimOrigin(text === null ? null : claimRecordFields(text), context.host, context.liveness);
+    if (origin !== "dead")
+        return origin;
+    const claim = claimStateOfText(text);
+    const since = claim.kind === "usable" ? claim.atMs : dirMtimeMs;
+    return now - since <= ttlMs ? "dead" : "stale";
+}
+// Removes a reclaimed claim directory the sweep holds the lock of: every entry but the lock first, then the lock, then
+// the directory. While the lock stands no adoption can start, so an adoption that starts later finds neither a record
+// nor a subtask, says `there is no claim`, and removes the then empty directory itself; that is the one way the last
+// step can meet ENOTEMPTY, and the reclaim stands.
+function removeReclaimedClaim(claimDir) {
+    for (const name of readdirSync(claimDir)) {
+        if (name !== ADOPT_LOCK_NAME)
+            rmSync(join(claimDir, name), { recursive: true, force: true });
+    }
+    rmSync(join(claimDir, ADOPT_LOCK_NAME), { recursive: true, force: true });
+    try {
+        rmdirSync(claimDir);
+    }
+    catch (e) {
+        const code = errnoCode(e);
+        if (code !== "ENOTEMPTY" && code !== "EEXIST" && code !== "ENOENT")
+            throw e;
+    }
 }
 // ── sweepQueue: release what finished, then judge each claim by its origin. ─────────────────────
 // A claim directory whose subtask has left it and sits in done/ is finished work, whatever its age,
@@ -600,6 +652,8 @@ export function sweepStale(queueRoot, ttlMs, context, now = Date.now(), lists = 
 // remove it (WR-11). `kept` names each stale dead claim sweepStale left because its subtask already
 // sits in pending/ (WR-07). `dead`, `live`, `foreign` and `unknown` name each claim sweepStale left by
 // its origin (plan 49-03, D-11). The context is required: there is no sweep that does not read origins.
+// The release of a finished claim takes no adoption lock (plan 49-11): it returns nothing to anyone, and a lock a dead
+// adoption left must not hold a slot for work that is done.
 export function sweepQueue(queueRoot, ttlMs, context, now = Date.now()) {
     const claimedDir = join(queueRoot, "claimed");
     const released = [];
@@ -724,8 +778,19 @@ export function adoptClaim(queueRoot, task, origin, context) {
         const subtask = queueEntry(stagePath(queueRoot, task, "claimed"));
         // A directory with neither a record nor a subtask is what a finishing `done`, `release` or reclaim leaves for an
         // instant before the directory itself goes: no claim.
-        if (text === null && subtask === null)
-            return leave(ADOPT_REASONS.noClaim);
+        if (text === null && subtask === null) {
+            const outcome = leave(ADOPT_REASONS.noClaim);
+            // A reclaiming sweep may have met this lock at its last step; the directory left is empty, and goes now. rmdirSync
+            // removes only an empty directory. The one other empty claim directory is a claim taken this instant whose record is
+            // not written yet: that claim then fails and gives its slot back (takeClaim), and its subtask stays in pending/.
+            try {
+                rmdirSync(claimDir);
+            }
+            catch {
+                /* not empty, or gone: it stays as it is */
+            }
+            return outcome;
+        }
         const fields = text === null ? null : claimRecordFields(text);
         const originClass = classifyClaimOrigin(fields, context.host, context.liveness);
         if (originClass !== "dead" || fields === null || fields.kind !== "record") {

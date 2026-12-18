@@ -55,6 +55,8 @@ import {
 // subtasks of pending/ and claimed/ and the claim records of claimed ones in its folder, so their pairs are reached there.
 // 2026-12-17, plan 49-03 (D-12): "release" and "release-done" joined. `release` asks of the claim directory, its subtask
 // and pending/, and "release-done" of done/, so every new calling pair of releaseClaim and runRelease is reached.
+// 2026-12-18, plan 49-11 (CR-02, D-26): "adopt" joined. `adopt` asks of the claim directory, and adoptClaim reads its
+// record and its subtask under the adoption lock, so every new calling pair of adoptClaim and runAdopt is reached there.
 const MODES = [
   "claim",
   "claim-synth",
@@ -63,6 +65,7 @@ const MODES = [
   "sweep",
   "release",
   "release-done",
+  "adopt",
   "free",
   "now-running",
   "now-running-new-queue",
@@ -81,8 +84,11 @@ type Mode = (typeof MODES)[number];
  * 2026-12-05, plan 47-29: 21. openLensSiblings lists pending/ and claimed/ with two readdirSync calls, and siblingFolder
  * reads a sibling subtask with its own readFileSync after an lstat, the three new sites; its other reads are new calling
  * pairs of queueEntry and readClaimRecord.
+ * 2026-12-18, plan 49-11: 22. removeReclaimedClaim lists a reclaimed claim directory with its own readdirSync, so it
+ * removes every entry but the adoption lock first and the lock last, the one new site; the other reads of adoptClaim and
+ * the sweep's lock are new calling pairs of queueEntry and readClaimRecord.
  */
-const CLAIM_READ_SITES = 21;
+const CLAIM_READ_SITES = 22;
 
 /**
  * A (site, via) pair no fixture reaches, by `<key>` or `<key> via <via>`, with a one-line reason. A pair belongs here
@@ -109,13 +115,14 @@ const ALLOWED_STATUS: Record<Mode, readonly number[]> = {
   sweep: [2],
   release: [2],
   "release-done": [2],
+  adopt: [2],
   free: [2],
   "now-running": [2],
   "now-running-new-queue": [2],
 };
 
 /** A success line of any command. `not-done` opens with another word, so it is no success line. */
-const SUCCESS_LINE = /^(claimed|done|free|swept|rendered|released) /m;
+const SUCCESS_LINE = /^(claimed|done|free|swept|rendered|released|adopted) /m;
 
 /** A sentence that says a change happened for certain; a message says this only over a tree that changed. */
 const CERTAIN_CHANGE = /stays claimed|moved to done\/ and|and that stands|directories were created|returned to pending\/ and|was released;/;
@@ -129,6 +136,7 @@ const CHANGE_NAMED: Record<Mode, RegExp | null> = {
   sweep: /The sweep may have moved tasks before it stopped|reclaimed s1|released s2/,
   release: /t1 returned to pending\/ and its claim was released\.|t1 may already have returned to pending\//,
   "release-done": /the claim of t1 was released; t1 is already in done\/\.|t1 may already have returned to pending\//,
+  adopt: /t1 was adopted by this session for x and stays claimed\.|the adoption of t1 may have stopped half way/,
   free: null,
   "now-running": null,
   "now-running-new-queue": /Empty queue directories were created/,
@@ -273,6 +281,8 @@ function fixture(mode: Mode): string {
     );
   }
   if (mode === "release") plantClaim(root, "t1", new Date().toISOString());
+  // A dead claim of this machine with its subtask: `adopt` reads it under the lock to the end and adopts it (plan 49-11).
+  if (mode === "adopt") plantClaim(root, "t1", new Date().toISOString());
   if (mode === "release-done") {
     plantClaim(root, "t1", new Date().toISOString(), false);
     writeFileSync(join(root, QUEUE_DONE_REL, "t1.md"), subtask("t1"));
@@ -293,6 +303,7 @@ const MODE_ARGS: Record<Mode, readonly string[]> = {
   sweep: ["sweep"],
   release: ["release", "t1"],
   "release-done": ["release", "t1"],
+  adopt: ["adopt", "t1"],
   free: ["free"],
   "now-running": ["now-running"],
   "now-running-new-queue": ["now-running"],
