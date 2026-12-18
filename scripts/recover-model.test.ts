@@ -458,3 +458,43 @@ describe("worktreeRecordFor: the one admin folder whose `gitdir` names this fold
     expect(worktreeRecordFor("C:\\r\\.claude\\worktrees\\w1", records)).toBe("C:/r/.git/worktrees/w1");
   });
 });
+
+describe("classifyWorktreeRemoval: commits only its reflog holds (WR-05; plan 49-10)", () => {
+  const clean = { locked: null, ignored: [], uncommitted: false, unchecked: [], containedElsewhere: true, reflogOnly: null } as const;
+  it("a commit only the reflog names is refused last, by its first seven characters", () => {
+    expect(classifyWorktreeRemoval({ ...clean, reflogOnly: "1234567890abcdef1234567890abcdef12345678" })).toEqual({
+      kind: "refused",
+      reason: "commits only its reflog holds (1234567)",
+    });
+    expect(classifyWorktreeRemoval(clean)).toEqual({ kind: "removable" });
+  });
+
+  it("the reason order is lock, ignored files, uncommitted changes, unchecked files, commits no other branch contains, reflog", () => {
+    const all = { locked: "x", ignored: ["i"], uncommitted: true, unchecked: ["u"], containedElsewhere: false, reflogOnly: "abcdef0123" };
+    const reasons: string[] = [];
+    let facts: typeof all | typeof clean = all;
+    const steps: ((f: typeof all) => typeof all)[] = [
+      (f) => ({ ...f, locked: null as unknown as string }),
+      (f) => ({ ...f, ignored: [] }),
+      (f) => ({ ...f, uncommitted: false }),
+      (f) => ({ ...f, unchecked: [] }),
+      (f) => ({ ...f, containedElsewhere: true }),
+      (f) => ({ ...f, reflogOnly: null as unknown as string }),
+    ];
+    for (const step of steps) {
+      const v = classifyWorktreeRemoval(facts);
+      reasons.push(v.kind === "refused" ? v.reason : v.kind);
+      facts = step(facts as typeof all);
+    }
+    reasons.push(classifyWorktreeRemoval(facts).kind);
+    expect(reasons).toEqual([
+      "locked (x)",
+      "ignored files (i)",
+      "uncommitted changes",
+      "files git does not check for changes (u)",
+      "commits no other branch contains",
+      "commits only its reflog holds (abcdef0)",
+      "removable",
+    ]);
+  });
+});

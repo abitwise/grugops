@@ -1058,7 +1058,7 @@ describe("a refused worktree gets a reason, no number, and survives `all` (D-21,
    * `reason`, only `ok` is numbered, `remove all` removes only `ok`, and every file, the HEAD and the branch of `kept`
    * still stand.
    */
-  function expectRefused(reason: string, plant: (repo: string, kept: string, env: NodeJS.ProcessEnv) => void): void {
+  function expectRefused(reason: string | (() => string), plant: (repo: string, kept: string, env: NodeJS.ProcessEnv) => void): void {
     const { base, env } = scratch();
     const repo = makeSalvageRepo(join(base, "repo"), env);
     const kept = addAgentWorktree(repo, "kept", env);
@@ -1069,7 +1069,8 @@ describe("a refused worktree gets a reason, no number, and survives `all` (D-21,
     const listed = recover(repo, env, "worktrees");
     expect(listed.status, listed.stderr).toBe(0);
     const fp = listFingerprint(listed.stdout);
-    expect(listed.stdout).toBe(`1 .claude/worktrees/ok agent-ok removable\nrefused .claude/worktrees/kept: ${reason}\nlist ${fp}\n`);
+    const why = typeof reason === "function" ? reason() : reason;
+    expect(listed.stdout).toBe(`1 .claude/worktrees/ok agent-ok removable\nrefused .claude/worktrees/kept: ${why}\nlist ${fp}\n`);
 
     const removed = recover(repo, env, "worktrees", "remove", "all", "--list", fp);
     expect(removed.status, removed.stderr).toBe(0);
@@ -1139,6 +1140,75 @@ describe("a refused worktree gets a reason, no number, and survives `all` (D-21,
     commitFiles(kept, env, { "work.md": "w\n" });
     const r = recover(repo, env, "worktrees");
     expect(r.stdout.split("\n")[0]).toBe("refused .claude/worktrees/kept: commits no other branch contains");
+  });
+
+  /** A commit made in `kept` on a detached HEAD, after which `kept` switches back to its branch: only the reflog names it. */
+  function reflogOnlyCommit(kept: string, env: NodeJS.ProcessEnv): string {
+    fixtureGit(kept, ["checkout", "-q", "--detach"], env);
+    const commit = commitFiles(kept, env, { "detached.md": "d\n" });
+    fixtureGit(kept, ["checkout", "-q", "agent-kept"], env);
+    return commit;
+  }
+
+  // 2026-12-18, plan 49-10 (49-REVIEW.md WR-05): the reviewer's case, a commit on a detached HEAD and a switch back.
+  it("a commit only the worktree's reflog holds", () => {
+    let commit = "";
+    expectRefused(
+      () => `commits only its reflog holds (${commit.slice(0, 7)})`,
+      (_repo, kept, env) => void (commit = reflogOnlyCommit(kept, env)),
+    );
+  });
+
+  it("an amended commit, whose old version only the reflog holds", () => {
+    let old = "";
+    expectRefused(
+      () => `commits only its reflog holds (${old.slice(0, 7)})`,
+      (repo, kept, env) => {
+        old = commitFiles(kept, env, { "work.md": "w\n" });
+        fixtureGit(kept, ["commit", "-q", "--amend", "-m", "amended"], env);
+        fixtureGit(repo, ["branch", "keeper", "agent-kept"], env);
+      },
+    );
+  });
+
+  for (const holder of ["a local branch", "a remote-tracking ref"] as const) {
+    it(`a commit the reflog names is no reason to refuse once ${holder} contains it`, () => {
+      const { base, env } = scratch();
+      const repo = makeSalvageRepo(join(base, "repo"), env);
+      const kept = addAgentWorktree(repo, "kept", env);
+      const commit = reflogOnlyCommit(kept, env);
+      expect(recover(repo, env, "worktrees").stdout.split("\n")[0], "PREMISE: refused while only the reflog holds it").toMatch(/^refused /);
+      if (holder === "a local branch") fixtureGit(repo, ["branch", "keeper", commit], env);
+      else fixtureGit(repo, ["update-ref", "refs/remotes/origin/keeper", commit], env);
+      expect(recover(repo, env, "worktrees").stdout.split("\n")[0]).toBe("1 .claude/worktrees/kept agent-kept removable");
+    });
+  }
+
+  it("a reflog entry whose object git has already deleted is no reason to refuse", () => {
+    const { base, env } = scratch();
+    const repo = makeSalvageRepo(join(base, "repo"), env);
+    const kept = addAgentWorktree(repo, "kept", env);
+    const commit = reflogOnlyCommit(kept, env);
+    const file = fixtureGit(repo, ["rev-parse", "--path-format=absolute", "--git-path", `objects/${commit.slice(0, 2)}/${commit.slice(2)}`], env);
+    rmSync(file, { force: true });
+    expect(recover(repo, env, "worktrees").stdout.split("\n")[0]).toBe("1 .claude/worktrees/kept agent-kept removable");
+  });
+
+  it("a worktree whose reflog git cannot read is refused with git's own words", () => {
+    const { base, env } = scratch();
+    const repo = makeSalvageRepo(join(base, "repo"), env);
+    const kept = addAgentWorktree(repo, "kept", env);
+    addAgentWorktree(repo, "ok", env);
+    // A corrupt object only the reflog names: `git log -g` exits 128, and no branch walk reaches it.
+    const commit = reflogOnlyCommit(kept, env);
+    const file = fixtureGit(repo, ["rev-parse", "--path-format=absolute", "--git-path", `objects/${commit.slice(0, 2)}/${commit.slice(2)}`], env);
+    rmSync(file, { force: true });
+    writeFileSync(file, "not a git object");
+    const r = recover(repo, env, "worktrees");
+    expect(r.status, `${r.stdout}\n${r.stderr}`).toBe(0);
+    const lines = r.stdout.split("\n");
+    expect(lines[0]).toBe("1 .claude/worktrees/ok agent-ok removable");
+    expect(lines[1]).toMatch(/^refused \.claude\/worktrees\/kept: git (log|rev-list) failed: \S/);
   });
 
   it("a worktree git cannot read is refused by name, and the others are still listed", () => {
