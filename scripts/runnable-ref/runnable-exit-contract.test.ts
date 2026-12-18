@@ -311,6 +311,24 @@ function renderRenameFault(name: Runnable = "claim"): Parameters<typeof runFault
   return { kind: "fs", fn: "renameSync", site, code: "EIO" };
 }
 
+/**
+ * renderRenameFault scoped to the render's own call of atomicWrite, by its caller renderNowRunning (plan 49-11). claim.js
+ * writes through atomicWrite in three places: the adoption's record (plan 49-11), the `returned:` mark that the sweep and
+ * `release` put on a subtask before they move it (plan 49-12, WR-10), and the render. A row about the render's rename
+ * must fail the render, never the write before it.
+ */
+function claimRenderRenameFault(): Parameters<typeof runFaulted>[2] {
+  const url = scriptUrl(HOST.claim);
+  const callers = callingSites(HOST.claim, "atomicWrite");
+  expect(callers.map((c) => c.scope).sort(), "PREMISE: the adoption, the mark and the render write through atomicWrite").toEqual([
+    "adoptClaim",
+    "markClaimedCopy",
+    "renderNowRunning",
+  ]);
+  const render = callers.find((c) => c.scope === "renderNowRunning") as { readonly line: number };
+  return { ...renderRenameFault(), via: { url, line: render.line } };
+}
+
 const NOW_RUNNING_REL = `${QUEUE_REL}/now-running.md`;
 
 /** The ambient root names, blank, so the dial of a note.js row comes from its fixture. */
@@ -463,7 +481,8 @@ describe("EXIT-1: claim.js, an unexpected throw past every inner catch is exit 2
 
   it("sweep: an EIO at the render's rename says the reclaim stands and the log was not rendered", () => {
     const root = staleQueueRepo();
-    const r = runWith("claim", ["sweep", "--root", root], renderRenameFault());
+    // 2026-12-18, plan 49-12 (WR-10): scoped to the render, since the reclaim's mark writes through atomicWrite first.
+    const r = runWith("claim", ["sweep", "--root", root], claimRenderRenameFault());
     expectStopped("claim", r);
     expect(r.stderr).toContain("reclaimed t1");
     expect(r.stderr).toContain(`${NOW_RUNNING_REL} was not rendered.`);
@@ -483,7 +502,8 @@ describe("EXIT-1: claim.js, an unexpected throw past every inner catch is exit 2
 
   it("release: an EIO at the render's rename says the release stands and the log was not rendered", () => {
     const root = claimedQueueRepo();
-    const r = runWith("claim", ["release", "t1", "--root", root], renderRenameFault());
+    // 2026-12-18, plan 49-12 (WR-10): scoped to the render, since the release's mark writes through atomicWrite first.
+    const r = runWith("claim", ["release", "t1", "--root", root], claimRenderRenameFault());
     expectStopped("claim", r);
     expect(r.stderr).toContain("t1 returned to pending/ and its claim was released.");
     expect(r.stderr).toContain(`${NOW_RUNNING_REL} was not rendered.`);
@@ -506,15 +526,8 @@ describe("EXIT-1: claim.js, an unexpected throw past every inner catch is exit 2
 
   it("adopt: an EIO at the render's rename says the adoption stands and the log was not rendered", () => {
     const root = claimedQueueRepo();
-    const fault = renderRenameFault();
-    const url = scriptUrl(HOST.claim);
-    const callers = callingSites(HOST.claim, "atomicWrite");
-    expect(callers.map((c) => c.scope).sort(), "PREMISE: the render and the adoption write through atomicWrite").toEqual([
-      "adoptClaim",
-      "renderNowRunning",
-    ]);
-    const render = callers.find((c) => c.scope === "renderNowRunning") as { readonly line: number };
-    const r = runWith("claim", ["adopt", "t1", "--root", root], { ...fault, via: { url, line: render.line } });
+    // 2026-12-18, plan 49-12: the scoping moved into claimRenderRenameFault, whose premise names markClaimedCopy too.
+    const r = runWith("claim", ["adopt", "t1", "--root", root], claimRenderRenameFault());
     expectStopped("claim", r);
     expect(r.stderr).toContain("t1 was adopted by this session for grugops-qe-e2e and stays claimed.");
     expect(r.stderr).toContain(`${NOW_RUNNING_REL} was not rendered.`);
