@@ -187,7 +187,7 @@ Full phase details + milestone summary: `milestones/v3.1-ROADMAP.md` · requirem
   4. An agent on an unattended run can report a task or environment problem as a problem-report `observation` note, and `state-check.js` prints an `UNQUEUED` line for each role note that no claimed or done subtask refers to without changing its exit code, tested with fixtures shaped like the OpenCode and Pi 47-16 runs (RECOV-05, UNQ-01)
   5. `install --check` reports a recorded `kitRoot` that does not exist on this machine and a re-install replaces it; the installer's closing notes name `.grugops/factory.config.json` and print the resolved path of its field reference (`<kit>/config/factory.config.md`), and README step 1 says the same (RECOV-04, TIDY-01)
 
-**Plans:** 9/17 plans executed (49-08 to 49-17: gap closure round 1)
+**Plans:** 10/17 plans executed (49-08 to 49-17: gap closure round 1)
 
 Plans:
 **Wave 1**
@@ -200,7 +200,7 @@ Plans:
 
 **Wave 3** *(blocked on Wave 2 completion)*
 - [x] 49-03-PLAN.md — claim origin (host, session, pid), origin-aware sweep (foreign, live, unknown, dead), `claim.js release`, Workflow 17 claim-origin report (RECOV-01)
-- [ ] 49-10-PLAN.md — gap fix: one outcome per checkout, second tries for an unreadable index or a lost `.git` file, reflog-only commits refused (WR-01, -02, -03, -05, -06) (RECOV-02, RECOV-03)
+- [x] 49-10-PLAN.md — gap fix: one outcome per checkout, second tries for an unreadable index or a lost `.git` file, reflog-only commits refused (WR-01, -02, -03, -05, -06) (RECOV-02, RECOV-03)
 
 **Wave 4** *(blocked on Wave 3 completion)*
 - [x] 49-04-PLAN.md — recover.js salvage: temporary-index snapshot to a local salvage branch, unverified observation, Workflow 17 salvage step (RECOV-02)
@@ -299,7 +299,7 @@ Plans:
 
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
-| 49. Safe runs, recovery and claim check | v3.2 | 9/17 | In Progress | - |
+| 49. Safe runs, recovery and claim check | v3.2 | 10/17 | In Progress | - |
 | 50. Windows CI green | v3.2 | 0/0 | Not started | - |
 | 51. Branching model | v3.2 | 0/0 | Not started | - |
 | 52. Host roadmap | v3.2 | 0/0 | Not started | - |
