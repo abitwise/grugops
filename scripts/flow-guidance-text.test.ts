@@ -4829,3 +4829,40 @@ describe("Workflow 17 names the `returned:` line and the `--keep` choice (WR-10,
     );
   });
 });
+
+// 2026-12-18, plan 49-16 (D-25, IN-02): the probe rule reads a bounded run's last line, not its exit code, to tell a
+// limit from the command's own failure, and hands a `left running:` line to the Orchestrator instead of stopping what
+// it names. The stop-before-hand-back sentence stays (BOUND-03); the new line is its one exception. The strings the
+// rule quotes must occur in the program, so the rule cannot drift from what run-bounded prints.
+describe("the probe rule reads the last line and hands leftovers to the Orchestrator (D-25, IN-02; plan 49-16)", () => {
+  const BOUNDED = section(ROLE_SWITCH, "Bounded runs and hand-back");
+  const RUN_BOUNDED_TS = readFileSync(join(ROOT, "scripts/runnable-ref/run-bounded.ts"), "utf8");
+
+  it("reads the last line to tell a limit from the command's own exit code, and no longer names exit 124 and 123 as the limits (IN-02)", () => {
+    expect(BOUNDED).toContain(
+      "Read its first line for the limits that applied. " +
+        "Its last line tells a limit (`stopped at ...`) from the command's own exit code (`finished with exit ...`).",
+    );
+    expect(ROLE_SWITCH).not.toContain("Exit 124 is the time limit and 123 the memory limit, never the command's own failure.");
+  });
+
+  it("hands a `left running:` line to the Orchestrator in a `left-running:` observation and says it in the hand-back (D-25)", () => {
+    expect(BOUNDED).toContain(
+      "On a `left running:` line, stop nothing it names, even before a hand-back: the Orchestrator decides. " +
+        "Publish an `observation` note per Workflow 16. " +
+        "Open its body with `left-running: <task-id>`, then copy the whole line, and say it in the hand-back.",
+    );
+    expect(occurrences(ROLE_SWITCH, "left-running:")).toBe(1);
+  });
+
+  it("keeps the stop-before-hand-back sentence (BOUND-03)", () => {
+    expect(BOUNDED).toContain("Before every hand-back, stop each background command you started.");
+  });
+
+  it("quotes only strings run-bounded.ts prints", () => {
+    for (const quoted of ["left running:", "stopped at ", "finished with exit "]) {
+      expect(BOUNDED, quoted).toContain(quoted.trimEnd());
+      expect(RUN_BOUNDED_TS, quoted).toContain(quoted);
+    }
+  });
+});

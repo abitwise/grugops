@@ -26,7 +26,7 @@ Design rule for the whole milestone (research): the role byte budget is 68,000 B
 
 - [x] **BOUND-01**: A role agent runs any probe, fuzzer, stress loop, benchmark or one-off script through `tools/grugops/run-bounded.js`, which enforces a wall-clock limit and kills the whole process tree on Linux, macOS and Windows.
 - [x] **BOUND-02**: `run-bounded.js` applies a memory cap where a systemd user scope exists and prints which limits applied (`memory: not enforced` otherwise).
-- [x] **BOUND-03**: Every role adapter on all six hosts carries one pointer to the probe rule in `_role-switch-protocol.md`, which also says to stop every background command the agent started before hand-back and to state that in the hand-back.
+- [x] **BOUND-03**: Every role adapter on all six hosts carries one pointer to the probe rule in `_role-switch-protocol.md`, which also says to stop every background command the agent started before hand-back and to state that in the hand-back, except processes a bounded command left running that `run-bounded.js` reports: the agent stops none of those, hands them to the Orchestrator, which decides, and says so in the hand-back.
 - [x] **BOUND-04**: The run docs say how to start the Orchestrator so a child's out-of-memory kill cannot stop it, each method marked `UNKNOWN - verify` unless run live.
 
 ### Recovery
@@ -161,4 +161,4 @@ Which phases cover which requirements. Filled during roadmap creation.
 
 ---
 *Requirements defined: 2026-12-16*
-*Last updated: 2026-12-16 after roadmap creation (Phases 49–53)*
+*Last updated: 2026-12-18 after phase 49 decision D-28 reworded BOUND-03*

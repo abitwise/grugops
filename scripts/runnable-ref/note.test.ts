@@ -12,7 +12,7 @@
 //   exit 1 → an outcome to act on: `refused FOLDER: REASON`, and nothing was written
 //   exit 2 → could not run or refused, with nothing on stdout and one `Error: ` line on stderr
 
-import { describe, it, expect, afterAll } from "vitest";
+import { describe, it, expect, afterAll, afterEach } from "vitest";
 import { spawnSync } from "node:child_process";
 import {
   appendFileSync,
@@ -1493,4 +1493,115 @@ describe("a problem report is an ordinary observation (49-02, RECOV-05)", () => 
     expect(at, "the body is printed").toBeGreaterThan(0);
     expect((lines[at + 1] as string).startsWith("    problem-report: environment: "), lines[at + 1]).toBe(true);
   });
+});
+
+// (Plan 49-16, 2026-12-18, D-25) A bounded command's leftover is handed to the Orchestrator as an ordinary `observation`
+// whose body opens `left-running: <task-id>` and then copies run-bounded's whole `left running:` line
+// (agent-factory/roles/_role-switch-protocol.md `## Bounded runs and hand-back`). This case runs the committed
+// run-bounded.js on the route without a systemd scope, writes the note through the committed note.js, reads it back,
+// and stops the leftover with the handle taken from the line read back, so the hand-over holds end to end. The child
+// is recorded by its pid and start time, and afterEach stops it by that pid, only while the start time still matches,
+// when an assertion failed before `--stop-left` ran. Nothing is stopped by name.
+describe("a left-running report is an ordinary observation (49-16, D-25)", () => {
+  /** The start time of `pid` from /proc (field 22), or null off Linux or once it has ended. */
+  function startOf(pid: number): string | null {
+    try {
+      const text = readFileSync(`/proc/${pid}/stat`, "utf8");
+      return text.slice(text.lastIndexOf(")") + 2).split(" ")[19] ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** True while `pid` names a live process this user may signal. */
+  function alive(pid: number): boolean {
+    try {
+      process.kill(pid, 0);
+      return true;
+    } catch (e) {
+      return (e as NodeJS.ErrnoException).code !== "ESRCH";
+    }
+  }
+
+  /** Wait until `pid` is gone, up to `ms`. */
+  async function goneWithin(pid: number, ms: number): Promise<boolean> {
+    const until = Date.now() + ms;
+    while (Date.now() < until) {
+      if (!alive(pid)) return true;
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    return !alive(pid);
+  }
+
+  const made: { readonly pid: number; readonly start: string | null }[] = [];
+  afterEach(() => {
+    for (const { pid, start } of made.splice(0)) {
+      if (start === null || startOf(pid) !== start) continue;
+      try {
+        process.kill(pid, "SIGKILL");
+      } catch {
+        // already gone, which is the expected state
+      }
+    }
+  });
+
+  /** The committed run-bounded.js, copied alone into an empty directory beside only a package.json. */
+  function runBoundedCopy(): string {
+    const host = mkTmp("grugops-note-run-bounded-host-");
+    const committed = join(import.meta.dirname, "run-bounded.js");
+    expect(existsSync(committed), "the committed program run-bounded.js exists").toBe(true);
+    copyFileSync(committed, join(host, "run-bounded.js"));
+    writeFileSync(join(host, "package.json"), '{"type":"module"}\n');
+    return join(host, "run-bounded.js");
+  }
+
+  /** run-bounded with PATH set to an empty folder, so no systemd-run is found and the run takes the route without a scope. */
+  function runBounded(js: string, args: readonly string[], extra: NodeJS.ProcessEnv = {}): Ran {
+    const env = { ...HOST_ENV, ...extra, PATH: mkTmp("grugops-note-empty-path-") };
+    const r = spawnSync(process.execPath, [js, ...args], { encoding: "utf8", cwd: mkTmp("grugops-note-run-bounded-cwd-"), env, timeout: 30_000 });
+    expect(r.error, "run-bounded did not finish in bounded time").toBeUndefined();
+    return { status: r.status, stdout: r.stdout ?? "", stderr: r.stderr ?? "" };
+  }
+
+  it.skipIf(process.platform !== "linux")(
+    "the `left running:` line goes into an observation through note.js, reads back, and its handle stops the child through --stop-left",
+    async () => {
+      const js = runBoundedCopy();
+      const pidFile = join(mkTmp("grugops-note-left-pid-"), "child.pid");
+      const leave =
+        "const { spawn } = require('node:child_process');" +
+        "const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });" +
+        "require('node:fs').writeFileSync(process.env.PID_FILE, String(child.pid)); process.exit(0);";
+      const ran = runBounded(js, ["--", process.execPath, "-e", leave], { PID_FILE: pidFile });
+      expect(existsSync(pidFile), "PREMISE: the command started its child and wrote its pid").toBe(true);
+      const pid = Number(readFileSync(pidFile, "utf8"));
+      made.push({ pid, start: startOf(pid) });
+      expect(ran.status, ran.stderr).toBe(0);
+      const left = ran.stderr.split("\n").filter((l) => l.startsWith("run-bounded: left running: "));
+      expect(left, ran.stderr).toHaveLength(1);
+      const line = left[0] as string;
+      expect(alive(pid), "the run stops nothing it reports").toBe(true);
+
+      const root = repo();
+      const head = ["--kind", "observation", "--by", "qe-e2e", "--confidence", "high", "--ref", "ABC-1"];
+      const id = notedId(note(root, "add", "t1", ...head, "--body", `left-running: t1\n${line}`), "t1");
+      const read = note(root, "read", "t1");
+      expect(read.status, read.stdout + read.stderr).toBe(0);
+      const lines = read.stdout.slice(0, -1).split("\n");
+      expect(lines[1]).toBe(`note ${id}`);
+      expect(lines).toContain("  kind: observation");
+      const at = lines.indexOf("  body:");
+      expect(at, "the body is printed").toBeGreaterThan(0);
+      expect(lines[at + 1]).toBe("    left-running: t1");
+      expect(lines[at + 2]).toBe(`    ${line}`);
+      const m = /; handle (\S+)$/.exec((lines[at + 2] as string).trim());
+      expect(m, lines[at + 2]).not.toBeNull();
+      const handle = (m as RegExpExecArray)[1] as string;
+
+      const stopped = runBounded(js, ["--stop-left", handle]);
+      expect(stopped.status, stopped.stdout + stopped.stderr).toBe(0);
+      expect(stopped.stdout).toBe(`stopped ${handle} (1 process)\n`);
+      expect(await goneWithin(pid, 3000), `child ${pid} still runs after --stop-left`).toBe(true);
+    },
+  );
 });

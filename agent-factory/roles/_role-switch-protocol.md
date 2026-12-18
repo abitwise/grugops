@@ -39,7 +39,8 @@ Only the coordinator spawns, and only on Claude Code. In either mode the invaria
 Run every probe, fuzzer, stress loop, benchmark or one-off script through `node tools/grugops/run-bounded.js -- <command> [args]`.
 Route any command likely to outlast the host's tool timeout the same way. Gate commands keep their own runner.
 Pass `--time <seconds>` or `--memory <size>` only to ask for other limits, never above the ceilings.
-Read its first line for the limits that applied. Exit 124 is the time limit and 123 the memory limit, never the command's own failure.
+Read its first line for the limits that applied. Its last line tells a limit (`stopped at ...`) from the command's own exit code (`finished with exit ...`).
+On a `left running:` line, stop nothing it names, even before a hand-back: the Orchestrator decides. Publish an `observation` note per Workflow 16. Open its body with `left-running: <task-id>`, then copy the whole line, and say it in the hand-back.
 If `tools/grugops/run-bounded.js` is absent, do not run the probe, and name the scripted install in the hand-back.
 
 Stop only what you started, by its process id, never by its name.
