@@ -23,6 +23,13 @@
 //   - `release TASK` returns claimed/TASK/TASK.md to pending/ and releases the claim, whatever its origin (plan 49-03,
 //     D-12). It is run only on a named human's word, for a claim the sweep left for a human, and the Orchestrator then
 //     records a `decision` note naming that human. It never reads the claim record. Keeping a claim needs no command.
+//   - `adopt TASK` gives a dead claim a living holder before Workflow 17 re-spawns its agent (plan 49-11, CR-02, D-26).
+//     Only a claim that classes as `dead` when it is read again under the lock is adopted: the origin lines and `at` are
+//     rewritten for this session, and `by`, `agent` and `level` stay as the record names them. So the origin lines name
+//     the session that holds the claim now, and every later sweep reads an adopted claim as `live` while this session
+//     runs. A foreign, live, unknown or tampered claim is left byte for byte as it was. There is no `--by`.
+//     A host that gives no CLAUDE_PID still adopts, and its record then says `pid: unknown`, so the next session start
+//     reads it as `unknown` and asks a named human: the stated limit D-26 accepted, the rule D-08 to D-11 set.
 //   - `free` prints queue.wip_limit minus the claimed/ count read from disk, the number a refill trusts. It writes nothing.
 // A command that changes the queue renders the log before it reports (D-02). Two commands run in parallel each render
 // and the last rename wins, so the log can lag the disk until the next render, and `free` counts claimed/ from disk.
@@ -39,13 +46,18 @@
 //            (origin not recorded or not readable; a named human decides)` line each, each group in name order. No
 //            line names a host id or a hostname (D-09). For `release` the line is `released TASK`, `released TASK
 //            (already done)` when the subtask already sits in done/, or `released TASK (no subtask to return)` when
-//            the claim directory held no subtask anywhere; each removes the claim directory.
+//            the claim directory held no subtask anywhere; each removes the claim directory. For `adopt` the line is
+//            `adopted TASK by ADAPTER`, the adapter the record names.
 //   exit 1 → an outcome to act on, never an error: stdout holds one line (`lost TASK`; `not-done TASK: ...`, which
 //            leaves the task in claimed/; or `refused TASK: lens tasks of FOLDER are still open: ...` or
 //            `refused TASK: PATH cannot be judged (...); ...`, which leave the task in pending/ and name each open lens
 //            task or each file the gate cannot judge, see THE SYNTHESIS WAITS below); for `release`, `not-claimed TASK`
 //            when there is no claim directory, or `kept TASK (pending/TASK.md already exists, so the claim stays)`,
-//            both of which change nothing.
+//            both of which change nothing; for `adopt`, `not-adopted TASK: REASON`, which changes nothing, where
+//            REASON is one of seven fixed strings: `there is no claim`, `another session is taking it over`, `its
+//            process is still running`, `it was claimed on another machine`, `its origin cannot be read`, `it holds
+//            no subtask`, `its record names no adapter to start`. The loser of two adoptions gets this line and
+//            re-spawns nothing.
 //   exit 2 → could not run or refused: a bad argument, a root with no .grugops directory, a symbolic link or a
 //            non-directory on the way to the queue, a task name outside the allowlist, a refused owner, a level outside
 //            the closed set, no pending subtask, a task already in done/, a task with no claim directory, a tampered
@@ -117,7 +129,7 @@ import * as nodePath from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import { closeSync, constants as fsConstants, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, realpathSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { join, parse, resolve, sep } from "node:path";
-export const RUNNABLE_SET_STAMP = "sha256:ad1af3375ef0782d33774d9ae57644efe55599c0cf5692f13da4a771c6642e0c";
+export const RUNNABLE_SET_STAMP = "sha256:1fee0d926abf0c96d473bea821cab3efaabcd5c163b7ed151e7c2ccd6b686f25";
 export const RUNNABLE_SET = Object.freeze(["claim.js", "note.js", "recover.js", "run-bounded.js", "state-check.js", "state-roll.js", "trace-render.js", "upstream.js"]);
 export const RUNNABLE_SELF = "claim.js";
 // from install/state-layout.ts
@@ -300,24 +312,9 @@ export function classifyClaimOrigin(fields, thisHost, liveness) {
 }
 function takeClaim(queueRoot, task, by, fields) {
     assertSafeQueueTask(task);
-    // Field-injection guard (CR-02): `by` is written raw into claim.md frontmatter. A newline would
-    // smuggle a forged `at:` line ahead of the real one, and sweepStale's first-match regex would
-    // then read the forged timestamp — making a stale claim un-sweepable forever (queue-lock DoS).
-    // Reject any `by`, `agent` or `level` carrying a CR or LF before writing the record: all three are
-    // written raw, ahead of `at:`. The three origin values (plan 49-03, T-49-10) are written raw after
-    // `at:`, and a newline there would smuggle a second `host:`, `session:`, `pid:` or `at:` line.
-    for (const [name, value] of [
-        ["by", by],
-        ["agent", fields.agent],
-        ["level", fields.level],
-        ["host", fields.origin?.host],
-        ["session", fields.origin?.session],
-        ["pid", fields.origin?.pid],
-    ]) {
-        if (value !== undefined && /[\r\n]/.test(value)) {
-            throw new Error(`claim: invalid "${name}" — must be single-line (no embedded newline): ${JSON.stringify(value)}`);
-        }
-    }
+    // The record is built before the claim directory, so a value the guard refuses leaves no directory behind.
+    const at = new Date().toISOString();
+    const record = claimRecordText(task, by, at, fields);
     const claimDir = join(queueRoot, "claimed", task);
     try {
         mkdirSync(claimDir); // atomic create-or-fail (NOT recursive — a missing claimed/ parent is a real ENOENT)
@@ -329,14 +326,8 @@ function takeClaim(queueRoot, task, by, fields) {
         throw e; // ENOENT (claimed/ parent missing) / EACCES / ... are genuine failures
     }
     // Won the claim: record the now-running registry entry for the stale sweep. ISO-8601 `at`.
-    const at = new Date().toISOString();
-    const agent = fields.agent === undefined ? "" : `agent: ${fields.agent}\n`;
-    const level = fields.level === undefined ? "" : `level: ${fields.level}\n`;
-    const origin = fields.origin === undefined
-        ? ""
-        : `host: ${fields.origin.host}\nsession: ${fields.origin.session}\npid: ${fields.origin.pid}\n`;
     try {
-        writeFileSync(join(claimDir, "claim.md"), `---\nby: ${by}\n${agent}${level}at: ${at}\n${origin}task: ${task}\n---\n`, "utf8");
+        writeFileSync(join(claimDir, "claim.md"), record, "utf8");
     }
     catch (e) {
         // Give the slot back now: a directory with no record would hold it until the sweep's TTL passes.
@@ -344,6 +335,27 @@ function takeClaim(queueRoot, task, by, fields) {
         throw e;
     }
     return at;
+}
+function claimRecordText(task, by, at, fields) {
+    for (const [name, value] of [
+        ["by", by],
+        ["agent", fields.agent],
+        ["level", fields.level],
+        ["at", at],
+        ["host", fields.origin?.host],
+        ["session", fields.origin?.session],
+        ["pid", fields.origin?.pid],
+    ]) {
+        if (value !== undefined && /[\r\n]/.test(value)) {
+            throw new Error(`claim: invalid "${name}" — must be single-line (no embedded newline): ${JSON.stringify(value)}`);
+        }
+    }
+    const agent = fields.agent === undefined ? "" : `agent: ${fields.agent}\n`;
+    const level = fields.level === undefined ? "" : `level: ${fields.level}\n`;
+    const origin = fields.origin === undefined
+        ? ""
+        : `host: ${fields.origin.host}\nsession: ${fields.origin.session}\npid: ${fields.origin.pid}\n`;
+    return `---\nby: ${by}\n${agent}${level}at: ${at}\n${origin}task: ${task}\n---\n`;
 }
 export function isOrchestratorName(name) {
     return name.toLowerCase().replace(/^grugops-/, "") === "orchestrator";
@@ -655,6 +667,80 @@ export function releaseClaim(queueRoot, task) {
     const finished = queueEntry(stagePath(queueRoot, task, "done")) !== null;
     rmSync(claimDir, { recursive: true, force: true });
     return { kind: finished ? "released-done" : "no-subtask" };
+}
+export const ADOPT_LOCK_NAME = "adopting";
+export const ADOPT_REASONS = Object.freeze({
+    noClaim: "there is no claim",
+    locked: "another session is taking it over",
+    live: "its process is still running",
+    foreign: "it was claimed on another machine",
+    unknown: "its origin cannot be read",
+    noSubtask: "it holds no subtask",
+    noAdapter: "its record names no adapter to start",
+});
+function errnoCode(e) {
+    return e.code;
+}
+export function adoptClaim(queueRoot, task, origin, context) {
+    assertSafeQueueTask(task);
+    const notAdopted = (reason) => ({ kind: "not-adopted", reason });
+    const claimDir = join(queueRoot, "claimed", task);
+    if (queueEntry(claimDir)?.isDirectory() !== true)
+        return notAdopted(ADOPT_REASONS.noClaim);
+    const lock = join(claimDir, ADOPT_LOCK_NAME);
+    try {
+        mkdirSync(lock); // atomic create-or-fail, NOT recursive: a claim directory that went is a real ENOENT
+    }
+    catch (e) {
+        if (errnoCode(e) === "EEXIST")
+            return notAdopted(ADOPT_REASONS.locked);
+        if (errnoCode(e) === "ENOENT")
+            return notAdopted(ADOPT_REASONS.noClaim);
+        throw e;
+    }
+    // From here every outcome that leaves the claim standing removes the lock; a throw leaves it (see above).
+    const leave = (reason) => {
+        rmSync(lock, { recursive: true, force: true });
+        return notAdopted(reason);
+    };
+    try {
+        const text = readClaimRecord(join(claimDir, "claim.md"));
+        const subtask = queueEntry(stagePath(queueRoot, task, "claimed"));
+        // A directory with neither a record nor a subtask is what a finishing `done`, `release` or reclaim leaves for an
+        // instant before the directory itself goes: no claim.
+        if (text === null && subtask === null)
+            return leave(ADOPT_REASONS.noClaim);
+        const fields = text === null ? null : claimRecordFields(text);
+        const originClass = classifyClaimOrigin(fields, context.host, context.liveness);
+        if (originClass !== "dead" || fields === null || fields.kind !== "record") {
+            if (originClass === "live")
+                return leave(ADOPT_REASONS.live);
+            if (originClass === "foreign")
+                return leave(ADOPT_REASONS.foreign);
+            return leave(ADOPT_REASONS.unknown);
+        }
+        if (subtask === null || !subtask.isFile())
+            return leave(ADOPT_REASONS.noSubtask);
+        const adapterKnown = claimOwnerRefusal(fields.by) === null &&
+            (fields.agent === "" || isSafeQueueName(fields.agent)) &&
+            (fields.level === "" || CLAIM_LEVELS.some((known) => known === fields.level));
+        if (!adapterKnown)
+            return leave(ADOPT_REASONS.noAdapter);
+        const record = claimRecordText(task, fields.by, new Date().toISOString(), {
+            agent: fields.agent === "" ? undefined : fields.agent,
+            level: fields.level === "" ? undefined : fields.level,
+            origin,
+        });
+        atomicWrite(join(claimDir, "claim.md"), record);
+        rmSync(lock, { recursive: true, force: true });
+        return { kind: "adopted", by: fields.by };
+    }
+    catch (e) {
+        // The running agent's `done` or a human's `release` removed the claim directory under the lock.
+        if (errnoCode(e) === "ENOENT")
+            return leave(ADOPT_REASONS.noClaim);
+        throw e;
+    }
 }
 export function claimedEntryNames(queueRoot) {
     const entries = readdirSync(join(queueRoot, "claimed"), { withFileTypes: true });
@@ -1422,7 +1508,8 @@ function codeOf(e) {
 }
 const USAGE = "Usage: node claim.js claim <task> --by <adapter> [--level <level>] [--root <dir>] | " +
     "node claim.js done <task> [--root <dir>] | node claim.js now-running [--root <dir>] | " +
-    "node claim.js sweep [--root <dir>] | node claim.js release <task> [--root <dir>] | node claim.js free [--root <dir>]";
+    "node claim.js sweep [--root <dir>] | node claim.js release <task> [--root <dir>] | node claim.js adopt <task> [--root <dir>] | " +
+    "node claim.js free [--root <dir>]";
 /** The config file under .grugops/. install/state-layout.ts has no constant for it, so it is typed here, once. */
 const CONFIG_NAME = "factory.config.json";
 /** The in-flight log this program renders. */
@@ -1440,6 +1527,7 @@ const COMMANDS = new Map([
     ["now-running", { task: false, flags: ["--root"] }],
     ["sweep", { task: false, flags: ["--root"] }],
     ["release", { task: true, flags: ["--root"] }],
+    ["adopt", { task: true, flags: ["--root"] }],
     ["free", { task: false, flags: ["--root"] }],
 ]);
 const args = process.argv.slice(2);
@@ -1873,6 +1961,53 @@ function runRelease(task) {
         process.stdout.write(`released ${printable(task)} (no subtask to return)\n`);
     }
 }
+/**
+ * `adopt` (plan 49-11, CR-02, D-26): the rules are all adoptClaim's. Workflow 17 runs it before it re-spawns the agent of
+ * a dead claim, and re-spawns only on `adopted`. The claim directory is asked of the root-chain owner first, as `release`
+ * does, so a link there stops the command before anything is written, and a missing one is `not-adopted` with no queue
+ * directory created. The origin is built as `claim` builds it, from this session's host program. There is no `--by`: the
+ * adapter is the one the record names. `queueChange` is set before the call, so a stop inside the adoption is never
+ * reported as no change.
+ */
+function runAdopt(task) {
+    try {
+        assertSafeQueueTask(task);
+    }
+    catch (e) {
+        couldNotRun(`${e.message}.`);
+    }
+    const claimDirRel = `${QUEUE_CLAIMED_REL}/${task}`;
+    const claimDir = rootChainPresence(root, claimDirRel, "directory");
+    if (claimDir.kind === "absent") {
+        process.stdout.write(`not-adopted ${printable(task)}: ${ADOPT_REASONS.noClaim}\n`);
+        process.exitCode = 1;
+        return;
+    }
+    const claimDirProblem = directoryProblem(claimDir);
+    if (claimDirProblem !== null)
+        couldNotRun(`${claimDirRel} cannot be used: ${claimDirProblem}.`);
+    ensureQueueDirs();
+    queueChange =
+        `the adoption of ${task} may have stopped half way; if ${claimDirRel}/${ADOPT_LOCK_NAME}/ is left, every sweep ` +
+            "lists the claim as unknown for a named human.";
+    let outcome;
+    try {
+        const origin = claimOrigin(process.env.CLAUDE_PID, process.env.CLAUDE_CODE_SESSION_ID, nodeOs.hostname());
+        const context = { host: hostId(nodeOs.hostname()), liveness: (pid) => pidLiveness(pid) };
+        outcome = adoptClaim(queueRoot, task, origin, context);
+    }
+    catch (e) {
+        couldNotRun(`${e.message}.`);
+    }
+    if (outcome.kind === "not-adopted") {
+        queueChange = ""; // every refusal leaves the claim as it was and removes the lock it took
+        process.stdout.write(`not-adopted ${printable(task)}: ${printable(outcome.reason)}\n`);
+        process.exitCode = 1;
+        return;
+    }
+    renderAfter(`${task} was adopted by this session for ${outcome.by} and stays claimed.`);
+    process.stdout.write(`adopted ${printable(task)} by ${printable(outcome.by)}\n`);
+}
 /** `free`: the claimed/ count comes from disk on every call, and nothing is written. */
 function runFree() {
     const config = readQueueConfig();
@@ -1905,6 +2040,8 @@ else if (command === "sweep")
     runSweep();
 else if (command === "release")
     runRelease(positional[0]);
+else if (command === "adopt")
+    runAdopt(positional[0]);
 else if (command === "free")
     runFree();
 else
