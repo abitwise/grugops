@@ -26,6 +26,7 @@ import {
 import { tmpdir, totalmem } from "node:os";
 import { delimiter, join } from "node:path";
 import { formatGiB, memoryBytesFromPercent } from "../bounded-run-model.js";
+import { skipLine, stageShapeOrSkip } from "../check-platform-shapes.js";
 
 const HERE = import.meta.dirname;
 const RUN_BOUNDED_JS = join(HERE, "run-bounded.js");
@@ -647,7 +648,12 @@ describe("left running off the scope route: reported with a handle, never stoppe
   it.skipIf(LINUX_SKIP !== null)("a child whose name holds a control character is printed without it", async () => {
     const cwd = mkTmp("grugops-run-bounded-left-name-");
     const fifo = join(cwd, "ff");
-    expect(spawnSync("mkfifo", [fifo]).status, "PREMISE: mkfifo made a FIFO").toBe(0);
+    // 2026-12-18, plan 49-17: the FIFO is staged through the corpus constructor, as every test-side FIFO is (plan 33-05).
+    const skipped = stageShapeOrSkip("FIFO", fifo, "scripts/runnable-ref/run-bounded.test.ts: a FIFO the leftover child reads (plan 49-15)");
+    if (skipped !== null) {
+      console.warn(skipLine(skipped, "the other left-running cases of this block, whose children need no FIFO"));
+      return;
+    }
     const script = join(cwd, "sl\u0001eep");
     writeFileSync(script, `#!/bin/sh\nread x < ${JSON.stringify(fifo)}\n`, { mode: 0o755 });
     const pidFile = join(cwd, "children.pid");
