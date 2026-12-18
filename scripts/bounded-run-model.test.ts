@@ -8,6 +8,7 @@
 import { describe, expect, it } from "vitest";
 import {
   BOUNDED_RUN_DEFAULTS,
+  BOUNDED_RUN_MAX_SECONDS,
   RUN_BOUNDED_EXIT,
   boundedRunFindings,
   formatGiB,
@@ -188,6 +189,63 @@ describe("parseBoundedRunConfig: read at use, never throws, refuses a damaged fi
     }
   });
 });
+describe("BOUNDED_RUN_MAX_SECONDS: no time limit is longer than a Node timer holds (WR-08; plan 49-14)", () => {
+  const CAUSE = "a limit a human set cannot be read, so fix the file first";
+
+  it("is 2147483, the whole seconds in the largest Node timer delay of 2147483647 ms", () => {
+    expect(BOUNDED_RUN_MAX_SECONDS).toBe(2147483);
+    expect(BOUNDED_RUN_MAX_SECONDS * 1000).toBeLessThanOrEqual(2147483647);
+    expect((BOUNDED_RUN_MAX_SECONDS + 1) * 1000).toBeGreaterThan(2147483647);
+  });
+
+  it("--time 2147483 is accepted under a ceiling of 2147483", () => {
+    expect(parseTimeArg("2147483", 2147483)).toEqual({ kind: "ok", seconds: 2147483 });
+  });
+
+  for (const ceiling of [2147484, 3000000, 99999999]) {
+    it(`--time 2147484 is refused under a ceiling of ${ceiling}, naming the maximum`, () => {
+      const r = parseTimeArg("2147484", ceiling);
+      expect(r.kind).toBe("refused");
+      if (r.kind !== "refused") throw new Error("unreachable");
+      expect(r.reason).toContain("2147483");
+      expect(r.reason).toContain("about 24.8 days");
+    });
+  }
+
+  it("a time ceiling of 2147483 in the config is kept", () => {
+    const c = parseBoundedRunConfig('{"bounded_run":{"time_ceiling_seconds":2147483}}');
+    expect(c.kind).toBe("ok");
+    if (c.kind !== "ok") throw new Error("unreachable");
+    expect(c.time_ceiling_seconds).toBe(2147483);
+    expect(c.notes).toEqual([]);
+  });
+
+  it("a time ceiling of 2147484 in the config is refused naming the key and the maximum", () => {
+    const c = parseBoundedRunConfig('{"bounded_run":{"time_ceiling_seconds":2147484}}');
+    expect(c.kind, JSON.stringify(c)).toBe("refused");
+    if (c.kind !== "refused") throw new Error("unreachable");
+    expect(c.reason).toBe(`bounded_run.time_ceiling_seconds is above 2147483; ${CAUSE}`);
+  });
+
+  it("a time default of 2147484 in the config falls back to 600 with a note", () => {
+    const c = parseBoundedRunConfig('{"bounded_run":{"time_default_seconds":2147484}}');
+    expect(c.kind, JSON.stringify(c)).toBe("ok");
+    if (c.kind !== "ok") throw new Error("unreachable");
+    expect(c.time_default_seconds).toBe(600);
+    expect(c.notes).toEqual(["bounded_run.time_default_seconds is above 2147483, default 600"]);
+  });
+
+  it("the validator reports a time value above 2147483, naming the key, and accepts 2147483", () => {
+    for (const key of ["time_ceiling_seconds", "time_default_seconds"]) {
+      const f = boundedRunFindings({ [key]: 2147484 });
+      expect(f).toHaveLength(1);
+      expect(f[0]).toContain(`bounded_run.${key} must be at most 2147483 (about 24.8 days)`);
+    }
+    expect(boundedRunFindings({ time_ceiling_seconds: 2147483 })).toEqual([]);
+    expect(boundedRunFindings({ time_default_seconds: 2147483, time_ceiling_seconds: 2147483 })).toEqual([]);
+  });
+});
+
 describe("boundedRunFindings: the validator's findings, each naming bounded_run.<key>", () => {
   it("a full good object has no finding", () => {
     expect(

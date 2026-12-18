@@ -4960,6 +4960,22 @@ describe("bounded_run config arm (49-01)", () => {
     });
   }
 
+  it("a time ceiling above 2147483 is refused naming the key and the maximum, and 2147483 passes (WR-08; plan 49-14)", () => {
+    const over = runFixture(kitWithConfig((c) => {
+      c.bounded_run = { time_ceiling_seconds: 2147484 };
+    }));
+    expect(over.status).not.toBe(0);
+    const lines = out(over).split("\n").filter((l) => l.includes("agent-factory/config/factory.config.json:"));
+    expect(lines.join("\n"), out(over)).toContain(
+      "bounded_run.time_ceiling_seconds must be at most 2147483 (about 24.8 days); it is 2147484",
+    );
+    const at = runFixture(kitWithConfig((c) => {
+      c.bounded_run = { time_ceiling_seconds: 2147483 };
+    }));
+    expect(out(at)).toContain("ALL CHECKS PASSED");
+    expect(at.status).toBe(0);
+  });
+
   it("a bounded_run that is not an object is refused", () => {
     const r = runFixture(kitWithConfig((c) => {
       c.bounded_run = "fast";

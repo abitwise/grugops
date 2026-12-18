@@ -272,6 +272,28 @@ describe("a damaged config is refused before anything starts (WR-07; plan 49-14)
     });
   }
 
+  it("a time ceiling of 2147484 is refused with exit 125 naming the maximum (WR-08)", () => {
+    const { cwd, config } = withConfig("grugops-run-bounded-over-max-", '{"bounded_run":{"time_ceiling_seconds":2147484}}\n');
+    const { marker, argv } = marked(cwd);
+    const r = run(cwd, ["--time", "5", "--", ...argv]);
+    expect(r.status, r.stderr).toBe(125);
+    const out = lines(r);
+    expect(out, r.stderr).toHaveLength(1);
+    expect(out[0]).toContain(config);
+    expect(out[0]).toContain("bounded_run.time_ceiling_seconds is above 2147483");
+    expect(existsSync(marker), "the command never started").toBe(false);
+  });
+
+  it("--time 2147483 under a ceiling of 2147483 runs a short command to its own exit 0 (WR-08)", () => {
+    const { cwd } = withConfig("grugops-run-bounded-at-max-", '{"bounded_run":{"time_ceiling_seconds":2147483}}\n');
+    const { marker, argv } = marked(cwd);
+    const r = run(cwd, ["--time", "2147483", "--", ...argv]);
+    expect(r.status, r.stderr).toBe(0);
+    expect(lines(r)[0]).toMatch(/^run-bounded: time 2147483 s enforced; memory/);
+    expect(lines(r).at(-1)).toBe("run-bounded: finished with exit 0");
+    expect(existsSync(marker)).toBe(true);
+  });
+
   it("an unusable default is kept with a note and the built-in number, and the command runs (D-04)", () => {
     const { cwd } = withConfig("grugops-run-bounded-bad-default-", '{"bounded_run":{"time_default_seconds":"60"}}\n');
     const { marker, argv } = marked(cwd);
