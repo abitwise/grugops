@@ -5,16 +5,16 @@ milestone_name: Branching, safe runs and roadmap
 current_phase: 49
 current_phase_name: Safe runs, recovery and claim check
 status: executing
-stopped_at: Completed 49-13-PLAN.md
-last_updated: "2026-12-18T10:44:39.743Z"
+stopped_at: Completed 49-14-PLAN.md
+last_updated: "2026-12-18T10:59:39.515Z"
 last_activity: 2026-12-18
 last_activity_desc: Phase 49 execution started
-state_head: b82f4ec62672eb2f616cbc83bf7f0fb5b5018a3b
+state_head: 1160b2b6e038e507c28b5d8cdb38796db58fc877
 progress:
   total_phases: 5
   completed_phases: 0
   total_plans: 17
-  completed_plans: 13
+  completed_plans: 14
   percent: 0
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-16 at the v3.2 milestone start)
 ## Current Position
 
 Phase: 49 (Safe runs, recovery and claim check) — EXECUTING
-Plan: 14 of 17
+Plan: 15 of 17
 Status: Ready to execute
 Last activity: 2026-12-18 — Phase 49 execution started
 
@@ -1058,6 +1058,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 49 P11 | 14min | 2 tasks | 24 files |
 | Phase 49 P12 | 30min | 2 tasks | 26 files |
 | Phase 49 P13 | 15min | 3 tasks | 25 files |
+| Phase 49 P14 | 12min | 3 tasks | 25 files |
 
 ## Accumulated Context
 
@@ -3045,6 +3046,8 @@ Recent decisions affecting current work:
 - [Phase 49]: 49-12: the keep path removes the claim directory through removeReclaimedClaim, the adoption lock last; claim.js render-fault rows are scoped to renderNowRunning (claimRenderRenameFault)
 - [Phase 49]: Phase 49-13: salvage-left lines carry fixed text only (REFUSED_REASON beside LEFT_OUT_REASON); a force-added ignored file's not-salvaged line counts like every left-out reason, the ignored WHERE PATH lines give none
 - [Phase 49]: Phase 49-13: Workflow 17 step 4 starts the new agent in a fresh worktree (git worktree add -b <new-branch> .claude/worktrees/<name> HEAD) whenever a salvage-left line is still printed, and asks a named human at once when git cannot make it (D-29, D-30); a test runs the command as worded
+- [Phase 49]: Plan 49-14: a ceiling fails closed and a default fails soft. parseBoundedRunConfig refuses invalid JSON, a non-object top level or bounded_run, and an unusable ceiling, and run-bounded exits 125 naming the file; an unusable default falls back with a note (WR-07, D-04 kept)
+- [Phase 49]: Plan 49-14: BOUNDED_RUN_MAX_SECONDS = 2147483 caps every time value; parseTimeArg applies it before the ceiling, the parser refuses a longer ceiling and lets a longer default fall back, the validator reports either key (WR-08)
 
 ### Pending Todos
 
@@ -3498,8 +3501,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-18T10:44:39.673Z
-Stopped at: Completed 49-13-PLAN.md
+Last session: 2026-12-18T10:59:39.445Z
+Stopped at: Completed 49-14-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
