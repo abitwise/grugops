@@ -87,6 +87,9 @@ type Mode = (typeof MODES)[number];
  * 2026-12-18, plan 49-11: 22. removeReclaimedClaim lists a reclaimed claim directory with its own readdirSync, so it
  * removes every entry but the adoption lock first and the lock last, the one new site; the other reads of adoptClaim and
  * the sweep's lock are new calling pairs of queueEntry and readClaimRecord.
+ * 2026-12-18, plan 49-12 (WR-10): 22, unchanged; pairs 96 -> 97. markClaimedCopy reads the claimed subtask through
+ * readClaimRecord before the sweep or `release` returns it with the `returned:` mark: one new calling pair, reached
+ * in the "sweep" and "release" modes.
  */
 const CLAIM_READ_SITES = 22;
 

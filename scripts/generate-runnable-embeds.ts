@@ -297,6 +297,10 @@ export function runnableSpecs(set: readonly EmbedSpec[]): readonly EmbedSpec[] {
  * `claim.js adopt`: a session takes over a dead claim before it re-spawns the agent. It brings ADOPT_LOCK_NAME, the
  * fixed reasons and the shared record writer claimRecordText. Its Task 2 makes sweepStale take the same lock, which
  * sweepQueue reaches already, so no root is added. EMBED_SPEC_COUNT stays 9.
+ * Plan 49-12 (2026-12-18, WR-10, D-26) adds the root wasReturned of scripts/claim.ts and the root QUEUE_PENDING_REL of
+ * install/state-layout.ts to the state checker's row: a pending subtask the sweep or `release` returned carries a
+ * `returned:` line, and state-check counts the folder it names as claimed. sweepStale and releaseClaim reach the writer
+ * markReturned already, through the claim.ts row's roots. EMBED_SPEC_COUNT stays 9.
  */
 export const EMBED_SPECS: readonly EmbedSpec[] = Object.freeze([
   {
@@ -320,6 +324,7 @@ export const EMBED_SPECS: readonly EmbedSpec[] = Object.freeze([
           "QUEUE_DONE_REL",
           "QUEUE_DONE_ARCHIVE_REL",
           "QUEUE_CLAIMED_REL",
+          "QUEUE_PENDING_REL",
           "CONTEXT_REL",
           "CONTEXT_ARCHIVE_REL",
           "BUILD_REQUESTS_REL",
@@ -390,7 +395,10 @@ export const EMBED_SPECS: readonly EmbedSpec[] = Object.freeze([
           "HUMAN_STAMP_RE",
         ],
       },
-      { module: "scripts/claim.ts", roots: ["subtaskRefFolder", "isSafeQueueName", "isOrchestratorName", "unqueuedNotes"] },
+      {
+        module: "scripts/claim.ts",
+        roots: ["subtaskRefFolder", "isSafeQueueName", "isOrchestratorName", "unqueuedNotes", "wasReturned"],
+      },
       { module: "scripts/upstream-model.ts", roots: ["UPSTREAM_SOURCE_ID_RE", "UPSTREAM_OBJECT_ID_RE", "UPSTREAM_ID_RE"] },
       {
         module: "scripts/build-request-model.ts",

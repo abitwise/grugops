@@ -5,9 +5,11 @@
 // path safe. There is NO central lock manager: the directory IS the state.
 //
 //   Queue layout (CLAIM-01):  .grugops/queue/{pending,claimed,done}/
-//     pending/<task>.md       the two-line subtask file of Workflow 17 step 1: a `# subtask <task>` line
-//                             and one `ref:` line naming its .grugops/context/ folder, which a
-//                             re-queued subtask shares with the task it repeats
+//     pending/<task>.md       the subtask file of Workflow 17 step 1. The Orchestrator writes it with a
+//                             `# subtask <task>` line and one `ref:` line naming its .grugops/context/
+//                             folder, which a re-queued subtask shares with the task it repeats; a consult
+//                             synthesis subtask has one more line, `consult: synthesis`. claim.js adds one
+//                             `returned: <ISO-8601 time>` line when it returns the subtask (plan 49-12)
 //     claimed/<task>/         the claim directory — its existence IS the claim (atomic mkdir)
 //       claim.md              the "now-running" registry record: by / at / task, plus the optional
 //                             agent / level lines (D-03) (frontmatter)
@@ -663,8 +665,9 @@ function stagePath(queueRoot: string, task: string, stage: QueueStage): string {
 // machine or another, never reclaims a claim whose agent may still be working.
 //
 // THE TTL RULE, FOR A DEAD CLAIM. When `now - Date.parse(at) > ttlMs` the task is RECLAIMED: the subtask
-// file (claimed/<task>/<task>.md, if present) is returned to pending/<task>.md by atomic rename, then the
-// claim directory is released (rmSync recursive), and the task is returned in the list. Inside the TTL
+// file (claimed/<task>/<task>.md, if present) gains the `returned:` mark (markReturned, plan 49-12) and is
+// returned to pending/<task>.md by atomic rename, then the claim directory is released, and the task is
+// returned in the list. Inside the TTL
 // the task is pushed onto `dead` and left, for the Orchestrator to salvage and re-spawn (D-13). A dead
 // claim whose record has an `at` that does not parse is judged by the directory's own modified time,
 // with the same `<=` and the unrounded `mtimeMs` (WR-04). A claimed entry that is not a directory stays
@@ -757,6 +760,14 @@ export function sweepStale(
         rmSync(lock, { recursive: true, force: true });
         lists.kept?.push(task); // a newer pending file stands (WR-07)
         continue;
+      }
+      // The mark goes on before the move (plan 49-12, WR-10). A read that fails throws before anything moves, and the
+      // lock this sweep took goes first, so the claim reads as it did before the sweep.
+      try {
+        markClaimedCopy(subtask);
+      } catch (e) {
+        rmSync(lock, { recursive: true, force: true });
+        throw e;
       }
       atomicRename(subtask, pending);
     }
@@ -860,15 +871,51 @@ export function sweepQueue(
   };
 }
 
+// ── markReturned / wasReturned: the queue remembers that a returned task was claimed (plan 49-12, WR-10, D-26). ──
+// A subtask the sweep reclaims or a human releases goes back to pending/, and the role notes its agent wrote stay in the
+// folder its `ref:` line names. Without a record of the claim, state-check would report those notes as work that skipped
+// the queue (UNQUEUED). So sweepStale and releaseClaim add one line `returned: <ISO-8601 time>` to the claimed copy, by
+// atomicWrite, before the atomic rename that returns it: a stop in between leaves a marked copy in claimed/ and never a
+// half-written file. Nothing else writes the line; a claim, an adoption and `done` move the file with the line in it.
+// A subtask returned twice carries one line, the newest. subtaskRefFolder and subtaskConsultMark read only their own
+// lines, so the mark changes no folder and no consult mark. The line enters the queue grammar that host repositories
+// commit, so a later change has to keep reading it (D-26). A subtask a 3.1.0 or older program returned has no line.
+
+/** `text` with every line that opens with `returned:` removed and one `returned: <at>` line at the end, then one newline. */
+export function markReturned(text: string, at: string): string {
+  const lines = text.split("\n");
+  if (lines[lines.length - 1] === "") lines.pop(); // the newline that ends the text
+  const kept = lines.filter((line) => !line.startsWith("returned:"));
+  return `${[...kept, `returned: ${at}`].join("\n")}\n`;
+}
+
+// An ISO-8601 time with each field in its range. It names no clock (no Date), because state-check embeds wasReturned and
+// reads no clock (plan 45-04).
+const RETURNED_LINE_RE =
+  /^returned: \d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,9})?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)\r?$/;
+
+/** True when `text` has a line `returned: ` followed by an ISO-8601 time, and nothing after it. */
+export function wasReturned(text: string): boolean {
+  return text.split("\n").some((line) => RETURNED_LINE_RE.test(line));
+}
+
+// Marks the claimed copy at `subtask` as returned, through atomicWrite. A copy that is no regular file is returned as it
+// is, without a mark. A read or a write that fails is thrown, before the caller moves anything.
+function markClaimedCopy(subtask: string): void {
+  const text = readClaimRecord(subtask);
+  if (text === null) return;
+  atomicWrite(subtask, markReturned(text, new Date().toISOString()));
+}
+
 // ── releaseClaim: a named human's word returns a reported claim (plan 49-03, D-12). ─────────────
 // The one way out of a claim the sweep leaves for a human (`foreign`, `live`, `unknown`, `kept`). It
 // never reads the claim record or its origin: a named human has already decided, and a tampered or
-// missing record must not stop that decision. The subtask returns to pending/ by atomic rename before
-// the claim directory goes, as a reclaim does, and a pending/<task>.md that already exists stands
-// (WR-07): nothing moves and the outcome is `kept`. A claim directory whose subtask already sits in
-// done/ is removed (`released-done`); one with no subtask anywhere is removed too (`no-subtask`), as it
-// holds a slot and no work. No claim directory, or an entry there that is no directory, is
-// `not-claimed`, and nothing changes. Keeping a claim needs no command.
+// missing record must not stop that decision. The subtask gains the `returned:` mark as a reclaim gives it
+// (plan 49-12) and returns to pending/ by atomic rename before the claim directory goes, and a
+// pending/<task>.md that already exists stands (WR-07): nothing moves and the outcome is `kept`. A claim
+// directory whose subtask already sits in done/ is removed (`released-done`); one with no subtask anywhere
+// is removed too (`no-subtask`), as it holds a slot and no work. No claim directory, or an entry there that
+// is no directory, is `not-claimed`, and nothing changes. Keeping a claim needs no command.
 // It takes no adoption lock (plan 49-11): a release is a named human's decision, and a lock a dead adoption left, which
 // makes the sweep list the claim as `unknown`, is exactly what that human clears here.
 export type ReleaseOutcome =
@@ -886,6 +933,7 @@ export function releaseClaim(queueRoot: string, task: string): ReleaseOutcome {
   if (queueEntry(subtask) !== null) {
     const pending = stagePath(queueRoot, task, "pending");
     if (queueEntry(pending) !== null) return { kind: "kept" };
+    markClaimedCopy(subtask); // before the move (plan 49-12, WR-10); a read that fails throws before anything moves
     atomicRename(subtask, pending);
     rmSync(claimDir, { recursive: true, force: true });
     return { kind: "released" };

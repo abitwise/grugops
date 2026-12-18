@@ -2673,6 +2673,7 @@ const LISTED_FOLDERS = [
   NFR_DIR_REL,
   BUILD_REQUESTS_REL,
   QUEUE_CLAIMED_REL,
+  QUEUE_PENDING_REL,
   QUEUE_DONE_REL,
   QUEUE_DONE_ARCHIVE_REL,
   DECISIONS_REL,
@@ -2683,6 +2684,7 @@ const LISTED_FOLDER_NAMES = [
   "NFR_DIR_REL",
   "BUILD_REQUESTS_REL",
   "QUEUE_CLAIMED_REL",
+  "QUEUE_PENDING_REL",
   "QUEUE_DONE_REL",
   "QUEUE_DONE_ARCHIVE_REL",
   "DECISIONS_REL",
@@ -2690,14 +2692,14 @@ const LISTED_FOLDER_NAMES = [
 ];
 
 /**
- * The byte-budget key a linked folder's one finding carries; the claimed folder's is unqueued-not-checked (plan 49-06)
- * and a move-only folder's is move-only-unlisted.
+ * The byte-budget key a linked folder's one finding carries; the claimed folder's is unqueued-not-checked (plan 49-06),
+ * as is the pending folder's (plan 49-12), and a move-only folder's is move-only-unlisted.
  */
 function folderKey(folder: string): string {
   if (folder === TICKETS_REL) return "ticketBytes";
   if (folder === NFR_DIR_REL) return "nfrBytes";
   if (folder === BUILD_REQUESTS_REL) return "buildRequestBytes";
-  if (folder === QUEUE_CLAIMED_REL) return "unqueued-not-checked";
+  if (folder === QUEUE_CLAIMED_REL || folder === QUEUE_PENDING_REL) return "unqueued-not-checked";
   return "move-only-unlisted";
 }
 
@@ -2706,7 +2708,8 @@ const OVER_BUDGET_TICKET = `${TICKETS_REL}/ABC-2.md`;
 /**
  * A migrated, rendered repository with real record files in every listed folder: two tickets (ABC-2.md one byte
  * over BUDGETS.ticketBytes), one NFR file the catalog indexes, one admitted build request under its budget (plan
- * 45-04), two records in each move-only folder, and one claimed subtask (plan 49-06).
+ * 45-04), two records in each move-only folder, one claimed subtask (plan 49-06) and one returned pending subtask
+ * (plan 49-12).
  */
 function folderRepo(): string {
   const root = tracedRepo(LAYOUT_MARKER_CONTENT);
@@ -2716,6 +2719,8 @@ function folderRepo(): string {
   appendTo(root, NFR_CATALOG_REL, NFR_LINE_001);
   plant(root, `${BUILD_REQUESTS_REL}/BR-1.md`, buildRequestOfBytes(1024));
   plant(root, `${QUEUE_CLAIMED_REL}/T-5/T-5.md`, "# T-5.md\n");
+  // Plan 49-12 (WR-10): one returned pending subtask, so the pending folder's listing and record read are reached.
+  plant(root, `${QUEUE_PENDING_REL}/T-6.md`, "# subtask T-6\nreturned: 2026-12-18T10:00:00.000Z\n");
   const records: Readonly<Record<string, readonly string[]>> = {
     [QUEUE_DONE_REL]: ["T-1.md", "T-2.md"],
     [QUEUE_DONE_ARCHIVE_REL]: ["T-3.md", "T-4.md"],
@@ -2736,8 +2741,9 @@ let folderRowsRun = 0;
 let folderRowsSkipped = 0;
 
 describe("flagged: a link at a listed folder is the folder's one finding, and no file beneath it is read (plan 37-35)", () => {
-  it("LISTED_FOLDERS has 8 members, and each is a listDirectory or moveOnlyReport argument in the committed state-check.ts", () => {
-    expect(LISTED_FOLDERS).toHaveLength(8);
+  // 2026-12-18, plan 49-12 (WR-10): 8 -> 9 members, QUEUE_PENDING_REL.
+  it("LISTED_FOLDERS has 9 members, and each is a listDirectory or moveOnlyReport argument in the committed state-check.ts", () => {
+    expect(LISTED_FOLDERS).toHaveLength(9);
     const source = handWrittenCheck();
     const args = new Set(
       callsUnder(source)
@@ -2800,7 +2806,8 @@ describe("flagged: a link at a listed folder is the folder's one finding, and no
   it("every folder row ran, and none was skipped on darwin or linux", () => {
     // 2026-11-26, plan 45-04 (BR-07): 9 -> 10. LISTED_FOLDERS gained BUILD_REQUESTS_REL, so one more in-root row.
     // 2026-12-17, plan 49-06 (UNQ-01): 10 -> 11. LISTED_FOLDERS gained QUEUE_CLAIMED_REL, so one more in-root row.
-    expect(FOLDER_ROWS).toHaveLength(11);
+    // 2026-12-18, plan 49-12 (WR-10): 11 -> 12. LISTED_FOLDERS gained QUEUE_PENDING_REL, so one more in-root row.
+    expect(FOLDER_ROWS).toHaveLength(12);
     expect(folderRowsRun).toBe(FOLDER_ROWS.length);
     if (process.platform === "darwin" || process.platform === "linux") expect(folderRowsSkipped).toBe(0);
   });
@@ -2809,7 +2816,9 @@ describe("flagged: a link at a listed folder is the folder's one finding, and no
 describe("flagged: a link at .grugops/queue (plan 37-35)", () => {
   // 2026-12-17, plan 49-06 (UNQ-01): one finding -> two. The repository holds a role note, so state-check also asks the
   // claimed folder beneath the link, and that folder is an unqueued-not-checked finding for the same reason.
-  it("an in-root link at .grugops/queue is one move-only-unlisted finding naming .grugops/queue/done and one unqueued-not-checked finding naming .grugops/queue/claimed, exit 1, the trace fresh", () => {
+  // 2026-12-18, plan 49-12 (WR-10): two findings -> three. state-check reads the pending folder too, for a returned
+  // subtask, and that folder is an unqueued-not-checked finding for the same reason.
+  it("an in-root link at .grugops/queue is one move-only-unlisted finding naming .grugops/queue/done and one unqueued-not-checked finding each naming .grugops/queue/claimed and .grugops/queue/pending, exit 1, the trace fresh", () => {
     expect(dirname(QUEUE_DONE_REL), "PREMISE: .grugops/queue is the parent of the queue-done folder").toBe(QUEUE_REL);
     expect(D20_POSITIONS.includes(QUEUE_REL), "PREMISE: .grugops/queue is not a D-20 position").toBe(false);
     const root = tracedRepo(LAYOUT_MARKER_CONTENT);
@@ -2822,7 +2831,11 @@ describe("flagged: a link at .grugops/queue (plan 37-35)", () => {
     const r = run(root);
     const all = `json: status ${j.status}\n${j.stdout}\n${j.stderr}\ntext: status ${r.status}\n${r.stdout}\n${r.stderr}`;
     expect(j.status, all).toBe(1);
-    expect(findingIds(j.report), all).toEqual([`move-only-unlisted|${QUEUE_DONE_REL}`, `unqueued-not-checked|${QUEUE_CLAIMED_REL}`]);
+    expect(findingIds(j.report), all).toEqual([
+      `move-only-unlisted|${QUEUE_DONE_REL}`,
+      `unqueued-not-checked|${QUEUE_CLAIMED_REL}`,
+      `unqueued-not-checked|${QUEUE_PENDING_REL}`,
+    ]);
     for (const f of j.report.findings as NotedFinding[]) expect(f.note ?? "", all).toContain(`${QUEUE_REL} ${ROOT_CHAIN_LINK_REFUSAL}`);
     expect(j.report.unqueued, `the queue was not read, so no note is reported\n${all}`).toEqual([]);
     expect(j.report.moveOnly[0], all).toEqual({ live: QUEUE_DONE_REL, archive: QUEUE_DONE_ARCHIVE_REL, liveCount: null, archivedCount: 0 });

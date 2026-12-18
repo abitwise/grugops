@@ -63,6 +63,7 @@ import {
   PROGRESS_ARCHIVE_REL,
   PROGRESS_REL,
   QUEUE_CLAIMED_REL,
+  QUEUE_PENDING_REL,
   QUEUE_DONE_ARCHIVE_REL,
   QUEUE_DONE_REL,
   STATE_ROOT_REL,
@@ -166,6 +167,9 @@ const MODE_ARGS: Record<Mode, readonly string[]> = {
  * 2026-12-17, plan 49-06 (UNQ-01): 15, 18 and 10, unchanged. state-check's UNQUEUED report reads the claimed folder and
  * each claimed and done subtask through listDirectory and readRegularFileOrNull; only pairs arrive (+4: claimedFolders#0
  * and taskFolders#0 three times).
+ * 2026-12-18, plan 49-12 (WR-10): 15, 18 and 10, unchanged. state-check reads the pending folder for a returned subtask
+ * through listDirectory, and each pending subtask through taskFolders, which already reads; one pair arrives (+1:
+ * listDirectory under returnedFolders#0), and the fixture gains one returned pending subtask.
  */
 const TRACE_RENDER_READ_SITES = 15;
 const STATE_CHECK_READ_SITES = 18;
@@ -319,6 +323,8 @@ const READ_SITE_ROWS: readonly ReadSiteRow[] = [
   ...rows("state-check", SC, "listDirectory:readdirSync#0", [
     "moveOnlyReport#0",
     "moveOnlyReport#1",
+    // 2026-12-18, plan 49-12 (WR-10): the pending folder, for a returned subtask.
+    "returnedFolders#0",
     // 2026-12-17, plan 49-06 (UNQ-01): the claimed folder.
     "claimedFolders#0",
     "<top>#0",
@@ -533,6 +539,8 @@ const BUILD_REQUEST_BR_1 =
 
 /** The claimed and the done subtask of stateCheckRepo (plan 49-06). */
 const CLAIMED_SUBTASK_REL = `${QUEUE_CLAIMED_REL}/T-1/T-1.md`;
+/** The returned pending subtask of stateCheckRepo (plan 49-12, WR-10): it carries a `returned:` line. */
+const PENDING_SUBTASK_REL = `${QUEUE_PENDING_REL}/T-2.md`;
 const DONE_SUBTASK_REL = `${QUEUE_DONE_REL}/T-0.md`;
 
 /**
@@ -570,6 +578,8 @@ function stateCheckRepo(): string | { readonly skip: string } {
   // Plan 49-06 (UNQ-01): one claimed and one done subtask, so the UNQUEUED report's folder listing and record reads are
   // reached (taskA holds a note by a role).
   plant(root, CLAIMED_SUBTASK_REL, `# subtask T-1\nref: ${CONTEXT_REL}/taskA/\n`);
+  // Plan 49-12 (WR-10): one returned pending subtask, so the pending folder's listing and its record read are reached.
+  plant(root, PENDING_SUBTASK_REL, `# subtask T-2\nref: ${CONTEXT_REL}/taskA/\nreturned: 2026-12-18T10:00:00.000Z\n`);
   plant(root, DONE_SUBTASK_REL, `# subtask T-0\nref: ${CONTEXT_REL}/taskA/\n`);
   renderOk(root);
   return root;
@@ -1110,6 +1120,9 @@ const ENOENT_EXEMPT: ReadonlyMap<string, ExemptRow> = new Map<string, ExemptRow>
         CONTEXT_REL,
         QUEUE_CLAIMED_REL,
         CLAIMED_SUBTASK_REL,
+        // Plan 49-12 (WR-10): the pending folder and its returned subtask.
+        QUEUE_PENDING_REL,
+        PENDING_SUBTASK_REL,
         DONE_SUBTASK_REL,
         QUEUE_DONE_REL,
         QUEUE_DONE_ARCHIVE_REL,

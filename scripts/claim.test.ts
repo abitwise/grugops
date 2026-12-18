@@ -1953,13 +1953,14 @@ describe("claim.js — the sweep and `release` mark the subtask they return (pla
 
   it("a task claimed again keeps the mark, and a second return leaves one line, the newest", () => {
     const root = makeQueueRoot("claim-mark-twice-", ["t"]);
+    const before = readFileSync(join(root, "pending", "t.md"), "utf8");
     for (let round = 0; round < 2; round++) {
       expect(mod.claimPending(root, "t", "grugops-qe-e2e", undefined, DEAD_ORIGIN).kind).toBe("claimed");
       expect(mod.releaseClaim(root, "t")).toEqual({ kind: "released" });
     }
     const text = readFileSync(join(root, "pending", "t.md"), "utf8");
     expect(text.split("\n").filter((l) => l.startsWith("returned:"))).toHaveLength(1);
-    expectReturned(join(root, "pending", "t.md"), "# subtask t\n");
+    expectReturned(join(root, "pending", "t.md"), before);
   });
 
   it("a claim and `done` leave the mark where it is", () => {

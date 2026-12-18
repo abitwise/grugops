@@ -135,7 +135,7 @@ import * as nodePath from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import { closeSync, constants as fsConstants, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, realpathSync, renameSync, rmSync, rmdirSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { join, parse, resolve, sep } from "node:path";
-export const RUNNABLE_SET_STAMP = "sha256:12de221eea921dff23f609adb72c32ffa67c0476054eb0d2d5ceddccb315662c";
+export const RUNNABLE_SET_STAMP = "sha256:e6e81dd09dde1d704d6b61aa16ba7b795413d0b9752ecd825ca5e215022410ce";
 export const RUNNABLE_SET = Object.freeze(["claim.js", "note.js", "recover.js", "run-bounded.js", "state-check.js", "state-roll.js", "trace-render.js", "upstream.js"]);
 export const RUNNABLE_SELF = "claim.js";
 // from install/state-layout.ts
@@ -632,6 +632,15 @@ export function sweepStale(queueRoot, ttlMs, context, now = Date.now(), lists = 
                 lists.kept?.push(task); // a newer pending file stands (WR-07)
                 continue;
             }
+            // The mark goes on before the move (plan 49-12, WR-10). A read that fails throws before anything moves, and the
+            // lock this sweep took goes first, so the claim reads as it did before the sweep.
+            try {
+                markClaimedCopy(subtask);
+            }
+            catch (e) {
+                rmSync(lock, { recursive: true, force: true });
+                throw e;
+            }
             atomicRename(subtask, pending);
         }
         removeReclaimedClaim(claimDir);
@@ -700,6 +709,19 @@ export function sweepQueue(queueRoot, ttlMs, context, now = Date.now()) {
         unknown: lists.unknown.sort(),
     };
 }
+export function markReturned(text, at) {
+    const lines = text.split("\n");
+    if (lines[lines.length - 1] === "")
+        lines.pop(); // the newline that ends the text
+    const kept = lines.filter((line) => !line.startsWith("returned:"));
+    return `${[...kept, `returned: ${at}`].join("\n")}\n`;
+}
+function markClaimedCopy(subtask) {
+    const text = readClaimRecord(subtask);
+    if (text === null)
+        return;
+    atomicWrite(subtask, markReturned(text, new Date().toISOString()));
+}
 export function releaseClaim(queueRoot, task) {
     assertSafeQueueTask(task);
     const claimDir = join(queueRoot, "claimed", task);
@@ -710,6 +732,7 @@ export function releaseClaim(queueRoot, task) {
         const pending = stagePath(queueRoot, task, "pending");
         if (queueEntry(pending) !== null)
             return { kind: "kept" };
+        markClaimedCopy(subtask); // before the move (plan 49-12, WR-10); a read that fails throws before anything moves
         atomicRename(subtask, pending);
         rmSync(claimDir, { recursive: true, force: true });
         return { kind: "released" };

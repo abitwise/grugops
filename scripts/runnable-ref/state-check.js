@@ -89,18 +89,22 @@
 // folder that no claimed or done subtask names: an agent wrote it without taking a claim from the queue. The embedded
 // unqueuedNotes (scripts/claim.ts) holds the rule, and leaves out a note by the Orchestrator, which takes no claim, and
 // by the quality gate. The folder names come from the `ref:` line of each subtask in .grugops/queue/claimed/, in
-// .grugops/queue/done/ and in the done archive, through the embedded subtaskRefFolder; a pending subtask names none,
-// because nobody has claimed it, and a folder in the context archive is closed history and is not reported. It is a
-// report and never a finding or a gate: a repository from before the queue holds notes without claims. A folder,
+// .grugops/queue/done/ and in the done archive, through the embedded subtaskRefFolder. A pending subtask names its
+// folder only when the embedded wasReturned finds its `returned:` line, which claim.js writes when the sweep or
+// `release` returns a claimed subtask (plan 49-12, WR-10, D-26): the queue did hand that task out. A pending subtask
+// that was never claimed names none, and a folder in the context archive is closed history and is not reported. It is
+// a report and never a finding or a gate: a repository from before the queue holds notes without claims. A folder,
 // subtask or note the report needs and cannot read is an `unqueued-not-checked` finding under the marker's severity,
 // unless the trace or the move-only report already names that path. While a subtask or a queue folder is unread no
-// UNQUEUED line prints, because the subtask may name the folder.
+// UNQUEUED line prints, because the subtask may name the folder. The report reads the notes, then pending/, then
+// claimed/, then done/ and its archive, the order work moves in. A task that the sweep or `release` returns while the
+// report runs can still be missed, between the read of pending/ and the read of claimed/: the report then prints one
+// line too many.
 //
-// SIBLINGS (plan 37-24, D-17, WR-05, AUTH-1). state-check.js, trace-render.js, state-roll.js, claim.js and note.js are
-// installed side by side and never updated in place, and each embeds its own generated copy of shared authorities (the
-// trace model, BUDGETS). Each generated region therefore carries a build stamp, RUNNABLE_SET_STAMP, which the generator
-// computes over every program's generated body, with RUNNABLE_SET (the programs built together) and
-// RUNNABLE_SELF. After the trace report, this file reads every other program in RUNNABLE_SET from its own directory
+// SIBLINGS (plan 37-24, D-17, WR-05, AUTH-1). The programs of RUNNABLE_SET are installed side by side and never updated
+// in place, and each embeds its own generated copy of shared authorities (the trace model, BUDGETS). Each generated
+// region therefore carries a build stamp, RUNNABLE_SET_STAMP, which the generator computes over every program's
+// generated body, with RUNNABLE_SET (the programs built together) and RUNNABLE_SELF. After the trace report, this file reads every other program in RUNNABLE_SET from its own directory
 // through the embedded non-blocking reader, and asks the embedded readRunnableStamp (scripts/runnable-stamp.ts, the
 // one owner of the stamp line's shape) for its stamp. A sibling that is absent (the generated entryPresence's answer,
 // plan 37-29) is no finding: a host may run this file alone. A sibling whose stamp differs from this file's own,
@@ -166,7 +170,7 @@ import * as nodePath from "node:path";
 import { createHash } from "node:crypto";
 import { closeSync, constants as fsConstants, fstatSync, lstatSync, openSync, readSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { join, parse, resolve, sep } from "node:path";
-export const RUNNABLE_SET_STAMP = "sha256:12de221eea921dff23f609adb72c32ffa67c0476054eb0d2d5ceddccb315662c";
+export const RUNNABLE_SET_STAMP = "sha256:e6e81dd09dde1d704d6b61aa16ba7b795413d0b9752ecd825ca5e215022410ce";
 export const RUNNABLE_SET = Object.freeze(["claim.js", "note.js", "recover.js", "run-bounded.js", "state-check.js", "state-roll.js", "trace-render.js", "upstream.js"]);
 export const RUNNABLE_SELF = "state-check.js";
 // from install/state-layout.ts
@@ -191,6 +195,7 @@ export const QUEUE_DONE_REL = `${QUEUE_REL}/done`;
 export const GRUGOPS_ARCHIVE_REL = `${GRUGOPS_DIR_REL}/archive`;
 export const CONTEXT_ARCHIVE_REL = `${GRUGOPS_ARCHIVE_REL}/context`;
 export const QUEUE_DONE_ARCHIVE_REL = `${GRUGOPS_ARCHIVE_REL}/queue-done`;
+export const QUEUE_PENDING_REL = `${QUEUE_REL}/pending`;
 export const QUEUE_CLAIMED_REL = `${QUEUE_REL}/claimed`;
 export const LAYOUT_MARKER_REL = `${STATE_ROOT_REL}/.layout`;
 export const LAYOUT_MARKER_CONTENT = "layout: v3";
@@ -1714,6 +1719,10 @@ export function isSafeQueueName(name) {
 export function isOrchestratorName(name) {
     return name.toLowerCase().replace(/^grugops-/, "") === "orchestrator";
 }
+const RETURNED_LINE_RE = /^returned: \d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,9})?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)\r?$/;
+export function wasReturned(text) {
+    return text.split("\n").some((line) => RETURNED_LINE_RE.test(line));
+}
 export function subtaskRefFolder(text) {
     const refs = text.split(/\r?\n/).filter((line) => line.startsWith("ref:"));
     if (refs.length !== 1) {
@@ -2776,7 +2785,9 @@ const NO_TASK_FOLDERS = { folders: [], unread: [], complete: true };
  * The context folders that the subtask files at `rels` name on their `ref:` line. A subtask with no usable `ref:` line
  * names none. In `claims` the paths were built from the entries of claimed/, so an entry that is not a directory is no
  * claim (a keeper file), and a claim that holds no subtask file names no folder. In `records` the folder has just listed
- * each file, so one that is gone was not read.
+ * each file, so one that is gone was not read. In `pending` (plan 49-12, WR-10) the folder has just listed each file
+ * too, and a subtask names its folder only when the embedded wasReturned finds its `returned:` line; one that is gone
+ * was claimed since the listing and moved on to claimed/, which is read next, so it is passed over.
  */
 function taskFolders(rels, from) {
     const folders = [];
@@ -2784,6 +2795,8 @@ function taskFolders(rels, from) {
     for (const rel of rels) {
         const at = locate(rel);
         if (from === "claims" && (at.kind === "absent" || (at.kind === "error" && at.code === "ENOTDIR")))
+            continue;
+        if (from === "pending" && at.kind === "absent")
             continue;
         if (at.kind === "absent") {
             unread.push(notChecked(rel, "it vanished after it was listed"));
@@ -2806,14 +2819,31 @@ function taskFolders(rels, from) {
             continue;
         }
         if (text === null) {
-            unread.push(notChecked(rel, "it vanished after it was seen"));
+            if (from !== "pending")
+                unread.push(notChecked(rel, "it vanished after it was seen"));
             continue;
         }
+        if (from === "pending" && !wasReturned(text))
+            continue;
         const ref = subtaskRefFolder(text);
         if (ref.kind === "folder")
             folders.push(ref.folder);
     }
     return { folders, unread, complete: unread.length === 0 };
+}
+/**
+ * The folders the returned subtasks of pending/ name (plan 49-12, WR-10, D-26): a subtask the sweep or `release` gave
+ * back carries a `returned:` line, because the queue did hand that task out. An unlisted folder makes the answer
+ * incomplete, as it does for claims.
+ */
+function returnedFolders() {
+    const listing = listDirectory(QUEUE_PENDING_REL);
+    if (listing.kind === "absent")
+        return NO_TASK_FOLDERS;
+    if (listing.kind === "unlisted") {
+        return { folders: [], unread: [notChecked(QUEUE_PENDING_REL, listing.note)], complete: false };
+    }
+    return taskFolders(recordEntryNames(listing.names).map((name) => `${QUEUE_PENDING_REL}/${name}`), "pending");
 }
 /** The folders the claimed subtasks name: the subtask of a claim is `claimed/<task>/<task>.md`. */
 function claimedFolders() {
@@ -2982,18 +3012,22 @@ try {
     const progress = progressReport();
     // The integrity, rollable and move-only reports follow the budgets (plan 37-05, D-08, D-09, D-13, v3.0 D-7).
     const nfrIntegrity = nfrFindings(nfrCatalog, nfrListing);
-    // The UNQUEUED report reads against the order work moves in (plan 49-06): the notes first, then claimed/, then done/
-    // and its archive. A subtask is claimed before its notes are written, so a task that moves on during this run is still
-    // found at a later stage, and its notes are never reported by mistake.
+    // The UNQUEUED report reads against the order work moves in (plan 49-06): the notes first, then pending/ (plan 49-12,
+    // WR-10: a returned subtask), then claimed/, then done/ and its archive. A subtask is claimed before its notes are
+    // written, so a task that moves on during this run is still found at a later stage, and its notes are never reported
+    // by mistake. A task returned during this run, between the read of pending/ and the read of claimed/, can be missed:
+    // one line too many in a report.
     // With no role note there is nothing to report, so no subtask is read. With a subtask that could not be read, a folder
     // may look unnamed when it is not, so the report names the subtask and no note.
     const roleNotes = liveRoleNotes();
     const asked = roleNotes.notes.length > 0;
+    const returned = asked ? returnedFolders() : NO_TASK_FOLDERS;
     const claimed = asked ? claimedFolders() : NO_TASK_FOLDERS;
     const queueDone = moveOnlyReport(QUEUE_DONE_REL, QUEUE_DONE_ARCHIVE_REL);
     const done = asked ? doneFolders(queueDone) : NO_TASK_FOLDERS;
-    const named = new Set([...claimed.folders, ...done.folders]);
-    unqueued = (claimed.complete && done.complete ? unqueuedNotes(roleNotes.notes, named) : []).map((n) => ({
+    const named = new Set([...returned.folders, ...claimed.folders, ...done.folders]);
+    const complete = returned.complete && claimed.complete && done.complete;
+    unqueued = (complete ? unqueuedNotes(roleNotes.notes, named) : []).map((n) => ({
         folder: printable(n.folder),
         id: printable(n.id),
         by: printable(n.by),
@@ -3024,6 +3058,7 @@ try {
         ...queueDone.findings,
         ...decisions.findings,
         ...notesUnread,
+        ...returned.unread,
         ...claimed.unread,
         ...done.unread,
         ...traced.findings,
