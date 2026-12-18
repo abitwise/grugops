@@ -1,9 +1,9 @@
 ---
 phase: "49"
 slug: "safe-runs-recovery-and-claim-check"
-status: verified
+status: open
 # threats_open = count of OPEN threats at or above workflow.security_block_on severity (the blocking gate)
-threats_open: 0
+threats_open: 1
 asvs_level: 1
 created: "2026-12-17"
 ---
@@ -130,7 +130,7 @@ created: "2026-12-17"
 | T-49-58 | Repudiation | a finding marked fixed without proof (49-17) | medium | mitigate | Each row needs its passing test by name from the full run; the verify script counts the rows and checks WR-09's reason. Evidence: `49-REVIEW-DISPOSITION.md:87-104` (18 rows); test names in `49-17-SUMMARY.md:170-187`; the plan's verify script, run again: 18 rows, 0 not fixed, exit 0. The full run's JSON result is not kept in the repository | closed |
 | T-49-59 | Tampering | the end-to-end cases act on the real repository or leave a process behind (49-17) | medium | mitigate | Every program runs with its working directory in a mkdtempSync fixture; the leftover child is stopped by `--stop-left` or by its own pid; the copy for the gate is a separate clone. Evidence: `install.test.ts:209-216` mkdtempSync fixtures; `:12355-12375` afterEach stops by pid and start time; `:12495` `--stop-left`; the separate clone (`49-17-SUMMARY.md:114`) | closed |
 | T-49-60 | Denial of service | the full run fills `/tmp` or runs beside another suite (49-17) | low | mitigate | The copy lives on disk, one vitest process at a time, and an EDQUOT result is rerun and never counted as a pass. Evidence: `49-17-SUMMARY.md:39` copy in ~/.cache; `:155` one vitest process; `:157-158` no EDQUOT | closed |
-| T-49-77 | Tampering | the new agent builds on a dead agent's unverified edit left in the main checkout after a complete salvage (49-18, G-49-1) | high | mitigate | Step 4's trigger sends the new agent to a fresh worktree at HEAD whenever a `salvaged` or `already salvaged` line names `main-checkout` or a `salvage-left:` line remains. Evidence: `agent-factory/workflows/17-task-claim.md:102` trigger bullet; `scripts/runnable-ref/recover.test.ts:1655` triggerFires on real complete, repeated, partial and clean output (`:1677`, `:1691`, `:1703`, `:1713`); `install/install.test.ts` case `T1-retry-1` | closed |
+| T-49-77 | Tampering | the new agent builds on a dead agent's unverified edit left in the main checkout after a complete salvage (49-18, G-49-1) | high | mitigate | Step 4's trigger sends the new agent to a fresh worktree at HEAD whenever a `salvaged` or `already salvaged` line names `main-checkout` or a `salvage-left:` line remains. Evidence: `agent-factory/workflows/17-task-claim.md:102` trigger bullet; `scripts/runnable-ref/recover.test.ts:1655` triggerFires on real complete, repeated, partial and clean output (`:1677`, `:1691`, `:1703`, `:1713`); `install/install.test.ts` case `T1-retry-1` Reopened 2026-12-18 by the phase verifier: the mid-session re-spawn in Workflow 17 `## Keep capacity full` (`17-task-claim.md:85`) names no workspace, so a fresh spawn there still works in the dirty main checkout (49-REVIEW.md round 3 CR-01; 49-VERIFICATION.md) | open |
 | T-49-78 | Tampering | an agent in the fresh worktree writes notes to, or finishes a claim against, the worktree's committed copy of `.grugops/` (49-18) | medium | mitigate | `## Steps` and Workflow 16 step 3 send every `claim.js` and `note.js` command to the main checkout; the install case shows `claim.js done` from the worktree exits 2 and leaves the claim. Evidence: `17-task-claim.md` `## Steps`; `16-context-read-write.md:31`; `install/install.test.ts` case `T1-retry-1` | closed |
 | T-49-79 | Denial of service | step 5 offers the new agent's worktree for removal (49-18, WR-01) | medium | mitigate | The one `git worktree add` sits in step 6's sub-bullets, after the adoption and the offer; a structural test pins one in step 6 and none before it; the cross-session residual stays as T-49-74 records. Evidence: `17-task-claim.md:106`; `scripts/flow-guidance-text.test.ts` step-6-only case; `49-REVIEW-DISPOSITION.md:101` WR-01 fixed | closed |
 | T-49-80 | Tampering | the old checkout is stashed, reset or cleaned to reach committed state (49-18) | high | mitigate | D-15 kept: "Never stash, reset, clean or force anything." stays in step 4 word for word (one occurrence); both end-to-end cases assert the old checkout's bytes, index, HEAD and branch. Evidence: `17-task-claim.md` step 4; `49-18-SUMMARY.md` mutation run on the D-15 sentence; `49-19-SUMMARY.md` planted bytes and staged entries kept | closed |
@@ -177,6 +177,7 @@ created: "2026-12-17"
 | 2026-12-18 | 35 | 35 | 0 | plan 49-15 amendment of T-49-03, T-49-05, T-49-07 (no audit run) |
 | 2026-12-18 | 77 | 77 | 0 | gsd-security-auditor (/gsd-secure-phase 49 after gap closure 49-08 to 49-17; 52 plan rows: 42 new IDs plus T-49-SC again) |
 | 2026-12-18 | 87 | 87 | 0 | execute-phase orchestrator (/gsd-secure-phase 49 after gap closure 49-18, 49-19; 10 new IDs plus T-49-SC again) |
+| 2026-12-18 | 87 | 86 | 1 | T-49-77 reopened after the phase verifier confirmed round-3 CR-01 (no audit run) |
 
 ---
 
