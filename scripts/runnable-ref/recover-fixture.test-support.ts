@@ -111,6 +111,19 @@ export function commitFiles(dir: string, env: NodeJS.ProcessEnv, files: Readonly
   return fixtureGit(dir, ["rev-parse", "HEAD"], env);
 }
 
+/**
+ * Delete the loose object file of the root tree of `rev` in the checkout at `dir`, so a later `git status` there exits
+ * 128 with `bad tree object` while `git worktree list` still reads (plan 49-10, 49-REVIEW.md WR-01). Fails when the
+ * tree is not a loose object.
+ */
+export function dropTreeObject(dir: string, rev: string, env: NodeJS.ProcessEnv): string {
+  const tree = fixtureGit(dir, ["rev-parse", `${rev}^{tree}`], env);
+  const file = fixtureGit(dir, ["rev-parse", "--path-format=absolute", "--git-path", `objects/${tree.slice(0, 2)}/${tree.slice(2)}`], env);
+  if (!lstatSync(file, { throwIfNoEntry: false })?.isFile()) throw new Error(`PREMISE: the tree ${tree} of ${rev} is not a loose object at ${file}`);
+  rmSync(file, { force: true });
+  return tree;
+}
+
 /** Delete the directory of the worktree at `path` by hand, so git still lists it. */
 export function deleteWorktreeDirectory(path: string): void {
   rmSync(path, { recursive: true, force: true });

@@ -645,6 +645,41 @@ describe("EXIT-1: recover.js, an unexpected throw past every inner catch is exit
     expect(removed.stderr).toContain("It already removed: .claude/worktrees/w1.");
     expect(existsSync(worktree)).toBe(false);
   });
+
+  // 2026-12-18, plan 49-10 (49-REVIEW.md WR-01): a git call inside one checkout is now that checkout's `refused` line,
+  // exit 1. A worktree list git cannot give stays could-not-run, because it comes before anything is written. git
+  // gives such a list only on damage no fixture makes portably, so a `git` first on PATH fails that one verb and runs
+  // the real git for every other call.
+  it.skipIf(process.platform === "win32")("salvage, worktrees and worktrees remove: a worktree list git cannot give is exit 2 with one Error line and nothing on stdout", () => {
+    const base = mkTmp("grugops-exit-contract-recover-list-");
+    const home = join(base, "home");
+    const env = fixtureEnv(home);
+    const repo = makeSalvageRepo(join(base, "repo"), env, { edits: { untracked: { "draft.md": "d\n" } } });
+    addAgentWorktree(repo, "w1", env);
+    const realGit = (process.env.PATH ?? "")
+      .split(":")
+      .map((d) => join(d, "git"))
+      .find((p) => lstatSync(p, { throwIfNoEntry: false }) !== undefined);
+    expect(realGit, "PREMISE: git is on PATH").toBeDefined();
+    const bin = join(base, "bin");
+    mkdirSync(bin);
+    writeFileSync(
+      join(bin, "git"),
+      `#!/bin/sh\nfor a in "$@"; do [ "$a" = worktree ] && { echo "fatal: injected worktree list failure" >&2; exit 128; }; done\nexec '${realGit as string}' "$@"\n`,
+      { mode: 0o755 },
+    );
+    const extra = { HOME: home, XDG_CONFIG_HOME: home, PATH: `${bin}:${process.env.PATH ?? ""}` };
+    for (const args of [["salvage", "t1"], ["worktrees"], ["worktrees", "remove", "none", "--list", "e3b0c44298fc"]]) {
+      const r = runPlainEnv(extra, "recover", ...args, "--root", repo);
+      const all = `${args.join(" ")}: status ${r.status}\nstdout:\n${r.stdout}\nstderr:\n${r.stderr}`;
+      expect(r.status, all).toBe(2);
+      expect(r.stdout, all).toBe("");
+      expect(r.stderr.startsWith("Error: "), all).toBe(true);
+      expect(r.stderr, all).toContain("injected worktree list failure");
+      expect(r.stderr.split("\n").filter((l) => l !== ""), all).toHaveLength(1);
+    }
+    expect(fixtureGit(repo, ["for-each-ref", "refs/heads/grugops/"], env), "nothing was written").toBe("");
+  });
 });
 
 describe("EXIT-1: a failing follow-up read after a symbolic link or a created directory is exit 2 by name", () => {

@@ -36,6 +36,7 @@ import {
   commitFiles,
   commitIgnoreRule,
   deleteWorktreeDirectory,
+  dropTreeObject,
   lockWorktree,
   makeSalvageRepo,
   SALVAGE_COMMITTED,
@@ -368,6 +369,130 @@ describe("salvage of agent worktrees under .claude/worktrees/ (D-15, D-18, D-20;
     expect(again[1]).toBe(HUMAN_LINE);
     const clean = makeSalvageRepo(join(base, "clean"), env);
     expect(recover(clean, env, "salvage", "t1").stdout).not.toContain(HUMAN_LINE);
+  });
+});
+
+/** The `salvaged` lines of a run, each split into its fields. */
+function salvagedLines(stdout: string): { branch: string; commit: string; where: string }[] {
+  return stdout
+    .split("\n")
+    .filter((l) => l.startsWith("salvaged "))
+    .map((l) => {
+      const [, , branch, commit, where] = l.split(" ");
+      return { branch: branch as string, commit: commit as string, where: where as string };
+    });
+}
+
+/** The salvage branches of the repository at `repo`. */
+function salvageBranches(repo: string, env: NodeJS.ProcessEnv): string[] {
+  return fixtureGit(repo, ["for-each-ref", "--format=%(refname:short)", "refs/heads/grugops/salvage/"], env).split("\n").filter((b) => b !== "");
+}
+
+/** Replace the folder `dir` with a regular file, so a worktree path that runs through it gives ENOTDIR. */
+function folderToFile(dir: string): void {
+  rmSync(dir, { recursive: true, force: true });
+  writeFileSync(dir, "a regular file where a folder was\n");
+}
+
+describe("each checkout gets its own outcome (49-REVIEW.md WR-01, WR-02, WR-06; plan 49-10)", () => {
+  it("a worktree git cannot snapshot is refused by name, the next worktree is still salvaged, exit 1 (WR-01)", () => {
+    const { base, env } = scratch();
+    const repo = makeSalvageRepo(join(base, "repo"), env);
+    const w1 = addAgentWorktree(repo, "w1", env);
+    commitFiles(w1, env, { "w1.md": "w1\n" });
+    writeFiles(w1, { "w1-draft.md": "d\n" });
+    dropTreeObject(w1, "HEAD", env);
+    addAgentWorktree(repo, "w2", env, { untracked: { "two.md": "2\n" } });
+    const r = recover(repo, env, "salvage", "t1");
+    expect(r.status, `${r.stdout}\n${r.stderr}`).toBe(1);
+    expect(r.stderr).toBe("");
+    const lines = r.stdout.trimEnd().split("\n");
+    expect(lines.filter((l) => l.startsWith("refused ")), r.stdout).toEqual([expect.stringMatching(/^refused t1 \.claude\/worktrees\/w1: \S/)]);
+    expect(salvagedLines(r.stdout).map((s) => s.where), r.stdout).toEqual([".claude/worktrees/w2"]);
+
+    const again = recover(repo, env, "salvage", "t1");
+    expect(again.status).toBe(1);
+    expect(again.stdout.split("\n").filter((l) => l.startsWith("refused ")), "the same refusal on a second run").toEqual(
+      lines.filter((l) => l.startsWith("refused ")),
+    );
+    expect(again.stdout).toContain("already salvaged t1 ");
+    expect(salvageBranches(repo, env), "no second branch").toHaveLength(1);
+  });
+
+  it("a main checkout git cannot snapshot is refused by name, and both worktrees are still salvaged (WR-01)", () => {
+    const { base, env } = scratch();
+    const repo = makeSalvageRepo(join(base, "repo"), env, { edits: { untracked: { "main.md": "m\n" } } });
+    const w1 = addAgentWorktree(repo, "w1", env);
+    const w2 = addAgentWorktree(repo, "w2", env);
+    commitFiles(w1, env, { "one.md": "1\n" });
+    commitFiles(w2, env, { "two.md": "2\n" });
+    writeFiles(w1, { "one-draft.md": "d1\n" });
+    writeFiles(w2, { "two-draft.md": "d2\n" });
+    dropTreeObject(repo, "HEAD", env);
+    const r = recover(repo, env, "salvage", "t1");
+    expect(r.status, `${r.stdout}\n${r.stderr}`).toBe(1);
+    expect(r.stderr).toBe("");
+    expect(r.stdout.split("\n")[0]).toMatch(/^refused t1 main-checkout: \S/);
+    const salvaged = salvagedLines(r.stdout);
+    expect(salvaged.map((s) => s.where), r.stdout).toEqual([".claude/worktrees/w1", ".claude/worktrees/w2"]);
+    expect(commitPaths(repo, salvaged[0]?.commit as string, env)).toContain("one-draft.md");
+    expect(commitPaths(repo, salvaged[1]?.commit as string, env)).toContain("two-draft.md");
+  });
+
+  it("a human's worktree outside .claude/worktrees/ whose path cannot be read stops no command and is never named (WR-02)", () => {
+    const { base, env } = scratch();
+    const repo = makeSalvageRepo(join(base, "repo"), env);
+    addAgentWorktree(repo, "w1", env);
+    const outside = join(base, "outside");
+    addOutsideWorktree(repo, join(outside, "wt"), "human-work", env);
+    folderToFile(outside);
+
+    const salvaged = recover(repo, env, "salvage", "t1");
+    expect(salvaged.status, `${salvaged.stdout}\n${salvaged.stderr}`).toBe(0);
+    expect(salvaged.stdout).toBe("nothing to salvage t1 main-checkout\nnothing to salvage t1 .claude/worktrees/w1\n");
+
+    const listed = recover(repo, env, "worktrees");
+    expect(listed.status, `${listed.stdout}\n${listed.stderr}`).toBe(0);
+    const fp = listFingerprint(listed.stdout);
+    expect(listed.stdout).toBe(`1 .claude/worktrees/w1 agent-w1 removable\nlist ${fp}\n`);
+
+    const none = recover(repo, env, "worktrees", "remove", "none", "--list", fp);
+    expect(none.status, `${none.stdout}\n${none.stderr}`).toBe(0);
+    expect(none.stdout).toBe("removed nothing\n");
+    for (const out of [salvaged.stdout, listed.stdout, none.stdout]) expect(out).not.toContain("outside");
+  });
+
+  it("a worktree below .claude/worktrees/ whose path cannot be read is refused by name in salvage and in the listing (WR-02)", () => {
+    const { base, env } = scratch();
+    const repo = makeSalvageRepo(join(base, "repo"), env);
+    addAgentWorktree(repo, "grp/w1", env, { untracked: { "lost.md": "l\n" } });
+    addAgentWorktree(repo, "w2", env, { untracked: { "two.md": "2\n" } });
+    folderToFile(join(repo, ".claude", "worktrees", "grp"));
+    const line = "refused .claude/worktrees/grp/w1: its path cannot be read (ENOTDIR)";
+
+    const salvaged = recover(repo, env, "salvage", "t1");
+    expect(salvaged.status, `${salvaged.stdout}\n${salvaged.stderr}`).toBe(1);
+    expect(salvaged.stdout.split("\n")).toContain("refused t1 .claude/worktrees/grp/w1: its path cannot be read (ENOTDIR)");
+    expect(salvagedLines(salvaged.stdout).map((s) => s.where)).toContain(".claude/worktrees/w2");
+
+    const listed = recover(repo, env, "worktrees");
+    expect(listed.status, `${listed.stdout}\n${listed.stderr}`).toBe(0);
+    const fp = listFingerprint(listed.stdout);
+    expect(listed.stdout).toBe(`${line}\nrefused .claude/worktrees/w2: uncommitted changes\nlist ${fp}\n`);
+  });
+
+  it("the same tree on a moved HEAD prints `already salvaged` with the first branch, exit 0, and makes no second branch (WR-06)", () => {
+    const { base, env } = scratch();
+    const repo = makeSalvageRepo(join(base, "repo"), env, { edits: EDITS });
+    const first = recover(repo, env, "salvage", "t1");
+    expect(first.status, first.stderr).toBe(0);
+    const s = salvagedLine(first.stdout);
+    fixtureGit(repo, ["add", "--", "docs/adr.md"], env);
+    fixtureGit(repo, ["commit", "-q", "-m", "part of the edits"], env);
+    const again = recover(repo, env, "salvage", "t1");
+    expect(again.status, `${again.stdout}\n${again.stderr}`).toBe(0);
+    expect(again.stdout.split("\n")[0]).toBe(`already salvaged t1 ${s.branch} ${s.commit} main-checkout`);
+    expect(salvageBranches(repo, env)).toEqual([s.branch]);
   });
 });
 
