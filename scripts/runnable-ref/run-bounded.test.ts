@@ -718,3 +718,233 @@ describe("left running off the scope route: reported with a handle, never stoppe
     expect(r.stderr).toContain("--stop-left <handle>");
   });
 });
+
+// ── plan 49-15 Task 2 (D-25, IN-01): the scope route reports and stops by unit, a forged handle stops nothing, and a ───
+// kill leaves no unit behind. Units are only ever listed by the pid of a run this file started (WR-13).
+
+/** The run-bounded pids of the scope runs this file started; afterAll lists their units and expects none. */
+const scopeRuns: number[] = [];
+
+afterAll(() => {
+  if (MEMORY_SKIP !== null) return;
+  const left = scopeRuns.flatMap((pid) => unitsOfRun(pid));
+  for (const unit of left) {
+    // Only units of runs this file started: stop them so none outlives the suite, then fail below.
+    spawnSync("systemctl", ["--user", "stop", unit], { stdio: "ignore", timeout: 10_000 });
+    spawnSync("systemctl", ["--user", "reset-failed", unit], { stdio: "ignore", timeout: 10_000 });
+  }
+  expect(left, "no unit of a run this file started is left").toEqual([]);
+});
+
+/** `--check-left` or `--stop-left` with the caller's own PATH, so systemctl is found. */
+function scopeMode(mode: "--check-left" | "--stop-left", handle: string): Ran {
+  return run(mkTmp("grugops-run-bounded-scope-mode-"), [mode, handle]);
+}
+
+describe("left running on the scope route: the unit is the handle (plan 49-15, D-25, IN-01)", () => {
+  it.skipIf(MEMORY_SKIP !== null)("a leftover in the group and one started detached are both named with the unit as handle; --stop-left stops both and no unit is left", async () => {
+    const cwd = mkTmp("grugops-run-bounded-scope-left-");
+    const pidFile = join(cwd, "children.pid");
+    const command =
+      "const { spawn } = require('node:child_process');" +
+      `const a = spawn(process.execPath, ['-e', ${JSON.stringify(NEVER_ENDS)}], { stdio: 'ignore' });` +
+      `const b = spawn(process.execPath, ['-e', ${JSON.stringify(NEVER_ENDS)}], { stdio: 'ignore', detached: true });` +
+      "require('node:fs').writeFileSync(process.env.PID_FILE, a.pid + ' ' + b.pid); process.exit(0);";
+    const r = run(cwd, ["--time", "60", "--", process.execPath, "-e", command], { ...process.env, PID_FILE: pidFile });
+    scopeRuns.push(r.pid);
+    const [a, b] = madePids(pidFile) as [number, number];
+    expect(r.status, r.stderr).toBe(0);
+    expect(lines(r).at(-1)).toBe("run-bounded: finished with exit 0");
+    const line = leftLine(r);
+    expect(line).toMatch(new RegExp(`^run-bounded: left running: 2 processes \\(pid \\d+ [^,]+, pid \\d+ [^)]+\\); systemd ends them at the time limit; handle grugops-bounded-${r.pid}-[0-9a-f]{8}$`));
+    expect(line).toContain(`pid ${a} `);
+    expect(line).toContain(`pid ${b} `);
+    expect(alive(a) && alive(b), "the run stops nothing it reports").toBe(true);
+    const handle = handleOf(line);
+    expect(unitsOfRun(r.pid), "the unit is left for the Orchestrator").toEqual([`${handle}.scope`]);
+
+    const checked = scopeMode("--check-left", handle);
+    expect(checked.status, checked.stderr).toBe(1);
+    expect(checked.stdout).toMatch(new RegExp(`^left running: 2 processes .*; systemd ends them at the time limit; handle ${handle}\n$`));
+
+    const stopped = scopeMode("--stop-left", handle);
+    expect(stopped.status, stopped.stderr).toBe(0);
+    expect(stopped.stdout).toBe(`stopped ${handle} (2 processes)\n`);
+    expect(await goneWithin(a, 3000), `leftover ${a} still runs`).toBe(true);
+    expect(await goneWithin(b, 3000), `detached leftover ${b} still runs`).toBe(true);
+    expect(unitsOfRun(r.pid)).toEqual([]);
+  });
+
+  it.skipIf(MEMORY_SKIP !== null)("--check-left after systemd ended the scope at its time limit prints nothing left, exits 0 and clears the failed unit", async () => {
+    const cwd = mkTmp("grugops-run-bounded-scope-timeout-");
+    const pidFile = join(cwd, "children.pid");
+    const r = run(cwd, ["--time", "2", "--", process.execPath, "-e", leaveScript(1, 0)], { ...process.env, PID_FILE: pidFile });
+    scopeRuns.push(r.pid);
+    const [pid] = madePids(pidFile) as [number];
+    expect(r.status, r.stderr).toBe(0);
+    const handle = handleOf(leftLine(r));
+    expect(await goneWithin(pid, 8000), "systemd ended the leftover at RuntimeMaxSec").toBe(true);
+    const checked = scopeMode("--check-left", handle);
+    expect(checked.status, checked.stderr).toBe(0);
+    expect(checked.stdout).toBe(`nothing left ${handle}\n`);
+    expect(unitsOfRun(r.pid)).toEqual([]);
+  });
+
+  it.skipIf(MEMORY_SKIP !== null)("a SIGTERM as soon as the first line appears ends with no unit of this run listed (IN-01)", async () => {
+    const cwd = mkTmp("grugops-run-bounded-scope-early-");
+    const p = spawn(process.execPath, [HOST_JS, "--", process.execPath, "-e", NEVER_ENDS], { cwd, stdio: ["ignore", "ignore", "pipe"] });
+    const runPid = p.pid as number;
+    scopeRuns.push(runPid);
+    let stderr = "";
+    const exited = new Promise<number | null>((resolve) => p.on("exit", (code) => resolve(code)));
+    p.stderr.on("data", (d: Buffer) => {
+      const first = stderr === "";
+      stderr += d.toString("utf8");
+      if (first) p.kill("SIGTERM");
+    });
+    const code = await Promise.race([exited, new Promise<"hung">((r) => setTimeout(() => r("hung"), 15_000))]);
+    expect(code, stderr).toBe(143);
+    expect(unitsOfRun(runPid), stderr).toEqual([]);
+  });
+
+  it.skipIf(MEMORY_SKIP !== null)("a run that leaves nothing ends with no unit of this run listed", () => {
+    const cwd = mkTmp("grugops-run-bounded-scope-none-");
+    const r = run(cwd, ["--", process.execPath, "-e", "process.exit(0)"]);
+    scopeRuns.push(r.pid);
+    expect(r.status, r.stderr).toBe(0);
+    expect(lines(r).some((l) => l.includes("left running"))).toBe(false);
+    expect(unitsOfRun(r.pid)).toEqual([]);
+  });
+
+  it.skipIf(MEMORY_SKIP !== null)("the time limit still kills the whole tree on the scope route, and no unit is left (D-01, IN-01)", () => {
+    const cwd = mkTmp("grugops-run-bounded-scope-time-");
+    const r = run(cwd, ["--time", "2", "--", process.execPath, "-e", NEVER_ENDS]);
+    scopeRuns.push(r.pid);
+    expect(r.status, r.stderr).toBe(124);
+    expect(unitsOfRun(r.pid)).toEqual([]);
+  });
+});
+
+describe("a forged or stale handle stops nothing (plan 49-15, D-25, T-49-69)", () => {
+  /** A detached node process that never ends, leading its own group, tracked for cleanup. */
+  function leader(): number {
+    const p = spawn(process.execPath, ["-e", NEVER_ENDS], { detached: true, stdio: "ignore" });
+    p.unref();
+    const pid = p.pid as number;
+    track(pid);
+    return pid;
+  }
+
+  /** Wait until /proc shows `pid` (its start time is readable), up to 5 s. */
+  async function started(pid: number): Promise<string> {
+    const until = Date.now() + 5000;
+    while (startOf(pid) === null && Date.now() < until) await new Promise((r) => setTimeout(r, 20));
+    const start = startOf(pid);
+    expect(start, `PREMISE: process ${pid} started`).not.toBeNull();
+    return start as string;
+  }
+
+  it.skipIf(LINUX_SKIP !== null)("the caller's own group is refused, and the process the handle names still runs", async () => {
+    // A detached wrapper W leads a new group, starts a witness S and a waiter X in it, and exits. X waits until W has
+    // ended, then runs `--stop-left group-W-S.<start>`, so run-bounded's own group is the handle's group, which has no
+    // leader and holds a witness with the right start time: only the caller's-own-group rule refuses it. Were that rule
+    // missing, the signal would reach group W only, never this test's own group.
+    const cwd = mkTmp("grugops-run-bounded-own-group-");
+    const witnessFile = join(cwd, "witness.pid");
+    const handleFile = join(cwd, "handle");
+    const resultFile = join(cwd, "result.json");
+    const waiter =
+      "const fs = require('node:fs'); const { spawnSync } = require('node:child_process');" +
+      "const w = Number(process.env.WRAPPER);" +
+      "const ended = () => { try { const t = fs.readFileSync(`/proc/${w}/stat`, 'utf8'); return t.slice(t.lastIndexOf(')') + 2)[0] === 'Z'; } catch { return true; } };" +
+      "const until = Date.now() + 10000; while (!ended() && Date.now() < until) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);" +
+      "const r = spawnSync(process.execPath, [process.env.HOST_JS, '--stop-left', fs.readFileSync(process.env.HANDLE_FILE, 'utf8')], { encoding: 'utf8', timeout: 20000 });" +
+      "fs.writeFileSync(process.env.RESULT_FILE, JSON.stringify({ status: r.status, stdout: r.stdout, stderr: r.stderr }));";
+    const wrapper =
+      "const fs = require('node:fs'); const { spawn } = require('node:child_process');" +
+      `const s = spawn(process.execPath, ['-e', ${JSON.stringify(NEVER_ENDS)}], { stdio: 'ignore' });` +
+      "fs.writeFileSync(process.env.WITNESS_FILE, String(s.pid));" +
+      "let t = ''; const until = Date.now() + 5000; while (Date.now() < until) { try { t = fs.readFileSync(`/proc/${s.pid}/stat`, 'utf8'); break; } catch { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20); } }" +
+      "const start = t.slice(t.lastIndexOf(')') + 2).split(' ')[19];" +
+      "fs.writeFileSync(process.env.HANDLE_FILE, `group-${process.pid}-${s.pid}.${start}`);" +
+      `spawn(process.execPath, ['-e', ${JSON.stringify(waiter)}], { stdio: 'ignore', env: { ...process.env, WRAPPER: String(process.pid) } });` +
+      "process.exit(0);";
+    const w = spawn(process.execPath, ["-e", wrapper], {
+      detached: true,
+      stdio: "ignore",
+      env: { ...process.env, HOST_JS, WITNESS_FILE: witnessFile, HANDLE_FILE: handleFile, RESULT_FILE: resultFile },
+    });
+    await new Promise((resolve) => w.on("exit", resolve));
+    const [witness] = madePids(witnessFile) as [number];
+    const until = Date.now() + 20_000;
+    while (!existsSync(resultFile) && Date.now() < until) await new Promise((r) => setTimeout(r, 50));
+    expect(existsSync(resultFile), "PREMISE: the waiter ran run-bounded and wrote its result").toBe(true);
+    const handle = readFileSync(handleFile, "utf8");
+    const result = JSON.parse(readFileSync(resultFile, "utf8")) as { status: number; stdout: string; stderr: string };
+    expect(result.status, result.stderr).toBe(1);
+    expect(result.stdout).toBe(`refused ${handle}: it is the caller's own process group\n`);
+    expect(alive(witness), "the witness still runs").toBe(true);
+  });
+
+  it.skipIf(LINUX_SKIP !== null)("a group whose leader still runs is refused, and the leader still runs", async () => {
+    const pid = leader();
+    const handle = `group-${pid}-${pid}.${await started(pid)}`;
+    for (const mode of ["--check-left", "--stop-left"] as const) {
+      const r = leftMode(mode, handle);
+      expect(r.status, r.stderr).toBe(1);
+      expect(r.stdout).toBe(`refused ${handle}: its leader still runs, so it is not the group of a finished command\n`);
+    }
+    expect(alive(pid)).toBe(true);
+  });
+
+  it.skipIf(LINUX_SKIP !== null)("witnesses that all ended, or a start time that differs, are refused, and the members still run", async () => {
+    const cwd = mkTmp("grugops-run-bounded-forged-");
+    const pidFile = join(cwd, "children.pid");
+    const r = run(cwd, ["--", process.execPath, "-e", leaveScript(1, 0)], { ...process.env, PATH: emptyPath(), PID_FILE: pidFile });
+    const [pid] = madePids(pidFile) as [number];
+    const real = handleOf(leftLine(r));
+    const m = /^group-(\d+)-(\d+)\.(\d+)$/.exec(real) as RegExpExecArray;
+    expect(m, real).not.toBeNull();
+    const [pgid, start] = [m[1] as string, m[3] as string];
+    // The command itself (pid = the group id) has ended, so it no longer witnesses the group.
+    const ended = `group-${pgid}-${pgid}.${start}`;
+    const otherStart = `group-${pgid}-${pid}.${Number(start) + 1}`;
+    for (const handle of [ended, otherStart]) {
+      for (const mode of ["--check-left", "--stop-left"] as const) {
+        const f = leftMode(mode, handle);
+        expect(f.status, f.stderr).toBe(1);
+        expect(f.stdout).toMatch(new RegExp(`^refused ${handle.replace(/\./g, "\\.")}: no process it names still runs in that group`));
+      }
+    }
+    expect(alive(pid), "the member still runs").toBe(true);
+    expect(leftMode("--stop-left", real).status).toBe(0);
+    expect(await goneWithin(pid, 3000)).toBe(true);
+  });
+
+  it.skipIf(POSIX_SKIP !== null)("a scope handle whose run-bounded pid still runs is refused for --stop-left", async () => {
+    const pid = leader();
+    await started(pid).catch(() => "");
+    const handle = `grugops-bounded-${pid}-0a1b2c3d`;
+    const r = leftMode("--stop-left", handle);
+    expect(r.status, r.stderr).toBe(1);
+    expect(r.stdout).toBe(`refused ${handle}: its run is still going, and run-bounded's own limits end it\n`);
+    expect(alive(pid)).toBe(true);
+  });
+
+  for (const [label, args] of [
+    ["a malformed handle", ["--stop-left", "group-1-2.3"]],
+    ["another unit's name", ["--check-left", "user@1000.service"]],
+    ["two modes", ["--check-left", "group-4200-4242.1", "--stop-left", "group-4200-4242.1"]],
+    ["a mode with `--`", ["--stop-left", "group-4200-4242.1", "--", process.execPath, "-e", "0"]],
+    ["a mode with no value", ["--stop-left"]],
+    ["a mode beside --time", ["--time", "5", "--check-left", "group-4200-4242.1"]],
+  ] as const) {
+    it(`${label} is refused with exit 125 and one line`, () => {
+      const r = run(mkTmp("grugops-run-bounded-mode-bad-"), args);
+      expect(r.status, r.stderr).toBe(125);
+      expect(r.stdout).toBe("");
+      expect(lines(r)).toHaveLength(1);
+      expect(r.stderr).toMatch(/^run-bounded: refused: /);
+    });
+  }
+});

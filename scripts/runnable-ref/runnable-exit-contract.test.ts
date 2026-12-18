@@ -57,7 +57,7 @@
 // code (7), never exit 0; no test forces a failing stderr write portably (backstop truth of plan 37-20).
 
 import { describe, it, expect, afterAll } from "vitest";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -889,6 +889,60 @@ describe("run-bounded.js: an escaped throw is exit 125, and the limit codes matc
   it("the header's exit 123 is the memory limit and equals RUN_BOUNDED_EXIT.memory", () => {
     expect(RUN_BOUNDED_EXIT.memory).toBe(123);
     expect(contractLine(RUN_BOUNDED_EXIT.memory)).toContain("the memory limit fired");
+  });
+
+  // 2026-12-18, plan 49-15 (D-25): `--check-left` and `--stop-left` answer with exit 0 or 1, and a handle the grammar
+  // refuses is 125. The header keeps one line per code, so the modes' codes are told inside the exit 0, exit 1 and
+  // exit 125 lines; the exit 1 line names both of its meanings and says the stdout line tells them apart.
+  it("the header's exit 0 names the modes' `nothing left` and `stopped` answers", () => {
+    const line = contractLine(0);
+    expect(line).toContain("--check-left");
+    expect(line).toContain("nothing left H");
+    expect(line).toContain("stopped H (N processes)");
+  });
+
+  it("the header's exit 1 names both meanings of the modes' exit 1, told apart by the stdout line", () => {
+    const line = contractLine(1);
+    expect(line).toContain("left running:");
+    expect(line).toContain("refused H: REASON");
+    expect(line).toContain("nothing was signalled");
+  });
+
+  it("the header's exit 125 names a handle the grammar refuses", () => {
+    expect(contractLine(RUN_BOUNDED_EXIT.couldNotRun)).toContain("a handle");
+  });
+
+  it.skipIf(process.platform !== "linux")("the modes through the committed run-bounded.js: 125 for a malformed handle, 0 for an empty group, 1 for a refused one", async () => {
+    const cwd = mkTmp("grugops-exit-contract-run-bounded-modes-");
+    const malformed = spawnSync(process.execPath, [host, "--check-left", "group-1-2.3"], { cwd, encoding: "utf8", timeout: 30_000 });
+    expect(malformed.status, malformed.stderr).toBe(125);
+    expect(malformed.stdout).toBe("");
+    // A process that has ended leaves an empty group behind its pid: nothing left, nothing signalled.
+    const gone = spawnSync(process.execPath, ["-e", "0"]);
+    const empty = `group-${gone.pid}-${gone.pid}.1`;
+    const nothing = spawnSync(process.execPath, [host, "--check-left", empty], { cwd, encoding: "utf8", timeout: 30_000 });
+    expect(nothing.status, nothing.stderr).toBe(0);
+    expect(nothing.stdout).toBe(`nothing left ${empty}\n`);
+    // A group whose leader runs is refused: exit 1 and the refused line.
+    const leader = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { detached: true, stdio: "ignore" });
+    try {
+      const pid = leader.pid as number;
+      let start: string | undefined;
+      for (let i = 0; i < 100 && start === undefined; i += 1) {
+        try {
+          const t = readFileSync(`/proc/${pid}/stat`, "utf8");
+          start = t.slice(t.lastIndexOf(")") + 2).split(" ")[19];
+        } catch {
+          await new Promise((r) => setTimeout(r, 20));
+        }
+      }
+      const handle = `group-${pid}-${pid}.${start as string}`;
+      const refused = spawnSync(process.execPath, [host, "--stop-left", handle], { cwd, encoding: "utf8", timeout: 30_000 });
+      expect(refused.status, refused.stderr).toBe(1);
+      expect(refused.stdout).toMatch(new RegExp(`^refused ${handle.replace(/\./g, "\\.")}: `));
+    } finally {
+      leader.kill("SIGKILL");
+    }
   });
 
   it("the header's exit 125 is could-not-run and equals RUN_BOUNDED_EXIT.couldNotRun, and no exit 2 is promised", () => {
