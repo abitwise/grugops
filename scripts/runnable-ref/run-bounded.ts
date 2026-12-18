@@ -81,7 +81,7 @@ import * as nodeOs from "node:os";
 import * as nodePath from "node:path";
 
 // <runnable-embeds> GENERATED — do not edit by hand; run `npm run generate:runnable-embeds`
-export const RUNNABLE_SET_STAMP = "sha256:3735b24c471f43eacaed7a0289811c071cbe64085b229008074d28b53a1a545b";
+export const RUNNABLE_SET_STAMP = "sha256:ba606f0ef5f1154392d2ce21f28b272be10a65c1f380a9513f84d11d37845fd3";
 export const RUNNABLE_SET = Object.freeze(["claim.js", "note.js", "recover.js", "run-bounded.js", "state-check.js", "state-roll.js", "trace-render.js", "upstream.js"] as const);
 export const RUNNABLE_SELF = "run-bounded.js";
 // from install/state-layout.ts

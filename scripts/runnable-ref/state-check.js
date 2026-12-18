@@ -166,7 +166,7 @@ import * as nodePath from "node:path";
 import { createHash } from "node:crypto";
 import { closeSync, constants as fsConstants, fstatSync, lstatSync, openSync, readSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { join, parse, resolve, sep } from "node:path";
-export const RUNNABLE_SET_STAMP = "sha256:3735b24c471f43eacaed7a0289811c071cbe64085b229008074d28b53a1a545b";
+export const RUNNABLE_SET_STAMP = "sha256:ba606f0ef5f1154392d2ce21f28b272be10a65c1f380a9513f84d11d37845fd3";
 export const RUNNABLE_SET = Object.freeze(["claim.js", "note.js", "recover.js", "run-bounded.js", "state-check.js", "state-roll.js", "trace-render.js", "upstream.js"]);
 export const RUNNABLE_SELF = "state-check.js";
 // from install/state-layout.ts

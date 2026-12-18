@@ -39,17 +39,39 @@
 // (T-49-20). A snapshot passes over every path inside a worktree git lists below the checkout (an agent's, or a human's
 // own), because that is a checkout of its own, and so the main snapshot never holds a worktree's files, whatever
 // ignore rule names `.claude/worktrees` (49-REVIEW.md CR-01). Any other file under `.claude/worktrees/` is an ordinary
-// untracked file and is read. A worktree carries no link to the task that made it, so a live agent's worktree from another session can
-// be snapshotted under this task's name; the snapshot changes nothing, and the note Workflow 17 records calls it
-// unverified.
+// untracked file and is read. A worktree carries no link to the task that made it, so a live agent's worktree from
+// another session can be snapshotted under this task's name; the snapshot changes nothing, and the note Workflow 17
+// records calls it unverified.
+//
+// WHAT A SNAPSHOT HOLDS (plan 49-09; 49-REVIEW.md CR-03, WR-04; D-16, D-24, D-27). The invariant: every path `git
+// status` names outside `.grugops/` is either in the salvage commit or on its own `not salvaged WHERE PATH (REASON)`
+// line, and any such line makes the exit code 1. After the tree is written, every status entry its diff against HEAD
+// does not name is left out too, so the invariant holds for a case no rule lists. The reasons:
+//   - `git ignores it, so it is never copied`: a staged new file an ignore rule names, also one the dead agent staged
+//     with `git add -f` (D-16, D-27). It stays where it is; only staged new files are asked about, never a file HEAD
+//     already holds, which keeps being tracked.
+//   - `only the staging area holds this version, object SHORT`: a staged version that is not on disk (a file staged
+//     and then deleted, or a staged change reverted on disk). SHORT is the first seven characters of the staged object
+//     id; the object stays in the repository while the index names it, and `git cat-file -p SHORT` reads it back (D-24).
+//   - `a submodule; only its commit id is kept`: the submodule's current commit id is in the tree, its own edits are not.
+//   - `a git repository of its own; its files stay in it`: a nested repository inside the checkout.
+//   - `this user cannot read it`: a regular file this user may not read; the other edits are still salvaged.
+//   - `git could not open the folder`: a folder git skipped with a warning and exit 0.
+//   - `the snapshot does not hold this change`: any other change the written tree does not hold.
+// A file staged and then edited again is held as it is on disk; its staged version stays in the real index, which
+// nothing here changes. A file an assume-unchanged or skip-worktree mark hides from status is read when it is on disk,
+// so an edit there is held; a sparse checkout's files that are not on disk are never read, so they are never deletions.
+// A snapshot reads only the files status names or a mark hides, so a clean filter never runs over an unchanged tracked
+// file, and its cost grows with the changes, not with the repository.
 //
 // WHAT IT NEVER DOES (D-15, D-23, T-49-16). No command here stashes, resets, cleans, checks out, forces, prunes, unlocks,
 // pushes or merges anything. `salvage` and `worktrees` delete nothing, and `salvage` never writes the real index or the
 // working tree: its only writes are git objects, one new branch per salvage, and the temporary index, whose directory it
 // removes when the snapshot is written. `worktrees remove` deletes only the worktrees the answer names and their merged
 // branches, never with a force flag, so git's own refusals stand and are printed. Every git call is exec
-// form with the shell option off, a 20 s timeout (10 minutes for a removal, because a stop halfway would leave half a
-// worktree), and the embedded recoverGitEnv, which drops every inherited `GIT_*` variable and sets
+// form with the shell option off, a 20 s timeout (10 minutes for each call that builds a snapshot, SNAPSHOT_TIMEOUT_MS,
+// because a large repository or a slow clean filter can pass 20 s; 10 minutes for a removal, because a stop halfway
+// would leave half a worktree), and the embedded recoverGitEnv, which drops every inherited `GIT_*` variable and sets
 // GIT_OPTIONAL_LOCKS=0, so a status read never rewrites the real index (T-49-17). The salvage
 // commit's author and committer are the fixed `grugops salvage <salvage@grugops.invalid>` (49-RESEARCH.md A5), and its
 // subject ends in `unverified` (T-49-21). A salvage branch stays local; Workflow 17 forbids an agent to push or merge it.
@@ -71,9 +93,9 @@
 //            `kept branch BRANCH: GIT'S WORDS`; or `removed nothing` for the answer `none`.
 //   exit 1 → an outcome to act on, never an error: a `not salvaged ...` line or a `refused ...` line. After a
 //            checkout's `salvaged` or `already salvaged` line and its human-work line, and before its `ignored` lines,
-//            comes one `not salvaged WHERE PATH (REASON)` line per change the snapshot does not hold, such as a nested
-//            git repository (`a git repository of its own; its files stay in it`). When nothing else changed there,
-//            those lines stand alone and no `nothing to salvage` line is printed. `refused .claude/worktrees is a symbolic
+//            comes one `not salvaged WHERE PATH (REASON)` line per change the snapshot does not hold, with a reason from
+//            WHAT A SNAPSHOT HOLDS, up to 20 per checkout, then `not salvaged WHERE ... and N more` when there are more.
+//            When nothing else changed there, those lines stand alone and no `nothing to salvage` line is printed. `refused .claude/worktrees is a symbolic
 //            link; worktrees there were not salvaged` leaves the worktrees out after the main checkout is salvaged;
 //            `refused TASK WHERE: the branch BRANCH already exists with other content (...)` changed nothing there.
 //            `refused .claude/worktrees is a symbolic link; worktrees there are not listed` is the whole output of
@@ -93,8 +115,9 @@
 // else, as namespaces, so the names the generated region imports never collide with its own.
 //
 // NOTHING HERE IS RETYPED. The git environment, the salvage identity, the branch name, the commit message, the
-// porcelain parser, the factory-state rule, the worktree list parser, the removal verdict, the list fingerprint and the
-// answer grammar sit in the generated region, copied verbatim from scripts/recover-model.ts
+// porcelain parser, the factory-state rule, the snapshot plan, the reason texts, the unheld-change rule, the index
+// entry parser, the worktree list parser, the removal verdict, the list fingerprint and the answer grammar sit in the
+// generated region, copied verbatim from scripts/recover-model.ts
 // (with the queue's name rule from scripts/claim.ts and the sanitizer from scripts/state-rules.ts) by
 // scripts/generate-runnable-embeds.ts. scripts/runnable-embeds-freshness.ts fails CI when the region differs from a
 // fresh derivation. The part below holds only argv, the git calls, the exit codes and the output lines.
@@ -108,7 +131,7 @@ import * as nodePath from "node:path";
 
 // <runnable-embeds> GENERATED — do not edit by hand; run `npm run generate:runnable-embeds`
 import { createHash } from "node:crypto";
-export const RUNNABLE_SET_STAMP = "sha256:3735b24c471f43eacaed7a0289811c071cbe64085b229008074d28b53a1a545b";
+export const RUNNABLE_SET_STAMP = "sha256:ba606f0ef5f1154392d2ce21f28b272be10a65c1f380a9513f84d11d37845fd3";
 export const RUNNABLE_SET = Object.freeze(["claim.js", "note.js", "recover.js", "run-bounded.js", "state-check.js", "state-roll.js", "trace-render.js", "upstream.js"] as const);
 export const RUNNABLE_SELF = "recover.js";
 // from scripts/state-rules.ts
@@ -194,10 +217,18 @@ export type LeftOut = { readonly path: string; readonly reason: string };
 export type SnapshotPlan = { readonly read: readonly string[]; readonly remove: readonly string[]; readonly left: readonly LeftOut[] };
 export const LEFT_OUT_REASON = Object.freeze({
   nestedRepository: "a git repository of its own; its files stay in it",
+  ignored: "git ignores it, so it is never copied",
+  submodule: "a submodule; only its commit id is kept",
+  unreadable: "this user cannot read it",
+  stagedOnly: "only the staging area holds this version",
+  unopened: "git could not open the folder",
+  notHeld: "the snapshot does not hold this change",
 });
 export type SnapshotFacts = {
   readonly kindOf: (path: string) => DiskKind;
   readonly otherCheckout: (path: string) => boolean;
+  readonly ignored: ReadonlySet<string>;
+  readonly readable: (path: string) => boolean;
 };
 const UNMERGED_PAIRS: ReadonlySet<string> = new Set(["DD", "AU", "UD", "UA", "DU", "AA", "UU"]);
 export function planSnapshot(entries: readonly PorcelainEntry[], facts: SnapshotFacts): SnapshotPlan {
@@ -212,10 +243,41 @@ export function planSnapshot(entries: readonly PorcelainEntry[], facts: Snapshot
     if (e.from !== null) remove.push(e.from);
     if (e.xy === "??" && e.path.endsWith("/")) leave(e.path, LEFT_OUT_REASON.nestedRepository);
     else if (UNMERGED_PAIRS.has(e.xy)) (facts.kindOf(e.path) === "absent" ? remove : read).push(e.path);
-    else if (e.xy[1] === "D" || e.xy === "D ") remove.push(e.path);
+    else if (e.xy[1] === "D" || e.xy === "D ") {
+      remove.push(e.path);
+      if (e.xy[0] !== " " && e.xy[0] !== "D") leave(e.path, LEFT_OUT_REASON.stagedOnly);
+    } else if (facts.ignored.has(e.path)) leave(e.path, LEFT_OUT_REASON.ignored);
+    else if (facts.kindOf(e.path) === "directory") {
+      read.push(e.path);
+      leave(e.path, LEFT_OUT_REASON.submodule);
+    } else if (!facts.readable(e.path)) leave(e.path, LEFT_OUT_REASON.unreadable);
     else read.push(e.path);
   }
   return { read, remove, left };
+}
+export function unheldChanges(entries: readonly PorcelainEntry[], changed: readonly string[], plan: SnapshotPlan): LeftOut[] {
+  const held = new Set(changed);
+  const taken = new Set([...plan.read, ...plan.remove]);
+  const named = new Set(plan.left.map((l) => l.path));
+  const out: LeftOut[] = [];
+  for (const e of entries) {
+    if (e.path.startsWith(".grugops/") || named.has(e.path) || !taken.has(e.path) || held.has(e.path)) continue;
+    named.add(e.path);
+    out.push({ path: e.path, reason: e.xy[0] !== " " && e.xy[0] !== "?" ? LEFT_OUT_REASON.stagedOnly : LEFT_OUT_REASON.notHeld });
+  }
+  return out;
+}
+export type IndexEntry = { readonly tag: string; readonly mode: string; readonly object: string; readonly stage: number; readonly path: string };
+export function parseIndexEntriesZ(text: string): readonly IndexEntry[] | null {
+  if (text === "") return [];
+  if (!text.endsWith("\0")) return null;
+  const out: IndexEntry[] = [];
+  for (const field of text.slice(0, -1).split("\0")) {
+    const m = /^(\S) ([0-7]{6}) ([0-9a-f]{40}|[0-9a-f]{64}) ([0-3])\t(.+)$/s.exec(field);
+    if (m === null) return null;
+    out.push({ tag: m[1] as string, mode: m[2] as string, object: m[3] as string, stage: Number(m[4]), path: m[5] as string });
+  }
+  return out;
 }
 export type WorktreeRecord = {
   readonly path: string;
@@ -341,6 +403,12 @@ const USAGE =
 /** How long one git call may run, in milliseconds. */
 const GIT_TIMEOUT_MS = 20_000;
 
+/**
+ * How long one git call of a snapshot may run, in milliseconds (49-REVIEW.md WR-04): a large repository or a slow clean
+ * filter such as Git LFS can pass 20 s, and a salvage that can never finish keeps nothing.
+ */
+const SNAPSHOT_TIMEOUT_MS = 10 * 60_000;
+
 /** How long one worktree removal may run, in milliseconds: a stop halfway would leave half a worktree behind. */
 const REMOVE_TIMEOUT_MS = 10 * 60_000;
 
@@ -349,6 +417,9 @@ const GIT_MAX_BUFFER = 64 * 1024 * 1024;
 
 /** How many ignored paths a checkout's report names before it counts the rest. */
 const IGNORED_SHOWN = 20;
+
+/** How many `not salvaged` lines a checkout's report prints before it counts the rest. */
+const NOT_SALVAGED_SHOWN = 20;
 
 /** The name the main checkout's lines use. */
 const MAIN_CHECKOUT = "main-checkout";
@@ -435,15 +506,54 @@ function headCommit(dir: string): string | null {
  */
 const SNAPSHOT_SETTINGS: readonly string[] = ["-c", "core.sparseCheckout=false", "-c", "index.sparse=false", "-c", "core.safecrlf=false"];
 
+/** The options of every git call a snapshot makes: the longer limit (WR-04). */
+const SNAPSHOT_CALL: GitOptions = { timeout: SNAPSHOT_TIMEOUT_MS };
+
 /**
- * The entries `git status` gives for `dir` on its real index: every untracked file, submodules never hidden, no rename
- * pairing. GIT_OPTIONAL_LOCKS=0 (recoverGitEnv) keeps the read from rewriting the index.
+ * The entries `git status` gives for `dir` on its real index (every untracked file, submodules never hidden, no rename
+ * pairing), and the folders it could not open. git leaves such a folder out of its answer with exit 0 and names it
+ * only in a warning, so the call runs with LC_ALL=C and each `warning: could not open directory 'PATH'` line is read.
+ * GIT_OPTIONAL_LOCKS=0 (recoverGitEnv) keeps the read from rewriting the index.
  */
-function statusEntries(dir: string): readonly PorcelainEntry[] {
-  const text = gitOk(dir, ["status", "--porcelain=v1", "-z", "--untracked-files=all", "--ignore-submodules=none", "--no-renames"]);
-  const entries = parsePorcelainZ(text);
+function statusEntries(dir: string): { readonly entries: readonly PorcelainEntry[]; readonly unopened: readonly string[] } {
+  const run = git(dir, ["status", "--porcelain=v1", "-z", "--untracked-files=all", "--ignore-submodules=none", "--no-renames"], {
+    ...SNAPSHOT_CALL,
+    env: { LC_ALL: "C" },
+  });
+  if (run.status !== 0) return couldNotRun(`git status failed in ${dir}: ${complaint(run)}`);
+  const entries = parsePorcelainZ(run.stdout);
   if (entries === null) return couldNotRun(`git status gave output this program cannot read in ${dir}`);
+  const unopened: string[] = [];
+  for (const line of run.stderr.split("\n")) {
+    const m = /^warning: could not open directory '(.+)': /.exec(line);
+    if (m !== null) unopened.push(m[1] as string);
+  }
+  return { entries, unopened };
+}
+
+/** The entries of the real index of `dir`, read once with `ls-files -s -v -z`. */
+function indexEntries(dir: string): readonly IndexEntry[] {
+  const entries = parseIndexEntriesZ(gitOk(dir, ["ls-files", "-s", "-v", "-z"], SNAPSHOT_CALL));
+  if (entries === null) return couldNotRun(`git ls-files gave output this program cannot read in ${dir}`);
   return entries;
+}
+
+/**
+ * The paths among the staged new entries (first letter A, R or C) that git ignores (D-16, D-27). A file HEAD already
+ * holds keeps being tracked and is never asked about. `check-ignore` fails under the literal pathspec setting
+ * recoverGitEnv uses, so this one call sets it to 0, and each path goes in as `./PATH`, so a path that opens with a
+ * colon is never read as pathspec magic. Exit 0 and 1 are answers; anything else is a failed git call.
+ */
+function ignoredAmong(dir: string, entries: readonly PorcelainEntry[]): ReadonlySet<string> {
+  const asked = entries.filter((e) => /^[ARC]/.test(e.xy)).map((e) => e.path);
+  if (asked.length === 0) return new Set();
+  const run = git(dir, ["check-ignore", "--no-index", "-z", "--stdin"], {
+    ...SNAPSHOT_CALL,
+    env: { GIT_LITERAL_PATHSPECS: "0" },
+    input: asked.map((p) => `./${p}\0`).join(""),
+  });
+  if (run.status !== 0 && run.status !== 1) return couldNotRun(`git check-ignore failed in ${dir}: ${complaint(run)}`);
+  return new Set(nulFields(run.stdout).map((p) => p.replace(/^\.\//, "")));
 }
 
 /**
@@ -452,7 +562,7 @@ function statusEntries(dir: string): readonly PorcelainEntry[] {
  * or when it is exactly `.claude/worktrees` and that is a symbolic link, which the `refused` line already names. A
  * listed path that cannot be resolved is compared as git wrote it.
  */
-function snapshotFacts(dir: string, records: readonly WorktreeRecord[]): SnapshotFacts {
+function snapshotFacts(dir: string, records: readonly WorktreeRecord[], ignored: ReadonlySet<string>): SnapshotFacts {
   const realDir = nodeFs.realpathSync(dir);
   const nested: string[] = [];
   for (const record of records) {
@@ -475,6 +585,18 @@ function snapshotFacts(dir: string, records: readonly WorktreeRecord[]): Snapsho
       if (path.replace(/\/$/, "") === AGENT_WORKTREES_REL && lstatOrNull(abs)?.isSymbolicLink() === true) return true;
       return nested.some((w) => abs === w || isBelow(w, abs));
     },
+    ignored,
+    // An access check for reading, on a regular file only: a symbolic link is never followed, git stores its target.
+    readable: (path) => {
+      const abs = onDisk(path);
+      if (lstatOrNull(abs)?.isFile() !== true) return true;
+      try {
+        nodeFs.accessSync(abs, nodeFs.constants.R_OK);
+        return true;
+      } catch {
+        return false;
+      }
+    },
   };
 }
 
@@ -491,7 +613,7 @@ function snapshotTree(dir: string, head: string | null, plan: SnapshotPlan): str
   const removeTmp = (): void => nodeFs.rmSync(tmp, { recursive: true, force: true });
   process.once("exit", removeTmp);
   try {
-    const options: GitOptions = { env: { GIT_INDEX_FILE: nodePath.join(tmp, "index") } };
+    const options: GitOptions = { ...SNAPSHOT_CALL, env: { GIT_INDEX_FILE: nodePath.join(tmp, "index") } };
     gitOk(dir, [...SNAPSHOT_SETTINGS, "read-tree", head ?? "--empty"], options);
     // An empty index has nothing to remove; a record's zeros are as long as HEAD's id, so a SHA-256 repository works too.
     if (head !== null && plan.remove.length > 0) {
@@ -514,8 +636,8 @@ function snapshotTree(dir: string, head: string | null, plan: SnapshotPlan): str
 function changedPaths(dir: string, head: string | null, tree: string): string[] {
   const out =
     head === null
-      ? gitOk(dir, ["ls-tree", "-r", "-z", "--name-only", tree])
-      : gitOk(dir, ["diff-tree", "-r", "-z", "--no-renames", "--name-only", head, tree]);
+      ? gitOk(dir, ["ls-tree", "-r", "-z", "--name-only", tree], SNAPSHOT_CALL)
+      : gitOk(dir, ["diff-tree", "-r", "-z", "--no-renames", "--name-only", head, tree], SNAPSHOT_CALL);
   return nulFields(out);
 }
 
@@ -536,7 +658,7 @@ function existingSalvage(dir: string, tree: string, head: string | null): { bran
 
 /** Up to IGNORED_SHOWN `ignored WHERE PATH` lines for `dir`, then one count line for the rest (D-16). */
 function ignoredLines(dir: string, where: string): string[] {
-  const text = gitOk(dir, ["status", "--porcelain=v1", "-z", "--ignored", "--untracked-files=normal"]);
+  const text = gitOk(dir, ["status", "--porcelain=v1", "-z", "--ignored", "--untracked-files=normal"], SNAPSHOT_CALL);
   const entries = parsePorcelainZ(text);
   if (entries === null) couldNotRun(`git status gave output this program cannot read in ${dir}`);
   const ignored = entries.filter((e) => e.xy === "!!").map((e) => e.path);
@@ -610,9 +732,48 @@ function agentWorktrees(top: string): AgentWorktree[] | null {
 /** What a salvage of one checkout gave: its lines, and whether it is an outcome to act on (a refusal or a left-out change). */
 type CheckoutReport = { readonly kind: "salvaged" | "already" | "nothing" | "left" | "refused"; readonly lines: string[]; readonly act: boolean };
 
-/** One `not salvaged WHERE PATH (REASON)` line per change the snapshot of `where` does not hold. */
+/**
+ * Up to NOT_SALVAGED_SHOWN `not salvaged WHERE PATH (REASON)` lines, one per change the snapshot of `where` does not
+ * hold, then `not salvaged WHERE ... and N more` for the rest.
+ */
 function notSalvagedLines(where: string, left: readonly LeftOut[]): string[] {
-  return left.map((l) => `not salvaged ${where} ${l.path} (${l.reason})`);
+  const lines = left.slice(0, NOT_SALVAGED_SHOWN).map((l) => `not salvaged ${where} ${l.path} (${l.reason})`);
+  if (left.length > NOT_SALVAGED_SHOWN) lines.push(`not salvaged ${where} ... and ${left.length - NOT_SALVAGED_SHOWN} more`);
+  return lines;
+}
+
+/**
+ * The snapshot plan of the checkout at `dir`: planSnapshot over its status entries, plus each file an
+ * assume-unchanged or skip-worktree mark hides from status that is on disk as a file, because status never reports an
+ * edit there; when such a file did not change, the tree does not differ and it is not mentioned. A sparse checkout's
+ * files that are not on disk are never read, so they are never deletions.
+ */
+function checkoutPlan(entries: readonly PorcelainEntry[], index: readonly IndexEntry[], facts: SnapshotFacts): SnapshotPlan {
+  const plan = planSnapshot(entries, facts);
+  const taken = new Set([...plan.read, ...plan.remove, ...plan.left.map((l) => l.path)]);
+  const read = [...plan.read];
+  const left = [...plan.left];
+  for (const e of index) {
+    if (!/^[a-zS]$/.test(e.tag) || e.stage !== 0 || taken.has(e.path) || facts.otherCheckout(e.path)) continue;
+    if (facts.kindOf(e.path) !== "file") continue;
+    taken.add(e.path);
+    if (facts.readable(e.path)) read.push(e.path);
+    else if (!e.path.startsWith(".grugops/")) left.push({ path: e.path, reason: LEFT_OUT_REASON.unreadable });
+  }
+  return { read, remove: plan.remove, left };
+}
+
+/**
+ * Each change left out, with `, object SHORT` after a version only the staging area holds: the first seven characters
+ * of the lowest stage's object id in the real index, so a person can read it back while git keeps the object (D-24).
+ */
+function withStagedObjects(left: readonly LeftOut[], index: readonly IndexEntry[]): LeftOut[] {
+  const lowest = new Map<string, IndexEntry>();
+  for (const e of index) if ((lowest.get(e.path)?.stage ?? 4) > e.stage) lowest.set(e.path, e);
+  return left.map((l) => {
+    const object = lowest.get(l.path)?.object;
+    return l.reason === LEFT_OUT_REASON.stagedOnly && object !== undefined ? { ...l, reason: `${l.reason}, object ${object.slice(0, 7)}` } : l;
+  });
 }
 
 /**
@@ -622,10 +783,13 @@ function notSalvagedLines(where: string, left: readonly LeftOut[]): string[] {
  */
 function salvageCheckout(dir: string, where: string, task: string, adapter: string, records: readonly WorktreeRecord[]): CheckoutReport {
   const head = headCommit(dir);
-  const plan = planSnapshot(statusEntries(dir), snapshotFacts(dir, records));
+  const { entries, unopened } = statusEntries(dir);
+  const index = indexEntries(dir);
+  const plan = checkoutPlan(entries, index, snapshotFacts(dir, records, ignoredAmong(dir, entries)));
   const tree = snapshotTree(dir, head, plan);
   const changed = changedPaths(dir, head, tree);
-  const left = notSalvagedLines(where, plan.left);
+  const folders = unopened.filter((p) => !p.startsWith(".grugops/")).map((path) => ({ path, reason: LEFT_OUT_REASON.unopened }));
+  const left = notSalvagedLines(where, withStagedObjects([...plan.left, ...folders, ...unheldChanges(entries, changed, plan)], index));
   const act = left.length > 0;
   if (changed.length === 0 || onlyFactoryState(changed)) {
     return act ? { kind: "left", lines: left, act } : { kind: "nothing", lines: [`nothing to salvage ${task} ${where}`], act };

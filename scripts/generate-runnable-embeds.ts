@@ -288,7 +288,8 @@ export function runnableSpecs(set: readonly EmbedSpec[]): readonly EmbedSpec[] {
  * readTaskNoteRefs return each note's id and author beside its refs. EMBED_SPEC_COUNT stays 9.
  * Plan 49-09 (2026-12-18, CR-01, CR-03, WR-04) adds the roots LEFT_OUT_REASON and planSnapshot of
  * scripts/recover-model.ts to the recover.ts row: the salvage snapshot is built from `git status` through that plan,
- * never from a pathspec. EMBED_SPEC_COUNT stays 9.
+ * never from a pathspec. Its Task 2 adds unheldChanges, which names every status entry the written tree does not hold,
+ * and parseIndexEntriesZ, the `ls-files -s -v -z` parser. EMBED_SPEC_COUNT stays 9.
  */
 export const EMBED_SPECS: readonly EmbedSpec[] = Object.freeze([
   {
@@ -689,6 +690,8 @@ export const EMBED_SPECS: readonly EmbedSpec[] = Object.freeze([
           "parseRemovalAnswer",
           "LEFT_OUT_REASON",
           "planSnapshot",
+          "unheldChanges",
+          "parseIndexEntriesZ",
         ],
       },
     ],

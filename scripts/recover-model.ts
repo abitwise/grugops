@@ -1,6 +1,7 @@
 // recover-model.ts — the one grammar of recovery. For salvage: the git environment, the salvage branch name and commit
 // message, the `status --porcelain=v1 -z` parser and the factory-state rule (phase 49, plan 49-04, RECOV-02,
-// D-14..D-18), and the snapshot plan, which says from `git status` what a snapshot reads, removes and leaves out
+// D-14..D-18); the snapshot plan, which says from `git status` what a snapshot reads, removes and leaves out, the rule
+// that names every change the written tree does not hold, and the `ls-files -s -v -z` parser
 // (plan 49-09, CR-01, CR-03). For the worktree offer: the `worktree list --porcelain -z` parser, the removal verdict,
 // the list fingerprint and the answer grammar (plan 49-05, RECOV-03, D-19..D-23).
 //
@@ -144,15 +145,29 @@ export type LeftOut = { readonly path: string; readonly reason: string };
  */
 export type SnapshotPlan = { readonly read: readonly string[]; readonly remove: readonly string[]; readonly left: readonly LeftOut[] };
 
-/** The one text of each reason a change is left out of a snapshot. */
+/**
+ * The one text of each reason a change is left out of a snapshot. A `stagedOnly` line gets `, object SHORT` from the
+ * runnable, the first seven characters of the staged object id, so a person can read the version back (D-24).
+ */
 export const LEFT_OUT_REASON = Object.freeze({
   nestedRepository: "a git repository of its own; its files stay in it",
+  ignored: "git ignores it, so it is never copied",
+  submodule: "a submodule; only its commit id is kept",
+  unreadable: "this user cannot read it",
+  stagedOnly: "only the staging area holds this version",
+  unopened: "git could not open the folder",
+  notHeld: "the snapshot does not hold this change",
 });
 
-/** What planSnapshot asks about the checkout: the kind of a path on disk, and whether a path is another checkout. */
+/**
+ * What planSnapshot asks about the checkout: the kind of a path on disk, whether a path is another checkout, the paths
+ * git ignores among the staged new ones (D-16, D-27), and whether this user can read a path.
+ */
 export type SnapshotFacts = {
   readonly kindOf: (path: string) => DiskKind;
   readonly otherCheckout: (path: string) => boolean;
+  readonly ignored: ReadonlySet<string>;
+  readonly readable: (path: string) => boolean;
 };
 
 /** The status pairs of an unmerged path. */
@@ -163,8 +178,11 @@ const UNMERGED_PAIRS: ReadonlySet<string> = new Set(["DD", "AU", "UD", "UA", "DU
  * this order for each entry: a path `otherCheckout` answers true for is passed over, because this run judges that
  * checkout on its own; an untracked path that ends in `/` is a git repository of its own and is left out; an unmerged
  * pair is read when its path is on disk and removed when it is not; a pair whose second letter is D, or `D` then a
- * space, is removed; everything else is read. A path under `.grugops/` is never left out. The removals are applied
- * first, because git refuses a path that lies beyond a symbolic link that replaced its folder.
+ * space, is removed, and is also left out as a version only the staging area holds when its first letter is neither a
+ * space nor D; a path in `ignored` is left out and never read; a folder is a submodule, whose commit id is read and
+ * which is also left out; a path this user cannot read is left out; everything else is read. A path under `.grugops/`
+ * is never left out. The removals are applied first, because git refuses a path that lies beyond a symbolic link that
+ * replaced its folder.
  */
 export function planSnapshot(entries: readonly PorcelainEntry[], facts: SnapshotFacts): SnapshotPlan {
   const read: string[] = [];
@@ -178,10 +196,56 @@ export function planSnapshot(entries: readonly PorcelainEntry[], facts: Snapshot
     if (e.from !== null) remove.push(e.from);
     if (e.xy === "??" && e.path.endsWith("/")) leave(e.path, LEFT_OUT_REASON.nestedRepository);
     else if (UNMERGED_PAIRS.has(e.xy)) (facts.kindOf(e.path) === "absent" ? remove : read).push(e.path);
-    else if (e.xy[1] === "D" || e.xy === "D ") remove.push(e.path);
+    else if (e.xy[1] === "D" || e.xy === "D ") {
+      remove.push(e.path);
+      if (e.xy[0] !== " " && e.xy[0] !== "D") leave(e.path, LEFT_OUT_REASON.stagedOnly);
+    } else if (facts.ignored.has(e.path)) leave(e.path, LEFT_OUT_REASON.ignored);
+    else if (facts.kindOf(e.path) === "directory") {
+      read.push(e.path);
+      leave(e.path, LEFT_OUT_REASON.submodule);
+    } else if (!facts.readable(e.path)) leave(e.path, LEFT_OUT_REASON.unreadable);
     else read.push(e.path);
   }
   return { read, remove, left };
+}
+
+/**
+ * The status entries the written tree does not hold (CR-03): each entry that is not under `.grugops/`, not passed over
+ * by `plan`, not already left out, and whose path is not among `changed`, the paths the tree's diff against HEAD
+ * names. Its reason is a version only the staging area holds when its first letter is neither a space nor `?`, and
+ * otherwise that the snapshot does not hold the change. Each path is named once. This rule makes `nothing to salvage`
+ * impossible while `git status` names a change, also for a case no other rule lists.
+ */
+export function unheldChanges(entries: readonly PorcelainEntry[], changed: readonly string[], plan: SnapshotPlan): LeftOut[] {
+  const held = new Set(changed);
+  const taken = new Set([...plan.read, ...plan.remove]);
+  const named = new Set(plan.left.map((l) => l.path));
+  const out: LeftOut[] = [];
+  for (const e of entries) {
+    if (e.path.startsWith(".grugops/") || named.has(e.path) || !taken.has(e.path) || held.has(e.path)) continue;
+    named.add(e.path);
+    out.push({ path: e.path, reason: e.xy[0] !== " " && e.xy[0] !== "?" ? LEFT_OUT_REASON.stagedOnly : LEFT_OUT_REASON.notHeld });
+  }
+  return out;
+}
+
+/** One entry of `git ls-files -s -v -z`: its tag (lower case for assume-unchanged, S for skip-worktree), mode, object id, stage and path. */
+export type IndexEntry = { readonly tag: string; readonly mode: string; readonly object: string; readonly stage: number; readonly path: string };
+
+/**
+ * The entries of `git ls-files -s -v -z` output: `TAG MODE OBJECT STAGE`, a tab and the path, each ended by a NUL.
+ * Null when the text does not follow that grammar.
+ */
+export function parseIndexEntriesZ(text: string): readonly IndexEntry[] | null {
+  if (text === "") return [];
+  if (!text.endsWith("\0")) return null;
+  const out: IndexEntry[] = [];
+  for (const field of text.slice(0, -1).split("\0")) {
+    const m = /^(\S) ([0-7]{6}) ([0-9a-f]{40}|[0-9a-f]{64}) ([0-3])\t(.+)$/s.exec(field);
+    if (m === null) return null;
+    out.push({ tag: m[1] as string, mode: m[2] as string, object: m[3] as string, stage: Number(m[4]), path: m[5] as string });
+  }
+  return out;
 }
 
 /** One record of `git worktree list --porcelain -z`. `locked` and `prunable` are git's reason, "" when it gave none, or null. */
