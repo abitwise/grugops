@@ -1,5 +1,5 @@
 ---
-status: complete
+status: diagnosed
 phase: 49-safe-runs-recovery-and-claim-check
 source: [49-VERIFICATION.md]
 started: 2026-12-18T13:34:22Z
@@ -54,8 +54,24 @@ blocked: 0
   reason: "User reported: 1 issue. In the live run the re-spawned grugops-software-engineer-mid worked in the main checkout on top of the dead agent's still-uncommitted edits and recorded 'Adopted the salvaged edit', because recover.js salvage copies (does not move) and step 4 makes a fresh worktree only when a salvage-left line remains"
   severity: major
   test: 1
-  artifacts: []
-  missing: []
+  root_cause: "Workflow 17 text and the decisions behind it, not recover.ts. Step 4 makes a fresh worktree only when a salvage-left line remains (D-29, plan 49-13), but salvage copies the edits and leaves the tree as it was (D-15), so after a complete salvage the agent is re-spawned in the same dirty checkout, the main checkout on every host. D-13's sentence 'The new agent starts from committed state' was copied into step 4 by plan 49-04 with nothing to make it true; D-13 and D-15 cannot both hold in one checkout, and D-29 decided only the partial-salvage case. Contributing: WF16 and WF17 do not say where an agent in a fresh worktree runs claim.js and note.js (claim.ts resolvedRoot uses cwd), which is why the live Orchestrator turned the worktree down."
+  artifacts:
+    - path: "agent-factory/workflows/17-task-claim.md"
+      issue: "line 94 states 'starts from committed state' with no mechanism; line 100 keys the fresh worktree to salvage-left only; line 103 (WR-01) offers the fresh worktree in step 5; line 104 step 6 workspace; ## Keep capacity full (WR-05) refills a reclaimed task into the main checkout"
+    - path: ".planning/phases/49-safe-runs-recovery-and-claim-check/49-CONTEXT.md"
+      issue: "D-13 conflicts with D-15; D-29 covers only a partial salvage; the complete-salvage case needs a human decision"
+    - path: "agent-factory/workflows/16-context-read-write.md"
+      issue: "step 3 'the repository root' is ambiguous for an agent working in a worktree"
+    - path: "scripts/flow-guidance-text.test.ts"
+      issue: "line 681 only checks the sentence's text, not that the new agent gets a clean checkout"
+  missing:
+    - "Human decision amending D-13/D-29 for the complete-salvage case"
+    - "Start the re-spawned agent in a fresh worktree at HEAD whenever its checkout differs from HEAD after salvage (any salvaged or already salvaged line for it, main checkout included), not only on salvage-left"
+    - "Create that worktree in step 6, after the step-5 offer (WR-01), and apply the same rule to a reclaimed task in the refill (WR-05)"
+    - "State where a worktree agent runs claim.js and note.js (for example --root at the main checkout)"
+    - "Keep D-15: never clean, stash or reset the old checkout"
+    - "Replace the text check at flow-guidance-text.test.ts:681 with one that fails when the new agent would get a dirty checkout"
+  debug_session: ".planning/debug/respawn-starts-on-uncommitted-salvage.md"
 
 ## Deferred Follow-Ups
 
