@@ -194,7 +194,8 @@ describe("parseWorktreeListZ (49-RESEARCH.md M11; plan 49-05)", () => {
 });
 
 describe("classifyWorktreeRemoval (D-21, T-49-22, T-49-23; plan 49-05)", () => {
-  const CLEAN = { locked: null, ignored: [], uncommitted: false, unchecked: [], containedElsewhere: true };
+  // 2026-12-18, plan 49-10 (49-REVIEW.md WR-05): WorktreeFacts gained reflogOnly; these facts name no reflog-only commit.
+  const CLEAN = { locked: null, ignored: [], uncommitted: false, unchecked: [], containedElsewhere: true, reflogOnly: null };
   const reason = (facts: Parameters<typeof classifyWorktreeRemoval>[0]): string => {
     const v = classifyWorktreeRemoval(facts);
     return v.kind === "refused" ? v.reason : "(removable)";
@@ -219,7 +220,7 @@ describe("classifyWorktreeRemoval (D-21, T-49-22, T-49-23; plan 49-05)", () => {
   });
 
   it("gives the first reason in the order lock, ignored files, uncommitted changes, unchecked files, commits", () => {
-    const all = { locked: "x", ignored: ["i"], uncommitted: true, unchecked: ["u"], containedElsewhere: false };
+    const all = { locked: "x", ignored: ["i"], uncommitted: true, unchecked: ["u"], containedElsewhere: false, reflogOnly: null };
     expect(reason(all)).toBe("locked (x)");
     expect(reason({ ...all, locked: null })).toBe("ignored files (i)");
     expect(reason({ ...all, locked: null, ignored: [] })).toBe("uncommitted changes");

@@ -26,9 +26,12 @@
 //
 // THE REMOVAL VERDICT (D-21, T-49-22, T-49-23). `git worktree remove` deletes ignored files without a word
 // (49-RESEARCH.md M11), and so does an edit under an assume-unchanged or skip-worktree mark. So a worktree is removable
-// only when it is unlocked, holds no ignored file, no uncommitted change and no such marked file, and another local branch or remote-tracking ref contains its commit. Every other one is refused with one
-// reason and gets no number, so no answer reaches it. The fingerprint names the numbered list a human answered, so an
-// answer to a list that has changed since is refused whole (T-49-25).
+// only when it is unlocked, holds no ignored file, no uncommitted change and no such marked file, another local branch
+// or remote-tracking ref contains its commit, and every commit its reflog names is contained by a local branch or a
+// remote-tracking ref (WR-05; tags do not count). An amended or rebased commit stays in the reflog too, so such a
+// worktree is refused as well: the safe direction, and a human can look and remove it by hand. Every other one is
+// refused with one reason and gets no number, so no answer reaches it. The fingerprint names the numbered list a human
+// answered, so an answer to a list that has changed since is refused whole (T-49-25).
 //
 // Voice: clear professional voice (CLAUDE.md hard rule): these rules keep work a dead agent left behind.
 
@@ -341,6 +344,11 @@ export type WorktreeFacts = {
   readonly uncommitted: boolean;
   readonly unchecked: readonly string[];
   readonly containedElsewhere: boolean;
+  /**
+   * One commit the worktree's reflog names that no local branch or remote-tracking ref contains, or null (49-REVIEW.md
+   * WR-05). Removing the worktree removes its reflog, so git may then delete that commit.
+   */
+  readonly reflogOnly: string | null;
 };
 
 /** Whether a worktree may be offered for removal, or the one reason it may not. */
@@ -348,7 +356,8 @@ export type RemovalVerdict = { readonly kind: "removable" } | { readonly kind: "
 
 /**
  * The removal verdict (D-21). The first reason wins, in the order lock, ignored files, uncommitted changes, files git
- * does not check, commits no other ref contains. A reason names at most three paths, then counts the rest.
+ * does not check, commits no other ref contains, commits only its reflog holds (WR-05, named by the first 7 characters
+ * of one such commit). A reason names at most three paths, then counts the rest.
  */
 export function classifyWorktreeRemoval(facts: WorktreeFacts): RemovalVerdict {
   const refused = (reason: string): RemovalVerdict => ({ kind: "refused", reason });
@@ -359,6 +368,7 @@ export function classifyWorktreeRemoval(facts: WorktreeFacts): RemovalVerdict {
   if (facts.uncommitted) return refused("uncommitted changes");
   if (facts.unchecked.length > 0) return refused(`files git does not check for changes ${named(facts.unchecked)}`);
   if (!facts.containedElsewhere) return refused("commits no other branch contains");
+  if (facts.reflogOnly !== null) return refused(`commits only its reflog holds (${facts.reflogOnly.slice(0, 7)})`);
   return { kind: "removable" };
 }
 

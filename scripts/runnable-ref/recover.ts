@@ -20,7 +20,9 @@
 //     commit subject, and `unknown` stands in when it is not given.
 //   - `worktrees [--root DIR]` lists the leftover agent worktrees under `.claude/worktrees/` and changes nothing. Each
 //     removable one gets a number, in path order; each refused one is listed apart with its reason and gets none (D-21),
-//     so no answer reaches it. The last line is the fingerprint of the numbered list.
+//     so no answer reaches it. A worktree whose reflog names a commit no local branch or remote-tracking ref contains
+//     is refused (`commits only its reflog holds (SHORT)`, WR-05), also after an amend or a rebase: the safe direction.
+//     The last line is the fingerprint of the numbered list.
 //   - `worktrees remove ANSWER --list FINGERPRINT [--root DIR]` removes what a human chose from that list: `all`,
 //     `none`, or numbers such as `1,3` (D-22). It lists again first, and refuses the whole answer when the fingerprint
 //     differs (T-49-25). Each chosen worktree is read once more just before `git worktree remove`, and its branch is
@@ -183,7 +185,7 @@ import * as nodePath from "node:path";
 
 // <runnable-embeds> GENERATED — do not edit by hand; run `npm run generate:runnable-embeds`
 import { createHash } from "node:crypto";
-export const RUNNABLE_SET_STAMP = "sha256:af4b118ec2e950df592f4706ac8e7f21f48c3ddb60ac27f5049dae80a6fb9aad";
+export const RUNNABLE_SET_STAMP = "sha256:ad1af3375ef0782d33774d9ae57644efe55599c0cf5692f13da4a771c6642e0c";
 export const RUNNABLE_SET = Object.freeze(["claim.js", "note.js", "recover.js", "run-bounded.js", "state-check.js", "state-roll.js", "trace-render.js", "upstream.js"] as const);
 export const RUNNABLE_SELF = "recover.js";
 // from scripts/state-rules.ts
@@ -396,6 +398,11 @@ export type WorktreeFacts = {
   readonly uncommitted: boolean;
   readonly unchecked: readonly string[];
   readonly containedElsewhere: boolean;
+  /**
+   * One commit the worktree's reflog names that no local branch or remote-tracking ref contains, or null (49-REVIEW.md
+   * WR-05). Removing the worktree removes its reflog, so git may then delete that commit.
+   */
+  readonly reflogOnly: string | null;
 };
 export type RemovalVerdict = { readonly kind: "removable" } | { readonly kind: "refused"; readonly reason: string };
 export function classifyWorktreeRemoval(facts: WorktreeFacts): RemovalVerdict {
@@ -407,6 +414,7 @@ export function classifyWorktreeRemoval(facts: WorktreeFacts): RemovalVerdict {
   if (facts.uncommitted) return refused("uncommitted changes");
   if (facts.unchecked.length > 0) return refused(`files git does not check for changes ${named(facts.unchecked)}`);
   if (!facts.containedElsewhere) return refused("commits no other branch contains");
+  if (facts.reflogOnly !== null) return refused(`commits only its reflog holds (${facts.reflogOnly.slice(0, 7)})`);
   return { kind: "removable" };
 }
 export function worktreeListFingerprint(relPaths: readonly string[]): string {
@@ -1152,7 +1160,9 @@ function removalVerdict(top: string, w: AgentWorktree): RemovalVerdict {
   const refused = (reason: string): RemovalVerdict => ({ kind: "refused", reason });
   if (w.problem !== null) return refused(w.problem);
   const locked = w.record.locked;
-  if (locked !== null) return classifyWorktreeRemoval({ locked, ignored: [], uncommitted: false, unchecked: [], containedElsewhere: true });
+  if (locked !== null) {
+    return classifyWorktreeRemoval({ locked, ignored: [], uncommitted: false, unchecked: [], containedElsewhere: true, reflogOnly: null });
+  }
   // In a directory without its .git file every git call would read the checkout above it instead.
   if (w.record.prunable !== null) return refused(`git calls it prunable (${w.record.prunable}), but its directory is there`);
   // Before any other answer is trusted: in a folder whose `.git` file is lost, git would read the checkout above (WR-03).
@@ -1168,6 +1178,15 @@ function removalVerdict(top: string, w: AgentWorktree): RemovalVerdict {
   }
   const entries = parsePorcelainZ(reads.status.stdout);
   if (entries === null) return refused("git status gave output this program cannot read");
+  // WR-05: every commit the worktree's reflog names must be held by a local branch or a remote-tracking ref (D-21; tags
+  // do not count), or its removal leaves a commit git may delete. `--ignore-missing` passes over an id whose object git
+  // has already deleted, and an empty list is answered with nothing.
+  const reflog = tryGit(w.dir, ["log", "-g", "--format=%H", "HEAD"]);
+  if (reflog.status !== 0) return refused(`git log failed: ${complaint(reflog)}`);
+  const unheld = tryGit(top, ["rev-list", "--max-count=1", "--ignore-missing", "--stdin", "--not", "--branches", "--remotes"], {
+    input: reflog.stdout,
+  });
+  if (unheld.status !== 0) return refused(`git rev-list failed: ${complaint(unheld)}`);
   const own = w.record.branch === null ? null : branchRef(w.record.branch);
   return classifyWorktreeRemoval({
     locked,
@@ -1179,6 +1198,7 @@ function removalVerdict(top: string, w: AgentWorktree): RemovalVerdict {
       .filter((f) => /^[a-zS] /.test(f) && lstatOrNull(nodePath.join(w.dir, f.slice(2))) !== null)
       .map((f) => f.slice(2)),
     containedElsewhere: reads["for-each-ref"].stdout.split("\n").some((ref) => ref !== "" && ref !== own),
+    reflogOnly: unheld.stdout.split("\n")[0]?.trim() || null,
   });
 }
 
