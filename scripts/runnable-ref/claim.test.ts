@@ -13,6 +13,7 @@
 import { describe, it, expect, afterAll } from "vitest";
 import { spawn, spawnSync } from "node:child_process";
 import {
+  chmodSync,
   copyFileSync,
   existsSync,
   lstatSync,
@@ -135,6 +136,16 @@ function repo(...tasks: string[]): string {
 
 function subtask(task: string): string {
   return `# subtask ${task}\nref: .grugops/context/${task}/\n`;
+}
+
+/**
+ * Asserts that pending/<task>.md holds the subtask and then one `returned:` line with an ISO time: what `sweep` and
+ * `release` return (plan 49-12, WR-10, D-26).
+ */
+function expectReturnedSubtask(root: string, task: string, before: string = subtask(task)): void {
+  const text = readFileSync(join(root, QUEUE_PENDING_REL, `${task}.md`), "utf8");
+  expect(text.startsWith(before), text).toBe(true);
+  expect(text.slice(before.length), text).toMatch(/^returned: \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z\n$/);
 }
 
 /** The rows of the rendered table under its header, one string per row. */
@@ -1053,10 +1064,31 @@ describe("sweep (RUN-02, D-02, D-08, D-11)", () => {
     expect(r.stderr).toBe("");
     expect(r.status).toBe(0);
     expect(r.stdout).toBe("swept 1\nreclaimed t1\n");
-    expect(readFileSync(join(root, QUEUE_PENDING_REL, "t1.md"), "utf8")).toBe(subtask("t1"));
+    expectReturnedSubtask(root, "t1"); // 2026-12-18, plan 49-12 (WR-10): one `returned:` line more
     expect(existsSync(join(root, QUEUE_CLAIMED_REL, "t1"))).toBe(false);
     expect(rows(root)).toEqual([]);
   });
+
+  // 2026-12-18, plan 49-12 (WR-10, T-49-51): the mark is written before the move, so a subtask the sweep cannot read
+  // stops it before anything moves, and the adoption lock it took goes with the stop.
+  it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+    "a stale subtask that cannot be read stops the sweep before anything moves, and leaves no lock",
+    () => {
+      const root = repoClaiming("t1");
+      age(root, "t1", 31 * MINUTE_MS);
+      const held = join(root, QUEUE_CLAIMED_REL, "t1", "t1.md");
+      chmodSync(held, 0o000);
+      try {
+        const r = run(root, "sweep");
+        expect(r.status, r.stdout + r.stderr).toBe(2);
+        expect(existsSync(join(root, QUEUE_PENDING_REL, "t1.md"))).toBe(false);
+        expect(readdirSync(join(root, QUEUE_CLAIMED_REL, "t1")).sort()).toEqual(["claim.md", "t1.md"]);
+      } finally {
+        for (const at of [held, join(root, QUEUE_PENDING_REL, "t1.md")]) if (existsSync(at)) chmodSync(at, 0o644);
+      }
+      expect(readFileSync(held, "utf8")).toBe(subtask("t1"));
+    },
+  );
 
   it("releases a claim whose subtask is already in done/, and counts it in no reclaim", () => {
     const root = repoClaiming("t1");
@@ -2372,7 +2404,7 @@ describe("adopt: a death at any point leaves a claim somebody can act on (plan 4
     const r = run(root, "release", "t1");
     expect(r.stdout).toBe("released t1\n");
     expect(r.status).toBe(0);
-    expect(readFileSync(join(root, QUEUE_PENDING_REL, "t1.md"), "utf8")).toBe(subtask("t1"));
+    expectReturnedSubtask(root, "t1"); // 2026-12-18, plan 49-12 (WR-10): one `returned:` line more
     expect(existsSync(join(root, QUEUE_CLAIMED_REL, "t1"))).toBe(false);
   });
 
@@ -2394,7 +2426,7 @@ describe("adopt: a death at any point leaves a claim somebody can act on (plan 4
     expect(runEnv(GONE_ENV, root, "adopt", "t1").status).toBe(0);
     age(root, "t1", 31 * MINUTE_MS);
     expect(run(root, "sweep").stdout).toBe("swept 1\nreclaimed t1\n");
-    expect(readFileSync(join(root, QUEUE_PENDING_REL, "t1.md"), "utf8")).toBe(subtask("t1"));
+    expectReturnedSubtask(root, "t1"); // 2026-12-18, plan 49-12 (WR-10): one `returned:` line more
   });
 });
 

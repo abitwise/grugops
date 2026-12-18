@@ -16,6 +16,7 @@ import { spawnSync } from "node:child_process";
 import {
   chmodSync,
   copyFileSync,
+  existsSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
@@ -28,7 +29,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
+import { hostname, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
@@ -1392,6 +1393,9 @@ const RENDER_HOST_JS = (() => {
 const ctxio: typeof import("../context-io.js") = await import(
   pathToFileURL(join(import.meta.dirname, "..", "context-io.js")).href
 );
+
+/** The committed queue library, which returns a claimed subtask to pending/ (plan 49-12, WR-10). */
+const claimLib: typeof import("../claim.js") = await import(pathToFileURL(join(import.meta.dirname, "..", "claim.js")).href);
 
 /** The renderer on a repository, as a host runs it. */
 function render(root: string, ...args: string[]): { status: number | null; stdout: string; stderr: string } {
@@ -3165,6 +3169,52 @@ describe("state-check.js — UNQUEUED: a role note in a folder no claimed or don
     expect(r.lines).toEqual([`UNQUEUED a-1 ${id} by engineer`]);
   });
 
+  // WR-10 (plan 49-12, D-26): the queue remembers that a returned task was claimed. claim.js writes one `returned:` line
+  // into the subtask it returns, and a pending subtask that carries it names its folder as a claimed one does.
+  const SWEEP_TTL_MS = 60_000;
+  const SWEEP_HOST = claimLib.hostId(hostname());
+  /** Claims T-1, whose `ref:` names a-1, writes a role note in a-1, then returns T-1 with `back`. */
+  function claimNoteReturn(root: string, back: (queue: string) => void): string {
+    const queue = join(root, ...QUEUE_REL.split("/"));
+    plant(root, `${QUEUE_PENDING_REL}/T-1.md`, subtaskText("T-1", "a-1"));
+    mkdirSync(join(queue, "claimed"), { recursive: true });
+    const origin = { host: SWEEP_HOST, session: "s-1", pid: "4242" };
+    expect(claimLib.claimPending(queue, "T-1", "grugops-engineer", undefined, origin).kind, "PREMISE: T-1 is claimed").toBe("claimed");
+    const id = writeRoleNote(root, "a-1", "engineer");
+    back(queue);
+    expect(existsSync(join(root, ...`${QUEUE_PENDING_REL}/T-1.md`.split("/"))), "PREMISE: T-1 is back in pending/").toBe(true);
+    expect(existsSync(join(root, ...`${QUEUE_CLAIMED_REL}/T-1`.split("/"))), "PREMISE: the claim is gone").toBe(false);
+    return id;
+  }
+
+  it("tracer: claim, note and a release leave no UNQUEUED line, because the returned subtask says it was claimed (WR-10)", () => {
+    const r = migrated((root) => {
+      claimNoteReturn(root, (queue) => expect(claimLib.releaseClaim(queue, "T-1")).toEqual({ kind: "released" }));
+    });
+    expect(r.lines, r.stdout).toEqual([]);
+  });
+
+  it("claim, note and a sweep's reclaim past the TTL leave no UNQUEUED line (WR-10)", () => {
+    const r = migrated((root) => {
+      claimNoteReturn(root, (queue) => {
+        const swept = claimLib.sweepQueue(queue, SWEEP_TTL_MS, { host: SWEEP_HOST, liveness: () => "gone" }, Date.now() + 2 * SWEEP_TTL_MS);
+        expect(swept.reclaimed).toEqual(["T-1"]);
+      });
+    });
+    expect(r.lines, r.stdout).toEqual([]);
+  });
+
+  it("a pending subtask whose `returned:` line holds no time names no folder, so its note is reported", () => {
+    let id = "";
+    const r = migrated((root) => {
+      plant(root, `${QUEUE_PENDING_REL}/T-1.md`, `${subtaskText("T-1", "a-1")}returned: yesterday\n`);
+      plant(root, `${QUEUE_PENDING_REL}/T-2.md`, `${subtaskText("T-2", "a-2")}returned: 2026-12-18T10:00:00.000Z\n`);
+      id = writeRoleNote(root, "a-1", "engineer");
+      writeRoleNote(root, "a-2", "engineer");
+    });
+    expect(r.lines).toEqual([`UNQUEUED a-1 ${id} by engineer`]);
+  });
+
   it("a done record with no ref: line, or one that leaves the context, names no folder", () => {
     let id = "";
     const r = migrated((root) => {
@@ -3214,6 +3264,8 @@ describe("state-check.js — UNQUEUED: a role note in a folder no claimed or don
   const unreadable: readonly { readonly title: string; readonly rel: string; readonly stage: (at: string) => void }[] = [
     { title: "a done record that is a directory", rel: `${QUEUE_DONE_REL}/T-1.md`, stage: (at) => mkdirSync(at, { recursive: true }) },
     { title: "a claimed subtask that is a directory", rel: `${QUEUE_CLAIMED_REL}/T-1/T-1.md`, stage: (at) => mkdirSync(at, { recursive: true }) },
+    // Plan 49-12 (WR-10): a pending subtask is read too, since a returned one names its folder.
+    { title: "a pending subtask that is a directory", rel: `${QUEUE_PENDING_REL}/T-1.md`, stage: (at) => mkdirSync(at, { recursive: true }) },
     {
       title: "an archived record over the reader's ceiling",
       rel: `${QUEUE_DONE_ARCHIVE_REL}/T-1.md`,

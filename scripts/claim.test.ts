@@ -93,6 +93,17 @@ const DEAD = { origin: DEAD_ORIGIN } as const;
 /** The origin lines of a dead claim of HERE, as takeClaim writes them. */
 const DEAD_LINES = `host: ${HERE}\nsession: s-1\npid: 4242\n`;
 
+// Plan 49-12 (WR-10, D-26): a subtask the sweep or `release` returns carries one `returned:` line with an ISO time.
+const RETURNED_LINE_RE = /^returned: \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+/** Asserts that the file at `path` holds `before` and then exactly one `returned:` line, the last. */
+function expectReturned(path: string, before: string): void {
+  const text = readFileSync(path, "utf8");
+  expect(text.startsWith(before), text).toBe(true);
+  const added = text.slice(before.length);
+  expect(added.endsWith("\n"), text).toBe(true);
+  expect(added.slice(0, -1), text).toMatch(RETURNED_LINE_RE);
+}
+
 /** A sweepQueue result: every list empty but those named. */
 function swept(lists: Partial<ReturnType<typeof mod.sweepQueue>> = {}): ReturnType<typeof mod.sweepQueue> {
   return { released: [], reclaimed: [], kept: [], left: [], dead: [], live: [], foreign: [], unknown: [], ...lists };
@@ -767,7 +778,8 @@ describe("claim.js — a claim directory with no usable record (plan 41-10, WR-0
     writeFileSync(join(root, "claimed", "t", "claim.md"), `---\nby: x\nat: not a time\n${DEAD_LINES}task: t\n---\n`);
     writeFileSync(join(root, "claimed", "t", "t.md"), "# subtask t\n");
     expect(mod.sweepStale(root, TTL, GONE, Date.now() + 2 * TTL)).toEqual(["t"]);
-    expect(readFileSync(join(root, "pending", "t.md"), "utf8")).toBe("# subtask t\n");
+    // 2026-12-18, plan 49-12 (WR-10): the returned subtask gains one `returned:` line.
+    expectReturned(join(root, "pending", "t.md"), "# subtask t\n");
     expect(existsSync(join(root, "claimed", "t"))).toBe(false);
   });
 
@@ -1810,7 +1822,8 @@ describe("claim.js — releaseClaim: a named human's word returns the task, what
     const root = makeQueueRoot("claim-release-");
     foreignClaim(root, "t");
     expect(mod.releaseClaim(root, "t")).toEqual({ kind: "released" });
-    expect(readFileSync(join(root, "pending", "t.md"), "utf8")).toBe("# subtask t\n");
+    // 2026-12-18, plan 49-12 (WR-10): the returned subtask gains one `returned:` line.
+    expectReturned(join(root, "pending", "t.md"), "# subtask t\n");
     expect(existsSync(join(root, "claimed", "t"))).toBe(false);
   });
 
@@ -1877,6 +1890,117 @@ const ADOPT_CONTEXT: import("./claim.js").SweepContext = {
   host: HERE,
   liveness: (pid) => (pid === DEAD_ORIGIN.pid ? "gone" : "alive"),
 };
+
+// ── the `returned:` mark: the queue remembers that a returned task was claimed (plan 49-12, WR-10, D-26) ─────────────
+
+describe("claim.js — markReturned and wasReturned: one `returned:` line, the newest (plan 49-12, WR-10)", () => {
+  const AT1 = "2026-12-18T10:00:00.000Z";
+  const AT2 = "2026-12-18T11:30:00.000Z";
+  const SYNTHESIS = "# subtask t\nref: .grugops/context/a-1/\nconsult: synthesis\n";
+
+  it("adds one line at the end and keeps every other line", () => {
+    expect(mod.markReturned("# subtask t\nref: .grugops/context/a-1/\n", AT1)).toBe(
+      `# subtask t\nref: .grugops/context/a-1/\nreturned: ${AT1}\n`,
+    );
+  });
+
+  it("a subtask returned twice carries one `returned:` line, the newest, and its ref: and consult: lines are unchanged", () => {
+    const twice = mod.markReturned(mod.markReturned(SYNTHESIS, AT1), AT2);
+    expect(twice).toBe(`${SYNTHESIS}returned: ${AT2}\n`);
+    expect(twice.split("\n").filter((l) => l.startsWith("returned:"))).toEqual([`returned: ${AT2}`]);
+    expect(mod.subtaskRefFolder(twice)).toEqual({ kind: "folder", folder: "a-1" });
+    expect(mod.subtaskConsultMark(twice)).toEqual(mod.subtaskConsultMark(SYNTHESIS));
+  });
+
+  it("every line that opens with `returned:` goes, a malformed one too; a text with no final newline gains one", () => {
+    expect(mod.markReturned("returned: soon\n# subtask t\nreturned:x\nref: r", AT1)).toBe(`# subtask t\nref: r\nreturned: ${AT1}\n`);
+  });
+
+  it("empty: an empty text becomes the one line", () => {
+    expect(mod.markReturned("", AT1)).toBe(`returned: ${AT1}\n`);
+  });
+
+  it("wasReturned reads a `returned: ` line followed by an ISO-8601 time, and nothing else", () => {
+    expect(mod.wasReturned(`# subtask t\nreturned: ${AT1}\n`)).toBe(true);
+    expect(mod.wasReturned(`# subtask t\r\nreturned: ${AT1}\r\n`)).toBe(true);
+    expect(mod.wasReturned(mod.markReturned("# subtask t\n", new Date().toISOString()))).toBe(true);
+    for (const text of [
+      "# subtask t\nref: .grugops/context/a-1/\n",
+      "",
+      "returned: yesterday\n",
+      "returned: 2026-13-45T99:99:99Z\n",
+      `returned:${AT1}\n`,
+      ` returned: ${AT1}\n`,
+      `xreturned: ${AT1}\n`,
+      `returned: ${AT1} and more\n`,
+    ]) {
+      expect(mod.wasReturned(text), JSON.stringify(text)).toBe(false);
+    }
+  });
+});
+
+describe("claim.js — the sweep and `release` mark the subtask they return (plan 49-12, WR-10)", () => {
+  const TTL = 60 * 60 * 1000;
+
+  it("a reclaim past the TTL returns the subtask with the mark", () => {
+    const root = makeQueueRoot("claim-mark-sweep-", ["t"]);
+    writeFileSync(join(root, "pending", "t.md"), "# subtask t\nref: .grugops/context/a-1/\n");
+    expect(mod.claimPending(root, "t", "grugops-qe-e2e", undefined, DEAD_ORIGIN).kind).toBe("claimed");
+    expect(mod.sweepQueue(root, TTL, GONE, Date.now() + 2 * TTL)).toEqual(swept({ reclaimed: ["t"] }));
+    expectReturned(join(root, "pending", "t.md"), "# subtask t\nref: .grugops/context/a-1/\n");
+    expect(mod.wasReturned(readFileSync(join(root, "pending", "t.md"), "utf8"))).toBe(true);
+  });
+
+  it("a task claimed again keeps the mark, and a second return leaves one line, the newest", () => {
+    const root = makeQueueRoot("claim-mark-twice-", ["t"]);
+    for (let round = 0; round < 2; round++) {
+      expect(mod.claimPending(root, "t", "grugops-qe-e2e", undefined, DEAD_ORIGIN).kind).toBe("claimed");
+      expect(mod.releaseClaim(root, "t")).toEqual({ kind: "released" });
+    }
+    const text = readFileSync(join(root, "pending", "t.md"), "utf8");
+    expect(text.split("\n").filter((l) => l.startsWith("returned:"))).toHaveLength(1);
+    expectReturned(join(root, "pending", "t.md"), "# subtask t\n");
+  });
+
+  it("a claim and `done` leave the mark where it is", () => {
+    const root = makeQueueRoot("claim-mark-done-", ["t"]);
+    const marked = "# subtask t\nref: .grugops/context/a-1/\nreturned: 2026-12-18T10:00:00.000Z\n";
+    writeFileSync(join(root, "pending", "t.md"), marked);
+    expect(mod.claimPending(root, "t", "grugops-qe-e2e").kind).toBe("claimed");
+    expect(readFileSync(join(root, "claimed", "t", "t.md"), "utf8")).toBe(marked);
+    mod.transition(root, "t", "claimed", "done");
+    expect(readFileSync(join(root, "done", "t.md"), "utf8")).toBe(marked);
+  });
+
+  it("empty: an empty claimed subtask is returned with the mark", () => {
+    const root = makeQueueRoot("claim-mark-empty-");
+    mkdirSync(join(root, "claimed", "t"));
+    writeFileSync(join(root, "claimed", "t", "t.md"), "");
+    expect(mod.releaseClaim(root, "t")).toEqual({ kind: "released" });
+    expectReturned(join(root, "pending", "t.md"), "");
+  });
+
+  it("a claimed subtask that is no regular file is returned as it is, without a mark", () => {
+    const root = makeQueueRoot("claim-mark-dir-");
+    mkdirSync(join(root, "claimed", "t", "t.md"), { recursive: true });
+    writeFileSync(join(root, "claimed", "t", "t.md", "inside"), "x");
+    expect(mod.releaseClaim(root, "t")).toEqual({ kind: "released" });
+    expect(lstatSync(join(root, "pending", "t.md")).isDirectory()).toBe(true);
+    expect(readdirSync(join(root, "pending", "t.md"))).toEqual(["inside"]);
+  });
+
+  it("kept: a claim the sweep or `release` keeps gains no mark in either copy", () => {
+    const root = makeQueueRoot("claim-mark-kept-");
+    mkdirSync(join(root, "claimed", "t"));
+    writeFileSync(join(root, "claimed", "t", "claim.md"), `---\nby: a\nat: 2000-01-01T00:00:00.000Z\n${DEAD_LINES}task: t\n---\n`);
+    writeFileSync(join(root, "claimed", "t", "t.md"), "# subtask t\n");
+    writeFileSync(join(root, "pending", "t.md"), "# a newer copy\n");
+    expect(mod.sweepQueue(root, TTL, GONE)).toEqual(swept({ kept: ["t"] }));
+    expect(mod.releaseClaim(root, "t")).toEqual({ kind: "kept" });
+    expect(readFileSync(join(root, "claimed", "t", "t.md"), "utf8")).toBe("# subtask t\n");
+    expect(readFileSync(join(root, "pending", "t.md"), "utf8")).toBe("# a newer copy\n");
+  });
+});
 
 describe("claim.js — adoptClaim: the origin lines name the claim's holder now (plan 49-11, CR-02)", () => {
   it("rewrites one host, session, pid and at line from the adopting session, and keeps by, agent and level", () => {
