@@ -476,3 +476,27 @@ Plans:
 
 Plans:
 - [ ] TBD (promote with /gsd-review-backlog when ready)
+
+### Phase 999.15: Follow-up — Phase 49 deferred UAT follow-up: Test 2 (BACKLOG)
+
+**Goal:** Resolve the UAT checkpoint deferred during Phase 49 verification
+**Source phase:** 49
+**Deferred at:** 2026-12-18 during /gsd-verify-work 49 session completion
+**Follow-ups:**
+- [ ] Test 2: 2 defer: run the run-bounded whole-tree stop on macOS (a human with a Mac) and on Windows (Phase 50 WIN-03, windows-latest CI) (deferred 2026-12-18)
+
+### Phase 999.17: Follow-up — Phase 49 deferred UAT follow-up: Test 3 (BACKLOG)
+
+**Goal:** Resolve the UAT checkpoint deferred during Phase 49 verification
+**Source phase:** 49
+**Deferred at:** 2026-12-18 during /gsd-verify-work 49 session completion
+**Follow-ups:**
+- [ ] Test 3: 3 defer docs: update docs/usage.md out-of-memory methods 2 to 4 to run live on Linux on 2026-12-18 (systemd 259, Claude Code 2.1.348), and say that CLAUDE_CODE_TOOL_MEMORY_LIMIT caps RAM only, so with swap on a runaway command spills to swap instead of being killed (deferred 2026-12-18)
+
+### Phase 999.18: Follow-up — Phase 49 deferred UAT follow-up: Test 4 (BACKLOG)
+
+**Goal:** Resolve the UAT checkpoint deferred during Phase 49 verification
+**Source phase:** 49
+**Deferred at:** 2026-12-18 during /gsd-verify-work 49 session completion
+**Follow-ups:**
+- [ ] Test 4: 4 defer: let claim.js record each non-Claude host's session id (CODEX_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, OPENCODE_SESSION_ID, COPILOT_AGENT_SESSION_ID, PI_SESSION_ID), find a usable host pid (no host exports one; the command shell's parent is the host process on Codex, Copilot, Pi and Antigravity), stop trusting a CLAUDE_PID inherited from an outer Claude Code session, and replace Workflow 17's 'UNKNOWN - verify' line with the 2026-12-18 findings (deferred 2026-12-18)
