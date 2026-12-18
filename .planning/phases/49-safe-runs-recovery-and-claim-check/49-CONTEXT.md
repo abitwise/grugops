@@ -48,6 +48,19 @@ Not here: the live OpenCode/Pi rerun (UNQ-02, Phase 53), Windows CI (Phase 50; `
 - **D-22:** The offer is **one numbered list with one answer**: removable worktrees numbered, refused ones listed apart with reasons. The human answers `all`, a set of numbers, or `none`. Nothing is removed without that answer.
 - **D-23:** On approval: `git worktree remove` (never `--force`), then `git branch -d` for its branch (never `-D`). If git refuses the branch delete, report it and keep the branch.
 
+### Gap-closure round 1 (user answers, 2026-12-17)
+
+Asked after the plan check of 49-08 to 49-13. Quoted text is the user's own; the rest is how it is read for planning.
+
+- **D-24:** When salvage names files it could not save, or refuses a whole checkout: "analyze the checkout if it is possible to save something, if not then start over with new agent. Don't bother human unless it has happened multiple times with the same thing." So the Orchestrator first looks at what can still be saved, then starts a new agent without asking. A named human is asked only when the same problem has come back. The count that means "multiple times", and where it is recorded, are the planner's call. The D-15 and D-16 limits still hold: nothing is deleted, stashed, reset or cleaned, and ignored files stay out of a salvage commit.
+- **D-25:** Processes a command leaves running after it has ended: "Report them to orchestrator and then orchestrator needs to make a decision on if they should be killed or when to check on them." So `run-bounded.js` does not stop them by itself when the command ends. It reports them, the report reaches the Orchestrator, and the Orchestrator decides to stop them or when to check again. The time-limit and memory-limit stops (D-01 to D-07) are unchanged.
+- **D-26:** Accepted additions to the claim contract: `claim.js adopt`, `claim.js release --keep pending|claimed`, and a `returned:` line in the queue file that makes a returned pending subtask count as claimed before for `UNQUEUED`. — **Reversibility:** costly — host repositories commit the queue file. Accepted by the user.
+- **D-27:** A gitignored file force-added with `git add -f` and not committed is named in the salvage output and not saved. This confirms D-16 for that case.
+
+- **D-28:** BOUND-03 in REQUIREMENTS.md is reworded to name D-25's exception: the agent stops every background command it started before hand-back, except processes a bounded command left running that `run-bounded.js` reports; those go to the Orchestrator, and the hand-back says so. Chosen by the user after the second plan check.
+- **D-29:** When salvage leaves any file unsaved (a `not salvaged` line), the new agent always starts in a fresh worktree on a new branch, even when the checkout itself was not refused. An instruction alone is not the protection. Chosen by the user after the second plan check.
+- **D-30:** If git cannot create that fresh worktree, the Orchestrator starts no agent and asks a named human at once. This is the one stated exception to D-24's repeat count. Chosen by the user after the second plan check.
+
 ### Claude's Discretion
 - **Problem-report note (RECOV-05):** an `observation` note, not a new kind; the six-kind schema stays closed. Marking convention (for example a fixed first-line prefix in the body or an existing field) is the planner's call, checked against the closed note-key grammar. Prefer an `observation` to a new stop bullet (`WORKFLOW_STOP_BULLET_COUNT`).
 - **`UNQUEUED` wiring (UNQ-01):** `state-check.js` prints one `UNQUEUED` line per sealed role note that no claimed or done subtask refers to, exit code unchanged. Workflow 17 § Session start reports those lines; it is a report, not a gate. Fixtures shaped like the OpenCode and Pi 47-16 repositories (no `.grugops/queue/` at all).
