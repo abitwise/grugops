@@ -3,15 +3,15 @@
 //
 // Every run uses the committed run-bounded.js copied alone into a scratch directory beside only a package.json (the
 // hostCopy pattern of claim.test.ts), so the file is proven to need nothing but `node:` builtins. Each command it
-// bounds is `process.execPath -e <script>`, so no PATH lookup is needed. Every working directory is a scratch
-// directory, never this repository, so this repository's own .grugops config never applies. The grammar itself is
-// pinned by unit cases in scripts/bounded-run-model.test.ts.
+// bounds is `process.execPath -e <script>`, so no PATH lookup is needed, and the no-scope cases set PATH to an empty
+// folder. Every working directory is a scratch directory, never this repository, so this repository's own .grugops
+// config never applies. The grammar itself is pinned by unit cases in scripts/bounded-run-model.test.ts.
 
 import { afterAll, describe, expect, it } from "vitest";
 import { spawn, spawnSync } from "node:child_process";
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir, totalmem } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { formatGiB, memoryBytesFromPercent } from "../bounded-run-model.js";
 
 const HERE = import.meta.dirname;
@@ -49,6 +49,8 @@ function hostCopy(): string {
 const HOST_JS = hostCopy();
 
 interface Ran {
+  /** The pid of the run-bounded process this run started, which its scope unit name carries (WR-13). */
+  readonly pid: number;
   readonly status: number | null;
   readonly stdout: string;
   readonly stderr: string;
@@ -60,7 +62,7 @@ function run(cwd: string, args: readonly string[], env: NodeJS.ProcessEnv = proc
   const start = Date.now();
   const r = spawnSync(process.execPath, [HOST_JS, ...args], { encoding: "utf8", cwd, env, timeout: 30_000 });
   expect(r.error, "run-bounded did not finish in bounded time").toBeUndefined();
-  return { status: r.status, stdout: r.stdout ?? "", stderr: r.stderr ?? "", ms: Date.now() - start };
+  return { pid: r.pid, status: r.status, stdout: r.stdout ?? "", stderr: r.stderr ?? "", ms: Date.now() - start };
 }
 
 /** The stderr lines of a run, in order. */
@@ -362,16 +364,30 @@ if (MEMORY_SKIP !== null) {
   console.warn(`SKIP scripts/runnable-ref/run-bounded.test.ts memory-cap cases: ${MEMORY_SKIP}.`);
 }
 
-/** The grugops-bounded-* units systemd still lists for this user, by name. */
-function boundedUnits(): string[] {
-  const r = spawnSync("systemctl", ["--user", "list-units", "--all", "--no-legend", "--plain", "grugops-bounded-*"], {
+/**
+ * The units systemd still lists for this user that the run-bounded process `pid` started, by name: run-bounded names
+ * its scope `grugops-bounded-<pid>-<8 hex>.scope`, so a unit of any other run (an agent's probe, a parallel install
+ * test, a unit an earlier run left) never counts here (plan 49-14, WR-13).
+ */
+function unitsOfRun(pid: number): string[] {
+  const prefix = `grugops-bounded-${pid}-`;
+  const r = spawnSync("systemctl", ["--user", "list-units", "--all", "--no-legend", "--plain", `${prefix}*`], {
     encoding: "utf8",
     timeout: 10_000,
   });
   return (r.stdout ?? "")
     .split("\n")
     .map((l) => l.trim().split(/\s+/)[0] ?? "")
-    .filter((n) => n.startsWith("grugops-bounded-"));
+    .filter((n) => n.startsWith(prefix));
+}
+
+/**
+ * An empty scratch folder to stand as PATH, so no systemd-run is found and the run takes the no-scope route on any
+ * machine, also where Node sits beside systemd-run in /usr/bin. run-bounded and its command are started by full path,
+ * so nothing else needs PATH (plan 49-14, WR-13).
+ */
+function emptyPath(): string {
+  return mkTmp("grugops-run-bounded-empty-path-");
 }
 
 /** A node script that holds 512 MiB in filled Buffers, then waits forever. */
@@ -395,7 +411,7 @@ describe("the memory cap in a systemd user scope (BOUND-02, D-06, D-07)", () => 
     expect(out[0]).toBe("run-bounded: time 60 s enforced; memory 0.1 GiB enforced (systemd scope)");
     expect(out[out.length - 1]).toBe("run-bounded: stopped at memory limit 0.1 GiB (process tree killed)");
     expect(r.ms, "the cap fired well before the time limit").toBeLessThan(30_000);
-    expect(boundedUnits(), "reset-failed leaves no grugops-bounded-* unit behind").toEqual([]);
+    expect(unitsOfRun(r.pid), "reset-failed leaves no grugops-bounded-* unit of this run behind").toEqual([]);
   });
 
   it.skipIf(MEMORY_SKIP !== null)("a command found but not executable is exit 126 inside the scope path, never systemd-run's own 1", () => {
@@ -405,7 +421,7 @@ describe("the memory cap in a systemd user scope (BOUND-02, D-06, D-07)", () => 
     chmodSync(file, 0o644);
     const r = run(cwd, ["--", file]);
     expect(r.status, r.stderr).toBe(126);
-    expect(boundedUnits()).toEqual([]);
+    expect(unitsOfRun(r.pid)).toEqual([]);
   });
 });
 
@@ -413,7 +429,7 @@ describe("no systemd user scope: the time limit only (D-06)", () => {
   it("with systemd-run off PATH, the first line ends `memory: not enforced` and the command still runs", () => {
     const cwd = mkTmp("grugops-run-bounded-noscope-");
     const marker = join(cwd, "ran");
-    const env = { ...process.env, PATH: dirname(process.execPath) };
+    const env = { ...process.env, PATH: emptyPath() };
     const r = run(cwd, ["--", process.execPath, "-e", `require('node:fs').writeFileSync(${JSON.stringify(marker)}, 'x')`], env);
     expect(r.status, r.stderr).toBe(0);
     expect(lines(r)[0]).toBe("run-bounded: time 600 s enforced; memory: not enforced");
@@ -422,7 +438,7 @@ describe("no systemd user scope: the time limit only (D-06)", () => {
 
   it("with systemd-run off PATH, --time 2 still stops the command with exit 124", () => {
     const cwd = mkTmp("grugops-run-bounded-noscope-time-");
-    const env = { ...process.env, PATH: dirname(process.execPath) };
+    const env = { ...process.env, PATH: emptyPath() };
     const r = run(cwd, ["--time", "2", "--", process.execPath, "-e", NEVER_ENDS], env);
     expect(r.status, r.stderr).toBe(124);
     expect(lines(r).at(-1)).toBe("run-bounded: stopped at time limit 2 s (process tree killed)");
@@ -432,7 +448,7 @@ describe("no systemd user scope: the time limit only (D-06)", () => {
 describe("a termination signal to run-bounded stops the child's tree (D-07)", () => {
   for (const [label, env] of [
     ["the default route", (): NodeJS.ProcessEnv => ({ ...process.env })],
-    ["the no-scope route", (): NodeJS.ProcessEnv => ({ ...process.env, PATH: dirname(process.execPath) })],
+    ["the no-scope route", (): NodeJS.ProcessEnv => ({ ...process.env, PATH: emptyPath() })],
   ] as const) {
     it(`${label}: SIGTERM kills the child and run-bounded exits 143 with the named last line`, async () => {
       const cwd = mkTmp("grugops-run-bounded-sigterm-");
