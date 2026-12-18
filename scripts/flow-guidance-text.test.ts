@@ -4798,3 +4798,34 @@ describe("Workflow 17 recovery routine (D-24, D-29, D-30, CR-02, WR-12; plan 49-
     expect(done).not.toContain("Any stale or tampered claim was reclaimed by the session-start sweep.");
   });
 });
+
+// 2026-12-18, plan 49-13 (WR-10, WR-11, D-26): Workflow 17 names the `returned:` line `claim.js` writes and the
+// `--keep` choice a named human makes for a `kept` claim.
+describe("Workflow 17 names the `returned:` line and the `--keep` choice (WR-10, WR-11, D-26; plan 49-13)", () => {
+  it("step 1 says `claim.js` adds the `returned:` line, and the Orchestrator still writes exactly two lines (WR-10)", () => {
+    expect(step(WF17, 1)).toContain(
+      "A consult synthesis subtask takes one more line, per Workflow 19 Panel step 13. " +
+        "`claim.js` adds a `returned:` line to a subtask it returns to `pending/`. Never write or remove that line by hand.",
+    );
+    expect(occurrences(WF17, "exactly two lines")).toBe(1);
+  });
+
+  it("session start step 3 shows both copies of a `kept` task and passes the human's choice on with `--keep` (WR-11)", () => {
+    const step3 = section(WF17, "Session start")
+      .split("\n")
+      .find((l) => l.startsWith("3. ")) as string;
+    expect(step3).toContain(
+      "Release one only on a named human's word, with `node tools/grugops/claim.js release <task-id>`. " +
+        "For a `kept` line, show the human both copies, `pending/<task-id>.md` and `claimed/<task-id>/<task-id>.md`. " +
+        "Add `--keep pending` or `--keep claimed` to that command, as the human chose.",
+    );
+    expect(occurrences(WF17, "claim.js release")).toBe(1);
+  });
+
+  it("the sweep paragraph says a returned subtask gains one `returned:` line (WR-10)", () => {
+    expect(section(WF17, "Session start")).toContain(
+      "The subtask returns to `pending/` by atomic rename, and the claim directory is released. " +
+        "A returned subtask gains one `returned:` line, so state-check still counts its notes as claimed work.",
+    );
+  });
+});
