@@ -196,7 +196,10 @@ const INSTALL_TEST_FILE_COUNT = 56;
 // MOVED 93 -> 94 ON 2026-12-03 BY PLAN 47-14 (D-27), re-derived by listing scripts/ (the census printed "94 files"): plan
 // 47-05 added host-subagents.test.ts (the per-host role sub-agent renderer's test), which has no chmod call and reads
 // no `.mode` (grep for both prints 0).
-const SCRIPTS_TEST_FILE_COUNT = 94;
+// SCRIPTS_TEST_FILE_COUNT 94 -> 96 (2026-12-17, phase 49 gate fix, re-derived by listing scripts/, not incremented) for
+// bounded-run-model.test.ts (plan 49-01) and recover-model.test.ts (plan 49-04), which have no chmod call and read no
+// `.mode` (each calls pure functions on values built in memory).
+const SCRIPTS_TEST_FILE_COUNT = 96;
 // SOURCE_FILE_COUNT 11 -> 14 (2026-11-28, plan 46-04, re-derived by listing install/, not incremented) for
 // node-floor.ts, npx-marker.ts and grugops.ts, none of which renders a mode or compares a recorded mode (the floor
 // prints one sentence, the marker is one constant, and the launcher spawns its child with the caller's stdio).

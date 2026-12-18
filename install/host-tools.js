@@ -155,7 +155,7 @@ export const KIT_ROUTE = "After a scripted install the grugops kit is not in thi
  *
  * Carried as its own paragraph by every role adapter: scripts/generate-role-adapters.ts renders it directly before the
  * Safety line in each Claude Code adapter, the coordinator included, and scripts/host-subagents.ts appends it to every
- * role sub-agent body on the five other hosts. The launch entries do not carry it: the doctor checks them byte for
+ * role sub-agent body on every other host. The launch entries do not carry it: the doctor checks them byte for
  * byte through POINTER_LINE below. It is fixed literal text, the same on every machine: no config, argv, environment
  * or other install-time value reaches instruction text through it (T-34-13, T-49-06).
  */

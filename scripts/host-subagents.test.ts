@@ -689,7 +689,7 @@ describe("the bounded-run pointer (49-02, BOUND-03)", () => {
     }
   });
 
-  it("every committed role sub-agent file on the five other hosts carries the pointer exactly once", () => {
+  it("every committed role sub-agent file on every other host carries the pointer exactly once", () => {
     let checked = 0;
     for (const h of NON_CLAUDE) {
       const files = srcHostSubagentFiles(ROOT, h);
@@ -702,6 +702,6 @@ describe("the bounded-run pointer (49-02, BOUND-03)", () => {
         checked += 1;
       }
     }
-    expect(checked, "26 role sub-agents on each of five hosts").toBe(130);
+    expect(checked, "26 role sub-agents on each other host").toBe(130);
   });
 });

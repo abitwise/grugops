@@ -733,7 +733,7 @@ describe("Workflow 17 sweeps only at session start (plan 41-04; RUN-02, D-11, D-
     return para as string;
   };
 
-  it("states RECOV-01's host coverage as a known limit, with the five other hosts and `UNKNOWN - verify` (2026-12-17, plan 49-03 (RECOV-01, D-08 to D-12))", () => {
+  it("states RECOV-01's host coverage as a known limit, with every other host and `UNKNOWN - verify` (2026-12-17, plan 49-03 (RECOV-01, D-08 to D-12))", () => {
     const para = hostCoverage();
     expect(para.startsWith("Only Claude Code sets `CLAUDE_PID` today.")).toBe(true);
     for (const host of ["Codex CLI", "Antigravity CLI", "OpenCode", "GitHub Copilot CLI", "Pi"]) expect(para, host).toContain(host);
