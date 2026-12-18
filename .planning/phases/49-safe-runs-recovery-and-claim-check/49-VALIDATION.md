@@ -3,9 +3,9 @@ phase: "49"
 slug: "safe-runs-recovery-and-claim-check"
 # status lifecycle: draft (seeded by plan-phase) → validated (set by validate-phase §6)
 # audit-milestone §5.5 distinguishes NOT-VALIDATED (draft) from PARTIAL (validated + nyquist_compliant: false) (#2117)
-status: draft
-nyquist_compliant: false
-wave_0_complete: false
+status: validated
+nyquist_compliant: true
+wave_0_complete: true
 created: "2026-12-16"
 ---
 
@@ -46,18 +46,28 @@ Seeded from 49-RESEARCH.md § Validation Architecture at requirement level. Task
 
 | Task ID | Plan | Wave | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command | File Exists | Status |
 |---------|------|------|-------------|------------|-----------------|-----------|-------------------|-------------|--------|
-| 49-01-T1 | 49-01 | 1 | BOUND-01 | T-49-01, T-49-03 | Whole process tree stopped at the wall-clock limit; exit 124; child exit code passes through; limit above the ceiling refused | integration + unit | `npx vitest run scripts/runnable-ref/run-bounded.test.ts` | ❌ W0 | ⬜ pending |
-| 49-01-T2 | 49-01 | 1 | BOUND-02 | T-49-05 | `memory: not enforced` printed when no systemd user scope; memory cap enforced and no leftover unit where one exists | integration | `npx vitest run scripts/runnable-ref/run-bounded.test.ts` | ❌ W0 | ⬜ pending |
-| 49-01-T2 | 49-01 | 1 | BOUND-01/02 | T-49-04 | Exit contract row for run-bounded: could-not-run code, empty stdout, one `Error:` line | contract | `npx vitest run scripts/runnable-ref/runnable-exit-contract.test.ts` | ✅ extend | ⬜ pending |
-| 49-02-T1 | 49-02 | 2 | BOUND-03 | T-49-06 | Every generated adapter on all six hosts carries the probe pointer exactly once | unit | `npx vitest run scripts/generate-role-adapters.test.ts` | ✅ extend | ⬜ pending |
-| 49-02-T3 | 49-02 | 2 | BOUND-04 | T-49-09 | Run docs list each Orchestrator start method, marked `UNKNOWN - verify` unless run live | text | the `docs/usage.md` section gate of 49-02 Task 3; `npm run check:banned-claims` | ✅/❌ | ⬜ pending |
-| 49-03-T1, T2, T3 | 49-03 | 3 | RECOV-01 | T-49-10, T-49-11, T-49-12 | Claim classes unknown / foreign / live / dead; the sweep reclaims only dead | unit + CLI | `npx vitest run scripts/runnable-ref/claim.test.ts` | ✅ extend | ⬜ pending |
-| 49-04-T1, T2 | 49-04 | 4 | RECOV-02 | T-49-16, T-49-17, T-49-18 | Salvage branch made; real index, working tree and branch unchanged; ignored file excluded; rerun idempotent | integration | `npx vitest run scripts/runnable-ref/recover.test.ts` | ❌ W0 | ⬜ pending |
-| 49-05-T1, T2 | 49-05 | 5 | RECOV-03 | T-49-22, T-49-23, T-49-25 | Worktrees with ignored files, a lock or unmerged commits refused; nothing removed unasked | integration | `npx vitest run scripts/runnable-ref/recover.test.ts` | ❌ W0 | ⬜ pending |
-| 49-07-T2 | 49-07 | 7 | RECOV-04 | T-49-30, T-49-31 | `install --check` names a missing `kitRoot`; re-install replaces it | integration | `npx vitest run install/kit-route.test.ts install/marker-binding.test.ts` | ✅ extend | ⬜ pending |
-| 49-02-T1, T2 | 49-02 | 2 | RECOV-05 | T-49-08 | Protocol and workflow text name the problem-report `observation` convention | text | `npx vitest run scripts/flow-guidance-text.test.ts` | ✅ extend | ⬜ pending |
-| 49-06-T1, T2 | 49-06 | 6 | UNQ-01 | T-49-27 | `UNQUEUED` line for OpenCode- and Pi-shaped fixtures; exit code unchanged | integration | `npx vitest run scripts/runnable-ref/state-check.test.ts -t UNQUEUED` | ✅ extend | ⬜ pending |
-| 49-07-T3 | 49-07 | 7 | TIDY-01 | T-49-32 | Closing notes print both paths; README step 1 matches | integration + anchors | `npx vitest run install/install.test.ts -t notes`; `npm run check:claim-anchors` | ✅ extend | ⬜ pending |
+| 49-01-T1 | 49-01 | 1 | BOUND-01 | T-49-01, T-49-03 | Whole process tree stopped at the wall-clock limit; exit 124; child exit code passes through; limit above the ceiling refused | integration + unit | `npx vitest run scripts/runnable-ref/run-bounded.test.ts` | ✅ | ✅ green |
+| 49-01-T2 | 49-01 | 1 | BOUND-02 | T-49-05 | `memory: not enforced` printed when no systemd user scope; memory cap enforced and no leftover unit where one exists | integration | `npx vitest run scripts/runnable-ref/run-bounded.test.ts` | ✅ | ✅ green |
+| 49-01-T2 | 49-01 | 1 | BOUND-01/02 | T-49-04 | Exit contract row for run-bounded: could-not-run code, empty stdout, one `Error:` line | contract | `npx vitest run scripts/runnable-ref/runnable-exit-contract.test.ts` | ✅ | ✅ green |
+| 49-02-T1 | 49-02 | 2 | BOUND-03 | T-49-06 | Every generated adapter on all six hosts carries the probe pointer exactly once | unit | `npx vitest run scripts/generate-role-adapters.test.ts` | ✅ | ✅ green |
+| 49-02-T3 | 49-02 | 2 | BOUND-04 | T-49-09 | Run docs list each Orchestrator start method, marked `UNKNOWN - verify` unless run live | text | the `docs/usage.md` section gate of 49-02 Task 3; `npm run check:banned-claims` | ✅ | ✅ green |
+| 49-03-T1, T2, T3 | 49-03 | 3 | RECOV-01 | T-49-10, T-49-11, T-49-12 | Claim classes unknown / foreign / live / dead; the sweep reclaims only dead | unit + CLI | `npx vitest run scripts/runnable-ref/claim.test.ts` | ✅ | ✅ green |
+| 49-04-T1, T2 | 49-04 | 4 | RECOV-02 | T-49-16, T-49-17, T-49-18 | Salvage branch made; real index, working tree and branch unchanged; ignored file excluded; rerun idempotent | integration | `npx vitest run scripts/runnable-ref/recover.test.ts` | ✅ | ✅ green |
+| 49-05-T1, T2 | 49-05 | 5 | RECOV-03 | T-49-22, T-49-23, T-49-25 | Worktrees with ignored files, a lock or unmerged commits refused; nothing removed unasked | integration | `npx vitest run scripts/runnable-ref/recover.test.ts` | ✅ | ✅ green |
+| 49-07-T2 | 49-07 | 7 | RECOV-04 | T-49-30, T-49-31 | `install --check` names a missing `kitRoot`; re-install replaces it | integration | `npx vitest run install/kit-route.test.ts install/marker-binding.test.ts` | ✅ | ✅ green |
+| 49-02-T1, T2 | 49-02 | 2 | RECOV-05 | T-49-08 | Protocol and workflow text name the problem-report `observation` convention | text | `npx vitest run scripts/flow-guidance-text.test.ts` | ✅ | ✅ green |
+| 49-06-T1, T2 | 49-06 | 6 | UNQ-01 | T-49-27 | `UNQUEUED` line for OpenCode- and Pi-shaped fixtures; exit code unchanged | integration | `npx vitest run scripts/runnable-ref/state-check.test.ts -t UNQUEUED` | ✅ | ✅ green |
+| 49-07-T3 | 49-07 | 7 | TIDY-01 | T-49-32 | Closing notes print both paths; README step 1 matches | integration + anchors | `npx vitest run install/install.test.ts -t notes`; `npm run check:claim-anchors` | ✅ | ✅ green |
+| 49-08-T1, T2 | 49-08 | 1 (gap) | GATE-01 | — | Host-count wording committed; upstream and state-check remedies use the shared helpers | unit | `npx vitest run scripts/runnable-ref/upstream.test.ts scripts/runnable-ref/state-check.test.ts` | ✅ | ✅ green |
+| 49-09-T1, T2 | 49-09 | 2 (gap) | RECOV-02 (CR-01, CR-03, WR-04) | T-49-16..18 | Snapshot from git status; unsalvaged paths named, exit 1; 10-minute bound per git call | unit + integration | `npx vitest run scripts/recover-model.test.ts scripts/runnable-ref/recover.test.ts` | ✅ | ✅ green |
+| 49-10-T1..T3 | 49-10 | 3 (gap) | RECOV-02/03 (WR-01, 02, 03, 05, 06) | T-49-22..25 | Per-checkout refusals; `.git` checked; reflog-only commits protected; content-based "already salvaged" | integration | `npx vitest run scripts/runnable-ref/recover.test.ts` | ✅ | ✅ green |
+| 49-11-T1, T2 | 49-11 | 4 (gap) | RECOV-01 (CR-02) | T-49-10..12 | `claim.js adopt` shares the `adopting/` lock with the sweep | unit + CLI | `npx vitest run scripts/claim.test.ts scripts/runnable-ref/claim.test.ts` | ✅ | ✅ green |
+| 49-12-T1, T2 | 49-12 | 5 (gap) | RECOV-01 (WR-10, WR-11) | — | `returned:` mark; `release --keep pending` or `--keep claimed` | unit + CLI | `npx vitest run scripts/claim.test.ts scripts/worktree-dogfood.test.ts` | ✅ | ✅ green |
+| 49-13-T1, T2 | 49-13 | 6 (gap) | RECOV-02 (D-24, D-29, D-30, WR-12) | — | `salvage-left:` lines; Workflow 17 recovery routine text | integration + text | `npx vitest run scripts/runnable-ref/recover.test.ts scripts/flow-guidance-text.test.ts` | ✅ | ✅ green |
+| 49-14-T1..T3 | 49-14 | 7 (gap) | BOUND-01/02 (WR-07, WR-08, WR-13) | T-49-04 | Damaged config refused (exit 125); max seconds 2147483; machine-independent tests | unit + integration | `npx vitest run scripts/bounded-run-model.test.ts scripts/runnable-ref/run-bounded.test.ts` | ✅ | ✅ green |
+| 49-15-T1..T3 | 49-15 | 8 (gap) | BOUND-01/03 (WR-09, D-25, IN-01) | T-49-01..05 | `left running:` report with handle; `--check-left`, `--stop-left` | unit + integration | `npx vitest run scripts/bounded-run-model.test.ts scripts/runnable-ref/run-bounded.test.ts` | ✅ | ✅ green |
+| 49-16-T1..T3 | 49-16 | 9 (gap) | BOUND-03 (IN-02, D-28) | — | Role protocol, Workflow 17 step 8 and BOUND-03 text agree | text | `npx vitest run scripts/runnable-ref/note.test.ts scripts/flow-guidance-text.test.ts` | ✅ | ✅ green |
+| 49-17-T1..T3 | 49-17 | 10 (gap) | BOUND-01..03, RECOV-01..03, UNQ-01 | — | Installed programs recover a dead session and hand over a leftover end to end; full suite 0 failed | e2e + full suite | `npx vitest run install/install.test.ts -t "bounded runner and recovery tool on a host"` | ✅ | ✅ green |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
@@ -65,11 +75,11 @@ Seeded from 49-RESEARCH.md § Validation Architecture at requirement level. Task
 
 ## Wave 0 Requirements
 
-- [ ] `scripts/runnable-ref/run-bounded.test.ts` — BOUND-01/02 (portable node grandchild fixture, not `sleep`)
-- [ ] `scripts/bounded-run-model.test.ts` (or the chosen module name) — limit parsing and validator rules
-- [ ] `scripts/runnable-ref/recover.test.ts` — RECOV-02/03 scratch-repo fixtures
-- [ ] Shared env-scrub helper for `CLAUDE_PID` / `CLAUDE_CODE_SESSION_ID`
-- [ ] Sealed-note fixture builder for the 47-16 shapes
+- [x] `scripts/runnable-ref/run-bounded.test.ts` — BOUND-01/02 (portable node grandchild fixture, not `sleep`)
+- [x] `scripts/bounded-run-model.test.ts` (or the chosen module name) — limit parsing and validator rules
+- [x] `scripts/runnable-ref/recover.test.ts` — RECOV-02/03 scratch-repo fixtures
+- [x] Shared env-scrub helper for `CLAUDE_PID` / `CLAUDE_CODE_SESSION_ID`
+- [x] Sealed-note fixture builder for the 47-16 shapes
 
 ---
 
@@ -85,11 +95,19 @@ Seeded from 49-RESEARCH.md § Validation Architecture at requirement level. Task
 
 ## Validation Sign-Off
 
-- [ ] All tasks have `<automated>` verify or Wave 0 dependencies
-- [ ] Sampling continuity: no 3 consecutive tasks without automated verify
-- [ ] Wave 0 covers all MISSING references
-- [ ] No watch-mode flags
-- [ ] Feedback latency < 120s
-- [ ] `nyquist_compliant: true` set in frontmatter
+- [x] All tasks have `<automated>` verify or Wave 0 dependencies
+- [x] Sampling continuity: no 3 consecutive tasks without automated verify
+- [x] Wave 0 covers all MISSING references
+- [x] No watch-mode flags
+- [x] Feedback latency < 120s
+- [x] `nyquist_compliant: true` set in frontmatter
 
-**Approval:** pending
+**Approval:** validated 2026-12-18. Every row is green in the full suite on b9d50f3e (16551 tests: 16549 passed, 2 skipped, 0 failed; all 170 files passed). The Wave 0 env scrub lives in `claim.test.ts`/`claim-read-sites.test.ts`, and the sealed-note fixtures live in `state-check.test.ts`.
+
+## Validation Audit 2026-12-18
+
+| Metric | Count |
+|---|---|
+| Gaps found | 0 |
+| Resolved | 0 |
+| Escalated | 0 |
