@@ -86,6 +86,17 @@ export function addAgentWorktree(top: string, name: string, env: NodeJS.ProcessE
   return path;
 }
 
+/**
+ * Append the ignore rule `rule` to the committed `.gitignore` of the checkout at `repo` and commit that one file
+ * (plan 49-09, CR-01: Claude Code setups usually ignore `.claude/worktrees`).
+ */
+export function commitIgnoreRule(repo: string, env: NodeJS.ProcessEnv, rule: string): void {
+  const file = join(repo, ".gitignore");
+  writeFileSync(file, `${readFileSync(file, "utf8")}${rule}\n`);
+  fixtureGit(repo, ["add", "--", ".gitignore"], env);
+  fixtureGit(repo, ["commit", "-q", "-m", `fixture ignore rule ${rule}`], env);
+}
+
 /** Lock the worktree at `path` of the repository `top`, with `reason` when given. */
 export function lockWorktree(top: string, path: string, env: NodeJS.ProcessEnv, reason?: string): void {
   fixtureGit(top, ["worktree", "lock", ...(reason === undefined ? [] : ["--reason", reason]), path], env);

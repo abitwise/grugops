@@ -9,7 +9,9 @@
 
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
+import type { DiskKind, PorcelainEntry } from "./recover-model.js";
 import {
+  LEFT_OUT_REASON,
   SALVAGE_BRANCH_PREFIX,
   SALVAGE_IDENTITY,
   classifyWorktreeRemoval,
@@ -17,6 +19,7 @@ import {
   parsePorcelainZ,
   parseRemovalAnswer,
   parseWorktreeListZ,
+  planSnapshot,
   recoverGitEnv,
   salvageBranchName,
   salvageCommitMessage,
@@ -254,5 +257,52 @@ describe("parseRemovalAnswer (D-22, T-49-26; plan 49-05)", () => {
       expect(v.kind === "invalid" && v.reason.length > 0, JSON.stringify(answer)).toBe(true);
     }
     expect(parseRemovalAnswer("1", 0).kind).toBe("invalid");
+  });
+});
+
+/** Status entries from `XY PATH` pairs, as parsePorcelainZ gives them under `--no-renames`. */
+const statusOf = (...pairs: readonly string[]): PorcelainEntry[] => pairs.map((p) => ({ xy: p.slice(0, 2), path: p.slice(3), from: null }));
+
+/** Facts where every path is a file on disk unless `kinds` says otherwise, and no path is another checkout. */
+function facts(kinds: Readonly<Record<string, DiskKind>> = {}, others: readonly string[] = []) {
+  return { kindOf: (p: string): DiskKind => kinds[p] ?? "file", otherCheckout: (p: string): boolean => others.includes(p) };
+}
+
+describe("planSnapshot: what a snapshot reads, removes and leaves out (D-15, D-16; plan 49-09)", () => {
+  it("a path inside another checkout is passed over: it is neither read, removed nor left out", () => {
+    const plan = planSnapshot(statusOf("?? .claude/worktrees/w1/", "?? notes.md"), facts({}, [".claude/worktrees/w1/"]));
+    expect(plan).toEqual({ read: ["notes.md"], remove: [], left: [] });
+  });
+
+  it("an untracked path that ends in `/` is a git repository of its own and is left out with its reason", () => {
+    const plan = planSnapshot(statusOf("?? nested/"), facts({ "nested/": "directory" }));
+    expect(plan).toEqual({ read: [], remove: [], left: [{ path: "nested/", reason: LEFT_OUT_REASON.nestedRepository }] });
+    expect(LEFT_OUT_REASON.nestedRepository).toBe("a git repository of its own; its files stay in it");
+  });
+
+  it("an unmerged pair is read when its path is on disk and removed when it is not", () => {
+    for (const xy of ["DD", "AU", "UD", "UA", "DU", "AA", "UU"]) {
+      expect(planSnapshot(statusOf(`${xy} c.txt`), facts()).read, xy).toEqual(["c.txt"]);
+      expect(planSnapshot(statusOf(`${xy} c.txt`), facts({ "c.txt": "absent" })).remove, xy).toEqual(["c.txt"]);
+    }
+  });
+
+  it("a pair whose second letter is D, or `D` then a space, is removed", () => {
+    for (const xy of [" D", "MD", "AD", "RD", "D "]) {
+      expect(planSnapshot(statusOf(`${xy} gone.txt`), facts({ "gone.txt": "absent" })).remove, xy).toEqual(["gone.txt"]);
+    }
+  });
+
+  it("everything else is read: a tracked edit, a staged change, a new file, an untracked file, a type change", () => {
+    const plan = planSnapshot(statusOf(" M a.txt", "M  b.txt", "MM c.txt", "A  d.txt", "?? e.txt", " T f.txt"), facts());
+    expect(plan).toEqual({ read: ["a.txt", "b.txt", "c.txt", "d.txt", "e.txt", "f.txt"], remove: [], left: [] });
+  });
+
+  it("a staged deletion with the same path untracked on disk is removed and read again", () => {
+    expect(planSnapshot(statusOf("D  x.txt", "?? x.txt"), facts())).toEqual({ read: ["x.txt"], remove: ["x.txt"], left: [] });
+  });
+
+  it("a path under .grugops/ is never left out", () => {
+    expect(planSnapshot(statusOf("?? .grugops/nested/"), facts()).left).toEqual([]);
   });
 });

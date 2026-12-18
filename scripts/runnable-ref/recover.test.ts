@@ -21,6 +21,7 @@ import {
   addAgentWorktree,
   addOutsideWorktree,
   commitFiles,
+  commitIgnoreRule,
   deleteWorktreeDirectory,
   lockWorktree,
   makeSalvageRepo,
@@ -356,6 +357,58 @@ describe("salvage of agent worktrees under .claude/worktrees/ (D-15, D-18, D-20;
   });
 });
 
+/** The rules a Claude Code setup may use to ignore `.claude/worktrees` (49-REVIEW.md CR-01), and the control. */
+const WORKTREE_IGNORE_RULES = [
+  ".claude/worktrees/",
+  ".claude/worktrees",
+  "/.claude/worktrees/",
+  ".claude/",
+  ".claude",
+  ".claude/*",
+  "worktrees/",
+  ".claude/worktrees/*",
+] as const;
+
+describe("salvage with `.claude/worktrees` ignored (CR-01; plan 49-09)", () => {
+  const cases: { readonly rule: string; readonly where: "gitignore" | "info/exclude" }[] = [
+    ...WORKTREE_IGNORE_RULES.map((rule) => ({ rule, where: "gitignore" as const })),
+    { rule: ".claude/worktrees/", where: "info/exclude" },
+  ];
+  for (const { rule, where } of cases) {
+    for (const withWorktree of [true, false]) {
+      const label = `${rule} in ${where === "gitignore" ? "the committed .gitignore" : ".git/info/exclude"}`;
+      it(`${label}, ${withWorktree ? "with a dirty worktree w1" : "with an empty .claude/worktrees folder"}: both checkouts are salvaged, exit 0`, () => {
+        const { base, env } = scratch();
+        const repo = makeSalvageRepo(join(base, "repo"), env);
+        if (where === "gitignore") commitIgnoreRule(repo, env, rule);
+        else writeFileSync(join(repo, ".git", "info", "exclude"), `${rule}\n`, { flag: "a" });
+        let w1: string | null = null;
+        if (withWorktree) w1 = addAgentWorktree(repo, "w1", env, { tracked: { "a.txt": "line one\nedited in w1\n" }, untracked: { "w1.md": "w\n" } });
+        else mkdirSync(join(repo, ".claude", "worktrees"), { recursive: true });
+        writeFiles(repo, { "docs/adr.md": "# ADR\n\nAmended in the main checkout.\n", "notes/main.md": "m\n" });
+        const before = checkoutState(repo, join(repo, ".git"), env);
+        const beforeW1 = w1 === null ? null : checkoutState(w1, worktreeGitDir(w1, env), env);
+
+        const r = recover(repo, env, "salvage", "t1", "--by", "grugops-engineer-mid");
+        expect(r.status, `${r.stdout}\n${r.stderr}`).toBe(0);
+        expect(r.stderr).toBe("");
+        const salvaged = r.stdout.split("\n").filter((l) => l.startsWith("salvaged "));
+        expect(salvaged.map((l) => l.split(" ")[4]), r.stdout).toEqual(withWorktree ? ["main-checkout", ".claude/worktrees/w1"] : ["main-checkout"]);
+        const mainPaths = commitPaths(repo, salvaged[0]?.split(" ")[3] as string, env);
+        expect(mainPaths).toContain("notes/main.md");
+        expect(mainPaths.filter((p) => p.startsWith(".claude/worktrees/")), "the main commit holds no worktree path").toEqual([]);
+        if (withWorktree) {
+          const w1Commit = salvaged[1]?.split(" ")[3] as string;
+          expect(fixtureGit(repo, ["show", `${w1Commit}:w1.md`], env)).toBe("w");
+          expect(fixtureGit(repo, ["show", `${w1Commit}:a.txt`], env)).toBe("line one\nedited in w1");
+        }
+        expect(checkoutState(repo, join(repo, ".git"), env)).toEqual(before);
+        if (w1 !== null) expect(checkoutState(w1, worktreeGitDir(w1, env), env)).toEqual(beforeW1);
+      });
+    }
+  }
+});
+
 describe("salvage refuses what it cannot do safely (D-12 exit 2)", () => {
   /** One `Error: ` line on stderr, nothing on stdout, exit 2. */
   function expectCouldNotRun(r: Ran): void {
@@ -395,20 +448,24 @@ describe("salvage refuses what it cannot do safely (D-12 exit 2)", () => {
     expect(fixtureGit(repo, ["for-each-ref", "refs/heads/grugops/"], env)).toBe("");
   });
 
-  it("a snapshot git cannot make exits 2, names the cause, and leaves no temporary index behind", () => {
+  // 2026-12-18, plan 49-09 (49-REVIEW.md WR-01, CR-03): this case pinned exit 2 for a nested repository with no commit,
+  // which stopped the whole salvage. The snapshot now passes the nested repository over and names it, so the other
+  // edits are salvaged and the run exits 1.
+  it("a nested repository with no commit is named on a `not salvaged` line, the other edits are salvaged, exit 1, and no temporary index is left", () => {
     const { base, env } = scratch();
     const repo = makeSalvageRepo(join(base, "repo"), env, { edits: EDITS });
-    // `git add` refuses a nested repository that has no commit, so the run stops between the index and the tree.
     mkdirSync(join(repo, "nested"));
     fixtureGit(join(repo, "nested"), ["init", "-q"], env);
     const temp = join(base, "temp");
     mkdirSync(temp);
     const r = recover(repo, { ...env, TMPDIR: temp, TEMP: temp, TMP: temp }, "salvage", "ABC-7");
-    expect(r.status).toBe(2);
-    expect(r.stdout).toBe("");
-    expect(r.stderr).toMatch(/^Error: git add failed in /);
+    expect(r.status, `${r.stdout}\n${r.stderr}`).toBe(1);
+    expect(r.stderr).toBe("");
+    const s = salvagedLine(r.stdout);
+    expect(fixtureGit(repo, ["show", `${s.commit}:notes/draft.md`], env)).toBe("A draft the agent wrote.");
+    expect(commitPaths(repo, s.commit, env).some((p) => p.startsWith("nested"))).toBe(false);
+    expect(r.stdout.split("\n")).toContain("not salvaged main-checkout nested/ (a git repository of its own; its files stay in it)");
     expect(readdirSync(temp)).toEqual([]);
-    expect(fixtureGit(repo, ["branch", "--list", "grugops/salvage/*"], env)).toBe("");
   });
 
   it("a root outside any git work tree exits 2", () => {
