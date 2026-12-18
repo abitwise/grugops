@@ -5,16 +5,16 @@ milestone_name: Branching, safe runs and roadmap
 current_phase: 49
 current_phase_name: Safe runs, recovery and claim check
 status: executing
-stopped_at: Completed 49-11-PLAN.md
-last_updated: "2026-12-18T09:54:09.862Z"
+stopped_at: Completed 49-12-PLAN.md
+last_updated: "2026-12-18T10:27:06.977Z"
 last_activity: 2026-12-18
 last_activity_desc: Phase 49 execution started
-state_head: 018d47835e25dc129721206dea852fbae63f0cd9
+state_head: e8dd2dc1b28814e4bb7fcd1def5b0f50732b3efd
 progress:
   total_phases: 5
   completed_phases: 0
   total_plans: 17
-  completed_plans: 11
+  completed_plans: 12
   percent: 0
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-16 at the v3.2 milestone start)
 ## Current Position
 
 Phase: 49 (Safe runs, recovery and claim check) — EXECUTING
-Plan: 12 of 17
+Plan: 13 of 17
 Status: Ready to execute
 Last activity: 2026-12-18 — Phase 49 execution started
 
@@ -1056,6 +1056,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 49 P09 | 19 min | 2 tasks | 23 files |
 | Phase 49 P10 | 21min | 3 tasks | 24 files |
 | Phase 49 P11 | 14min | 2 tasks | 24 files |
+| Phase 49 P12 | 30min | 2 tasks | 26 files |
 
 ## Accumulated Context
 
@@ -3037,6 +3038,10 @@ Recent decisions affecting current work:
 - [Phase 49]: 49-10: tags never hold a reflog-only commit (D-21); an amended or rebased commit also refuses removal, the safe direction
 - [Phase 49]: Plan 49-11: claim.js adopt rewrites a dead claim's origin lines and at under claimed/TASK/adopting/, a mkdir lock sweepStale also takes before any reclaim; the sweep reads the record again under it, and a leftover lock reads unknown for a named human (CR-02, D-26)
 - [Phase 49]: Plan 49-11: a reclaim removes every entry but adopting/ first and the lock last, so an adoption can never take the lock over a half-removed claim
+- [Phase 49]: 49-12: a subtask the sweep or release returns carries one returned: <ISO time> line (markReturned), written through atomicWrite before the move; state-check counts the folder of a pending subtask with that line as claimed (WR-10, D-26)
+- [Phase 49]: 49-12: wasReturned checks the time with a range regex and no Date, because state-check.js must name no clock (plan 45-04)
+- [Phase 49]: 49-12: claim.js release TASK --keep pending|claimed settles a kept claim; without --keep it still changes nothing and exits 1 (WR-11, D-12, D-26)
+- [Phase 49]: 49-12: the keep path removes the claim directory through removeReclaimedClaim, the adoption lock last; claim.js render-fault rows are scoped to renderNowRunning (claimRenderRenameFault)
 
 ### Pending Todos
 
@@ -3490,8 +3495,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-18T09:54:09.794Z
-Stopped at: Completed 49-11-PLAN.md
+Last session: 2026-12-18T10:27:06.908Z
+Stopped at: Completed 49-12-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
