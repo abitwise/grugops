@@ -7,11 +7,24 @@
 // folder. Every working directory is a scratch directory, never this repository, so this repository's own .grugops
 // config never applies. The grammar itself is pinned by unit cases in scripts/bounded-run-model.test.ts.
 
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, describe, expect, it } from "vitest";
 import { spawn, spawnSync } from "node:child_process";
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  closeSync,
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  openSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir, totalmem } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { formatGiB, memoryBytesFromPercent } from "../bounded-run-model.js";
 
 const HERE = import.meta.dirname;
@@ -475,4 +488,233 @@ describe("a termination signal to run-bounded stops the child's tree (D-07)", ()
       expect(await goneWithin(pid, 3000), `child ${pid} still runs after SIGTERM`).toBe(true);
     });
   }
+});
+
+// ── plan 49-15 (D-25, WR-09): a finished command's leftovers are reported with a handle, left alone, and can be ──────
+// checked and stopped later by that handle. Every process a case makes is recorded by its pid and start time and, when
+// an assertion failed before `--stop-left` ran, stopped by that pid in afterEach, only while the start time still
+// matches, so a reused pid is never signalled. Nothing is ever stopped by name.
+
+/** The start time of `pid` from /proc (field 22), or null off Linux or once it has ended. */
+function startOf(pid: number): string | null {
+  try {
+    const text = readFileSync(`/proc/${pid}/stat`, "utf8");
+    return text.slice(text.lastIndexOf(")") + 2).split(" ")[19] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Processes a case made, by pid and start time, for afterEach to stop if the case did not. */
+const made: { readonly pid: number; readonly start: string | null }[] = [];
+
+/** Record `pid` as made by this case. */
+function track(pid: number): void {
+  made.push({ pid, start: startOf(pid) });
+  leftovers.push(pid);
+}
+
+afterEach(() => {
+  for (const { pid, start } of made.splice(0)) {
+    if (start !== null && startOf(pid) !== start) continue;
+    try {
+      process.kill(pid, "SIGKILL");
+    } catch {
+      // already gone, which is the expected state
+    }
+  }
+});
+
+/** A node script that starts `count` children in its own group (output ignored), writes their pids, and exits `code`. */
+function leaveScript(count: number, code: number, childScript: string = NEVER_ENDS): string {
+  return (
+    "const { spawn } = require('node:child_process'); const pids = [];" +
+    `for (let i = 0; i < ${count}; i++) pids.push(spawn(process.execPath, ['-e', ${JSON.stringify(childScript)}], { stdio: 'ignore' }).pid);` +
+    "require('node:fs').writeFileSync(process.env.PID_FILE, pids.join(' '));" +
+    `process.exit(${code});`
+  );
+}
+
+/** The pids a command wrote to `pidFile`, each tracked for cleanup. */
+function madePids(pidFile: string): number[] {
+  expect(existsSync(pidFile), "PREMISE: the command started its children and wrote their pids").toBe(true);
+  const pids = readFileSync(pidFile, "utf8").split(" ").filter((t) => t !== "").map(Number);
+  for (const pid of pids) track(pid);
+  return pids;
+}
+
+/** The `left running:` line of a run's stderr, which must be the line before the last. */
+function leftLine(r: Ran): string {
+  const out = lines(r);
+  const line = out.at(-2) ?? "";
+  expect(line, r.stderr).toMatch(/^run-bounded: left running: /);
+  return line;
+}
+
+/** The handle a `left running:` line ends with. */
+function handleOf(line: string): string {
+  const m = /; handle (\S+)$/.exec(line);
+  expect(m, line).not.toBeNull();
+  return (m as RegExpExecArray)[1] as string;
+}
+
+/** `--check-left` or `--stop-left` run through the host copy in a scratch directory. */
+function leftMode(mode: "--check-left" | "--stop-left", handle: string): Ran {
+  return run(mkTmp("grugops-run-bounded-mode-"), [mode, handle], { ...process.env, PATH: emptyPath() });
+}
+
+const POSIX_SKIP = process.platform === "win32" ? "Windows looks for nothing left running (phase 50, WIN-03)" : null;
+const LINUX_SKIP = process.platform !== "linux" ? `not Linux (${process.platform}), so no /proc to read start times from` : null;
+
+describe("left running off the scope route: reported with a handle, never stopped by the run (plan 49-15, D-25, WR-09)", () => {
+  it.skipIf(LINUX_SKIP !== null)("tracer: a child left in the command's group is named with a handle, still runs, and --check-left / --stop-left act on it", async () => {
+    const cwd = mkTmp("grugops-run-bounded-left-");
+    const pidFile = join(cwd, "children.pid");
+    const r = run(cwd, ["--", process.execPath, "-e", leaveScript(1, 0)], { ...process.env, PATH: emptyPath(), PID_FILE: pidFile });
+    const [pid] = madePids(pidFile) as [number];
+    expect(r.status, r.stderr).toBe(0);
+    expect(lines(r).at(-1)).toBe("run-bounded: finished with exit 0");
+    const line = leftLine(r);
+    expect(line).toMatch(new RegExp(`^run-bounded: left running: 1 process \\(pid ${pid} [^)]+\\); no limit applies to them now; handle group-\\d+-${pid}\\.\\d+$`));
+    expect(alive(pid), "the run stops nothing it reports").toBe(true);
+    const handle = handleOf(line);
+
+    const checked = leftMode("--check-left", handle);
+    expect(checked.status, checked.stderr).toBe(1);
+    expect(checked.stdout).toMatch(new RegExp(`^left running: 1 process \\(pid ${pid} [^)]+\\); no limit applies to them now; handle group-\\d+-${pid}\\.\\d+\n$`));
+    expect(alive(pid), "a check stops nothing").toBe(true);
+
+    const stopped = leftMode("--stop-left", handle);
+    expect(stopped.status, stopped.stderr).toBe(0);
+    expect(stopped.stdout).toBe(`stopped ${handle} (1 process)\n`);
+    expect(await goneWithin(pid, 3000), `child ${pid} still runs after --stop-left`).toBe(true);
+
+    const after = leftMode("--check-left", handle);
+    expect(after.status, after.stderr).toBe(0);
+    expect(after.stdout).toBe(`nothing left ${handle}\n`);
+  });
+
+  it.skipIf(LINUX_SKIP !== null)("the command's own exit 3 passes through, with the same line before the last", async () => {
+    const cwd = mkTmp("grugops-run-bounded-left-3-");
+    const pidFile = join(cwd, "children.pid");
+    const r = run(cwd, ["--", process.execPath, "-e", leaveScript(1, 3)], { ...process.env, PATH: emptyPath(), PID_FILE: pidFile });
+    const [pid] = madePids(pidFile) as [number];
+    expect(r.status, r.stderr).toBe(3);
+    expect(lines(r).at(-1)).toBe("run-bounded: finished with exit 3");
+    const line = leftLine(r);
+    expect(line).toMatch(new RegExp(`^run-bounded: left running: 1 process \\(pid ${pid} [^)]+\\); no limit applies to them now; handle `));
+    expect(leftMode("--stop-left", handleOf(line)).status).toBe(0);
+    expect(await goneWithin(pid, 3000)).toBe(true);
+  });
+
+  it.skipIf(POSIX_SKIP !== null)("a child that ends by itself about 200 ms after the command gives no line", () => {
+    const cwd = mkTmp("grugops-run-bounded-left-short-");
+    const pidFile = join(cwd, "children.pid");
+    const r = run(cwd, ["--", process.execPath, "-e", leaveScript(1, 0, "setTimeout(() => {}, 200)")], {
+      ...process.env,
+      PATH: emptyPath(),
+      PID_FILE: pidFile,
+    });
+    madePids(pidFile);
+    expect(r.status, r.stderr).toBe(0);
+    expect(lines(r).some((l) => l.includes("left running")), r.stderr).toBe(false);
+    expect(lines(r).at(-1)).toBe("run-bounded: finished with exit 0");
+  });
+
+  it.skipIf(POSIX_SKIP !== null)("a command that leaves nothing gives no line and takes no longer than before, within two seconds", () => {
+    const cwd = mkTmp("grugops-run-bounded-left-none-");
+    const r = run(cwd, ["--", process.execPath, "-e", "process.exit(0)"], { ...process.env, PATH: emptyPath() });
+    expect(r.status, r.stderr).toBe(0);
+    expect(lines(r)).toEqual(["run-bounded: time 600 s enforced; memory: not enforced", "run-bounded: finished with exit 0"]);
+    expect(r.ms).toBeLessThan(2000);
+  });
+
+  it.skipIf(LINUX_SKIP !== null)("six children: the line names five and says `and 1 more`, and --stop-left stops all six", async () => {
+    const cwd = mkTmp("grugops-run-bounded-left-six-");
+    const pidFile = join(cwd, "children.pid");
+    const r = run(cwd, ["--", process.execPath, "-e", leaveScript(6, 0)], { ...process.env, PATH: emptyPath(), PID_FILE: pidFile });
+    const pids = madePids(pidFile);
+    expect(pids).toHaveLength(6);
+    const line = leftLine(r);
+    expect(line).toMatch(/^run-bounded: left running: 6 processes \((pid \d+ [^,)]+, ){4}pid \d+ [^,)]+ and 1 more\); no limit applies to them now; handle /);
+    const handle = handleOf(line);
+    expect(handle.split("-").length - 2, "five witnesses").toBe(5);
+    const stopped = leftMode("--stop-left", handle);
+    expect(stopped.stdout).toBe(`stopped ${handle} (6 processes)\n`);
+    for (const pid of pids) expect(await goneWithin(pid, 3000), `child ${pid} still runs`).toBe(true);
+  });
+
+  it.skipIf(LINUX_SKIP !== null)("a child whose name holds a control character is printed without it", async () => {
+    const cwd = mkTmp("grugops-run-bounded-left-name-");
+    const fifo = join(cwd, "ff");
+    expect(spawnSync("mkfifo", [fifo]).status, "PREMISE: mkfifo made a FIFO").toBe(0);
+    const script = join(cwd, "sl\u0001eep");
+    writeFileSync(script, `#!/bin/sh\nread x < ${JSON.stringify(fifo)}\n`, { mode: 0o755 });
+    const pidFile = join(cwd, "children.pid");
+    const command =
+      "const { spawn } = require('node:child_process');" +
+      `const c = spawn(${JSON.stringify(script)}, [], { stdio: 'ignore' });` +
+      "require('node:fs').writeFileSync(process.env.PID_FILE, String(c.pid)); setTimeout(() => process.exit(0), 100);";
+    const r = run(cwd, ["--", process.execPath, "-e", command], { ...process.env, PATH: emptyPath(), PID_FILE: pidFile });
+    const [pid] = madePids(pidFile) as [number];
+    const line = leftLine(r);
+    expect(line).toContain(`(pid ${pid} sleep)`);
+    expect(line).not.toMatch(/[\u0000-\u001f\u007f-\u009f]/);
+    const checked = leftMode("--check-left", handleOf(line));
+    expect(checked.stdout).toContain(`(pid ${pid} sleep)`);
+    expect(checked.stdout.slice(0, -1)).not.toMatch(/[\u0000-\u001f\u007f-\u009f]/);
+    expect(leftMode("--stop-left", handleOf(line)).status).toBe(0);
+    expect(await goneWithin(pid, 3000)).toBe(true);
+  });
+
+  it.skipIf(LINUX_SKIP !== null)("the reviewer's `bash -c 'sleep 12 & echo started'` under --time 3: exit 0, the sleep named, and --stop-left stops it", async () => {
+    const onPath = (name: string): string | undefined =>
+      (process.env.PATH ?? "")
+        .split(delimiter)
+        .map((d) => join(d, name))
+        .find((p) => existsSync(p));
+    const bash = onPath("bash");
+    const sleep = onPath("sleep");
+    expect(bash !== undefined && sleep !== undefined, "PREMISE: bash and sleep are on PATH").toBe(true);
+    const cwd = mkTmp("grugops-run-bounded-left-reviewer-");
+    const bin = mkTmp("grugops-run-bounded-left-bin-");
+    symlinkSync(sleep as string, join(bin, "sleep"));
+    // The sleep holds the command's output open, so a caller that read it through a pipe would wait (a named residual):
+    // the run's output goes to files here.
+    const outFile = join(cwd, "out");
+    const errFile = join(cwd, "err");
+    const fdOut = openSync(outFile, "w");
+    const fdErr = openSync(errFile, "w");
+    // `echo $!` only records the sleep's pid, so the case can stop it by pid should an assertion fail.
+    const pidFile = join(cwd, "sleep.pid");
+    const r = spawnSync(process.execPath, [HOST_JS, "--time", "3", "--", bash as string, "-c", 'sleep 12 & echo $! > "$PID_FILE"; echo started'], {
+      cwd,
+      env: { ...process.env, PATH: bin, PID_FILE: pidFile },
+      stdio: ["ignore", fdOut, fdErr],
+      timeout: 30_000,
+    });
+    closeSync(fdOut);
+    closeSync(fdErr);
+    const [sleepPid] = madePids(pidFile) as [number];
+    const stderr = readFileSync(errFile, "utf8");
+    const out = stderr.split("\n").filter((l) => l !== "");
+    const m = /^run-bounded: left running: 1 process \(pid (\d+) sleep\); no limit applies to them now; handle (group-\S+)$/.exec(out.at(-2) ?? "");
+    expect(Number(m?.[1]), stderr).toBe(sleepPid);
+    expect(r.status, stderr).toBe(0);
+    expect(readFileSync(outFile, "utf8")).toBe("started\n");
+    expect(out.at(-1)).toBe("run-bounded: finished with exit 0");
+    expect(m, stderr).not.toBeNull();
+    const pid = Number((m as RegExpExecArray)[1]);
+    expect(alive(pid)).toBe(true);
+    const stopped = leftMode("--stop-left", (m as RegExpExecArray)[2] as string);
+    expect(stopped.stdout).toBe(`stopped ${(m as RegExpExecArray)[2] as string} (1 process)\n`);
+    expect(await goneWithin(pid, 3000)).toBe(true);
+  });
+
+  it("a refusal's usage names both modes", () => {
+    const r = run(mkTmp("grugops-run-bounded-usage-"), ["--time", "2"]);
+    expect(r.status).toBe(125);
+    expect(r.stderr).toContain("--check-left <handle>");
+    expect(r.stderr).toContain("--stop-left <handle>");
+  });
 });

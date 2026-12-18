@@ -9,12 +9,18 @@ import { describe, expect, it } from "vitest";
 import {
   BOUNDED_RUN_DEFAULTS,
   BOUNDED_RUN_MAX_SECONDS,
+  LEFT_SHOWN,
   RUN_BOUNDED_EXIT,
   boundedRunFindings,
   formatGiB,
+  formatLeftHandle,
+  leftRunningLine,
   memoryBytesFromPercent,
   parseBoundedRunConfig,
+  parseLeftHandle,
   parseMemoryArg,
+  parseProcStat,
+  parsePsLine,
   parseTimeArg,
 } from "./bounded-run-model.js";
 
@@ -366,5 +372,153 @@ describe("memoryBytesFromPercent and formatGiB", () => {
     expect(formatGiB(64 * 1024 * 1024)).toBe("0.1 GiB");
     expect(formatGiB(GIB)).toBe("1.0 GiB");
     expect(formatGiB(0)).toBe("0.0 GiB");
+  });
+});
+
+// ── plan 49-15 (D-25, WR-09): what a finished command left running, its handle and its line ─────────────────────────
+
+describe("parseProcStat: one /proc/PID/stat text (plan 49-15, D-25)", () => {
+  /** A stat text with `comm` and the given state, group and start time, every other field a plain number. */
+  function stat(pid: number, comm: string, state: string, pgid: number, start: number): string {
+    // Fields 4 to 21 (ppid .. itrealvalue) are 18 numbers; field 5 (pgrp) is the second of them; field 22 is starttime.
+    const middle = [1, pgid, pgid, 0, -1, 4194304, 0, 0, 0, 0, 1, 0, 0, 0, 20, 0, 1, 0];
+    return `${pid} (${comm}) ${state} ${middle.join(" ")} ${start} 1000 200 18446744073709551615 0 0\n`;
+  }
+
+  it("reads pid, comm, state, process group (field 5) and start time (field 22)", () => {
+    expect(parseProcStat(stat(4242, "sleep", "S", 4200, 424570951))).toEqual({
+      pid: 4242,
+      comm: "sleep",
+      state: "S",
+      pgid: 4200,
+      start: 424570951,
+    });
+  });
+
+  it("splits at the last `)`, so a comm with spaces and parentheses is read whole", () => {
+    const p = parseProcStat(stat(7, "a) (b c) S 9", "Z", 7, 12));
+    expect(p).toEqual({ pid: 7, comm: "a) (b c) S 9", state: "Z", pgid: 7, start: 12 });
+  });
+
+  for (const [label, text] of [
+    ["empty text", ""],
+    ["no parentheses", "12 sleep S 1 12 12"],
+    ["a pid that is not digits", "1x (sleep) S 1 12 12 0 -1 0 0 0 0 0 1 0 0 0 20 0 1 0 99 1 2"],
+    ["too few fields", "12 (sleep) S 1 12"],
+    ["a group that is not digits", stat(12, "sleep", "S", 12, 99).replace(" 1 12 12 ", " 1 1a 12 ")],
+  ] as const) {
+    it(`${label} is null`, () => {
+      expect(parseProcStat(text)).toBeNull();
+    });
+  }
+});
+
+describe("parsePsLine: one `ps -o pid= -o pgid= -o stat= -o lstart= -o comm=` line (plan 49-15; macOS UNKNOWN - verify)", () => {
+  it("reads pid, group, the state letter, lstart as epoch seconds and a comm with spaces", () => {
+    const p = parsePsLine("  812   800 S+   Fri Dec 18 11:03:50 2026     my tool");
+    expect(p).not.toBeNull();
+    expect(p?.pid).toBe(812);
+    expect(p?.pgid).toBe(800);
+    expect(p?.state).toBe("S");
+    expect(p?.comm).toBe("my tool");
+    expect(p?.start).toBe(Math.floor(new Date(2026, 11, 18, 11, 3, 50).getTime() / 1000));
+  });
+
+  it("a line it cannot read is null", () => {
+    expect(parsePsLine("")).toBeNull();
+    expect(parsePsLine("812 800 S not a date at all x")).toBeNull();
+  });
+});
+
+describe("the left-running handle grammar (plan 49-15, D-25)", () => {
+  it("LEFT_SHOWN is five", () => {
+    expect(LEFT_SHOWN).toBe(5);
+  });
+
+  it("a scope handle is the unit name and round-trips", () => {
+    const h = parseLeftHandle("grugops-bounded-31337-0a1b2c3d");
+    expect(h).toEqual({ kind: "scope", unit: "grugops-bounded-31337-0a1b2c3d", pid: 31337 });
+    expect(formatLeftHandle(h as NonNullable<typeof h>)).toBe("grugops-bounded-31337-0a1b2c3d");
+  });
+
+  it("a group handle names the group and one to five witnesses, and round-trips", () => {
+    const one = "group-4200-4242.424570951";
+    expect(parseLeftHandle(one)).toEqual({ kind: "group", pgid: 4200, witnesses: [{ pid: 4242, start: 424570951 }] });
+    const five = "group-4200-4201.1-4202.2-4203.3-4204.4-4205.5";
+    const h = parseLeftHandle(five);
+    expect(h?.kind).toBe("group");
+    expect(formatLeftHandle(h as NonNullable<typeof h>)).toBe(five);
+    expect(formatLeftHandle({ kind: "group", pgid: 4200, witnesses: [{ pid: 4242, start: 424570951 }] })).toBe(one);
+  });
+
+  for (const [label, text] of [
+    ["a letter in the group", "group-42a0-4242.1"],
+    ["a letter in a witness pid", "group-4200-42x2.1"],
+    ["a letter in a start time", "group-4200-4242.1e3"],
+    ["an empty witness list", "group-4200"],
+    ["an empty witness", "group-4200-"],
+    ["six witnesses", "group-4200-4201.1-4202.2-4203.3-4204.4-4205.5-4206.6"],
+    ["group 1, which would signal every process", "group-1-4242.1"],
+    ["group 0", "group-0-4242.1"],
+    ["a leading zero", "group-04200-4242.1"],
+    ["a negative group", "group--4200-4242.1"],
+    ["a scope with 7 hex", "grugops-bounded-31337-0a1b2c3"],
+    ["a scope with upper-case hex", "grugops-bounded-31337-0A1B2C3D"],
+    ["a scope with a .scope suffix", "grugops-bounded-31337-0a1b2c3d.scope"],
+    ["another unit", "user@1000.service"],
+    ["a space", "group-4200-4242.1 "],
+    ["a control character", "group-4200-4242.1\u0007"],
+    ["an empty string", ""],
+  ] as const) {
+    it(`${label} is refused`, () => {
+      expect(parseLeftHandle(text)).toBeNull();
+    });
+  }
+
+  it("a handle longer than its cap is refused both ways", () => {
+    const long = `group-4200${"-4194304000.99999999999999999999".repeat(5)}`;
+    expect(long.length).toBeGreaterThan(160);
+    expect(parseLeftHandle(long)).toBeNull();
+    const witnesses = Array.from({ length: 5 }, () => ({ pid: 4194304, start: Number.MAX_SAFE_INTEGER }));
+    const built = formatLeftHandle({ kind: "group", pgid: 4194304, witnesses });
+    if (built !== null) expect(built.length).toBeLessThanOrEqual(160);
+    expect(formatLeftHandle({ kind: "group", pgid: 4200, witnesses: [] })).toBeNull();
+  });
+});
+
+describe("leftRunningLine (plan 49-15, D-25)", () => {
+  it("names one process with no limit and the handle", () => {
+    expect(leftRunningLine([{ pid: 4242, name: "sleep" }], false, "group-4200-4242.1")).toBe(
+      "left running: 1 process (pid 4242 sleep); no limit applies to them now; handle group-4200-4242.1",
+    );
+  });
+
+  it("names the scope's limit on the scope route", () => {
+    expect(leftRunningLine([{ pid: 1, name: "a" }, { pid: 2, name: "b" }], true, "grugops-bounded-9-0a1b2c3d")).toBe(
+      "left running: 2 processes (pid 1 a, pid 2 b); systemd ends them at the time limit; handle grugops-bounded-9-0a1b2c3d",
+    );
+  });
+
+  it("names five and counts the rest", () => {
+    const six = [1, 2, 3, 4, 5, 6].map((pid) => ({ pid, name: `p${pid}` }));
+    expect(leftRunningLine(six, false, "group-9-1.1")).toBe(
+      "left running: 6 processes (pid 1 p1, pid 2 p2, pid 3 p3, pid 4 p4, pid 5 p5 and 1 more); no limit applies to them now; handle group-9-1.1",
+    );
+  });
+
+  it("removes control characters from a name and cuts it to 32 characters", () => {
+    const line = leftRunningLine([{ pid: 7, name: `sl\u0001eep\u001b[31m${"x".repeat(40)}` }], false, null);
+    expect(line).not.toMatch(/[\u0000-\u001f\u007f-\u009f]/);
+    expect(line).toContain(`(pid 7 sleep[31m${"x".repeat(23)});`);
+    expect(line.endsWith("; no handle")).toBe(true);
+  });
+
+  it("with no names, gives the count alone, or says the number is unknown", () => {
+    expect(leftRunningLine([], true, "grugops-bounded-9-0a1b2c3d", 3)).toBe(
+      "left running: 3 processes; systemd ends them at the time limit; handle grugops-bounded-9-0a1b2c3d",
+    );
+    expect(leftRunningLine([], false, null, null)).toBe(
+      "left running: an unknown number of processes; no limit applies to them now; no handle",
+    );
   });
 });
