@@ -12492,6 +12492,29 @@ describe("bounded runner and recovery tool on a host (BOUND-01, RECOV-02, RECOV-
     indexes.forEach((p, i) => expect(readFileSync(p).equals(indexBytes[i] as Buffer), `the index ${p} changed`).toBe(true));
   }, 180_000);
 
+  /** The code spans of one line of text, in order. */
+  const codeSpans = (line: string): string[] => [...line.matchAll(/`([^`]+)`/g)].map((m) => m[1] as string);
+  /**
+   * The arguments after `git` of the one `git worktree add` span in Workflow 17 session start step 6, with its two
+   * placeholders filled (plan 49-18, WR-01; shared with plan 49-19's reclaimed case).
+   */
+  const step6WorktreeAdd = (wf17: string[], branch: string, name: string): string[] => {
+    const start = wf17.findIndex((l) => l.startsWith("## Session start"));
+    const s6 = wf17.findIndex((l, i) => i > start && l.startsWith("6. "));
+    const s7 = wf17.findIndex((l, i) => i > s6 && l.startsWith("7. "));
+    expect(s6 > start && s7 > s6, "PREMISE: session start has a step 6 and a step 7").toBe(true);
+    const commands = wf17
+      .slice(s6, s7)
+      .flatMap(codeSpans)
+      .filter((c) => c.startsWith("git worktree add"));
+    expect(commands.length, "session start step 6 holds exactly one `git worktree add` command").toBe(1);
+    const filled = (commands[0] as string).replace("<new-branch>", branch).replace("<name>", name);
+    expect(filled).not.toContain("<");
+    const [cmd, ...args] = filled.split(" ");
+    expect(cmd).toBe("git");
+    return args;
+  };
+
   // 2026-12-18, plan 49-18 (G-49-1, D-31, WR-01): the UAT run's path. A complete salvage of the main checkout prints a
   // `salvaged ... main-checkout` line and no `salvage-left:` line, yet the dead agent's edits stay in that checkout
   // (salvage copies, D-15). Workflow 17 now sends the new agent to a fresh worktree at HEAD, made in session start step 6
@@ -12563,7 +12586,7 @@ describe("bounded runner and recovery tool on a host (BOUND-01, RECOV-02, RECOV-
     const wf17 = readFileSync(join(REPO_ROOT, "agent-factory", "workflows", "17-task-claim.md"), "utf8").split("\n");
     const trigger = wf17.find((l) => l.startsWith("   - The new agent needs a fresh worktree when a"));
     expect(trigger, "Workflow 17 step 4 lost its fresh-worktree trigger bullet").toBeDefined();
-    const spans = [...(trigger as string).matchAll(/`([^`]+)`/g)].map((m) => m[1]);
+    const spans = codeSpans(trigger as string);
     expect(spans).toContain("salvaged");
     expect(spans).toContain("main-checkout");
 
@@ -12582,20 +12605,7 @@ describe("bounded runner and recovery tool on a host (BOUND-01, RECOV-02, RECOV-
     const adopted = host(target, sessionB, "claim.js", "adopt", "T1");
     expect(adopted.status, adopted.all).toBe(0);
     expect(adopted.stdout).toBe("adopted T1 by grugops-qe-e2e\n");
-    const start = wf17.findIndex((l) => l.startsWith("## Session start"));
-    const s6 = wf17.findIndex((l, i) => i > start && l.startsWith("6. "));
-    const s7 = wf17.findIndex((l, i) => i > s6 && l.startsWith("7. "));
-    expect(s6 > start && s7 > s6, "PREMISE: session start has a step 6 and a step 7").toBe(true);
-    const commands = wf17
-      .slice(s6, s7)
-      .flatMap((l) => [...l.matchAll(/`([^`]+)`/g)].map((m) => m[1] as string))
-      .filter((c) => c.startsWith("git worktree add"));
-    expect(commands.length, "session start step 6 holds exactly one `git worktree add` command").toBe(1);
-    const filled = (commands[0] as string).replace("<new-branch>", "grugops/retry/T1-1").replace("<name>", "T1-retry-1");
-    expect(filled).not.toContain("<");
-    const [cmd, ...args] = filled.split(" ");
-    expect(cmd).toBe("git");
-    const added = spawnSync("git", args, { cwd: target, env: base, encoding: "utf8", timeout: 30_000 });
+    const added = spawnSync("git", step6WorktreeAdd(wf17, "grugops/retry/T1-1", "T1-retry-1"), { cwd: target, env: base, encoding: "utf8", timeout: 30_000 });
     expect(added.status, added.stderr).toBe(0);
 
     // The fresh worktree is at HEAD and holds none of the dead agent's edits.
@@ -12639,6 +12649,163 @@ describe("bounded runner and recovery tool on a host (BOUND-01, RECOV-02, RECOV-
     expect(git(target, "symbolic-ref", "HEAD")).toBe(branchBefore);
     expect(git(target, "show", `${salvagedLine.split(" ")[3]}:notes.txt`)).toBe(planted.trimEnd());
     expect(readFileSync(join(fresh, "notes.txt"), "utf8")).toBe(agentText);
+  }, 180_000);
+
+  // 2026-12-18, plan 49-19 (G-49-1, D-31, WR-05): the second path of D-31. A claim past `queue.stale_ttl_minutes` is
+  // reclaimed by the sweep: the subtask returns to `pending/` with a `returned:` line and has no claim to adopt, so
+  // `## Keep capacity full` starts it, not session start step 6. The refill reads the folder first, and the salvage note
+  // that opens with a `salvaged ... main-checkout` line sends the new agent to a fresh worktree at HEAD, made after the
+  // claim. Every program is an installed copy under tools/grugops/, run in a mkTmp fixture; nothing from scripts/ runs.
+  it("a reclaimed task whose salvage named the main checkout is claimed by the refill and started in a fresh worktree at HEAD (G-49-1, D-31, WR-05)", () => {
+    const target = mkTmp();
+    const home = mkTmp();
+    const base = hostBaseEnv();
+    const git = (cwd: string, ...args: string[]): string => {
+      const g = spawnSync("git", args, { cwd, env: base, encoding: "utf8", timeout: 30_000 });
+      expect(g.status, `git ${args.join(" ")}\n${g.stderr}`).toBe(0);
+      return g.stdout.trim();
+    };
+    git(target, "init", "-q", "-b", "main", ".");
+    writeFileSync(join(target, ".gitignore"), ".claude/worktrees/\n");
+    writeFileSync(join(target, "notes.txt"), "committed line\n");
+    git(target, "add", "-A");
+    git(target, "commit", "-q", "-m", "fixture base");
+    const r = runInstall(target, home, "--claude");
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    mkdirSync(join(target, ".grugops", "queue", "pending"), { recursive: true });
+    writeFileSync(join(target, ".grugops", "queue", "pending", "T1.md"), "# subtask T1\nref: .grugops/context/T1/\n");
+    git(target, "add", "-A");
+    git(target, "commit", "-q", "-m", "install and one pending subtask");
+
+    // Session A's process has ended: a child started and awaited. B is this test process.
+    const sessionA = { ...base, CLAUDE_PID: String(spawnSync(process.execPath, ["-e", ""]).pid), CLAUDE_CODE_SESSION_ID: "s-a" };
+    const sessionB = { ...base, CLAUDE_PID: String(process.pid), CLAUDE_CODE_SESSION_ID: "s-b" };
+    /** Runs the installed `tools/grugops/<program>` with `cwd` as its working directory, the only root either program reads. */
+    const host = (cwd: string, env: NodeJS.ProcessEnv, program: string, ...args: string[]) => {
+      const h = spawnSync(process.execPath, [join("tools", "grugops", program), ...args], { cwd, env, encoding: "utf8", timeout: 60_000 });
+      expect(h.error, `${program} ${args.join(" ")} did not finish in bounded time`).toBeUndefined();
+      return { status: h.status, stdout: h.stdout ?? "", stderr: h.stderr ?? "", all: `${h.stdout ?? ""}${h.stderr ?? ""}` };
+    };
+
+    const claimed = host(target, sessionA, "claim.js", "claim", "T1", "--by", "grugops-qe-e2e");
+    expect(claimed.status, claimed.all).toBe(0);
+    expect(claimed.stdout).toBe("claimed T1 by grugops-qe-e2e\n");
+
+    // The claim is older than the installed TTL: its `at:` line moves back 31 minutes, past `queue.stale_ttl_minutes`.
+    const config = JSON.parse(readFileSync(join(target, ".grugops", "factory.config.json"), "utf8")) as { queue?: { stale_ttl_minutes?: unknown } };
+    expect(config.queue?.stale_ttl_minutes, "PREMISE: the installed queue.stale_ttl_minutes is 30, so 31 minutes is past it").toBe(30);
+    const claimRecord = join(target, ".grugops", "queue", "claimed", "T1", "claim.md");
+    const record = readFileSync(claimRecord, "utf8");
+    const at = /^at: (.+)$/m.exec(record)?.[1];
+    expect(at, `PREMISE: the claim record has an \`at:\` line\n${record}`).toBeDefined();
+    const aged = new Date(Date.parse(at as string) - 31 * 60_000).toISOString();
+    writeFileSync(claimRecord, record.replace(/^at: .+$/m, `at: ${aged}`));
+
+    // Session A's agent edits a tracked file of the main checkout and leaves an untracked test file beside it.
+    const planted = "committed line\nedited by the agent of session A\n";
+    const plantedTest = "test('dead agent', () => {});\n";
+    writeFileSync(join(target, "notes.txt"), planted);
+    writeFileSync(join(target, "sub.test.js"), plantedTest);
+    const stagedBefore = git(target, "ls-files", "--stage");
+
+    // The sweep reclaims the stale dead claim: the subtask returns to `pending/` with one `returned:` line.
+    const swept = host(target, sessionB, "claim.js", "sweep");
+    expect(swept.status, swept.all).toBe(0);
+    const sweptLines = swept.stdout.split("\n");
+    expect(sweptLines, swept.stdout).toContain("swept 1");
+    expect(sweptLines.filter((l) => l.startsWith("reclaimed T1")), swept.stdout).toHaveLength(1);
+    expect(existsSync(join(target, ".grugops", "queue", "claimed", "T1")), "the reclaimed claim directory was left").toBe(false);
+    const pendingLines = readFileSync(join(target, ".grugops", "queue", "pending", "T1.md"), "utf8").trimEnd().split("\n");
+    expect(pendingLines[pendingLines.length - 1] ?? "", pendingLines.join("\n")).toMatch(/^returned: /);
+
+    // Step 4: salvage saves the dead edits in a commit and leaves them in the main checkout (D-15).
+    const salvage = host(target, sessionB, "recover.js", "salvage", "T1", "--by", "grugops-qe-e2e");
+    expect(salvage.status, salvage.all).toBe(0);
+    const salvageLines = salvage.stdout.split("\n");
+    const salvaged = salvageLines.filter((l) => l.startsWith("salvaged T1 "));
+    expect(salvaged.length, salvage.stdout).toBe(1);
+    const salvagedLine = salvaged[0] as string;
+    expect(salvagedLine.endsWith(" main-checkout"), salvage.stdout).toBe(true);
+    expect(salvageLines.filter((l) => l.startsWith("salvage-left:")), salvage.stdout).toEqual([]);
+    const warning = salvageLines[salvageLines.indexOf(salvagedLine) + 1] ?? "";
+    const dirty = git(target, "status", "--porcelain");
+    expect(dirty, "PREMISE (WR-05): the complete salvage left the dead edits in the main checkout").toContain("notes.txt");
+    expect(dirty, "PREMISE (WR-05): the complete salvage left the dead edits in the main checkout").toContain("sub.test.js");
+
+    // Step 4's note, recorded from the main checkout, opens its body with the `salvaged` line.
+    const step4Body = [salvagedLine, warning, "dead adapter: grugops-qe-e2e", "Nobody verified the edit."].join("\n");
+    const step4Note = host(target, sessionB, "note.js", "add", "T1", "--kind", "observation", "--by", "orchestrator", "--confidence", "low", "--body", step4Body);
+    expect(step4Note.status, step4Note.all).toBe(0);
+    expect(step4Note.stdout.startsWith("noted T1 "), step4Note.all).toBe(true);
+
+    // The refill's two bullets in `## Keep capacity full`, read from the kit's own Workflow 17.
+    const wf17 = readFileSync(join(REPO_ROOT, "agent-factory", "workflows", "17-task-claim.md"), "utf8").split("\n");
+    const keepAt = wf17.findIndex((l) => l.startsWith("## Keep capacity full"));
+    const keepEnd = wf17.findIndex((l, i) => i > keepAt && l.startsWith("## "));
+    expect(keepAt >= 0 && keepEnd > keepAt, "PREMISE: Workflow 17 has a `## Keep capacity full` section").toBe(true);
+    const keep = wf17.slice(keepAt, keepEnd);
+    const before = keep.find((l) => l.startsWith("- Before claiming a subtask with a `returned:` line"));
+    expect(before, "`## Keep capacity full` lost its bullet for a subtask with a `returned:` line").toBeDefined();
+    for (const span of ["returned:", "pending/", "decision", "salvage-left:"]) expect(codeSpans(before as string), span).toContain(span);
+    const fresh = keep.find((l) => l.startsWith("- Start such a subtask's agent in a fresh worktree when a note opens"));
+    expect(fresh, "`## Keep capacity full` lost its fresh-worktree bullet").toBeDefined();
+    const freshSpans = codeSpans(fresh as string);
+    for (const span of ["salvaged", "already salvaged", "main-checkout", "salvage-left:"]) expect(freshSpans, span).toContain(span);
+
+    /** The first body line of each note `note.js read <folder>` prints from the main checkout. */
+    const firstBodyLines = (folder: string): string[] => {
+      const read = host(target, sessionB, "note.js", "read", folder);
+      expect(read.status, read.all).toBe(0);
+      const lines = read.stdout.split("\n");
+      return lines.flatMap((l, i) => (l === "  body:" ? [(lines[i + 1] ?? "").replace(/^ {4}/, "")] : []));
+    };
+    /** The second bullet applied to a folder: a note opens with a salvage line for `main-checkout`, or a `salvage-left:` line. */
+    const needsFreshWorktree = (firsts: string[]): boolean =>
+      firsts.some(
+        (f) =>
+          ((f.startsWith("salvaged ") || f.startsWith("already salvaged ")) && f.endsWith(" main-checkout")) ||
+          f.startsWith("salvage-left:"),
+      );
+    const t1Firsts = firstBodyLines("T1");
+    expect(t1Firsts, "the salvage note opens with the `salvaged` line").toContain(salvagedLine);
+    expect(needsFreshWorktree(t1Firsts), t1Firsts.join("\n")).toBe(true);
+    // The first bullet: no note opens with a `salvage-left:` line, so the count of three does not hold the task.
+    expect(t1Firsts.filter((f) => f.startsWith("salvage-left:"))).toEqual([]);
+    // Control: a folder whose one note opens with other text calls for no fresh worktree.
+    const control = host(target, sessionB, "note.js", "add", "T2", "--kind", "observation", "--by", "orchestrator", "--confidence", "low", "--body", "finished after adoption");
+    expect(control.status, control.all).toBe(0);
+    const t2Firsts = firstBodyLines("T2");
+    expect(t2Firsts).toEqual(["finished after adoption"]);
+    expect(needsFreshWorktree(t2Firsts)).toBe(false);
+
+    // The refill claims the returned subtask, then makes the worktree after the claim, per step 6's one command.
+    const reclaimed = host(target, sessionB, "claim.js", "claim", "T1", "--by", "grugops-qe-e2e");
+    expect(reclaimed.status, reclaimed.all).toBe(0);
+    expect(reclaimed.stdout).toBe("claimed T1 by grugops-qe-e2e\n");
+    const added = spawnSync("git", step6WorktreeAdd(wf17, "grugops/retry/T1-1", "T1-retry-1"), { cwd: target, env: base, encoding: "utf8", timeout: 30_000 });
+    expect(added.status, added.stderr).toBe(0);
+
+    // The fresh worktree is at HEAD and holds none of the dead agent's edits.
+    const tree = join(target, ".claude", "worktrees", "T1-retry-1");
+    expect(git(tree, "status", "--porcelain")).toBe("");
+    expect(git(tree, "rev-parse", "HEAD")).toBe(git(target, "rev-parse", "HEAD"));
+    expect(readFileSync(join(tree, "notes.txt"), "utf8")).toBe("committed line\n");
+    expect(existsSync(join(tree, "sub.test.js"))).toBe(false);
+
+    // The new agent finishes through the main checkout, per `## Steps`.
+    const agentNote = host(target, sessionB, "note.js", "add", "T1", "--kind", "observation", "--by", "qe-e2e", "--confidence", "low", "--ref", "ABC-1", "--body", "finished the reclaimed task in the fresh worktree");
+    expect(agentNote.status, agentNote.all).toBe(0);
+    expect(agentNote.stdout.startsWith("noted T1 "), agentNote.all).toBe(true);
+    const done = host(target, sessionB, "claim.js", "done", "T1");
+    expect(done.status, done.all).toBe(0);
+    expect(done.stdout).toBe("done T1\n");
+    expect(existsSync(join(target, ".grugops", "queue", "done", "T1.md"))).toBe(true);
+
+    // D-15: the old checkout keeps its bytes and staged entries; the salvage commit holds the dead edit.
+    expect(readFileSync(join(target, "notes.txt"), "utf8")).toBe(planted);
+    expect(readFileSync(join(target, "sub.test.js"), "utf8")).toBe(plantedTest);
+    expect(git(target, "ls-files", "--stage")).toBe(stagedBefore);
+    expect(git(target, "show", `${salvagedLine.split(" ")[3]}:notes.txt`)).toBe(planted.trimEnd());
   }, 180_000);
 
   it.skipIf(process.platform !== "linux")("the installed run-bounded.js, off the scope route, reports a leftover with a handle, leaves it running, and --stop-left stops it (WR-09, D-25)", async () => {

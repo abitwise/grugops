@@ -498,6 +498,25 @@ describe("Workflow 17 keeps capacity full (plan 41-04; RUN-02, D-06, D-09, D-10,
     expect(keep).toContain("the rules turn on whether a sub-agent spawn tool exists, never on a host name.");
     expect(keep).not.toContain("`Agent`");
   });
+
+  // 2026-12-18, plan 49-19 (D-31, D-24, WR-05): plan 49-18's follow-up. A `reclaimed` task returns to `pending/` with a
+  // `returned:` line and has no claim to adopt, so the refill starts it. It reads the folder first, holds the task at the
+  // count of three, and starts its agent in a fresh worktree on the same salvage lines step 4 keys on.
+  it("starts a reclaimed task in a fresh worktree and holds it at the count of three (plan 49-19, D-31, WR-05)", () => {
+    const RECLAIMED_BULLETS = [
+      "- Before claiming a subtask with a `returned:` line, read its folder per WF16 step 1. Leave it in `pending/` while three notes since the last `decision` note open with the same `salvage-left:` line. `## Session start` step 4 asks a named human then.",
+      "- Start such a subtask's agent in a fresh worktree when a note opens with a `salvaged` or `already salvaged` line for `main-checkout`. A note that opens with a `salvage-left:` line calls for one too. Make the worktree after the claim, per `## Session start` step 6 and its sub-bullets.",
+    ];
+    const keep = bullets(section(WF17, "Keep capacity full"));
+    const priority = keep.findIndex((b) => b.startsWith("- Take ready work by board priority."));
+    const noSpawn = keep.findIndex((b) => b.startsWith("- Where no sub-agent spawn tool exists"));
+    expect(priority, "no board-priority bullet").toBeGreaterThanOrEqual(0);
+    expect(keep.slice(priority + 1, noSpawn)).toEqual(RECLAIMED_BULLETS);
+    for (const b of RECLAIMED_BULLETS) {
+      expect(b).not.toMatch(HOST_NAME);
+      expect(b, "the refill names no git command").not.toContain("`git ");
+    }
+  });
 });
 
 describe("Workflow 17 sweeps only at session start (plan 41-04; RUN-02, D-11, D-29)", () => {
@@ -4814,9 +4833,9 @@ describe("Workflow 17 recovery routine (D-24, D-29, D-30, CR-02, WR-12; plan 49-
     "When the line names a submodule or a git repository of its own, judge whether the task can have touched it. If so, run the same command with `--root <its path>`, which saves the edits in that repository.",
     "When the reason can pass by itself, such as a time limit, run the same command once more.",
     "For each `salvage-left:` line still true after that, record one `observation` note in the task's folder. Open its body with that line, and copy the lines it stands for below it.",
-    "Count the notes in that folder that open with the same `salvage-left:` line, the new one included. At three, start no new agent: ask a named human first, and leave the claim in place. Record the answer in a `decision` note, and count only the notes after it.",
+    "Count the notes in that folder that open with the same `salvage-left:` line, the new one included. At three, start no new agent: ask a named human first, and leave the claim in place. A `reclaimed` task has no claim, so it waits in `pending/` until that answer. Record the answer in a `decision` note, and count only the notes after it.",
     "The new agent needs a fresh worktree when a `salvaged` or `already salvaged` line names `main-checkout`. Salvage copies the edits and leaves them there, where a new agent works by default. It needs one too when the last run still prints a `salvage-left:` line, even when no line refused the checkout. Never start it in the old checkout then.",
-    "Then let step 6 start over with a new agent, in a fresh worktree when one is needed, and ask nobody.",
+    "Then let step 6 start over with a new agent, in a fresh worktree when one is needed, and ask nobody. The refill starts a `reclaimed` task the same way, per `## Keep capacity full`.",
   ];
 
   it("step 4 names the `not salvaged` lines and carries the seven recovery bullets, in order, before step 5 (D-24, D-29, D-30; plan 49-18, D-31)", () => {
@@ -4825,6 +4844,13 @@ describe("Workflow 17 recovery routine (D-24, D-29, D-30, CR-02, WR-12; plan 49-
     expect(bullets).toEqual(STEP4_BULLETS);
     const count = bullets.findIndex((b) => b.startsWith("Count the notes"));
     expect(bullets[count]).toContain("At three,");
+    // 2026-12-18, plan 49-19 (D-24, WR-05): a reclaimed task waits in `pending/` at three, and the refill starts it.
+    expect(bullets[count]).toContain(
+      "leave the claim in place. A `reclaimed` task has no claim, so it waits in `pending/` until that answer. Record the answer",
+    );
+    expect(bullets.find((b) => b.startsWith("Then let step 6 start over"))).toContain(
+      "and ask nobody. The refill starts a `reclaimed` task the same way, per `## Keep capacity full`.",
+    );
     const trigger = bullets.findIndex((b) => b.startsWith(TRIGGER));
     const startOver = bullets.findIndex((b) => b.startsWith("Then let step 6 start over"));
     expect(trigger, "the trigger bullet opens with the fresh-worktree rule").toBeGreaterThanOrEqual(0);
