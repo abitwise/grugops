@@ -3,6 +3,50 @@ phase: 49
 review: 49-REVIEW.md
 titles: json
 findings:
+  - id: WR-01
+    severity: warning
+    disposition: open
+    title: "The fresh worktree that step 4 makes for the new agent is offered for removal at step 5"
+  - id: WR-02
+    severity: warning
+    disposition: open
+    title: "An lstat error other than ENOENT on one index-marked path stops `worktrees` for all worktrees and makes salvage refuse the whole checkout"
+  - id: WR-03
+    severity: warning
+    disposition: open
+    title: "A worktree folder that keeps a dangling `.git` file but has no record is saved under the main checkout's name and never listed"
+  - id: WR-04
+    severity: warning
+    disposition: open
+    title: "A misspelled `bounded_run` key leaves the built-in ceiling in force with no note (WR-07 partly open)"
+  - id: WR-05
+    severity: warning
+    disposition: open
+    title: "The count-of-three human gate and the fresh-worktree rule have no path for a `reclaimed` task"
+  - id: WR-06
+    severity: warning
+    disposition: open
+    title: "Two new run-bounded tests depend on machine speed (same class as WR-13)"
+  - id: IN-01
+    severity: info
+    disposition: open
+    title: "`listed.includes(r)` compares objects from two separate `git worktree list` calls, so it never matches"
+  - id: IN-02
+    severity: info
+    disposition: open
+    title: "After a successful second try, the refusal always reads \"its .git file is missing or damaged\", whatever made the first check fail"
+  - id: IN-03
+    severity: info
+    disposition: open
+    title: "The role protocol gives two rules for a process left running"
+  - id: IN-04
+    severity: info
+    disposition: open
+    title: "The scope route's PATH search differs from execvp for empty or unset PATH"
+  - id: IN-05
+    severity: info
+    disposition: open
+    title: "`markReturnedCopy` inherits atomicWrite's Windows fallback, which can leave no copy of the subtask"
   - id: CR-01
     severity: critical
     disposition: fixed
@@ -15,30 +59,6 @@ findings:
     severity: critical
     disposition: fixed
     title: "Salvage reports `nothing to salvage` over real uncommitted edits"
-  - id: WR-01
-    severity: warning
-    disposition: fixed
-    title: "One checkout git cannot snapshot stops salvage of all later ones"
-  - id: WR-02
-    severity: warning
-    disposition: fixed
-    title: "A human's unrelated worktree can stop every recover.js command"
-  - id: WR-03
-    severity: warning
-    disposition: fixed
-    title: "A worktree that lost its `.git` file is skipped silently or read as the checkout above it"
-  - id: WR-04
-    severity: warning
-    disposition: fixed
-    title: "The 20-second limit can make salvage impossible in a large repository"
-  - id: WR-05
-    severity: warning
-    disposition: fixed
-    title: "A removal can drop commits that only the worktree's reflog still holds"
-  - id: WR-06
-    severity: warning
-    disposition: fixed
-    title: "The same edits on a moved HEAD are refused as \"other content\""
   - id: WR-07
     severity: warning
     disposition: fixed
@@ -67,41 +87,36 @@ findings:
     severity: warning
     disposition: fixed
     title: "Two run-bounded test assumptions depend on the machine"
-  - id: IN-01
-    severity: info
-    disposition: fixed
-    title: "Some systemd units are left behind"
-  - id: IN-02
-    severity: info
-    disposition: fixed
-    title: "Exit 123 and 124 can be the command's own"
-open: 0
-total: 18
-recorded: 2026-12-17T11:02:01.222Z
+open: 11
+total: 21
+recorded: 2026-12-18T13:28:32.780Z
 ---
 
 # Phase 49: Code Review Disposition
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
-| CR-01 | critical | fixed | plan 49-09 (a4ff2df0) |
-| CR-02 | critical | fixed | plans 49-11 and 49-13 (59c6de7b, 309ac03c, 8cefdfd3) |
-| CR-03 | critical | fixed | plan 49-09 (a4ff2df0, a3c00db6) |
-| WR-01 | warning | fixed | plan 49-10 (5a7ee1fc) |
-| WR-02 | warning | fixed | plan 49-10 (5a7ee1fc) |
-| WR-03 | warning | fixed | plan 49-10 (19f953cc) |
-| WR-04 | warning | fixed | plan 49-09 (a3c00db6) |
-| WR-05 | warning | fixed | plan 49-10 (948a95d0) |
-| WR-06 | warning | fixed | plan 49-10 (5a7ee1fc) |
-| WR-07 | warning | fixed | plan 49-14 (1fc0365b) |
-| WR-08 | warning | fixed | plan 49-14 (94a38b66) |
-| WR-09 | warning | fixed | plans 49-15 and 49-16 (1e478306, 48d97c91, 97f18df0, 484db8fb); closed by reporting and an Orchestrator decision (D-25), not by an automatic stop |
-| WR-10 | warning | fixed | plans 49-12 and 49-13 (30e32292, 04d79ffa) |
-| WR-11 | warning | fixed | plans 49-12 and 49-13 (8cce9ee5, 04d79ffa) |
-| WR-12 | warning | fixed | plan 49-13 (8cefdfd3) |
-| WR-13 | warning | fixed | plan 49-14 (068adf8f) |
-| IN-01 | info | fixed | plan 49-15 (48d97c91) |
-| IN-02 | info | fixed | plan 49-16 (97f18df0) |
+| WR-01 | warning | open | - |
+| WR-02 | warning | open | - |
+| WR-03 | warning | open | - |
+| WR-04 | warning | open | - |
+| WR-05 | warning | open | - |
+| WR-06 | warning | open | - |
+| IN-01 | info | open | - |
+| IN-02 | info | open | - |
+| IN-03 | info | open | - |
+| IN-04 | info | open | - |
+| IN-05 | info | open | - |
+| CR-01 | critical | fixed | plan 49-09 (a4ff2df0) (not in the current review) |
+| CR-02 | critical | fixed | plans 49-11 and 49-13 (59c6de7b, 309ac03c, 8cefdfd3) (not in the current review) |
+| CR-03 | critical | fixed | plan 49-09 (a4ff2df0, a3c00db6) (not in the current review) |
+| WR-07 | warning | fixed | plan 49-14 (1fc0365b) (not in the current review) |
+| WR-08 | warning | fixed | plan 49-14 (94a38b66) (not in the current review) |
+| WR-09 | warning | fixed | plans 49-15 and 49-16 (1e478306, 48d97c91, 97f18df0, 484db8fb); closed by reporting and an Orchestrator decision (D-25), not by an automatic stop (not in the current review) |
+| WR-10 | warning | fixed | plans 49-12 and 49-13 (30e32292, 04d79ffa) (not in the current review) |
+| WR-11 | warning | fixed | plans 49-12 and 49-13 (8cce9ee5, 04d79ffa) (not in the current review) |
+| WR-12 | warning | fixed | plan 49-13 (8cefdfd3) (not in the current review) |
+| WR-13 | warning | fixed | plan 49-14 (068adf8f) (not in the current review) |
 
 Dispositions: `open` (recorded, not yet triaged), `fixed`, `skipped`, `deferred`.
 Set `deferred` by hand and put the reason in the Source cell; both are preserved. A `|` in the reason is kept as prose and escaped on the next run.
