@@ -266,6 +266,9 @@ export function runnableSpecs(set) {
  * `claim.js adopt`: a session takes over a dead claim before it re-spawns the agent. It brings ADOPT_LOCK_NAME, the
  * fixed reasons and the shared record writer claimRecordText. Its Task 2 makes sweepStale take the same lock, which
  * sweepQueue reaches already, so no root is added. EMBED_SPEC_COUNT stays 9.
+ * Plan 49-13 (2026-12-18, D-24) adds the roots REFUSED_REASON and salvageLeftLines of scripts/recover-model.ts to the
+ * recover.ts row: each salvage run that leaves something unsaved ends with one fixed `salvage-left:` line per reason,
+ * which the Orchestrator records and counts. EMBED_SPEC_COUNT stays 9.
  * Plan 49-12 (2026-12-18, WR-10, D-26) adds the root wasReturned of scripts/claim.ts and the root QUEUE_PENDING_REL of
  * install/state-layout.ts to the state checker's row: a pending subtask the sweep or `release` returned carries a
  * `returned:` line, and state-check counts the folder it names as claimed. sweepStale and releaseClaim reach the writer
@@ -680,6 +683,8 @@ export const EMBED_SPECS = Object.freeze([
                     "unheldChanges",
                     "parseIndexEntriesZ",
                     "worktreeRecordFor",
+                    "REFUSED_REASON",
+                    "salvageLeftLines",
                 ],
             },
         ],

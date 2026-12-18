@@ -106,6 +106,15 @@
 // and it is still one no agent works in. A submodule that lost its own `.git` file shows no change in `git status`, so
 // a salvage cannot see it (a residual).
 //
+// ONE LINE PER TASK AND REASON (D-24, plan 49-13). A salvage run that leaves something unsaved ends with one
+// `salvage-left: TASK: REASON` line per distinct reason, sorted, after all other lines of the run. REASON is a fixed
+// text: a reason of a `not salvaged` line without its `, object SHORT` part, or one fixed text per kind of `refused`
+// line (`git cannot read its index`, `its .git file is missing or damaged`, `its path cannot be read`, `git could not
+// snapshot it` for a refusal that carries git's own words, `the branch already exists with other content`, `worktrees
+// there were not salvaged`). It holds no path, no object id, no WHERE and no word git chose, so the same task and
+// reason print the same line on every run, and Workflow 17 can count the notes that open with it. `ignored` lines give
+// none: D-16 leaves ignored files out by design.
+//
 // ONE CHECKOUT, ONE OUTCOME (49-REVIEW.md WR-01). A git call inside one checkout's salvage that fails, times out or
 // cannot start, and any other error there, gives that checkout a `refused TASK WHERE: REASON` line with git's own
 // words; the run goes on to the next checkout, and the exit code is 1 at the end. So one damaged checkout never stops
@@ -151,6 +160,8 @@
 //            cannot work in it` and `refused TASK WHERE: git cannot read its index, so what only the index held is not
 //            saved (...)` close that checkout's lines, after its snapshot lines when a second try saved its files
 //            (WR-03, D-24).
+//            Last come the `salvage-left: TASK: REASON` lines of ONE LINE PER TASK AND REASON, one per distinct reason
+//            of the run's `not salvaged` and `refused` lines.
 //            `refused .claude/worktrees is a symbolic link; worktrees there are not listed` is the whole output of
 //            `worktrees` and `worktrees remove` then, with no list line. `refused the list changed since it was shown;
 //            run recover.js worktrees again` and `refused the answer: REASON` removed nothing. `refused WHERE: REASON`
@@ -185,7 +196,7 @@ import * as nodePath from "node:path";
 
 // <runnable-embeds> GENERATED — do not edit by hand; run `npm run generate:runnable-embeds`
 import { createHash } from "node:crypto";
-export const RUNNABLE_SET_STAMP = "sha256:01873a6dd0a1b10fad6c20e7397473618f1b8ecc1cc8a603178371af67523200";
+export const RUNNABLE_SET_STAMP = "sha256:884e48b14e3b7339a0cd820e7e181659a1dd625ec41b2218f80a92154c727c71";
 export const RUNNABLE_SET = Object.freeze(["claim.js", "note.js", "recover.js", "run-bounded.js", "state-check.js", "state-roll.js", "trace-render.js", "upstream.js"] as const);
 export const RUNNABLE_SELF = "recover.js";
 // from scripts/state-rules.ts
@@ -278,6 +289,17 @@ export const LEFT_OUT_REASON = Object.freeze({
   unopened: "git could not open the folder",
   notHeld: "the snapshot does not hold this change",
 });
+export const REFUSED_REASON = Object.freeze({
+  unreadableIndex: "git cannot read its index",
+  lostGitFile: "its .git file is missing or damaged",
+  pathUnreadable: "its path cannot be read",
+  gitFailed: "git could not snapshot it",
+  branchTaken: "the branch already exists with other content",
+  linkedWorktrees: "worktrees there were not salvaged",
+});
+export function salvageLeftLines(task: string, reasons: readonly string[]): string[] {
+  return [...new Set(reasons)].sort().map((reason) => `salvage-left: ${task}: ${reason}`);
+}
 export type SnapshotFacts = {
   readonly kindOf: (path: string) => DiskKind;
   readonly otherCheckout: (path: string) => boolean;
@@ -849,7 +871,7 @@ function strayFolders(base: string, found: readonly AgentWorktree[]): Omit<Agent
       if (lstatOrNull(nodePath.join(dir, ".git")) !== null || nodeFs.readdirSync(dir).length === 0) continue;
       problem = LOST_GIT_FILE;
     } catch (e) {
-      problem = `its path cannot be read (${(e as NodeJS.ErrnoException).code ?? (e as Error).message})`;
+      problem = `${PATH_UNREADABLE} (${(e as NodeJS.ErrnoException).code ?? (e as Error).message})`;
     }
     strays.push({ dir, record: strayRecord(dir), gone: false, problem });
   }
@@ -887,7 +909,7 @@ function agentWorktrees(top: string): AgentWorktree[] | null {
       const listed = nodePath.resolve(record.path);
       if (!isBelow(base, listed) && !isBelow(nodePath.join(realTop, ...AGENT_WORKTREES_REL.split("/")), listed)) continue;
       const code = (e as NodeJS.ErrnoException).code ?? (e as Error).message;
-      found.push({ dir: listed, where: relOf(listed), record, gone: false, problem: `its path cannot be read (${code})` });
+      found.push({ dir: listed, where: relOf(listed), record, gone: false, problem: `${PATH_UNREADABLE} (${code})` });
       continue;
     }
     if (!isBelow(base, real)) continue;
@@ -897,8 +919,36 @@ function agentWorktrees(top: string): AgentWorktree[] | null {
   return found.sort((a, b) => (a.where < b.where ? -1 : a.where > b.where ? 1 : 0));
 }
 
-/** What a salvage of one checkout gave: its lines, and whether it is an outcome to act on (a refusal or a left-out change). */
-type CheckoutReport = { readonly kind: "salvaged" | "already" | "nothing" | "left" | "refused"; readonly lines: string[]; readonly act: boolean };
+/**
+ * What a salvage of one checkout gave: its lines, whether it is an outcome to act on (a refusal or a left-out change),
+ * and the fixed reason of each thing it left unsaved, from LEFT_OUT_REASON or REFUSED_REASON, for the `salvage-left:`
+ * lines (D-24, plan 49-13).
+ */
+type CheckoutReport = {
+  readonly kind: "salvaged" | "already" | "nothing" | "left" | "refused";
+  readonly lines: string[];
+  readonly act: boolean;
+  readonly reasons: readonly string[];
+};
+
+/**
+ * An error inside one checkout's salvage whose refusal has a fixed reason other than REFUSED_REASON.gitFailed, which
+ * every other error gets.
+ */
+class FixedRefusal extends Error {
+  constructor(
+    message: string,
+    readonly fixed: string,
+  ) {
+    super(message);
+  }
+}
+
+/** The fixed reason of a worktree's `problem`, which can hold an error code or git's own words. */
+function problemReason(problem: string): string {
+  if (problem === LOST_GIT_FILE) return REFUSED_REASON.lostGitFile;
+  return problem.startsWith(PATH_UNREADABLE) ? REFUSED_REASON.pathUnreadable : REFUSED_REASON.gitFailed;
+}
 
 /**
  * Up to NOT_SALVAGED_SHOWN `not salvaged WHERE PATH (REASON)` lines, one per change the snapshot of `where` does not
@@ -946,6 +996,9 @@ function withStagedObjects(left: readonly LeftOut[], index: readonly IndexEntry[
 
 /** The refusal text for a worktree folder no git call may run in (49-REVIEW.md WR-03). */
 const LOST_GIT_FILE = "its .git file is missing or damaged, so git cannot work in it";
+
+/** How the refusal of a worktree whose path cannot be read opens (49-REVIEW.md WR-02). */
+const PATH_UNREADABLE = "its path cannot be read";
 
 /** The most bytes a `gitdir` record may hold; a longer one is no record (T-49-62). */
 const GITDIR_MAX_BYTES = 4096;
@@ -1000,10 +1053,13 @@ function adminRecords(top: string): WorktreeAdminRecord[] {
   return records;
 }
 
-/** `report` closed by the refusal `line`; a `nothing to salvage` line gives way to it. Always an outcome to act on. */
-function withRefusal(report: CheckoutReport, line: string): CheckoutReport {
+/**
+ * `report` closed by the refusal `line`, whose fixed reason is `fixed`; a `nothing to salvage` line gives way to it.
+ * Always an outcome to act on.
+ */
+function withRefusal(report: CheckoutReport, line: string, fixed: string): CheckoutReport {
   const nothing = report.kind === "nothing";
-  return { kind: nothing ? "refused" : report.kind, lines: [...(nothing ? [] : report.lines), line], act: true };
+  return { kind: nothing ? "refused" : report.kind, lines: [...(nothing ? [] : report.lines), line], act: true, reasons: [...report.reasons, fixed] };
 }
 
 /**
@@ -1027,17 +1083,23 @@ function salvageCheckout(
   adapter: string,
   records: readonly WorktreeRecord[],
 ): CheckoutReport {
-  const refused = (reason: string): CheckoutReport => ({ kind: "refused", lines: [`refused ${task} ${where}: ${reason}`], act: true });
+  const refused = (reason: string, fixed: string): CheckoutReport => ({
+    kind: "refused",
+    lines: [`refused ${task} ${where}: ${reason}`],
+    act: true,
+    reasons: [fixed],
+  });
   try {
     const problem = record === null ? null : ownCheckoutProblem(dir, {});
     if (problem === null || record === null) return snapshotCheckout({ dir, env: {} }, where, task, adapter, records);
     const admin = worktreeRecordFor(record.path, adminRecords(top));
-    if (admin === null) return refused(problem);
+    if (admin === null) return refused(problem, problemReason(problem));
     const env = { GIT_DIR: admin, GIT_WORK_TREE: dir };
-    if (ownCheckoutProblem(dir, env) !== null) return refused(problem);
-    return withRefusal(snapshotCheckout({ dir, env }, where, task, adapter, records), `refused ${task} ${where}: ${LOST_GIT_FILE}`);
+    if (ownCheckoutProblem(dir, env) !== null) return refused(problem, problemReason(problem));
+    const report = snapshotCheckout({ dir, env }, where, task, adapter, records);
+    return withRefusal(report, `refused ${task} ${where}: ${LOST_GIT_FILE}`, REFUSED_REASON.lostGitFile);
   } catch (e) {
-    return refused(e instanceof Error ? e.message : String(e));
+    return refused(e instanceof Error ? e.message : String(e), e instanceof FixedRefusal ? e.fixed : REFUSED_REASON.gitFailed);
   }
 }
 
@@ -1064,13 +1126,17 @@ function snapshotCheckout(c: Checkout, where: string, task: string, adapter: str
   } catch (e) {
     if (!(e instanceof GitFailure) || head === null || indexReadable(c)) throw e;
     const sparse = checkoutGit(c, ["config", "--type=bool", "--get", "core.sparseCheckout"], {}, [0, 1]).stdout.trim() === "true";
-    if (sparse) throw new Error(`git cannot read its index, and a sparse checkout leaves files off the disk that would read as deleted (${e.words})`);
+    if (sparse) {
+      const words = `git cannot read its index, and a sparse checkout leaves files off the disk that would read as deleted (${e.words})`;
+      throw new FixedRefusal(words, REFUSED_REASON.unreadableIndex);
+    }
     const tmp = nodeFs.mkdtempSync(nodePath.join(nodeOs.tmpdir(), "grugops-salvage-"));
     try {
       const fromHead: Checkout = { dir: c.dir, env: { ...c.env, GIT_INDEX_FILE: nodePath.join(tmp, "index") } };
       checkoutGit(fromHead, [...SNAPSHOT_SETTINGS, "read-tree", head], SNAPSHOT_CALL);
       const report = snapshotFrom(fromHead, head, statusEntries(fromHead), null, where, task, adapter, records);
-      return withRefusal(report, `refused ${task} ${where}: git cannot read its index, so what only the index held is not saved (${e.words})`);
+      const line = `refused ${task} ${where}: git cannot read its index, so what only the index held is not saved (${e.words})`;
+      return withRefusal(report, line, REFUSED_REASON.unreadableIndex);
     } finally {
       nodeFs.rmSync(tmp, { recursive: true, force: true });
     }
@@ -1098,10 +1164,12 @@ function snapshotFrom(
   const tree = snapshotTree(c, head, plan);
   const changed = changedPaths(c, head, tree);
   const folders = unopened.filter((p) => !p.startsWith(".grugops/")).map((path) => ({ path, reason: LEFT_OUT_REASON.unopened }));
-  const left = notSalvagedLines(where, withStagedObjects([...plan.left, ...folders, ...unheldChanges(entries, changed, plan)], index ?? []));
+  const leftOut = [...plan.left, ...folders, ...unheldChanges(entries, changed, plan)];
+  const left = notSalvagedLines(where, withStagedObjects(leftOut, index ?? []));
   const act = left.length > 0;
+  const reasons = leftOut.map((l) => l.reason);
   if (changed.length === 0 || onlyFactoryState(changed)) {
-    return act ? { kind: "left", lines: left, act } : { kind: "nothing", lines: [`nothing to salvage ${task} ${where}`], act };
+    return act ? { kind: "left", lines: left, act, reasons } : { kind: "nothing", lines: [`nothing to salvage ${task} ${where}`], act, reasons };
   }
   const found = existingSalvage(c, tree);
   if (found !== null) {
@@ -1109,6 +1177,7 @@ function snapshotFrom(
       kind: "already",
       lines: [`already salvaged ${task} ${found.branch} ${found.commit} ${where}`, ...snapshotLines(c, where, left)],
       act,
+      reasons,
     };
   }
   const name = salvageBranchName(task, new Date(), tree);
@@ -1129,10 +1198,11 @@ function snapshotFrom(
       kind: "refused",
       lines: [`refused ${task} ${where}: the branch ${name} already exists with other content (${complaint(created)}); nothing was changed`],
       act: true,
+      reasons: [REFUSED_REASON.branchTaken],
     };
   }
   made.push(name);
-  return { kind: "salvaged", lines: [`salvaged ${task} ${name} ${commit} ${where}`, ...snapshotLines(c, where, left)], act };
+  return { kind: "salvaged", lines: [`salvaged ${task} ${name} ${commit} ${where}`, ...snapshotLines(c, where, left)], act, reasons };
 }
 
 /**
@@ -1285,14 +1355,18 @@ function salvage(top: string, task: string, adapter: string): Outcome {
   const records = [...listed, ...(worktrees ?? []).map((w) => w.record).filter((r) => !listed.includes(r))];
   const reports: CheckoutReport[] = [salvageCheckout(top, top, MAIN_CHECKOUT, null, task, adapter, records)];
   if (worktrees === null) {
-    reports.push({ kind: "refused", lines: [`refused ${AGENT_WORKTREES_REL} is a symbolic link; worktrees there were not salvaged`], act: true });
+    const line = `refused ${AGENT_WORKTREES_REL} is a symbolic link; worktrees there were not salvaged`;
+    reports.push({ kind: "refused", lines: [line], act: true, reasons: [REFUSED_REASON.linkedWorktrees] });
   } else {
     for (const w of worktrees) {
-      if (w.problem !== null) reports.push({ kind: "refused", lines: [`refused ${task} ${w.where}: ${w.problem}`], act: true });
-      else if (!w.gone) reports.push(salvageCheckout(top, w.dir, w.where, w.record, task, adapter, records));
+      if (w.problem !== null) {
+        reports.push({ kind: "refused", lines: [`refused ${task} ${w.where}: ${w.problem}`], act: true, reasons: [problemReason(w.problem)] });
+      } else if (!w.gone) reports.push(salvageCheckout(top, w.dir, w.where, w.record, task, adapter, records));
     }
   }
-  return { lines: reports.flatMap((r) => r.lines), code: reports.some((r) => r.act) ? 1 : 0 };
+  // The `salvage-left:` lines come after all other lines, one per distinct fixed reason (D-24, plan 49-13).
+  const left = salvageLeftLines(task, reports.flatMap((r) => r.reasons));
+  return { lines: [...reports.flatMap((r) => r.lines), ...left], code: reports.some((r) => r.act) ? 1 : 0 };
 }
 
 /** The `--flag value` pairs of `args`, each flag one of `allowed` and given once; anything else is could-not-run. */

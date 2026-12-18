@@ -164,6 +164,29 @@ export const LEFT_OUT_REASON = Object.freeze({
 });
 
 /**
+ * The one fixed text of each reason a `refused` line of a salvage can carry (D-24, plan 49-13). A `salvage-left:` line
+ * gives this text in place of the refusal's own, which can hold a path, an error code or git's own words, so the same
+ * task and reason print the same line on every run.
+ */
+export const REFUSED_REASON = Object.freeze({
+  unreadableIndex: "git cannot read its index",
+  lostGitFile: "its .git file is missing or damaged",
+  pathUnreadable: "its path cannot be read",
+  gitFailed: "git could not snapshot it",
+  branchTaken: "the branch already exists with other content",
+  linkedWorktrees: "worktrees there were not salvaged",
+});
+
+/**
+ * The `salvage-left: TASK: REASON` lines of a salvage run of `task` (D-24, plan 49-13): one per distinct reason in
+ * `reasons`, sorted. Each reason is a fixed text, from LEFT_OUT_REASON or REFUSED_REASON, so a line holds no path, no
+ * object id and no word git chose, and the Orchestrator can count the notes that open with it across runs.
+ */
+export function salvageLeftLines(task: string, reasons: readonly string[]): string[] {
+  return [...new Set(reasons)].sort().map((reason) => `salvage-left: ${task}: ${reason}`);
+}
+
+/**
  * What planSnapshot asks about the checkout: the kind of a path on disk, whether a path is another checkout, the paths
  * git ignores among the staged new ones (D-16, D-27), and whether this user can read a path.
  */

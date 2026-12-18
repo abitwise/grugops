@@ -637,8 +637,8 @@ describe("a checkout whose index git cannot read still has its files on disk sav
   it("with nothing changed on disk it prints the refusal and no `nothing to salvage` line", () => {
     const { r, repo, env, lines } = salvageAfter((repo) => garbleIndex(repo));
     expect(r.status, `${r.stdout}\n${r.stderr}`).toBe(1);
-    expect(lines).toHaveLength(1);
-    expect(lines[0]).toMatch(INDEX_REFUSED);
+    // 2026-12-18, plan 49-13 (D-24): the run now ends with its `salvage-left:` line.
+    expect(lines).toEqual([expect.stringMatching(INDEX_REFUSED), "salvage-left: t1: git cannot read its index"]);
     expect(salvageBranches(repo, env)).toEqual([]);
     expect(recover(repo, env, "salvage", "t1").stdout.trimEnd().split("\n")).toEqual(lines);
   });
@@ -651,10 +651,13 @@ describe("a checkout whose index git cannot read still has its files on disk sav
       garbleIndex(repo);
     });
     expect(r.status, `${r.stdout}\n${r.stderr}`).toBe(1);
-    expect(lines).toHaveLength(1);
-    expect(lines[0]).toMatch(
-      /^refused t1 main-checkout: git cannot read its index, and a sparse checkout leaves files off the disk that would read as deleted \(\S.*\)$/,
-    );
+    // 2026-12-18, plan 49-13 (D-24): the run now ends with its `salvage-left:` line.
+    expect(lines).toEqual([
+      expect.stringMatching(
+        /^refused t1 main-checkout: git cannot read its index, and a sparse checkout leaves files off the disk that would read as deleted \(\S.*\)$/,
+      ),
+      "salvage-left: t1: git cannot read its index",
+    ]);
     expect(salvageBranches(repo, env)).toEqual([]);
   });
 });
@@ -737,6 +740,9 @@ function salvageAfter(plant: (repo: string, env: NodeJS.ProcessEnv) => void): {
   return { r, repo, env, lines: r.stdout.trimEnd().split("\n"), commit: line === undefined ? null : (line.split(" ")[3] as string) };
 }
 
+/** The `salvage-left:` line of a run of task t1 that left a staged-only version unsaved (D-24, plan 49-13). */
+const STAGED_ONLY_LEFT = "salvage-left: t1: only the staging area holds this version";
+
 /** The staged object id of `path` in the real index of `repo`. */
 function stagedObject(repo: string, path: string, env: NodeJS.ProcessEnv): string {
   return fixtureGit(repo, ["ls-files", "-s", "--", path], env).split(" ")[1] as string;
@@ -761,7 +767,10 @@ describe("salvage keeps or names every uncommitted change (CR-03, D-16, D-24, D-
       fixtureGit(repo, ["add", "-f", "--", "x.env"], env);
     });
     expect(r.status, r.stdout).toBe(1);
-    expect(r.stdout).toBe("not salvaged main-checkout x.env (git ignores it, so it is never copied)\n");
+    // 2026-12-18, plan 49-13 (D-24): the run now ends with its `salvage-left:` line.
+    expect(r.stdout).toBe(
+      "not salvaged main-checkout x.env (git ignores it, so it is never copied)\nsalvage-left: t1: git ignores it, so it is never copied\n",
+    );
   });
 
   it("a file staged and then deleted from disk (AD) is named with its staged object, which reads back, exit 1 (D-24)", () => {
@@ -773,7 +782,10 @@ describe("salvage keeps or names every uncommitted change (CR-03, D-16, D-24, D-
       rmSync(join(repo, "s.txt"));
     });
     expect(r.status, r.stdout).toBe(1);
-    expect(r.stdout).toBe(`not salvaged main-checkout s.txt (only the staging area holds this version, object ${object.slice(0, 7)})\n`);
+    // 2026-12-18, plan 49-13 (D-24): the run now ends with its `salvage-left:` line.
+    expect(r.stdout).toBe(
+      `not salvaged main-checkout s.txt (only the staging area holds this version, object ${object.slice(0, 7)})\n${STAGED_ONLY_LEFT}\n`,
+    );
     expect(fixtureGit(repo, ["cat-file", "-p", object.slice(0, 7)], env)).toBe("staged only");
   });
 
@@ -787,7 +799,10 @@ describe("salvage keeps or names every uncommitted change (CR-03, D-16, D-24, D-
       expect(fixtureGit(repo, ["status", "--porcelain"], env), "PREMISE: MM").toBe("MM a.txt");
     });
     expect(r.status, r.stdout).toBe(1);
-    expect(r.stdout).toBe(`not salvaged main-checkout a.txt (only the staging area holds this version, object ${object.slice(0, 7)})\n`);
+    // 2026-12-18, plan 49-13 (D-24): the run now ends with its `salvage-left:` line.
+    expect(r.stdout).toBe(
+      `not salvaged main-checkout a.txt (only the staging area holds this version, object ${object.slice(0, 7)})\n${STAGED_ONLY_LEFT}\n`,
+    );
     expect(fixtureGit(repo, ["cat-file", "-p", object.slice(0, 7)], env)).toBe("staged edit");
   });
 
@@ -820,7 +835,8 @@ describe("salvage keeps or names every uncommitted change (CR-03, D-16, D-24, D-
       writeFiles(sub, { "s.txt": "edited in the submodule\n" });
     });
     expect(r.status, r.stdout).toBe(1);
-    expect(r.stdout).toBe("not salvaged main-checkout sub (a submodule; only its commit id is kept)\n");
+    // 2026-12-18, plan 49-13 (D-24): the run now ends with its `salvage-left:` line.
+    expect(r.stdout).toBe("not salvaged main-checkout sub (a submodule; only its commit id is kept)\nsalvage-left: t1: a submodule; only its commit id is kept\n");
   });
 
   it("a moved submodule commit is in the tree, and the submodule is named, exit 1", () => {
@@ -917,8 +933,10 @@ describe("salvage keeps or names every uncommitted change (CR-03, D-16, D-24, D-
       expect(r.status, r.stdout).toBe(1);
       const lines = r.stdout.trimEnd().split("\n");
       expect(lines.filter((l) => / \(git ignores it, so it is never copied\)$/.test(l)), String(count)).toHaveLength(20);
-      if (count === 20) expect(lines, "no count line").toHaveLength(20);
-      else expect(lines).toEqual([...lines.slice(0, 20), "not salvaged main-checkout ... and 1 more"]);
+      // 2026-12-18, plan 49-13 (D-24): the run now ends with its `salvage-left:` line. It counts the 21st path's reason too.
+      const left = "salvage-left: t1: git ignores it, so it is never copied";
+      if (count === 20) expect(lines, "no count line").toEqual([...lines.slice(0, 20), left]);
+      else expect(lines).toEqual([...lines.slice(0, 20), "not salvaged main-checkout ... and 1 more", left]);
     }
   });
 });
@@ -1442,8 +1460,6 @@ function stageThenDelete(dir: string, path: string, text: string, env: NodeJS.Pr
   rmSync(join(dir, path));
 }
 
-const STAGED_ONLY_LEFT = "salvage-left: t1: only the staging area holds this version";
-
 describe("salvage-left lines (D-24; plan 49-13)", () => {
   it("(a) three runs over the same unsaved version each end with the same one line, with no path, object id or WHERE", () => {
     const { base, env } = scratch();
@@ -1484,8 +1500,10 @@ describe("salvage-left lines (D-24; plan 49-13)", () => {
     }
     const read = note(repo, env, "read", "t1");
     expect(read.status, `${read.stdout}\n${read.stderr}`).toBe(0);
-    const opening = read.stdout.split("\n").filter((l) => l === STAGED_ONLY_LEFT);
-    expect(opening, read.stdout).toHaveLength(3);
+    expect(read.stdout).toMatch(/^read t1: 3 current, 0 superseded, 0 skipped\n/);
+    const out = read.stdout.split("\n");
+    const openings = out.flatMap((l, i) => (l === "  body:" ? [(out[i + 1] ?? "").trim()] : []));
+    expect(openings, read.stdout).toEqual([STAGED_ONLY_LEFT, STAGED_ONLY_LEFT, STAGED_ONLY_LEFT]);
   });
 
   it("(c) a run that leaves nothing out prints no line and keeps exit 0", () => {
