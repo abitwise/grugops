@@ -68,6 +68,8 @@ Seeded from 49-RESEARCH.md § Validation Architecture at requirement level. Task
 | 49-15-T1..T3 | 49-15 | 8 (gap) | BOUND-01/03 (WR-09, D-25, IN-01) | T-49-01..05 | `left running:` report with handle; `--check-left`, `--stop-left` | unit + integration | `npx vitest run scripts/bounded-run-model.test.ts scripts/runnable-ref/run-bounded.test.ts` | ✅ | ✅ green |
 | 49-16-T1..T3 | 49-16 | 9 (gap) | BOUND-03 (IN-02, D-28) | — | Role protocol, Workflow 17 step 8 and BOUND-03 text agree | text | `npx vitest run scripts/runnable-ref/note.test.ts scripts/flow-guidance-text.test.ts` | ✅ | ✅ green |
 | 49-17-T1..T3 | 49-17 | 10 (gap) | BOUND-01..03, RECOV-01..03, UNQ-01 | — | Installed programs recover a dead session and hand over a leftover end to end; full suite 0 failed | e2e + full suite | `npx vitest run install/install.test.ts -t "bounded runner and recovery tool on a host"` | ✅ | ✅ green |
+| 49-18-T1, T2 | 49-18 | 11 (gap) | RECOV-02, RECOV-03 (G-49-1, D-31, WR-01) | T-49-77..81 | Fresh worktree at HEAD after a complete, repeated or partial salvage; worktree command only in step 6; `claim.js`/`note.js` from the main checkout; old checkout untouched | e2e + unit + text | `npx vitest run install/install.test.ts scripts/runnable-ref/recover.test.ts scripts/flow-guidance-text.test.ts` | ✅ | ✅ green |
+| 49-19-T1..T3 | 49-19 | 12 (gap) | RECOV-02, RECOV-03 (G-49-1, D-31, WR-05) | T-49-82..86 | Refill starts a reclaimed task in a fresh worktree and holds it at the count of three; full suite 0 failed | e2e + text + full suite | `npx vitest run install/install.test.ts scripts/flow-guidance-text.test.ts` | ✅ | ✅ green |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
@@ -102,7 +104,7 @@ Seeded from 49-RESEARCH.md § Validation Architecture at requirement level. Task
 - [x] Feedback latency < 120s
 - [x] `nyquist_compliant: true` set in frontmatter
 
-**Approval:** validated 2026-12-18. Every row is green in the full suite on b9d50f3e (16551 tests: 16549 passed, 2 skipped, 0 failed; all 170 files passed). The Wave 0 env scrub lives in `claim.test.ts`/`claim-read-sites.test.ts`, and the sealed-note fixtures live in `state-check.test.ts`.
+**Approval:** validated 2026-12-18. Every row is green in the full suite on b9d50f3e (16551 tests: 16549 passed, 2 skipped, 0 failed; all 170 files passed). Validated again 2026-12-18 after gap closure G-49-1: rows 49-18 and 49-19 are green in the full suite on a clean clone of 3c13a041 (16562 tests: 16560 passed, 2 skipped, 0 failed), run by the 49-19 executor. The Wave 0 env scrub lives in `claim.test.ts`/`claim-read-sites.test.ts`, and the sealed-note fixtures live in `state-check.test.ts`.
 
 ## Validation Audit 2026-12-18
 
