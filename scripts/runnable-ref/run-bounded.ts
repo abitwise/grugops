@@ -3,8 +3,12 @@
 // WHAT IT IS. A kit-shipped runnable in the shape of claim.ts and upstream.ts: authored here, compiled to a committed
 // run-bounded.js, installed to tools/grugops/run-bounded.js and run on a host with only Node present. An agent runs
 // every probe, fuzzer, stress loop, benchmark or one-off script through it, and any command it expects might outlast
-// the host's tool timeout (D-05), so a runaway run ends at a wall-clock limit with every process it started:
+// the host's tool timeout (D-05), so a runaway command ends at a wall-clock limit. While the command runs, the time
+// limit ends it with its whole process tree. A command that ends by itself may leave processes running; run-bounded
+// stops none of them, but names them with a handle that the two modes below take (LEFT RUNNING, D-25):
 //   node run-bounded.js [--time <seconds>] [--memory <N>K|M|G|<P>%] -- <command> [args...]
+//   node run-bounded.js --check-left <handle>
+//   node run-bounded.js --stop-left <handle>
 // `--time` is whole seconds; with none the limit is `bounded_run.time_default_seconds` (600 s by default) and a value
 // above `bounded_run.time_ceiling_seconds` (3600 s by default) is refused (D-01, D-02). No time value may be above
 // 2147483 s (about 24.8 days), the longest a Node timer holds (BOUNDED_RUN_MAX_SECONDS, plan 49-14, WR-08). `--memory` is a byte size in
@@ -30,9 +34,11 @@
 //   On the scope route run-bounded resolves the command through PATH itself before the scope starts, so a command
 // that is not found or not executable is still exit 127 or 126 and never systemd-run's own exit 1. After the command
 // ends, it reads the scope's `Result`: `oom-kill` is the memory limit and `timeout` the time limit (RuntimeMaxSec).
-// It then always runs `systemctl --user reset-failed` on the scope, so failed units do not pile up. Every systemd call
-// is exec form with the shell option off and a short timeout; a status it cannot read leaves the command's own code to
-// pass through.
+// After every kill (the time limit, the memory limit, a forwarded signal, an unexpected error) and after a run that
+// left nothing running, it runs `systemctl --user stop` and then `reset-failed` on the scope until systemd no longer
+// lists it (plan 49-15, IN-01), so failed units do not pile up. A scope that still holds what a finished command left
+// is kept for the Orchestrator's `--check-left` or `--stop-left`, which clear it. Every systemd call is exec form with
+// the shell option off and a short timeout; a status it cannot read leaves the command's own code to pass through.
 
 // THE EXIT CONTRACT (D-07). run-bounded does not promise exit 2: a child's own exit 2 passes through.
 //   child's code → no limit fired: the command's own exit code, or 128 plus the signal number when a signal ended it.
@@ -43,12 +49,15 @@
 //                  level or `bounded_run` that is not an object, or an unusable ceiling; the line names the file), a
 //                  bare `.cmd` or `.bat` command on Windows, or an unexpected error. Nothing starts, and an
 //                  unexpected error after the start kills the process tree first.
-//   exit 0       → also for --check-left and --stop-left: `nothing left H` or `stopped H (N processes)` on stdout.
-//   exit 1       → also for --check-left and --stop-left, with two meanings the stdout line tells apart: a `left running:` line means something still runs; a `refused H: REASON` line means the handle was refused and nothing was signalled.
+//   exit 0       → for --check-left and --stop-left: `nothing left H` or `stopped H (N processes)` on stdout.
+//   exit 1       → for --check-left and --stop-left, two meanings: a `left running:` line or `refused H: REASON`.
+//                  The stdout line tells them apart: a `left running:` line means something still runs; a
+//                  `refused H: REASON` line means the handle was refused and nothing was signalled.
 //   exit 126/127 → the command was found but is not executable / was not found.
 // Its own lines go to stderr, so the command's stdout stays the caller's to pipe. The first line names the limits that
 // apply, such as `run-bounded: time 600 s enforced; memory 7.4 GiB enforced (systemd scope)` or
-// `run-bounded: time 600 s enforced; memory: not enforced`. A config note follows as `run-bounded: note: <note>`. The
+// `run-bounded: time 600 s enforced; memory: not enforced`. A config note follows as `run-bounded: note: <note>`. When
+// the command ended and left processes running, `run-bounded: left running: ...` comes just before the last line. The
 // last line is one of `run-bounded: finished with exit <code>`, `run-bounded: stopped at time limit <s> s (process
 // tree killed)`, `run-bounded: stopped at memory limit <x.y> GiB (process tree killed)`, `run-bounded: stopped by
 // <SIGNAL> (process tree killed)` or `run-bounded: refused: <reason>`, or, for an unexpected error, one line starting
@@ -61,7 +70,8 @@
 // process that left the group (49-RESEARCH.md M4). On Windows the command is spawned with windowsHide and not detached,
 // and a stop runs `taskkill /PID <pid> /T /F` in exec form; Node cannot spawn a `.cmd` or `.bat` file without a shell,
 // so such a command is refused with a line telling the caller to pass `cmd.exe /d /c <file> ...` explicitly. Nothing is
-// ever stopped by its name or by matching a command line.
+// ever stopped by its name or by matching a command line. run-bounded's own stops never signal after the reap; the
+// only signal after it is `--stop-left`, which proves the group first (LEFT RUNNING).
 //   SIGINT, SIGTERM and SIGHUP sent to run-bounded stop the command's tree (and the scope), then run-bounded prints
 // `stopped by <SIGNAL>` and exits 128 plus the signal number.
 //   Residuals, recorded rather than hidden: off the scope route a process that calls setsid leaves the group and
@@ -70,6 +80,35 @@
 // exits 1, which passes through as the command's 1. On Windows a grandchild whose parent already exited is not in the
 // `/T` tree, and the Windows branch is not run in this repository's tests (Windows CI is phase 50, WIN-03).
 
+// LEFT RUNNING (plan 49-15, D-25, WR-09). When the command ends with no limit fired and no signal forwarded,
+// run-bounded looks every 50 ms, for at most half a second (LEFTOVER_GRACE_MS), for processes it left: off the scope
+// route the members of the command's process group that are not zombies, read from /proc on Linux and from `ps -A`
+// elsewhere; on the scope route the pids in the scope's `cgroup.procs`, or the count in TasksCurrent alone when that
+// file cannot be read. A process that ends by itself in that time is not reported, and a run that left nothing is not
+// held. Otherwise one line comes before the last line, and the exit code stays the command's own (D-07):
+//   run-bounded: left running: N processes (pid P NAME, ... and K more); <limit>; handle H
+// It names at most five, each name with its control characters removed and cut to 32 characters. `<limit>` is `systemd
+// ends them at the time limit` on the scope route and `no limit applies to them now` off it. When the process list
+// cannot be read, signal 0 to the group alone decides and the line ends `no handle`. Nothing is stopped on this path.
+//   A handle is either the scope's unit name, `grugops-bounded-<pid>-<8 hex>`, or `group-<pgid>-<pid>.<start>`, with one
+// to five `-<pid>.<start>` witnesses: processes of that group with their start times. `--check-left H` and
+// `--stop-left H` each run alone; anything beside them, or a handle the grammar refuses, is exit 125. They answer on
+// stdout: `nothing left H` (exit 0), `stopped H (N processes)` (exit 0), the `left running:` line with a fresh handle
+// (exit 1), or `refused H: REASON` (exit 1, nothing signalled).
+//   Before any signal to a group, the proof: a group that is the caller's own is refused; a group whose leader (the
+// process whose pid is the group id) still runs in it is refused, because a finished command's group has no leader; and
+// the group is refused unless at least one witness still runs in it with the same start time, which proves the group
+// never emptied, so its id was never free for reuse. An empty group is `nothing left` and is never signalled. Only then
+// does `--stop-left` send SIGKILL to the group. A scope handle asks only this user's systemd manager: a unit that is not
+// found, inactive or failed is cleared and is `nothing left`; `--stop-left` is refused while the run-bounded pid in the
+// unit name still runs, and otherwise kills, stops and clears the scope.
+//   Residuals, in plain words: off the scope route a leftover has no limit until the Orchestrator acts on its handle; a
+// process that called setsid is neither seen nor stopped off the scope route (T-49-02); a leftover that holds the
+// command's output open keeps a caller that reads that output waiting; a scope that systemd ended at its time limit
+// stays listed as failed until a check or a stop; a witness that left the group and joined it again, or a pid reused in
+// the moment between the proof and the signal, is not caught; on Windows nothing is looked for (`UNKNOWN - verify`,
+// phase 50, WIN-03); and the listing through `ps` on macOS is `UNKNOWN - verify`.
+
 // BUILTINS ONLY. A host runs this file with no kit and no node_modules, so it imports `node:` builtins and nothing
 // else, as namespaces, so the names the generated region imports never collide with its own.
 //
@@ -77,7 +116,9 @@
 // the exit codes sit in the generated region, copied verbatim from scripts/bounded-run-model.ts (with the state
 // directory name from install/state-layout.ts and the sanitizer from scripts/state-rules.ts) by
 // scripts/generate-runnable-embeds.ts. scripts/runnable-embeds-freshness.ts fails CI when the region differs from a
-// fresh derivation. The part below holds only argv, the config walk, the spawn, the kill and the output lines.
+// fresh derivation. The process-list parsers, the handle grammar and the `left running:` line come from there too. The
+// part below holds only argv, the config walk, the spawn, the kill, the leftover listing, the modes and the output
+// lines.
 //
 // Voice: clear professional voice (CLAUDE.md hard rule): this program bounds what an agent may run.
 

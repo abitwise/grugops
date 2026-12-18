@@ -894,22 +894,33 @@ describe("run-bounded.js: an escaped throw is exit 125, and the limit codes matc
   // 2026-12-18, plan 49-15 (D-25): `--check-left` and `--stop-left` answer with exit 0 or 1, and a handle the grammar
   // refuses is 125. The header keeps one line per code, so the modes' codes are told inside the exit 0, exit 1 and
   // exit 125 lines; the exit 1 line names both of its meanings and says the stdout line tells them apart.
+  /** The header's entry for `code`: its one `//   exit N ` line and the indented lines that continue it. */
+  function contractEntry(code: number): string {
+    const first = contractLine(code);
+    const header = readFileSync(join(HERE, "run-bounded.ts"), "utf8");
+    const rows = header.slice(0, header.indexOf("\nimport ")).split("\n");
+    const at = rows.indexOf(first);
+    const entry = [first];
+    for (let i = at + 1; i < rows.length && /^\/\/ {18}\S/.test(rows[i] as string); i += 1) entry.push(rows[i] as string);
+    return entry.map((l) => l.replace(/^\/\/\s+/, "")).join(" ");
+  }
+
   it("the header's exit 0 names the modes' `nothing left` and `stopped` answers", () => {
-    const line = contractLine(0);
+    const line = contractEntry(0);
     expect(line).toContain("--check-left");
     expect(line).toContain("nothing left H");
     expect(line).toContain("stopped H (N processes)");
   });
 
   it("the header's exit 1 names both meanings of the modes' exit 1, told apart by the stdout line", () => {
-    const line = contractLine(1);
+    const line = contractEntry(1);
     expect(line).toContain("left running:");
     expect(line).toContain("refused H: REASON");
     expect(line).toContain("nothing was signalled");
   });
 
   it("the header's exit 125 names a handle the grammar refuses", () => {
-    expect(contractLine(RUN_BOUNDED_EXIT.couldNotRun)).toContain("a handle");
+    expect(contractEntry(RUN_BOUNDED_EXIT.couldNotRun)).toContain("a handle");
   });
 
   it.skipIf(process.platform !== "linux")("the modes through the committed run-bounded.js: 125 for a malformed handle, 0 for an empty group, 1 for a refused one", async () => {
