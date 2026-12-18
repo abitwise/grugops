@@ -1,216 +1,159 @@
 ---
 phase: 49-safe-runs-recovery-and-claim-check
-reviewed: 2026-12-18T13:27:00Z
+reviewed: 2026-12-18T22:46:00Z
 depth: standard
-round: 2
-diff_base: 3adfa362157094ab632ede9938489600bf2f754d
-files_reviewed: 51
+round: 3
+diff_base: f37a63e683020fdf3f91fba2b0b21c8ce2f317ce
+files_reviewed: 7
 files_reviewed_list:
-  - agent-factory/config/factory.config.md
-  - agent-factory/roles/_role-switch-protocol.md
+  - agent-factory/workflows/16-context-read-write.md
   - agent-factory/workflows/17-task-claim.md
-  - docs/audit/29-style-dispositions/49-13.md
-  - docs/audit/29-style-dispositions/49-16.md
-  - docs/usage.md
-  - install/host-tools.js
-  - install/host-tools.ts
+  - docs/audit/29-style-dispositions/49-18.md
+  - docs/audit/29-style-dispositions/49-19.md
   - install/install.test.ts
-  - install/mode-census.test.ts
-  - scripts/bounded-run-model.js
-  - scripts/bounded-run-model.test.ts
-  - scripts/bounded-run-model.ts
-  - scripts/claim.js
-  - scripts/claim.test.ts
-  - scripts/claim.ts
-  - scripts/fault-inject.test-support.ts
   - scripts/flow-guidance-text.test.ts
-  - scripts/generate-runnable-embeds.js
-  - scripts/generate-runnable-embeds.ts
-  - scripts/host-subagents.test.ts
-  - scripts/recover-model.js
-  - scripts/recover-model.test.ts
-  - scripts/recover-model.ts
-  - scripts/runnable-ref/claim.js
-  - scripts/runnable-ref/claim-read-sites.test.ts
-  - scripts/runnable-ref/claim.test.ts
-  - scripts/runnable-ref/claim.ts
-  - scripts/runnable-ref/note.js
-  - scripts/runnable-ref/note.test.ts
-  - scripts/runnable-ref/note.ts
-  - scripts/runnable-ref/read-sites.test.ts
-  - scripts/runnable-ref/recover-fixture.test-support.ts
-  - scripts/runnable-ref/recover.js
   - scripts/runnable-ref/recover.test.ts
-  - scripts/runnable-ref/recover.ts
-  - scripts/runnable-ref/run-bounded.js
-  - scripts/runnable-ref/run-bounded.test.ts
-  - scripts/runnable-ref/run-bounded.ts
-  - scripts/runnable-ref/runnable-exit-contract.test.ts
-  - scripts/runnable-ref/state-check.js
-  - scripts/runnable-ref/state-check.test.ts
-  - scripts/runnable-ref/state-check.ts
-  - scripts/runnable-ref/state-roll.js
-  - scripts/runnable-ref/state-roll.ts
-  - scripts/runnable-ref/trace-render.js
-  - scripts/runnable-ref/trace-render.ts
-  - scripts/runnable-ref/upstream.js
-  - scripts/runnable-ref/upstream.test.ts
-  - scripts/runnable-ref/upstream.ts
-  - scripts/validate.test.ts
 findings:
-  critical: 0
+  critical: 1
   warning: 6
-  info: 5
-  total: 11
+  info: 6
+  total: 13
   necessity: 0
 status: issues_found
 ---
 
-# Phase 49: Code Review Report (round 2)
+# Phase 49: Code Review Report (round 3)
 
-**Reviewed:** 2026-12-18T13:27:00Z
+**Reviewed:** 2026-12-18T22:46:00Z
 **Depth:** standard
-**Files Reviewed:** 51
+**Files Reviewed:** 7
 **Status:** issues_found
 
 ## Summary
 
-This round reviews the fixes made by gap plans 49-08 to 49-17 for the 18 findings of round 1 (commit 3adfa362, see
-49-REVIEW-DISPOSITION.md). It focuses on `git diff 3adfa362..HEAD`. The `.ts` sources were reviewed. The `.js` files
-were spot-checked only: each holds the new code paths (`salvage-left`, `left running`, `adoptClaim`, `wasReturned`),
-and the CI freshness check covers the rest.
+Round 3 covers only the changes since f37a63e6, made by gap-closure plans 49-18 and 49-19 (G-49-1, D-31, WR-01, WR-05). I read the changed hunks of all seven files and the whole of Workflow 17. I checked the text against `recover.ts` (its output lines and the WHERE label), `claim.ts` (`adopt` refreshes `at`, and the root is resolved from the working directory), `note.ts` (the store is the working directory's `.grugops/`) and Workflow 05's landing step. One git probe in the scratchpad showed what the main checkout reports once an unignored worktree sits under `.claude/worktrees/`.
 
-The round-1 fixes hold where I traced them. These all behave as their headers describe: the adoption lock shared by
-`adopt` and `sweep`, the re-read under the lock, the `returned:` mark and its reader in state-check, `release --keep`,
-the snapshot built from `git status` through `update-index --stdin`, the per-checkout `refused` lines, the reflog check,
-the config refusal and the timer ceiling. No critical issue was found.
+What the plans set out to do holds. Step 4 decides and step 6 makes the worktree, so step 5 never offers it (WR-01 is closed). The trigger is pinned to real `recover.js` output for a complete, a repeated, a partial and a clean salvage. The reclaimed path has its own two refill bullets. Both checkers pass at HEAD: `check-diff-disposition` and `check-imperative-lexicon` print `ALL CHECKS PASSED`.
 
-The fixes did open six new gaps. Four were reproduced in a throwaway repository in the scratchpad, using the committed
-`scripts/runnable-ref/recover.js` and `scripts/bounded-run-model.js`. No vitest suite was run. The scratch repositories
-were deleted afterwards. The gaps:
+The gaps are on paths that start a new agent but that D-31's text does not cover. The worst is CR-01: a mid-session re-spawn of a worktree agent, through `## Keep capacity full`, has no workspace rule. That agent starts in the main checkout, which still holds the dead agent's edits. This is the G-49-1 failure on a path the workflow documents. Other gaps:
 
-- **Workflow 17 contradicts itself.** Step 4 now creates the new agent's fresh worktree, and step 5 then offers that
-  same worktree for removal (reproduced).
-- **The WR-02 failure is back by another path.** A non-ENOENT `lstat` error on an index-marked path stops the whole
-  `worktrees` command (exit 2), and makes salvage refuse an entire checkout (reproduced).
-- **The WR-03 stray rule has a gap.** A worktree folder whose record is gone but whose `.git` file is still there is
-  saved under the main checkout's name, and `worktrees` never mentions it (reproduced).
-- **WR-07 is only partly closed.** A misspelled key in `bounded_run` is silently ignored, so the built-in 3600 s
-  ceiling applies with no note (reproduced).
-- **Reclaimed tasks bypass the human gate.** The count-of-three gate and the fresh-worktree rule in Workflow 17 step 4
-  have no path for a `reclaimed` task, which the step-8 refill claims and dispatches straight away.
-- **Two new run-bounded tests depend on timing**, the same class as WR-13.
+- Every other task the refill dispatches lands in that dirty checkout too.
+- A reclaimed task held at the count of three is never asked about again in a later session.
+- The `.claude/worktrees/` folder is not ignored on a real host, but both fixtures ignore it.
+- An agent working in a worktree records its queue and note state on a different branch than its code. This breaks Workflow 05's rule that the release is part of T.
+
+I ran no tests. The two vitest files and the install describe were reviewed by reading them.
+
+The necessity rubric (`necessity-review.md`) was read. No necessity finding could be proven from the repository.
+
+## Narrative Findings (AI reviewer)
+
+## Critical Issues
+
+### CR-01: A mid-session re-spawn of a worktree agent starts in the dirty main checkout (G-49-1 reopened)
+
+**File:** `agent-factory/workflows/17-task-claim.md:85` (also `:67`, `:108`)
+**Issue:** Step 8 of `## Steps` (line 67) sends "a task still in `claimed/`" to `## Keep capacity full`. Line 85 then says: "When an agent returned and its task is still in `claimed/`, leave the claim alone. Resume or re-spawn the same adapter to publish what is missing and run `done`." The text says nothing about where that re-spawned agent works.
+
+The only rule that hands an agent the fresh worktree is step 6's third sub-bullet (line 108), which applies only to the re-spawn after `adopted`. The refill bullets at lines 80-81 key only on a subtask "with a `returned:` line", and a still-claimed task has none.
+
+So take an agent started in `.claude/worktrees/T1-retry-1` that returns without `done`, which line 85 treats as a normal case. A fresh re-spawn of `grugops-qe-e2e` then gets the task reference and nothing else (Steps step 4, line 59). It works in the main checkout, which still holds the dead agent's salvaged edits (D-15 never removes them). This is exactly the G-49-1 behaviour ("Adopted the salvaged edit"). The plan's threat model states that "the Orchestrator does what step 4 and step 6 say, literally". The plan prohibition (RECOV-02, "MUST NOT start a new agent in a checkout that a `salvaged` ... line for `main-checkout` names") is therefore not met on this path. No test covers a second spawn into an existing worktree.
+**Fix:** Add a sentence to the line-85 bullet and pin it in `flow-guidance-text.test.ts`, for example:
+```markdown
+- When an agent returned and its task is still in `claimed/`, leave the claim alone. Resume or re-spawn the same adapter to publish what is missing and run `done`. A re-spawn works in the folder the task's worktree note names, when one does. The slot stays busy until then.
+```
+Also add an install.test.ts step after the 49-18 case's worktree creation. It should read the step-6 `observation` note back from the main checkout and check that it names the folder a second spawn would be given.
 
 ## Warnings
 
-### WR-01: The fresh worktree that step 4 makes for the new agent is offered for removal at step 5
+### WR-01: Every other task the refill dispatches works in the checkout that still holds the dead agent's edits
 
-**File:** `agent-factory/workflows/17-task-claim.md:100-103` (with `scripts/runnable-ref/recover.ts:1229-1295`)
-**Issue:** Step 4 now tells the Orchestrator to run `git worktree add -b <new-branch> .claude/worktrees/<name> HEAD` for the new agent, and step 6 tells it to give the agent "that folder as its only workspace". Step 5 runs between them and offers every clean worktree under `.claude/worktrees/` for removal. A worktree just made at HEAD is clean. Its branch is contained in `main`, and its reflog holds only HEAD's commit, so `removalVerdict` classes it `removable`.
+**File:** `agent-factory/workflows/17-task-claim.md:102` (with `:78-79`, `:111`)
+**Issue:** The trigger bullet itself says why the rule exists: "Salvage copies the edits and leaves them there, where a new agent works by default." That is true for every agent the Orchestrator starts, not only for the recovered task's agent. After a complete salvage, session start step 8 (line 111) refills per `## Keep capacity full`. Lines 78-79 claim and dispatch other ready subtasks, which have no `returned:` line and no salvage note, into the same main checkout. Those agents build on, run tests against and can commit the dead agent's unverified edits: a tracked `notes.txt` change and an untracked `sub.test.js` in the 49-18 fixture.
 
-Reproduced on a fixture: `git worktree add -q -b fresh .claude/worktrees/n HEAD`, then `node recover.js worktrees`, prints `1 .claude/worktrees/n fresh removable`. A human answering `all`, which the workflow offers as a normal answer, removes the folder, and `git branch -d` deletes the new branch. Step 6 then has no folder to give the agent, and the rule "never the old checkout" leaves the Orchestrator nothing to do but improvise.
+D-31 is worded for "the new agent", so the plans stayed in scope. The residual is still neither stated nor recorded. A human reading step 4 ("The new agent starts from committed state") would assume the checkout hazard is handled.
+**Fix:** One way is to record it as a residual in 49-SECURITY.md and say it in step 4, for example: "Until a named human clears the main checkout, every new agent of this session starts in a fresh worktree." Another is to have the refill apply the same trigger to every dispatch while any salvage note this session names `main-checkout`. Either way, a named human should choose, and the choice should be recorded as a decision.
 
-Step 5's closing sentence, "The offer runs before the re-spawn, so a worktree a new agent is about to use is never offered", is now false. The same window exists across sessions: session B's fresh worktree, or a newly re-spawned agent's still-clean worktree, is offered by session A's step 5.
+### WR-02: A reclaimed task held at the count of three is never asked about again in a later session
 
-**Fix:** Move the worktree creation out of step 4 and into step 6, after the offer. In step 4, keep only the decision ("a fresh worktree is needed") and the note. Step 6 then runs `git worktree add ...` right before the re-spawn. Keep the step-5 sentence true by saying the offer runs before any worktree for a re-spawn is made. For the cross-session case, list it as a residual (or have `recover.js worktrees` refuse a worktree whose branch was created less than N minutes ago; the reflog gives that time).
+**File:** `agent-factory/workflows/17-task-claim.md:80`, `:101`
+**Issue:** Line 80 leaves the task in `pending/` "while three notes since the last `decision` note open with the same `salvage-left:` line", and says "`## Session start` step 4 asks a named human then". Step 4 runs only for `dead` or `reclaimed` lines that `sweep` prints (line 96). A task sitting in `pending/` is never on a sweep line again.
 
-### WR-02: An lstat error other than ENOENT on one index-marked path stops `worktrees` for all worktrees and makes salvage refuse the whole checkout
+So if the human does not answer in the session where the task was reclaimed, no later session asks. Each later refill silently skips the task, and "step 4 asks a named human then" is false from then on. Line 88 ("List the open human questions in the Next action line") only covers questions the Orchestrator still holds in its context, and a fresh session has none. The D-24 gate turns into a task that is stuck and that nobody sees.
+**Fix:** Make the refill raise the question itself whenever it holds a task back. For example, replace the last sentence of line 80 with "Name that task and its `salvage-left:` line to a named human each time the refill leaves it there." Pin the new sentence in the 49-19 flow-guidance case.
 
-**File:** `scripts/runnable-ref/recover.ts:817-824` (`lstatOrNull`), `:716-736` (`snapshotFacts.kindOf` / `readable`), `:974-980` (`checkoutPlan`), `:1267-1269` (`removalVerdict`)
-**Issue:** `lstatOrNull` swallows only ENOENT. The new index-mark handling calls it on every assume-unchanged or skip-worktree path: `checkoutPlan` through `facts.kindOf`, and `removalVerdict` through `unchecked`. A path below a folder that was replaced by a file throws ENOTDIR, because `lstat` cannot go through a file. The same happens with a skip-worktree entry `a/b` when `a` is now a file, which a sparse checkout or a human can produce. `git status` handles this case fine (it prints `?? a`).
+### WR-03: "while three notes" does not hold the task once a fourth note exists
 
-Reproduced:
-- `worktrees` run from the main checkout prints `Error: the recovery tool stopped unexpectedly (ENOTDIR: not a directory, lstat '.../.claude/worktrees/n/a/b'). It removed nothing.` and exits 2. That is the WR-02 failure ("a human's unrelated worktree can stop every recover.js command") reached by another path, and it also stops `worktrees remove` for every other worktree.
-- `salvage T1` prints `refused T1 main-checkout: ENOTDIR: ...` and `salvage-left: T1: git could not snapshot it`. A normal tracked edit to `f` in that checkout is not salvaged at all, and the fixed reason blames git for a Node `lstat` error.
+**File:** `agent-factory/workflows/17-task-claim.md:80`
+**Issue:** The refill condition describes a state ("while three notes ... open with the same `salvage-left:` line"), but the count can pass three before the task is reclaimed. At three, step 4 leaves a `dead` claim in place without `adopt`, and `adopt` is what refreshes `at` (claim.ts header, lines 30-42). The claim therefore keeps ageing. The next session within the TTL sees it as `dead` again and salvage adds a fourth note. A session past the TTL reclaims it and salvage adds another.
 
-**Fix:** In `lstatOrNull`, treat ENOTDIR like ENOENT: nothing can be at a path whose parent is not a folder. In `snapshotFacts` and `removalVerdict`, catch any other per-path error. In a snapshot, turn it into a `not salvaged WHERE PATH (this user cannot read it)` entry. In a verdict, turn it into a `refused WHERE: its path cannot be read (CODE)` verdict. Either way the rest of the checkout and the rest of the list go on. Add a fixture case with a skip-worktree `a/b` under a file `a`.
+Read literally, "three notes" is false at four or five, so the refill would claim the task with no human answer, which is the outcome T-49-83 says is mitigated. Step 4's "At three" names a moment, but line 80 tests a state, and the reclaimed path relies on that test alone.
+**Fix:** Say "three or more notes" in line 80, and also in step 4's count bullet at line 101, for example "At three or more, start no new agent". Update the pins in `flow-guidance-text.test.ts` (RECLAIMED_BULLETS and STEP4_BULLETS).
 
-### WR-03: A worktree folder that keeps a dangling `.git` file but has no record is saved under the main checkout's name and never listed
+### WR-04: The fresh worktree folder is not ignored on a real host, but both fixtures ignore it
 
-**File:** `scripts/runnable-ref/recover.ts:857-879` (`strayFolders`, line 871)
-**Issue:** `strayFolders` passes over any folder that has a `.git` entry: `lstatOrNull(join(dir, ".git")) !== null` leads to `continue`. A folder below `.claude/worktrees/` whose git record is gone, but whose `.git` file is still there, is not a stray and not a listed worktree. Such a folder can come from a record deleted by hand, a copy from another clone, or an admin directory lost with a re-cloned `.git`. If its `gitdir:` points nowhere, git does not treat it as a nested repository, so the main checkout's `git status` lists its files one by one.
+**File:** `agent-factory/workflows/17-task-claim.md:106`; `install/install.test.ts:12533`, `:12669`
+**Issue:** Step 6 makes the worktree at `.claude/worktrees/<name>` on every host, Codex CLI, OpenCode, Copilot CLI, Antigravity CLI and Pi included. The installer writes no ignore rule for that path: `grep -rn worktrees install/*.ts` finds nothing outside the tests, and the only `.gitignore` block it writes is the context-threads rule. Both new install cases write `.claude/worktrees/\n` into the fixture's `.gitignore` before install, so they never exercise what a real host sees.
 
-Reproduced: `.claude/worktrees/ghost/.git` holding `gitdir: /nonexistent/worktrees/ghost`, plus `ghost/agentfile`. `salvage T2` prints `salvaged T2 grugops/salvage/T2-... main-checkout`, and the commit holds `.claude/worktrees/ghost/agentfile`. `worktrees` prints `no agent worktrees under .claude/worktrees`.
+A scratch probe (`git worktree add -b r1 .claude/worktrees/r1 HEAD` in a repository with no ignore rule) printed `?? .claude/` in the main checkout. After that, `git add -A` warned `adding embedded git repository: .claude/worktrees/r1` and staged a gitlink. So on an ordinary host, the Orchestrator's checkpoint commits (`## Session compaction` step 4, `## Commit`) run in a main checkout that now shows the new worktree as untracked. Any broad staging commits a gitlink to an agent's private worktree.
+**Fix:** One way is to have step 6 check `git check-ignore -q .claude/worktrees/` first and, when the path is not ignored, add it to `.git/info/exclude`, which is local and changes no tracked file. Another is to have the installer add the path to its `.gitignore` block. In either case, add an install case without the planted `.gitignore` line that shows the main checkout's `git status --porcelain` is unchanged after the step-6 command.
 
-The header's own invariant (lines 47-52: "no commit holds its files under another checkout's name") does not hold here. The folder is also neither offered nor refused, so the human never hears of it. No data is lost, since the files are in a commit, but the files are mislabelled as possibly the human's own work in progress.
+### WR-05: A worktree agent's queue and note records land on a different branch from its code, against Workflow 05's landing rule
 
-**Fix:** In `strayFolders`, treat a folder as a stray when no listed worktree lies at or under it, whether or not it has a `.git` entry. Refuse it with LOST_GIT_FILE as now, and the main snapshot then passes over it. If a `.git` directory, meaning a real nested clone, should stay out of this rule, check `isDirectory()` on the `.git` entry rather than mere presence.
+**File:** `agent-factory/workflows/17-task-claim.md:49`; conflicts with `agent-factory/workflows/05-pr-quality-gate.md:68`
+**Issue:** The new `## Steps` sentences send every `claim.js` and `note.js` command of a worktree agent to the main checkout. Step 6 also says "The new agent uses that branch for the rest of the ticket", meaning `grugops/retry/<n>` in the worktree.
 
-### WR-04: A misspelled `bounded_run` key leaves the built-in ceiling in force with no note (WR-07 partly open)
+Workflow 05's landing step closes the landing subtask with `claim.js done <task>`, says "Commit them on the working branch", and relies on "The release is then part of T, so `target` holds no claim for the landing after the merge." For an agent in a fresh worktree, `done` and the landing note change the main checkout's `.grugops/` working tree, while T is a commit on the retry branch, whose `.grugops/` copy has not changed. The release and the landing note are therefore not part of T, and the Done condition at line 160 ("`target` holds no claim for the landed ticket") does not follow.
 
-**File:** `scripts/bounded-run-model.ts:118` (`parseBoundedRunConfig`; embedded at `scripts/runnable-ref/run-bounded.ts:184-225`)
-**Issue:** The parser reads only the four known keys from `bounded_run` and ignores every other key, with no note and no refusal. Reproduced: `parseBoundedRunConfig('{"bounded_run":{"time_ceiling_secs":60}}')` returns `{kind:"ok", time_ceiling_seconds:3600, notes:[]}`. A human who meant to cap agents at 60 s gets the built-in 3600 s, and run-bounded's first line gives no hint.
+The same split applies to every note the agent writes: its code is committed on one branch, and its context sits in another checkout's working tree. Neither plan nor test addresses which branch commits them.
+**Fix:** Add a sentence that says which checkout commits the queue and context state of a worktree agent: the Orchestrator, in the main checkout, per `## Commit`. Make Workflow 05's landing step name that case, for example: "An agent in a fresh worktree has the Orchestrator commit the release on the main checkout's branch, and the landing waits for that commit." Ask a named human to choose if neither form is acceptable.
 
-WR-07 was "a malformed config raises the human's ceiling". This round fixed the unusable-value and bad-shape cases, but the unknown-key case still raises the ceiling silently. `factory.config.md` says the structure validator refuses an unknown key, but run-bounded itself never applies that rule to the `.grugops/factory.config.json` it reads at run time.
+### WR-06: The reclaimed path's hold at three is tested only on an empty case
 
-**Fix:** In `parseBoundedRunConfig`, refuse (exit 125) any key of `bounded_run` outside `BOUNDED_RUN_DEFAULTS`, naming it: `bounded_run.time_ceiling_secs is not a bounded_run key; a limit a human set cannot be read, so fix the file first`. At minimum, add a note for each unknown key. Add the case to `bounded-run-model.test.ts`.
-
-### WR-05: The count-of-three human gate and the fresh-worktree rule have no path for a `reclaimed` task
-
-**File:** `agent-factory/workflows/17-task-claim.md:99-104, 106` (with `## Keep capacity full`, lines 74-84)
-**Issue:** Step 4 applies to every `dead` and every `reclaimed` line. At the third matching `salvage-left:` note it says "start no new agent: ask a named human first, and leave the claim in place", and it may create a fresh worktree for "the new agent". The rest of the workflow does not support this for a reclaimed task:
-
-- A reclaimed task has no claim. The sweep already moved its subtask back to `pending/` and removed the claim directory, so "leave the claim in place" cannot be followed.
-- Step 6 only re-spawns tasks on `dead` lines. Step 8 then runs `## Keep capacity full`, which claims ready work from `pending/` with no reference to the step-4 count, the human's pending answer, or the fresh worktree.
-
-So a task whose salvage keeps leaving something unsaved is dispatched again at session start without the human gate the round added. Its new agent can also start in the old checkout, against the step-4 rule.
-
-**Fix:** Say in step 4 what happens to a `reclaimed` task:
-- At the count of three, the Orchestrator does not claim it on refill until the human answers. Record this in the `decision`/`observation` note that the refill reads.
-- When a fresh worktree was made, the refill that claims the task gives the agent that worktree.
-
-Add a matching sentence to `## Keep capacity full`, so the refill checks the task's folder for an open `salvage-left:` hold before it claims.
-
-### WR-06: Two new run-bounded tests depend on machine speed (same class as WR-13)
-
-**File:** `scripts/runnable-ref/run-bounded.test.ts:611-623`, `:625-631`
-**Issue:**
-- The test at 611 ("a child that ends by itself about 200 ms after the command gives no line") passes only if the child ends inside LEFTOVER_GRACE_MS (500 ms). The child is a fresh `node -e` started by a command that exits at once. The time that counts is the child's Node start-up plus its 200 ms timer, so the margin is about 300 ms of Node start-up. A loaded CI runner, or the full 16k-test suite this machine runs, can use that up. The test then fails with a `left running:` line, though the code is right.
-- The test at 625 asserts a wall-clock `r.ms < 2000` for two Node start-ups. That is less tight, but it is still a machine-speed assumption.
-
-WR-13 closed exactly this class of assumption in round 1.
-
-**Fix:**
-- For 611, have the child write a ready file once it has started. Have the command wait for that file before it exits, and set the child's timer to about 100 ms. Then only the timer counts against the 500 ms window.
-- For 625, either drop the wall-clock assertion or compare against a baseline run of the same command without run-bounded, with a generous factor.
+**File:** `install/install.test.ts:12772-12773`
+**Issue:** Plan 49-19's prohibition (RECOV-01, "MUST NOT let the refill claim a reclaimed task while step 4's count of three waits", `verification: test`) and T-49-83 depend on line 80 of Workflow 17. The only behavioural check is `expect(t1Firsts.filter((f) => f.startsWith("salvage-left:"))).toEqual([])`. That asserts there are zero `salvage-left:` notes, so the hold is never reached. No case has three notes in a folder that open with the same `salvage-left:` line, or a `decision` note that restarts the count. The rest is pinned text in `flow-guidance-text.test.ts`, which would also pass on a wrong condition such as WR-03's. A refill rule that ignored the count entirely would pass every test in this round.
+**Fix:** Add a case, in `recover.test.ts` or in install.test.ts with the installed programs. Write three `observation` notes whose bodies open with `STAGED_ONLY_LEFT` (or a real `salvage-left:` line from a partial salvage). Assert that a hold predicate derived from line 80's code spans holds the task, that it still holds with a fourth note, and that it releases the task after a `decision` note.
 
 ## Info
 
-### IN-01: `listed.includes(r)` compares objects from two separate `git worktree list` calls, so it never matches
+### IN-01: The dispatch step says "nothing else", but step 6 tells the agent two paths
 
-**File:** `scripts/runnable-ref/recover.ts:1352-1355`
-**Issue:** `agentWorktrees(top)` calls `worktreeRecords(top)` again, so its records are new objects. `listed.includes(r)` is therefore false for every listed record, and each agent worktree's record is added to `records` a second time. Only the strays were meant to be added. This is harmless today, because duplicates in `nested` change nothing, but it works by accident. It also runs `git worktree list` twice, which can give two different answers.
-**Fix:** Have `agentWorktrees` take the list it is given (`agentWorktrees(top, listed)`), and add only the stray records, for example by filtering on `w.record` being a `strayRecord`, or by returning strays separately.
+**File:** `agent-factory/workflows/17-task-claim.md:59`, `:108`, `:49`
+**Issue:** Steps step 4 says to spawn the adapter "with the task reference and nothing else". The refill dispatches "per steps 3 and 4" (line 78). Step 6's sub-bullet (line 108) requires the spawn to name the worktree folder and the main checkout's path. An Orchestrator reading step 4 literally drops both. Separately, the line-49 sentence says "An agent started in a fresh worktree per `## Session start`", but the refill (line 81) also starts such agents.
+**Fix:** In step 4 write "with the task reference, plus the worktree folder and the main checkout's path when `## Session start` step 6 made one, and nothing else". In line 49 write "per `## Session start` or `## Keep capacity full`".
 
-### IN-02: After a successful second try, the refusal always reads "its .git file is missing or damaged", whatever made the first check fail
+### IN-02: The line column in 49-18.md does not match HEAD
 
-**File:** `scripts/runnable-ref/recover.ts:1093-1100`
-**Issue:** Any `problem` from the first `ownCheckoutProblem` starts the GIT_DIR/GIT_WORK_TREE second try. That includes git's own words for a timeout or a refusal that has nothing to do with the `.git` file. When the second try succeeds, the line is always LOST_GIT_FILE, and the `salvage-left:` reason is always `its .git file is missing or damaged`. That can send a human to repair a healthy `.git` file, and it adds to the wrong `salvage-left:` count.
+**File:** `docs/audit/29-style-dispositions/49-18.md` (rows citing lines 94, 100-106)
+**Issue:** Plan 49-19 added two lines at 80-81, so the step-4 clauses that 49-18.md cites at 94/100/101 are now at 96/102/103, and the step-5 and step-6 rows are at 104-108. `check-diff-disposition.ts:1250` keys on the clause and not the line, so nothing fails. A reader who follows the line numbers still lands on the wrong text.
+**Fix:** Add a note to 49-18.md's header that its lines are as of commit 87551fc4, or update the column.
 
-Whether an explicit GIT_DIR also skips git's `safe.directory` ownership check, so that a worktree git refused for ownership would be read anyway, is `UNKNOWN - verify`.
+### IN-03: The two new install cases repeat about 45 lines of fixture setup
 
-**Fix:** When the first problem is not LOST_GIT_FILE, close the report with the first problem's own words (and REFUSED_REASON.gitFailed) instead of LOST_GIT_FILE. Or start the second try only for LOST_GIT_FILE and for git's gitfile errors (`invalid gitfile format`, `not a git repository`).
+**File:** `install/install.test.ts:12523-12560`, `:12659-12696`
+**Issue:** The git helper, repository init, install, pending `T1`, the session A and session B environments and the `host` runner are copied word for word in both cases and again in the dead-session neighbour (`:12416-12430`). A fix to one copy, such as the pid issue in IN-04, can miss the others.
+**Fix:** Move a `deadSessionFixture()` helper to describe scope, next to `codeSpans` and `step6WorktreeAdd`.
 
-### IN-03: The role protocol gives two rules for a process left running
+### IN-04: Session A's "ended" pid can be reused
 
-**File:** `agent-factory/roles/_role-switch-protocol.md:43, 46-47`
-**Issue:** Line 43 says that on a `left running:` line the role should "stop nothing it names, even before a hand-back". Line 47 still says "Before every hand-back, stop each background command you started", with no exception. A process an agent's own command left running is a background command that agent started, so the two lines conflict. The `left running:` rule is meant to win, but nothing on line 47 says so.
-**Fix:** Add "except a process a `left running:` line names" to line 47. Also say what the hand-back reports for such a process, for example "name its handle instead".
+**File:** `install/install.test.ts:12545`, `:12681`
+**Issue:** `CLAUDE_PID: String(spawnSync(process.execPath, ["-e", ""]).pid)` takes the pid of a child that has already exited. If the system reuses that pid before `sweep` runs, the claim reads as `live` and the `dead T1` or `reclaimed T1` assertions fail, which is a flaky failure. The pattern comes from the neighbour case.
+**Fix:** Before the sweep, assert that the pid is gone, for example with `process.kill(pid, 0)` throwing `ESRCH`. Fail with a PREMISE message so a reused pid shows up as a flaky fixture and not as a product failure.
 
-### IN-04: The scope route's PATH search differs from execvp for empty or unset PATH
+### IN-05: A fresh worktree at HEAD holds no ignored files
 
-**File:** `scripts/runnable-ref/run-bounded.ts:548-573` (`resolveCommand`)
-**Issue:** `resolveCommand` drops empty PATH entries, which execvp reads as the current directory, and it treats an unset PATH as "not found", where execvp uses a default search path. So the same command can exit 127 on the scope route and run on the group route. A directory that cannot be searched (EACCES) is also skipped as missing rather than reported as 126.
-**Fix:** Map an empty entry to `.`, and use `/usr/bin:/bin` when PATH is unset. Optionally record EACCES on a candidate so the answer is `not-executable`.
+**File:** `agent-factory/workflows/17-task-claim.md:106-108`
+**Issue:** A worktree made with `git worktree add` has no `node_modules`, `.env` or build output. The new agent's first test or gate run there fails until it installs dependencies. The workflow does not mention this, so an agent can "fix" it by copying ignored files over from the dirty main checkout.
+**Fix:** Add one sentence to the third sub-bullet: "The worktree holds no ignored file; the agent installs what it needs there and copies nothing from the old checkout."
 
-### IN-05: `markReturnedCopy` inherits atomicWrite's Windows fallback, which can leave no copy of the subtask
+### IN-06: A second death abandons the first retry branch's commits
 
-**File:** `scripts/claim.ts:1288-1311` (`atomicWrite`), used by `markReturnedCopy` (sweep and `release`)
-**Issue:** On EPERM, EEXIST or EACCES, `atomicWrite` unlinks the final path and then renames. If the process stops between the two steps, the subtask file is gone and only a `*.tmp-*` file remains. The releaseClaim header claims "a stop between the steps leaves at least one copy on disk", and markReturned's says "never a half-written file". On POSIX the claims hold. On Windows the fallback breaks them. The Windows path is phase 50 (WIN-03).
-**Fix:** List it as a Windows residual next to the other phase-50 items. Or, on the fallback path, rename the old file aside first instead of unlinking it, and remove it only after the new file is in place.
+**File:** `agent-factory/workflows/17-task-claim.md:106-107`
+**Issue:** Suppose the agent in `T1-retry-1` commits on `grugops/retry/T1-1` and then dies. The next session's salvage prints `already salvaged ... main-checkout`, so the trigger fires again, and step 6 makes a new worktree at HEAD on a new branch. The first retry branch's commits are kept: `recover.js` refuses to remove a worktree with "commits no other branch contains". But nothing tells the new agent to continue from them, although step 6 says "The new agent uses that branch for the rest of the ticket".
+**Fix:** Have step 6 start the new worktree from the previous retry branch when the task's worktree note names one, or tell the agent to read that note and start from that branch.
 
 ---
 
-_Reviewed: 2026-12-18T13:27:00Z_
+_Reviewed: 2026-12-18T22:46:00Z_
 _Reviewer: Claude (gsd-code-reviewer)_
 _Depth: standard_
