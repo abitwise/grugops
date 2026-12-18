@@ -2190,3 +2190,94 @@ describe("release (plan 49-03, D-12)", () => {
     expect(r.stderr).toContain("node claim.js release <task> [--root <dir>]");
   });
 });
+
+// ── adopt (plan 49-11, CR-02, D-26) ─────────────────────────────────────────────────────────────────────
+
+/** The environment of a session that runs now: this machine, and the pid of this test process, which is alive. */
+const ALIVE_ENV: Readonly<Record<string, string>> = { CLAUDE_PID: String(process.pid), CLAUDE_CODE_SESSION_ID: "s-adopter" };
+
+/** The sweep's `live` group text. */
+const LIVE_LINE = "this machine; its process is still running; a named human decides";
+
+describe("adopt TASK (plan 49-11, CR-02, D-26)", () => {
+  it("a dead claim is adopted, every later sweep reads it live at any age, and the agent's done succeeds (tracer)", () => {
+    const root = repoClaiming("t1");
+    const adopted = runEnv(ALIVE_ENV, root, "adopt", "t1");
+    expect(adopted.stderr).toBe("");
+    expect(adopted.stdout).toBe("adopted t1 by grugops-qe-e2e\n");
+    expect(adopted.status).toBe(0);
+    // D-09: no line of adopt names a host id, a hostname or a process id.
+    for (const secret of [hostId(hostname()), hostname(), String(process.pid), GONE_PID]) {
+      expect(adopted.stdout + adopted.stderr, secret).not.toContain(secret);
+    }
+
+    const fresh = run(root, "sweep");
+    expect(fresh.stderr).toBe("");
+    expect(fresh.stdout).toBe(`swept 0\nlive t1 (${LIVE_LINE})\n`);
+
+    age(root, "t1", 60 * MINUTE_MS);
+    const late = run(root, "sweep");
+    expect(late.stdout).toBe(`swept 0\nlive t1 (${LIVE_LINE})\n`);
+    expect(existsSync(join(root, QUEUE_CLAIMED_REL, "t1", "t1.md"))).toBe(true);
+
+    plantNote(root, "t1", "n1", sealedNote("n1", shifted(claimAt(root, "t1"), 1000)));
+    const done = run(root, "done", "t1");
+    expect(done.stderr).toBe("");
+    expect(done.stdout).toBe("done t1\n");
+    expect(done.status).toBe(0);
+  });
+
+  it("the adoption re-renders the log with the record's adapter", () => {
+    const root = repoClaiming("t1");
+    expect(runEnv(ALIVE_ENV, root, "adopt", "t1").status).toBe(0);
+    const row = rows(root);
+    expect(row).toHaveLength(1);
+    expect(row[0]).toContain(`| t1 | grugops-qe-e2e | grugops-qe-e2e |  | ${claimAt(root, "t1")} |`);
+  });
+
+  it("a note sealed before the adoption does not finish the task: the new agent writes its own (fresh at)", () => {
+    const root = repoClaiming("t1");
+    const takenAt = claimAt(root, "t1");
+    plantNote(root, "t1", "n0", sealedNote("n0", takenAt));
+    expect(runEnv(ALIVE_ENV, root, "adopt", "t1").status).toBe(0);
+    expect(Date.parse(claimAt(root, "t1"))).toBeGreaterThan(Date.parse(takenAt));
+    const r = run(root, "done", "t1");
+    expect(r.status).toBe(1);
+    expect(r.stdout).toMatch(/^not-done t1: /);
+  });
+
+  it("a live claim is not adopted: not-adopted with its reason, exit 1, and nothing changes", () => {
+    const root = repo("t1");
+    expect(runEnv(ALIVE_ENV, root, "claim", "t1", "--by", "grugops-qe-e2e").status).toBe(0);
+    const before = treeDigest(join(root, QUEUE_REL));
+    const r = runEnv(ALIVE_ENV, root, "adopt", "t1");
+    expect(r.stderr).toBe("");
+    expect(r.stdout).toBe("not-adopted t1: its process is still running\n");
+    expect(r.status).toBe(1);
+    expect(treeDigest(join(root, QUEUE_REL))).toEqual(before);
+  });
+
+  it("with no claim directory it prints not-adopted (there is no claim), exits 1 and creates nothing", () => {
+    const root = repo("t1");
+    const before = treeDigest(root);
+    const r = runEnv(ALIVE_ENV, root, "adopt", "t1");
+    expect(r.stdout).toBe("not-adopted t1: there is no claim\n");
+    expect(r.status).toBe(1);
+    expect(treeDigest(root)).toEqual(before);
+  });
+
+  it("a host with no CLAUDE_PID still adopts, and its record says pid: unknown, so the next sweep asks a human (D-26)", () => {
+    const root = repoClaiming("t1");
+    const r = run(root, "adopt", "t1");
+    expect(r.stdout).toBe("adopted t1 by grugops-qe-e2e\n");
+    expect(readFileSync(claimPath(root, "t1"), "utf8")).toMatch(/^pid: unknown$/m);
+    expect(run(root, "sweep").stdout).toBe(
+      "swept 0\nunknown t1 (origin not recorded or not readable; a named human decides)\n",
+    );
+  });
+
+  it("the usage line names adopt", () => {
+    const r = run(repo(), "nope");
+    expect(r.stderr).toContain("node claim.js adopt <task> [--root <dir>]");
+  });
+});

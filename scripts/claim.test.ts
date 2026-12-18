@@ -1867,3 +1867,57 @@ describe("claim.js — releaseClaim: a named human's word returns the task, what
     for (const task of ["..", "a/b", "", "a b"]) expect(() => mod.releaseClaim(root, task), task).toThrow();
   });
 });
+
+// ── adoptClaim: a dead claim gets a living holder (plan 49-11, CR-02, D-26) ─────────────────────────────
+// The origin lines name the session that holds the claim now. ADOPTER is a session of HERE; the context in which only the
+// recorded DEAD pid is gone and every other pid runs stands for the adopting session's own sweep.
+const ADOPTER = { host: HERE, session: "s-adopter", pid: "5151" } as const;
+const ADOPT_CONTEXT: import("./claim.js").SweepContext = {
+  host: HERE,
+  liveness: (pid) => (pid === DEAD_ORIGIN.pid ? "gone" : "alive"),
+};
+
+describe("claim.js — adoptClaim: the origin lines name the claim's holder now (plan 49-11, CR-02)", () => {
+  it("rewrites one host, session, pid and at line from the adopting session, and keeps by, agent and level", () => {
+    const root = makeQueueRoot("claim-adopt-", ["t"]);
+    expect(mod.claimPending(root, "t", "grugops-engineer", "mid", DEAD_ORIGIN).kind).toBe("claimed");
+    const record = join(root, "claimed", "t", "claim.md");
+    const before = mod.claimRecordFields(readFileSync(record, "utf8"));
+    expect(mod.adoptClaim(root, "t", ADOPTER, ADOPT_CONTEXT)).toEqual({ kind: "adopted", by: "grugops-engineer" });
+    const text = readFileSync(record, "utf8");
+    const keys = text.split("\n").filter((l) => /^[a-z]+:/.test(l)).map((l) => l.split(":")[0]);
+    expect(keys).toEqual(["by", "agent", "level", "at", "host", "session", "pid", "task"]);
+    const after = mod.claimRecordFields(text);
+    expect(after).toMatchObject({ kind: "record", by: "grugops-engineer", agent: "grugops-engineer", level: "mid", ...ADOPTER });
+    if (before.kind !== "record" || after.kind !== "record") throw new Error("PREMISE: both records read");
+    expect(Date.parse(after.at)).toBeGreaterThanOrEqual(Date.parse(before.at));
+    expect(text).toBe(
+      `---\nby: grugops-engineer\nagent: grugops-engineer\nlevel: mid\nat: ${after.at}\n` +
+        `host: ${HERE}\nsession: s-adopter\npid: 5151\ntask: t\n---\n`,
+    );
+    expect(existsSync(join(root, "claimed", "t", mod.ADOPT_LOCK_NAME))).toBe(false);
+    expect(readFileSync(join(root, "claimed", "t", "t.md"), "utf8")).toContain("# subtask t");
+  });
+
+  it("a record with no agent or level line keeps having none", () => {
+    const root = makeQueueRoot("claim-adopt-old-", ["t"]);
+    expect(mod.claimTask(root, "t", "grugops-qe-e2e", DEAD)).toBe(true);
+    writeFileSync(join(root, "claimed", "t", "t.md"), "# subtask t\nref: .grugops/context/t/\n");
+    expect(mod.adoptClaim(root, "t", ADOPTER, ADOPT_CONTEXT).kind).toBe("adopted");
+    const keys = readFileSync(join(root, "claimed", "t", "claim.md"), "utf8")
+      .split("\n")
+      .filter((l) => /^[a-z]+:/.test(l))
+      .map((l) => l.split(":")[0]);
+    expect(keys).toEqual(["by", "at", "host", "session", "pid", "task"]);
+  });
+
+  it("the next sweep of another session reads the adopted claim as live, also past the TTL", () => {
+    const root = makeQueueRoot("claim-adopt-sweep-", ["t"]);
+    expect(mod.claimPending(root, "t", "grugops-qe-e2e", undefined, DEAD_ORIGIN).kind).toBe("claimed");
+    expect(mod.adoptClaim(root, "t", ADOPTER, ADOPT_CONTEXT).kind).toBe("adopted");
+    const lists = { dead: [] as string[], live: [] as string[] };
+    expect(mod.sweepStale(root, 1, ADOPT_CONTEXT, Date.now() + 60 * 60 * 1000, lists)).toEqual([]);
+    expect(lists).toEqual({ dead: [], live: ["t"] });
+    expect(existsSync(join(root, "claimed", "t", "t.md"))).toBe(true);
+  });
+});
