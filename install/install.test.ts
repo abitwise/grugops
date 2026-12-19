@@ -13618,11 +13618,13 @@ describe("bounded runner and recovery tool on a host (BOUND-01, RECOV-02, RECOV-
       }
       return changeExit;
     };
-    expect(land("T6", t6Tree, "ABC-3"), "S of T6 carries a change besides the gate's records").toBe(1);
-    expect(landingFirsts("T6"), "T6's landing writes its `Ready for UAT` note").toHaveLength(1);
+    const t6Exit = land("T6", t6Tree, "ABC-3");
     const t8Exit = land("T8", t8Tree, "ABC-4");
+    // T8's landing note first: without the step-8 change check, the records-only landing would write one.
     expect(landingFirsts("T8"), "T8's records-only landing writes no landing note (D-34)").toEqual([]);
     expect(t8Exit, "S of T8 holds only the gate's records, a missing check").toBe(0);
+    expect(t6Exit, "S of T6 carries a change besides the gate's records").toBe(1);
+    expect(landingFirsts("T6"), "T6's landing writes its `Ready for UAT` note").toHaveLength(1);
 
     // D-15: the main checkout's bytes, status, staged entries, HEAD and branch are as before the worktrees.
     expect(readFileSync(join(target, "notes.txt"), "utf8")).toBe(planted);
