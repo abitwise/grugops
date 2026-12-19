@@ -12,7 +12,7 @@ A user installs grugops on top of the coding-agent CLI they already run, types `
 
 The v2.0 differentiator is strict and mechanical: **"verified" means passed the §14 behavior gate**, recorded as an auditable `verified_by` stamp that the writing agent cannot forge or self-set — never a black-box blackboard.
 
-*Last updated: 2026-12-16 — **Milestone v3.2 "Branching, safe runs and roadmap" started** from the pending todos and `grugops-roadmap-proposal.md`.*
+*Last updated: 2026-12-19 after Phase 49 — **Phase 49 (Safe runs, recovery and claim check) closed by decision D-35** (24/24 plans, four gap-closure rounds; verification gaps_found 27/29 left standing with no override; the 11 requirements BOUND-01..04, RECOV-01..05, UNQ-01, TIDY-01 met per the verifier; round-5 review rows to backlog 999.19; whole-tree stop on macOS and Windows stays with Phase 50 WIN-03 and backlog 999.15).*
 
 *Last updated: 2026-12-15 after the v3.1 milestone — **Milestone v3.1 "Upstream design, consultation and one-command install" complete and archived** (phases 44–48, 136 plans, 280 tasks; audit `tech_debt`, 56/56 requirements; closeout `override_closeout`). Next: `/gsd-new-milestone`.*
 
@@ -375,6 +375,7 @@ This is a largely **introspective** milestone: most work improves grugops's own 
 
 | Decision | Rationale | Outcome |
 |----------|-----------|---------|
+| **[v3.2, Phase 49, D-35]** Close phase 49 by decision after its four gap-closure rounds; no fifth round (user reply "b", 2026-12-19). | The roadmap caps a phase at four rounds; round-5 CR-01 fails closed (a missing check, never a false `Ready for UAT`), so the named human still merges. A routing decision, not an acceptance. | Verification gaps_found 27/29 left standing, no override; plan 49-25 not run; round-5 CR-01, WR-01..WR-06, IN-01..IN-04 in backlog 999.19 |
 | **[v3.1 close, 2026-12-15]** Close v3.1 as `override_closeout`: accept the audit's tech debt, the stale verification of phases 44–47.1, and the same 696 deferred items the GSD acknowledge writer cannot anchor, recording each rather than blocking the close. | Every requirement is met (56/56), `3.1.0` is released and installs from the registry, and ubuntu CI plus the packed-install jobs are green on main. The stale reports and open review rows are recorded debt, not unmet scope; the same writer limit was accepted at the v2.1 and v3.0 closes. | — Pending: the next milestone decides whether to fix the 3.1.0 release notes (48 WR-02, WR-03) and re-run verification for phases 44–47.1 |
 | **[v3.1, Phase 46, D-05, accepted by Olger at UAT 2026-12-02 (test 23)]** npm's stricter "Publishing access" option, "Require two-factor authentication and disallow bypass 2fa tokens", meets D-05 ("the package requires 2FA and disallows tokens"). | npm offers two options and this is the stricter; a bypass-2FA token is refused and any other token still needs the maintainer's 2FA code, so no stored token can publish alone. Releases use OIDC trusted publishing bound to the `npm-release` environment, with no npm token in the repository. | Recorded in 46-UAT.md test 23 and 46-SECURITY.md T-46-18; the setting was not changed. |
 | **[v3.1, Phase 46, S-03, INST-08]** The v1.1 Out of Scope line "global `$PATH` binary" is amended: no global binary is documented or required, and `npm i -g` is unsupported. The npm package `grugops` declares a `bin` only so `npx grugops@<version>` can run the single installer (D-07/D-08). | One pinned command from the README needs a package runner; npx gives it without a global install, and a pinned version keeps one shared kit home from moving under every repository at once (the `@latest` Out of Scope row in REQUIREMENTS.md). | ✓ Confirmed: 3.1.0-rc.1 installed from the registry on 2026-11-29 with the pinned npx command (plan 46-10) |
@@ -461,6 +462,8 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
+*Last updated: 2026-12-19 after Phase 49 — **Phase 49 (Safe runs, recovery and claim check) closed by decision D-35** (24/24 plans, four gap-closure rounds; verification gaps_found 27/29 left standing with no override; the 11 requirements BOUND-01..04, RECOV-01..05, UNQ-01, TIDY-01 met per the verifier; round-5 review rows to backlog 999.19; whole-tree stop on macOS and Windows stays with Phase 50 WIN-03 and backlog 999.15).*
+
 *Last updated: 2026-12-16 — **Milestone v3.2 "Branching, safe runs and roadmap" started** from the pending todos and `grugops-roadmap-proposal.md`.*
 
 *Last updated: 2026-12-15 after the v3.1 milestone — **Milestone v3.1 "Upstream design, consultation and one-command install" complete and archived** (phases 44–48, 136 plans, 280 tasks, 1,069 commits, 2026-11-24 → 2026-12-15; audit `tech_debt`, 56/56 requirements; closeout `override_closeout`: stale verification for phases 44–47.1 and the 696 deferred items the CLI writer cannot acknowledge were accepted by the human). Archived to `milestones/v3.1-ROADMAP.md`, `v3.1-REQUIREMENTS.md`, `v3.1-MILESTONE-AUDIT.md`, `v3.1-phases/` and `v3.1-quick/`. Next: `/gsd-new-milestone`.*

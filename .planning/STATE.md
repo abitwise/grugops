@@ -2,8 +2,8 @@
 gsd_state_version: "1.0"
 milestone: v3.2
 milestone_name: Branching, safe runs and roadmap
-current_phase: 49
-current_phase_name: Safe runs, recovery and claim check
+current_phase: 50
+current_phase_name: Windows CI green
 status: "Phase 49 CLOSED 2026-12-19 by human decision D-35 after four gap-closure rounds (verification gaps_found 27/29 left standing, no override; plan 49-25 not run; round-5 CR-01, WR-01..WR-06, IN-01..IN-04 to backlog 999.19). Next: Phase 50."
 stopped_at: "Phase 49 CLOSED 2026-12-19 by human decision D-35"
 last_updated: "2026-12-19T21:59:07.853Z"
@@ -22,10 +22,10 @@ progress:
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-12-16 at the v3.2 milestone start)
+See: .planning/PROJECT.md (updated 2026-12-19 after Phase 49)
 
 **Core value:** A user installs grugops on top of the coding-agent CLI they already run, types `/grugops`, and gets a disciplined delivery team — a visible board, a shared context where nothing is written until it is *verified*, and an auditable requirement→code→test→release trail — entirely as readable markdown, with a named human choosing how work lands and always confirming production deploys. The v2.0 differentiator: **"verified" means passed the §14 behavior gate**, recorded as a `verified_by` stamp the writing agent cannot forge or self-set.
-**Current focus:** Phase 49 — Safe runs, recovery and claim check
+**Current focus:** Phase 50 — Windows CI green
 
 ## Current Position
 
@@ -3529,8 +3529,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-19T18:44:35.008Z
-Stopped at: Phase 49 closed by decision D-35 (2026-12-19)
+Last session: 2026-12-19
+Stopped at: Phase 49 closed by decision D-35, ready to plan Phase 50
 Resume file: None
 
 ## Operator Next Steps
