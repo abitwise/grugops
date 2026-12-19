@@ -5,16 +5,16 @@ milestone_name: Branching, safe runs and roadmap
 current_phase: 49
 current_phase_name: Safe runs, recovery and claim check
 status: executing
-stopped_at: Completed 49-17-PLAN.md
-last_updated: "2026-12-18T23:50:12.065Z"
-last_activity: 2026-12-18
+stopped_at: Completed 49-20-PLAN.md
+last_updated: "2026-12-19T11:55:45.604Z"
+last_activity: 2026-12-19
 last_activity_desc: Phase 49 execution started
-state_head: dc3d12777c1beadd1022baee585c37d5990c7637
+state_head: a57b5a196751f17aa786a53c13fbcb7df1356db1
 progress:
   total_phases: 5
   completed_phases: 0
   total_plans: 21
-  completed_plans: 19
+  completed_plans: 20
   percent: 0
 ---
 
@@ -29,10 +29,10 @@ See: .planning/PROJECT.md (updated 2026-12-16 at the v3.2 milestone start)
 
 ## Current Position
 
-Phase: 49 (Safe runs, recovery and claim check) — READY TO EXECUTE
-Plan: 19 of 19
+Phase: 49 (Safe runs, recovery and claim check) — EXECUTING
+Plan: 21 of 21
 Status: Ready to execute
-Last activity: 2026-12-18 — Phase 49 execution started
+Last activity: 2026-12-19 — Phase 49 execution started
 
 
 ## Gap-closure round 7 — PLANNED 2026-08-06, ready to execute
@@ -1062,6 +1062,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 49 P15 | 20 min | 3 tasks | 24 files |
 | Phase 49 P16 | 10 min | 3 tasks | 7 files |
 | Phase 49 P17 | 94min | 3 tasks | 4 files |
+| Phase 49 P20 | 153 min | 3 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -3058,6 +3059,8 @@ Recent decisions affecting current work:
 - [Phase 49]: Plan 49-16: agents read run-bounded's last line, not exit 123/124, to tell a limit from the command's own exit (IN-02)
 - [Phase 49]: Plan 49-17: the full run of b774bac7 failed the mkfifo census against a plan 49-15 test (real, not EDQUOT); b9d50f3e staged that FIFO through stageShapeOrSkip, and the full run of b9d50f3e on a clean copy gave 16551 tests, 16549 passed, 2 skipped, 0 failed, with every ubuntu CI gate at exit 0
 - [Phase 49]: Plan 49-17: all 18 rows of 49-REVIEW-DISPOSITION.md are fixed, each naming its plan and fix commits and proven by passing tests by name in that run; WR-09 closed by reporting and an Orchestrator decision (D-25)
+- [Phase 49]: 49-20: Workflow 05 step 8 'Write the move' became 'Record the move', so the SCTX-05 guard does not read the verb as a raw context write beside the new WR-05 git log span
+- [Phase 49]: 49-20: a re-spawn of a returned worktree agent works in the folder its task's newest worktree: note names; while a salvage note of this session names main-checkout, every new agent starts in a fresh worktree (CR-01, D-32)
 
 ### Pending Todos
 
@@ -3511,8 +3514,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-18T13:10:37.900Z
-Stopped at: Completed 49-17-PLAN.md
+Last session: 2026-12-19T11:55:45.154Z
+Stopped at: Completed 49-20-PLAN.md
 Resume file: None
 
 ## Operator Next Steps

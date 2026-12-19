@@ -187,7 +187,7 @@ Full phase details + milestone summary: `milestones/v3.1-ROADMAP.md` · requirem
   4. An agent on an unattended run can report a task or environment problem as a problem-report `observation` note, and `state-check.js` prints an `UNQUEUED` line for each role note that no claimed or done subtask refers to without changing its exit code, tested with fixtures shaped like the OpenCode and Pi 47-16 runs (RECOV-05, UNQ-01)
   5. `install --check` reports a recorded `kitRoot` that does not exist on this machine and a re-install replaces it; the installer's closing notes name `.grugops/factory.config.json` and print the resolved path of its field reference (`<kit>/config/factory.config.md`), and README step 1 says the same (RECOV-04, TIDY-01)
 
-**Plans:** 21 plans, 19/21 executed (49-08 to 49-17: gap closure round 1; 49-18 and 49-19: UAT gap G-49-1, D-31; 49-20 and 49-21: round-3 review, D-32, D-33)
+**Plans:** 20/21 plans executed, 19/21 executed (49-08 to 49-17: gap closure round 1; 49-18 and 49-19: UAT gap G-49-1, D-31; 49-20 and 49-21: round-3 review, D-32, D-33)
 
 Plans:
 **Wave 1**
@@ -234,7 +234,7 @@ Plans:
 - [x] 49-19-PLAN.md — UAT gap G-49-1 (D-31): the refill starts a reclaimed task in a fresh worktree and holds it at the count of three (WR-05), review and security records, full-suite gate (RECOV-01, RECOV-02, RECOV-03)
 
 **Wave 13** *(blocked on Wave 12 completion)*
-- [ ] 49-20-PLAN.md — round-3 review (D-32, D-33): a re-spawn works in its task's worktree (CR-01), every new agent after a main-checkout salvage gets a fresh worktree (WR-01, IN-01), git ignores it through `.git/info/exclude` (WR-04), the Orchestrator commits a worktree agent's records before a landing merges (WR-05) (RECOV-02, RECOV-03)
+- [x] 49-20-PLAN.md — round-3 review (D-32, D-33): a re-spawn works in its task's worktree (CR-01), every new agent after a main-checkout salvage gets a fresh worktree (WR-01, IN-01), git ignores it through `.git/info/exclude` (WR-04), the Orchestrator commits a worktree agent's records before a landing merges (WR-05) (RECOV-02, RECOV-03)
 
 **Wave 14** *(blocked on Wave 13 completion)*
 - [ ] 49-21-PLAN.md — round-3 review (D-32, D-33): hold at three or more `salvage-left:` notes and name the task to a human each time (WR-02, WR-03, WR-06), Workflow 04 spawns follow the worktree rule (WR-01), review and security records, full-suite gate (RECOV-01, RECOV-02, RECOV-03)
@@ -311,7 +311,7 @@ Plans:
 
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
-| 49. Safe runs, recovery and claim check | v3.2 | 19/19 | In Progress | - |
+| 49. Safe runs, recovery and claim check | v3.2 | 20/21 | In Progress | - |
 | 50. Windows CI green | v3.2 | 0/0 | Not started | - |
 | 51. Branching model | v3.2 | 0/0 | Not started | - |
 | 52. Host roadmap | v3.2 | 0/0 | Not started | - |
