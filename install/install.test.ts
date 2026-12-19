@@ -12514,6 +12514,19 @@ describe("bounded runner and recovery tool on a host (BOUND-01, RECOV-02, RECOV-
     expect(cmd).toBe("git");
     return args;
   };
+  /** The code spans of Workflow 17 session start step 6, its numbered line and its sub-bullets (plan 49-20, CR-01). */
+  const step6Spans = (wf17: string[]): string[] => {
+    const start = wf17.findIndex((l) => l.startsWith("## Session start"));
+    const s6 = wf17.findIndex((l, i) => i > start && l.startsWith("6. "));
+    const s7 = wf17.findIndex((l, i) => i > s6 && l.startsWith("7. "));
+    expect(s6 > start && s7 > s6, "PREMISE: session start has a step 6 and a step 7").toBe(true);
+    return wf17.slice(s6, s7).flatMap(codeSpans);
+  };
+  /** The first body line of each note in `note.js read` output, in the order the notes print (plan 49-20, CR-01). */
+  const firstBodyLinesOf = (readOut: string): string[] => {
+    const lines = readOut.split("\n");
+    return lines.flatMap((l, i) => (l === "  body:" ? [(lines[i + 1] ?? "").replace(/^ {4}/, "")] : []));
+  };
 
   // 2026-12-18, plan 49-18 (G-49-1, D-31, WR-01): the UAT run's path. A complete salvage of the main checkout prints a
   // `salvaged ... main-checkout` line and no `salvage-left:` line, yet the dead agent's edits stay in that checkout
@@ -12615,6 +12628,17 @@ describe("bounded runner and recovery tool on a host (BOUND-01, RECOV-02, RECOV-
     expect(readFileSync(join(fresh, "notes.txt"), "utf8")).toBe("committed line\n");
     expect(existsSync(join(fresh, "sub.test.js"))).toBe(false);
 
+    // 2026-12-19, plan 49-20 (CR-01, D-32): step 6 records the worktree in an `observation` note from the main checkout,
+    // its body opening with the one `worktree: ` span of step 6's block, placeholders filled as `step6WorktreeAdd` does.
+    const worktreeSpans = step6Spans(wf17).filter((c) => c.startsWith("worktree: "));
+    expect(worktreeSpans.length, "PREMISE: session start step 6 holds exactly one span that opens `worktree: `").toBe(1);
+    const worktreeLine = (worktreeSpans[0] as string).replace("<name>", "T1-retry-1").replace("<new-branch>", "grugops/retry/T1-1");
+    expect(worktreeLine).not.toContain("<");
+    const worktreeBody = `${worktreeLine}\nthe new agent grugops-qe-e2e works there`;
+    const worktreeNote = host(target, sessionB, "note.js", "add", "T1", "--kind", "observation", "--by", "orchestrator", "--confidence", "high", "--body", worktreeBody);
+    expect(worktreeNote.status, worktreeNote.all).toBe(0);
+    expect(worktreeNote.stdout.startsWith("noted T1 "), worktreeNote.all).toBe(true);
+
     // The new agent works in the fresh worktree.
     const agentText = "committed line\nwritten by the new agent\n";
     writeFileSync(join(fresh, "notes.txt"), agentText);
@@ -12626,6 +12650,33 @@ describe("bounded runner and recovery tool on a host (BOUND-01, RECOV-02, RECOV-
     expect(existsSync(join(target, ".grugops", "queue", "claimed", "T1"))).toBe(true);
     const readThere = host(fresh, sessionB, "note.js", "read", "T1");
     expect(readThere.all.includes(salvagedLine), readThere.all).toBe(false);
+
+    // CR-01 (plan 49-20, D-32): the agent returned without `done`, so its task is still in `claimed/`. The re-spawn rule
+    // read from the kit's Workflow 17 sends the second spawn to the folder the task's newest `worktree:` note names.
+    const keepAt = wf17.findIndex((l) => l.startsWith("## Keep capacity full"));
+    const keepEnd = wf17.findIndex((l, i) => i > keepAt && l.startsWith("## "));
+    expect(keepAt >= 0 && keepEnd > keepAt, "PREMISE: Workflow 17 has a `## Keep capacity full` section").toBe(true);
+    const respawnRule = wf17.slice(keepAt, keepEnd).find((l) => l.startsWith("- When an agent returned and its task is still in `claimed/`"));
+    expect(respawnRule, "`## Keep capacity full` lost its bullet for a returned task still in `claimed/`").toBeDefined();
+    expect(respawnRule, "the CR-01 re-spawn rule is gone").toContain("A re-spawn works in the folder the task's newest `worktree:` note names, when one exists.");
+    expect(codeSpans(respawnRule as string)).toContain("worktree:");
+    // Apply it from the main checkout: the last note whose first body line opens `worktree: ` names the folder and branch.
+    const readNotes = host(target, sessionB, "note.js", "read", "T1");
+    expect(readNotes.status, readNotes.all).toBe(0);
+    const worktreeFirsts = firstBodyLinesOf(readNotes.stdout).filter((f) => f.startsWith("worktree: "));
+    expect(worktreeFirsts.length, readNotes.stdout).toBeGreaterThanOrEqual(1);
+    const fields = (worktreeFirsts.at(-1) as string).split(" ");
+    expect(fields[1]).toBe(".claude/worktrees/T1-retry-1");
+    expect(fields[2]).toBe("grugops/retry/T1-1");
+    const respawnAt = realpathSync(join(target, fields[1] as string));
+    const listedTrees = git(target, "worktree", "list", "--porcelain")
+      .split("\n")
+      .filter((l) => l.startsWith("worktree "))
+      .map((l) => realpathSync(l.slice("worktree ".length)));
+    expect(listedTrees, "the note names an existing worktree").toContain(respawnAt);
+    expect(respawnAt, "the re-spawn folder is not the main checkout").not.toBe(realpathSync(target));
+    expect(git(respawnAt, "rev-parse", "--abbrev-ref", "HEAD")).toBe(fields[2]);
+    expect(readFileSync(join(respawnAt, "notes.txt"), "utf8"), "the folder holds the first new agent's work").toBe(agentText);
 
     // Per `## Steps`, from the main checkout: read the salvage note, write the agent's note, finish the claim.
     const readMain = host(target, sessionB, "note.js", "read", "T1");

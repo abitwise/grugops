@@ -476,6 +476,20 @@ describe("Workflow 17 keeps capacity full (plan 41-04; RUN-02, D-06, D-09, D-10,
     expect(keep).toContain("The slot stays busy until then.");
   });
 
+  // 2026-12-19, plan 49-20 (CR-01, D-32): a returned agent's task still in `claimed/` is re-spawned, and the re-spawn
+  // works in the folder the task's newest `worktree:` note names, not in the main checkout that holds the dead edits.
+  const CR01_RESPAWN =
+    "- When an agent returned and its task is still in `claimed/`, leave the claim alone. Resume or re-spawn the same adapter to publish what is missing and run `done`. The slot stays busy until then. A re-spawn works in the folder the task's newest `worktree:` note names, when one exists.";
+
+  it("a re-spawn works in the folder the task's newest worktree note names (plan 49-20, CR-01, D-32)", () => {
+    const keep = bullets(section(WF17, "Keep capacity full"));
+    const respawn = keep.find((b) => b.startsWith("- When an agent returned and its task is still in `claimed/`"));
+    expect(respawn, "no re-spawn bullet in `## Keep capacity full`").toBeDefined();
+    expect(respawn).toBe(CR01_RESPAWN);
+    const r = respawn as string;
+    expect(r.indexOf("A re-spawn works in the folder")).toBeGreaterThan(r.indexOf("The slot stays busy until then."));
+  });
+
   it("keeps the slot busy where no sealed-note writer exists, and stops", () => {
     const writer = bullets(section(WF17, "Keep capacity full")).find((b) => b.includes("no sealed-note writer"));
     expect(writer).toBeDefined();
@@ -4881,7 +4895,8 @@ describe("Workflow 17 recovery routine (D-24, D-29, D-30, CR-02, WR-12; plan 49-
 
   const STEP6_BULLETS = [
     "When step 4 calls for a fresh worktree, make it after the `adopted` line and before the re-spawn. Run `git worktree add -b <new-branch> .claude/worktrees/<name> HEAD`, with a branch and a folder that do not exist yet.",
-    "Name both to the human and in an `observation` note in the task's folder. The new agent uses that branch for the rest of the ticket.",
+    // 2026-12-19, plan 49-20 (CR-01): the note's body opens with a fixed `worktree:` line, read back for a re-spawn.
+    "Name both to the human. Record both in an `observation` note in the task's folder, its body opening `worktree: .claude/worktrees/<name> <new-branch>`. The new agent uses that branch for the rest of the ticket.",
     "Give the agent that folder as its only workspace, never the old checkout. Tell it the main checkout's path too, for `claim.js` and `note.js` per `## Steps`.",
     "When git cannot make that worktree, start no agent, and ask a named human at once. This rule is the one exception to the count of three. Leave the claim in place, and record the answer in a `decision` note.",
   ];
@@ -4907,6 +4922,11 @@ describe("Workflow 17 recovery routine (D-24, D-29, D-30, CR-02, WR-12; plan 49-
     expect(bullets).toEqual(STEP6_BULLETS);
     const gitCommands = bullets.flatMap((b) => [...b.matchAll(/`git ([^`]*)`/g)].map((m) => m[1] as string));
     expect(gitCommands.map((c) => c.split(" ").slice(0, 2).join(" ")), "`git worktree add` is the only git command").toEqual(["worktree add"]);
+    // 2026-12-19, plan 49-20 (CR-01): one span opens `worktree: `, naming the folder and branch the command makes.
+    const worktreeNote = bullets.flatMap((b) => [...b.matchAll(/`([^`]*)`/g)].map((m) => m[1] as string)).filter((s) => s.startsWith("worktree: "));
+    expect(worktreeNote, "exactly one `worktree: ` span in step 6's bullets").toHaveLength(1);
+    expect(worktreeNote[0]).toContain(".claude/worktrees/<name>");
+    expect(worktreeNote[0]).toContain("<new-branch>");
     const d30 = bullets.find((b) => b.startsWith("When git cannot make that worktree"));
     expect(d30).toContain("ask a named human at once");
     expect(d30).toContain("the one exception to the count of three");
