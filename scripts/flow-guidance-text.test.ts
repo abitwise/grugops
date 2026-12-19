@@ -3712,6 +3712,21 @@ describe("the landing binds the tip to S and the gate's records (47.1-17; CR-01,
     expect(convention).toContain(
       "The gate's records are committed on the working branch before that merge, so they land with it (Workflow 05 step 8).",
     );
+    // 2026-12-19, plan 49-23 (WR-03, D-34): under the worktree rule the guard never switches the main checkout's branch,
+    // and a worktree agent's records reach the working branch through its worktree.
+    const WORKTREE_GUARD = [
+      "While Workflow 17 session start step 4 calls for a fresh worktree, never switch the main checkout's branch to meet this guard.",
+      "Commit a worktree agent's records through its worktree instead, per Workflow 17 `## Commit`.",
+    ];
+    const guardAt = convention.indexOf(WORKTREE_GUARD.join(" "));
+    expect(guardAt, "section (a) names the worktree rule after its protected-branch sentence").toBeGreaterThan(
+      convention.indexOf("If the current branch is protected, **do NOT commit.**"),
+    );
+    expect(guardAt).toBeLessThan(convention.indexOf("Agents commit to a **working branch only**"));
+    expect(convention).toContain(
+      "The gate's records are committed on the working branch before that merge, so they land with it (Workflow 05 step 8). " +
+        "From a fresh worktree, they reach the working branch through that worktree first.",
+    );
     expect(convention).toContain("The one write an agent makes to `target` is the landing merge of Workflow 05 step 8");
   });
 
@@ -4263,19 +4278,28 @@ describe("the landing subtask's claim release lands with the merge (47.1-25; G-4
   // 2026-12-19, plan 49-20 (WR-05, D-33): an agent in a fresh worktree writes its notes and runs `done` from the main
   // checkout, so T holds none of them. The landing waits for the Orchestrator's commit of the notes its checks read, and
   // its own note and release follow in the Orchestrator's next commit, since it commits only after the agent returns.
+  // 2026-12-19, plan 49-23 (WR-03, D-34): the Orchestrator commits those records through the agent's worktree, the note
+  // check runs in the landing's worktree, and the landing copies its own records into its worktree before its commit.
   const WR05_LANDING = [
     "An agent in a fresh worktree per Workflow 17 writes its notes and runs `done` from the main checkout.",
-    "The Orchestrator commits those records there, per Workflow 17 `## Commit`, so T holds none of them.",
+    "The Orchestrator commits those records through that agent's worktree, per Workflow 17 `## Commit`.",
     "Such a landing waits for that commit.",
-    "For each note the checks above read, run `git log -1 --format=%h -- .grugops/context/<folder>/notes/<id>.md` in the main checkout.",
+    "For each note the checks above read, run `git log -1 --format=%h -- .grugops/context/<folder>/notes/<id>.md` in the landing's worktree.",
     "An empty output counts as a missing check above.",
-    "Its own landing note and release follow in the Orchestrator's next commit there, after it returns.",
+    "Before the commit above, such a landing copies its own landing records into its worktree, per Workflow 17 `## Commit`.",
   ];
 
-  it("a landing from a fresh worktree waits for the Orchestrator's commit of its notes in the main checkout (plan 49-20, WR-05, D-33)", () => {
+  it("a landing from a fresh worktree waits for the Orchestrator's commit of its notes through the agent's worktree (plan 49-20, 49-23; WR-05, WR-03, D-33, D-34)", () => {
     const p = records();
     expect(WR05_LANDING).toHaveLength(6);
     expect(p).toContain(`${AFTER_T[2]} ${WR05_LANDING.join(" ")} ${READ_REMOTE}`);
+    for (const old of [
+      "The Orchestrator commits those records there, per Workflow 17 `## Commit`, so T holds none of them.",
+      "Its own landing note and release follow in the Orchestrator's next commit there, after it returns.",
+      "notes/<id>.md` in the main checkout.",
+    ]) {
+      expect(p, old).not.toContain(old);
+    }
     expect(occurrences(WF05, "node tools/grugops/claim.js done")).toBe(1);
     expect(occurrences(WF05, "git log -1 --format=%h")).toBe(1);
   });
@@ -4316,8 +4340,10 @@ describe("the landing subtask's claim release lands with the merge (47.1-25; G-4
   it("G-47.1-8: Workflow 17 step 7 names the landing exception", () => {
     const s = step(WF17, 7);
     expect(s).toContain(`Never move a subtask by hand. ${WF17_STEP7}`);
-    // 2026-12-19, plan 49-20 (WR-05, D-33): from a fresh worktree the release is in the Orchestrator's commit instead.
-    expect(s).toContain(`${WF17_STEP7} From a fresh worktree, the release is in the Orchestrator's commit in the main checkout instead.`);
+    // 2026-12-19, plan 49-20 (WR-05, D-33): a landing from a fresh worktree gets its own sentence.
+    // 2026-12-19, plan 49-23 (WR-03, D-34): the landing copies its release into that worktree before that commit.
+    expect(s).toContain(`${WF17_STEP7} From a fresh worktree, the landing copies its release into that worktree before that commit, per \`## Commit\`.`);
+    expect(s).not.toContain("the release is in the Orchestrator's commit in the main checkout instead");
     expect(s).toContain("as the role's last act");
   });
 
@@ -4325,10 +4351,12 @@ describe("the landing subtask's claim release lands with the merge (47.1-25; G-4
     expect(section(WF17, "Done condition")).toContain(
       `Its claim directory was released, so \`now-running.md\` shows only running work. ${WF17_DONE}`,
     );
-    // 2026-12-19, plan 49-20 (WR-05, D-33): from a fresh worktree, `target` gets the release with the Orchestrator's commit.
+    // 2026-12-19, plan 49-20 (WR-05, D-33): a landing from a fresh worktree gets its own sentence.
+    // 2026-12-19, plan 49-23 (WR-03, D-34): its records were committed through that worktree, never in the main checkout.
     expect(section(WF17, "Done condition")).toContain(
-      `${WF17_DONE} From a fresh worktree, \`target\` gets that release when the Orchestrator's commit in the main checkout reaches it.`,
+      `${WF17_DONE} From a fresh worktree, its records were committed through that worktree, never in the main checkout.`,
     );
+    expect(section(WF17, "Done condition")).not.toContain("when the Orchestrator's commit in the main checkout reaches it");
   });
 
   it("G-47.1-8: Workflow 16 step 5 points at the exception", () => {
