@@ -4,17 +4,17 @@ milestone: v3.2
 milestone_name: Branching, safe runs and roadmap
 current_phase: 49
 current_phase_name: Safe runs, recovery and claim check
-status: verifying
-stopped_at: Completed 49-21-PLAN.md
-last_updated: "2026-12-19T12:54:45.392Z"
+status: executing
+stopped_at: Completed 49-22-PLAN.md
+last_updated: "2026-12-19T18:10:31.633Z"
 last_activity: 2026-12-19
 last_activity_desc: Phase 49 execution started
-state_head: 61a788cdc05f9fb724fe6ab3dee1344993787232
+state_head: 86432f5bc7b42eb2ff4102bf635425f38c8df815
 progress:
   total_phases: 5
   completed_phases: 0
-  total_plans: 21
-  completed_plans: 21
+  total_plans: 24
+  completed_plans: 22
   percent: 0
 ---
 
@@ -30,8 +30,8 @@ See: .planning/PROJECT.md (updated 2026-12-16 at the v3.2 milestone start)
 ## Current Position
 
 Phase: 49 (Safe runs, recovery and claim check) — EXECUTING
-Plan: 21 of 21
-Status: Phase complete — ready for verification
+Plan: 23 of 24
+Status: Ready to execute
 Last activity: 2026-12-19 — Phase 49 execution started
 
 
@@ -1064,6 +1064,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 49 P17 | 94min | 3 tasks | 4 files |
 | Phase 49 P20 | 153 min | 3 tasks | 5 files |
 | Phase 49 P21 | 56 min | 3 tasks | 8 files |
+| Phase 49 P22 | 19 min | 3 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -3064,6 +3065,9 @@ Recent decisions affecting current work:
 - [Phase 49]: 49-20: a re-spawn of a returned worktree agent works in the folder its task's newest worktree: note names; while a salvage note of this session names main-checkout, every new agent starts in a fresh worktree (CR-01, D-32)
 - [Phase 49]: Phase 49 plan 49-21: The refill's hold and step 4's count both read three or more, and refillHoldRule fails when the two wordings disagree, so neither can narrow alone
 - [Phase 49]: Phase 49 plan 49-21: T-49-77 stays open in 49-SECURITY.md; closing it is left to the phase verifier and the security audit
+- [Phase 49]: Workflow 05 step 8 spells the ticket placeholder <ID>, since <id> there names a note (plan 49-22)
+- [Phase 49]: A ticket with no known working branch waits for the Architect's working-branch: note in folder <id>-branch, never a human (plan 49-22, D-34)
+- [Phase 49]: Step 8 checks S with git cherry T <b> for the ticket's branches, replacing the review's merge-base --is-ancestor check (plan 49-22, CR-01)
 
 ### Pending Todos
 
@@ -3517,8 +3521,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-19T12:54:45.008Z
-Stopped at: Completed 49-21-PLAN.md
+Last session: 2026-12-19T18:10:31.212Z
+Stopped at: Completed 49-22-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
