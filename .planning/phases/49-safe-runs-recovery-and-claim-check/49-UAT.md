@@ -1,5 +1,5 @@
 ---
-status: complete
+status: diagnosed
 phase: 49-safe-runs-recovery-and-claim-check
 source: [49-VERIFICATION.md]
 started: 2026-12-18T13:34:22Z
@@ -128,7 +128,7 @@ blocked: 0
     - "Install case: ticket B has a commit on b1 before the salvage; assert the gate agent's worktree holds that commit, and a landing whose S lacks it does not record `Ready for UAT`"
     - "Record the human's choice as a decision (CONTEXT D-34) and update T-49-92 / AR-49-19 and 49-REVIEW-DISPOSITION.md CR-01"
     - "Review WR-03, added to this round by Olger on 2026-12-19 ('WR-03 into the gap round') after test 6 showed it live: name the branch and the route for the Orchestrator's queue and note records of a worktree agent, so it never switches the main checkout's branch (test 6: `git switch -c grugops/task-claim-abc-1` in the main checkout) and the records reach `target` with the change; update `_commit-convention.md` §(a) and the Done condition; fix the install case that commits on protected `main` (WR-04) so it asserts the chosen route"
-  debug_session: ""
+  debug_session: "none: root cause taken from 49-REVIEW.md CR-01 and WR-03 (round 4), the verifier's judgment in 49-VERIFICATION.md, and test 6's live run (WR-03); no debug agent was spawned"
 
 ## Deferred Follow-Ups
 
