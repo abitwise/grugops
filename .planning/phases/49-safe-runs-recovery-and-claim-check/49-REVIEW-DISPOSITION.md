@@ -5,64 +5,83 @@ titles: json
 findings:
   - id: CR-01
     severity: critical
-    disposition: fixed
-    title: "A mid-session re-spawn of a worktree agent starts in the dirty main checkout (G-49-1 reopened)"
+    disposition: open
+    title: "After a main-checkout salvage, every later agent of an in-progress ticket works on a new branch without the ticket's change, and the landing can record a change that never landed (confirms AR-49-19)"
   - id: WR-01
     severity: warning
-    disposition: fixed
-    title: "Every other task the refill dispatches works in the checkout that still holds the dead agent's edits"
+    disposition: open
+    title: "The D-32 rule ends with the session, but the dead agent's edits stay in the main checkout"
   - id: WR-02
     severity: warning
-    disposition: fixed
-    title: "A reclaimed task held at the count of three is never asked about again in a later session"
+    disposition: open
+    title: "Only `claim.js` and `note.js` move to the main checkout, so the board, the ticket file, the trace render and the state check split across worktrees"
   - id: WR-03
     severity: warning
-    disposition: fixed
-    title: "\"while three notes\" does not hold the task once a fourth note exists"
+    disposition: open
+    title: "The Orchestrator's main-checkout commit goes either to a protected branch or to a branch that no step ever lands"
   - id: WR-04
     severity: warning
-    disposition: fixed
-    title: "The fresh worktree folder is not ignored on a real host, but both fixtures ignore it"
+    disposition: open
+    title: "The install case commits the Orchestrator's records on protected `main` and asserts the branch stays `main`"
   - id: WR-05
     severity: warning
-    disposition: fixed
-    title: "A worktree agent's queue and note records land on a different branch from its code, against Workflow 05's landing rule"
+    disposition: open
+    title: "The D-32 behaviour test models the rule per folder, and its control asserts round-3 WR-01's broken behaviour"
   - id: WR-06
     severity: warning
-    disposition: fixed
-    title: "The reclaimed path's hold at three is tested only on an empty case"
+    disposition: open
+    title: "\"Such a landing waits for that commit\" contradicts the missing-check result it maps to, and nothing orders the commit before the next dispatch"
+  - id: WR-07
+    severity: warning
+    disposition: open
+    title: "Any `decision` note resets the salvage-left count, not only the human's answer, and the WR-06 test makes that the rule"
   - id: IN-01
     severity: info
-    disposition: fixed
-    title: "The dispatch step says \"nothing else\", but step 6 tells the agent two paths"
+    disposition: open
+    title: "No test checks that Workflow 04's old \"nothing else.\" sentence is gone (confirms the security audit's observation)"
   - id: IN-02
     severity: info
     disposition: open
-    title: "The line column in 49-18.md does not match HEAD"
+    title: "Step 6 writes the literal path `.git/info/exclude`, which does not exist when `.git` is a file"
   - id: IN-03
     severity: info
     disposition: open
-    title: "The two new install cases repeat about 45 lines of fixture setup"
+    title: "The `worktree:` note names no task, and the re-spawn rule says nothing about a folder that is gone"
   - id: IN-04
     severity: info
     disposition: open
-    title: "Session A's \"ended\" pid can be reused"
-  - id: IN-05
-    severity: info
-    disposition: open
-    title: "A fresh worktree at HEAD holds no ignored files"
-  - id: IN-06
-    severity: info
-    disposition: open
-    title: "A second death abandons the first retry branch's commits"
-open: 5
-total: 13
-recorded: 2026-12-18T22:47:24.000Z
+    title: "An ordinary dispatch imports step 6's re-spawn wording: \"after the `adopted` line\" and a notice to the human for every agent"
+open: 12
+total: 12
+recorded: 2026-12-19T14:10:00.000Z
 ---
 
 # Phase 49: Code Review Disposition
 
-The table below is the record for the round-3 review (49-REVIEW.md, 2026-12-18, diff base f37a63e6), which covers only the changes made by gap-closure plans 49-18 and 49-19. Round 3 reuses the ids CR-01, WR-01 to WR-06 and IN-01 to IN-06 for new findings; the round-1 and round-2 findings with those ids are recorded in the sections below. This ledger was built by hand rather than by the disposition script, which drops archived round sections.
+The table below is the record for the round-4 review (49-REVIEW.md, 2026-12-19, diff base 212dbf16), which covers only the changes made by gap-closure plans 49-20 and 49-21. Round 4 reuses the ids CR-01, WR-01 to WR-06 and IN-01 to IN-04 for new findings; the earlier findings with those ids are recorded in the sections below. This ledger was built by hand rather than by the disposition script, which drops archived round sections and takes earlier decisions for reused ids.
+
+| Finding | Severity | Disposition | Source |
+|---------|----------|-------------|--------|
+| CR-01 | critical | open | - |
+| WR-01 | warning | open | - |
+| WR-02 | warning | open | - |
+| WR-03 | warning | open | - |
+| WR-04 | warning | open | - |
+| WR-05 | warning | open | - |
+| WR-06 | warning | open | - |
+| WR-07 | warning | open | - |
+| IN-01 | info | open | - |
+| IN-02 | info | open | - |
+| IN-03 | info | open | - |
+| IN-04 | info | open | - |
+
+Dispositions: `open` (recorded, not yet triaged), `fixed`, `skipped`, `deferred`.
+Set `deferred` by hand and put the reason in the Source cell; both are preserved. A `|` in the reason is kept as prose and escaped on the next run.
+Re-running the gate keeps every row it can. A row the current review no longer reports is kept and its Source cell flagged, so a finding does not leave this record silently. ONE exception: when a finding id is REUSED by a different finding, the earlier decision cannot keep a row — the id is taken — and it is dropped. A RECORDED decision (anything but `open`) is named on the console when that happens; a row still at `open` is replaced silently, because `open` records no decision to lose.
+
+## Round 3 record (review of 2026-12-18 at diff base f37a63e6, moved here by hand)
+
+Moved here by hand from the top of this file when the round-4 review was recorded; rows and dispositions unchanged. The table below is the record for the round-3 review (49-REVIEW.md, 2026-12-18, diff base f37a63e6), which covers only the changes made by gap-closure plans 49-18 and 49-19. Round 3 reuses the ids CR-01, WR-01 to WR-06 and IN-01 to IN-06 for new findings; the round-1 and round-2 findings with those ids are recorded in the sections below. This ledger was built by hand rather than by the disposition script, which drops archived round sections.
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
@@ -79,10 +98,6 @@ The table below is the record for the round-3 review (49-REVIEW.md, 2026-12-18, 
 | IN-04 | info | open | - |
 | IN-05 | info | open | - |
 | IN-06 | info | open | - |
-
-Dispositions: `open` (recorded, not yet triaged), `fixed`, `skipped`, `deferred`.
-Set `deferred` by hand and put the reason in the Source cell; both are preserved. A `|` in the reason is kept as prose and escaped on the next run.
-Re-running the gate keeps every row it can. A row the current review no longer reports is kept and its Source cell flagged, so a finding does not leave this record silently. ONE exception: when a finding id is REUSED by a different finding, the earlier decision cannot keep a row — the id is taken — and it is dropped. A RECORDED decision (anything but `open`) is named on the console when that happens; a row still at `open` is replaced silently, because `open` records no decision to lose.
 
 ## Round 2 record (review of 2026-12-18 at diff base 3adfa362, moved here by hand)
 
