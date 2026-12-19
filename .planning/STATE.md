@@ -4,17 +4,17 @@ milestone: v3.2
 milestone_name: Branching, safe runs and roadmap
 current_phase: 49
 current_phase_name: Safe runs, recovery and claim check
-status: executing
-stopped_at: Completed 49-20-PLAN.md
-last_updated: "2026-12-19T11:55:45.604Z"
+status: verifying
+stopped_at: Completed 49-21-PLAN.md
+last_updated: "2026-12-19T12:54:45.392Z"
 last_activity: 2026-12-19
 last_activity_desc: Phase 49 execution started
-state_head: a57b5a196751f17aa786a53c13fbcb7df1356db1
+state_head: 61a788cdc05f9fb724fe6ab3dee1344993787232
 progress:
   total_phases: 5
   completed_phases: 0
   total_plans: 21
-  completed_plans: 20
+  completed_plans: 21
   percent: 0
 ---
 
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-12-16 at the v3.2 milestone start)
 
 Phase: 49 (Safe runs, recovery and claim check) — EXECUTING
 Plan: 21 of 21
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-12-19 — Phase 49 execution started
 
 
@@ -1063,6 +1063,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 49 P16 | 10 min | 3 tasks | 7 files |
 | Phase 49 P17 | 94min | 3 tasks | 4 files |
 | Phase 49 P20 | 153 min | 3 tasks | 5 files |
+| Phase 49 P21 | 56 min | 3 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -3061,6 +3062,8 @@ Recent decisions affecting current work:
 - [Phase 49]: Plan 49-17: all 18 rows of 49-REVIEW-DISPOSITION.md are fixed, each naming its plan and fix commits and proven by passing tests by name in that run; WR-09 closed by reporting and an Orchestrator decision (D-25)
 - [Phase 49]: 49-20: Workflow 05 step 8 'Write the move' became 'Record the move', so the SCTX-05 guard does not read the verb as a raw context write beside the new WR-05 git log span
 - [Phase 49]: 49-20: a re-spawn of a returned worktree agent works in the folder its task's newest worktree: note names; while a salvage note of this session names main-checkout, every new agent starts in a fresh worktree (CR-01, D-32)
+- [Phase 49]: Phase 49 plan 49-21: The refill's hold and step 4's count both read three or more, and refillHoldRule fails when the two wordings disagree, so neither can narrow alone
+- [Phase 49]: Phase 49 plan 49-21: T-49-77 stays open in 49-SECURITY.md; closing it is left to the phase verifier and the security audit
 
 ### Pending Todos
 
@@ -3514,8 +3517,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-19T11:55:45.154Z
-Stopped at: Completed 49-20-PLAN.md
+Last session: 2026-12-19T12:54:45.008Z
+Stopped at: Completed 49-21-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
