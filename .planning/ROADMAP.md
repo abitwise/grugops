@@ -187,7 +187,7 @@ Full phase details + milestone summary: `milestones/v3.1-ROADMAP.md` · requirem
   4. An agent on an unattended run can report a task or environment problem as a problem-report `observation` note, and `state-check.js` prints an `UNQUEUED` line for each role note that no claimed or done subtask refers to without changing its exit code, tested with fixtures shaped like the OpenCode and Pi 47-16 runs (RECOV-05, UNQ-01)
   5. `install --check` reports a recorded `kitRoot` that does not exist on this machine and a re-install replaces it; the installer's closing notes name `.grugops/factory.config.json` and print the resolved path of its field reference (`<kit>/config/factory.config.md`), and README step 1 says the same (RECOV-04, TIDY-01)
 
-**Plans:** 21/21 plans executed, 19/21 executed (49-08 to 49-17: gap closure round 1; 49-18 and 49-19: UAT gap G-49-1, D-31; 49-20 and 49-21: round-3 review, D-32, D-33)
+**Plans:** 21/24 plans executed (49-08 to 49-17: gap closure round 1; 49-18 and 49-19: UAT gap G-49-1, D-31; 49-20 and 49-21: round-3 review, D-32, D-33; 49-22 to 49-24: UAT gap G-49-5, round-4 review CR-01, WR-03, WR-04, D-34)
 
 Plans:
 **Wave 1**
@@ -238,6 +238,15 @@ Plans:
 
 **Wave 14** *(blocked on Wave 13 completion)*
 - [x] 49-21-PLAN.md — round-3 review (D-32, D-33): hold at three or more `salvage-left:` notes and name the task to a human each time (WR-02, WR-03, WR-06), Workflow 04 spawns follow the worktree rule (WR-01), review and security records, full-suite gate (RECOV-01, RECOV-02, RECOV-03)
+
+**Wave 15** *(blocked on Wave 14 completion)*
+- [ ] 49-22-PLAN.md — UAT gap G-49-5 (D-34): a ticket's fresh worktree starts from the ticket's working branch, and Workflow 05 step 8 checks with `git cherry T` that S holds the ticket's branches (round-4 CR-01) (RECOV-02, RECOV-03)
+
+**Wave 16** *(blocked on Wave 15 completion)*
+- [ ] 49-23-PLAN.md — UAT gap G-49-5 (D-34): a worktree agent's records are committed through its worktree, never in the main checkout, and the main checkout's branch never switches (round-4 WR-03); the install case runs the branch guard (WR-04) (RECOV-02, RECOV-03)
+
+**Wave 17** *(blocked on Wave 16 completion)*
+- [ ] 49-24-PLAN.md — UAT gap G-49-5 (D-34): a worktree landing pushes to the ticket's pull-request branch, a local-main landing while `target` is checked out elsewhere is a missing check, review and security records, full-suite gate (RECOV-01, RECOV-02, RECOV-03)
 
 **Notes**: First because it closes the only major-severity safety todo (a second OOM kill), and its probe rule bounds this milestone's own later runs. The claim-on-spawn check rides here because both it and recovery edit Workflow 17 and the queue readers. At session start, recovery runs before worktree cleanup. Recovery never stashes, cleans, resets, uses `--force` or runs `branch -D`, and nothing stops background work by process name (that kills Node-based host CLIs, the Orchestrator included). `UNQUEUED` is a report line, not a gate: older repositories have notes without claims, and only a recorded decision promotes it. The probe rule is both protocol text and a runnable, because `timeout` is missing on stock macOS and is a pause command on Windows; `--max-old-space-size` does not cap Buffer memory and `ulimit -v` kills node at start. Adding `run-bounded.js` moves `RUNNABLE_SET_STAMP` for every runnable. Prefer an `observation` to a new stop bullet (`WORKFLOW_STOP_BULLET_COUNT`); Workflow 17 text is pinned by `flow-guidance-text.test.ts`. Any `AGENTS.md` edit is its own task, with claim anchors re-measured. The `kitRoot` check is an existence test only, with no OS guessing; whether `install.json` is meant to be committed is tested and documented. Standard patterns; no research phase needed.
 
