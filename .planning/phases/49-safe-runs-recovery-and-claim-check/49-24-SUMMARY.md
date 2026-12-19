@@ -190,7 +190,7 @@ No mutation was committed. In the first T1 run, the case failed earlier, on "the
 - Clean `git clone --no-hardlinks` of 4cdeee86 at `~/.cache/grugops-49-24-gate`, with `node_modules` copied by `cp -a`. 27 of 28 CI gate commands exited 0: the freshness set, build parity, typecheck, platform shapes, foundation guards, kit refs, public-docs vocabulary, story docs, role rules, audit register, claim anchors, banned claims, imperative lexicon, diff disposition, NUL bytes, residual citations, state-check and validate-agent-factory. `check-state-paths.js` exited 1, which deviation 1 fixed and a clean clone of 5fc8e7d9 confirmed. `git status --porcelain` in the copy printed nothing. Both copies were removed by their full paths.
 - No `.ts` source that compiles to committed `.js` changed, so no rebuild was needed.
 - Acceptance greps:
-  - Task 1: `HEAD:` span 1, old span in Workflow 05 0, "first branch instead" 1, "working-branch: note's branch" 1, `G-49-5, WR-03, D-34` in install.test.ts 2. The old span in flow-guidance reads 3 (deviation 2).
+  - Task 1: `HEAD:` span 1, old span in Workflow 05 0, "first branch instead" 1, "working-branch: note's branch" 1, `G-49-5, WR-03, D-34` in install.test.ts 3. The old span in flow-guidance reads 3 (deviation 2).
   - Task 2: `branch refs/heads/<target>` 1, `git worktree list --porcelain` 1.
   - Task 3: `open: 9` 1, `open: 12` 0, `T-49-111` 2, "accepted by" 2 before and 2 after.
 
