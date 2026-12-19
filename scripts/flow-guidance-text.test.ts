@@ -96,9 +96,11 @@ describe("Workflow 17 reads as one command per step (plan 41-04; RUN-05, D-01, D
       "An agent started in a fresh worktree changes files only there. " +
         "It runs every `claim.js` and `note.js` command from the main checkout, where the Orchestrator runs. " +
         "From the worktree, both programs look for `.grugops/` in the worktree, not in the main checkout. " +
-        // 2026-12-19, plan 49-20 (WR-05, D-33): the Orchestrator commits those records in the main checkout.
-        "The Orchestrator commits that agent's queue and note records in the main checkout after each return, per `## Commit`.",
+        // 2026-12-19, plan 49-20 (WR-05, D-33): the Orchestrator commits those records after each return.
+        // 2026-12-19, plan 49-23 (WR-03, D-34): through the agent's worktree, never in the main checkout.
+        "The Orchestrator commits that agent's queue and note records through its worktree after each return, per `## Commit`.",
     );
+    expect(steps).not.toContain("The Orchestrator commits that agent's queue and note records in the main checkout after each return");
     expect(steps).not.toContain("An agent started in a fresh worktree per `## Session start`");
     expect(steps.split("\n").find((l) => l.startsWith("1. "))).toBeDefined();
     expect(steps.indexOf("from the main checkout, where the Orchestrator runs")).toBeLessThan(steps.indexOf("\n1. "));
@@ -276,10 +278,36 @@ describe("Workflow 17 reads as one command per step (plan 41-04; RUN-05, D-01, D
     expect(WF17).toContain("Coordination is ONLY through the on-disk substrate");
   });
 
-  it("leaves the frozen `## Commit` section word for word", () => {
-    expect(section(WF17, "Commit").trim()).toBe(
+  // 2026-12-19, plan 49-23 (WR-03, D-34): the frozen first paragraph stays word for word; a second paragraph names the
+  // worktree route of a worktree agent's records.
+  it("leaves the frozen first paragraph of `## Commit` word for word", () => {
+    expect(section(WF17, "Commit").trim().split("\n\n")[0]).toBe(
       "Commit the queue and context state this workflow advanced per `agent-factory/_commit-convention.md` — branch guard first (never a protected branch), then `type(scope): summary`. The artifacts are the moved subtask records and any `notes/` / derived `index.*` that `context-io.ts` produced. This workflow claims and schedules work; it never merges and never deploys.",
     );
+  });
+
+  it("commits a worktree agent's records through its worktree, never in the main checkout (plan 49-23, WR-03, D-34)", () => {
+    const route = [
+      "While session start step 4 calls for a fresh worktree, commit a worktree agent's records through its worktree, never in the main checkout.",
+      "That worktree is the folder its task's newest `worktree:` note names.",
+      "After each return, copy the task's context folder from the main checkout to the same path there.",
+      "Copy the task's queue file to the same path there too.",
+      "For a copy of that file in another queue folder there, run `git -C <worktree> rm -q -- <path>`.",
+      "Copy folder `<id>-branch` and the queue file of its task there too, when they exist.",
+      "Commit nothing through the worktree of an Architect task from `## Session start` step 6.",
+      "Stage the records with `git -C <worktree> add -- .grugops`.",
+      "When `git -C <worktree> diff --cached --quiet` then exits `0`, make no commit.",
+      "Otherwise commit them with `git -C <worktree> commit`, naming the task in the message.",
+      "Make that commit before session start step 6 makes the ticket's next worktree, so that worktree starts with these records.",
+      "Never switch the main checkout's branch while that rule is on.",
+      "The main checkout keeps its own copies of the records, uncommitted.",
+      "Name those copies to the human at the session's end, since git refuses a pull of `target` over them.",
+    ];
+    expect(route).toHaveLength(14);
+    const paragraphs = section(WF17, "Commit").trim().split("\n\n");
+    expect(paragraphs).toHaveLength(2);
+    expect(paragraphs[1]).toBe(route.join(" "));
+    expect(occurrences(WF17, "git -C <worktree> ")).toBe(4);
   });
 });
 

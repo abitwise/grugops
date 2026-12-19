@@ -13092,6 +13092,19 @@ describe("bounded runner and recovery tool on a host (BOUND-01, RECOV-02, RECOV-
     expect(control.status, control.all).toBe(0);
     expect(d32Fires("T9")).toBe(false);
 
+    // Plan 49-23 (G-49-5, D-34): ABC-2's Architect answer, planted before T2's claim, so plan 49-22's start rule gives T2
+    // `HEAD`. The case models only that task's records (its queue file and its folder), not its agent or its worktree.
+    writeFileSync(join(target, ".grugops", "queue", "pending", "ABC-2-branch.md"), "# subtask ABC-2-branch\nref: .grugops/context/ABC-2-branch/\n");
+    const claimArch = host(target, sessionB, "claim.js", "claim", "ABC-2-branch", "--by", "grugops-architect-design");
+    expect(claimArch.status, claimArch.all).toBe(0);
+    const archNote = host(target, sessionB, "note.js", "add", "ABC-2-branch", "--kind", "observation", "--by", "architect-design", "--confidence", "low", "--ref", "ABC-2", "--body", "working-branch: none");
+    expect(archNote.status, archNote.all).toBe(0);
+    const archDone = host(target, sessionB, "claim.js", "done", "ABC-2-branch");
+    expect(archDone.status, archDone.all).toBe(0);
+    expect(existsSync(join(target, ".grugops", "queue", "done", "ABC-2-branch.md"))).toBe(true);
+    const ticketBranch = spawnSync("git", step6StartCheck(wf17, "ABC-2"), { cwd: target, env: base, encoding: "utf8", timeout: 30_000 });
+    expect(ticketBranch.status, "PREMISE: git has no `grugops/ticket-to-pr-ABC-2`, so the `none` answer decides the start").toBe(1);
+
     // The refill dispatches T2, an ordinary pending task: claim, then step 6's commands. The folder is already ignored.
     const claimT2 = host(target, sessionB, "claim.js", "claim", "T2", "--by", "grugops-qe-e2e");
     expect(claimT2.status, claimT2.all).toBe(0);
@@ -13100,7 +13113,7 @@ describe("bounded runner and recovery tool on a host (BOUND-01, RECOV-02, RECOV-
     const second = spawnSync("git", check, { cwd: target, env: base, encoding: "utf8", timeout: 30_000 });
     expect(second.status, "a second worktree finds the folder ignored").toBe(0);
     expect(readFileSync(excludePath, "utf8").split("\n").filter((l) => l === line), "no second exclude line").toHaveLength(1);
-    // Plan 49-22 (G-49-5, CR-01, D-34): this case tests step 6's mechanics, not its start, so `<start>` is `HEAD`.
+    // Plan 49-23 (D-34): the Architect's `working-branch: none` note planted above is why T2's `<start>` is `HEAD`.
     const addedT2 = spawnSync("git", step6WorktreeAdd(wf17, "grugops/work/T2-1", "T2-1", "HEAD"), { cwd: target, env: base, encoding: "utf8", timeout: 30_000 });
     expect(addedT2.status, addedT2.stderr).toBe(0);
     expect(status(), "T2's step-6 commands left the main checkout's status as it was").toBe(statusT2);
@@ -13114,9 +13127,10 @@ describe("bounded runner and recovery tool on a host (BOUND-01, RECOV-02, RECOV-
 
     // 2026-12-19, plan 49-20 (WR-05, D-33): the rule read from the kit. Workflow 17 `## Steps` names who commits a
     // worktree agent's records and where, and Workflow 05's landing records hold the one command that checks a note.
+    // Plan 49-23 (G-49-5, WR-03, D-34): those records go through the agent's worktree, never in the main checkout.
     expect(stepsAt >= 0 && stepsEnd > stepsAt, "PREMISE: Workflow 17 has a `## Steps` section").toBe(true);
-    expect(wf17.slice(stepsAt, stepsEnd).join("\n"), "PREMISE: Workflow 17 `## Steps` lost the WR-05 commit sentence").toContain(
-      "The Orchestrator commits that agent's queue and note records in the main checkout after each return, per `## Commit`.",
+    expect(wf17.slice(stepsAt, stepsEnd).join("\n"), "PREMISE: Workflow 17 `## Steps` lost the WR-03 commit sentence").toContain(
+      "The Orchestrator commits that agent's queue and note records through its worktree after each return, per `## Commit`.",
     );
     const wf05 = readFileSync(join(REPO_ROOT, "agent-factory", "workflows", "05-pr-quality-gate.md"), "utf8").split("\n");
     const landingRecords = wf05.find((l) => l.startsWith("   **The landing records.**"));
@@ -13139,22 +13153,106 @@ describe("bounded runner and recovery tool on a host (BOUND-01, RECOV-02, RECOV-
     expect(uncommitted.stdout, "an uncommitted note reads as a missing check in the main checkout").toBe("");
     expect(noteCommit(t2Tree).stdout, "T holds none of the records").toBe("");
 
-    // The Orchestrator's commit per Workflow 17 `## Commit`, in the main checkout, staging `.grugops/` by path only.
-    git(target, "add", "--", ".grugops");
-    git(target, "commit", "-q", "-m", "chore(queue): record T2 notes");
-    const committedNote = noteCommit(target);
+    // Plan 49-23 (WR-04, D-34): the branch guard of `_commit-convention.md` section (a), run in the main checkout.
+    const convention = readFileSync(join(REPO_ROOT, "agent-factory", "_commit-convention.md"), "utf8");
+    expect(convention, "PREMISE: section (a) reads the branch with `git rev-parse --abbrev-ref HEAD`").toContain("\ngit rev-parse --abbrev-ref HEAD\n");
+    const configPath = join(target, ".grugops", "factory.config.json");
+    const config = existsSync(configPath) ? (JSON.parse(readFileSync(configPath, "utf8")) as { delivery?: { target?: string } }) : {};
+    expect(config.delivery?.target, "PREMISE: no `delivery.target`, so the default `main` joins the protected set").toBeUndefined();
+    const protectedSet = new Set(["main", "master", config.delivery?.target ?? "main"]);
+    const guarded = git(target, "rev-parse", "--abbrev-ref", "HEAD");
+    expect(guarded).toBe("main");
+    expect(protectedSet.has(guarded), "the main checkout is on a protected branch").toBe(true);
+
+    // Workflow 17 `## Commit` (plan 49-23, WR-03, D-34): the four `git -C <worktree> ` spans of the route, one of each.
+    const commitAt = wf17.findIndex((l) => l.startsWith("## Commit"));
+    expect(commitAt, "PREMISE: Workflow 17 has a `## Commit` section").toBeGreaterThanOrEqual(0);
+    const commitEnd = wf17.findIndex((l, i) => i > commitAt && l.startsWith("## "));
+    const commitText = wf17.slice(commitAt + 1, commitEnd === -1 ? undefined : commitEnd).join("\n");
+    const routeSpans = codeSpans(commitText).filter((c) => c.startsWith("git -C <worktree> "));
+    const routeSpan = (opening: string): string => {
+      const hits = routeSpans.filter((c) => c.startsWith(`git -C <worktree> ${opening}`));
+      expect(hits.length, `\`## Commit\` holds exactly one \`git -C <worktree> ${opening}\` span`).toBe(1);
+      return hits[0] as string;
+    };
+    const [rmSpan, addSpan, quietSpan, commitSpan] = ["rm -q --", "add -- .grugops", "diff --cached --quiet", "commit"].map(routeSpan);
+    /** Runs one route span with `<worktree>` and `<path>` filled, the main checkout as its working directory. */
+    const route = (span: string, extra: string[] = [], path = "") => {
+      const filled = span.replace("<worktree>", ".claude/worktrees/T2-1").replace("<path>", path);
+      expect(filled).not.toContain("<");
+      const [cmd, ...args] = filled.split(" ");
+      expect(cmd).toBe("git");
+      return spawnSync("git", [...args, ...extra], { cwd: target, env: base, encoding: "utf8", timeout: 30_000 });
+    };
+    // The one `## Commit` sentence that opens "Copy folder ", and its `<id>-branch` span, `<id>` filled (D-34).
+    const copyFolder = commitText.split(/(?<=\.)\s+/).filter((t) => t.startsWith("Copy folder "));
+    expect(copyFolder.length, "`## Commit` holds exactly one sentence that opens \"Copy folder \"").toBe(1);
+    const branchSpans = codeSpans(copyFolder[0] as string).filter((c) => c.endsWith("-branch"));
+    expect(branchSpans).toEqual(["<id>-branch"]);
+    const archFolder = (branchSpans[0] as string).replace("<id>", "ABC-2");
+    /** The queue file of `task` in the main checkout, relative, in whichever queue folder holds it. */
+    const queueFileOf = (task: string): string => {
+      const found = [`pending/${task}.md`, `claimed/${task}/${task}.md`, `done/${task}.md`]
+        .map((q) => `.grugops/queue/${q}`)
+        .filter((q) => existsSync(join(target, ...q.split("/"))));
+      expect(found.length, `one queue file of ${task} in the main checkout`).toBe(1);
+      return found[0] as string;
+    };
+    /** The copies the route names: T2's folder and queue file, the stale copy removed, then the Architect task's. */
+    const copyRecords = (): void => {
+      for (const task of ["T2", archFolder]) {
+        const folder = `.grugops/context/${task}`;
+        if (existsSync(join(target, ...folder.split("/")))) cpSync(join(target, ...folder.split("/")), join(t2Tree, ...folder.split("/")), { recursive: true });
+        const file = queueFileOf(task);
+        mkdirSync(dirname(join(t2Tree, ...file.split("/"))), { recursive: true });
+        cpSync(join(target, ...file.split("/")), join(t2Tree, ...file.split("/")));
+        const tracked = git(t2Tree, "ls-files", ".grugops/queue").split("\n");
+        for (const stale of tracked.filter((l) => l.endsWith(`/${task}.md`) && l !== file)) {
+          const removed = route(rmSpan, [], stale);
+          expect(removed.status, removed.stderr).toBe(0);
+        }
+      }
+    };
+
+    // The Orchestrator's commit per Workflow 17 `## Commit`, through T2's worktree, on its unprotected branch.
+    copyRecords();
+    const added = route(addSpan);
+    expect(added.status, added.stderr).toBe(0);
+    expect(route(quietSpan).status, "the copied records are staged in the worktree").toBe(1);
+    const committed = route(commitSpan, ["-q", "-m", "chore(queue): record T2 notes"]);
+    expect(committed.status, committed.stderr).toBe(0);
+    const committedNote = noteCommit(t2Tree);
     expect(committedNote.status, committedNote.stderr).toBe(0);
-    expect(committedNote.stdout.trim()).toMatch(/^[0-9a-f]{7,}$/);
-    expect(noteCommit(t2Tree).stdout, "T still holds none of the records").toBe("");
-    expect(git(target, "rev-parse", "HEAD~1"), "the Orchestrator's commit sits on the kept HEAD").toBe(headBefore);
-    const committedPaths = git(target, "show", "--name-only", "--format=", "HEAD").split("\n").filter((l) => l !== "");
-    expect(committedPaths.length).toBeGreaterThan(0);
+    expect(committedNote.stdout.trim(), "the note check finds the commit in T2's worktree").toMatch(/^[0-9a-f]{7,}$/);
+    expect(noteCommit(target).stdout, "the main checkout made no commit of the note").toBe("");
+    const t2Branch = git(t2Tree, "rev-parse", "--abbrev-ref", "HEAD");
+    expect(t2Branch).toBe("grugops/work/T2-1");
+    expect(protectedSet.has(t2Branch), "the records commit sits on an unprotected branch").toBe(false);
+    expect(git(t2Tree, "rev-parse", "HEAD~1"), "the records commit sits on T2's start").toBe(headBefore);
+    const committedPaths = git(t2Tree, "show", "--name-only", "--format=", "HEAD").split("\n").filter((l) => l !== "");
     expect(committedPaths.filter((l) => !l.startsWith(".grugops/")), "the commit holds only `.grugops/` paths").toEqual([]);
+    expect(committedPaths.some((l) => l.startsWith(`.grugops/context/${archFolder}/`)), committedPaths.join("\n")).toBe(true);
+    expect(committedPaths, "the Architect task's queue file travels with T2's records").toContain(`.grugops/queue/done/${archFolder}.md`);
+    const trackedT2 = git(t2Tree, "ls-files", ".grugops/queue").split("\n").filter((l) => l.endsWith("/T2.md"));
+    expect(trackedT2, "the worktree tracks T2's queue file once").toEqual([".grugops/queue/claimed/T2/T2.md"]);
+
+    // A second run with nothing new stages nothing, so no commit is made.
+    const t2Head = git(t2Tree, "rev-parse", "HEAD");
+    copyRecords();
+    const addedAgain = route(addSpan);
+    expect(addedAgain.status, addedAgain.stderr).toBe(0);
+    expect(route(quietSpan).status, "a second run with nothing new stages nothing").toBe(0);
+    expect(git(t2Tree, "rev-parse", "HEAD")).toBe(t2Head);
+
     const afterCommit = status();
     expect(afterCommit, "the dead agent's tracked edit stays uncommitted").toContain("notes.txt");
     expect(afterCommit, "the dead agent's untracked file stays").toContain("sub.test.js");
     expect(afterCommit.split("\n").some((l) => l.startsWith("?? .claude/")), afterCommit).toBe(false);
-    const headAfterCommit = git(target, "rev-parse", "HEAD");
+    const noteId = (noted as RegExpExecArray)[1] as string;
+    expect(
+      git(target, "ls-files", "--others", "--exclude-standard", "--", ".grugops/context/T2").split("\n"),
+      "the main checkout keeps T2's note copy, uncommitted",
+    ).toContain(`.grugops/context/T2/notes/${noteId}.md`);
 
     // Control for WR-04: with the exclude file back at its earlier bytes, the worktrees show as untracked.
     const statusBeforeControl = status();
@@ -13165,15 +13263,13 @@ describe("bounded runner and recovery tool on a host (BOUND-01, RECOV-02, RECOV-
     expect(status()).toBe(statusBeforeControl);
 
     // D-15: the planted bytes, the staged entries, `.gitignore`, HEAD and the branch of the main checkout are as kept.
-    // The Orchestrator's WR-05 commit moved HEAD by one commit of `.grugops/` paths only, so the staged entries
-    // outside `.grugops/` are compared, and HEAD is that commit on the kept HEAD.
-    const outsideQueue = (stage: string): string => stage.split("\n").filter((l) => !l.split("\t")[1]?.startsWith(".grugops/")).join("\n");
+    // The main checkout made no commit and switched no branch. claim.js moves queue files by rename on disk and never
+    // writes the index, so the staged entries compare whole.
     expect(readFileSync(join(target, "notes.txt"), "utf8")).toBe(planted);
     expect(readFileSync(join(target, "sub.test.js"), "utf8")).toBe(plantedTest);
-    expect(outsideQueue(git(target, "ls-files", "--stage"))).toBe(outsideQueue(stagedBefore));
+    expect(git(target, "ls-files", "--stage")).toBe(stagedBefore);
     expect(existsSync(gitignorePath) ? readFileSync(gitignorePath) : null).toEqual(gitignoreBefore);
-    expect(git(target, "rev-parse", "HEAD")).toBe(headAfterCommit);
-    expect(git(target, "rev-parse", "HEAD~1")).toBe(headBefore);
+    expect(git(target, "rev-parse", "HEAD")).toBe(headBefore);
     expect(git(target, "symbolic-ref", "HEAD")).toBe(branchBefore);
   }, 180_000);
 
