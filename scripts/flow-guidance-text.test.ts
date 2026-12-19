@@ -3643,6 +3643,27 @@ describe("the landing binds the tip to S and the gate's records (47.1-17; CR-01,
     }
   });
 
+  // 2026-12-19, plan 49-22 (CR-01, D-34): S holds every commit of the ticket's branches, and after the Architect route of
+  // Workflow 17 session start step 6, S carries a change besides the gate's records. Each check sits before ANY_MISSING.
+  it("CR-01, D-34: step 8 checks with `git cherry T` that S holds the ticket's branches, and after a `working-branch:` note that S changes a file outside the records (plan 49-22)", () => {
+    const head = step(WF05, 8);
+    const diffCheck = "`git diff --name-only S T`, with one `:(exclude)` pathspec per record, prints nothing.";
+    const cherry = [
+      "For each branch `<b>` the ticket's `worktree:` notes name, `git cherry T <b>` exits `0` and prints no `+` line.",
+      "The same holds for `grugops/ticket-to-pr-<ID>`, when git has that branch.",
+      "With the diff check above, this shows S holds every commit of those branches.",
+    ];
+    expect(head, "the cherry sentences follow the `git diff --name-only S T` sentence").toContain([diffCheck, ...cherry].join(" "));
+    const skip = "A working branch that changes the skip registry never lands by agent.";
+    const change = [
+      "When folder `<ID>-branch` holds a `working-branch:` note, `git diff --quiet B S` with one `:(exclude)` pathspec per record exits `1`.",
+      "So S carries a change besides the gate's records.",
+    ];
+    expect(head, "the change check follows the skip-registry sentence").toContain([skip, ...change].join(" "));
+    for (const sentence of [...cherry, ...change]) expect(head.indexOf(sentence), sentence).toBeLessThan(head.indexOf(ANY_MISSING));
+    expect(occurrences(WF05, "git cherry T "), "one `git cherry T` span in Workflow 05").toBe(1);
+  });
+
   it("CR-01: the precondition that asked for the tip to equal S on a clean tree is gone", () => {
     const head = step(WF05, 8);
     expect(head).not.toContain("The working branch tip equals S, and the working tree is clean.");

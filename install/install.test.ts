@@ -12536,6 +12536,49 @@ describe("bounded runner and recovery tool on a host (BOUND-01, RECOV-02, RECOV-
     expect(cmd).toBe("git");
     return args;
   };
+  /** Workflow 05 `## Steps` step 8, its numbered line (plan 49-22, G-49-5, CR-01, D-34). */
+  const step8Line = (wf05: string[]): string => {
+    const steps = wf05.findIndex((l) => l.startsWith("## Steps"));
+    const at = wf05.findIndex((l, i) => i > steps && l.startsWith("8. "));
+    expect(steps >= 0 && at > steps, "PREMISE: Workflow 05 `## Steps` has a step 8").toBe(true);
+    return wf05[at] as string;
+  };
+  /** The sentences of Workflow 05 step 8 (plan 49-22, D-34). */
+  const step8Sentences = (wf05: string[]): string[] => step8Line(wf05).replace(/^8\. /, "").split(/(?<=\.) /);
+  /** One `:(exclude)` pathspec per record of step 8's records sentence, `<ID>` filled (plan 49-22, CR-01). */
+  const step8Excludes = (wf05: string[], id: string): string[] => {
+    const line = step8Line(wf05);
+    const from = line.indexOf("The gate's records are");
+    const to = line.indexOf("Commit them on the working branch", from);
+    expect(from >= 0 && to > from, "PREMISE: step 8 names the gate's records").toBe(true);
+    const records = codeSpans(line.slice(from, to)).map((r) => r.replaceAll("<ID>", id));
+    expect(records.length, "PREMISE: step 8 names seven records").toBe(7);
+    return records.map((r) => `:(exclude)${r}`);
+  };
+  /**
+   * The step-8 spans that open `opening`, a span repeated word for word counted once. Empty when the kit lost the
+   * check, so a case that models the landing from the kit lands without it and fails on its landing note (plan 49-22).
+   */
+  const step8Spans = (wf05: string[], opening: string): string[] => {
+    const hits = [...new Set(codeSpans(step8Line(wf05)).filter((c) => c.startsWith(opening)))];
+    expect(hits.length, `step 8 holds at most one distinct span that opens "${opening}"`).toBeLessThanOrEqual(1);
+    return hits;
+  };
+  /** A gate records commit on `tree`'s branch at `memory-bank/plans/board.md`, one of step 8's records: S before, T after. */
+  const gateRecordsCommit = (tree: string, task: string, env: NodeJS.ProcessEnv): { S: string; T: string } => {
+    const run = (...args: string[]): string => {
+      const g = spawnSync("git", args, { cwd: tree, env, encoding: "utf8", timeout: 30_000 });
+      expect(g.status, `git ${args.join(" ")}\n${g.stderr}`).toBe(0);
+      return g.stdout.trim();
+    };
+    const S = run("rev-parse", "HEAD");
+    const record = join(tree, "memory-bank", "plans", "board.md");
+    mkdirSync(dirname(record), { recursive: true });
+    appendFileSync(record, `| ${task} | gate result recorded |\n`);
+    run("add", "--", "memory-bank/plans/board.md");
+    run("commit", "-q", "-m", `chore(${task}): gate records`);
+    return { S, T: run("rev-parse", "HEAD") };
+  };
   /** The code spans of Workflow 17 session start step 6, its numbered line and its sub-bullets (plan 49-20, CR-01). */
   const step6Spans = (wf17: string[]): string[] => {
     const start = wf17.findIndex((l) => l.startsWith("## Session start"));
@@ -13262,7 +13305,57 @@ describe("bounded runner and recovery tool on a host (BOUND-01, RECOV-02, RECOV-
     expect(worktreeFirsts("T3").at(-1)).toBe(worktreeLine("T3-1", "grugops/work/T3-1"));
     expect(worktreeFirsts("T4").at(-1)).toBe(worktreeLine("T4-1", "grugops/work/T4-1"));
 
-    // Plan 49-22 Task 3 adds the landing part here: the step-8 `git cherry T` check on T3's and T4's chains.
+    // Plan 49-22 (CR-01, D-34): the landing, modelled from Workflow 05 step 8. After a gate records commit (S before it,
+    // T after), the step-8 `git cherry T <b>` span runs for each branch the ticket's `worktree:` notes name, and for
+    // `grugops/ticket-to-pr-ABC-2` because git has it. The landing writes its `Ready for UAT` note only when every run
+    // exits 0 with no `+` line. T3's chain holds the engineer's commit; T4's, started from `HEAD`, does not.
+    const wf05 = readFileSync(join(REPO_ROOT, "agent-factory", "workflows", "05-pr-quality-gate.md"), "utf8").split("\n");
+    const excludes = step8Excludes(wf05, "ABC-2");
+    expect(excludes, "PREMISE: `memory-bank/plans/board.md` is one of step 8's records").toContain(":(exclude)memory-bank/plans/board.md");
+    const cherrySpans = step8Spans(wf05, "git cherry T ");
+    const prSentence = step8Sentences(wf05).find((x) => x.startsWith("The same holds for `grugops/ticket-to-pr-"));
+    const ticketBranches = (): string[] => {
+      const named = [...worktreeFirsts("T3"), ...worktreeFirsts("T4")].map((f) => f.split(" ")[2] as string);
+      if (prSentence !== undefined && gitRun(target, step6StartCheck(wf17, "ABC-2")).status === 0) {
+        named.push((codeSpans(prSentence)[0] as string).replaceAll("<ID>", "ABC-2"));
+      }
+      return [...new Set(named)];
+    };
+    const cherry = (span: string, tree: string, t: string, b: string) => {
+      const [cmd, ...args] = span.split(" ").map((w) => (w === "T" ? t : w === "<b>" ? b : w));
+      expect(cmd).toBe("git");
+      expect(args.join(" ")).not.toContain("<");
+      return gitRun(tree, args);
+    };
+    const landingFirsts = (folder: string): string[] => {
+      const read = host(target, sessionB, "note.js", "read", folder);
+      expect(read.status, read.all).toBe(0);
+      return firstBodyLinesOf(read.stdout).filter((f) => f.startsWith("Ready for UAT"));
+    };
+    const land = (task: string, tree: string): { S: string; T: string; plus: string[] } => {
+      const chain = gateRecordsCommit(tree, task, base);
+      const diff = gitRun(tree, ["diff", "--name-only", chain.S, chain.T, "--", ...excludes]);
+      expect(diff.status, diff.stderr).toBe(0);
+      expect(diff.stdout, `${task}'s commits after S change only the gate's records`).toBe("");
+      const runs = cherrySpans.flatMap((span) => ticketBranches().map((b) => cherry(span, tree, chain.T, b)));
+      const plus = runs.flatMap((r) => r.stdout.split("\n").filter((l) => l.startsWith("+")));
+      if (runs.every((r) => r.status === 0) && plus.length === 0) {
+        const body = `Ready for UAT: ABC-2 landed, S ${chain.S}, target main\nthe landing of ${task}`;
+        const noted = host(target, sessionB, "note.js", "add", task, "--kind", "observation", "--by", "qe-e2e", "--confidence", "high", "--ref", "ABC-2", "--body", body);
+        expect(noted.status, noted.all).toBe(0);
+      }
+      return { ...chain, plus };
+    };
+    expect(ticketBranches().sort(), "the ticket's branches").toEqual(["grugops/ticket-to-pr-ABC-2", "grugops/work/T3-1", "grugops/work/T4-1"]);
+    const t3Landing = land("T3", t3Tree);
+    expect(t3Landing.plus, "S of T3 holds every commit of the ticket's branches").toEqual([]);
+    expect(landingFirsts("T3"), "T3's landing writes its `Ready for UAT` note").toHaveLength(1);
+    const t4Landing = land("T4", t4Tree);
+    expect(t4Landing.plus, "S of T4 lacks the engineer's commit, a missing check (CR-01)").toContain(`+ ${engineerSha}`);
+    expect(landingFirsts("T4"), "T4's landing writes no landing note").toEqual([]);
+    // A branch git does not have makes the span exit non-zero, which counts as missing (T-49-103).
+    expect(cherrySpans.length, "step 8 holds the `git cherry T` check").toBe(1);
+    expect(cherry(cherrySpans[0] as string, t3Tree, t3Landing.T, "grugops/no-such-branch").status).not.toBe(0);
 
     // D-15: the main checkout's bytes, status, staged entries, HEAD and branch are as before the worktrees.
     expect(readFileSync(join(target, "notes.txt"), "utf8")).toBe(planted);
@@ -13496,7 +13589,40 @@ describe("bounded runner and recovery tool on a host (BOUND-01, RECOV-02, RECOV-
     const t8Note = host(target, sessionB, "note.js", "add", "T8", "--kind", "observation", "--by", "orchestrator", "--confidence", "high", "--ref", "ABC-4", "--body", `${worktreeLine("T8-1", "grugops/work/T8-1")}\nthe gate agent grugops-qe-e2e works there`);
     expect(t8Note.status, t8Note.all).toBe(0);
 
-    // Plan 49-22 Task 3 adds the landing part here: the step-8 `git diff --quiet B S` check on T6's and T8's chains.
+    // Plan 49-22 (D-34): the landing, modelled from Workflow 05 step 8. After a gate records commit (S before it, T after)
+    // and with B from `git merge-base main T`, a ticket whose folder `<ID>-branch` holds a `working-branch:` note lands
+    // only when the step-8 `git diff --quiet B S` span with the records excluded exits 1. T6's S holds the engineer's
+    // change; T8's, started from `HEAD` after `working-branch: none`, holds only records.
+    const wf05 = readFileSync(join(REPO_ROOT, "agent-factory", "workflows", "05-pr-quality-gate.md"), "utf8").split("\n");
+    const changeSpans = step8Spans(wf05, "git diff --quiet B S");
+    const changeSentence = step8Sentences(wf05).find((x) => x.includes("`git diff --quiet B S`"));
+    const changeFolder = changeSentence === undefined ? undefined : codeSpans(changeSentence).find((c) => c.endsWith("-branch"));
+    const landingFirsts = (folder: string): string[] => firstsOf(folder, "Ready for UAT");
+    const land = (task: string, tree: string, id: string): number | null => {
+      const excludes = step8Excludes(wf05, id);
+      const chain = gateRecordsCommit(tree, task, base);
+      const diff = gitRun(tree, ["diff", "--name-only", chain.S, chain.T, "--", ...excludes]);
+      expect(diff.status, diff.stderr).toBe(0);
+      expect(diff.stdout, `${task}'s commits after S change only the gate's records`).toBe("");
+      const b = git(tree, "merge-base", "main", chain.T);
+      let changeExit: number | null = null;
+      if (changeSpans.length === 1 && changeFolder !== undefined && firstsOf(changeFolder.replaceAll("<ID>", id), "working-branch: ").length > 0) {
+        const [cmd, ...args] = (changeSpans[0] as string).split(" ").map((w) => (w === "B" ? b : w === "S" ? chain.S : w));
+        expect(cmd).toBe("git");
+        changeExit = gitRun(tree, [...args, "--", ...excludes]).status;
+      }
+      if (changeExit === null || changeExit === 1) {
+        const body = `Ready for UAT: ${id} landed, S ${chain.S}, target main\nthe landing of ${task}`;
+        const noted = host(target, sessionB, "note.js", "add", task, "--kind", "observation", "--by", "qe-e2e", "--confidence", "high", "--ref", id, "--body", body);
+        expect(noted.status, noted.all).toBe(0);
+      }
+      return changeExit;
+    };
+    expect(land("T6", t6Tree, "ABC-3"), "S of T6 carries a change besides the gate's records").toBe(1);
+    expect(landingFirsts("T6"), "T6's landing writes its `Ready for UAT` note").toHaveLength(1);
+    const t8Exit = land("T8", t8Tree, "ABC-4");
+    expect(landingFirsts("T8"), "T8's records-only landing writes no landing note (D-34)").toEqual([]);
+    expect(t8Exit, "S of T8 holds only the gate's records, a missing check").toBe(0);
 
     // D-15: the main checkout's bytes, status, staged entries, HEAD and branch are as before the worktrees.
     expect(readFileSync(join(target, "notes.txt"), "utf8")).toBe(planted);
