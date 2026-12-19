@@ -187,7 +187,7 @@ Full phase details + milestone summary: `milestones/v3.1-ROADMAP.md` · requirem
   4. An agent on an unattended run can report a task or environment problem as a problem-report `observation` note, and `state-check.js` prints an `UNQUEUED` line for each role note that no claimed or done subtask refers to without changing its exit code, tested with fixtures shaped like the OpenCode and Pi 47-16 runs (RECOV-05, UNQ-01)
   5. `install --check` reports a recorded `kitRoot` that does not exist on this machine and a re-install replaces it; the installer's closing notes name `.grugops/factory.config.json` and print the resolved path of its field reference (`<kit>/config/factory.config.md`), and README step 1 says the same (RECOV-04, TIDY-01)
 
-**Plans:** 22/24 plans executed (49-08 to 49-17: gap closure round 1; 49-18 and 49-19: UAT gap G-49-1, D-31; 49-20 and 49-21: round-3 review, D-32, D-33; 49-22 to 49-24: UAT gap G-49-5, round-4 review CR-01, WR-03, WR-04, D-34)
+**Plans:** 23/24 plans executed (49-08 to 49-17: gap closure round 1; 49-18 and 49-19: UAT gap G-49-1, D-31; 49-20 and 49-21: round-3 review, D-32, D-33; 49-22 to 49-24: UAT gap G-49-5, round-4 review CR-01, WR-03, WR-04, D-34)
 
 Plans:
 **Wave 1**
@@ -243,7 +243,7 @@ Plans:
 - [x] 49-22-PLAN.md — UAT gap G-49-5 (D-34): a ticket's fresh worktree starts from the ticket's working branch, and Workflow 05 step 8 checks with `git cherry T` that S holds the ticket's branches (round-4 CR-01) (RECOV-02, RECOV-03)
 
 **Wave 16** *(blocked on Wave 15 completion)*
-- [ ] 49-23-PLAN.md — UAT gap G-49-5 (D-34): a worktree agent's records are committed through its worktree, never in the main checkout, and the main checkout's branch never switches (round-4 WR-03); the install case runs the branch guard (WR-04) (RECOV-02, RECOV-03)
+- [x] 49-23-PLAN.md — UAT gap G-49-5 (D-34): a worktree agent's records are committed through its worktree, never in the main checkout, and the main checkout's branch never switches (round-4 WR-03); the install case runs the branch guard (WR-04) (RECOV-02, RECOV-03)
 
 **Wave 17** *(blocked on Wave 16 completion)*
 - [ ] 49-24-PLAN.md — UAT gap G-49-5 (D-34): a worktree landing pushes to the ticket's pull-request branch, a local-main landing while `target` is checked out elsewhere is a missing check, review and security records, full-suite gate (RECOV-01, RECOV-02, RECOV-03)
@@ -320,7 +320,7 @@ Plans:
 
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
-| 49. Safe runs, recovery and claim check | v3.2 | 22/24 | In Progress | - |
+| 49. Safe runs, recovery and claim check | v3.2 | 23/24 | In Progress | - |
 | 50. Windows CI green | v3.2 | 0/0 | Not started | - |
 | 51. Branching model | v3.2 | 0/0 | Not started | - |
 | 52. Host roadmap | v3.2 | 0/0 | Not started | - |

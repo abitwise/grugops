@@ -5,16 +5,16 @@ milestone_name: Branching, safe runs and roadmap
 current_phase: 49
 current_phase_name: Safe runs, recovery and claim check
 status: executing
-stopped_at: Completed 49-22-PLAN.md
-last_updated: "2026-12-19T18:10:31.633Z"
+stopped_at: Completed 49-23-PLAN.md
+last_updated: "2026-12-19T18:26:35.993Z"
 last_activity: 2026-12-19
 last_activity_desc: Phase 49 execution started
-state_head: 86432f5bc7b42eb2ff4102bf635425f38c8df815
+state_head: eb1cb97801d56d5785a9ebe6a7a2f27fccc7f2dc
 progress:
   total_phases: 5
   completed_phases: 0
   total_plans: 24
-  completed_plans: 22
+  completed_plans: 23
   percent: 0
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-16 at the v3.2 milestone start)
 ## Current Position
 
 Phase: 49 (Safe runs, recovery and claim check) — EXECUTING
-Plan: 23 of 24
+Plan: 24 of 24
 Status: Ready to execute
 Last activity: 2026-12-19 — Phase 49 execution started
 
@@ -1065,6 +1065,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 49 P20 | 153 min | 3 tasks | 5 files |
 | Phase 49 P21 | 56 min | 3 tasks | 8 files |
 | Phase 49 P22 | 19 min | 3 tasks | 7 files |
+| Phase 49 P23 | 14 min | 2 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -3068,6 +3069,8 @@ Recent decisions affecting current work:
 - [Phase 49]: Workflow 05 step 8 spells the ticket placeholder <ID>, since <id> there names a note (plan 49-22)
 - [Phase 49]: A ticket with no known working branch waits for the Architect's working-branch: note in folder <id>-branch, never a human (plan 49-22, D-34)
 - [Phase 49]: Step 8 checks S with git cherry T <b> for the ticket's branches, replacing the review's merge-base --is-ancestor check (plan 49-22, CR-01)
+- [Phase 49]: Workflow 17 `## Commit` keeps its frozen first paragraph word for word; the worktree records route is a second paragraph (49-23, WR-03, D-34)
+- [Phase 49]: A worktree agent's records are committed through its worktree on its unprotected branch; the main checkout's branch is never switched (49-23, WR-03, D-34)
 
 ### Pending Todos
 
@@ -3521,8 +3524,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-19T18:10:31.212Z
-Stopped at: Completed 49-22-PLAN.md
+Last session: 2026-12-19T18:26:35.394Z
+Stopped at: Completed 49-23-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
