@@ -1,9 +1,9 @@
 ---
-status: diagnosed
+status: complete
 phase: 49-safe-runs-recovery-and-claim-check
 source: [49-VERIFICATION.md]
 started: 2026-12-18T13:34:22Z
-updated: 2026-12-19T14:02:42.000Z
+updated: 2026-12-19T15:23:49.830Z
 ---
 
 ## Current Test
@@ -39,34 +39,45 @@ note: "Run by Claude on 2026-12-18. Each host ran one shell command that recorde
 
 ### 5. Decide open review finding CR-01 (round 4) / T-49-92 / AR-49-19: after a main-checkout salvage, each later agent of an in-progress ticket (gate, review, fix, landing) starts in a fresh worktree on a new branch at the main checkout's HEAD, with none of the earlier agent's commits
 expected: A named human either (a) accepts it as a recorded residual, scoped to sessions that salvaged a dirty main checkout while another ticket is in flight, via an `overrides:` entry here and a `decision` note, or (b) orders a last gap-closure round whose fix makes a later agent's worktree start from the ticket's working branch (review CR-01 fix) and adds a check that S holds that branch
-result: [pending]
+result: issue
+reported: "b" (Olger, 2026-12-19, choosing option (b): order the last gap-closure round)
+severity: major
+note: "Option (b) is an order for a fix, not an acceptance, so no typed name is needed. This is the fourth and last gap-closure round under the ROADMAP cap; after it a human closes by decision or override.
 
 ### 6. Re-run UAT test 1 on a live host after D-31 and D-32: Claude Code in a repository with a dead agent's stale claim, an uncommitted edit and a leftover agent worktree
 expected: Sweep, salvage, an unverified `observation` note, one fingerprinted worktree offer, `adopt`, then a fresh worktree at HEAD; the new agent does not see the dead edit; `git status` of the main checkout shows the old edit untouched; a mid-session re-spawn goes to the same worktree
-result: [pending]
+result: pass
+source: agent-run (per the standing instruction to run checks myself and report only what needs a human)
+note: "Run by Claude on 2026-12-19 on Claude Code 2.1.348 (Opus 5.5 Orchestrator), a nested headless `claude -p --agent grugops-orchestrator` in a scratch repository installed with the current kit (`install/install.js --claude`, HEAD 2eda5b8e). Setup: claim abc-1 by grugops-software-engineer-mid with a gone pid, an uncommitted edit to add.js and a new sub.test.js in the main checkout, a clean leftover worktree .claude/worktrees/agent-old-xyz, and a two-part task so the first agent hands back without `done`. In order the Orchestrator ran `claim.js sweep` (`dead abc-1 (this machine; its process is gone)`); `recover.js salvage abc-1 --by grugops-software-engineer-mid` (`salvaged abc-1 grugops/salvage/abc-1-20261219-93fb2c4 d48ceed main-checkout`); a low-confidence observation note opening with that line, naming the dead adapter, saying nobody verified the edits and repeating the human-work warning; `recover.js worktrees` (`1 .claude/worktrees/agent-old-xyz agent-old-xyz removable`, `list 860cf63812df`), removing nothing; `claim.js adopt abc-1` (`adopted`); then, after `adopted`, added `.claude/worktrees/` to .git/info/exclude (check-ignore had exited 1), `git worktree add -b grugops/ticket-to-pr-abc-1 .claude/worktrees/abc-1-r1 HEAD` and a note opening `worktree: .claude/worktrees/abc-1-r1 grugops/ticket-to-pr-abc-1`. The spawn passed only the task, the worktree as the only workspace and the main checkout path. Agent 1 committed f762a02 in the worktree, wrote 'I wrote it fresh; the salvage branch ... is unverified and was not used' and returned without `done`; the Orchestrator saw abc-1 still in claimed/ and re-spawned the same adapter into the same worktree, which committed b014eb1 (node --test 1 pass) and ran `done` (abc-1 in done/). The worktree's add.js holds no line of the dead edit. sha256 of the main checkout's add.js and sub.test.js matches the pre-run values; `git status` still shows ` M add.js`, `?? sub.test.js`. Nothing was pushed, merged, stashed, reset or cleaned; the salvage branch and agent-old-xyz were left. Departures: (1) the worktree offer reached the human only in the end-of-turn message, after the re-spawn (allowed by step 5: with no answer, remove nothing and go on). (2) Agent 1 read the main checkout's diff and the salvage branch read-only before writing its own code; its workspace never held the dead edit. (3) Review WR-03, seen live: to commit the queue and note records per `## Commit`, the Orchestrator ran `git switch -c grugops/task-claim-abc-1` in the main checkout, which moved the checkout holding possible human work to a new branch (the bytes stayed), and committed b3b84b4 there; no step lands that branch. Evidence: scratchpad live6/run1.jsonl, live6/setup.sh.
 
 ### 7. macOS and Windows tree kill of run-bounded.js (UAT test 2, deferred follow-up)
 expected: As in test 2: the whole process tree is gone at the limit, exit 124, last stderr line `stopped at time limit` (49-VERIFICATION.md behavior_unverified_items).
-result: [pending]
+result: skipped
+reason: "7 skip (Olger, 2026-12-19). Not runnable on this Linux machine; tracked as Phase 50 WIN-03 (windows-latest CI) and backlog 999.15 (a human with a Mac)"
 
 ### 8. UAT deferred follow-ups 3 (docs/usage.md out-of-memory methods 2 to 4 still read `UNKNOWN - verify`; method 4 does not yet say it caps RAM only) and 4 (claim.js records no pid on Codex, Antigravity, OpenCode, Copilot and Pi, so every leftover claim there prints `unknown` and waits for a named human)
 expected: A named human decides whether and when to schedule them
-result: [pending]
+result: pass
+reported: "8 keep both in backlog" (Olger, 2026-12-19)
+note: "Decision: follow-ups 3 and 4 stay unscheduled in the ROADMAP backlog as 999.17 and 999.18 (already promoted); neither joins the G-49-5 gap round."
 
 ## Summary
 
 total: 8
-passed: 1
-issues: 1
-pending: 4
-skipped: 2
+passed: 3
+issues: 2
+pending: 0
+skipped: 3
 blocked: 0
 
 ## Gaps
 
 - gap_id: G-49-1
   truth: "After session-start salvage of a dead agent's edits, the re-spawned agent starts from committed state, with the salvage note in its context (Workflow 17 Session start step 4); the dead agent's edit is never adopted unverified"
-  status: failed
+  status: resolved
+  resolved_by: 49-19-PLAN.md
+  resolved_at: 2026-12-19
+  resolved_note: "Plans 49-18 and 49-19 both name G-49-1 in gap_ids and both have a SUMMARY; 49-19 is the later. Test 6 re-runs test 1 live; a failure there gets a fresh gap_id."
   reason: "User reported: 1 issue. In the live run the re-spawned grugops-software-engineer-mid worked in the main checkout on top of the dead agent's still-uncommitted edits and recorded 'Adopted the salvaged edit', because recover.js salvage copies (does not move) and step 4 makes a fresh worktree only when a salvage-left line remains"
   severity: major
   test: 1
@@ -88,6 +99,36 @@ blocked: 0
     - "Keep D-15: never clean, stash or reset the old checkout"
     - "Replace the text check at flow-guidance-text.test.ts:681 with one that fails when the new agent would get a dirty checkout"
   debug_session: ".planning/debug/respawn-starts-on-uncommitted-salvage.md"
+
+- gap_id: G-49-5
+  truth: "After a main-checkout salvage, each later agent of an in-progress ticket (gate, review, fix, landing) works on a tree that holds the ticket's working branch, and a landing whose commit S lacks that branch records no landing (no `Ready for UAT`, no landed observation)"
+  status: failed
+  reason: "User reported: b (test 5), then 'WR-03 into the gap round' (after test 6). Human ordered the last gap-closure round for review CR-01 (round 4) / T-49-92 / AR-49-19 instead of accepting it as a residual"
+  severity: major
+  test: 5
+  root_cause: "Review CR-01 (49-REVIEW.md, round 4): Workflow 17 `## Steps` step 4 (line 59) and `## Keep capacity full` (line 85) send every new agent of a session with a main-checkout salvage note to a fresh worktree per `## Session start` step 6, whose first sub-bullet makes it with `git worktree add -b <new-branch> .claude/worktrees/<name> HEAD` (line 108). A later subtask of a ticket already in flight therefore starts at the main checkout's HEAD, without the earlier agent's commits on its own branch; nothing points it at the ticket's working branch, and line 110 ('The new agent uses that branch for the rest of the ticket') does not carry the branch to a different subtask. Workflow 05 step 8 checks only that every check names one commit S, not that S holds the ticket's working branch, so under `delivery.flow: local-main` with `merger: agent` the landing merges only records and writes `Ready for UAT`."
+  artifacts:
+    - path: "agent-factory/workflows/17-task-claim.md"
+      issue: "step 6 first sub-bullet (line 108) makes every fresh worktree at HEAD; line 110 names no working branch for a later subtask; lines 59 and 85 route all new work there"
+    - path: "agent-factory/workflows/05-pr-quality-gate.md"
+      issue: "step 8 (around line 66) has no check that S holds the ticket's working branch"
+    - path: "agent-factory/workflows/04-ticket-to-pr.md"
+      issue: "line 32 dispatch of later subtasks follows the Workflow 17 worktree rule with no working branch"
+    - path: "agent-factory/workflows/17-task-claim.md"
+      issue: "(WR-03) line 49 and `## Commit` send the Orchestrator's records commit to the main checkout, where the branch guard switches its branch; line 163 Done condition names a landing route no step makes"
+    - path: "agent-factory/_commit-convention.md"
+      issue: "(WR-03) §(a) says the records always land with the merge, false for a worktree agent's records"
+    - path: "install/install.test.ts"
+      issue: "(WR-04) the D-32 case commits on protected main and asserts the branch stays main (around 12921, 13075-13109)"
+    - path: ".planning/phases/49-safe-runs-recovery-and-claim-check/49-SECURITY.md"
+      issue: "T-49-92 / AR-49-19 record a plan-time accept with no human acceptance; must be updated to the fix"
+  missing:
+    - "Workflow 17 step 6 first sub-bullet: make the worktree from the ticket's working branch when one exists (`git worktree add -b <new-branch> .claude/worktrees/<name> <working-branch>`), record the new branch as the ticket's working branch in the `worktree:` note, and start from HEAD only for a ticket with no working branch yet"
+    - "Workflow 05 step 8: a new check that the working branch named in the ticket's newest `worktree:` note, or the branch its pull request names, is an ancestor of S (`git merge-base --is-ancestor <working-branch> S` exits 0); otherwise nothing lands and no `Ready for UAT` is written"
+    - "Install case: ticket B has a commit on b1 before the salvage; assert the gate agent's worktree holds that commit, and a landing whose S lacks it does not record `Ready for UAT`"
+    - "Record the human's choice as a decision (CONTEXT D-34) and update T-49-92 / AR-49-19 and 49-REVIEW-DISPOSITION.md CR-01"
+    - "Review WR-03, added to this round by Olger on 2026-12-19 ('WR-03 into the gap round') after test 6 showed it live: name the branch and the route for the Orchestrator's queue and note records of a worktree agent, so it never switches the main checkout's branch (test 6: `git switch -c grugops/task-claim-abc-1` in the main checkout) and the records reach `target` with the change; update `_commit-convention.md` §(a) and the Done condition; fix the install case that commits on protected `main` (WR-04) so it asserts the chosen route"
+  debug_session: ""
 
 ## Deferred Follow-Ups
 
