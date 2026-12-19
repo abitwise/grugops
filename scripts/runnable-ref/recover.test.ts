@@ -1753,3 +1753,132 @@ describe("Workflow 17 never starts a new agent on a salvaged checkout (G-49-1, D
     expect(changed.stdout).not.toMatch(/^\d+ \.claude\/worktrees\/t1-retry-1 /m);
   });
 });
+
+// ── the refill's hold at three or more `salvage-left:` notes (plan 49-21, WR-02, WR-03, WR-06, D-24, D-33) ──────────
+// Round-3 WR-03: the refill bullet held a returned task "while three notes ... open with the same `salvage-left:`
+// line", so a fourth note released it with no human answer. WR-06: the only behaviour check was an empty case. The rule
+// below is read from the Workflow 17 text, from the refill bullet and from session start step 4's count bullet, and the
+// two must agree. The cases write real partial-salvage notes through the committed note.js and count them as the
+// refill reads them, in `note.js read` order after the last `decision` note.
+
+const WF17_TEXT_PATH = join(import.meta.dirname, "..", "..", "agent-factory", "workflows", "17-task-claim.md");
+const REFILL_HOLD_OPENING = "- Before claiming a subtask with a `returned:` line";
+const STEP4_COUNT_OPENING = "   - Count the notes in that folder";
+
+/** `n >= 3` when `text` says "or more", `n === 3` when it says the plain count; anything else is a PREMISE failure. */
+function thresholdOf(text: string, more: string, plain: string, where: string): (count: number) => boolean {
+  if (text.includes(more)) return (count) => count >= 3;
+  if (text.includes(plain)) return (count) => count === 3;
+  throw new Error(`PREMISE: ${where} says neither "${more}" nor "${plain}"\n${text}`);
+}
+
+/** The hold rule of Workflow 17's refill bullet; fails when it or session start step 4's count bullet is absent or they disagree. */
+function refillHoldRule(): (count: number) => boolean {
+  const lines = readFileSync(WF17_TEXT_PATH, "utf8").split("\n");
+  const keep = lines.findIndex((l) => l.startsWith("## Keep capacity full"));
+  expect(keep, "PREMISE: Workflow 17 has a `## Keep capacity full` section").toBeGreaterThanOrEqual(0);
+  const refill = lines.slice(keep).find((l) => l.startsWith(REFILL_HOLD_OPENING));
+  expect(refill, `PREMISE: \`## Keep capacity full\` holds a bullet opening "${REFILL_HOLD_OPENING}"`).toBeDefined();
+  const spans = new Set([...(refill as string).matchAll(/`([^`]+)`/g)].map((m) => m[1] as string));
+  expect(spans.has("salvage-left:") && spans.has("decision"), `PREMISE: the refill bullet names \`salvage-left:\` and \`decision\`\n${refill}`).toBe(true);
+  const start = lines.findIndex((l) => l.startsWith("## Session start"));
+  const four = lines.findIndex((l, i) => i > start && l.startsWith("4. "));
+  const five = lines.findIndex((l, i) => i > four && l.startsWith("5. "));
+  expect(start >= 0 && four > start && five > four, "PREMISE: Workflow 17 session start has a step 4 and a step 5").toBe(true);
+  const count = lines.slice(four + 1, five).find((l) => l.startsWith(STEP4_COUNT_OPENING));
+  expect(count, `PREMISE: session start step 4 holds a sub-bullet opening "${STEP4_COUNT_OPENING.trim()}"`).toBeDefined();
+  const refillRule = thresholdOf(refill as string, "three or more notes", "three notes", "the refill bullet");
+  const countRule = thresholdOf(count as string, "At three or more,", "At three,", "session start step 4's count bullet");
+  for (let n = 0; n <= 6; n++) {
+    expect(refillRule(n), `the refill bullet and step 4's count bullet disagree at ${n} notes`).toBe(countRule(n));
+  }
+  return refillRule;
+}
+
+/** How many notes after the last `decision` note (all of them when there is none) have `line` as their first body line. */
+function heldCount(readStdout: string, line: string): number {
+  const notes: { kind: string; first: string | null }[] = [];
+  const out = readStdout.split("\n");
+  out.forEach((l, i) => {
+    const current = notes.at(-1);
+    if (l.startsWith("note ")) notes.push({ kind: "", first: null });
+    else if (current !== undefined && l.startsWith("  kind: ")) current.kind = l.slice("  kind: ".length).trim();
+    else if (current !== undefined && l === "  body:" && current.first === null) current.first = (out[i + 1] ?? "").replace(/^ {4}/, "");
+  });
+  const lastDecision = notes.map((n) => n.kind).lastIndexOf("decision");
+  return notes.slice(lastDecision + 1).filter((n) => n.first === line).length;
+}
+
+/** One more partial salvage of t1 in `repo`, and the `observation` note step 4 records for its `salvage-left:` line. */
+function writeLeftNote(repo: string, env: NodeJS.ProcessEnv, n: number): void {
+  writeFiles(repo, { "a.txt": `line one\nedit ${n}\n` });
+  const r = recover(repo, env, "salvage", "t1");
+  expect(r.status, `${r.stdout}\n${r.stderr}`).toBe(1);
+  const left = salvageLeft(r.stdout);
+  expect(left).toEqual([STAGED_ONLY_LEFT]);
+  const copied = r.stdout.split("\n").filter((l) => l.startsWith("not salvaged "));
+  const body = [left[0] as string, ...copied].join("\n");
+  const added = note(repo, env, "add", "t1", "--kind", "observation", "--by", "orchestrator", "--confidence", "high", "--body", body);
+  expect(added.status, `${added.stdout}\n${added.stderr}`).toBe(0);
+}
+
+/** A fresh fixture whose every salvage run leaves the same `salvage-left:` line. */
+function heldFixture(): { readonly repo: string; readonly env: NodeJS.ProcessEnv } {
+  const { base, env } = scratch();
+  const repo = makeSalvageRepo(join(base, "repo"), env);
+  mkdirSync(join(repo, ".grugops"), { recursive: true });
+  stageThenDelete(repo, "s.txt", "staged only\n", env);
+  return { repo, env };
+}
+
+/** The count the refill reads for t1 in `repo`, through the committed note.js. */
+function readHeldCount(repo: string, env: NodeJS.ProcessEnv): number {
+  const read = note(repo, env, "read", "t1");
+  expect(read.status, `${read.stdout}\n${read.stderr}`).toBe(0);
+  return heldCount(read.stdout, STAGED_ONLY_LEFT);
+}
+
+describe("the refill holds a returned task at three or more `salvage-left:` notes until a `decision` note (WR-03, WR-06; plan 49-21)", () => {
+  it("two notes do not hold the task", () => {
+    const rule = refillHoldRule();
+    const { repo, env } = heldFixture();
+    for (const n of [1, 2]) writeLeftNote(repo, env, n);
+    const count = readHeldCount(repo, env);
+    expect(count).toBe(2);
+    expect(rule(count), "the rule is not `always`").toBe(false);
+  });
+
+  it("three notes hold it", () => {
+    const rule = refillHoldRule();
+    const { repo, env } = heldFixture();
+    for (const n of [1, 2, 3]) writeLeftNote(repo, env, n);
+    const count = readHeldCount(repo, env);
+    expect(count).toBe(3);
+    expect(rule(count)).toBe(true);
+  });
+
+  it("a fourth note still holds it (WR-03)", () => {
+    const rule = refillHoldRule();
+    const { repo, env } = heldFixture();
+    for (const n of [1, 2, 3, 4]) writeLeftNote(repo, env, n);
+    const count = readHeldCount(repo, env);
+    expect(count).toBe(4);
+    expect(rule(count), "a fourth note never releases the task without a human's answer").toBe(true);
+  });
+
+  it("a `decision` note releases it, and one more note keeps it released", () => {
+    const rule = refillHoldRule();
+    const { repo, env } = heldFixture();
+    for (const n of [1, 2, 3]) writeLeftNote(repo, env, n);
+    expect(rule(readHeldCount(repo, env)), "PREMISE: three notes hold the task").toBe(true);
+    const decided = note(repo, env, "add", "t1", "--kind", "decision", "--by", "orchestrator", "--confidence", "high", "--body", "human:Fixture said go on");
+    expect(decided.status, `${decided.stdout}\n${decided.stderr}`).toBe(0);
+    const afterDecision = readHeldCount(repo, env);
+    expect(afterDecision).toBe(0);
+    expect(rule(afterDecision)).toBe(false);
+    writeLeftNote(repo, env, 4);
+    const afterOneMore = readHeldCount(repo, env);
+    expect(afterOneMore).toBe(1);
+    expect(rule(afterOneMore)).toBe(false);
+  });
+});

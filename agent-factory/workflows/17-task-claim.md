@@ -77,7 +77,7 @@ A refill runs on every agent return or completion notice and on every user turn.
 
 - Read `free`, then claim and dispatch up to that many subtasks per steps 3 and 4. End the turn only after that.
 - Take ready work by board priority. A started ticket outranks a new one, each pull passes the Definition of Ready, and ties keep board order.
-- Before claiming a subtask with a `returned:` line, read its folder per WF16 step 1. Leave it in `pending/` while three notes since the last `decision` note open with the same `salvage-left:` line. `## Session start` step 4 asks a named human then.
+- Before claiming a subtask with a `returned:` line, read its folder per WF16 step 1. Leave it in `pending/` while three or more notes since the last `decision` note open with the same `salvage-left:` line. Name that task and its `salvage-left:` line to a named human each time the refill leaves it there. Record the human's answer in a `decision` note in its folder.
 - Start such a subtask's agent in a fresh worktree when a note opens with a `salvaged` or `already salvaged` line for `main-checkout`. A note that opens with a `salvage-left:` line calls for one too. Make the worktree after the claim, per `## Session start` step 6 and its sub-bullets.
 - Where no sub-agent spawn tool exists, a refill means taking the next ready task.
 - With no ready work, claim nothing and end the turn.
@@ -99,7 +99,7 @@ Run the stale sweep only at session start, including the fresh-session fallback.
    - When the line names a submodule or a git repository of its own, judge whether the task can have touched it. If so, run the same command with `--root <its path>`, which saves the edits in that repository.
    - When the reason can pass by itself, such as a time limit, run the same command once more.
    - For each `salvage-left:` line still true after that, record one `observation` note in the task's folder. Open its body with that line, and copy the lines it stands for below it.
-   - Count the notes in that folder that open with the same `salvage-left:` line, the new one included. At three, start no new agent: ask a named human first, and leave the claim in place. A `reclaimed` task has no claim, so it waits in `pending/` until that answer. Record the answer in a `decision` note, and count only the notes after it.
+   - Count the notes in that folder that open with the same `salvage-left:` line, the new one included. At three or more, start no new agent: ask a named human first, and leave the claim in place. A `reclaimed` task has no claim, so it waits in `pending/` until that answer. Record the answer in a `decision` note, and count only the notes after it.
    - The new agent needs a fresh worktree when a `salvaged` or `already salvaged` line names `main-checkout`. Salvage copies the edits and leaves them there, where a new agent works by default. It needs one too when the last run still prints a `salvage-left:` line, even when no line refused the checkout. Never start it in the old checkout then.
    - While a salvage note of this session names `main-checkout`, every new agent starts in a fresh worktree. Such a note is one this step wrote, or the note it found for an `already salvaged` line. The refill's dispatches follow this rule too, per `## Steps` step 4.
    - Then let step 6 start over with a new agent, in a fresh worktree when one is needed, and ask nobody. The refill starts a `reclaimed` task the same way, per `## Keep capacity full`.
