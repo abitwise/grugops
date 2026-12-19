@@ -1114,7 +1114,9 @@ describe("WF04 escalation path (TIER-04; D-18, D-19, D-20, D-21)", () => {
     expect(s.text).toContain("Never re-pend a `done/` subtask.");
     expect(s.text).toContain("Spawn the adapter as step 4 does.");
     expect(steps[3]?.text).toContain("non-fork sub-agent");
-    expect(s.text).toContain("The spawn prompt carries the task reference and nothing else.");
+    // 2026-12-19, plan 49-21 (D-32): the spawn also carries what Workflow 17 step 4 adds, the worktree folder and the main
+    // checkout's path, so a ticket agent after a main-checkout salvage starts in a fresh worktree.
+    expect(s.text).toContain("The spawn prompt carries the task reference and nothing else, except what Workflow 17 step 4 adds.");
     expect(s.n).toBe(stepAt("Read the `failed-attempt` note (Tech Lead).").n + 1);
   });
 
@@ -1875,8 +1877,11 @@ describe("WF04 gives competing stops one order, an approval names its proposal, 
     const s4 = steps[3]?.text ?? "";
     const CLAIM = "Run `node tools/grugops/claim.js claim <task> --by <adapter> --level <level>` per Workflow 17.";
     const SPAWN = "Spawn that adapter by name as a non-fork sub-agent.";
-    holdsAll(s4, "step 4", [CLAIM, SPAWN, "Pass no `model` or `effort` parameter on the spawn call."]);
+    // 2026-12-19, plan 49-21 (D-32): the spawn gets a worktree when Workflow 17 step 4 calls for one.
+    const WORKTREE = "Give it a worktree when Workflow 17 step 4 calls for one.";
+    holdsAll(s4, "step 4", [CLAIM, SPAWN, WORKTREE, "Pass no `model` or `effort` parameter on the spawn call."]);
     expect(s4.indexOf(CLAIM)).toBeLessThan(s4.indexOf(SPAWN));
+    expect(s4.indexOf(SPAWN)).toBeLessThan(s4.indexOf(WORKTREE));
   });
 
   it("the raise trigger and the two checkpoint tags are untouched", () => {
@@ -2107,7 +2112,8 @@ describe("A blocked ticket the Tech Lead cannot resolve goes to the role whose j
       "For a hand-off, take the adapter of the role on the `To:` line.",
       "After a `Stop: human` move note at `checkpoints.escalate_unadjudicable_result: block`, wait also for a `Confirmed: yes` finding naming it.",
       "After a `Cause: gate` note at `checkpoints.exhaust_self_fix_budget: block`, wait also for a `Confirmed: yes` finding naming the move note.",
-      "The spawn prompt carries the task reference and nothing else.",
+      // 2026-12-19, plan 49-21 (D-32): the spawn also carries what Workflow 17 step 4 adds.
+      "The spawn prompt carries the task reference and nothing else, except what Workflow 17 step 4 adds.",
     ]);
   });
 
