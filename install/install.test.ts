@@ -12572,7 +12572,7 @@ describe("bounded runner and recovery tool on a host (BOUND-01, RECOV-02, RECOV-
       return g.stdout.trim();
     };
     const S = run("rev-parse", "HEAD");
-    const record = join(tree, "memory-bank", "plans", "board.md");
+    const record = join(tree, ...BOARD_REL.split("/"));
     mkdirSync(dirname(record), { recursive: true });
     appendFileSync(record, `| ${task} | gate result recorded |\n`);
     run("add", "--", "memory-bank/plans/board.md");
