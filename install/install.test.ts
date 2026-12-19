@@ -13274,6 +13274,239 @@ describe("bounded runner and recovery tool on a host (BOUND-01, RECOV-02, RECOV-
     expect(git(target, "symbolic-ref", "HEAD")).toBe(branchBefore);
   }, 180_000);
 
+  // 2026-12-19, plan 49-22 (G-49-5, D-34): a ticket whose branch has no `worktree:` note and no conventional name. Per the
+  // user's decision of 2026-12-19, the Orchestrator asks the Architect, not a human, and makes the waiting task's worktree
+  // only after the Architect's `working-branch:` note in folder `<id>-branch`. Every program is an installed copy under
+  // tools/grugops/, run with its working directory in a mkTmp fixture; the Architect's search is modelled with git.
+  it("after a main-checkout salvage, a ticket with no worktree note and no conventional branch waits for the Architect's working-branch note before its worktree (G-49-5, D-34)", () => {
+    const target = mkTmp();
+    const home = mkTmp();
+    const base = hostBaseEnv();
+    const git = (cwd: string, ...args: string[]): string => {
+      const g = spawnSync("git", args, { cwd, env: base, encoding: "utf8", timeout: 30_000 });
+      expect(g.status, `git ${args.join(" ")}\n${g.stderr}`).toBe(0);
+      return g.stdout.trim();
+    };
+    const gitRun = (cwd: string, args: string[]) => spawnSync("git", args, { cwd, env: base, encoding: "utf8", timeout: 30_000 });
+    /** `git status --porcelain` of the main checkout without the queue and note records, untrimmed. */
+    const statusOutsideRecords = (): string => {
+      const g = gitRun(target, ["status", "--porcelain"]);
+      expect(g.status, g.stderr).toBe(0);
+      return g.stdout
+        .split("\n")
+        .filter((l) => !l.slice(3).startsWith(".grugops/"))
+        .join("\n");
+    };
+    git(target, "init", "-q", "-b", "main", ".");
+    writeFileSync(join(target, "notes.txt"), "committed line\n");
+    git(target, "add", "-A");
+    git(target, "commit", "-q", "-m", "fixture base");
+    const r = runInstall(target, home, "--claude");
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    const pendingDir = join(target, ".grugops", "queue", "pending");
+    mkdirSync(pendingDir, { recursive: true });
+    for (const t of ["T1", "T6", "T8"]) writeFileSync(join(pendingDir, `${t}.md`), `# subtask ${t}\nref: .grugops/context/${t}/\n`);
+    git(target, "add", "-A");
+    git(target, "commit", "-q", "-m", "install and three pending subtasks");
+
+    // The engineer of ABC-3, before the salvage: one commit on a branch with no conventional name. ABC-4 gets none.
+    const feature3Bytes = "feature of ABC-3\n";
+    git(target, "switch", "-q", "-c", "feat/abc-3");
+    writeFileSync(join(target, "feature3.txt"), feature3Bytes);
+    git(target, "add", "--", "feature3.txt");
+    git(target, "commit", "-q", "-m", "feat(ABC-3): add feature3.txt");
+    const engineerSha3 = git(target, "rev-parse", "HEAD");
+    git(target, "switch", "-q", "main");
+
+    const sessionA = { ...base, CLAUDE_PID: String(spawnSync(process.execPath, ["-e", ""]).pid), CLAUDE_CODE_SESSION_ID: "s-a" };
+    const sessionB = { ...base, CLAUDE_PID: String(process.pid), CLAUDE_CODE_SESSION_ID: "s-b" };
+    const host = (cwd: string, env: NodeJS.ProcessEnv, program: string, ...args: string[]) => {
+      const h = spawnSync(process.execPath, [join("tools", "grugops", program), ...args], { cwd, env, encoding: "utf8", timeout: 60_000 });
+      expect(h.error, `${program} ${args.join(" ")} did not finish in bounded time`).toBeUndefined();
+      return { status: h.status, stdout: h.stdout ?? "", stderr: h.stderr ?? "", all: `${h.stdout ?? ""}${h.stderr ?? ""}` };
+    };
+    const claimed = host(target, sessionA, "claim.js", "claim", "T1", "--by", "grugops-qe-e2e");
+    expect(claimed.status, claimed.all).toBe(0);
+
+    // Session A's agent edits a tracked file of the main checkout and leaves an untracked test file beside it.
+    const planted = "committed line\nedited by the agent of session A\n";
+    const plantedTest = "test('dead agent', () => {});\n";
+    writeFileSync(join(target, "notes.txt"), planted);
+    writeFileSync(join(target, "sub.test.js"), plantedTest);
+    const stagedBefore = git(target, "ls-files", "--stage");
+    const headBefore = git(target, "rev-parse", "HEAD");
+    const branchBefore = git(target, "symbolic-ref", "HEAD");
+
+    const swept = host(target, sessionB, "claim.js", "sweep");
+    expect(swept.status, swept.all).toBe(0);
+    expect(swept.stdout.split("\n"), swept.stdout).toContain("dead T1 (this machine; its process is gone)");
+    const salvage = host(target, sessionB, "recover.js", "salvage", "T1", "--by", "grugops-qe-e2e");
+    expect(salvage.status, salvage.all).toBe(0);
+    const salvageLines = salvage.stdout.split("\n");
+    const salvaged = salvageLines.filter((l) => l.startsWith("salvaged T1 "));
+    expect(salvaged.length, salvage.stdout).toBe(1);
+    const salvagedLine = salvaged[0] as string;
+    expect(salvagedLine.endsWith(" main-checkout"), salvage.stdout).toBe(true);
+    const warning = salvageLines[salvageLines.indexOf(salvagedLine) + 1] ?? "";
+    const step4Body = [salvagedLine, warning, "dead adapter: grugops-qe-e2e", "Nobody verified the edit."].join("\n");
+    const step4Note = host(target, sessionB, "note.js", "add", "T1", "--kind", "observation", "--by", "orchestrator", "--confidence", "low", "--body", step4Body);
+    expect(step4Note.status, step4Note.all).toBe(0);
+
+    const wf17 = readFileSync(join(REPO_ROOT, "agent-factory", "workflows", "17-task-claim.md"), "utf8").split("\n");
+    const { check, line, file } = step6IgnoreRule(wf17);
+    const ignored = gitRun(target, check);
+    expect([0, 1], ignored.stderr).toContain(ignored.status);
+    if (ignored.status === 1) appendFileSync(join(target, ...file.split("/")), `${line}\n`);
+    const statusBefore = statusOutsideRecords();
+
+    // The readers over step 6's block, each asserting exactly one match.
+    const s6Start = wf17.findIndex((l) => l.startsWith("## Session start"));
+    const s6 = wf17.findIndex((l, i) => i > s6Start && l.startsWith("6. "));
+    const s7 = wf17.findIndex((l, i) => i > s6 && l.startsWith("7. "));
+    expect(s6 > s6Start && s7 > s6, "PREMISE: session start has a step 6 and a step 7").toBe(true);
+    const block = wf17.slice(s6, s7);
+    const oneBullet = (opening: string): { at: number; text: string } => {
+      const hits = block.flatMap((l, i) => (l.startsWith(`   - ${opening}`) ? [i] : []));
+      expect(hits.length, `step 6 holds exactly one sub-bullet that opens "${opening}"`).toBe(1);
+      return { at: hits[0] as number, text: block[hits[0] as number] as string };
+    };
+    const oneSpan = (text: string, pred: (s: string) => boolean, what: string): string => {
+      const hits = codeSpans(text).filter(pred);
+      expect(hits.length, `exactly one span ${what}`).toBe(1);
+      return hits[0] as string;
+    };
+    const oneSentence = (text: string, opening: string): string => {
+      const hits = text.split(/(?<=\.) /).filter((s) => s.startsWith(opening));
+      expect(hits.length, `exactly one sentence that opens "${opening}"`).toBe(1);
+      return hits[0] as string;
+    };
+    const route = oneBullet("When a ticket has none of these");
+    const adapter = oneSpan(route.text, (s) => s === "grugops-architect-design", "naming the Architect's adapter");
+    const folderSpan = oneSpan(route.text, (s) => s === "<id>-branch", "naming folder `<id>-branch`");
+    const askSpan = oneSpan(route.text, (s) => s.startsWith("find-branch: "), "that opens `find-branch: `");
+    expect(oneSentence(route.text, "Its worktree starts from")).toBe("Its worktree starts from `HEAD`.");
+    const answerBullet = block[route.at + 1] ?? "";
+    expect(answerBullet.startsWith("   - The Architect "), "the Architect's sub-bullet follows the route sub-bullet").toBe(true);
+    const answerSpan = oneSpan(answerBullet, (s) => s === "working-branch: <b>", "`working-branch: <b>`");
+    const noneSpan = oneSpan(answerBullet, (s) => s === "working-branch: none", "`working-branch: none`");
+    const startBullet = oneBullet("`<start>` is the ticket's working branch.");
+    const sourceSentence = oneSentence(startBullet.text, "Without either, it is the branch the newest `working-branch:` note");
+    const sourceFolder = oneSpan(sourceSentence, (s) => s.endsWith("-branch"), "naming the answer's folder");
+    expect(sourceFolder, "step 6 reads the answer from the folder the Architect writes").toBe(folderSpan);
+    oneSentence(startBullet.text, "Use that branch only when the same `rev-parse` check exits `0` for it.");
+    const soDoes = oneSentence(startBullet.text, "So does a ticket");
+    expect(codeSpans(soDoes), "the `none` start").toContain("none");
+
+    const worktreeSpans = step6Spans(wf17).filter((c) => c.startsWith("worktree: "));
+    expect(worktreeSpans.length, "PREMISE: session start step 6 holds exactly one span that opens `worktree: `").toBe(1);
+    const worktreeLine = (name: string, branch: string): string => {
+      const filled = (worktreeSpans[0] as string).replace("<name>", name).replace("<new-branch>", branch);
+      expect(filled).not.toContain("<");
+      return filled;
+    };
+    const firstsOf = (folder: string, opening: string): string[] => {
+      const read = host(target, sessionB, "note.js", "read", folder);
+      expect(read.status, read.all).toBe(0);
+      return firstBodyLinesOf(read.stdout).filter((f) => f.startsWith(opening));
+    };
+    const fill = (span: string, id: string, task = ""): string => {
+      const filled = span.replaceAll("<id>", id).replaceAll("<task>", task);
+      expect(filled).not.toContain("<");
+      return filled;
+    };
+
+    /**
+     * The Orchestrator's part and the modelled Architect's part for ticket `id` whose task `task` waits. Returns the
+     * branch the newest `working-branch:` note in folder `<id>-branch` names.
+     */
+    const askArchitect = (id: string, task: string, answer: (sha: string | null) => string, sha: string | null): string => {
+      const folder = fill(folderSpan, id);
+      expect(existsSync(join(target, ".grugops", "context", folder)), `PREMISE: folder ${folder} does not exist yet`).toBe(false);
+      const asked = host(target, sessionB, "note.js", "add", folder, "--kind", "observation", "--by", "orchestrator", "--confidence", "low", "--ref", id, "--body", `${fill(askSpan, id, task)}\nthe task's worktree waits for the Architect's answer`);
+      expect(asked.status, asked.all).toBe(0);
+      writeFileSync(join(pendingDir, `${folder}.md`), `# subtask ${folder}\nref: .grugops/context/${folder}/\n`);
+      const claimA = host(target, sessionB, "claim.js", "claim", folder, "--by", adapter);
+      expect(claimA.status, claimA.all).toBe(0);
+      expect(claimA.stdout).toBe(`claimed ${folder} by ${adapter}\n`);
+      const addedA = gitRun(target, step6WorktreeAdd(wf17, `grugops/work/${folder}-1`, `${folder}-1`, "HEAD"));
+      expect(addedA.status, addedA.stderr).toBe(0);
+      const aNote = host(target, sessionB, "note.js", "add", folder, "--kind", "observation", "--by", "orchestrator", "--confidence", "high", "--ref", id, "--body", `${worktreeLine(`${folder}-1`, `grugops/work/${folder}-1`)}\nthe Architect works there`);
+      expect(aNote.status, aNote.all).toBe(0);
+      // The Architect's answer, modelled: the branch that holds the ticket's commit, outside `grugops/salvage/`.
+      const body = answer(sha);
+      const answered = host(target, sessionB, "note.js", "add", folder, "--kind", "observation", "--by", "architect-design", "--confidence", "medium", "--ref", id, "--body", `${body}\nfound by the Architect's search of the notes and git`);
+      expect(answered.status, answered.all).toBe(0);
+      const doneA = host(target, sessionB, "claim.js", "done", folder);
+      expect(doneA.status, doneA.all).toBe(0);
+      expect(existsSync(join(target, ".grugops", "queue", "done", `${folder}.md`))).toBe(true);
+      const answers = firstsOf(fill(sourceFolder, id), "working-branch: ");
+      expect(answers.length, "the answer folder holds the Architect's note").toBeGreaterThanOrEqual(1);
+      return (answers.at(-1) as string).slice("working-branch: ".length);
+    };
+    const branchHolding = (sha: string | null): string => {
+      expect(sha).not.toBeNull();
+      const holders = git(target, "branch", "--format=%(refname:short)", "--contains", sha as string)
+        .split("\n")
+        .filter((b) => b !== "" && !b.startsWith("grugops/salvage/"));
+      expect(holders, "the Architect's search finds exactly one branch").toEqual(["feat/abc-3"]);
+      return answerSpan.replace("<b>", holders[0] as string);
+    };
+
+    // T6, the gate of ABC-3: no `worktree:` note, no `grugops/ticket-to-pr-ABC-3` branch, no answer folder.
+    const claimT6 = host(target, sessionB, "claim.js", "claim", "T6", "--by", "grugops-qe-e2e");
+    expect(claimT6.status, claimT6.all).toBe(0);
+    expect(firstsOf("T6", "worktree: "), "PREMISE: T6 has no `worktree:` note").toEqual([]);
+    expect(gitRun(target, step6StartCheck(wf17, "ABC-3")).status, "PREMISE: git has no `grugops/ticket-to-pr-ABC-3`").not.toBe(0);
+    expect(existsSync(join(target, ".claude", "worktrees", "T6-1")), "no worktree is made for T6 yet").toBe(false);
+    const b6 = askArchitect("ABC-3", "T6", branchHolding, engineerSha3);
+    expect(b6).toBe("feat/abc-3");
+    const startArgs = step6StartCheck(wf17, "ABC-3");
+    const checkB6 = gitRun(target, [...startArgs.slice(0, -1), `refs/heads/${b6}`]);
+    expect(checkB6.status, `the same rev-parse check passes for ${b6}\n${checkB6.stderr}`).toBe(0);
+    const addedT6 = gitRun(target, step6WorktreeAdd(wf17, "grugops/work/T6-1", "T6-1", b6));
+    expect(addedT6.status, addedT6.stderr).toBe(0);
+    const t6Tree = join(target, ".claude", "worktrees", "T6-1");
+    expect(existsSync(join(t6Tree, "feature3.txt")), "T6's worktree lacks the engineer's commit (G-49-5, D-34)").toBe(true);
+    expect(readFileSync(join(t6Tree, "feature3.txt"), "utf8")).toBe(feature3Bytes);
+    expect(gitRun(t6Tree, ["merge-base", "--is-ancestor", engineerSha3, "HEAD"]).status).toBe(0);
+    const t6Note = host(target, sessionB, "note.js", "add", "T6", "--kind", "observation", "--by", "orchestrator", "--confidence", "high", "--ref", "ABC-3", "--body", `${worktreeLine("T6-1", "grugops/work/T6-1")}\nthe gate agent grugops-qe-e2e works there`);
+    expect(t6Note.status, t6Note.all).toBe(0);
+    expect((firstsOf("T6", "worktree: ").at(-1) as string).split(" ")[2], "T6's newest `worktree:` note names T6's own branch").toBe("grugops/work/T6-1");
+
+    // T8, the gate of ABC-4: no commit names ABC-4, so the answer is `none`, and T8 starts from `HEAD`.
+    const claimT8 = host(target, sessionB, "claim.js", "claim", "T8", "--by", "grugops-qe-e2e");
+    expect(claimT8.status, claimT8.all).toBe(0);
+    expect(firstsOf("T8", "worktree: ")).toEqual([]);
+    expect(gitRun(target, step6StartCheck(wf17, "ABC-4")).status).not.toBe(0);
+    const b8 = askArchitect(
+      "ABC-4",
+      "T8",
+      () => {
+        expect(git(target, "log", "--all", "--format=%H", "--grep", "ABC-4"), "no commit names ABC-4").toBe("");
+        return noneSpan;
+      },
+      null,
+    );
+    expect(b8).toBe("none");
+    const addedT8 = gitRun(target, step6WorktreeAdd(wf17, "grugops/work/T8-1", "T8-1", "HEAD"));
+    expect(addedT8.status, addedT8.stderr).toBe(0);
+    const t8Tree = join(target, ".claude", "worktrees", "T8-1");
+    expect(existsSync(join(t8Tree, "feature3.txt"))).toBe(false);
+    const t8Note = host(target, sessionB, "note.js", "add", "T8", "--kind", "observation", "--by", "orchestrator", "--confidence", "high", "--ref", "ABC-4", "--body", `${worktreeLine("T8-1", "grugops/work/T8-1")}\nthe gate agent grugops-qe-e2e works there`);
+    expect(t8Note.status, t8Note.all).toBe(0);
+
+    // Plan 49-22 Task 3 adds the landing part here: the step-8 `git diff --quiet B S` check on T6's and T8's chains.
+
+    // D-15: the main checkout's bytes, status, staged entries, HEAD and branch are as before the worktrees.
+    expect(readFileSync(join(target, "notes.txt"), "utf8")).toBe(planted);
+    expect(readFileSync(join(target, "sub.test.js"), "utf8")).toBe(plantedTest);
+    expect(statusOutsideRecords()).toBe(statusBefore);
+    const outsideQueue = (stage: string): string => stage.split("\n").filter((l) => !l.split("\t")[1]?.startsWith(".grugops/")).join("\n");
+    expect(outsideQueue(git(target, "ls-files", "--stage"))).toBe(outsideQueue(stagedBefore));
+    expect(git(target, "rev-parse", "HEAD")).toBe(headBefore);
+    expect(git(target, "symbolic-ref", "HEAD")).toBe(branchBefore);
+  }, 180_000);
+
   it.skipIf(process.platform !== "linux")("the installed run-bounded.js, off the scope route, reports a leftover with a handle, leaves it running, and --stop-left stops it (WR-09, D-25)", async () => {
     const target = mkTmp();
     expect(spawnSync("git", ["init", "-q", target], { encoding: "utf8" }).status).toBe(0);
