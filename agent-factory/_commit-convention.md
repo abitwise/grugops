@@ -33,13 +33,18 @@ branch first, named `grugops/<workflow>-<id>` (for example `grugops/idea-to-epic
 git switch -c grugops/<workflow>-<id>   # then stage and commit on this branch
 ```
 
+While Workflow 17 session start step 4 calls for a fresh worktree,
+never switch the main checkout's branch to meet this guard. Commit a worktree agent's records
+through its worktree instead, per Workflow 17 `## Commit`.
+
 Agents commit to a **working branch only** — never to a protected branch.
 
 This set is the **commit side**, and it does not change with `delivery`. Every commit goes to
 a working branch. The one write an agent makes to `target` is the landing merge of Workflow 05
 step 8 (`agent-factory/workflows/05-pr-quality-gate.md`), and only when `delivery` allows it.
 §(c) states which merges that is. The gate's records are committed on the working branch
-before that merge, so they land with it (Workflow 05 step 8).
+before that merge, so they land with it (Workflow 05 step 8). From a fresh worktree, they reach the
+working branch through that worktree first.
 
 ## (b) Commit message format
 
