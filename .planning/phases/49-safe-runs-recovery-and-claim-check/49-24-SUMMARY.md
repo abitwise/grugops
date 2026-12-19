@@ -207,3 +207,15 @@ None. No external service needs configuring.
 ---
 *Phase: 49-safe-runs-recovery-and-claim-check*
 *Completed: 2026-12-19*
+
+## Orchestrator post-merge gate (after this summary)
+
+The orchestrator ran the outstanding Task 3 full suite as the execute-phase post-merge test gate, so the `UNKNOWN - verify` above is now settled.
+
+- Build gate: `npx tsc --noEmit` exited 0.
+- Copy: a clean `git clone --no-hardlinks` of fbdd1fcf at `~/.cache/grugops-49-24-gate`, with `node_modules` copied by `cp -a`.
+- Command: `npx vitest run --maxWorkers 1 --exclude '**/scripts/e2e/**' --reporter=dot --reporter=json --outputFile.json=$HOME/.cache/grugops-49-24-out/suite.json`, one vitest process of this repository at a time.
+- First run: stopped by its 2700 s bound after about 14,050 tests (exit 124), while other projects' vitest runs loaded the machine. It wrote no JSON result, so it is not a test result.
+- Second run, with a 5400 s bound: exit 0. 16577 tests, 16575 passed, 0 failed, 2 skipped.
+- The two skips match the fee1f29d baseline by name: "D-08: sh-vs-Node byte-parity check is intentionally retired" in install/install.test.ts and "PARSER-ORACLE FUZZ, second oracle" in scripts/context-io.test.ts.
+- The must-have truth "0 failed tests and more than 16570 tests, compared by name with the fee1f29d baseline" holds. WINDOWS ledger row 338 is marked fixed.

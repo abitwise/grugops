@@ -1,10 +1,10 @@
 ---
 schema_version: 1
-open_count: 261
+open_count: 260
 waived_count: 28
-fixed_count: 49
+fixed_count: 50
 total_count: 338
-last_updated: 2026-12-19T18:44:44.566Z
+last_updated: 2026-12-19T20:14:10.105Z
 ---
 
 # Broken Windows Ledger
@@ -352,7 +352,7 @@ last_updated: 2026-12-19T18:44:44.566Z
 | 335 | 43.1 | unmet-truth | install/install.test.ts | 6909 | `tools/grugops/package.json: on a host whose package.json has no type field, no program prints MODULE_TYPELESS_PACKAGE_JSON while the file is there, and the measured premise programs do without it`: windows-latest is red in CI run 44537330283 (head 793d0371, job 135606116888, step `Vitest (e2e lane excluded)`). Printed: `AssertionError: tools/grugops/state-check.js Error: the trace file C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\grugops-X5mC6d/memory-bank/plans/traceability.md is not below the repository root, so it was not read. The state check did not run.: expected 2 to be +0` at install/install.test.ts:6912. UAT test 1 and plan 43.1-12 called this a phase 43.1 regression on windows; the CI logs do not support that. Phase 43.1 commit 65495441 (plan 43.1-02) renamed the test from `... and each does without it`, and under that earlier title it was already red on windows-latest in run 44074559757 (head 93a344c0, 2026-11-17, job 134009145943) with the same printed message (`the trace file ... is not below the repository root ... expected 2 to be +0`, at :6897). So it is newly red by name only, not a phase 43.1 regression on windows. Five commits in 93a344c0..793d0371 changed the file (four from plan 43.1-02, one from plan 43-06). On ubuntu-latest it was red in run 44074559757 and passes in run 44537330283 (the phase 43.1 criterion-1 case). Cause UNKNOWN - verify: not diagnosed; the windows job is out of scope for phase 43.1 (ROADMAP criterion 1). | open |  | 2026-11-20T08:05:51.253Z |  |
 | 336 | 43.1 | unmet-truth | scripts/claim.test.ts | 707 | `an unsafe name shows through cell(), and nothing under it is read`: windows-latest is red in CI run 44537330283 (head 793d0371, job 135606116888, step `Vitest (e2e lane excluded)`). Printed: `Error: EINVAL: invalid argument, mkdir` of a directory under `claimed` whose name is `a`, a pipe character and `b c`, at scripts/claim.test.ts:709 (the test's own setup). Not newly red: UAT test 1 listed it as green on 2026-11-17, but it is also red on windows-latest in run 44074559757 (head 93a344c0, job 134009145943) under the same title with the same EINVAL mkdir message, and no commit in 93a344c0..793d0371 changed scripts/claim.test.ts. Cause UNKNOWN - verify: not diagnosed; the windows job is out of scope for phase 43.1 (ROADMAP criterion 1). | open |  | 2026-11-20T08:05:51.340Z |  |
 | 337 | 43.1 | unmet-truth | scripts/check-role-rules.test.ts | 785 | `end to end on a shared clone: the merge-ban deletion turns check-diff-disposition red through the stand-in`: windows-latest is red in CI run 44537330283 (head 793d0371, job 135606116888, step `Vitest (e2e lane excluded)`). Printed: `Error: Test timed out in 120000ms.` at scripts/check-role-rules.test.ts:785. Green on 2026-11-17: the title is present at run 44074559757's head (93a344c0) and is not among that run's windows-latest failures; no commit in 93a344c0..793d0371 changed scripts/check-role-rules.test.ts. Cause UNKNOWN - verify: not diagnosed; the windows job is out of scope for phase 43.1 (ROADMAP criterion 1). | open |  | 2026-11-20T08:05:51.437Z |  |
-| 338 | 49 | unrun-verify | install/install.test.ts |  | 49-24 Task 3: full suite on a clean copy not run (orchestrator rule: targeted tests only); 0 failed and >16570 tests is UNKNOWN - verify | open |  | 2026-12-19T18:44:44.566Z |  |
+| 338 | 49 | unrun-verify | install/install.test.ts |  | 49-24 Task 3: full suite on a clean copy not run (orchestrator rule: targeted tests only); 0 failed and >16570 tests is UNKNOWN - verify | fixed |  | 2026-12-19T18:44:44.566Z | 2026-12-19T20:14:10.105Z |
 
 ````json
 [
@@ -4568,10 +4568,10 @@ last_updated: 2026-12-19T18:44:44.566Z
     "file": "install/install.test.ts",
     "line": null,
     "description": "49-24 Task 3: full suite on a clean copy not run (orchestrator rule: targeted tests only); 0 failed and >16570 tests is UNKNOWN - verify",
-    "status": "open",
+    "status": "fixed",
     "reason": "",
     "recorded_at": "2026-12-19T18:44:44.566Z",
-    "resolved_at": null,
+    "resolved_at": "2026-12-19T20:14:10.105Z",
     "milestone": "v3.2"
   }
 ]
