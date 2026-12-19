@@ -4975,10 +4975,13 @@ describe("Workflow 17 recovery routine (D-24, D-29, D-30, CR-02, WR-12; plan 49-
   };
 
   const STEP6_BULLETS = [
-    "When step 4 calls for a fresh worktree, make it after the `adopted` line and before the re-spawn. Run `git worktree add -b <new-branch> .claude/worktrees/<name> HEAD`, with a branch and a folder that do not exist yet.",
+    // 2026-12-19, plan 49-22 (CR-01, D-34): the worktree starts from `<start>`, the ticket's working branch, not `HEAD`.
+    "When step 4 calls for a fresh worktree, make it after the `adopted` line and before the re-spawn. Run `git worktree add -b <new-branch> .claude/worktrees/<name> <start>`, with a branch and a folder that do not exist yet.",
     // 2026-12-19, plan 49-20 (CR-01): the note's body opens with a fixed `worktree:` line, read back for a re-spawn.
     // 2026-12-19, plan 49-20 (WR-04, D-33): git ignores the worktree folder through `.git/info/exclude`, no tracked file.
     "Run `git check-ignore -q .claude/worktrees/` before that command. Exit 0 means git already ignores the folder. On exit 1, add the line `.claude/worktrees/` to `.git/info/exclude`, which changes no tracked file. Treat any other exit, or a failed write, as git not making the worktree.",
+    // 2026-12-19, plan 49-22 (CR-01, D-34): which branch `<start>` is, in the order step 6 reads its sources.
+    "`<start>` is the ticket's working branch. It is the branch the newest `worktree:` note in the ticket's task folders names. Without such a note, it is `grugops/ticket-to-pr-<id>`, when `git rev-parse --verify -q refs/heads/grugops/ticket-to-pr-<id>` exits `0`. A task of no ticket starts from `HEAD`.",
     "Name both to the human. Record both in an `observation` note in the task's folder, its body opening `worktree: .claude/worktrees/<name> <new-branch>`. The new agent uses that branch for the rest of the ticket.",
     "Give the agent that folder as its only workspace, never the old checkout. Tell it the main checkout's path too, for `claim.js` and `note.js` per `## Steps`.",
     "When git cannot make that worktree, start no agent, and ask a named human at once. This rule is the one exception to the count of three. Leave the claim in place, and record the answer in a `decision` note.",
@@ -5005,11 +5008,14 @@ describe("Workflow 17 recovery routine (D-24, D-29, D-30, CR-02, WR-12; plan 49-
     expect(bullets).toEqual(STEP6_BULLETS);
     const gitCommands = bullets.flatMap((b) => [...b.matchAll(/`git ([^`]*)`/g)].map((m) => m[1] as string));
     // Plan 49-20 (WR-04): the ignore check is step 6's second git command, in bullet order after `git worktree add`.
-    expect(gitCommands.map((c) => c.split(" ").slice(0, 2).join(" ")), "`git worktree add` and `git check-ignore -q` are the only git commands").toEqual([
+    // Plan 49-22 (CR-01, D-34): the `rev-parse --verify` check of the ticket's branch is the third git command.
+    expect(gitCommands.map((c) => c.split(" ").slice(0, 2).join(" ")), "`git worktree add`, `git check-ignore -q` and `git rev-parse --verify` are the only git commands").toEqual([
       "worktree add",
       "check-ignore -q",
+      "rev-parse --verify",
     ]);
-    expect(bullets).toHaveLength(5);
+    // Plan 49-22 (CR-01, D-34): the start sub-bullet makes six.
+    expect(bullets).toHaveLength(6);
     // 2026-12-19, plan 49-20 (CR-01): one span opens `worktree: `, naming the folder and branch the command makes.
     const worktreeNote = bullets.flatMap((b) => [...b.matchAll(/`([^`]*)`/g)].map((m) => m[1] as string)).filter((s) => s.startsWith("worktree: "));
     expect(worktreeNote, "exactly one `worktree: ` span in step 6's bullets").toHaveLength(1);

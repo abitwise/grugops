@@ -1575,7 +1575,8 @@ describe("the fresh worktree of Workflow 17 step 6 (D-29, D-30; plan 49-13, move
   it("gives the new agent a new working tree on a new branch at HEAD, leaves the old checkout as it was, and is refused the second time", () => {
     const spans = stepSixWorktreeSpans();
     expect(spans, "session start step 6 holds exactly one `git worktree add` command").toHaveLength(1);
-    const command = (spans[0] as string).replaceAll("<new-branch>", "grugops/retry/t1-1").replaceAll("<name>", "t1-retry-1");
+    // Plan 49-22 (G-49-5, CR-01, D-34): this fixture has no ticket, so step 6 starts its worktree from `HEAD`.
+    const command = (spans[0] as string).replaceAll("<new-branch>", "grugops/retry/t1-1").replaceAll("<name>", "t1-retry-1").replaceAll("<start>", "HEAD");
     expect(command, "no placeholder is left").not.toContain("<");
     const [program, ...args] = command.split(" ");
     expect(program).toBe("git");
@@ -1716,7 +1717,8 @@ describe("Workflow 17 never starts a new agent on a salvaged checkout (G-49-1, D
   it("after a complete salvage, the step-6 command gives a clean worktree at HEAD, the old checkout keeps everything, and only a changed worktree is refused for removal", () => {
     const spans = stepSixWorktreeSpans();
     expect(spans, "session start step 6 holds exactly one `git worktree add` command").toHaveLength(1);
-    const command = (spans[0] as string).replaceAll("<new-branch>", "grugops/retry/t1-1").replaceAll("<name>", "t1-retry-1");
+    // Plan 49-22 (G-49-5, CR-01, D-34): this fixture has no ticket, so step 6 starts its worktree from `HEAD`.
+    const command = (spans[0] as string).replaceAll("<new-branch>", "grugops/retry/t1-1").replaceAll("<name>", "t1-retry-1").replaceAll("<start>", "HEAD");
     expect(command, "no placeholder is left").not.toContain("<");
     const [program, ...args] = command.split(" ");
     expect(program).toBe("git");
