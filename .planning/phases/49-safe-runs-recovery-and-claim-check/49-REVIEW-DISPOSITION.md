@@ -5,7 +5,7 @@ titles: json
 findings:
   - id: CR-01
     severity: critical
-    disposition: open
+    disposition: fixed
     title: "After a main-checkout salvage, every later agent of an in-progress ticket works on a new branch without the ticket's change, and the landing can record a change that never landed (confirms AR-49-19)"
   - id: WR-01
     severity: warning
@@ -17,11 +17,11 @@ findings:
     title: "Only `claim.js` and `note.js` move to the main checkout, so the board, the ticket file, the trace render and the state check split across worktrees"
   - id: WR-03
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "The Orchestrator's main-checkout commit goes either to a protected branch or to a branch that no step ever lands"
   - id: WR-04
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "The install case commits the Orchestrator's records on protected `main` and asserts the branch stays `main`"
   - id: WR-05
     severity: warning
@@ -51,7 +51,7 @@ findings:
     severity: info
     disposition: open
     title: "An ordinary dispatch imports step 6's re-spawn wording: \"after the `adopted` line\" and a notice to the human for every agent"
-open: 12
+open: 9
 total: 12
 recorded: 2026-12-19T14:10:00.000Z
 ---
@@ -62,11 +62,11 @@ The table below is the record for the round-4 review (49-REVIEW.md, 2026-12-19, 
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
-| CR-01 | critical | open | - |
+| CR-01 | critical | fixed | plan 49-22 (b0d492ce, 2ecbc6a7, 6575f71b), plan 49-24 (9c65bfe1) |
 | WR-01 | warning | open | - |
 | WR-02 | warning | open | - |
-| WR-03 | warning | open | - |
-| WR-04 | warning | open | - |
+| WR-03 | warning | fixed | plan 49-23 (19165a9f, c3a740ca), plan 49-24 (77c18a72) |
+| WR-04 | warning | fixed | plan 49-23 (19165a9f) |
 | WR-05 | warning | open | - |
 | WR-06 | warning | open | - |
 | WR-07 | warning | open | - |
