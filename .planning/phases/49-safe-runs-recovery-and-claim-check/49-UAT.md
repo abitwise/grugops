@@ -3,7 +3,7 @@ status: diagnosed
 phase: 49-safe-runs-recovery-and-claim-check
 source: [49-VERIFICATION.md]
 started: 2026-12-18T13:34:22Z
-updated: 2026-12-18T19:40:55.895Z
+updated: 2026-12-19T14:02:42.000Z
 ---
 
 ## Current Test
@@ -37,12 +37,28 @@ result: skipped
 reason: "Deferred follow-up: 4 defer" (expected not met on any of the five hosts; a stated known limit in Workflow 17)
 note: "Run by Claude on 2026-12-18. Each host ran one shell command that recorded its environment and process ancestry. None of Codex CLI 0.173.0, Antigravity CLI 1.5.25, OpenCode 2.4.4, GitHub Copilot CLI 1.0.120 or Pi 1.8.0 exports a process id variable. Each exports a session id: CODEX_SESSION_ID (also CODEX_THREAD_ID), ANTIGRAVITY_CONVERSATION_ID, OPENCODE_SESSION_ID, COPILOT_AGENT_SESSION_ID and PI_SESSION_ID. claim.js reads only CLAUDE_PID and CLAUDE_CODE_SESSION_ID, so on these hosts both the pid and the session are recorded as `unknown`. Ancestry: the command's shell is a direct child of the host process on Codex, Copilot, Pi and Antigravity; on OpenCode it is a child of an opencode-pty daemon under `opencode serve`. Side finding: a host started from inside a Claude Code session inherits CLAUDE_PID (here 4194190, the outer Claude), so its claims would record the outer Claude's pid, not its own process."
 
+### 5. Decide open review finding CR-01 (round 4) / T-49-92 / AR-49-19: after a main-checkout salvage, each later agent of an in-progress ticket (gate, review, fix, landing) starts in a fresh worktree on a new branch at the main checkout's HEAD, with none of the earlier agent's commits
+expected: A named human either (a) accepts it as a recorded residual, scoped to sessions that salvaged a dirty main checkout while another ticket is in flight, via an `overrides:` entry here and a `decision` note, or (b) orders a last gap-closure round whose fix makes a later agent's worktree start from the ticket's working branch (review CR-01 fix) and adds a check that S holds that branch
+result: [pending]
+
+### 6. Re-run UAT test 1 on a live host after D-31 and D-32: Claude Code in a repository with a dead agent's stale claim, an uncommitted edit and a leftover agent worktree
+expected: Sweep, salvage, an unverified `observation` note, one fingerprinted worktree offer, `adopt`, then a fresh worktree at HEAD; the new agent does not see the dead edit; `git status` of the main checkout shows the old edit untouched; a mid-session re-spawn goes to the same worktree
+result: [pending]
+
+### 7. macOS and Windows tree kill of run-bounded.js (UAT test 2, deferred follow-up)
+expected: As in test 2: the whole process tree is gone at the limit, exit 124, last stderr line `stopped at time limit` (49-VERIFICATION.md behavior_unverified_items).
+result: [pending]
+
+### 8. UAT deferred follow-ups 3 (docs/usage.md out-of-memory methods 2 to 4 still read `UNKNOWN - verify`; method 4 does not yet say it caps RAM only) and 4 (claim.js records no pid on Codex, Antigravity, OpenCode, Copilot and Pi, so every leftover claim there prints `unknown` and waits for a named human)
+expected: A named human decides whether and when to schedule them
+result: [pending]
+
 ## Summary
 
-total: 4
+total: 8
 passed: 1
 issues: 1
-pending: 0
+pending: 4
 skipped: 2
 blocked: 0
 
