@@ -33,6 +33,16 @@ and this project aims to follow [Semantic Versioning 2.0.0](https://semver.org/s
 
 ## [Unreleased]
 
+## [3.1.1] - 2026-12-19
+
+### Fixed
+
+- Workflow 17 step 4: where the host's spawn call takes a title or description, the Orchestrator
+  now opens it with the role, then the task and its ticket, for example
+  `Senior engineer: review LAND-008`. Before, a title such as "Code review of both tickets" did not
+  say which role ran, so a host that shows only the title hid it. Whether the title changes which
+  page the Claude Code app opens for a review is `UNKNOWN - verify`.
+
 ## [3.1.0] - 2026-12-15
 
 This release carries the v3.1 milestone, Phases 44 to 47.1. It is a MINOR release with two recorded
