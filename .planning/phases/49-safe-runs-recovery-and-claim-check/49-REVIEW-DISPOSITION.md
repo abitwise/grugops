@@ -5,35 +5,35 @@ titles: json
 findings:
   - id: CR-01
     severity: critical
-    disposition: open
+    disposition: fixed
     title: "A mid-session re-spawn of a worktree agent starts in the dirty main checkout (G-49-1 reopened)"
   - id: WR-01
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "Every other task the refill dispatches works in the checkout that still holds the dead agent's edits"
   - id: WR-02
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "A reclaimed task held at the count of three is never asked about again in a later session"
   - id: WR-03
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "\"while three notes\" does not hold the task once a fourth note exists"
   - id: WR-04
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "The fresh worktree folder is not ignored on a real host, but both fixtures ignore it"
   - id: WR-05
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "A worktree agent's queue and note records land on a different branch from its code, against Workflow 05's landing rule"
   - id: WR-06
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "The reclaimed path's hold at three is tested only on an empty case"
   - id: IN-01
     severity: info
-    disposition: open
+    disposition: fixed
     title: "The dispatch step says \"nothing else\", but step 6 tells the agent two paths"
   - id: IN-02
     severity: info
@@ -55,7 +55,7 @@ findings:
     severity: info
     disposition: open
     title: "A second death abandons the first retry branch's commits"
-open: 13
+open: 5
 total: 13
 recorded: 2026-12-18T22:47:24.000Z
 ---
@@ -66,14 +66,14 @@ The table below is the record for the round-3 review (49-REVIEW.md, 2026-12-18, 
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
-| CR-01 | critical | open | - |
-| WR-01 | warning | open | - |
-| WR-02 | warning | open | - |
-| WR-03 | warning | open | - |
-| WR-04 | warning | open | - |
-| WR-05 | warning | open | - |
-| WR-06 | warning | open | - |
-| IN-01 | info | open | - |
+| CR-01 | critical | fixed | plan 49-20 (85523225) |
+| WR-01 | warning | fixed | plan 49-20 (36bccd44, bdf88cc6), plan 49-21 (229376bd) |
+| WR-02 | warning | fixed | plan 49-21 (f18915d8) |
+| WR-03 | warning | fixed | plan 49-21 (f18915d8) |
+| WR-04 | warning | fixed | plan 49-20 (36bccd44, bdf88cc6) |
+| WR-05 | warning | fixed | plan 49-20 (86c12ea3, ecdacc8a) |
+| WR-06 | warning | fixed | plan 49-21 (f18915d8) |
+| IN-01 | info | fixed | plan 49-20 (36bccd44, bdf88cc6) |
 | IN-02 | info | open | - |
 | IN-03 | info | open | - |
 | IN-04 | info | open | - |
