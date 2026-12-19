@@ -5,49 +5,49 @@ titles: json
 findings:
   - id: CR-01
     severity: critical
-    disposition: open
+    disposition: deferred
     title: "Under `flow: pr`, a ticket started during a D-32 session lands against a branch that is not its pull request's, often the literal name `none`"
   - id: WR-01
     severity: warning
-    disposition: open
+    disposition: deferred
     title: "The Orchestrator's records commit takes whatever the returned agent left staged in its worktree"
   - id: WR-02
     severity: warning
-    disposition: open
+    disposition: deferred
     title: "\"Before the commit above\" points back to the Orchestrator's later commit, not the landing's own commit"
   - id: WR-03
     severity: warning
-    disposition: open
+    disposition: deferred
     title: "The new rules read \"the ticket's task folders\" and \"the ticket's `worktree:` notes\", but no rule says which folders those are, and the note names no ticket"
   - id: WR-04
     severity: warning
-    disposition: open
+    disposition: deferred
     title: "When the D-32 rule is off, the next agent of a ticket is not pointed at the chain's tip, so the ticket's D-32 commits are stranded and the landing is blocked"
   - id: WR-05
     severity: warning
-    disposition: open
+    disposition: deferred
     title: "Tasks of no ticket still start every agent from `HEAD`, and their records go to a branch no step lands"
   - id: WR-06
     severity: warning
-    disposition: open
+    disposition: deferred
     title: "Session compaction's checkpoint commit has no allowed route while the rule is on"
   - id: IN-01
     severity: info
-    disposition: open
+    disposition: deferred
     title: "Two assertion messages say \"lacks\" where the assertion checks that the commit is present"
   - id: IN-02
     severity: info
-    disposition: open
+    disposition: deferred
     title: "No case derives `<start>` from the kit's order; each passes the start ref by hand"
   - id: IN-03
     severity: info
-    disposition: open
+    disposition: deferred
     title: "The local-main case writes a `worktree:` note that does not match the kit's span"
   - id: IN-04
     severity: info
-    disposition: open
+    disposition: deferred
     title: "The route can commit a still-claimed queue file without its `claim.md`, and never copies `now-running.md`"
-open: 11
+open: 0
 total: 11
 recorded: 2026-12-19T20:57:01.039Z
 ---
@@ -58,17 +58,17 @@ The table below is the record for the round-5 review (49-REVIEW.md, 2026-12-19, 
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
-| CR-01 | critical | open | - |
-| WR-01 | warning | open | - |
-| WR-02 | warning | open | - |
-| WR-03 | warning | open | - |
-| WR-04 | warning | open | - |
-| WR-05 | warning | open | - |
-| WR-06 | warning | open | - |
-| IN-01 | info | open | - |
-| IN-02 | info | open | - |
-| IN-03 | info | open | - |
-| IN-04 | info | open | - |
+| CR-01 | critical | deferred | backlog 999.19 (D-35: phase closed by decision 2026-12-19, plan 49-25 not run) |
+| WR-01 | warning | deferred | backlog 999.19 (D-35: phase closed by decision 2026-12-19, plan 49-25 not run) |
+| WR-02 | warning | deferred | backlog 999.19 (D-35: phase closed by decision 2026-12-19, plan 49-25 not run) |
+| WR-03 | warning | deferred | backlog 999.19 (D-35: phase closed by decision 2026-12-19, plan 49-25 not run) |
+| WR-04 | warning | deferred | backlog 999.19 (D-35: phase closed by decision 2026-12-19, plan 49-25 not run) |
+| WR-05 | warning | deferred | backlog 999.19 (D-35: phase closed by decision 2026-12-19, plan 49-25 not run) |
+| WR-06 | warning | deferred | backlog 999.19 (D-35: phase closed by decision 2026-12-19, plan 49-25 not run) |
+| IN-01 | info | deferred | backlog 999.19 (D-35: phase closed by decision 2026-12-19, plan 49-25 not run) |
+| IN-02 | info | deferred | backlog 999.19 (D-35: phase closed by decision 2026-12-19, plan 49-25 not run) |
+| IN-03 | info | deferred | backlog 999.19 (D-35: phase closed by decision 2026-12-19, plan 49-25 not run) |
+| IN-04 | info | deferred | backlog 999.19 (D-35: phase closed by decision 2026-12-19, plan 49-25 not run) |
 
 Dispositions: `open` (recorded, not yet triaged), `fixed`, `skipped`, `deferred`.
 Set `deferred` by hand and put the reason in the Source cell; both are preserved. A `|` in the reason is kept as prose and escaped on the next run.

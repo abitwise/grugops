@@ -151,7 +151,7 @@ Full phase details + milestone summary: `milestones/v3.1-ROADMAP.md` · requirem
 
 **Milestone goal:** A host repository follows a named branching model that reaches a protected `main`, agent runs cannot take down the orchestrator or leave dead state behind, and the owner sees a roadmap above the board; the Orchestrator can write a bounded, verified role for out-of-the-ordinary work, and Windows CI is green.
 
-- [ ] **Phase 49: Safe runs, recovery and claim check** - probes run through a bounded runnable that kills the whole process tree on every OS, session start reports and salvages what a dead agent left, `install --check` catches a `kitRoot` from another machine, and `state-check.js` reports role notes that skipped the queue
+- [x] **Phase 49: Safe runs, recovery and claim check** *(CLOSED 2026-12-19 by human decision D-35 after four gap-closure rounds (verification gaps_found 27/29 left standing, no override; plan 49-25 not run; round-5 CR-01, WR-01..WR-06, IN-01..IN-04 to backlog 999.19))* - probes run through a bounded runnable that kills the whole process tree on every OS, session start reports and salvages what a dead agent left, `install --check` catches a `kitRoot` from another machine, and `state-check.js` reports role notes that skipped the queue
 - [ ] **Phase 50: Windows CI green** - `test (windows-latest)` passes on `main` and becomes blocking, with every 3.1.0 failure triaged and no bulk skips; the bounded runnable and the 45-06 graft check pass on Windows
 - [ ] **Phase 51: Branching model** - a named human picks `trunk`, `github-flow` or `integration-branch`; under `integration-branch` the agent lands batches on a working branch and keeps one pull request to the host-protected base up to date, which only a human merges
 - [ ] **Phase 52: Host roadmap** - a host repository gets a checked `roadmap.md` with Done/Now/Next/Later stages, sizes and a forecast given as a range of working days with a confidence, never a date, kept current by the workflows
@@ -323,7 +323,7 @@ Plans:
 
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
-| 49. Safe runs, recovery and claim check | v3.2 | 24/24 | In Progress | - |
+| 49. Safe runs, recovery and claim check | v3.2 | 24/24 | Closed by human decision D-35 (verification gaps_found 27/29, no override; round-5 review rows to backlog 999.19) | 2026-12-19 |
 | 50. Windows CI green | v3.2 | 0/0 | Not started | - |
 | 51. Branching model | v3.2 | 0/0 | Not started | - |
 | 52. Host roadmap | v3.2 | 0/0 | Not started | - |
@@ -524,3 +524,27 @@ Plans:
 **Deferred at:** 2026-12-18 during /gsd-verify-work 49 session completion
 **Follow-ups:**
 - [ ] Test 4: 4 defer: let claim.js record each non-Claude host's session id (CODEX_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, OPENCODE_SESSION_ID, COPILOT_AGENT_SESSION_ID, PI_SESSION_ID), find a usable host pid (no host exports one; the command shell's parent is the host process on Codex, Copilot, Pi and Antigravity), stop trusting a CLAUDE_PID inherited from an outer Claude Code session, and replace Workflow 17's 'UNKNOWN - verify' line with the 2026-12-18 findings (deferred 2026-12-18)
+
+### Phase 999.19: Follow-up — Phase 49 round-5 review rows deferred at close (D-35) (BACKLOG)
+
+**Goal:** [Captured for future planning] Resolve the round-5 code-review findings phase 49 left open when it closed by decision after four gap-closure rounds (D-35). Start from plan 49-25, written for CR-01 and not run; its text is in git at 909077b0 (`.planning/phases/49-safe-runs-recovery-and-claim-check/49-25-PLAN.md`). Sources: `49-REVIEW-DISPOSITION.md` (round-5 table, all `deferred`), the finding text in `49-REVIEW.md` at diff base 859889f1, and `49-VERIFICATION.md` truth 28.
+**Source phase:** 49
+**Deferred at:** 2026-12-19 at phase close, by the user's decision D-35 (reply "b" at the execute-phase checkpoint for plan 49-25): routing, not an acceptance
+**Follow-ups:**
+- [ ] Round 5 CR-01 (critical): under `delivery.flow: pr`, a ticket started during a D-32 session lands against a branch that is not its pull request's, often the literal name `none`; the landing ends on a missing check and T is never pushed (fails closed: no false `Ready for UAT`, the named human merges). Plan 49-25's fix: a `pr-branch:` note at Workflow 04 step 5, read first by Workflow 05 step 8; Workflow 17 step 6 says a fresh-worktree agent never switches branch; an install case for a ticket started after the salvage
+- [ ] Round 5 WR-01: the Orchestrator's records commit takes whatever the returned agent left staged in its worktree
+- [ ] Round 5 WR-02: "before the commit above" points back to the Orchestrator's later commit, not the landing's own commit
+- [ ] Round 5 WR-03: the new rules read "the ticket's task folders" and "the ticket's `worktree:` notes", but no rule says which folders those are, and the note names no ticket
+- [ ] Round 5 WR-04: when the D-32 rule is off, the next agent of a ticket is not pointed at the chain's tip, so the ticket's D-32 commits are stranded and the landing is blocked
+- [ ] Round 5 WR-05: tasks of no ticket still start every agent from `HEAD`, and their records go to a branch no step lands
+- [ ] Round 5 WR-06: session compaction's checkpoint commit has no allowed route while the rule is on
+- [ ] Round 5 IN-01: two assertion messages say "lacks" where the assertion checks that the commit is present
+- [ ] Round 5 IN-02: no case derives `<start>` from the kit's order; each passes the start ref by hand
+- [ ] Round 5 IN-03: the local-main case writes a `worktree:` note that does not match the kit's span
+- [ ] Round 5 IN-04: the route can commit a still-claimed queue file without its `claim.md`, and never copies `now-running.md`
+- [ ] 49-SECURITY.md: T-49-91 and AR-49-18 still say the landing's own note and release follow in the Orchestrator's next commit in the main checkout; since 49-23 they are part of T (plan 49-25 task 3)
+**Requirements:** TBD
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (promote with /gsd-review-backlog when ready)

@@ -303,3 +303,9 @@ The gap-closure cap in the ROADMAP is spent (rounds 1 to 4). Going past it needs
 
 _Verified: 2026-12-19T21:10:00Z_
 _Verifier: Claude (gsd-verifier)_
+
+---
+
+## Phase close annotation (2026-12-19, D-35)
+
+The report above is left as written. The user closed phase 49 after its four gap-closure rounds and chose no fifth round (D-35, reply "b"). Truth 28 stays partial and no override is written, so no acceptance is recorded in anyone's name. Plan 49-25, the planned fix for round-5 CR-01, was not run. Round-5 CR-01, WR-01 to WR-06 and IN-01 to IN-04 are carried to backlog Phase 999.19. Truth 1b stays with Phase 50 WIN-03 and backlog 999.15.
