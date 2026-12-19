@@ -3692,6 +3692,18 @@ describe("the landing binds the tip to S and the gate's records (47.1-17; CR-01,
     expect(occurrences(WF05, "git cherry T "), "one `git cherry T` span in Workflow 05").toBe(1);
   });
 
+  // 2026-12-19, plan 49-24 (D-34): under local-main, git refuses the landing's switch to `target` while another worktree
+  // has it checked out, so that state is a missing check, read before any landing record.
+  it("D-34: under local-main, a `target` checked out in another worktree is a missing check (plan 49-24)", () => {
+    const head = step(WF05, 8);
+    const worktreeCheck = [
+      "Under `delivery.flow: local-main`, `git worktree list --porcelain` prints no line `branch refs/heads/<target>`.",
+      "Git refuses to switch to a branch another worktree has checked out.",
+    ];
+    expect(head, "the worktree check sits right before the missing-check rule").toContain(`${worktreeCheck.join(" ")} ${ANY_MISSING}`);
+    expect(occurrences(WF05, "git worktree list --porcelain"), "one porcelain span in Workflow 05").toBe(1);
+  });
+
   it("CR-01: the precondition that asked for the tip to equal S on a clean tree is gone", () => {
     const head = step(WF05, 8);
     expect(head).not.toContain("The working branch tip equals S, and the working tree is clean.");

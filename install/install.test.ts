@@ -13976,6 +13976,80 @@ describe("bounded runner and recovery tool on a host (BOUND-01, RECOV-02, RECOV-
     expect(git(target, "symbolic-ref", "HEAD")).toBe(branchBefore);
   }, 180_000);
 
+  // 2026-12-19, plan 49-24 (G-49-5, D-34): under `delivery.flow: local-main`, step 8 writes the landing records and then
+  // switches to `target`. In a linked worktree, git refuses that switch while another worktree has `target` checked out
+  // (checked with git 2.53.0 on 2026-12-19), so the records would say `Ready for UAT` for a change that never merged.
+  // Step 8 now counts that state as a missing check, read with `git worktree list --porcelain`. The control fixture has
+  // the main checkout on another branch, which is a human's state, not an agent's step.
+  it("under local-main, a landing while another worktree has target checked out is a missing check and records no landing (G-49-5, D-34)", () => {
+    const base = hostBaseEnv();
+    const gitRun = (cwd: string, args: string[]) => spawnSync("git", args, { cwd, env: base, encoding: "utf8", timeout: 30_000 });
+    const git = (cwd: string, ...args: string[]): string => {
+      const g = gitRun(cwd, args);
+      expect(g.status, `git ${args.join(" ")}\n${g.stderr}`).toBe(0);
+      return g.stdout.trim();
+    };
+    const wf17 = readFileSync(join(REPO_ROOT, "agent-factory", "workflows", "17-task-claim.md"), "utf8").split("\n");
+    const wf05 = readFileSync(join(REPO_ROOT, "agent-factory", "workflows", "05-pr-quality-gate.md"), "utf8").split("\n");
+    // The step-8 sentence that holds the porcelain span, and the line span after it, `<target>` filled. Absent when the
+    // kit lost the check, so the modelled landing lands without it and fails on its landing note.
+    const porcelain = step8Sentences(wf05).filter((x) => x.includes("`git worktree list --porcelain`"));
+    expect(porcelain.length, "step 8 holds at most one sentence with the porcelain span").toBeLessThanOrEqual(1);
+    const checkSpans = porcelain.length === 1 ? codeSpans(porcelain[0] as string) : [];
+    const lineSpan = checkSpans.find((c) => c.startsWith("branch refs/heads/"));
+    /** A fixture with the kit installed and one worktree made by step 6; `side` puts the main checkout on another branch first. */
+    const fixture = (side: boolean): { target: string; tree: string } => {
+      const target = mkTmp();
+      git(target, "init", "-q", "-b", "main", ".");
+      writeFileSync(join(target, "notes.txt"), "committed line\n");
+      git(target, "add", "-A");
+      git(target, "commit", "-q", "-m", "fixture base");
+      const r = runInstall(target, mkTmp(), "--claude");
+      expect(r.status, r.stdout + r.stderr).toBe(0);
+      if (side) git(target, "switch", "-q", "-c", "side");
+      const added = gitRun(target, step6WorktreeAdd(wf17, "grugops/work/T5-1", "T5-1", "HEAD"));
+      expect(added.status, added.stderr).toBe(0);
+      return { target, tree: join(target, ".claude", "worktrees", "T5-1") };
+    };
+    /** Step 8's check, run in the landing's worktree: true when the porcelain output holds the line for `main`. */
+    const targetCheckedOut = (tree: string): boolean => {
+      if (lineSpan === undefined) return false;
+      const out = gitRun(tree, ["worktree", "list", "--porcelain"]);
+      expect(out.status, out.stderr).toBe(0);
+      return out.stdout.split("\n").includes(lineSpan.replace("<target>", "main"));
+    };
+
+    // The main checkout has `main` checked out: the check is missing, and git refuses the switch the landing needs.
+    const held = fixture(false);
+    const host = (cwd: string, program: string, ...args: string[]) => {
+      const h = spawnSync(process.execPath, [join("tools", "grugops", program), ...args], { cwd, env: base, encoding: "utf8", timeout: 60_000 });
+      expect(h.error, `${program} ${args.join(" ")} did not finish in bounded time`).toBeUndefined();
+      return { status: h.status, stdout: h.stdout ?? "", all: `${h.stdout ?? ""}${h.stderr ?? ""}` };
+    };
+    const worktreeNote = host(held.target, "note.js", "add", "T5", "--kind", "observation", "--by", "orchestrator", "--confidence", "high", "--ref", "ABC-5", "--body", "worktree: T5-1 grugops/work/T5-1\nthe landing agent works there");
+    expect(worktreeNote.status, worktreeNote.all).toBe(0);
+    const heldCheck = targetCheckedOut(held.tree);
+    // The modelled landing writes its landing note only when no check is missing.
+    if (!heldCheck) {
+      const landed = host(held.target, "note.js", "add", "T5", "--kind", "observation", "--by", "qe-e2e", "--confidence", "high", "--ref", "ABC-5", "--body", "Ready for UAT: ABC-5 landed, target main\nthe landing of T5");
+      expect(landed.status, landed.all).toBe(0);
+    }
+    const read = host(held.target, "note.js", "read", "T5");
+    expect(read.status, read.all).toBe(0);
+    expect(firstBodyLinesOf(read.stdout).filter((f) => f.startsWith("Ready for UAT")), "the landing records no `Ready for UAT` (D-34)").toEqual([]);
+    expect(heldCheck, "step 8's porcelain check finds `main` checked out in another worktree").toBe(true);
+    const refused = gitRun(held.tree, ["switch", "main"]);
+    expect(refused.status, "git refuses the switch to `main` in the landing's worktree").not.toBe(0);
+    expect(refused.stderr, refused.stderr).toContain(realpathSync(held.target));
+
+    // Control: the main checkout is on `side` before the worktree is made. The check holds, and git allows the switch.
+    const free = fixture(true);
+    expect(targetCheckedOut(free.tree), "no worktree has `main` checked out").toBe(false);
+    expect(lineSpan, "PREMISE: step 8 names the line it looks for").toBeDefined();
+    const switched = gitRun(free.tree, ["switch", "-q", "main"]);
+    expect(switched.status, switched.stderr).toBe(0);
+  }, 180_000);
+
   it.skipIf(process.platform !== "linux")("the installed run-bounded.js, off the scope route, reports a leftover with a handle, leaves it running, and --stop-left stops it (WR-09, D-25)", async () => {
     const target = mkTmp();
     expect(spawnSync("git", ["init", "-q", target], { encoding: "utf8" }).status).toBe(0);
