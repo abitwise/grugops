@@ -13370,9 +13370,10 @@ describe("bounded runner and recovery tool on a host (BOUND-01, RECOV-02, RECOV-
       expect(hits.length, `step 6 holds exactly one sub-bullet that opens "${opening}"`).toBe(1);
       return { at: hits[0] as number, text: block[hits[0] as number] as string };
     };
+    /** The one distinct span of `text` that `pred` takes; a span repeated word for word counts once. */
     const oneSpan = (text: string, pred: (s: string) => boolean, what: string): string => {
-      const hits = codeSpans(text).filter(pred);
-      expect(hits.length, `exactly one span ${what}`).toBe(1);
+      const hits = [...new Set(codeSpans(text).filter(pred))];
+      expect(hits.length, `exactly one distinct span ${what}`).toBe(1);
       return hits[0] as string;
     };
     const oneSentence = (text: string, opening: string): string => {

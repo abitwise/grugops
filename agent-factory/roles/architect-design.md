@@ -30,6 +30,7 @@ Need structure or tradeoffs.
 4. Write an ADR for each choice whose reason a future maintainer needs.
 5. Assess the NFR impact; give each NFR an owner.
 6. Answer a Tech Lead hand-off per Workflow 04 step 17.
+7. Find a lost branch per Workflow 17.
 
 ## Output
 Publish typed notes per Workflow 16, with the trace ids on `refs`. Cover the context, constraints, chosen design, rejected alternatives, module map, API contracts, data model and sequence flows. Also cover the NFR, migration and test-strategy impact, and the open questions. Use `decision`, `observation` and `artifact-ref`.
