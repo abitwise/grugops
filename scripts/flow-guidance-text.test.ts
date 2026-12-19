@@ -93,7 +93,9 @@ describe("Workflow 17 reads as one command per step (plan 41-04; RUN-05, D-01, D
     expect(steps).toContain(
       "An agent started in a fresh worktree changes files only there. " +
         "It runs every `claim.js` and `note.js` command from the main checkout, where the Orchestrator runs. " +
-        "From the worktree, both programs look for `.grugops/` in the worktree, not in the main checkout.",
+        "From the worktree, both programs look for `.grugops/` in the worktree, not in the main checkout. " +
+        // 2026-12-19, plan 49-20 (WR-05, D-33): the Orchestrator commits those records in the main checkout.
+        "The Orchestrator commits that agent's queue and note records in the main checkout after each return, per `## Commit`.",
     );
     expect(steps).not.toContain("An agent started in a fresh worktree per `## Session start`");
     expect(steps.split("\n").find((l) => l.startsWith("1. "))).toBeDefined();
@@ -4202,6 +4204,25 @@ describe("the landing subtask's claim release lands with the merge (47.1-25; G-4
     "A later landing runs as a new subtask with a new id (Workflow 17 step 1).",
   ];
   const READ_REMOTE = "Read the remote `target` tracks with";
+  // 2026-12-19, plan 49-20 (WR-05, D-33): an agent in a fresh worktree writes its notes and runs `done` from the main
+  // checkout, so T holds none of them. The landing waits for the Orchestrator's commit of the notes its checks read, and
+  // its own note and release follow in the Orchestrator's next commit, since it commits only after the agent returns.
+  const WR05_LANDING = [
+    "An agent in a fresh worktree per Workflow 17 writes its notes and runs `done` from the main checkout.",
+    "The Orchestrator commits those records there, per Workflow 17 `## Commit`, so T holds none of them.",
+    "Such a landing waits for that commit.",
+    "For each note the checks above read, run `git log -1 --format=%h -- .grugops/context/<folder>/notes/<id>.md` in the main checkout.",
+    "An empty output counts as a missing check above.",
+    "Its own landing note and release follow in the Orchestrator's next commit there, after it returns.",
+  ];
+
+  it("a landing from a fresh worktree waits for the Orchestrator's commit of its notes in the main checkout (plan 49-20, WR-05, D-33)", () => {
+    const p = records();
+    expect(WR05_LANDING).toHaveLength(6);
+    expect(p).toContain(`${AFTER_T[2]} ${WR05_LANDING.join(" ")} ${READ_REMOTE}`);
+    expect(occurrences(WF05, "node tools/grugops/claim.js done")).toBe(1);
+    expect(occurrences(WF05, "git log -1 --format=%h")).toBe(1);
+  });
 
   it("G-47.1-8: the landing records close the landing subtask before the commit that becomes T", () => {
     const p = records();
@@ -4239,12 +4260,18 @@ describe("the landing subtask's claim release lands with the merge (47.1-25; G-4
   it("G-47.1-8: Workflow 17 step 7 names the landing exception", () => {
     const s = step(WF17, 7);
     expect(s).toContain(`Never move a subtask by hand. ${WF17_STEP7}`);
+    // 2026-12-19, plan 49-20 (WR-05, D-33): from a fresh worktree the release is in the Orchestrator's commit instead.
+    expect(s).toContain(`${WF17_STEP7} From a fresh worktree, the release is in the Orchestrator's commit in the main checkout instead.`);
     expect(s).toContain("as the role's last act");
   });
 
   it("G-47.1-8: Workflow 17's Done condition says a landing released its claim before its records were committed", () => {
     expect(section(WF17, "Done condition")).toContain(
       `Its claim directory was released, so \`now-running.md\` shows only running work. ${WF17_DONE}`,
+    );
+    // 2026-12-19, plan 49-20 (WR-05, D-33): from a fresh worktree, `target` gets the release with the Orchestrator's commit.
+    expect(section(WF17, "Done condition")).toContain(
+      `${WF17_DONE} From a fresh worktree, \`target\` gets that release when the Orchestrator's commit in the main checkout reaches it.`,
     );
   });
 

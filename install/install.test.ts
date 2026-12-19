@@ -13044,6 +13044,50 @@ describe("bounded runner and recovery tool on a host (BOUND-01, RECOV-02, RECOV-
     expect(readFileSync(join(t2Tree, "notes.txt"), "utf8")).toBe("committed line\n");
     expect(existsSync(join(t2Tree, "sub.test.js"))).toBe(false);
 
+    // 2026-12-19, plan 49-20 (WR-05, D-33): the rule read from the kit. Workflow 17 `## Steps` names who commits a
+    // worktree agent's records and where, and Workflow 05's landing records hold the one command that checks a note.
+    expect(stepsAt >= 0 && stepsEnd > stepsAt, "PREMISE: Workflow 17 has a `## Steps` section").toBe(true);
+    expect(wf17.slice(stepsAt, stepsEnd).join("\n"), "PREMISE: Workflow 17 `## Steps` lost the WR-05 commit sentence").toContain(
+      "The Orchestrator commits that agent's queue and note records in the main checkout after each return, per `## Commit`.",
+    );
+    const wf05 = readFileSync(join(REPO_ROOT, "agent-factory", "workflows", "05-pr-quality-gate.md"), "utf8").split("\n");
+    const landingRecords = wf05.find((l) => l.startsWith("   **The landing records.**"));
+    expect(landingRecords, "PREMISE: Workflow 05 lost its landing-records paragraph").toBeDefined();
+    const noteChecks = codeSpans(landingRecords as string).filter((c) => c.startsWith("git log -1 --format=%h -- "));
+    expect(noteChecks.length, "PREMISE: the landing records hold exactly one `git log -1 --format=%h -- ` span").toBe(1);
+
+    // T2's agent writes a note from the main checkout, per `## Steps`; it is not yet committed.
+    const t2Note = host(target, sessionB, "note.js", "add", "T2", "--kind", "observation", "--by", "qe-e2e", "--confidence", "low", "--ref", "ABC-2", "--body", "gate result for T2, written from .claude/worktrees/T2-1");
+    expect(t2Note.status, t2Note.all).toBe(0);
+    const noted = /^noted T2 (\S+)$/m.exec(t2Note.stdout);
+    expect(noted, t2Note.all).not.toBeNull();
+    const filledCheck = (noteChecks[0] as string).replace("<folder>", "T2").replace("<id>", (noted as RegExpExecArray)[1] as string);
+    expect(filledCheck).not.toContain("<");
+    const [logCmd, ...logArgs] = filledCheck.split(" ");
+    expect(logCmd).toBe("git");
+    const noteCommit = (cwd: string) => spawnSync("git", logArgs, { cwd, env: base, encoding: "utf8", timeout: 30_000 });
+    const uncommitted = noteCommit(target);
+    expect(uncommitted.status, uncommitted.stderr).toBe(0);
+    expect(uncommitted.stdout, "an uncommitted note reads as a missing check in the main checkout").toBe("");
+    expect(noteCommit(t2Tree).stdout, "T holds none of the records").toBe("");
+
+    // The Orchestrator's commit per Workflow 17 `## Commit`, in the main checkout, staging `.grugops/` by path only.
+    git(target, "add", "--", ".grugops");
+    git(target, "commit", "-q", "-m", "chore(queue): record T2 notes");
+    const committedNote = noteCommit(target);
+    expect(committedNote.status, committedNote.stderr).toBe(0);
+    expect(committedNote.stdout.trim()).toMatch(/^[0-9a-f]{7,}$/);
+    expect(noteCommit(t2Tree).stdout, "T still holds none of the records").toBe("");
+    expect(git(target, "rev-parse", "HEAD~1"), "the Orchestrator's commit sits on the kept HEAD").toBe(headBefore);
+    const committedPaths = git(target, "show", "--name-only", "--format=", "HEAD").split("\n").filter((l) => l !== "");
+    expect(committedPaths.length).toBeGreaterThan(0);
+    expect(committedPaths.filter((l) => !l.startsWith(".grugops/")), "the commit holds only `.grugops/` paths").toEqual([]);
+    const afterCommit = status();
+    expect(afterCommit, "the dead agent's tracked edit stays uncommitted").toContain("notes.txt");
+    expect(afterCommit, "the dead agent's untracked file stays").toContain("sub.test.js");
+    expect(afterCommit.split("\n").some((l) => l.startsWith("?? .claude/")), afterCommit).toBe(false);
+    const headAfterCommit = git(target, "rev-parse", "HEAD");
+
     // Control for WR-04: with the exclude file back at its earlier bytes, the worktrees show as untracked.
     const statusBeforeControl = status();
     if (excludeBefore === null) rmSync(excludePath);
@@ -13053,11 +13097,15 @@ describe("bounded runner and recovery tool on a host (BOUND-01, RECOV-02, RECOV-
     expect(status()).toBe(statusBeforeControl);
 
     // D-15: the planted bytes, the staged entries, `.gitignore`, HEAD and the branch of the main checkout are as kept.
+    // The Orchestrator's WR-05 commit moved HEAD by one commit of `.grugops/` paths only, so the staged entries
+    // outside `.grugops/` are compared, and HEAD is that commit on the kept HEAD.
+    const outsideQueue = (stage: string): string => stage.split("\n").filter((l) => !l.split("\t")[1]?.startsWith(".grugops/")).join("\n");
     expect(readFileSync(join(target, "notes.txt"), "utf8")).toBe(planted);
     expect(readFileSync(join(target, "sub.test.js"), "utf8")).toBe(plantedTest);
-    expect(git(target, "ls-files", "--stage")).toBe(stagedBefore);
+    expect(outsideQueue(git(target, "ls-files", "--stage"))).toBe(outsideQueue(stagedBefore));
     expect(existsSync(gitignorePath) ? readFileSync(gitignorePath) : null).toEqual(gitignoreBefore);
-    expect(git(target, "rev-parse", "HEAD")).toBe(headBefore);
+    expect(git(target, "rev-parse", "HEAD")).toBe(headAfterCommit);
+    expect(git(target, "rev-parse", "HEAD~1")).toBe(headBefore);
     expect(git(target, "symbolic-ref", "HEAD")).toBe(branchBefore);
   }, 180_000);
 
