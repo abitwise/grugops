@@ -13732,6 +13732,250 @@ describe("bounded runner and recovery tool on a host (BOUND-01, RECOV-02, RECOV-
     expect(git(target, "symbolic-ref", "HEAD")).toBe(branchBefore);
   }, 180_000);
 
+  // 2026-12-19, plan 49-24 (G-49-5, WR-03, D-34): under `delivery.flow: pr`, the default, the pull request's head is the
+  // ticket's first branch. After a main-checkout salvage, D-32 starts every new agent in a fresh worktree on a new
+  // branch, and plan 49-23 commits each agent's records through that worktree. Workflow 05 step 8 now pushes the
+  // landing's tip T with `git push <remote> HEAD:<branch>` to the ticket's first branch, a fast-forward that never forces,
+  // so the pull request carries every later agent's commits and records. A bare repository stands for the git host.
+  // Every program is an installed copy under tools/grugops/, run with its working directory in a mkTmp fixture.
+  it("under flow:pr after a main-checkout salvage, the landing pushes T to the ticket's pull-request branch, and target holds the change, the gate's note and the landing note (G-49-5, WR-03, D-34)", () => {
+    const target = mkTmp();
+    const home = mkTmp();
+    const bare = mkTmp();
+    const base = hostBaseEnv();
+    const git = (cwd: string, ...args: string[]): string => {
+      const g = spawnSync("git", args, { cwd, env: base, encoding: "utf8", timeout: 30_000 });
+      expect(g.status, `git ${args.join(" ")}\n${g.stderr}`).toBe(0);
+      return g.stdout.trim();
+    };
+    const gitRun = (cwd: string, args: string[]) => spawnSync("git", args, { cwd, env: base, encoding: "utf8", timeout: 30_000 });
+    git(bare, "init", "-q", "--bare", "-b", "main", ".");
+    git(target, "init", "-q", "-b", "main", ".");
+    writeFileSync(join(target, "notes.txt"), "committed line\n");
+    git(target, "add", "-A");
+    git(target, "commit", "-q", "-m", "fixture base");
+    const r = runInstall(target, home, "--claude");
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    mkdirSync(join(target, ".grugops", "queue", "pending"), { recursive: true });
+    for (const t of ["T1", "T3", "T4"]) writeFileSync(join(target, ".grugops", "queue", "pending", `${t}.md`), `# subtask ${t}\nref: .grugops/context/${t}/\n`);
+    git(target, "add", "-A");
+    git(target, "commit", "-q", "-m", "install and three pending subtasks");
+    git(target, "remote", "add", "origin", bare);
+    git(target, "push", "-q", "-u", "origin", "main");
+
+    // The engineer of ABC-2, before the salvage: one commit on the ticket's branch, pushed as the pull request's head.
+    const prBranch = "grugops/ticket-to-pr-ABC-2";
+    const featureBytes = "feature of ABC-2\n";
+    git(target, "switch", "-q", "-c", prBranch);
+    writeFileSync(join(target, "feature.txt"), featureBytes);
+    git(target, "add", "--", "feature.txt");
+    git(target, "commit", "-q", "-m", "feat(ABC-2): add feature.txt");
+    const engineerSha = git(target, "rev-parse", "HEAD");
+    git(target, "push", "-q", "-u", "origin", prBranch);
+    git(target, "switch", "-q", "main");
+    expect(git(bare, "rev-parse", prBranch), "PREMISE: the remote ticket branch is at the engineer's commit").toBe(engineerSha);
+
+    const sessionA = { ...base, CLAUDE_PID: String(spawnSync(process.execPath, ["-e", ""]).pid), CLAUDE_CODE_SESSION_ID: "s-a" };
+    const sessionB = { ...base, CLAUDE_PID: String(process.pid), CLAUDE_CODE_SESSION_ID: "s-b" };
+    const host = (cwd: string, env: NodeJS.ProcessEnv, program: string, ...args: string[]) => {
+      const h = spawnSync(process.execPath, [join("tools", "grugops", program), ...args], { cwd, env, encoding: "utf8", timeout: 60_000 });
+      expect(h.error, `${program} ${args.join(" ")} did not finish in bounded time`).toBeUndefined();
+      return { status: h.status, stdout: h.stdout ?? "", stderr: h.stderr ?? "", all: `${h.stdout ?? ""}${h.stderr ?? ""}` };
+    };
+    const claimed = host(target, sessionA, "claim.js", "claim", "T1", "--by", "grugops-qe-e2e");
+    expect(claimed.status, claimed.all).toBe(0);
+
+    // Session A's agent edits a tracked file of the main checkout and leaves an untracked test file beside it.
+    const planted = "committed line\nedited by the agent of session A\n";
+    const plantedTest = "test('dead agent', () => {});\n";
+    writeFileSync(join(target, "notes.txt"), planted);
+    writeFileSync(join(target, "sub.test.js"), plantedTest);
+    const headBefore = git(target, "rev-parse", "HEAD");
+    const branchBefore = git(target, "symbolic-ref", "HEAD");
+
+    const swept = host(target, sessionB, "claim.js", "sweep");
+    expect(swept.status, swept.all).toBe(0);
+    expect(swept.stdout.split("\n"), swept.stdout).toContain("dead T1 (this machine; its process is gone)");
+    const salvage = host(target, sessionB, "recover.js", "salvage", "T1", "--by", "grugops-qe-e2e");
+    expect(salvage.status, salvage.all).toBe(0);
+    const salvageLines = salvage.stdout.split("\n");
+    const salvaged = salvageLines.filter((l) => l.startsWith("salvaged T1 "));
+    expect(salvaged.length, salvage.stdout).toBe(1);
+    const salvagedLine = salvaged[0] as string;
+    expect(salvagedLine.endsWith(" main-checkout"), salvage.stdout).toBe(true);
+    const warning = salvageLines[salvageLines.indexOf(salvagedLine) + 1] ?? "";
+    const step4Body = [salvagedLine, warning, "dead adapter: grugops-qe-e2e", "Nobody verified the edit."].join("\n");
+    const step4Note = host(target, sessionB, "note.js", "add", "T1", "--kind", "observation", "--by", "orchestrator", "--confidence", "low", "--body", step4Body);
+    expect(step4Note.status, step4Note.all).toBe(0);
+
+    // Step 6's ignore rule, as the D-32 case applies it, so the worktrees never show in the main checkout's status.
+    const wf17 = readFileSync(join(REPO_ROOT, "agent-factory", "workflows", "17-task-claim.md"), "utf8").split("\n");
+    const { check, line, file } = step6IgnoreRule(wf17);
+    const ignored = gitRun(target, check);
+    expect([0, 1], ignored.stderr).toContain(ignored.status);
+    if (ignored.status === 1) appendFileSync(join(target, ...file.split("/")), `${line}\n`);
+    const worktreeSpans = step6Spans(wf17).filter((c) => c.startsWith("worktree: "));
+    expect(worktreeSpans.length, "PREMISE: session start step 6 holds exactly one span that opens `worktree: `").toBe(1);
+    const worktreeLine = (name: string, branch: string): string => {
+      const filled = (worktreeSpans[0] as string).replace("<name>", name).replace("<new-branch>", branch);
+      expect(filled).not.toContain("<");
+      return filled;
+    };
+    const firstsOf = (folder: string, opening: string): string[] => {
+      const read = host(target, sessionB, "note.js", "read", folder);
+      expect(read.status, read.all).toBe(0);
+      return firstBodyLinesOf(read.stdout).filter((f) => f.startsWith(opening));
+    };
+    /** Adds an `observation` note to `folder` from the main checkout, and returns its id. */
+    const noteId = (folder: string, by: string, body: string): string => {
+      const added = host(target, sessionB, "note.js", "add", folder, "--kind", "observation", "--by", by, "--confidence", "high", "--ref", "ABC-2", "--body", body);
+      expect(added.status, added.all).toBe(0);
+      const m = new RegExp(`^noted ${folder} (\\S+)$`, "m").exec(added.stdout);
+      expect(m, added.all).not.toBeNull();
+      return (m as RegExpExecArray)[1] as string;
+    };
+
+    // Workflow 17 `## Commit` (plan 49-23, WR-03, D-34): the route spans, one of each, run for any worktree.
+    const commitAt = wf17.findIndex((l) => l.startsWith("## Commit"));
+    expect(commitAt, "PREMISE: Workflow 17 has a `## Commit` section").toBeGreaterThanOrEqual(0);
+    const commitEnd = wf17.findIndex((l, i) => i > commitAt && l.startsWith("## "));
+    const commitText = wf17.slice(commitAt + 1, commitEnd === -1 ? undefined : commitEnd).join("\n");
+    const routeSpans = codeSpans(commitText).filter((c) => c.startsWith("git -C <worktree> "));
+    const routeSpan = (opening: string): string => {
+      const hits = routeSpans.filter((c) => c.startsWith(`git -C <worktree> ${opening}`));
+      expect(hits.length, `\`## Commit\` holds exactly one \`git -C <worktree> ${opening}\` span`).toBe(1);
+      return hits[0] as string;
+    };
+    const [rmSpan, addSpan, quietSpan, commitSpan] = ["rm -q --", "add -- .grugops", "diff --cached --quiet", "commit"].map(routeSpan);
+    /** Copies `task`'s records into the worktree `name` and commits them there, per Workflow 17 `## Commit`. */
+    const commitThrough = (task: string, name: string): void => {
+      const rel = `.claude/worktrees/${name}`;
+      const tree = join(target, ...rel.split("/"));
+      const route = (span: string, extra: string[] = [], path = "") => {
+        const filled = span.replace("<worktree>", rel).replace("<path>", path);
+        expect(filled).not.toContain("<");
+        const [cmd, ...args] = filled.split(" ");
+        expect(cmd).toBe("git");
+        return gitRun(target, [...args, ...extra]);
+      };
+      const folder = `.grugops/context/${task}`;
+      cpSync(join(target, ...folder.split("/")), join(tree, ...folder.split("/")), { recursive: true });
+      const found = [`pending/${task}.md`, `claimed/${task}/${task}.md`, `done/${task}.md`]
+        .map((q) => `.grugops/queue/${q}`)
+        .filter((q) => existsSync(join(target, ...q.split("/"))));
+      expect(found.length, `one queue file of ${task} in the main checkout`).toBe(1);
+      const queueFile = found[0] as string;
+      mkdirSync(dirname(join(tree, ...queueFile.split("/"))), { recursive: true });
+      cpSync(join(target, ...queueFile.split("/")), join(tree, ...queueFile.split("/")));
+      for (const stale of git(tree, "ls-files", ".grugops/queue").split("\n").filter((l) => l.endsWith(`/${task}.md`) && l !== queueFile)) {
+        const removed = route(rmSpan, [], stale);
+        expect(removed.status, removed.stderr).toBe(0);
+      }
+      const added = route(addSpan);
+      expect(added.status, added.stderr).toBe(0);
+      expect(route(quietSpan).status, `${task}'s copied records are staged in ${rel}`).toBe(1);
+      const committed = route(commitSpan, ["-q", "-m", `chore(queue): record ${task} notes`]);
+      expect(committed.status, committed.stderr).toBe(0);
+    };
+
+    // T3, the gate of ABC-2: step 6 starts its worktree from the ticket's branch. Its notes are written from the main
+    // checkout, then committed through its worktree.
+    const claimT3 = host(target, sessionB, "claim.js", "claim", "T3", "--by", "grugops-qe-e2e");
+    expect(claimT3.status, claimT3.all).toBe(0);
+    expect(gitRun(target, step6StartCheck(wf17, "ABC-2")).status, "git has the ticket's branch").toBe(0);
+    const addedT3 = gitRun(target, step6WorktreeAdd(wf17, "grugops/work/T3-1", "T3-1", prBranch));
+    expect(addedT3.status, addedT3.stderr).toBe(0);
+    noteId("T3", "orchestrator", `${worktreeLine("T3-1", "grugops/work/T3-1")}\nthe gate agent grugops-qe-e2e works there`);
+    const gateNote = noteId("T3", "qe-e2e", `gate result for ABC-2: READY_FOR_HUMAN_REVIEW, S ${engineerSha}`);
+    const doneT3 = host(target, sessionB, "claim.js", "done", "T3");
+    expect(doneT3.status, doneT3.all).toBe(0);
+    commitThrough("T3", "T3-1");
+
+    // T4, the landing of ABC-2: the newest `worktree:` note of ABC-2's tasks names T3's branch, so step 6 starts T4's
+    // worktree there, and that worktree holds the gate's note.
+    const claimT4 = host(target, sessionB, "claim.js", "claim", "T4", "--by", "grugops-qe-e2e");
+    expect(claimT4.status, claimT4.all).toBe(0);
+    const newest = (firstsOf("T3", "worktree: ").at(-1) as string).split(" ")[2] as string;
+    expect(newest, "the newest `worktree:` note of ABC-2 names T3's branch").toBe("grugops/work/T3-1");
+    const addedT4 = gitRun(target, step6WorktreeAdd(wf17, "grugops/work/T4-1", "T4-1", newest));
+    expect(addedT4.status, addedT4.stderr).toBe(0);
+    const t4Tree = join(target, ".claude", "worktrees", "T4-1");
+    noteId("T4", "orchestrator", `${worktreeLine("T4-1", "grugops/work/T4-1")}\nthe landing agent grugops-qe-e2e works there`);
+
+    // The landing's checks, read from Workflow 05 step 8 and its landing-records paragraph, run in T4's worktree.
+    const wf05 = readFileSync(join(REPO_ROOT, "agent-factory", "workflows", "05-pr-quality-gate.md"), "utf8").split("\n");
+    const landingRecords = wf05.find((l) => l.startsWith("   **The landing records.**"));
+    expect(landingRecords, "PREMISE: Workflow 05 lost its landing-records paragraph").toBeDefined();
+    const recordSpans = codeSpans(landingRecords as string);
+    const oneSpan = (opening: string): string => {
+      const hits = [...new Set(recordSpans.filter((c) => c.startsWith(opening)))];
+      expect(hits.length, `the landing records hold exactly one span that opens "${opening}"`).toBe(1);
+      return hits[0] as string;
+    };
+    const runSpan = (span: string, fill: Record<string, string>, cwd: string) => {
+      let filled = span;
+      for (const [k, v] of Object.entries(fill)) filled = filled.replaceAll(k, v);
+      expect(filled).not.toContain("<");
+      const [cmd, ...args] = filled.split(" ").map((w) => w.replace(/^'(.*)'$/, "$1").replace(/='(.*)'$/, "=$1"));
+      expect(cmd).toBe("git");
+      return gitRun(cwd, args);
+    };
+    const noteCheck = runSpan(oneSpan("git log -1 --format=%h -- "), { "<folder>": "T3", "<id>": gateNote }, t4Tree);
+    expect(noteCheck.status, noteCheck.stderr).toBe(0);
+    expect(noteCheck.stdout.trim(), "the note check finds the gate's note in T4's worktree").toMatch(/^[0-9a-f]{7,}$/);
+    const excludes = step8Excludes(wf05, "ABC-2");
+    const tipBefore = git(t4Tree, "rev-parse", "HEAD");
+    const diff = gitRun(t4Tree, ["diff", "--name-only", engineerSha, tipBefore, "--", ...excludes]);
+    expect(diff.status, diff.stderr).toBe(0);
+    expect(diff.stdout, "the commits after S change only the gate's records").toBe("");
+    const cherrySpans = step8Spans(wf05, "git cherry T ");
+    expect(cherrySpans.length, "PREMISE: step 8 holds the `git cherry T` check").toBe(1);
+    for (const b of ["grugops/work/T3-1", "grugops/work/T4-1", prBranch]) {
+      const [cmd, ...args] = (cherrySpans[0] as string).split(" ").map((w) => (w === "T" ? tipBefore : w === "<b>" ? b : w));
+      expect(cmd).toBe("git");
+      const cherry = gitRun(t4Tree, args);
+      expect(cherry.status, cherry.stderr).toBe(0);
+      expect(cherry.stdout.split("\n").filter((l) => l.startsWith("+")), `S holds every commit of ${b}`).toEqual([]);
+    }
+
+    // The landing records: the note and `done` from the main checkout, then the landing's own copy into its worktree.
+    const landingNote = noteId("T4", "qe-e2e", `Ready for UAT: ABC-2 landed, S ${engineerSha}, target main, merge_style squash\nthe landing of T4`);
+    const doneT4 = host(target, sessionB, "claim.js", "done", "T4");
+    expect(doneT4.status, doneT4.all).toBe(0);
+    commitThrough("T4", "T4-1");
+    const T = git(t4Tree, "rev-parse", "HEAD");
+    expect(git(t4Tree, "rev-parse", "--abbrev-ref", "HEAD")).toBe("grugops/work/T4-1");
+
+    // The push: the remote `target` tracks, then the push span filled with it and the ticket's first branch, per step 8.
+    const remote = runSpan(oneSpan("git for-each-ref --format="), { "<target>": "main" }, t4Tree);
+    expect(remote.status, remote.stderr).toBe(0);
+    expect(remote.stdout.trim(), "`main` tracks `origin`").toBe("origin");
+    const firstBranch = step8Sentences(wf05).find((x) => x.startsWith("It is `grugops/ticket-to-pr-"));
+    expect(firstBranch, "PREMISE: step 8 names the ticket's first branch").toBeDefined();
+    const branch = (codeSpans(firstBranch as string)[0] as string).replaceAll("<ID>", "ABC-2");
+    expect(branch).toBe(prBranch);
+    const pushSpans = [...new Set(recordSpans.filter((c) => c.startsWith("git push ")))];
+    expect(pushSpans.length, "the landing records hold exactly one `git push` span").toBe(1);
+    expect(pushSpans[0], "the landing never force-pushes").not.toMatch(/--force|-f\b|\+/);
+    const pushed = runSpan(pushSpans[0] as string, { "<remote>": "origin", "<branch>": branch }, t4Tree);
+    expect(pushed.status, pushed.stderr).toBe(0);
+
+    // The host's merge of the pull request, modelled as a fast-forward of the bare `main`. This stands for a human's merge
+    // on the git host under `delivery.merger: human`; no agent writes `target`.
+    expect(gitRun(bare, ["merge-base", "--is-ancestor", "main", prBranch]).status, "the pull request fast-forwards `main`").toBe(0);
+    git(bare, "update-ref", "refs/heads/main", git(bare, "rev-parse", prBranch));
+    for (const path of ["feature.txt", `.grugops/context/T3/notes/${gateNote}.md`, `.grugops/context/T4/notes/${landingNote}.md`]) {
+      expect(git(bare, "log", "-1", "--format=%h", "main", "--", path), `the remote \`main\` holds ${path}`).toMatch(/^[0-9a-f]{7,}$/);
+    }
+    expect(git(bare, "rev-parse", "main"), "the pull request's head was T, so the merge landed T (WR-03)").toBe(T);
+
+    // D-15: the main checkout's HEAD, branch and planted bytes are as before; it never moved.
+    expect(readFileSync(join(target, "notes.txt"), "utf8")).toBe(planted);
+    expect(readFileSync(join(target, "sub.test.js"), "utf8")).toBe(plantedTest);
+    expect(git(target, "rev-parse", "HEAD")).toBe(headBefore);
+    expect(git(target, "symbolic-ref", "HEAD")).toBe(branchBefore);
+  }, 180_000);
+
   it.skipIf(process.platform !== "linux")("the installed run-bounded.js, off the scope route, reports a leftover with a handle, leaves it running, and --stop-left stops it (WR-09, D-25)", async () => {
     const target = mkTmp();
     expect(spawnSync("git", ["init", "-q", target], { encoding: "utf8" }).status).toBe(0);

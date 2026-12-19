@@ -3748,12 +3748,17 @@ describe("the landing binds the tip to S and the gate's records (47.1-17; CR-01,
       "`observation`",
       "names the ticket, S, `target` and `delivery.merge_style`",
       "The new tip is T.",
-      "`git push <remote> <branch>`",
+      // 2026-12-19, plan 49-24 (WR-03, D-34): the push names `HEAD`, so a landing in a fresh worktree pushes T itself to
+      // the ticket's pull-request branch, as a fast-forward that never forces.
+      "`git push <remote> HEAD:<branch>`",
       "never force-push, in any form",
       "never `target`",
     ]) {
       expect(paragraph, `the landing-records paragraph does not say ${phrase}`).toContain(phrase);
     }
+    expect(paragraph, "the landing-records paragraph keeps the push span that left T off the pull request (plan 49-24, WR-03)").not.toContain(
+      "`git push <remote> <branch>`",
+    );
   });
 
   it("WR-01: step 8 names the pull request number before it reads the base", () => {
@@ -3764,6 +3769,16 @@ describe("the landing binds the tip to S and the gate's records (47.1-17; CR-01,
       expect(head, `step 8 does not say ${phrase}`).toContain(phrase);
       expect(head.indexOf(phrase)).toBeLessThan(base);
     }
+    // 2026-12-19, plan 49-24 (WR-03, D-34): from a fresh worktree, `<branch>` is the ticket's first branch, the one its
+    // pull request was opened from, so `gh pr view` finds that pull request. The middle source is the Architect's answer
+    // of Workflow 17 session start step 6 (plan 49-22, D-34).
+    const firstBranch = [
+      "`<branch>` is the working branch.",
+      "Under `delivery.flow: pr` from a fresh worktree, `<branch>` is the ticket's first branch instead.",
+      "It is `grugops/ticket-to-pr-<ID>` when git has that branch, else the ticket's `working-branch:` note's branch, else its oldest `worktree:` note's.",
+    ];
+    expect(head, "the first-branch sentences follow the working-branch sentence").toContain(firstBranch.join(" "));
+    expect(head.indexOf(firstBranch.join(" "))).toBeLessThan(head.indexOf("`gh pr view <branch> --json number --jq .number`"));
   });
 
   it("WR-01: the agent merge checks the head is T and pins T", () => {
