@@ -141,6 +141,32 @@ describe("Workflow 17 reads as one command per step (plan 41-04; RUN-05, D-01, D
     expect(step(WF17, 7)).toContain("completes on its lens thread per Workflow 19, not on a sealed note.");
   });
 
+  // 2026-12-19, quick task 261219-vh4 (user feedback): two review agents ran as grugops-software-engineer-senior, but
+  // their spawn titles named no role, so the human could not tell which role ran. Where the spawn call takes a title or
+  // description, that field opens with the role, then the task and its ticket. The field belongs to the call, so the
+  // sentence follows the tool sentence, after "with the task reference and nothing else", which still bounds what the spawn
+  // hands the agent (the 3.1.x wording of step 4).
+  // It names no host, and step 4 says nothing about which page a host's app opens.
+  it("opens the spawn call's title or description with the role, then the task and its ticket, naming no host (quick 261219-vh4)", () => {
+    const hand = step(WF17, 4);
+    const TITLE = "Where the spawn call takes a title or description, open it with the role, then the task and its ticket.";
+    const EXAMPLES = "For example: `Senior engineer: review LAND-008`, `QE: test LAND-008` or `Tech Lead: plan LAND-008`.";
+    expect(hand).toContain(
+      [
+        "On Claude Code the tool is `Agent`, and `install/README.md` names each other host's tool.",
+        TITLE,
+        EXAMPLES,
+        "Start a tiered engineer by adapter name, on Claude Code as a non-fork sub-agent.",
+      ].join(" "),
+    );
+    expect(hand.split(TITLE)).toHaveLength(2);
+    expect(hand.split("with the task reference and nothing else.")).toHaveLength(2);
+    expect(hand.indexOf("with the task reference and nothing else.")).toBeLessThan(hand.indexOf(TITLE));
+    expect(`${TITLE} ${EXAMPLES}`).not.toMatch(HOST_NAME);
+    expect(hand).not.toMatch(/\bdiff\b/i);
+    expect(hand).not.toMatch(/\btab\b/i);
+  });
+
   it("sends the human to the host's own approval prompt when a role agent's command waits, naming no host (plan 47-32; HOST-05)", () => {
     expect(step(WF17, 4)).toContain(
       "If the host holds a role agent's command for approval, tell the human to answer the host's own approval prompt. " +
