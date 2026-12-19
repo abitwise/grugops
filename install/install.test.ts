@@ -30,6 +30,7 @@
 import { describe, it, expect, afterEach, afterAll } from "vitest";
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import {
+  appendFileSync,
   mkdtempSync,
   mkdirSync,
   writeFileSync,
@@ -12527,6 +12528,44 @@ describe("bounded runner and recovery tool on a host (BOUND-01, RECOV-02, RECOV-
     const lines = readOut.split("\n");
     return lines.flatMap((l, i) => (l === "  body:" ? [(lines[i + 1] ?? "").replace(/^ {4}/, "")] : []));
   };
+  /** Every body line of every note in `note.js read` output, indent removed (plan 49-20, D-32). */
+  const bodyLinesOf = (readOut: string): string[] => {
+    const out: string[] = [];
+    let inBody = false;
+    for (const l of readOut.split("\n")) {
+      if (l === "  body:") inBody = true;
+      else if (inBody && l.startsWith("    ")) out.push(l.slice(4));
+      else inBody = false;
+    }
+    return out;
+  };
+  /**
+   * The ignore rule of Workflow 17 session start step 6 (plan 49-20, WR-04, D-33): `check` is the arguments after `git`
+   * of the `git check-ignore` span, `line` the span right after "add the line", and `file` the span right after its "to".
+   */
+  const step6IgnoreRule = (wf17: string[]): { check: string[]; line: string; file: string } => {
+    const start = wf17.findIndex((l) => l.startsWith("## Session start"));
+    const s6 = wf17.findIndex((l, i) => i > start && l.startsWith("6. "));
+    const s7 = wf17.findIndex((l, i) => i > s6 && l.startsWith("7. "));
+    expect(s6 > start && s7 > s6, "PREMISE: session start has a step 6 and a step 7").toBe(true);
+    const bullet = wf17.slice(s6, s7).find((l) => l.startsWith("   - Run `git check-ignore -q .claude/worktrees/` before that command."));
+    expect(bullet, "PREMISE: session start step 6 lost its `git check-ignore` sub-bullet").toBeDefined();
+    const b = bullet as string;
+    const checkSpan = codeSpans(b).find((c) => c.startsWith("git check-ignore"));
+    expect(checkSpan, "PREMISE: the step-6 ignore bullet lost its `git check-ignore` span").toBeDefined();
+    const [cmd, ...check] = (checkSpan as string).split(" ");
+    expect(cmd).toBe("git");
+    const addAt = b.indexOf("add the line `");
+    expect(addAt, "PREMISE: the step-6 ignore bullet lost its `add the line` span").toBeGreaterThanOrEqual(0);
+    const afterAdd = b.slice(addAt + "add the line ".length);
+    const line = codeSpans(afterAdd)[0];
+    expect(line, "PREMISE: no span after `add the line`").toBeDefined();
+    const toAt = `\`${line}\``.length;
+    expect(afterAdd.startsWith(" to `", toAt), "PREMISE: the step-6 ignore bullet lost the file its line goes to").toBe(true);
+    const file = codeSpans(afterAdd.slice(toAt))[0];
+    expect(file, "PREMISE: no span after the line's `to`").toBeDefined();
+    return { check, line: line as string, file: file as string };
+  };
 
   // 2026-12-18, plan 49-18 (G-49-1, D-31, WR-01): the UAT run's path. A complete salvage of the main checkout prints a
   // `salvaged ... main-checkout` line and no `salvage-left:` line, yet the dead agent's edits stay in that checkout
@@ -12857,6 +12896,169 @@ describe("bounded runner and recovery tool on a host (BOUND-01, RECOV-02, RECOV-
     expect(readFileSync(join(target, "sub.test.js"), "utf8")).toBe(plantedTest);
     expect(git(target, "ls-files", "--stage")).toBe(stagedBefore);
     expect(git(target, "show", `${salvagedLine.split(" ")[3]}:notes.txt`)).toBe(planted.trimEnd());
+  }, 180_000);
+
+  // 2026-12-19, plan 49-20 (D-32, WR-01, WR-04, D-33): after a salvage that names the main checkout, every new agent of
+  // the session starts in a fresh worktree, the refill's ordinary dispatch of another task included. With no ignore rule
+  // planted, step 6 checks with `git check-ignore` and adds the folder to `.git/info/exclude`, a local file, so the main
+  // checkout's status, `.gitignore` and staged entries stay as they were. Every program is an installed copy under
+  // tools/grugops/, run with its working directory in a mkTmp fixture; nothing from scripts/ runs here.
+  it("with no ignore rule planted, the step-6 commands leave the main checkout's status unchanged, and a refill dispatch after a main-checkout salvage starts in a fresh worktree (D-32, WR-04)", () => {
+    const target = mkTmp();
+    const home = mkTmp();
+    const base = hostBaseEnv();
+    const git = (cwd: string, ...args: string[]): string => {
+      const g = spawnSync("git", args, { cwd, env: base, encoding: "utf8", timeout: 30_000 });
+      expect(g.status, `git ${args.join(" ")}\n${g.stderr}`).toBe(0);
+      return g.stdout.trim();
+    };
+    /** `git status --porcelain` of the main checkout, untrimmed, so a leading space of the first line is kept. */
+    const status = (): string => {
+      const g = spawnSync("git", ["status", "--porcelain"], { cwd: target, env: base, encoding: "utf8", timeout: 30_000 });
+      expect(g.status, g.stderr).toBe(0);
+      return g.stdout;
+    };
+    git(target, "init", "-q", "-b", "main", ".");
+    // No `.gitignore` is written: only `notes.txt` is committed before the install.
+    writeFileSync(join(target, "notes.txt"), "committed line\n");
+    git(target, "add", "-A");
+    git(target, "commit", "-q", "-m", "fixture base");
+    const r = runInstall(target, home, "--claude");
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    mkdirSync(join(target, ".grugops", "queue", "pending"), { recursive: true });
+    writeFileSync(join(target, ".grugops", "queue", "pending", "T1.md"), "# subtask T1\nref: .grugops/context/T1/\n");
+    writeFileSync(join(target, ".grugops", "queue", "pending", "T2.md"), "# subtask T2\nref: .grugops/context/T2/\n");
+    git(target, "add", "-A");
+    git(target, "commit", "-q", "-m", "install and two pending subtasks");
+    const ignoreCheck = (): number | null =>
+      spawnSync("git", ["check-ignore", "-q", ".claude/worktrees/"], { cwd: target, env: base, encoding: "utf8", timeout: 30_000 }).status;
+    expect(ignoreCheck(), "PREMISE (WR-04): no ignore rule covers `.claude/worktrees/` in the main checkout").toBe(1);
+
+    // Session A's process has ended: a child started and awaited. B is this test process.
+    const sessionA = { ...base, CLAUDE_PID: String(spawnSync(process.execPath, ["-e", ""]).pid), CLAUDE_CODE_SESSION_ID: "s-a" };
+    const sessionB = { ...base, CLAUDE_PID: String(process.pid), CLAUDE_CODE_SESSION_ID: "s-b" };
+    /** Runs the installed `tools/grugops/<program>` with `cwd` as its working directory, the only root either program reads. */
+    const host = (cwd: string, env: NodeJS.ProcessEnv, program: string, ...args: string[]) => {
+      const h = spawnSync(process.execPath, [join("tools", "grugops", program), ...args], { cwd, env, encoding: "utf8", timeout: 60_000 });
+      expect(h.error, `${program} ${args.join(" ")} did not finish in bounded time`).toBeUndefined();
+      return { status: h.status, stdout: h.stdout ?? "", stderr: h.stderr ?? "", all: `${h.stdout ?? ""}${h.stderr ?? ""}` };
+    };
+
+    const claimed = host(target, sessionA, "claim.js", "claim", "T1", "--by", "grugops-qe-e2e");
+    expect(claimed.status, claimed.all).toBe(0);
+    expect(claimed.stdout).toBe("claimed T1 by grugops-qe-e2e\n");
+
+    // Session A's agent edits a tracked file of the main checkout and leaves an untracked test file beside it.
+    const planted = "committed line\nedited by the agent of session A\n";
+    const plantedTest = "test('dead agent', () => {});\n";
+    writeFileSync(join(target, "notes.txt"), planted);
+    writeFileSync(join(target, "sub.test.js"), plantedTest);
+    const stagedBefore = git(target, "ls-files", "--stage");
+    const headBefore = git(target, "rev-parse", "HEAD");
+    const branchBefore = git(target, "symbolic-ref", "HEAD");
+    const gitignorePath = join(target, ".gitignore");
+    const gitignoreBefore = existsSync(gitignorePath) ? readFileSync(gitignorePath) : null;
+
+    const swept = host(target, sessionB, "claim.js", "sweep");
+    expect(swept.status, swept.all).toBe(0);
+    expect(swept.stdout.split("\n"), swept.stdout).toContain("dead T1 (this machine; its process is gone)");
+
+    const salvage = host(target, sessionB, "recover.js", "salvage", "T1", "--by", "grugops-qe-e2e");
+    expect(salvage.status, salvage.all).toBe(0);
+    const salvageLines = salvage.stdout.split("\n");
+    const salvaged = salvageLines.filter((l) => l.startsWith("salvaged T1 "));
+    expect(salvaged.length, salvage.stdout).toBe(1);
+    const salvagedLine = salvaged[0] as string;
+    expect(salvagedLine.endsWith(" main-checkout"), salvage.stdout).toBe(true);
+    const warning = salvageLines[salvageLines.indexOf(salvagedLine) + 1] ?? "";
+    const step4Body = [salvagedLine, warning, "dead adapter: grugops-qe-e2e", "Nobody verified the edit."].join("\n");
+    const step4Note = host(target, sessionB, "note.js", "add", "T1", "--kind", "observation", "--by", "orchestrator", "--confidence", "low", "--body", step4Body);
+    expect(step4Note.status, step4Note.all).toBe(0);
+    expect(step4Note.stdout.startsWith("noted T1 "), step4Note.all).toBe(true);
+
+    const adopted = host(target, sessionB, "claim.js", "adopt", "T1");
+    expect(adopted.status, adopted.all).toBe(0);
+    expect(adopted.stdout).toBe("adopted T1 by grugops-qe-e2e\n");
+
+    // Step 6, WR-04: the ignore check, the exclude line on exit 1, then the one `git worktree add` command.
+    const wf17 = readFileSync(join(REPO_ROOT, "agent-factory", "workflows", "17-task-claim.md"), "utf8").split("\n");
+    const { check, line, file } = step6IgnoreRule(wf17);
+    const excludePath = join(target, ...file.split("/"));
+    const excludeBefore = existsSync(excludePath) ? readFileSync(excludePath) : null;
+    const status0 = status();
+    const first = spawnSync("git", check, { cwd: target, env: base, encoding: "utf8", timeout: 30_000 });
+    expect(first.status, first.stderr).toBe(1);
+    appendFileSync(excludePath, `${line}\n`);
+    const addedT1 = spawnSync("git", step6WorktreeAdd(wf17, "grugops/retry/T1-1", "T1-retry-1"), { cwd: target, env: base, encoding: "utf8", timeout: 30_000 });
+    expect(addedT1.status, addedT1.stderr).toBe(0);
+    expect(status(), "the step-6 commands left the main checkout's status as it was").toBe(status0);
+    expect(status()).not.toContain(".claude");
+    expect(existsSync(gitignorePath) ? readFileSync(gitignorePath) : null).toEqual(gitignoreBefore);
+    expect(git(target, "ls-files", "--stage")).toBe(stagedBefore);
+    expect(ignoreCheck(), "the exclude line makes git ignore the folder").toBe(0);
+
+    // D-32: the rule read from the kit's Workflow 17 has three pieces, and the case fails when any is gone.
+    const s4Start = wf17.findIndex((l) => l.startsWith("## Session start"));
+    const d32Bullet = wf17.find((l, i) => i > s4Start && l.startsWith("   - While a salvage note of this session names `main-checkout`"));
+    expect(d32Bullet, "session start step 4 lost its D-32 sub-bullet").toBeDefined();
+    for (const span of ["main-checkout", "already salvaged"]) expect(codeSpans(d32Bullet as string), span).toContain(span);
+    const stepsAt = wf17.findIndex((l) => l.startsWith("## Steps"));
+    const stepsEnd = wf17.findIndex((l, i) => i > stepsAt && l.startsWith("## "));
+    const spawnStep = wf17.slice(stepsAt, stepsEnd).find((l) => l.startsWith("4. "));
+    expect(spawnStep, "PREMISE: `## Steps` has a step 4").toBeDefined();
+    expect(spawnStep, "`## Steps` step 4 lost its D-32 sentence").toContain(
+      "Start it in a fresh worktree while `## Session start` step 4 sends every new agent to one.",
+    );
+    const keepAt = wf17.findIndex((l) => l.startsWith("## Keep capacity full"));
+    const keepEnd = wf17.findIndex((l, i) => i > keepAt && l.startsWith("## "));
+    const keepBullet = wf17.slice(keepAt, keepEnd).find((l) => l.startsWith("- While `## Session start` step 4 sends every new agent to a fresh worktree"));
+    expect(keepBullet, "`## Keep capacity full` lost its D-32 bullet").toBeDefined();
+    // Apply it from the main checkout: this session's salvage note names `main-checkout`, so the rule fires.
+    const d32Fires = (folder: string): boolean => {
+      const read = host(target, sessionB, "note.js", "read", folder);
+      expect(read.status, read.all).toBe(0);
+      return bodyLinesOf(read.stdout).some((l) => l.includes("main-checkout"));
+    };
+    expect(d32Fires("T1"), "the D-32 rule fires on this session's `main-checkout` salvage note").toBe(true);
+    // Control: a folder whose notes never name `main-checkout` does not fire it.
+    const control = host(target, sessionB, "note.js", "add", "T9", "--kind", "observation", "--by", "orchestrator", "--confidence", "low", "--body", "finished after adoption");
+    expect(control.status, control.all).toBe(0);
+    expect(d32Fires("T9")).toBe(false);
+
+    // The refill dispatches T2, an ordinary pending task: claim, then step 6's commands. The folder is already ignored.
+    const claimT2 = host(target, sessionB, "claim.js", "claim", "T2", "--by", "grugops-qe-e2e");
+    expect(claimT2.status, claimT2.all).toBe(0);
+    expect(claimT2.stdout).toBe("claimed T2 by grugops-qe-e2e\n");
+    const statusT2 = status();
+    const second = spawnSync("git", check, { cwd: target, env: base, encoding: "utf8", timeout: 30_000 });
+    expect(second.status, "a second worktree finds the folder ignored").toBe(0);
+    expect(readFileSync(excludePath, "utf8").split("\n").filter((l) => l === line), "no second exclude line").toHaveLength(1);
+    const addedT2 = spawnSync("git", step6WorktreeAdd(wf17, "grugops/work/T2-1", "T2-1"), { cwd: target, env: base, encoding: "utf8", timeout: 30_000 });
+    expect(addedT2.status, addedT2.stderr).toBe(0);
+    expect(status(), "T2's step-6 commands left the main checkout's status as it was").toBe(statusT2);
+
+    // T2's worktree is clean at HEAD and holds none of the dead agent's edits.
+    const t2Tree = join(target, ".claude", "worktrees", "T2-1");
+    expect(git(t2Tree, "status", "--porcelain")).toBe("");
+    expect(git(t2Tree, "rev-parse", "HEAD")).toBe(git(target, "rev-parse", "HEAD"));
+    expect(readFileSync(join(t2Tree, "notes.txt"), "utf8")).toBe("committed line\n");
+    expect(existsSync(join(t2Tree, "sub.test.js"))).toBe(false);
+
+    // Control for WR-04: with the exclude file back at its earlier bytes, the worktrees show as untracked.
+    const statusBeforeControl = status();
+    if (excludeBefore === null) rmSync(excludePath);
+    else writeFileSync(excludePath, excludeBefore);
+    expect(status().split("\n").some((l) => l.startsWith("?? .claude/")), status()).toBe(true);
+    appendFileSync(excludePath, `${line}\n`);
+    expect(status()).toBe(statusBeforeControl);
+
+    // D-15: the planted bytes, the staged entries, `.gitignore`, HEAD and the branch of the main checkout are as kept.
+    expect(readFileSync(join(target, "notes.txt"), "utf8")).toBe(planted);
+    expect(readFileSync(join(target, "sub.test.js"), "utf8")).toBe(plantedTest);
+    expect(git(target, "ls-files", "--stage")).toBe(stagedBefore);
+    expect(existsSync(gitignorePath) ? readFileSync(gitignorePath) : null).toEqual(gitignoreBefore);
+    expect(git(target, "rev-parse", "HEAD")).toBe(headBefore);
+    expect(git(target, "symbolic-ref", "HEAD")).toBe(branchBefore);
   }, 180_000);
 
   it.skipIf(process.platform !== "linux")("the installed run-bounded.js, off the scope route, reports a leftover with a handle, leaves it running, and --stop-left stops it (WR-09, D-25)", async () => {

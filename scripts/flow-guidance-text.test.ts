@@ -86,13 +86,16 @@ describe("Workflow 17 reads as one command per step (plan 41-04; RUN-05, D-01, D
 
   // 2026-12-18, plan 49-18 (D-31): claim.js and note.js read `.grugops/` from the working directory, and note.js has no
   // root flag (T-41-34), so an agent in a fresh worktree runs both from the main checkout.
+  // 2026-12-19, plan 49-20 (IN-01, D-32): the refill and step 4 start such agents too, so the opening sentence no longer
+  // names `## Session start` as the only place a fresh worktree comes from.
   it("sends an agent in a fresh worktree to the main checkout for every `claim.js` and `note.js` command (plan 49-18, D-31)", () => {
     const steps = section(WF17, "Steps");
     expect(steps).toContain(
-      "An agent started in a fresh worktree per `## Session start` changes files only there. " +
+      "An agent started in a fresh worktree changes files only there. " +
         "It runs every `claim.js` and `note.js` command from the main checkout, where the Orchestrator runs. " +
         "From the worktree, both programs look for `.grugops/` in the worktree, not in the main checkout.",
     );
+    expect(steps).not.toContain("An agent started in a fresh worktree per `## Session start`");
     expect(steps.split("\n").find((l) => l.startsWith("1. "))).toBeDefined();
     expect(steps.indexOf("from the main checkout, where the Orchestrator runs")).toBeLessThan(steps.indexOf("\n1. "));
   });
@@ -146,7 +149,18 @@ describe("Workflow 17 reads as one command per step (plan 41-04; RUN-05, D-01, D
 
   it("spawns with the host's tool or switches role, relies on no nesting off Claude Code, and ends a lens task on its thread (plan 47-12; D-21, D-24, D-28)", () => {
     const hand = step(WF17, 4);
-    expect(hand).toContain("Where the host has a sub-agent spawn tool, spawn that adapter with the task reference and nothing else.");
+    // 2026-12-19, plan 49-20 (D-32, IN-01): while session start step 4 sends every new agent to a fresh worktree, the
+    // spawn starts there, made after the claim, and passes the folder and the main checkout's path with the reference.
+    expect(hand).toContain(
+      [
+        "Where the host has a sub-agent spawn tool, spawn that adapter with the task reference.",
+        "Start it in a fresh worktree while `## Session start` step 4 sends every new agent to one.",
+        "Make that worktree after the claim, per `## Session start` step 6 and its sub-bullets.",
+        "When the agent has a worktree, add its folder and the main checkout's path to the spawn.",
+        "Pass nothing else.",
+      ].join(" "),
+    );
+    expect(hand).not.toContain("with the task reference and nothing else.");
     expect(hand).toContain("Where no sub-agent spawn tool exists, switch role per");
     const platform = section(WF17, "Platform depth and width");
     expect(platform).toContain("On the other hosts grugops relies on no nesting and no synchronous return.");
@@ -490,6 +504,21 @@ describe("Workflow 17 keeps capacity full (plan 41-04; RUN-02, D-06, D-09, D-10,
     expect(r.indexOf("A re-spawn works in the folder")).toBeGreaterThan(r.indexOf("The slot stays busy until then."));
   });
 
+  // 2026-12-19, plan 49-20 (D-32, WR-01): while session start step 4 sends every new agent to a fresh worktree, no new
+  // agent of the refill starts in the main checkout. It names no host and no git command; `## Steps` step 4 does the rest.
+  const D32_KEEP =
+    "- While `## Session start` step 4 sends every new agent to a fresh worktree, none starts in the main checkout. New work gets a fresh worktree per `## Steps` step 4. A re-spawn uses its task's worktree per the next bullet, or a fresh one when the task has none.";
+
+  it("starts no new agent in the main checkout while session start step 4 sends every new agent to a fresh worktree (plan 49-20, D-32, WR-01)", () => {
+    const keep = bullets(section(WF17, "Keep capacity full"));
+    const at = keep.indexOf(D32_KEEP);
+    expect(at, "no D-32 bullet in `## Keep capacity full`").toBeGreaterThan(0);
+    expect(keep[at - 1]).toMatch(/^- Close a finished agent by never reusing it\./);
+    expect(keep[at + 1]).toBe(CR01_RESPAWN);
+    expect(D32_KEEP).not.toMatch(HOST_NAME);
+    expect(D32_KEEP, "the bullet names no git command").not.toContain("`git ");
+  });
+
   it("keeps the slot busy where no sealed-note writer exists, and stops", () => {
     const writer = bullets(section(WF17, "Keep capacity full")).find((b) => b.includes("no sealed-note writer"));
     expect(writer).toBeDefined();
@@ -734,9 +763,14 @@ describe("Workflow 17 sweeps only at session start (plan 41-04; RUN-02, D-11, D-
     );
     expect(step4).toContain("The adapter is the `by` in `now-running.md` as read at step 1; leave out `--by` when it is empty.");
     // 2026-12-18, plan 49-18 (D-31): the D-13 sentence now has its mechanism, the fresh worktree of step 6.
+    // 2026-12-19, plan 49-20 (D-32, WR-01): committed state holds for each new agent of the session, per the sub-bullets.
     expect(step4).toContain(
+      "The task's new agent gets the salvage note in its context. Each new agent of this session starts from committed state, per the sub-bullets below.",
+    );
+    expect(step4).not.toContain(
       "The new agent starts from committed state, with the salvage note in its context. When its checkout still holds edits, it starts in a fresh worktree.",
     );
+    expect(step4).toContain("Never stash, reset, clean or force anything.");
     expect(step4).not.toContain("The re-spawned agent starts from committed state, with the salvage note in its context.");
     for (const kind of ["foreign", "live", "unknown", "kept", "left"]) expect(step4, kind).not.toContain(`\`${kind}\``);
     expect(WF17.split("recover.js salvage")).toHaveLength(2);
@@ -4842,6 +4876,10 @@ describe("Workflow 17 recovery routine (D-24, D-29, D-30, CR-02, WR-12; plan 49-
   // line that names `main-checkout`, not only on a `salvage-left:` line, and the command and the D-30 bullet moved to
   // step 6's sub-bullets, after the adoption and the step-5 offer. Step 4 holds seven bullets and no git command.
   const TRIGGER = "The new agent needs a fresh worktree when a";
+  // 2026-12-19, plan 49-20 (D-32, WR-01): while a salvage note of this session names `main-checkout`, every new agent of
+  // the session starts in a fresh worktree, the refill's dispatches included. It sits between the trigger and start-over.
+  const D32_STEP4 =
+    "While a salvage note of this session names `main-checkout`, every new agent starts in a fresh worktree. Such a note is one this step wrote, or the note it found for an `already salvaged` line. The refill's dispatches follow this rule too, per `## Steps` step 4.";
   const STEP4_BULLETS = [
     "Look at each checkout a `not salvaged` or `refused` line names, before any new agent starts on the task. Change nothing in it.",
     "When the line names a submodule or a git repository of its own, judge whether the task can have touched it. If so, run the same command with `--root <its path>`, which saves the edits in that repository.",
@@ -4849,13 +4887,22 @@ describe("Workflow 17 recovery routine (D-24, D-29, D-30, CR-02, WR-12; plan 49-
     "For each `salvage-left:` line still true after that, record one `observation` note in the task's folder. Open its body with that line, and copy the lines it stands for below it.",
     "Count the notes in that folder that open with the same `salvage-left:` line, the new one included. At three, start no new agent: ask a named human first, and leave the claim in place. A `reclaimed` task has no claim, so it waits in `pending/` until that answer. Record the answer in a `decision` note, and count only the notes after it.",
     "The new agent needs a fresh worktree when a `salvaged` or `already salvaged` line names `main-checkout`. Salvage copies the edits and leaves them there, where a new agent works by default. It needs one too when the last run still prints a `salvage-left:` line, even when no line refused the checkout. Never start it in the old checkout then.",
+    D32_STEP4,
     "Then let step 6 start over with a new agent, in a fresh worktree when one is needed, and ask nobody. The refill starts a `reclaimed` task the same way, per `## Keep capacity full`.",
   ];
 
-  it("step 4 names the `not salvaged` lines and carries the seven recovery bullets, in order, before step 5 (D-24, D-29, D-30; plan 49-18, D-31)", () => {
+  it("step 4 names the `not salvaged` lines and carries the eight recovery bullets, in order, before step 5 (D-24, D-29, D-30; plan 49-18, D-31; plan 49-20, D-32)", () => {
     const { line, bullets } = stepFour();
     expect(line).toContain("Name each `ignored`, `not salvaged` and `refused` line to the human, and ask nothing about it yet.");
     expect(bullets).toEqual(STEP4_BULLETS);
+    expect(bullets).toHaveLength(8);
+    // Plan 49-20 (D-32, WR-01): the D-32 bullet sits after the trigger and before the start-over bullet, and names the
+    // `main-checkout` WHERE and the `already salvaged` line whose found note counts too.
+    const d32 = bullets.indexOf(D32_STEP4);
+    expect(d32, "no D-32 bullet in step 4").toBeGreaterThan(bullets.findIndex((b) => b.startsWith(TRIGGER)));
+    expect(d32).toBeLessThan(bullets.findIndex((b) => b.startsWith("Then let step 6 start over")));
+    const d32Spans = [...D32_STEP4.matchAll(/`([^`]+)`/g)].map((m) => m[1]);
+    for (const span of ["main-checkout", "already salvaged"]) expect(d32Spans, span).toContain(span);
     const count = bullets.findIndex((b) => b.startsWith("Count the notes"));
     expect(bullets[count]).toContain("At three,");
     // 2026-12-18, plan 49-19 (D-24, WR-05): a reclaimed task waits in `pending/` at three, and the refill starts it.
@@ -4896,6 +4943,8 @@ describe("Workflow 17 recovery routine (D-24, D-29, D-30, CR-02, WR-12; plan 49-
   const STEP6_BULLETS = [
     "When step 4 calls for a fresh worktree, make it after the `adopted` line and before the re-spawn. Run `git worktree add -b <new-branch> .claude/worktrees/<name> HEAD`, with a branch and a folder that do not exist yet.",
     // 2026-12-19, plan 49-20 (CR-01): the note's body opens with a fixed `worktree:` line, read back for a re-spawn.
+    // 2026-12-19, plan 49-20 (WR-04, D-33): git ignores the worktree folder through `.git/info/exclude`, no tracked file.
+    "Run `git check-ignore -q .claude/worktrees/` before that command. Exit 0 means git already ignores the folder. On exit 1, add the line `.claude/worktrees/` to `.git/info/exclude`, which changes no tracked file. Treat any other exit, or a failed write, as git not making the worktree.",
     "Name both to the human. Record both in an `observation` note in the task's folder, its body opening `worktree: .claude/worktrees/<name> <new-branch>`. The new agent uses that branch for the rest of the ticket.",
     "Give the agent that folder as its only workspace, never the old checkout. Tell it the main checkout's path too, for `claim.js` and `note.js` per `## Steps`.",
     "When git cannot make that worktree, start no agent, and ask a named human at once. This rule is the one exception to the count of three. Leave the claim in place, and record the answer in a `decision` note.",
@@ -4921,7 +4970,12 @@ describe("Workflow 17 recovery routine (D-24, D-29, D-30, CR-02, WR-12; plan 49-
 
     expect(bullets).toEqual(STEP6_BULLETS);
     const gitCommands = bullets.flatMap((b) => [...b.matchAll(/`git ([^`]*)`/g)].map((m) => m[1] as string));
-    expect(gitCommands.map((c) => c.split(" ").slice(0, 2).join(" ")), "`git worktree add` is the only git command").toEqual(["worktree add"]);
+    // Plan 49-20 (WR-04): the ignore check is step 6's second git command, in bullet order after `git worktree add`.
+    expect(gitCommands.map((c) => c.split(" ").slice(0, 2).join(" ")), "`git worktree add` and `git check-ignore -q` are the only git commands").toEqual([
+      "worktree add",
+      "check-ignore -q",
+    ]);
+    expect(bullets).toHaveLength(5);
     // 2026-12-19, plan 49-20 (CR-01): one span opens `worktree: `, naming the folder and branch the command makes.
     const worktreeNote = bullets.flatMap((b) => [...b.matchAll(/`([^`]*)`/g)].map((m) => m[1] as string)).filter((s) => s.startsWith("worktree: "));
     expect(worktreeNote, "exactly one `worktree: ` span in step 6's bullets").toHaveLength(1);
@@ -4945,6 +4999,9 @@ describe("Workflow 17 recovery routine (D-24, D-29, D-30, CR-02, WR-12; plan 49-
     expect(occurrences(block(5, 6), "git worktree add"), "step 5").toBe(0);
     expect(occurrences(section(WF17, "Keep capacity full"), "git worktree add"), "## Keep capacity full").toBe(0);
     expect(occurrences(section(WF17, "Steps"), "git worktree add"), "## Steps").toBe(0);
+    // Plan 49-20 (WR-04, D-33): one `git check-ignore`, in session start step 6's block.
+    expect(occurrences(WF17, "git check-ignore")).toBe(1);
+    expect(occurrences(block(6, 7), "git check-ignore"), "step 6 holds the ignore check").toBe(1);
     const trigger = stepFour().bullets.find((b) => b.startsWith(TRIGGER));
     expect(trigger, "no step-4 trigger bullet").toBeDefined();
     const spans = [...(trigger as string).matchAll(/`([^`]+)`/g)].map((m) => m[1]);
