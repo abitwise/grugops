@@ -3,7 +3,7 @@ status: complete
 phase: 49-safe-runs-recovery-and-claim-check
 source: [49-VERIFICATION.md]
 started: 2026-12-18T13:34:22Z
-updated: 2026-12-19T15:23:49.830Z
+updated: 2026-12-19T15:24:05Z
 ---
 
 ## Current Test
@@ -53,7 +53,7 @@ note: "Run by Claude on 2026-12-19 on Claude Code 2.1.348 (Opus 5.5 Orchestrator
 ### 7. macOS and Windows tree kill of run-bounded.js (UAT test 2, deferred follow-up)
 expected: As in test 2: the whole process tree is gone at the limit, exit 124, last stderr line `stopped at time limit` (49-VERIFICATION.md behavior_unverified_items).
 result: skipped
-reason: "7 skip (Olger, 2026-12-19). Not runnable on this Linux machine; tracked as Phase 50 WIN-03 (windows-latest CI) and backlog 999.15 (a human with a Mac)"
+reason: "Deferred follow-up: 7 skip (Olger, 2026-12-19). Not runnable on this Linux machine; tracked as Phase 50 WIN-03 (windows-latest CI) and backlog 999.15 (a human with a Mac)"
 
 ### 8. UAT deferred follow-ups 3 (docs/usage.md out-of-memory methods 2 to 4 still read `UNKNOWN - verify`; method 4 does not yet say it caps RAM only) and 4 (claim.js records no pid on Codex, Antigravity, OpenCode, Copilot and Pi, so every leftover claim there prints `unknown` and waits for a named human)
 expected: A named human decides whether and when to schedule them
@@ -135,6 +135,9 @@ blocked: 0
 - test: 2
   idea: "2 defer: run the run-bounded whole-tree stop on macOS (a human with a Mac) and on Windows (Phase 50 WIN-03, windows-latest CI)"
   deferred_at: 2026-12-18
+- test: 7
+  idea: "7 skip: same work as test 2's follow-up, already in the backlog as 999.15 and in Phase 50 WIN-03; no new backlog entry"
+  deferred_at: 2026-12-19
 - test: 3
   idea: "3 defer docs: update docs/usage.md out-of-memory methods 2 to 4 to run live on Linux on 2026-12-18 (systemd 259, Claude Code 2.1.348), and say that CLAUDE_CODE_TOOL_MEMORY_LIMIT caps RAM only, so with swap on a runaway command spills to swap instead of being killed"
   deferred_at: 2026-12-18
