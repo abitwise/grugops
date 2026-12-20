@@ -10,6 +10,32 @@ legally clean and on-brand. They are not optional.
 - Do not add copy that claims or implies a tie to the children's books or their characters/stories.
 - Keep "grug" usage in the developer-philosophy sense throughout.
 
+## Windows probe
+
+The Windows leg of the `ci` workflow runs the whole suite and takes about two and a half hours.
+To check a fix for a Windows failure sooner, start the `windows-probe` workflow
+(`.github/workflows/windows-probe.yml`). It runs vitest on `windows-latest` over only the test
+files you name and uploads the JSON report as the `vitest-report` artifact, which lists every test
+of those files with its status.
+
+GitHub starts a manually started workflow only when its file is on the default branch, so the
+probe works once `windows-probe.yml` is on `main`. Push your change to a scratch branch, then:
+
+```sh
+gh workflow run windows-probe.yml --ref win/50-<topic> -f files="scripts/a.test.ts install/b.test.ts"
+gh run list --workflow windows-probe.yml --branch win/50-<topic> -L 1
+gh run view <id> --json status,conclusion
+gh run download <id> -n vitest-report -D .tmp-build/w50/<topic>
+```
+
+Add `-f name_filter="<text>"` to run only the tests whose names contain that text. The `files`
+input takes space-separated repository-relative `.test.ts` paths; the probe refuses an empty list
+and any other entry before vitest starts.
+
+The push to the scratch branch also starts a full `ci` run, because `ci` runs on every push. The
+probe is a quick signal only. The proof that Windows is green is the `ci` run for a push to
+`main`, and no gate reads the probe's result.
+
 ## Releasing (maintainers)
 
 A release goes to npm only through the release workflow (`.github/workflows/release.yml`) and npm

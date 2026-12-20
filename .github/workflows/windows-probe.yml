@@ -1,0 +1,105 @@
+# grugops windows-probe — vitest over named test files on windows-latest, started by hand.
+#
+# Created in Phase 50 plan 50-01 (D-11, D-12, D-13). A full Windows leg of ci.yml takes about
+# two and a half hours. This workflow runs only the test files it is given, so a Windows fix can be
+# checked in minutes instead.
+#
+# WHAT IT PROVES. That the named test files, at the commit of the ref it was started on, pass or
+# fail on a GitHub-hosted windows-latest runner, test by test. The `vitest-report` artifact is the
+# vitest JSON report: it names every test of those files with its status, which the default
+# reporter does not do for a passing file. It is a signal, not the proof: the proof that the
+# Windows leg is green is the `ci` push run on `main`, and no gate reads this workflow's result
+# (D-11).
+#
+# HOW TO START IT. GitHub dispatches a workflow_dispatch workflow only once its file is on the
+# default branch, so this file must be on `main` before the first run. Then, from a pushed
+# scratch branch:
+#   gh workflow run windows-probe.yml --ref win/50-<topic> -f files="scripts/a.test.ts install/b.test.ts"
+#   gh run list --workflow windows-probe.yml --branch win/50-<topic> -L 1
+#   gh run view <id> --json status,conclusion
+#   gh run download <id> -n vitest-report -D .tmp-build/w50/<topic>
+# An optional `name_filter` input is passed to vitest as `-t`. A push to the scratch branch also
+# starts a full `ci` run, because ci.yml runs on every push.
+#
+# SECURITY SHAPE (checked by scripts/release-workflow.test.ts). It runs only on workflow_dispatch.
+# Top-level permissions are read-only repository contents, and no job widens them. The checkout
+# keeps no credentials. The two inputs reach the script only through the step's environment, never
+# as a workflow expression inside a run script, and the script refuses an empty file list and any
+# entry that is not a plain `.test.ts` path before vitest starts. Only first-party actions/* steps
+# run, pinned by major tag (`@v4`). No package is added: `npm ci` installs the committed lockfile.
+
+name: windows-probe
+
+on:
+  workflow_dispatch:
+    inputs:
+      files:
+        description: "Space-separated repository-relative .test.ts paths, e.g. scripts/upstream-git.test.ts install/install.test.ts"
+        required: true
+        type: string
+      name_filter:
+        description: "Optional vitest -t filter (a test name substring)"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    name: probe (windows-latest)
+    runs-on: windows-latest
+    timeout-minutes: 180
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          # Full history, for the same reason as ci.yml: some suites read the repository's history
+          # (guard_diff_disposition resolves a recorded base commit), and a shallow clone lacks it.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install (dev deps only)
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      # On Windows runners `shell: bash` is the Git for Windows bash.
+      - name: Vitest on the named files
+        shell: bash
+        env:
+          FILES: ${{ inputs.files }}
+          NAME_FILTER: ${{ inputs.name_filter }}
+        run: |
+          set -euo pipefail
+          read -ra list <<< "$FILES" || true
+          if [ "${#list[@]}" -eq 0 ]; then
+            echo "refused: no files given"
+            exit 2
+          fi
+          for f in "${list[@]}"; do
+            if ! [[ "$f" =~ ^[A-Za-z0-9_./-]+\.test\.ts$ ]]; then
+              echo "refused: $f is not a repository-relative .test.ts path"
+              exit 2
+            fi
+          done
+          args=(run --exclude '**/scripts/e2e/**' --reporter=default --reporter=json --outputFile.json=vitest-report.json)
+          if [ -n "$NAME_FILTER" ]; then
+            args+=(-t "$NAME_FILTER")
+          fi
+          npx vitest "${args[@]}" "${list[@]}"
+
+      - name: Upload the vitest report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vitest-report
+          path: vitest-report.json
+          if-no-files-found: error

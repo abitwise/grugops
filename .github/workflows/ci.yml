@@ -183,7 +183,20 @@ jobs:
       # spends tokens and can hang on an authed box; it is NOT a CI gate. On windows-latest this is
       # the step that exercises the SC-2 unlink-then-rename branch (paths normalized via node:path).
       - name: Vitest (e2e lane excluded)
-        run: npx vitest run --exclude '**/scripts/e2e/**'
+        run: npx vitest run --exclude '**/scripts/e2e/**' --reporter=default --reporter=json --outputFile.json=.tmp-build/vitest-report.json
+
+      # Phase 50 (research Pitfall 6): the default reporter names no test of a passing file, so a
+      # green log cannot show that one named test passed. The JSON report names every test with its
+      # status, so by-name evidence for WIN-04 and WIN-05 comes from this artifact, one per leg.
+      # .tmp-build/ is gitignored and skipped by the freshness walk, so no later gate sees the file.
+      # This step adds no check to either leg and moves none (D-03).
+      - name: Upload the vitest report (every leg)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vitest-report-${{ matrix.os }}
+          path: .tmp-build/vitest-report.json
+          if-no-files-found: warn
 
       # ubuntu-only: the four freshness gates + the three repo gates. Scoped to one OS to avoid
       # path-separator drift in the freshness diffs; Windows stays scoped to the atomicity proof.

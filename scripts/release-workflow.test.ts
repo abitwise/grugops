@@ -699,13 +699,110 @@ describe("no file in .github/workflows/ names an npm token (plan 46-07, D-05)", 
     const dir = join(ROOT, ".github", "workflows");
     const files = readdirSync(dir).filter((name) => statSync(join(dir, name)).isFile());
     expect(files, "the folder holds at least ci.yml, packed-install.yml and release.yml").toEqual(
-      expect.arrayContaining(["ci.yml", "packed-install.yml", "release.yml"]),
+      expect.arrayContaining(["ci.yml", "packed-install.yml", "release.yml", "windows-probe.yml"]),
     );
     for (const name of files) {
       const text = readFileSync(join(dir, name), "utf8");
       expect(text.includes("NPM_TOKEN"), `${name} names NPM_TOKEN`).toBe(false);
       expect(text.includes("NODE_AUTH_TOKEN"), `${name} names NODE_AUTH_TOKEN`).toBe(false);
     }
+  });
+});
+
+describe(".github/workflows/windows-probe.yml: the Windows probe (Phase 50, D-11, D-12)", () => {
+  const PROBE = workflow("windows-probe.yml");
+  const PROBE_STEP_NAME = "      - name: Vitest on the named files";
+
+  /** The lines of the probe job's step named `name`, up to the next step marker. Empty when absent. */
+  const probeStep = (stepLine: string): string[] => {
+    const job = jobBlock(PROBE, "probe");
+    const at = job.indexOf(stepLine);
+    if (at < 0) return [];
+    let end = at + 1;
+    while (end < job.length && !/^ {6}- /.test(job[end])) end += 1;
+    return job.slice(at, end);
+  };
+
+  it("is triggered only by workflow_dispatch: no push, pull_request, schedule or workflow_run key", () => {
+    expect(topLevelBlock(PROBE, "on").filter((line) => indentOf(line) === 2)).toEqual(["  workflow_dispatch:"]);
+    expect(PROBE.split("\n").filter((line) => /^\s*(push|pull_request|pull_request_target|schedule|workflow_run|workflow_call):/.test(line))).toEqual([]);
+  });
+
+  it("has top-level permissions of exactly contents: read, and no job declares its own", () => {
+    expect(topLevelBlock(PROBE, "permissions")).toEqual(["  contents: read"]);
+    expect(PROBE.split("\n").filter((line) => /^\s+permissions:/.test(line)), "no job widens the top-level grant").toEqual([]);
+    expect(PROBE).not.toContain("id-token");
+  });
+
+  it("has one job, probe, on windows-latest with one timeout-minutes", () => {
+    expect(jobNames(PROBE)).toEqual(["probe"]);
+    const job = jobBlock(PROBE, "probe");
+    expect(job).toContain("    runs-on: windows-latest");
+    expect(job.filter((line) => /^ {4}timeout-minutes: \d+$/.test(line))).toHaveLength(1);
+  });
+
+  it("no line of a run script interpolates a workflow expression", () => {
+    const scripts = runScriptLines(PROBE);
+    expect(scripts.length, "the workflow has run scripts to check").toBeGreaterThan(3);
+    expect(scripts.filter((line) => line.includes("${{"))).toEqual([]);
+  });
+
+  it("the checkout keeps no credentials", () => {
+    expect(checkoutsOf(PROBE).map((c) => c.job)).toEqual(["probe"]);
+    expect(checkoutCredentialProblems([["windows-probe.yml", PROBE]])).toEqual([]);
+  });
+
+  it("uses only first-party actions/* steps on the v4 major", () => {
+    const uses = PROBE.split("\n").filter((line) => /^\s*(- )?uses:/.test(line));
+    expect(uses.length).toBeGreaterThan(2);
+    expect(uses.filter((line) => !/^(- )?uses: actions\/[a-z-]+@v4$/.test(line.trim()))).toEqual([]);
+  });
+
+  it("the bash step takes both inputs only through env:, refuses an empty list and checks each entry against the anchored .test.ts pattern", () => {
+    const step = probeStep(PROBE_STEP_NAME);
+    expect(step.length, "the probe step exists").toBeGreaterThan(0);
+    expect(step).toContain("        shell: bash");
+    expect(step).toContain("        env:");
+    expect(step).toContain("          FILES: ${{ inputs.files }}");
+    expect(step).toContain("          NAME_FILTER: ${{ inputs.name_filter }}");
+    // The inputs are named nowhere else in the file, so no other step or script can read them.
+    expect(PROBE.split("\n").filter((line) => line.includes("inputs."))).toEqual([
+      "          FILES: ${{ inputs.files }}",
+      "          NAME_FILTER: ${{ inputs.name_filter }}",
+    ]);
+    const script = step.map((line) => line.trim());
+    expect(script).toContain("set -euo pipefail");
+    expect(script).toContain('echo "refused: no files given"');
+    expect(script).toContain('if ! [[ "$f" =~ ^[A-Za-z0-9_./-]+\\.test\\.ts$ ]]; then');
+    const vitestAt = script.findIndex((line) => line.startsWith('npx vitest "${args[@]}"'));
+    const refuseAt = script.indexOf('echo "refused: no files given"');
+    expect(vitestAt, "vitest runs in the step").toBeGreaterThan(0);
+    expect(refuseAt, "the refusals come before vitest starts").toBeLessThan(vitestAt);
+    expect(script.some((line) => line.includes("--reporter=json --outputFile.json=vitest-report.json"))).toBe(true);
+  });
+
+  it("uploads vitest-report.json as the vitest-report artifact even when vitest fails", () => {
+    const step = probeStep("      - name: Upload the vitest report");
+    expect(step).toContain("        if: always()");
+    expect(step).toContain("        uses: actions/upload-artifact@v4");
+    expect(step).toContain("          name: vitest-report");
+    expect(step).toContain("          path: vitest-report.json");
+    expect(step).toContain("          if-no-files-found: error");
+  });
+
+  it("ci.yml writes a vitest JSON report on every test leg and uploads it per os (Phase 50, research Pitfall 6)", () => {
+    const test = jobBlock(CI, "test");
+    expect(test).toContain(
+      "        run: npx vitest run --exclude '**/scripts/e2e/**' --reporter=default --reporter=json --outputFile.json=.tmp-build/vitest-report.json",
+    );
+    const at = test.indexOf("      - name: Upload the vitest report (every leg)");
+    expect(at, "the upload step exists").toBeGreaterThan(0);
+    let end = at + 1;
+    while (end < test.length && !/^ {6}- /.test(test[end])) end += 1;
+    const step = test.slice(at, end);
+    expect(step).toContain("        if: always()");
+    expect(step).toContain("          name: vitest-report-${{ matrix.os }}");
+    expect(step).toContain("          path: .tmp-build/vitest-report.json");
   });
 });
 
