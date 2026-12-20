@@ -728,11 +728,30 @@ export const BANNED_CLAIM_EXEMPT_REGION = {
 //   .claude-plugin/plugin.json        ADMITTED — the sixth part below. Shipped; carries a claim.
 //   .claude-plugin/marketplace.json   ADMITTED — the sixth part below. Shipped; carries a claim.
 //   package.json, package-lock.json   TOOLCHAIN MANIFESTS. Dependency and script data consumed by
-//   tsconfig.json, tsconfig.tests.json,  npm and tsc. They ship to nobody and make no claim; their
-//   tsconfig.fixtures.json            free-text fields are names and versions. (31-06 added
+//   tsconfig.json, tsconfig.tests.json,  npm and tsc. package-lock.json and the three tsconfig
+//   tsconfig.fixtures.json            files ship to nobody and make no claim; their free-text
+//                                     fields are names and versions. (31-06 added
 //                                     tsconfig.fixtures.json, the fixture-corpus typecheck target;
 //                                     its header explains a build decision to a maintainer, which
 //                                     is the same standing as its two siblings.)
+//                                     package.json is different: it ships as the manifest of
+//                                     every npm package, and since quick task 261220-i18 its
+//                                     `description` is one sentence a reader meets in npm search.
+//                                     That text is the README tagline's three phrases and the
+//                                     first sentence of C-28-070, and
+//                                     install/package-manifest.test.ts holds it equal to
+//                                     README.md. README.md is a member of this gate's publicDocs
+//                                     part, so the gate reads those words where they are written.
+//                                     The other free-text fields of package.json are names,
+//                                     versions and script commands. This gate's own matcher
+//                                     (countBannedClaimOccurrences over every line of
+//                                     package.json) counted 0 occurrences on 2026-12-20 with the
+//                                     description in place, and a control line holding
+//                                     BANNED_CLAIM_LITERALS[0] counted 1. package.json stays
+//                                     EXCLUDED and is not admitted. If it ever carries text that
+//                                     is not held equal to a scanned document, the remedy is
+//                                     admission as a DERIVED PART with BANNED_CLAIM_SCAN_COUNT
+//                                     moved in the same commit, never a widened exclusion.
 //   hooks/hooks.json                  TOOL CONFIGURATION. The Claude Code hook wiring.
 //   install/runnable-package.json     MODULE-TYPE MARKER (plan 37-40, G-37-2, D-21; dispositioned by
 //                                     plan 37-42). The kit source of the host's
