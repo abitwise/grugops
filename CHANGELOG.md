@@ -33,6 +33,8 @@ and this project aims to follow [Semantic Versioning 2.0.0](https://semver.org/s
 
 ## [Unreleased]
 
+## [3.1.2] - 2026-12-20
+
 ### Fixed
 
 - npm search showed the start of the README's ASCII art as the grugops package description, because

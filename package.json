@@ -1,6 +1,6 @@
 {
   "name": "grugops",
-  "version": "3.1.1",
+  "version": "3.1.2",
   "description": "Specialist agents. Shared context. Coordinated work. grugops gives the coding agent you already use a team of specialist roles for software delivery.",
   "license": "MIT",
   "type": "module",
