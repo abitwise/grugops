@@ -5,11 +5,11 @@ milestone_name: Branching, safe runs and roadmap
 current_phase: 50
 current_phase_name: Windows CI green
 status: "Phase 49 CLOSED 2026-12-19 by human decision D-35 after four gap-closure rounds (verification gaps_found 27/29 left standing, no override; plan 49-25 not run; round-5 CR-01, WR-01..WR-06, IN-01..IN-04 to backlog 999.19). Next: Phase 50."
-stopped_at: context exhaustion at 75% (2026-12-19)
-last_updated: "2026-12-20T13:20:17.147Z"
-last_activity: 2026-12-19
+stopped_at: Phase 50 context gathered
+last_updated: "2026-12-20T17:48:34.942Z"
+last_activity: 2026-12-20
 last_activity_desc: Phase 49 closed by decision D-35
-state_head: 89323b1b1c2027c81e786a7f0becc9058528f96f
+state_head: 01d5be000b5cc9464c47e7a81778469dc2600ce4
 progress:
   total_phases: 5
   completed_phases: 1
@@ -3531,9 +3531,9 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-19T23:10:41.868Z
-Stopped at: context exhaustion at 75% (2026-12-19)
-Resume file: None
+Last session: 2026-12-20T17:48:34.433Z
+Stopped at: Phase 50 context gathered
+Resume file: .planning/phases/50-windows-ci-green/50-CONTEXT.md
 
 ## Operator Next Steps
 
