@@ -53,19 +53,29 @@ created: "2026-12-20"
 | 50-04-01 | 04 | 4 | WIN-01 | T-50-16 | spawned installer reads the test home on Windows | unit (tdd) | `npx vitest run install/marker-binding.test.ts install/migrate-v3-context.test.ts install/host-entries.test.ts install/installer-write-set.test.ts` | ✅ | ⬜ pending |
 | 50-04-02 | 04 | 4 | WIN-01 | T-50-14, T-50-15 | no D-15 workaround; census green | unit (tdd) | `npx vitest run install/agents-record.test.ts ... install/path-spelling-census.test.ts`, then `install/install.test.ts` alone | ✅ | ⬜ pending |
 | 50-04-03 | 04 | 4 | WIN-01 | T-50-17 | pushes only win/50-install | Windows probe | reader `--files` over every install file with a row | ✅ | ⬜ pending |
-| 50-05-01 | 05 | 5 | WIN-01 | T-50-18 | recover compares by native real path | unit (tdd) | `npx vitest run scripts/runnable-ref/recover.test.ts ...`, then upstream and state-check, after build and freshness | ✅ | ⬜ pending |
-| 50-05-02 | 05 | 5 | WIN-01 | T-50-19 | platform skips only where the runner showed the capability missing | unit (tdd) | `npx vitest run scripts/claim.test.ts scripts/upstream-model.test.ts scripts/context-io.test.ts hooks/admission-guard.test.ts`, then `scripts/check-role-rules.test.ts` | ✅ | ⬜ pending |
-| 50-05-03 | 05 | 5 | WIN-01 | T-50-21 | pushes only win/50-scripts | Windows probe | reader `--files` over every scripts and hooks file with a row | ✅ | ⬜ pending |
-| 50-06-01 | 06 | 6 | WIN-01 | T-50-22 | no silent win32 early return | grep + unit + Windows probe | `git grep -qE` silent-return pattern exits 1; the four files' suites; reader over the probe report | ✅ | ⬜ pending |
-| 50-06-02 | 06 | 6 | WIN-01 | T-50-23 | every kept install skip has a W50 id | unit + Windows probe | the install suites in two vitest runs, one at a time | ✅ | ⬜ pending |
-| 50-06-03 | 06 | 6 | WIN-01 | T-50-23, T-50-24 | every Windows-only skip named in TRIAGE | unit + full scratch ci | reader `--skipped-not-in` with `--triage`; latest ci run on win/50-skips has both test jobs success | ✅ | ⬜ pending |
-| 50-07-01 | 07 | 7 | WIN-02 | T-50-25, T-50-27 | a red, missing or pending Windows job never passes the gate | unit (tdd) | `npx vitest run scripts/release-ci-gate.test.ts` | ✅ | ⬜ pending |
-| 50-07-02 | 07 | 7 | WIN-02 | T-50-26 | matrix names equal REQUIRED_CI_JOBS | unit | `npx vitest run scripts/release-workflow.test.ts scripts/release-ci-gate.test.ts ...` plus doc checks | ✅ | ⬜ pending |
-| 50-08-01 | 08 | 8 | WIN-01, WIN-02, WIN-03 | T-50-30 | human pushes main; executor reads the run | ci on main | both `test (` jobs of the ci push run on main concluded success | n/a (checkpoint) | ⬜ pending |
-| 50-08-02 | 08 | 8 | WIN-04, WIN-01 | T-50-28 | evidence from the one green run, CI evidence not an acceptance | tool | reader `--require-pass` the graft case and `--skipped-not-in --triage` on the main reports; D-16/D-18 `git diff --quiet f56198bc..HEAD` | ✅ | ⬜ pending |
-| 50-08-03 | 08 | 8 | WIN-05 | T-50-28, T-50-29, T-50-30 | ledger marks only with a green run id; backup and diff | tool + human-check | `node 50-ledger-scan.mjs`; `gsd-tools windows status --pick ok`; no win/50-* branch on origin | ❌ W0 (created by the task) | ⬜ pending |
+| 50-05-01 | 05 | 5 | WIN-01 | T-50-18 | recover compares by native real path | unit (tdd) | `npx vitest run scripts/runnable-ref/recover.test.ts scripts/generate-runnable-embeds.test.ts` after build and freshness | ✅ | ⬜ pending |
+| 50-05-02 | 05 | 5 | WIN-01 | T-50-20, T-50-31 | spawned runnable reads the test home; an EPERM is platform only after the open handle was looked for | unit (tdd) | `npx vitest run scripts/runnable-ref/read-sites.test.ts scripts/runnable-ref/note-read-sites.test.ts scripts/runnable-ref/runnable-exit-contract.test.ts`, then upstream and state-check, after build | ✅ | ⬜ pending |
+| 50-05-03 | 05 | 5 | WIN-01 | T-50-32 | pushes only win/50-runnables | Windows probe | reader `--files` over the six runnable-ref files, two reports | ✅ | ⬜ pending |
+| 50-06-01 | 06 | 6 | WIN-01 | T-50-19 | platform skips only where the runner showed the capability missing | unit (tdd) | `npx vitest run scripts/claim.test.ts scripts/upstream-model.test.ts scripts/context-io.test.ts hooks/admission-guard.test.ts`, then `scripts/check-role-rules.test.ts` | ✅ | ⬜ pending |
+| 50-06-02 | 06 | 6 | WIN-01 | T-50-21 | pushes only win/50-scripts | Windows probe | reader `--files` over the five scripts and hooks files | ✅ | ⬜ pending |
+| 50-07-01 | 07 | 7 | WIN-01 | T-50-22 | no silent win32 early return | grep + unit | `git grep -qE` silent-return pattern exits 1; the four files' suites in two vitest runs, one at a time | ✅ | ⬜ pending |
+| 50-07-02 | 07 | 7 | WIN-01 | T-50-33 | every kept skip in the four files has a W50 id | unit | the four files' suites in two vitest runs, one at a time | ✅ | ⬜ pending |
+| 50-07-03 | 07 | 7 | WIN-01 | T-50-22, T-50-24 | real skip only where the runner refused; pushes only win/50-skips | grep + Windows probe | silent-return grep exits 1; reader `--files` over the four files | ✅ | ⬜ pending |
+| 50-08-01 | 08 | 8 | WIN-01 | T-50-34 | every kept install skip has a W50 id | unit | the seven group A install suites in one vitest run | ✅ | ⬜ pending |
+| 50-08-02 | 08 | 8 | WIN-01 | T-50-34 | every kept install skip has a W50 id | unit | the seven group B install suites in two vitest runs, one at a time | ✅ | ⬜ pending |
+| 50-08-03 | 08 | 8 | WIN-01 | T-50-34, T-50-35 | capability skip only after a probe showed it missing; pushes only win/50-skips | Windows probe | reader `--files` over the 14 install files, two reports | ✅ | ⬜ pending |
+| 50-09-01 | 09 | 9 | WIN-01, WIN-04 | T-50-36 | every kept scripts skip has a W50 id; the graft case stays unconditional | unit + grep | the seven scripts suites in two vitest runs, one at a time; graft-case count stays 1 | ✅ | ⬜ pending |
+| 50-09-02 | 09 | 9 | WIN-01, WIN-04 | T-50-36, T-50-37 | graft case passes by name; pushes only win/50-skips | Windows probe | reader `--files` over the seven files with `--require-pass` the graft case | ✅ | ⬜ pending |
+| 50-10-01 | 10 | 10 | WIN-01 | T-50-23 | every kept runnable-ref skip has a W50 id | unit | the four group A runnable-ref suites in one vitest run | ✅ | ⬜ pending |
+| 50-10-02 | 10 | 10 | WIN-01 | T-50-23, T-50-38 | pushes only win/50-skips | unit + Windows probe | group B suites in two vitest runs, one at a time; reader `--files` over the nine files, two reports | ✅ | ⬜ pending |
+| 50-10-03 | 10 | 10 | WIN-01 | T-50-23 | every Windows-only skip named in TRIAGE | full scratch ci | reader `--skipped-not-in` with `--triage`; latest ci run on win/50-skips has both test jobs success | ✅ | ⬜ pending |
+| 50-11-01 | 11 | 11 | WIN-02 | T-50-25, T-50-27 | a red, missing or pending Windows job never passes the gate | unit (tdd) | `npx vitest run scripts/release-ci-gate.test.ts` | ✅ | ⬜ pending |
+| 50-11-02 | 11 | 11 | WIN-02 | T-50-26 | matrix names equal REQUIRED_CI_JOBS | unit | `npx vitest run scripts/release-workflow.test.ts scripts/release-ci-gate.test.ts ...` plus doc checks | ✅ | ⬜ pending |
+| 50-12-01 | 12 | 12 | WIN-01, WIN-02, WIN-03 | T-50-30 | human pushes main; executor reads the run | ci on main | both `test (` jobs of the ci push run on main concluded success | n/a (checkpoint) | ⬜ pending |
+| 50-12-02 | 12 | 12 | WIN-04, WIN-01 | T-50-28 | evidence from the one green run, CI evidence not an acceptance | tool | reader `--require-pass` the graft case and `--skipped-not-in --triage` on the main reports; D-16/D-18 `git diff --quiet f56198bc..HEAD` | ✅ | ⬜ pending |
+| 50-12-03 | 12 | 12 | WIN-05 | T-50-28, T-50-29, T-50-30 | ledger marks only with a green run id; backup and diff | tool + human-check | `node 50-ledger-scan.mjs`; `gsd-tools windows status --pick ok`; no win/50-* branch on origin | ❌ W0 (created by the task) | ⬜ pending |
 
-*Task IDs filled by the planner on 2026-12-20; the phase-tool paths are under `.planning/phases/50-windows-ci-green/`. Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
+*Task IDs filled by the planner on 2026-12-20 and renumbered when plans 05 and 06 were split into 05 to 10 (revision 1, same day); the phase-tool paths are under `.planning/phases/50-windows-ci-green/`. Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
 ---
 

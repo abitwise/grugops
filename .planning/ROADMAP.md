@@ -265,7 +265,7 @@ Plans:
   4. The 45-06 graft-protection test ("a .git/info/grafts file cutting the parent still gives descendant") runs unskipped and passes on Windows, recorded against 45-UAT test 5 (WIN-04)
   5. `.planning/WINDOWS.md` matches the green CI run, reconciled from that run and not by hand (WIN-05)
 
-**Plans:** 8 plans
+**Plans:** 12 plans
 
 Plans:
 
@@ -273,10 +273,14 @@ Plans:
 - [ ] 50-02-PLAN.md — C1 and C2 product fixes: one embedded `relBelowRoot` for composed trace paths and one `realPathNative` for upstream checkout compares, proven on windows-latest with the graft case (WIN-01, WIN-04)
 - [ ] 50-03-PLAN.md — run-bounded on Windows: taskkill by absolute path, a named-human decision on the outside-stop residual, triage ids at its skips, header and docs (WIN-03, WIN-01)
 - [ ] 50-04-PLAN.md — installer area: hermetic USERPROFILE in spawn helpers (C3), every install red fixed at its cause, proven by probe (WIN-01)
-- [ ] 50-05-PLAN.md — scripts and hooks: recover's 8.3 compare (C4), runnable test homes, per-site harness fixes and platform skips, proven by probe (WIN-01)
-- [ ] 50-06-PLAN.md — leg-wide skip triage: the 19 silent early returns, every install, scripts and hooks skip site, and a full scratch ci run green on both legs (WIN-01)
-- [ ] 50-07-PLAN.md — release gate requires both test legs (`REQUIRED_CI_JOBS`), wait and ci-passed timeout from the measured Windows leg, docs and invariant test (WIN-02)
-- [ ] 50-08-PLAN.md — close on a ci run on main with both legs green: 45-UAT test 5, todos, WINDOWS.md reconciliation through gsd-tools, scratch branches deleted (WIN-01 to WIN-05)
+- [ ] 50-05-PLAN.md — scripts/runnable-ref: recover's 8.3 compare (C4) in the product, runnable test homes, per-site harness fixes and platform skips, proven by probe (WIN-01)
+- [ ] 50-06-PLAN.md — top-level scripts and hooks: POSIX-literal roots, the undeterminable-home cases, the NTFS name and timeout reds, proven by probe (WIN-01)
+- [ ] 50-07-PLAN.md — skip triage, part 1: the 19 silent early returns and every other skip site in their four files, proven by probe (WIN-01)
+- [ ] 50-08-PLAN.md — skip triage, part 2: every skip site in the other 14 install test files, proven by probe (WIN-01)
+- [ ] 50-09-PLAN.md — skip triage, part 3: every top-level scripts and hooks skip site, the graft case kept unskipped, proven by probe (WIN-01, WIN-04)
+- [ ] 50-10-PLAN.md — skip triage, part 4: every scripts/runnable-ref skip site, then a full scratch ci run green on both legs with every Windows-only skip named (WIN-01)
+- [ ] 50-11-PLAN.md — release gate requires both test legs (`REQUIRED_CI_JOBS`), wait and ci-passed timeout from the measured Windows leg, docs and invariant test (WIN-02)
+- [ ] 50-12-PLAN.md — close on a ci run on main with both legs green: 45-UAT test 5, todos, WINDOWS.md reconciliation through gsd-tools, scratch branches deleted (WIN-01 to WIN-05)
 
 **Notes**: Second, so that Branching and Roadmap add no Windows debt. The 1,097 red tests cluster on a few path-composition patterns (`${root}/${rel}` string joins, 8.3 short names such as `RUNNER~1`), so one central path predicate (`path.join`, `path.relative` after `fs.realpathSync.native`, `fileURLToPath`, `pathToFileURL`) should retire most of them. No blanket backslash normalization in assertions, no long `TEMP` path workaround, and the product CRLF tests stay. Run vitest one suite at a time and compare by test name against the 3.1.0 baseline. The `WINDOWS.md` row count (338) and the CI failure count (1,097) disagree; re-derive from the CI run at close. No TypeScript 7 or vitest 5 upgrade: a compiler change rewrites committed `.js` and floods the freshness gate. Research flag: `realpathSync.native` 8.3 behaviour and the `pi-subagents` detection failures (about 16 tests) need a read on windows-latest, and a Windows PowerShell time-limit form needs a live check.
 
