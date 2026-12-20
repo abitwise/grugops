@@ -489,6 +489,21 @@ describe("a termination signal to run-bounded stops the child's tree (D-07)", ()
       expect(await goneWithin(pid, 3000), `child ${pid} still runs after SIGTERM`).toBe(true);
     });
   }
+
+  // A caller may signal as soon as the first line appears. A listener registered after that line leaves a gap in which
+  // Node's default action ends run-bounded with no exit code at all; on a busy machine the gap is hit often enough to
+  // fail the SIGTERM-on-the-first-line case below now and then. The order is pinned here, so the gap fails every time.
+  it("the SIGINT, SIGTERM and SIGHUP listeners are registered before the first line is printed, in run-bounded.ts and .js", () => {
+    for (const ext of [".ts", ".js"]) {
+      const src = readFileSync(join(HERE, `run-bounded${ext}`), "utf8");
+      const registrations = src.split("process.on(sig,").length - 1;
+      expect(registrations, `run-bounded${ext}: signal listener registrations`).toBe(1);
+      const listenersAt = src.indexOf("process.on(sig,");
+      const firstLineAt = src.indexOf("`time ${seconds} s enforced");
+      expect(firstLineAt, `PREMISE: run-bounded${ext} prints the limits line`).toBeGreaterThan(-1);
+      expect(listenersAt, `run-bounded${ext}: the listeners are registered before the first line is printed`).toBeLessThan(firstLineAt);
+    }
+  });
 });
 
 // ── plan 49-15 (D-25, WR-09): a finished command's leftovers are reported with a handle, left alone, and can be ──────

@@ -72,7 +72,8 @@
 // ever stopped by its name or by matching a command line. run-bounded's own stops never signal after the reap; the
 // only signal after it is `--stop-left`, which proves the group first (LEFT RUNNING).
 //   SIGINT, SIGTERM and SIGHUP sent to run-bounded stop the command's tree (and the scope), then run-bounded prints
-// `stopped by <SIGNAL>` and exits 128 plus the signal number.
+// `stopped by <SIGNAL>` and exits 128 plus the signal number. It listens for them before it prints its first line, so
+// a signal sent as soon as that line appears is handled the same way.
 //   Residuals, recorded rather than hidden: off the scope route a process that calls setsid leaves the group and
 // escapes the group kill (T-49-02), and a SIGKILL of run-bounded itself, which cannot be forwarded, leaves the command
 // unbounded; on the scope route RuntimeMaxSec still ends it (M5). A systemd-run that fails after the probe passed
@@ -990,11 +991,6 @@ if (route.kind === "scope") {
     spawnArgs = [...SCOPE_FLAGS, `--unit=${route.unit}`, ...props, "--", resolved.path, ...command.slice(1)];
 }
 // ── the run ─────────────────────────────────────────────────────────────────────────────────────────────
-say(route.kind === "scope"
-    ? `time ${seconds} s enforced; memory ${formatGiB(memoryBytes)} enforced (systemd scope)`
-    : `time ${seconds} s enforced; memory: not enforced`);
-for (const note of bounds.notes)
-    say(`note: ${note}`);
 /** Which limit stopped the run, once run-bounded's own timer fired. */
 let stoppedBy = null;
 /** The termination signal run-bounded received and forwarded, once one arrived. */
@@ -1030,6 +1026,15 @@ for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"]) {
         setTimeout(() => finishSignal(), REAP_GRACE_MS).unref();
     });
 }
+// The first line comes only after the listeners above are in place. A caller may send a signal as soon as that line
+// appears; a signal that came before the listeners would end run-bounded by Node's default action, with no `stopped
+// by` line and no exit 128 plus the signal number. From here on a signal is only queued, and its listener runs once
+// this file's top level has finished, after the spawn below.
+say(route.kind === "scope"
+    ? `time ${seconds} s enforced; memory ${formatGiB(memoryBytes)} enforced (systemd scope)`
+    : `time ${seconds} s enforced; memory: not enforced`);
+for (const note of bounds.notes)
+    say(`note: ${note}`);
 child =
     route.kind === "windows"
         ? nodeChild.spawn(spawnFile, spawnArgs, { stdio: "inherit", shell: false, windowsHide: true })
