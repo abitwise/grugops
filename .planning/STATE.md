@@ -5,11 +5,11 @@ milestone_name: Branching, safe runs and roadmap
 current_phase: 50
 current_phase_name: Windows CI green
 status: "Phase 49 CLOSED 2026-12-19 by human decision D-35 after four gap-closure rounds (verification gaps_found 27/29 left standing, no override; plan 49-25 not run; round-5 CR-01, WR-01..WR-06, IN-01..IN-04 to backlog 999.19). Next: Phase 50."
-stopped_at: Phase 49 CLOSED 2026-12-19 by human decision D-35
-last_updated: "2026-12-19T23:02:09.067Z"
+stopped_at: context exhaustion at 75% (2026-12-19)
+last_updated: "2026-12-20T13:20:17.147Z"
 last_activity: 2026-12-19
 last_activity_desc: Phase 49 closed by decision D-35
-state_head: eb2ddf317c7b314ea40833adf4567a9895e8953b
+state_head: 89323b1b1c2027c81e786a7f0becc9058528f96f
 progress:
   total_phases: 5
   completed_phases: 1
@@ -32,7 +32,7 @@ See: .planning/PROJECT.md (updated 2026-12-19 after Phase 49)
 Phase: 49 (Safe runs, recovery and claim check) — CLOSED 2026-12-19 by human decision D-35 after four gap-closure rounds (verification gaps_found 27/29 left standing, no override; plan 49-25 not run; round-5 CR-01, WR-01..WR-06, IN-01..IN-04 to backlog 999.19). Next: Phase 50.
 Plan: 24 of 24
 Status: Phase closed
-Last activity: 2026-12-19 - Completed quick task 261219-vh4: Workflow 17 step 4: spawn title starts with the role, then the task and ticket
+Last activity: 2026-12-20 - Completed quick task 261220-i18: npm description from package.json; README opens with its title, art after it
 
 
 ## Gap-closure round 7 — PLANNED 2026-08-06, ready to execute
@@ -3174,6 +3174,7 @@ Recent decisions affecting current work:
 | # | Description | Date | Commit | Directory |
 |---|-------------|------|--------|-----------|
 | 261219-vh4 | Workflow 17 step 4: spawn title starts with the role, then the task and ticket | 2026-12-19 | eb2ddf31 | [261219-vh4-workflow-17-step-4-spawn-title-starts-wi](./quick/261219-vh4-workflow-17-step-4-spawn-title-starts-wi/) |
+| 261220-i18 | npm description from package.json; README opens with its title, art after it | 2026-12-20 | 89323b1b | [261220-i18-readme-banner-after-title-package-json-d](./quick/261220-i18-readme-banner-after-title-package-json-d/) |
 
 ## Deferred Items
 
@@ -3530,8 +3531,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-19
-Stopped at: Phase 49 closed by decision D-35, ready to plan Phase 50
+Last session: 2026-12-19T23:10:41.868Z
+Stopped at: context exhaustion at 75% (2026-12-19)
 Resume file: None
 
 ## Operator Next Steps
