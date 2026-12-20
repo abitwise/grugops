@@ -33,6 +33,13 @@ and this project aims to follow [Semantic Versioning 2.0.0](https://semver.org/s
 
 ## [Unreleased]
 
+### Fixed
+
+- npm search showed the start of the README's ASCII art as the grugops package description, because
+  `package.json` had no `description` and npm then uses the first lines of README text. `package.json`
+  now has a description: the README tagline and the first sentence of the README story. The README
+  now opens with its title, and the art follows it.
+
 ## [3.1.1] - 2026-12-19
 
 ### Fixed

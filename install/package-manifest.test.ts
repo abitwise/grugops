@@ -150,6 +150,27 @@ function parsePackReport(stdout: string): string[] | string {
   return paths;
 }
 
+/**
+ * The npm description README.md implies: the tagline after `# grugops — `, one space, then the first
+ * sentence of the line under `<!-- claim: C-28-070 -->`. Null unless the tagline line and the anchor
+ * each occur exactly once and the story line has a sentence that ends in a period.
+ */
+function npmDescriptionFromReadme(readme: string): string | null {
+  const lines = readme.split(/\r?\n/);
+  const prefix = "# grugops — ";
+  const taglines = lines.filter((line) => line.startsWith(prefix));
+  if (taglines.length !== 1) return null;
+  const tagline = (taglines[0] as string).slice(prefix.length);
+  const anchor = "<!-- claim: C-28-070 -->";
+  const anchors = lines.flatMap((line, i) => (line === anchor ? [i] : []));
+  if (anchors.length !== 1) return null;
+  const story = lines[(anchors[0] as number) + 1];
+  if (story === undefined) return null;
+  const sentence = /^.*?\.(?=\s|$)/.exec(story);
+  if (sentence === null) return null;
+  return `${tagline} ${sentence[0]}`;
+}
+
 // ---------------------------------------------------------------------------------------------------
 // The real tree: the manifest, the derived read set, the packed set.
 // ---------------------------------------------------------------------------------------------------
@@ -488,5 +509,55 @@ describe("no shipped document states a retired merge sentence (47.1-12, DLV-10, 
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------
+// THE NPM DESCRIPTION (quick 261220-i18). When package.json has no `description`, npm builds one
+// (normalize-package-data `extractDescription`) from the first block of README text whose lines are
+// not blank and do not start with `#`. That put the README's ASCII art fence in npm search. So
+// package.json carries its own description: the README tagline, then the first sentence of the
+// README story. The expected value is derived from README.md here, never copied, so the two cannot
+// drift apart.
+// ---------------------------------------------------------------------------------------------------
+
+describe("the npm description is the README tagline and the first story sentence (quick 261220-i18)", () => {
+  const synthetic = [
+    "```text",
+    "  art  ",
+    "```",
+    "",
+    "<!-- claim: C-28-069 -->",
+    "# grugops — A. B.",
+    "",
+    "<!-- claim: C-28-070 -->",
+    "First one. Second one.",
+    "",
+  ];
+
+  it("derives the tagline, one space and the first story sentence from a synthetic README", () => {
+    expect(npmDescriptionFromReadme(synthetic.join("\n"))).toBe("A. B. First one.");
+  });
+
+  it("gives the same answer for the same README with CRLF line endings", () => {
+    expect(npmDescriptionFromReadme(synthetic.join("\r\n"))).toBe("A. B. First one.");
+  });
+
+  it("returns null when the README has no C-28-070 anchor line", () => {
+    const noAnchor = synthetic.filter((line) => line !== "<!-- claim: C-28-070 -->");
+    expect(npmDescriptionFromReadme(noAnchor.join("\n"))).toBeNull();
+  });
+
+  it("returns null when the README has two tagline lines", () => {
+    const twoTaglines = [...synthetic, "# grugops — C."];
+    expect(npmDescriptionFromReadme(twoTaglines.join("\n"))).toBeNull();
+  });
+
+  it("package.json `description` equals the description derived from README.md", () => {
+    const derived = npmDescriptionFromReadme(readFileSync(join(REPO_ROOT, "README.md"), "utf8"));
+    expect(derived).not.toBeNull();
+    const description = readManifest().description;
+    expect(typeof description).toBe("string");
+    expect(description).toBe(derived);
   });
 });
