@@ -4,17 +4,17 @@ milestone: v3.2
 milestone_name: Branching, safe runs and roadmap
 current_phase: 50
 current_phase_name: Windows CI green
-status: "Phase 49 CLOSED 2026-12-19 by human decision D-35 after four gap-closure rounds (verification gaps_found 27/29 left standing, no override; plan 49-25 not run; round-5 CR-01, WR-01..WR-06, IN-01..IN-04 to backlog 999.19). Next: Phase 50."
-stopped_at: Phase 50 context gathered
-last_updated: "2026-12-20T20:17:39.051Z"
+status: executing
+stopped_at: Completed 50-01-PLAN.md
+last_updated: "2026-12-21T09:41:21.974Z"
 last_activity: 2026-12-20
-last_activity_desc: Phase 49 closed by decision D-35
-state_head: fd2208d405f155ace871062e0886334941c6d98b
+last_activity_desc: Phase 50 execution started
+state_head: 48f2cd07ccee7da40a77d9904705095dcd939129
 progress:
   total_phases: 5
   completed_phases: 1
   total_plans: 36
-  completed_plans: 24
+  completed_plans: 25
   percent: 20
 ---
 
@@ -29,10 +29,10 @@ See: .planning/PROJECT.md (updated 2026-12-19 after Phase 49)
 
 ## Current Position
 
-Phase: 50 (Windows CI green) — READY TO EXECUTE
-Plan: 24 of 24
-Status: Phase closed
-Last activity: 2026-12-20 - Completed quick task 261220-i18: npm description from package.json; README opens with its title, art after it
+Phase: 50 (Windows CI green) — EXECUTING
+Plan: 2 of 12
+Status: Ready to execute
+Last activity: 2026-12-20 — Phase 50 execution started
 
 
 ## Gap-closure round 7 — PLANNED 2026-08-06, ready to execute
@@ -1067,6 +1067,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 49 P22 | 19 min | 3 tasks | 7 files |
 | Phase 49 P23 | 14 min | 2 tasks | 6 files |
 | Phase 49 P24 | 15 min | 3 tasks | 6 files |
+| Phase 50 P01 | 18 min | 3 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -3076,6 +3077,8 @@ Recent decisions affecting current work:
 - [Phase 49]: 49-24: under local-main, git worktree list --porcelain printing branch refs/heads/<target> is a missing check before any landing record (D-34)
 - [Phase 49]: 49-24: the full suite was not run (orchestrator rule: targeted tests only); its result is UNKNOWN - verify
 - [Phase 49]: D-35 (2026-12-19, user reply "b"): phase closed by decision after four gap-closure rounds; plan 49-25 not run; verification gaps_found 27/29 left standing with no override; round-5 CR-01, WR-01..WR-06, IN-01..IN-04 deferred to backlog 999.19; routing, not an acceptance
+- [Phase 50]: 50-01: the baseline parse is checked by FAIL line count against each run's summary (1097, 1143); distinct names are 1095 and 1141 because two trace-render test pairs share one full name, kept with a count, not folded
+- [Phase 50]: 50-01: the probe's shell: bash step ran on windows-latest (A2 holds); tracer evidence is probe run 50771417243; ci push run 50771169541 (head 02112029) is the run plan 50-02 reads for Windows-only skips by name
 
 ### Pending Todos
 
@@ -3531,9 +3534,9 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-20T17:48:34.433Z
-Stopped at: Phase 50 context gathered
-Resume file: .planning/phases/50-windows-ci-green/50-CONTEXT.md
+Last session: 2026-12-21T09:41:21.376Z
+Stopped at: Completed 50-01-PLAN.md
+Resume file: None
 
 ## Operator Next Steps
 
