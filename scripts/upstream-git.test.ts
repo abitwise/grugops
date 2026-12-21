@@ -136,7 +136,8 @@ describe("upstreamGitOpen: the opening checks every read shares with `check` (D-
     const { base, product, env } = scratch();
     const { dir, source } = twoCommits(base, env);
     const opened = withProcessEnv(homeOf(env), () => upstreamGitOpen(product, source, 0));
-    expect(opened).toEqual({ real: dir, format: "sha1" });
+    // The real path is the native one (plan 50-02, C2): on windows-latest it is the long name, never RUNNER~1.
+    expect(opened).toEqual({ real: realpathSync.native(dir), format: "sha1" });
   });
 
   it("open: a missing path throws the named UNKNOWN reason", () => {
