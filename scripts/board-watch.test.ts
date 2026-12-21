@@ -657,6 +657,28 @@ describe("board-dashboard — a watcher that errors is closed, noted and re-arme
     h.loop.stop();
   });
 
+  it("throws on the first event after EVERY arming, so a forced directory never delivers an event (Phase 50, W50-T029)", () => {
+    // On Windows a directory watch also reports a change of a CHILD directory's entry, and the dashboard arms a
+    // watch on two children of the board's directory at start-up, so the board directory's first event can come
+    // before any write the case makes. A seam that fired once per process was spent there, the next poll tick
+    // re-armed a live watch, and the edit was delivered by it (windows-latest, re-measure 50865812523).
+    vi.useFakeTimers();
+    process.env[FORCE_WATCH_ERROR_ENV] = STATE_DIR_REL;
+    const h = harness({}, [STATE_DIR_REL]);
+    h.loop.armAll();
+    h.loop.start(POLL_FLOOR_MS);
+    liveWatcher(h, STATE_DIR_REL)?.fire("change", "tickets");
+    vi.advanceTimersByTime(POLL_FLOOR_MS);
+    const rearmed = liveWatcher(h, STATE_DIR_REL);
+    expect(rearmed, "PREMISE: the poll tick re-armed the forced directory").toBeDefined();
+    const before = h.reads();
+    rearmed?.fire("change", "board.md");
+    expect(rearmed?.closed, "the re-armed watcher of a forced directory threw on its first event").toBe(true);
+    vi.advanceTimersByTime(DEBOUNCE_MS + 1);
+    expect(h.reads(), "a forced directory's event scheduled a re-read").toBe(before);
+    h.loop.stop();
+  });
+
   it("carries the watch failure into the emitted document, not only into the loop's own list", () => {
     vi.useFakeTimers();
     process.env[FORCE_WATCH_ERROR_ENV] = STATE_DIR_REL;
