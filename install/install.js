@@ -566,8 +566,8 @@ if (!UPDATE && TARGET_FROM_WALK_UP) {
     for (const folder of markerFoldersBelowTop(process.cwd(), MARKER_REL)) {
         process.stderr.write(`warning: ${folder}/${MARKER_REL} records a grugops install in a folder inside the git top level ${TARGET}, which ` +
             `this run uses as its target. To update that install instead, run ` +
-            `\`${agentCommand("install.js", folder, [], COMMAND_CONTEXT)}\`; to remove that install, run ` +
-            `\`${agentCommand("uninstall.js", folder, [], COMMAND_CONTEXT)}\`.\n`);
+            `\`${agentCommand("install.js", canonicalPathSpelling(folder), [], COMMAND_CONTEXT)}\`; to remove that install, run ` +
+            `\`${agentCommand("uninstall.js", canonicalPathSpelling(folder), [], COMMAND_CONTEXT)}\`.\n`);
     }
 }
 // DOCTOR_KIT_HOME and DOCTOR_KIT_ROOT (plan 34.1-50, D-38, review WR-24): the one kit home a `--check` run reads, and
@@ -5152,7 +5152,11 @@ function copyKit(retainBackup = false) {
             if (p.pages === null) {
                 // The source is spelled out (not KIT_COPY_SOURCE) because the fs census pins this read's source
                 // expression as a kit path; the two are the same path.
-                cpSync(join(GRUGOPS_SRC, "agent-factory"), staged, { recursive: true });
+                // The filter (it copies everything) keeps cpSync on Node's JS directory walk (Phase 50, W50-T005). With no
+                // filter, Node 22 copies a directory in C++ (src/node_file.cc CpSyncCopyDir, v22.24.0), which hands the UTF-8
+                // destination to std::filesystem as a narrow string; on Windows that is read in the ANSI code page, so a kit
+                // home whose path holds a letter outside ASCII was created under another name and the move below met ENOENT.
+                cpSync(join(GRUGOPS_SRC, "agent-factory"), staged, { recursive: true, filter: () => true });
             }
             else {
                 copyKitDocs(tmp, staged, p.pages);

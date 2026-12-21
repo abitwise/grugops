@@ -146,7 +146,7 @@ import { realTargetPath } from "./user-file.js";
 // Plan 34.1-06 (D-23): the adapter kinds every install before this phase wrote, the one statement of the legacy rule.
 import { LEGACY_ADAPTER_KINDS, contentRecord, readInstallMarker } from "./install-marker.js";
 // Comparing a path the product PRINTED in that one spelling (plan 34-12, D-19, WIN-1).
-import { ALL_AGENT_FLAGS, MARKER_REL, commandContextFor, insideCheckout, installTarget, lineNamesPath, makePreV3ChessFixture, makeRepoMarker, makePreV3StateFixture, pathText, piSubagentsEnv, printedCommand, printedInvocation, runPrintedCommand, spawnBin, statedModeWords, statedSpelling, statedWords, withAgentFlags } from "./installer-paths.test-support.js";
+import { ALL_AGENT_FLAGS, MARKER_REL, commandContextFor, insideCheckout, printedTarget, lineNamesPath, makePreV3ChessFixture, makeRepoMarker, makePreV3StateFixture, pathText, piSubagentsEnv, printedCommand, printedInvocation, runPrintedCommand, spawnBin, statedModeWords, statedSpelling, statedWords, withAgentFlags } from "./installer-paths.test-support.js";
 /** Whether any line of `text` names `absPath` (lineNamesPath, one line at a time). */
 const namesPath = (text: string, absPath: string): boolean => text.split("\n").some((l) => lineNamesPath(l, absPath));
 
@@ -1876,7 +1876,7 @@ describe("install.js / uninstall.js — single-installer contract (folds install
     const bare = runCheck(target, home);
     const warn = bare.stdout.split("\n").filter((l) => l.includes("stale adapter(s) under"));
     expect(warn.length, `premise: one stale-adapter WARN line\n${bare.stdout}`).toBe(1);
-    const want = agentCommand("install.js", installTarget(target), [], commandContextFor({ grugopsHome: home }));
+    const want = agentCommand("install.js", printedTarget(target), [], commandContextFor({ grugopsHome: home }));
     expect(warn[0], "the WARN does not print the builder's command in backticks").toContain("`" + want + "`");
     expect(warn[0], "the hand-built relative command is still printed").not.toContain("node install/install.js");
     // Builder-independent: the span's words, read off the printed line. Routed through the tests' statement of the rule
@@ -1884,16 +1884,16 @@ describe("install.js / uninstall.js — single-installer contract (folds install
     // its words are read after them (printedInvocation), and its arguments after the stated mode words.
     const { assigned, words } = printedInvocation(printedCommand(warn[0]));
     expect(statedSpelling(assigned), "the span's assignments are not the stated ones for the kit home this run used").toEqual(statedWords("install.js", { kitHome: home, home: process.env.HOME ?? "" }));
-    expect(assigned.GRUGOPS_HOME, "the span does not set the kit home this run used").toBe(home);
+    expect(assigned.GRUGOPS_HOME, "the span does not set the kit home this run used").toBe(pathText(home)); // the installer's spelling (Phase 50, W50-T005)
     expect(words[0], "the span's interpreter word").toBe("node");
-    expect(words[1], "the span's script word is not the absolute install.js of this checkout").toBe(join(REPO_ROOT, "install", "install.js"));
+    expect(words[1], "the span's script word is not the absolute install.js of this checkout").toBe(pathText(join(REPO_ROOT, "install", "install.js")));
     const mode = statedModeWords("install.js", { kitHome: home, home: process.env.HOME ?? "" });
     expect(words.slice(2, 2 + mode.length), "the span does not state the install mode the rule gives").toEqual(mode);
-    expect(words.slice(2 + mode.length).join(" "), "the span's arguments: the target only, no agent flag and no mode").toBe(`--target ${target}`);
+    expect(words.slice(2 + mode.length).join(" "), "the span's arguments: the target only, no agent flag and no mode").toBe(`--target ${printedTarget(target)}`);
 
     const fin = runPrintedCommand(warn[0], { home: userHome, timeoutMs: 180_000 });
     expect(!insideCheckout(fin.premise.cwd), `premise: the printed command ran from ${fin.premise.cwd}, inside the checkout`).toBe(true);
-    expect(fin.premise.grugopsHome, "premise: the kit home is the one the printed text sets").toBe(home);
+    expect(fin.premise.grugopsHome, "premise: the kit home is the one the printed text sets").toBe(pathText(home));
     expect(fin.status, fin.stdout + fin.stderr).toBe(0);
 
     const after = runCheck(target, home);
@@ -1961,21 +1961,21 @@ describe("install.js / uninstall.js — single-installer contract (folds install
     const { assigned, words } = printedInvocation(printedCommand(warn[0]));
     expect(statedSpelling(assigned), "the span's assignments are not the stated ones for this run's kit home and S").toEqual(statedWords("install.js", { kitHome: home, home: process.env.HOME ?? "", src }));
     // Each printed path in the one spelling the installer gives a command (canonicalPathSpelling, through pathText and
-    // installTarget): Phase 50, W50-T005.
+    // printedTarget): Phase 50, W50-T005.
     expect(assigned.GRUGOPS_HOME, "the span does not set the kit home this run used").toBe(pathText(home));
     expect(assigned.GRUGOPS_SRC, "the span does not set the checkout the doctor compared").toBe(pathText(src));
     expect(words[0], "the span's interpreter word").toBe("node");
     expect(words[1], "the span's script word is not the absolute install.js of this checkout").toBe(pathText(join(REPO_ROOT, "install", "install.js")));
     const mode = statedModeWords("install.js", { kitHome: home, home: process.env.HOME ?? "", src });
     expect(words.slice(2, 2 + mode.length), "the span does not state the install mode the rule gives").toEqual(mode);
-    expect(words.slice(2 + mode.length).join(" "), "the span's arguments: the target only, no agent flag and no mode").toBe(`--target ${installTarget(target)}`);
+    expect(words.slice(2 + mode.length).join(" "), "the span's arguments: the target only, no agent flag and no mode").toBe(`--target ${printedTarget(target)}`);
 
     // Re-pinned by plan 34.1-48 (2026-10-13, D-38): `expectSrc` names the checkout S this row set, not an opt-in.
     const fin = runPrintedCommand(warn[0], { home: userHome, timeoutMs: 180_000, expectSrc: src });
     expect(!insideCheckout(fin.premise.cwd), `premise: the printed command ran from ${fin.premise.cwd}, inside the checkout`).toBe(true);
     expect(fin.premise.grugopsSrc, "premise: the child saw no GRUGOPS_SRC").toBeDefined();
     expect(pathText(fin.premise.grugopsSrc ?? ""), "premise: the child's GRUGOPS_SRC is not the printed S").toBe(pathText(src));
-    expect(fin.premise.grugopsHome, "premise: the kit home is the one the printed text sets").toBe(home);
+    expect(fin.premise.grugopsHome, "premise: the kit home is the one the printed text sets").toBe(pathText(home));
     expect(fin.status, fin.stdout + fin.stderr).toBe(0);
     // The remedy rendered from S: the kit it copied carries S's role text.
     expect(readFileSync(join(home, "agent-factory", "roles", "orchestrator.md"), "utf8"), "the printed remedy copied the kit from another checkout than S").toBe(role);
@@ -14619,7 +14619,7 @@ describe("agent picker at a terminal (D-02)", () => {
         keys: "\r",
         check: (out) => {
           expect(out, "PREMISE: nothing is pre-checked on the list").not.toContain("[x]");
-          expect(out).toContain(`\`${agentCommand("install.js", target, [], ctx)}\` installs again; `);
+          expect(out).toContain(`\`${agentCommand("install.js", printedTarget(target), [], ctx)}\` installs again; `);
           expect(out).not.toContain("no agent was checked");
           expect(out).not.toContain("the same agents");
         },
@@ -14628,7 +14628,7 @@ describe("agent picker at a terminal (D-02)", () => {
         name: "Ctrl-C",
         keys: "\x03",
         check: (out) => {
-          expect(out).toContain(`\`${agentCommand("install.js", target, [], ctx)}\` installs again; `);
+          expect(out).toContain(`\`${agentCommand("install.js", printedTarget(target), [], ctx)}\` installs again; `);
           expect(out).not.toContain("the agent list was cancelled");
           expect(out).not.toContain("the same agents");
         },
@@ -14637,7 +14637,7 @@ describe("agent picker at a terminal (D-02)", () => {
         name: "the second agent checked",
         keys: "\x1b[B \r",
         check: (out) => {
-          expect(out).toContain(`\`${agentCommand("install.js", target, [second], ctx)}\` installs for the same agents again`);
+          expect(out).toContain(`\`${agentCommand("install.js", printedTarget(target), [second], ctx)}\` installs for the same agents again`);
         },
       },
     ];
@@ -14740,7 +14740,7 @@ describe("MSG-1: install-side messages name a command or a README section (D-26)
     const home = join(mkTmp(), "kit-home");
     const r = refused(target, home);
     expect(r.status, r.stdout + r.stderr).toBe(1);
-    expect(r.stderr).toContain(`for example \`${agentCommand("install.js", installTarget(target), [HOST_TOOLS[0]], commandContextFor({ grugopsHome: home }))}\`.`);
+    expect(r.stderr).toContain(`for example \`${agentCommand("install.js", printedTarget(target), [HOST_TOOLS[0]], commandContextFor({ grugopsHome: home }))}\`.`);
     expect(decisionIdLines(r.stdout + r.stderr, target, home), "T6: a decision ID in the refusal").toEqual([]);
   }, 120_000);
 
@@ -14756,7 +14756,7 @@ describe("MSG-1: install-side messages name a command or a README section (D-26)
     const others = HOST_TOOLS.filter((h) => h.id !== "codex");
     expect(others.length, "premise: some agent is left").toBeGreaterThan(0);
     const ctx = commandContextFor({ grugopsHome: home });
-    for (const h of others) expect(left[0], `${h.name}'s command`).toContain(`\`${agentCommand("uninstall.js", installTarget(target), [h], ctx)}\` (${h.name})`);
+    for (const h of others) expect(left[0], `${h.name}'s command`).toContain(`\`${agentCommand("uninstall.js", printedTarget(target), [h], ctx)}\` (${h.name})`);
   }, 240_000);
 
   it("T3: the ask-rules `left` line names the per-agent uninstall of the agents that own the ask rules (Claude Code), and what else it removes", () => {
@@ -14768,7 +14768,7 @@ describe("MSG-1: install-side messages name a command or a README section (D-26)
     expect(r.status, r.stdout + r.stderr).toBe(0);
     const left = r.stdout.split("\n").filter((l) => /^ {2}left\s/.test(l) && l.includes("ask rule(s) an earlier install added for protected_branch_merge"));
     expect(left, r.stdout).toHaveLength(1);
-    expect(left[0]).toContain(`\`${agentCommand("uninstall.js", installTarget(target), [hostOf("claude")], commandContextFor({ grugopsHome: home }))}\` removes every rule install added`);
+    expect(left[0]).toContain(`\`${agentCommand("uninstall.js", printedTarget(target), [hostOf("claude")], commandContextFor({ grugopsHome: home }))}\` removes every rule install added`);
     expect(left[0]).toContain("with the rest of what install wrote for that agent here");
     expect(left[0]).not.toContain("run install/uninstall.js,");
   }, 240_000);
@@ -14784,8 +14784,8 @@ describe("MSG-1: install-side messages name a command or a README section (D-26)
     const warn = (doc.stdout ?? "").split("\n").filter((l) => /^ {2}WARN\s/.test(l) && l.includes("is not a record uninstall can use"));
     expect(warn, doc.stdout).toHaveLength(1);
     const ctx = commandContextFor({ grugopsHome: home });
-    expect(warn[0]).toContain(`\`${agentCommand("uninstall.js", installTarget(target), [], ctx)}\` with no agent flag removes every agent`);
-    expect(warn[0]).toContain(`\`${agentCommand("uninstall.js", installTarget(target), [HOST_TOOLS[0]], ctx)}\`) it removes only those agents`);
+    expect(warn[0]).toContain(`\`${agentCommand("uninstall.js", printedTarget(target), [], ctx)}\` with no agent flag removes every agent`);
+    expect(warn[0]).toContain(`\`${agentCommand("uninstall.js", printedTarget(target), [HOST_TOOLS[0]], ctx)}\`) it removes only those agents`);
   }, 240_000);
 
   for (const dryRun of [false, true]) {
@@ -14794,7 +14794,7 @@ describe("MSG-1: install-side messages name a command or a README section (D-26)
       expect(r.status, r.stdout + r.stderr).toBe(3);
       expect(r.stdout).toContain("install INCOMPLETE");
       expect(bannerCommandLine(r.stdout)).toBe(
-        `  Once each is fixed, \`${agentCommand("install.js", installTarget(target), [hostOf("claude")], commandContextFor({ grugopsHome: home }))}\` installs for the same agents again (add any other option this run was given).`,
+        `  Once each is fixed, \`${agentCommand("install.js", printedTarget(target), [hostOf("claude")], commandContextFor({ grugopsHome: home }))}\` installs for the same agents again (add any other option this run was given).`,
       );
       expect(decisionIdLines(r.stdout + r.stderr, target, home), "T6: a decision ID in the run").toEqual([]);
     }, 240_000);

@@ -25,7 +25,7 @@ import { tmpdir } from "node:os";
 import { createHash } from "node:crypto";
 import {
   commandContextFor,
-  installTarget,
+  printedTarget,
   makeFixture,
   pathText,
   printedCommand,
@@ -555,12 +555,12 @@ describe("closing claims: an already-migrated --migrate says what it changed (pl
     // words are checked too.
     const lines = r.stdout.split("\n");
     const after = lines[lines.indexOf(lastBanner(r.stdout)) + 1] ?? "";
-    const want = agentCommand("install.js", installTarget(target), HOST_TOOLS, commandContextFor({ grugopsHome: kitHome }), ["--migrate"]);
+    const want = agentCommand("install.js", printedTarget(target), HOST_TOOLS, commandContextFor({ grugopsHome: kitHome }), ["--migrate"]);
     expect(after, r.stdout).toContain("`" + want + "`");
     expect(after, "the line names the mode it runs again").toContain(" runs --migrate again for the same agents");
     // Routed through the tests' statement of the rule by plan 34.1-48 (2026-10-13, D-38): the stated assignments, then
     // node and the script, the stated mode words, the target, every registry agent's flag and --migrate.
-    expectStatedInstall(want, kitHome, home, ["--target", installTarget(target), ...HOST_TOOLS.map(agentFlag), "--migrate"], "the command runs --migrate again with the run's kit home");
+    expectStatedInstall(want, kitHome, home, ["--target", printedTarget(target), ...HOST_TOOLS.map(agentFlag), "--migrate"], "the command runs --migrate again with the run's kit home");
     expect(want.endsWith(` --migrate`), want).toBe(true);
     expect(r.stdout, r.stdout).not.toMatch(NO_CHANGE_SENTENCE);
     expect(r.status, r.stdout).toBe(3);

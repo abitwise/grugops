@@ -292,13 +292,12 @@ export function pathText(s: string, flavor: PathFlavor = HOST_FLAVOR): string {
 }
 
 /**
- * The target as install.js states it in a command it prints (Phase 50; W50-T002, W50-T003, W50-T005, W50-T013, W50-T017): install.ts resolves `--target` and
- * spells it with canonicalPathSpelling (resolveTarget), so an expected install command is built from this spelling,
- * not from the native path a test made; that holds for every command install.js prints, an uninstall command in its
- * closing notes included. uninstall.js states the native absolute path (abspath), so a command uninstall.js prints
- * keeps the test's own path.
+ * The target as a printed command states it (Phase 50; W50-T002, W50-T003, W50-T005, W50-T013, W50-T017): install.ts
+ * resolves `--target` and spells it with canonicalPathSpelling (resolveTarget), and uninstall.ts spells its target the
+ * same way in every command it prints (COMMAND_TARGET), so an expected command is built from this spelling, not from
+ * the native path a test made. On POSIX it is the resolved path itself.
  */
-export function installTarget(target: string, flavor: PathFlavor = HOST_FLAVOR): string {
+export function printedTarget(target: string, flavor: PathFlavor = HOST_FLAVOR): string {
   return canonicalPathSpelling(resolve(target), flavor);
 }
 

@@ -220,7 +220,7 @@ if (USAGE_ERROR !== null) {
  * widens a per-agent run into a flag-less one (a flag-less uninstall removes every agent, D-05).
  */
 function rerunCommand() {
-    return agentCommand("uninstall.js", TARGET, HOST_TOOLS.filter((h) => REMOVE.has(h.id)), COMMAND_CONTEXT);
+    return agentCommand("uninstall.js", COMMAND_TARGET, HOST_TOOLS.filter((h) => REMOVE.has(h.id)), COMMAND_CONTEXT);
 }
 /**
  * reinstallCommand (plan 34.1-25, D-33, review WR-20; brief MSG-1): the install step of the unusable-marker remedies,
@@ -233,7 +233,7 @@ function rerunCommand() {
  * COMMAND_CONTEXT). No value from an `unbound` marker reaches it.
  */
 function reinstallCommand() {
-    return agentCommand("install.js", TARGET, HOST_TOOLS.filter((h) => REMOVE.has(h.id)), COMMAND_CONTEXT);
+    return agentCommand("install.js", COMMAND_TARGET, HOST_TOOLS.filter((h) => REMOVE.has(h.id)), COMMAND_CONTEXT);
 }
 /**
  * NO_FLAG_INSTALL_CLAUSE (plan 34.1-26, D-33): THE ONE WORDING of what install does with no agent flag, printed after
@@ -289,6 +289,11 @@ const TARGET_FROM_ENV = !ARG_TARGET && Boolean(ENV_TARGET);
 const WALK_UP_TOP = ARG_TARGET || ENV_TARGET ? null : findRepoTop(process.cwd());
 const TARGET_FROM_WALK_UP = WALK_UP_TOP !== null;
 const TARGET = abspath(ARG_TARGET || ENV_TARGET || (WALK_UP_TOP ?? process.cwd()));
+// COMMAND_TARGET (Phase 50, W50-T002, W50-T017): the target as every command this run prints states it, in the one
+// spelling host-tools.ts agentCommand asks of its caller (canonicalPathSpelling). install.ts states its target that way
+// (resolveTarget); this run printed the native spelling, so on Windows the doctor and the uninstaller printed two texts
+// for one command over the same marker. It is the same string as TARGET on POSIX.
+const COMMAND_TARGET = canonicalPathSpelling(TARGET);
 const CLAUDE_OPEN = "<!-- GSD:grugops-start-here -->";
 const CLAUDE_CLOSE = "<!-- GSD:grugops-start-here-end -->";
 const COPILOT_REL = ".github/copilot-instructions.md";
@@ -2469,7 +2474,7 @@ const COMMAND_CONTEXT = commandContextFromRecord(MARKER_READ, {
 // TARGET is the user's choice and is not checked. Before any removal. ---
 if (TARGET_FROM_WALK_UP) {
     for (const folder of markerFoldersBelowTop(process.cwd(), MARKER_REL)) {
-        const removeThere = agentCommand("uninstall.js", folder, [], COMMAND_CONTEXT);
+        const removeThere = agentCommand("uninstall.js", canonicalPathSpelling(folder), [], COMMAND_CONTEXT);
         if (MARKER_READ.state === "absent") {
             verify(`${folder}/${MARKER_REL} records a grugops install in a folder inside the target ${TARGET}, and the target holds ` +
                 `no install marker, so this run did not touch that install. To remove that install, run \`${removeThere}\`.`);
@@ -2587,11 +2592,11 @@ const hostsOf = (ids) => HOST_TOOLS.filter((h) => ids.includes(h.id));
  */
 function finishCommand() {
     if (FULL)
-        return agentCommand("uninstall.js", TARGET, [], COMMAND_CONTEXT);
+        return agentCommand("uninstall.js", COMMAND_TARGET, [], COMMAND_CONTEXT);
     if (UNFINISHED.length > 0)
-        return agentCommand("uninstall.js", TARGET, hostsOf(UNFINISHED), COMMAND_CONTEXT);
+        return agentCommand("uninstall.js", COMMAND_TARGET, hostsOf(UNFINISHED), COMMAND_CONTEXT);
     if (NAMED.length > 0)
-        return agentCommand("uninstall.js", TARGET, hostsOf(NAMED), COMMAND_CONTEXT);
+        return agentCommand("uninstall.js", COMMAND_TARGET, hostsOf(NAMED), COMMAND_CONTEXT);
     return rerunCommand();
 }
 /**

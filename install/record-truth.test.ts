@@ -74,6 +74,7 @@ import {
   storedMode,
   userModeEdit,
   makeRepoMarker,
+  printedTarget,
 } from "./installer-paths.test-support.js";
 
 // 2026-11-28, plan 46-03 (D-14): the scratch root is a repository (makeRepoMarker), so install and --migrate do not refuse the targets below it.
@@ -697,7 +698,7 @@ describe("D-30 (DI-06): a blank pointer file install created, whose block the us
     expect(markerPresent(t), "the marker was removed while CLAUDE.md is held").toBe(true);
     expect(markerOf(t).agents).toEqual([CLAUDE.id]);
     expect(ledgerHas(t, CLAUDE_MD, "file"), "the CLAUDE.md file entry left the ledger").toBe(true);
-    const finish = agentCommand("uninstall.js", t, [], commandContextFor({ grugopsHome: KIT_HOME }));
+    const finish = agentCommand("uninstall.js", printedTarget(t), [], commandContextFor({ grugopsHome: KIT_HOME }));
     expect(u.stdout).toContain(`\`${finish}\``);
     expect(printedCommand(u.stdout)).toBe(finish);
     // Builder-independent (plan 34.1-47): the assignments are the stated ones (statedWords), then `node` and the
@@ -726,7 +727,7 @@ describe("D-30 (DI-06): a blank pointer file install created, whose block the us
     expectNamedAndKept(named[0], u.stdout);
     expect(readFileSync(at(t, COPILOT_MD), "utf8")).toBe("");
     expect(markerOf(t).agents).toEqual([CLAUDE.id, COPILOT.id]);
-    const finish = agentCommand("uninstall.js", t, [COPILOT], commandContextFor({ grugopsHome: KIT_HOME }));
+    const finish = agentCommand("uninstall.js", printedTarget(t), [COPILOT], commandContextFor({ grugopsHome: KIT_HOME }));
     expect(u.stdout).toContain(`\`${finish}\``);
     expect(printedCommand(u.stdout)).toBe(finish);
     // Builder-independent (plan 34.1-47): the assignments are the stated ones (statedWords), then `node` and the

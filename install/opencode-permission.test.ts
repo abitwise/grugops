@@ -20,7 +20,7 @@ import { join } from "node:path";
 import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { OPENCODE_CONFIG_REL, OPENCODE_RULE_SCOPE, agentCommand, agentFlag, HOST_TOOLS } from "./host-tools.js";
-import { makeRepoMarker, INSTALL_JS, UNINSTALL_JS, MARKER_REL, REPO_ROOT, commandContextFor, snapshotTree, spawnBin, userModeEdit, withAgentFlags, type Run } from "./installer-paths.test-support.js";
+import { makeRepoMarker, INSTALL_JS, UNINSTALL_JS, MARKER_REL, REPO_ROOT, commandContextFor, printedTarget, snapshotTree, spawnBin, userModeEdit, withAgentFlags, type Run } from "./installer-paths.test-support.js";
 
 // 2026-11-28, plan 46-03 (D-14): the scratch root is a repository (makeRepoMarker), so install and --migrate do not refuse the targets below it.
 const ROOT = makeRepoMarker(realpathSync(mkdtempSync(join(tmpdir(), "grugops-ocperm-"))));
@@ -381,8 +381,8 @@ describe("OpenCode external_directory rule: the other-kit-root note names both c
     const oc = HOST_TOOLS.filter((h) => h.adapter === "opencode-command");
     // The second run's context (D-33): its kit home is not the default, so its install command carries it.
     const ctx = commandContextFor({ grugopsHome: kitB });
-    const un = `\`${agentCommand("uninstall.js", r.target, oc, ctx)}\``;
-    const inst = `\`${agentCommand("install.js", r.target, oc, ctx)}\``;
+    const un = `\`${agentCommand("uninstall.js", printedTarget(r.target), oc, ctx)}\``;
+    const inst = `\`${agentCommand("install.js", printedTarget(r.target), oc, ctx)}\``;
     expect(inst.startsWith("`GRUGOPS_HOME="), `premise: the second run used another kit home: ${inst}`).toBe(true);
     expect(notes[0]).toContain(un);
     expect(notes[0]).toContain(inst);

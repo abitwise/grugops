@@ -49,6 +49,7 @@ import {
   storedMode,
   userModeEdit,
   makeRepoMarker,
+  printedTarget,
 } from "./installer-paths.test-support.js";
 import { agentCommand } from "./host-tools.js";
 import { BOARD_REL, LEGACY_HANDOFFS_REL, STATE_ROOTS, STATE_ROOT_REL } from "./state-layout.js";
@@ -579,7 +580,7 @@ describe("prune removes only recorded, unchanged, prunable backups (plan 33.1-40
       // also checked without the builder: node, this checkout's absolute install.js, the target, --prune-old-kit last.
       const lines = r.stdout.split("\n");
       again = lines[lines.findIndex((l) => l.startsWith("== prune INCOMPLETE")) + 1] ?? "";
-      const want = agentCommand("install.js", w.t, [], commandContextFor({ grugopsHome: w.kitHome }), ["--prune-old-kit"]);
+      const want = agentCommand("install.js", printedTarget(w.t), [], commandContextFor({ grugopsHome: w.kitHome }), ["--prune-old-kit"]);
       expect(again, r.stdout).toBe(`  Once each is fixed, \`${want}\` prunes again.`);
       // The assignments are compared with the tests' own statement of the rule (statedWords, plan 34.1-47), and the
       // positions are read after them (printedInvocation).
@@ -589,7 +590,7 @@ describe("prune removes only recorded, unchanged, prunable backups (plan 33.1-40
       );
       expect(words[0], "the command starts with node after its assignments").toBe("node");
       expect(words[1], "the script word is this checkout's absolute install.js").toBe(join(REPO_ROOT, "install", "install.js"));
-      expect(words.slice(2).join(" "), "the arguments: the target, then --prune-old-kit").toBe(`--target ${w.t} --prune-old-kit`);
+      expect(words.slice(2).join(" "), "the arguments: the target, then --prune-old-kit").toBe(`--target ${printedTarget(w.t)} --prune-old-kit`);
       const verifies = linesOf(r, "verify");
       for (const p of removable) {
         expect(existsSync(at(w.t, p)), `${p} was not removed`).toBe(false);
@@ -651,7 +652,7 @@ describe("prune removes only recorded, unchanged, prunable backups (plan 33.1-40
     expect(resolve(assigned.GRUGOPS_SRC ?? ""), `the printed GRUGOPS_SRC is not this checkout: ${again}`).toBe(REPO_ROOT);
     expect(words[0], again).toBe("node");
     expect(words[1], `the script is not this checkout's install.js: ${again}`).toBe(join(REPO_ROOT, "install", "install.js"));
-    expect(words.slice(2), `the arguments are not --target <target> --prune-old-kit: ${again}`).toEqual(["--target", w.t, "--prune-old-kit"]);
+    expect(words.slice(2), `the arguments are not --target <target> --prune-old-kit: ${again}`).toEqual(["--target", printedTarget(w.t), "--prune-old-kit"]);
 
     const ran = runPrintedCommand(again, { home: w.home, timeoutMs: 120_000 });
     expect(ran.premise.cwd.startsWith(REPO_ROOT + "/"), `premise: the printed command ran from ${ran.premise.cwd}, inside the checkout`).toBe(false);

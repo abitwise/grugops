@@ -140,7 +140,7 @@ import {
   type Run,
   commandContextFor,
   insideCheckout,
-  installTarget,
+  printedTarget,
   lineNamesPath,
   makeOldLayoutFixture,
   pathText,
@@ -1025,8 +1025,8 @@ describe("D-31 (IN-23): install's closing notes read the record", () => {
     const recorded = out.filter((l) => l.startsWith(RECORDED_PREFIX));
     expect(recorded, r.stdout).toHaveLength(1);
     const ctx = ctxOf(w);
-    const installCmd = agentCommand("install.js", installTarget(w.target), [row("pi")], ctx);
-    const dropCmd = agentCommand("uninstall.js", installTarget(w.target), [row("pi")], ctx);
+    const installCmd = agentCommand("install.js", printedTarget(w.target), [row("pi")], ctx);
+    const dropCmd = agentCommand("uninstall.js", printedTarget(w.target), [row("pi")], ctx);
     expect(recorded[0]).toContain(`: ${row("pi").name}. To install one: `);
     expect(recorded[0]).toContain(`\`${installCmd}\` (${row("pi").name})`);
     expect(recorded[0]).toContain(`to take one out of the record: \`${dropCmd}\` (${row("pi").name})`);
@@ -1051,7 +1051,7 @@ describe("D-31 (IN-23): install's closing notes read the record", () => {
     const left = out.filter((l) => l.startsWith(LEFT_PREFIX));
     expect(left, r.stdout).toHaveLength(1);
     expect(left[0]).toContain(row("codex").name);
-    expect(left[0]).toContain(`\`${agentCommand("uninstall.js", installTarget(w.target), [row("codex")], ctxOf(w))}\` (${row("codex").name})`);
+    expect(left[0]).toContain(`\`${agentCommand("uninstall.js", printedTarget(w.target), [row("codex")], ctxOf(w))}\` (${row("codex").name})`);
     expect(out.filter((l) => l.startsWith(RECORDED_PREFIX)), r.stdout).toEqual([]);
   });
 });
@@ -1170,7 +1170,7 @@ describe("MSG-1: every kept arm and every re-run remedy prints a command that, r
       expect(existsSync(at(w.target, MARKER_REL)), r.stdout).toBe(true);
       expect(agentsOf(w), r.stdout).toEqual(ids("claude"));
       expectInvariant(w, ids("claude", "codex"), r.stdout);
-      const flagless = agentCommand("uninstall.js", w.target, [], ctxOf(w));
+      const flagless = agentCommand("uninstall.js", printedTarget(w.target), [], ctxOf(w));
       expect(r.stdout, "the INCOMPLETE banner does not print the finishing command").toContain(`  Then run \`${flagless}\` to finish the reversal.`);
       expect(printedFlags(w, r.stdout), r.stdout).toEqual([]);
       const fin = runPrinted(w, r.stdout);
@@ -1191,7 +1191,7 @@ describe("MSG-1: every kept arm and every re-run remedy prints a command that, r
     const real = uninstall(w, [flag("claude")]);
     expect(real.status, real.stdout).toBe(0);
     expect(printedCommand(dry.stdout), dry.stdout).toBe(printedCommand(real.stdout));
-    expect(printedCommand(real.stdout)).toBe(agentCommand("uninstall.js", w.target, [row("claude")], ctxOf(w)));
+    expect(printedCommand(real.stdout)).toBe(agentCommand("uninstall.js", printedTarget(w.target), [row("claude")], ctxOf(w)));
   });
 
   it("R14 (removeAskRules): a settings file that is not a JSON object prints this run's own command; restored, that command removes the ask rules and records [codex]", () => {
@@ -1203,7 +1203,7 @@ describe("MSG-1: every kept arm and every re-run remedy prints a command that, r
     writeFileSync(settings, "[]\n");
     const r = uninstall(w, [flag("claude")]);
     expect(r.status, r.stdout).toBe(3);
-    const own = agentCommand("uninstall.js", w.target, [row("claude")], ctxOf(w));
+    const own = agentCommand("uninstall.js", printedTarget(w.target), [row("claude")], ctxOf(w));
     const named = linesWith(r.stdout, "verify").filter((l) => l.includes(ASK_RULES_REL));
     expect(named.length, r.stdout).toBeGreaterThan(0);
     expect(named.some((l) => l.includes(`\`${own}\``)), `the settings verify does not print ${own}\n${r.stdout}`).toBe(true);
@@ -1229,7 +1229,7 @@ describe("MSG-1: every kept arm and every re-run remedy prints a command that, r
     writeFileSync(markerPath, JSON.stringify(withLedger(readMarkerObject(w.target), (es) => [...es, { kind: "file" }]), null, 2) + "\n");
     const r = uninstall(w, [flag("codex")]);
     expect(r.status, r.stdout).toBe(3);
-    const own = agentCommand("uninstall.js", w.target, [row("codex")], ctxOf(w));
+    const own = agentCommand("uninstall.js", printedTarget(w.target), [row("codex")], ctxOf(w));
     const named = linesWith(r.stdout, "verify").filter((l) => /malformed install ledger/.test(l));
     expect(named.length, r.stdout).toBe(1);
     expect(named[0], r.stdout).toContain(`\`${own}\``);
@@ -1269,7 +1269,7 @@ describe("MSG-1: every kept arm and every re-run remedy prints a command that, r
     // printed command carries --symlink.
     expect(shellWords(printed), `the printed command carries --symlink: ${printed}`).not.toContain("--symlink");
     expect(printedInvocation(printed).assigned.INSTALL_MODE, `the printed command does not state INSTALL_MODE=symlink: ${printed}`).toBe("symlink");
-    expect(printed).toBe(agentCommand("install.js", installTarget(w.target), chosen, commandContextFor({ grugopsHome: w.grugopsHome, installMode: "symlink" })));
+    expect(printed).toBe(agentCommand("install.js", printedTarget(w.target), chosen, commandContextFor({ grugopsHome: w.grugopsHome, installMode: "symlink" })));
     rmSync(at(w.target, ".pi/prompts"));
     const fin = runPrintedCommand(banner[0], { home: w.home, timeoutMs: 180_000 });
     // Plan 34.1-48 (D-38): the child held a conflicting INSTALL_MODE=copy before the printed INSTALL_MODE=symlink.
@@ -1319,7 +1319,7 @@ describe("MSG-1: every kept arm and every re-run remedy prints a command that, r
     expect(pathText(words[1]), printed).toBe(pathText(UNINSTALL_JS));
     expect(statedSpelling(assigned), "an uninstall command carries the stated assignments").toEqual(statedWords("uninstall.js", { kitHome: K, home: w.home }));
     expect(words, "an uninstall command carries no --symlink").not.toContain("--symlink");
-    expect(printed).toBe(agentCommand("uninstall.js", w.target, [row("claude")], commandContextFor({ grugopsHome: K })));
+    expect(printed).toBe(agentCommand("uninstall.js", printedTarget(w.target), [row("claude")], commandContextFor({ grugopsHome: K })));
     writeFileSync(at(w.target, CLAUDE_SKILL), original);
     const fin = runPrinted(w, r.stdout, K);
     expect(childKitHome(fin), "premise: the child's kit home is the stated one").toBe(
@@ -1430,8 +1430,8 @@ describe("D-33 (WR-20): the unusable-marker remedy, followed as printed", () => 
     // Plan 34.1-41 (2026-10-13, D-36): the line names K as the kit home the install step copies into.
     expect(namedKitHome(v), `the verify does not name K as the kit home its install step copies into\n${v}`).toBe(pathText(K));
     const ctx = commandContextFor({ grugopsHome: K });
-    const installCmd = agentCommand("install.js", b, [row("codex")], ctx);
-    const uninstallCmd = agentCommand("uninstall.js", b, [row("codex")], ctx);
+    const installCmd = agentCommand("install.js", printedTarget(b), [row("codex")], ctx);
+    const uninstallCmd = agentCommand("uninstall.js", printedTarget(b), [row("codex")], ctx);
     // In order: the "same repository moved" remedy's command, then the install step, then the uninstall step.
     expect(cmds, v).toEqual([uninstallCmd, installCmd, uninstallCmd]);
 
@@ -1542,8 +1542,8 @@ describe("D-33 (WR-20): the unusable-marker remedy, followed as printed", () => 
     expect(v, "the clause does not follow the flag-less install command").toContain(`\`${installSpans[0]}\`${NO_FLAG_CLAUSE}`);
     // Plan 34.1-41 (2026-10-13, D-36): the line names the run's default kit home as where the install step puts the kit.
     expect(namedKitHome(v), `the verify does not name the kit home its install step copies into\n${v}`).toBe(pathText(join(w.home, ".grugops")));
-    const installCmd = agentCommand("install.js", b, [], ctxOf(w));
-    const uninstallCmd = agentCommand("uninstall.js", b, [], ctxOf(w));
+    const installCmd = agentCommand("install.js", printedTarget(b), [], ctxOf(w));
+    const uninstallCmd = agentCommand("uninstall.js", printedTarget(b), [], ctxOf(w));
     expect(cmds, v).toEqual([uninstallCmd, installCmd, uninstallCmd]);
 
     const step1 = runPrintedCommand("`" + installCmd + "`", { home: w.home, timeoutMs: 180_000 });
@@ -1587,8 +1587,8 @@ describe("D-33 (WR-20): the unusable-marker remedy, followed as printed", () => 
       const cmds = printedCommands(v);
       expect(cmds.length, `premise: the verify printed commands\n${v}`).toBeGreaterThan(0);
       const hosts = args.length === 0 ? [] : [row("codex")];
-      const installCmd = agentCommand("install.js", w.target, hosts, ctxOf(w));
-      const uninstallCmd = agentCommand("uninstall.js", w.target, hosts, ctxOf(w));
+      const installCmd = agentCommand("install.js", printedTarget(w.target), hosts, ctxOf(w));
+      const uninstallCmd = agentCommand("uninstall.js", printedTarget(w.target), hosts, ctxOf(w));
       // Builder-independent: the install span names this checkout's install.js by its absolute path and this run's flags.
       const iw = shellWords(cmds[0]);
       expect(iw.some((x) => isAbsolute(x) && pathText(x) === pathText(INSTALL_JS)), `the first printed command is not install.js: ${cmds[0]}`).toBe(true);
@@ -1657,7 +1657,7 @@ describe("D-33 (WR-20): the unusable-marker remedy, followed as printed", () => 
     expect(iw, installSpans[0]).toContain("--codex");
     // Plan 34.1-41 (2026-10-13, D-36): the line names K as the kit home the install step copies into.
     expect(namedKitHome(v), `the verify does not name K as the kit home its install step copies into\n${v}`).toBe(pathText(K));
-    expect(installSpans[0]).toBe(agentCommand("install.js", b, [row("codex")], commandContextFor({ grugopsHome: K })));
+    expect(installSpans[0]).toBe(agentCommand("install.js", printedTarget(b), [row("codex")], commandContextFor({ grugopsHome: K })));
 
     const step1 = runPrintedCommand("`" + installSpans[0] + "`", { home: w.home, timeoutMs: 180_000 });
     finished(step1, `the printed install command ${installSpans[0]}`);
@@ -2133,7 +2133,7 @@ describe("D-36 (WR-23): an uninstall command carries the kit checkout the run us
     expect(assigned.GRUGOPS_SRC, `the kept line's command does not carry the run's GRUGOPS_SRC: ${kept[0]}`).toBe(pathText(link));
     expect(words[0], `the kept line's command has no node word after its assignments: ${kept[0]}`).toBe("node");
     expect(pathText(words[1]), kept[0]).toBe(pathText(UNINSTALL_JS));
-    expect(words.slice(2), kept[0]).toEqual(["--target", w.target, flag("codex")]);
+    expect(words.slice(2), kept[0]).toEqual(["--target", printedTarget(w.target), flag("codex")]);
 
     writeFileSync(at(w.target, AGENT_SKILL_REL), original);
     // Re-pinned by plan 34.1-48 (2026-10-13, D-38): `expectSrc` names the checkout this row set (the link), not an opt-in.
@@ -3226,7 +3226,7 @@ describe("D-37 (34.1 review CR-05): no printed text offers deleting the marker, 
       expect(l, "--check: a line offers removing the marker").not.toMatch(REMOVAL_OFFER);
     }
     const printed = printedCommand(failLine);
-    expect(printed, failLine).toBe(agentCommand("install.js", installTarget(w.target), [], ctxOf(w), ["--check"]));
+    expect(printed, failLine).toBe(agentCommand("install.js", printedTarget(w.target), [], ctxOf(w), ["--check"]));
     expect(failLine.trimEnd().endsWith(`\`${printed}\``), `the FAIL does not end with the check command: ${failLine}`).toBe(true);
 
     // Follow it: restore the entry by hand (the fix the line named), then run the printed check command as printed.
@@ -3445,7 +3445,7 @@ describe("D-37 (34.1 review CR-05): no printed text offers deleting the marker, 
     const cOwner = linesWith(cr.stdout, "verify").filter((l) => l.includes(MARKER_REL) && BY_HAND.test(l) && l.includes("never delete the marker"));
     expect(cOwner.length, `control: one never-remove verify over the marker\n${cr.stdout}`).toBe(1);
     expect(printedCommands(`${cr.stdout}\n${cr.stderr}`), `control: the closing's install command\n${cr.stdout}`).toEqual([
-      agentCommand("install.js", installTarget(c.target), [row("codex")], ctxOf(c)),
+      agentCommand("install.js", printedTarget(c.target), [row("codex")], ctxOf(c)),
     ]);
     expect(removalOffers(cr), "control: a line offers removing the marker").toEqual([]);
   });
@@ -3470,7 +3470,7 @@ describe("D-37 (34.1 review CR-05): no printed text offers deleting the marker, 
     expect(snapshotTree(w.target), `the target changed (the marker included)\n${r.stdout}`).toBe(before);
     expect(snapshotTree(w.home), `HOME (the kit home under it) changed\n${r.stdout}`).toBe(homeBefore);
     expect(removalOffers(r), "a line offers removing the marker").toEqual([]);
-    const want = agentCommand("install.js", installTarget(w.target), [row("codex")], ctxOf(w));
+    const want = agentCommand("install.js", printedTarget(w.target), [row("codex")], ctxOf(w));
     expect(printedCommands(`${r.stdout}\n${r.stderr}`), `the closing prints exactly the --codex install command\n${r.stdout}`).toEqual([want]);
 
     // Follow it: put the marker's original bytes back by hand (the fix the verify names), then run the printed command
@@ -3565,7 +3565,7 @@ describe("D-37 (34.1 review CR-05): no printed text offers deleting the marker, 
     expect(lines.filter((l) => l.startsWith("== migrate INCOMPLETE — ")).length, `--migrate: one migrate INCOMPLETE banner\n${m.stdout}`).toBe(1);
     expect(lines.filter((l) => l.startsWith("== install INCOMPLETE — ")), `--migrate: an install INCOMPLETE banner\n${m.stdout}`).toEqual([]);
     expect(printedCommands(`${m.stdout}\n${m.stderr}`), `--migrate: the closing prints exactly the --migrate command with no agent flag\n${m.stdout}`).toEqual([
-      agentCommand("install.js", installTarget(w.target), [], ctxOf(w), ["--migrate"]),
+      agentCommand("install.js", printedTarget(w.target), [], ctxOf(w), ["--migrate"]),
     ]);
     for (const l of allLines(m)) expect(l, "--migrate: a line says the same agents for agents nobody named").not.toContain("the same agents");
     expect(removalOffers(m), "--migrate: a line offers removing the marker").toEqual([]);
@@ -3580,7 +3580,7 @@ describe("D-37 (34.1 review CR-05): no printed text offers deleting the marker, 
   // install with a user's handoff and one trailing comma in the marker; with the comma fixed, the printed --migrate
   // command backs up the handoff and records the backup.
   it("R57c (WR-43, D-47): install --migrate --codex over (i) an old in-repo layout whose .grugops is a user's file and (ii) an install with a user's handoff and a trailing comma exits 3, changes nothing, prints one migrate INCOMPLETE banner, no install banner, and exactly the --migrate --codex command; followed as printed after the by-hand fix, (i) migrates the old layout (config carried, the legacy file renamed aside, agents ['codex']) and (ii) backs up and records the handoff", () => {
-    const want = (w: World): string => agentCommand("install.js", installTarget(w.target), [row("codex")], ctxOf(w), ["--migrate"]);
+    const want = (w: World): string => agentCommand("install.js", printedTarget(w.target), [row("codex")], ctxOf(w), ["--migrate"]);
     const refusedMigrate = (w: World, what: string): Run => {
       const before = snapshotTree(w.target);
       const homeBefore = snapshotTree(w.home);
@@ -3677,7 +3677,7 @@ describe("D-37 (34.1 review CR-05): no printed text offers deleting the marker, 
       expect(l, "a line says the same agents for agents no flag and no agent list named").not.toContain("the same agents");
     }
     expect(printedCommands(`${r.stdout}\n${r.stderr}`), `the closing prints exactly the install command with no agent flag\n${r.stdout}\n${r.stderr}`).toEqual([
-      agentCommand("install.js", installTarget(w.target), [], ctxOf(w)),
+      agentCommand("install.js", printedTarget(w.target), [], ctxOf(w)),
     ]);
     expect(removalOffers(r), "a line offers removing the marker").toEqual([]);
     expectFlaglessMigrateRefusal(w, before, homeBefore);
@@ -3746,7 +3746,7 @@ describe("D-37 (34.1 review CR-05): no printed text offers deleting the marker, 
     expect(snapshotTree(w.home), `HOME (the kit home under it) changed\n${r.stdout}`).toBe(homeBefore);
     const printed = printedCommands(`${r.stdout}\n${r.stderr}`);
     expect(printed, `the closing prints exactly the install command with no agent flag\n${r.stdout}\n${r.stderr}`).toEqual([
-      agentCommand("install.js", installTarget(w.target), [], ctxOf(w)),
+      agentCommand("install.js", printedTarget(w.target), [], ctxOf(w)),
     ]);
     // Builder-independent: no printed command holds any agent flag (the registry's, spelled by agentFlag).
     for (const c of printed) for (const f of HOST_TOOLS.map(agentFlag)) expect(shellWords(c), `a printed command names ${f}: ${c}`).not.toContain(f);
@@ -4476,7 +4476,7 @@ function matrixRows(defect: MarkerDefect): MatrixResult {
           if (printed.length > 0) bad(`a foreign read's output names a command: ${printed.join(" | ")}`);
           for (const l of allLines(r)) if (/\b(un)?install\.js\b/.test(l)) bad(`a line names an installer script after a foreign read: ${l}`);
         } else {
-          const want = agentCommand("install.js", installTarget(w.target), run.install.agents.map(row), ctxOf(w), run.install.migrate ? ["--migrate"] : []);
+          const want = agentCommand("install.js", printedTarget(w.target), run.install.agents.map(row), ctxOf(w), run.install.migrate ? ["--migrate"] : []);
           if (JSON.stringify(printed) !== JSON.stringify([want])) bad(`the closing does not print exactly the ${kind} command for this run's agents\n  got  ${JSON.stringify(printed)}\n  want ${JSON.stringify([want])}`);
         }
       }

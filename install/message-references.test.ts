@@ -57,7 +57,7 @@ import {
   MARKER_REL,
   commandContextFor,
   makeOldLayoutFixture,
-  installTarget,
+  printedTarget,
   printedCommand,
   printedInvocation,
   runInstall,
@@ -1163,7 +1163,7 @@ describe("(e) MSG-1 scenario matrix: every reference a run prints points at a li
     rmSync(at(w, PI_PROMPT_REL));
     const oc = install(w, [agentFlag(hostOf("opencode-command"))]);
     expect(oc.status, oc.stdout + oc.stderr).toBe(0);
-    expect(oc.stdout).toContain(`\`${agentCommand("install.js", installTarget(w.target), [hostOf("pi-prompt-template")], commandContextFor({ grugopsHome: w.kitHome }))}\` writes it`);
+    expect(oc.stdout).toContain(`\`${agentCommand("install.js", printedTarget(w.target), [hostOf("pi-prompt-template")], commandContextFor({ grugopsHome: w.kitHome }))}\` writes it`);
     // WR-17: this run prints no "line above" for the Pi template (its writer did not run), so no reference is required.
     expectReferences([["install --pi", pi], ["install --opencode", oc]], false);
   }, 240_000);
@@ -1180,7 +1180,7 @@ describe("(e) MSG-1 scenario matrix: every reference a run prints points at a li
       const at0 = lines.findIndex((l) => l.startsWith("  Each `verify` line above names"));
       expect(at0, r.stdout).toBeGreaterThan(-1);
       const banner = lines[at0 + 1] ?? "";
-      expect(banner).toContain(`\`${agentCommand("install.js", installTarget(w.target), [claude], commandContextFor({ grugopsHome: w.kitHome }))}\``);
+      expect(banner).toContain(`\`${agentCommand("install.js", printedTarget(w.target), [claude], commandContextFor({ grugopsHome: w.kitHome }))}\``);
       expectReferences([["install --claude", r]]);
       writeFileSync(at(w, ".claude/settings.json"), "{}\n");
       // Run as printed in the user's environment (D-33, WR-19): a scratch directory outside the checkout, with no
@@ -1211,14 +1211,14 @@ describe("(e) MSG-1 scenario matrix: every reference a run prints points at a li
     // directory outside the checkout, under the harness's conflicting GRUGOPS_HOME that only the printed text overrides.
     const ctx = commandContextFor({ grugopsHome: kitB });
     const un = printedCommand(note!);
-    expect(un).toBe(agentCommand("uninstall.js", w.target, [oc], ctx));
+    expect(un).toBe(agentCommand("uninstall.js", printedTarget(w.target), [oc], ctx));
     const ranUn = runPrintedCommand(note!, { home: w.home, timeoutMs: 180_000 });
     expect(childKitHome(ranUn), "premise: the child's kit home is the one stated for an uninstall command of the second run").toBe(
       statedKitHome("uninstall.js", { kitHome: kitB, home: w.home }),
     );
     expect(ranUn.status, ranUn.stdout + ranUn.stderr).toBe(0);
     const rest = note!.slice(note!.indexOf(`\`${un}\``) + un.length + 2);
-    expect(printedCommand(rest)).toBe(agentCommand("install.js", w.target, [oc], ctx));
+    expect(printedCommand(rest)).toBe(agentCommand("install.js", printedTarget(w.target), [oc], ctx));
     const ranIn = runPrintedCommand(rest, { home: w.home, timeoutMs: 180_000 });
     expect(ranIn.premise.grugopsHome, "premise: the printed install command set the second kit home").toBe(ctx.kitHome);
     expect(ranIn.status, ranIn.stdout + ranIn.stderr).toBe(0);
@@ -1252,15 +1252,15 @@ describe("(e) MSG-1 scenario matrix: every reference a run prints points at a li
     const at0 = lines.findIndex((l) => l.startsWith("== migrate INCOMPLETE — "));
     expect(at0, r.stdout).toBeGreaterThan(-1);
     const line = lines[at0 + 1] ?? "";
-    const want = agentCommand("install.js", installTarget(w.target), chosen, commandContextFor({ grugopsHome: w.kitHome }), ["--migrate"]);
+    const want = agentCommand("install.js", printedTarget(w.target), chosen, commandContextFor({ grugopsHome: w.kitHome }), ["--migrate"]);
     expect(line, "the migrate banner does not print the builder's --migrate command").toContain("`" + want + "`");
     const { assigned, words } = printedInvocation(printedCommand(line));
     expect(statedSpelling(assigned), "the printed command's assignments are the ones stated for the world's kit home (the default)").toEqual(
       statedWords("install.js", { kitHome: w.kitHome, home: w.home }),
     );
     expect(words[0], "the printed command starts with node after its assignments").toBe("node");
-    expect(words[1], "the script word is not the absolute install.js of this checkout").toBe(join(REPO_ROOT, "install", "install.js"));
-    expect(words.slice(2, 4).join(" "), "the target").toBe(`--target ${w.target}`);
+    expect(words[1], "the script word is not the absolute install.js of this checkout").toBe(pathText(join(REPO_ROOT, "install", "install.js"))); // the installer's spelling (Phase 50, W50-T017)
+    expect(words.slice(2, 4).join(" "), "the target").toBe(`--target ${printedTarget(w.target)}`);
     expect(words[words.length - 1], "the mode is --migrate").toBe("--migrate");
     // The pre-check's "verify above" names no labelled line the reference check reads, so no reference is required.
     expectReferences([["install --migrate (refused)", r]], false);
@@ -1292,15 +1292,15 @@ describe("(e) MSG-1 scenario matrix: every reference a run prints points at a li
     expect(lines.length, `premise: one carrier line about the Pi template\n${doc.stdout}`).toBe(1);
     const line = lines[0];
     expect(line, "the remedy phrase").toContain("Re-run install.js, which writes it where nothing is");
-    const want = agentCommand("install.js", installTarget(w.target), [], commandContextFor({ grugopsHome: w.kitHome }));
+    const want = agentCommand("install.js", printedTarget(w.target), [], commandContextFor({ grugopsHome: w.kitHome }));
     expect(line, "the remedy does not print the builder's command").toContain("`" + want + "`");
     const { assigned, words } = printedInvocation(printedCommand(line));
     expect(statedSpelling(assigned), "the printed command's assignments are the ones stated for the world's kit home (the default)").toEqual(
       statedWords("install.js", { kitHome: w.kitHome, home: w.home }),
     );
     expect(words[0], "the printed command starts with node after its assignments").toBe("node");
-    expect(words[1], "the script word is not the absolute install.js of this checkout").toBe(join(REPO_ROOT, "install", "install.js"));
-    expect(words.slice(2).join(" "), "the arguments: the target only, no agent flag and no mode").toBe(`--target ${w.target}`);
+    expect(words[1], "the script word is not the absolute install.js of this checkout").toBe(pathText(join(REPO_ROOT, "install", "install.js"))); // the installer's spelling (Phase 50, W50-T017)
+    expect(words.slice(2).join(" "), "the arguments: the target only, no agent flag and no mode").toBe(`--target ${printedTarget(w.target)}`);
     expectReferences([["install --pi", i], ["--check", doc]], false);
     const ran = runPrintedCommand(line, { home: w.home, timeoutMs: 180_000 });
     expect(childKitHome(ran), "premise: the child's kit home is the one stated (the world's is the default)").toBe(

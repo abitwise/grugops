@@ -32,7 +32,7 @@ import {
   REPO_ROOT,
   commandContextFor,
   insideCheckout,
-  installTarget,
+  printedTarget,
   lineNamesPath,
   makeFixture,
   pathText,
@@ -2316,7 +2316,7 @@ describe("WR-17: a route note never points at a line the run did not print (D-26
     expect(second.status, second.stdout + second.stderr).toBe(0);
     const notes = notesFor(second.stdout, PI_PROMPT_REL);
     expect(notes.length, second.stdout).toBe(1);
-    const command = agentCommand("install.js", installTarget(row.target), [piHost()], commandContextFor({ grugopsHome: row.kitHome }));
+    const command = agentCommand("install.js", printedTarget(row.target), [piHost()], commandContextFor({ grugopsHome: row.kitHome }));
     expect(notes[0], "the note does not name the command that writes the carrier").toContain(`\`${command}\` writes it`);
     for (const l of second.stdout.split("\n")) expect(l, "a line points at a line this run never printed").not.toContain(`the line above about ${PI_PROMPT_REL}`);
     const others = second.stdout.split("\n").filter((l) => l.includes(PI_PROMPT_REL) && !notes.includes(l));
@@ -2389,7 +2389,7 @@ describe("IN-21: --check and a recorded agent with nothing installed (D-26)", ()
     expect(countedRouteLines(c.stdout), c.stdout).toEqual([]);
     const notes = nothingNotes(c.stdout, piHost().name);
     expect(notes.length, c.stdout).toBe(1);
-    expect(notes[0]).toContain(`\`${agentCommand("install.js", installTarget(row.target), [piHost()], commandContextFor({ grugopsHome: row.kitHome }))}\``);
+    expect(notes[0]).toContain(`\`${agentCommand("install.js", printedTarget(row.target), [piHost()], commandContextFor({ grugopsHome: row.kitHome }))}\``);
     expect(notes[0]).toContain(PI_PROMPT_REL);
     rmSync(blocker);
     const ran = runPrintedCommand(notes[0], { home });
@@ -2447,7 +2447,7 @@ describe("IN-21: --check and a recorded agent with nothing installed (D-26)", ()
     expect(notes.length, c.stdout).toBe(1);
     expect(notes[0]).toContain("(its marker has no `agents` list)");
     expect(notes[0]).toContain(PI_PROMPT_REL);
-    expect(notes[0]).toContain(`\`${agentCommand("install.js", installTarget(row.target), [piHost()], commandContextFor({ grugopsHome: row.kitHome }))}\``);
+    expect(notes[0]).toContain(`\`${agentCommand("install.js", printedTarget(row.target), [piHost()], commandContextFor({ grugopsHome: row.kitHome }))}\``);
     expect(nothingNotes(c.stdout, piHost().name), "a legacy agent is not \"recorded ... as chosen\"").toEqual([]);
     expect(c.stdout).not.toContain(`${piHost().name} is recorded in .grugops/install.json as chosen`);
   });
@@ -2503,7 +2503,7 @@ describe("WR-19 (D-33): a printed command carries the kit home the run used and 
     const c = check(row.target, kitHome, { home });
     const notes = nothingNotes(c.stdout, piHost().name);
     expect(notes.length, c.stdout).toBe(1);
-    const expected = agentCommand("install.js", installTarget(row.target), [piHost()], commandContextFor({ grugopsHome: kitHome }));
+    const expected = agentCommand("install.js", printedTarget(row.target), [piHost()], commandContextFor({ grugopsHome: kitHome }));
     expect(expected.startsWith("GRUGOPS_HOME="), `premise: the kit home is not the default, so the command carries it: ${expected}`).toBe(true);
     expect(notes[0], "the note does not print the command with the run's kit home").toContain(`\`${expected}\``);
     rmSync(blocker);

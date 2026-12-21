@@ -78,6 +78,7 @@ import {
   statedWords,
   makeRepoMarker,
   hostSetSource,
+  printedTarget,
 } from "./installer-paths.test-support.js";
 import { srcHostSubagentFiles } from "./kit-source.js";
 
@@ -1048,7 +1049,7 @@ describe("per-agent uninstall (D-05)", () => {
       /== uninstall complete — 1 recorded item\(s\) left in place; .* — agents removed: none; not finished, still recorded: Codex CLI; still installed: Claude Code ==/,
     );
     const codexRow = HOST_TOOLS.filter((h) => h.id === "codex");
-    expect(r.stdout, "the command that finishes the reversal is not printed").toContain(`\`${agentCommand("uninstall.js", t.target, codexRow, commandContextFor({ grugopsHome: t.grugopsHome }))}\``);
+    expect(r.stdout, "the command that finishes the reversal is not printed").toContain(`\`${agentCommand("uninstall.js", printedTarget(t.target), codexRow, commandContextFor({ grugopsHome: t.grugopsHome }))}\``);
   });
 
   it("(h) CR-02: restore the edited file and run the printed command: the agent's files and its record go", () => {
@@ -1065,7 +1066,7 @@ describe("per-agent uninstall (D-05)", () => {
     expect(kept.agents, `Claude Code left the record while it owns a held entry\n${r.stdout}`).toEqual(["claude", "codex"]);
     expect(ledgerOf(kept).some((e) => e.path === rel && e.kind === "file"), "the held entry left the ledger").toBe(true);
     const claudeRow = HOST_TOOLS.filter((h) => h.id === "claude");
-    const expected = agentCommand("uninstall.js", t.target, claudeRow, commandContextFor({ grugopsHome: t.grugopsHome }));
+    const expected = agentCommand("uninstall.js", printedTarget(t.target), claudeRow, commandContextFor({ grugopsHome: t.grugopsHome }));
     // Builder-independent (plan 34.1-47): the printed command's assignments are the stated ones (statedWords), then
     // `node`, the absolute uninstall.js and --target.
     const inv = printedInvocation(printedCommand(r.stdout));
