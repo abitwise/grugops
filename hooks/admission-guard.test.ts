@@ -94,8 +94,8 @@ function childHome(env: Record<string, string>): { homedir: string; userprofile:
   return JSON.parse(r.stdout) as { homedir: string; userprofile: string | null };
 }
 
-/** A home that names nothing real, on every OS. */
-const UNDETERMINABLE_HOME = { HOME: "/nonexistent" };
+/** A home that names nothing real, on every OS: USERPROFILE beside HOME, which os.homedir() reads first on Windows. */
+const UNDETERMINABLE_HOME = { HOME: "/nonexistent", USERPROFILE: "/nonexistent" };
 
 function expectDeny(payload: string, env: Record<string, string> = {}): void {
   const { stdout } = runGuard(payload, env);

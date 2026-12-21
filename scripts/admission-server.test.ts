@@ -258,8 +258,8 @@ describe("admission-server — end-to-end stdio JSON-RPC (the server is NOT the 
     return JSON.parse(r.stdout) as { homedir: string; userprofile: string | null };
   }
 
-  /** A home that names nothing real, on every OS. */
-  const UNDETERMINABLE_HOME = { HOME: "/nonexistent" };
+  /** A home that names nothing real, on every OS: USERPROFILE beside HOME, which os.homedir() reads first on Windows. */
+  const UNDETERMINABLE_HOME = { HOME: "/nonexistent", USERPROFILE: "/nonexistent" };
 
   it("initialize + tools/list expose exactly one tool, propose_note", () => {
     const [init, list] = driveServer([

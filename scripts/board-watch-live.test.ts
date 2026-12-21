@@ -218,7 +218,8 @@ let tempSequence = 0;
  * directly with bare node — never the `.ts` through a loader — because the committed `.js` is what
  * a host machine executes and what the build-parity gate pins.
  *
- * `forcedDirs` names watched directories whose watcher throws on its first event, through the
+ * `forcedDirs` names watched directories whose watcher throws on the first event after every arming
+ * (Phase 50, W50-T029: once per process was spent on Windows by the arming of child watches), through the
  * module's own `GRUGOPS_BOARD_FORCE_WATCH_ERROR` seam. Production sets nothing and the default here
  * is nothing, so the unforced cases run exactly the program a user runs.
  */

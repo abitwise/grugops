@@ -43,7 +43,7 @@ import {
   constants as fsConstants,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, relative, resolve, sep } from "node:path";
+import { dirname, join, parse, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
 // 31-37 (WR-36): the mirrored kit the delivered-root parity corpus drives is built from the DERIVED
@@ -4238,8 +4238,8 @@ describe("30-11 RA2-1 — the admit verb does not take the governance root from 
     return JSON.parse(r.stdout) as { homedir: string; userprofile: string | null };
   }
 
-  /** A home that names nothing real, on every OS. */
-  const UNDETERMINABLE_HOME = { HOME: "/nonexistent" };
+  /** A home that names nothing real, on every OS: USERPROFILE beside HOME, which os.homedir() reads first on Windows. */
+  const UNDETERMINABLE_HOME = { HOME: "/nonexistent", USERPROFILE: "/nonexistent" };
 
   it("an undeterminable home with no project variable exits 1 and names no root (plan 41-13)", () => {
     const f = fixture();
@@ -18911,8 +18911,9 @@ describe("listContextTasks and readTaskNoteRefs: every entry is a task, a keeper
     expect(() => mod.readTaskNoteRefs("taskA", join(repo, "ctx"), realpathSync(repo))).toThrow(
       `context-io: the notes directory "${join(repo, "ctx", "taskA", "notes")}" resolves outside the repository root, so it was not read`,
     );
-    // The same link inside a boundary that holds it is read through (the notes position follows an in-root link).
-    expect(mod.readTaskNoteRefs("taskA", join(repo, "ctx"), "/").notes).toEqual([]);
+    // The same link inside a boundary that holds it is read through (the notes position follows an in-root link). The
+    // boundary is the filesystem root, `/` on POSIX and the drive root on win32 (Phase 50, W50-T032).
+    expect(mod.readTaskNoteRefs("taskA", join(repo, "ctx"), parse(realpathSync(outside)).root).notes).toEqual([]);
   });
 });
 
@@ -19106,14 +19107,21 @@ describe("rootChainPresence: the root-chain owner (plan 37-33, D-20)", () => {
   });
 
   it("isWithin: a root ending in the separator is its own prefix; a sibling sharing a prefix is not within", () => {
-    expect(mod.isWithin("/r/a", "/r")).toBe(true);
-    expect(mod.isWithin("/r", "/r")).toBe(true);
-    expect(mod.isWithin("/ra", "/r")).toBe(false);
-    expect(mod.isWithin("/r/a", `/r${sep}`)).toBe(true);
-    expect(mod.isWithin("/a", sep)).toBe(true);
+    // The paths are built on the host (Phase 50, W50-T032): isWithin compares host-resolved paths, and on win32 a
+    // POSIX literal such as `/r/a` is neither resolved nor `\`-separated. The filesystem root is `/` on POSIX and
+    // the drive root (`C:\`) on win32; both end in the separator.
+    const r = resolve("/", "r");
+    const top = parse(r).root;
+    expect(mod.isWithin(join(r, "a"), r)).toBe(true);
+    expect(mod.isWithin(r, r)).toBe(true);
+    expect(mod.isWithin(resolve("/", "ra"), r)).toBe(false);
+    expect(mod.isWithin(join(r, "a"), `${r}${sep}`)).toBe(true);
+    expect(mod.isWithin(join(top, "a"), top)).toBe(true);
   });
 
-  it("isWithin and rootChainPresence on a root of `/` (plan 37-38, IN-13): the root is its own prefix, and a real directory under it is present with no doubled separator", () => {
+  // W50-T191: platform: a root of `/` is the POSIX filesystem root, and a win32 path has a drive root instead; the
+  // drive-root form of the own-prefix rule runs in the case above.
+  it.skipIf(process.platform === "win32")("isWithin and rootChainPresence on a root of `/` (plan 37-38, IN-13): the root is its own prefix, and a real directory under it is present with no doubled separator", () => {
     expect(mod.isWithin("/", "/")).toBe(true);
     expect(mod.isWithin("/a", "/")).toBe(true);
     expect(mod.isWithin("/a/b", "/a")).toBe(true);

@@ -22,7 +22,7 @@ import { describe, it, expect, afterAll } from "vitest";
 import { spawnSync } from "node:child_process";
 import { appendFileSync, cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import {
   BUILD_REQUESTS_REL,
   LAYOUT_MARKER_CONTENT,
@@ -210,8 +210,11 @@ function errorLines(stderr: string): string[] {
   return stderr.split("\n").filter((l) => l.startsWith("  ERROR "));
 }
 
-/** An ERROR line that names a path (relative with a slash, or absolute) before its first `: `. */
-const PATH_ERROR = /^ {2}ERROR {4}\S*\/\S*: /;
+/**
+ * An ERROR line that names a path (relative with a slash, or absolute) before its first `: `. The validator names an
+ * absolute path in the host's spelling, so on win32 a `\` separator counts too (Phase 50, W50-T047).
+ */
+const PATH_ERROR = sep === "/" ? /^ {2}ERROR {4}\S*\/\S*: / : /^ {2}ERROR {4}\S*[/\\]\S*: /;
 
 // ── The derivation, its pin and the two-sided equalities ───────────────────────────────────────────────
 

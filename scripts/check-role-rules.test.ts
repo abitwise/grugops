@@ -743,6 +743,14 @@ describe("check-role-rules: the end-state role checks (D-08, D-10, D-35, D-36)",
 // and the stand-in key is present, and drives the committed check-diff-disposition.js.
 // ---------------------------------------------------------------------------
 
+/**
+ * The bounds of the cases that run the committed check-diff-disposition.js on a shared clone (Phase 50, W50-T030): the
+ * slowest run measured on windows-latest plus a half, 304 s for two runs and 156 s for one. A sync spawn cannot be
+ * stopped by the vitest timer, so a bound below the real work only turns a finished pass into a red.
+ */
+const TIMEOUT_TWO_DISPOSITION_RUNS_MS = 460_000;
+const TIMEOUT_ONE_DISPOSITION_RUN_MS = 240_000;
+
 // Plan 47.1-10 (D-15), 2026-12-09: the Orchestrator's merge ban narrowed to the branches `delivery` leaves protected.
 const MERGE_BAN = "Never merge a branch the `delivery` setting leaves protected. ";
 
@@ -807,7 +815,10 @@ describe("CR-01: the safety sentences are guarded (gap 1)", () => {
       expect(inv.status, inv.stdout).toBe(1);
       expect(inv.stdout).toContain("orchestrator.md: lost fact no-merge");
     },
-    120_000,
+    // Two check-diff-disposition runs on a shared clone. Measured on windows-latest at 221 s (ci 50817854200),
+    // 304 s (ci 50820554146) and 177 s (ci 50865812523), each a red at 120 s that ran to the end: real git and
+    // process work, slower there, not a hang (Phase 50, W50-T030). The bound is the slowest plus a half.
+    TIMEOUT_TWO_DISPOSITION_RUNS_MS,
   );
 });
 
@@ -1158,7 +1169,9 @@ describe("IN-01: the CLI gate checks the baseline contents against git", () => {
       expect(r.status, r.stdout).toBe(1);
       expect(r.stdout).toContain("role-rule inventory stand-in failed");
     },
-    120_000,
+    // One check-diff-disposition run on a shared clone: 114 s (ci 50817854200), 156 s, red at 120 s
+    // (ci 50820554146) and 88 s (ci 50865812523) on windows-latest (Phase 50, W50-T030).
+    TIMEOUT_ONE_DISPOSITION_RUN_MS,
   );
 
   it("a plain mirror with no git history stays green and prints the IN-01 NOTE", () => {

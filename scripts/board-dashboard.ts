@@ -886,7 +886,7 @@ export { WATCH_DIRS };
 export const WATCH_DIR_COUNT = 7;
 
 /**
- * TEST SEAM — name a watched directory whose watcher throws on its first event.
+ * TEST SEAM — name a watched directory whose watcher throws on its first event, after every arming.
  *
  * WHY A SEAM RATHER THAN A PLATFORM. D-14 requires that a watcher which errors is closed, noted in
  * `readErrors` and re-armed on the next poll. RESEARCH measured that on macOS a directory watch
@@ -894,6 +894,15 @@ export const WATCH_DIR_COUNT = 7;
  * error arm is unreachable and would ship having never executed. On Linux the same operation orphans
  * an inotify watch — but a test that only runs the arm on one platform is a test that proves nothing
  * on the other, and the arm is the whole point.
+ *
+ * EVERY ARMING, NOT ONCE PER PROCESS (Phase 50, plan 50-06, W50-T029). On Windows a directory watch
+ * also reports a change of a CHILD directory's entry, and arming the watches on the board directory's
+ * two watched children is such a change, so the board directory's first event arrived at start-up,
+ * before any write a case made. A seam that fired once per process was spent there, the next poll
+ * tick re-armed a watch that then delivered events, and a case meant to run with no live watch
+ * measured the event path instead (windows-latest, ci run 50865812523). Firing on the first event of
+ * each armed handle keeps a forced directory dead for the whole run on every platform; the re-arm
+ * still succeeds and still clears the record, which is what D-14 and WR-06 ask of it.
  *
  * The value is a comma-separated list of `WATCH_DIRS` relative names. Production callers set nothing
  * and the value is empty, so the CLI runs exactly the program it ran before the seam existed
@@ -1028,7 +1037,6 @@ export function createLoop(options: Options, io: DashboardIo, deps: LoopDeps): L
       .map((s) => s.trim())
       .filter((s) => s !== ""),
   );
-  const forcedAlreadyFired = new Set<string>();
 
   let debounce: ReturnType<typeof setTimeout> | null = null;
   let poll: ReturnType<typeof setInterval> | null = null;
@@ -1218,8 +1226,7 @@ export function createLoop(options: Options, io: DashboardIo, deps: LoopDeps): L
       const handle = deps.watch(decision.real, () => {
         // The `filename` argument is IGNORED ENTIRELY. Node documents it as null on some Linux
         // systems, so a re-read that depends on it is a re-read that silently stops happening.
-        if (forced.has(rel) && !forcedAlreadyFired.has(rel)) {
-          forcedAlreadyFired.add(rel);
+        if (forced.has(rel)) {
           closeWatcher(rel);
           noteWatchError(rel, source, new Error(`forced by ${FORCE_WATCH_ERROR_ENV}`));
           return;

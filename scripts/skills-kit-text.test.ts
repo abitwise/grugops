@@ -159,10 +159,11 @@ describe("design-system files are user artifacts the Designer and Frontend/UI re
       .filter((f) => readFileSync(f, "utf8").includes("design-system files"))
       .map((f) => relative(ROOT, f))
       .sort();
+    // The expected paths are joined by node:path, as relative() spells the hits (Phase 50, W50-T042).
     expect(hits).toEqual([
-      "agent-factory/roles/designer.md",
-      "agent-factory/roles/frontend-ui.md",
-      "agent-factory/workflows/14-ui-design-to-build.md",
+      join("agent-factory", "roles", "designer.md"),
+      join("agent-factory", "roles", "frontend-ui.md"),
+      join("agent-factory", "workflows", "14-ui-design-to-build.md"),
     ]);
   });
 

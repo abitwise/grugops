@@ -840,7 +840,9 @@ describe("claim.js — a claim directory with no usable record (plan 41-10, WR-0
     expect(renderedRows(root)).toEqual(["| t |  |  |  | unknown |"]);
   });
 
-  it("an unsafe name shows through cell(), and nothing under it is read", () => {
+  // W50-T192: platform: Windows refuses `|` in a file name (Win32 file naming rules), so the folder cannot exist
+  // there. The other characters cell() escapes (a backslash, a newline) are refused too, so no Windows name tests it.
+  it.skipIf(process.platform === "win32")("an unsafe name shows through cell(), and nothing under it is read", () => {
     const root = makeQueueRoot("claim-unsafe-name-");
     mkdirSync(join(root, "claimed", "a|b c"));
     writeFileSync(join(root, "claimed", "a|b c", "claim.md"), "---\nby: outsider\nat: 2000-01-01T00:00:00.000Z\n---\n");

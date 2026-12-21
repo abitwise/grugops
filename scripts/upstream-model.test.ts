@@ -18,7 +18,7 @@ import { describe, it, expect, afterAll } from "vitest";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import {
   UPSTREAM_AREAS,
   UPSTREAM_ESCALATION_DAYS_DEFAULT,
@@ -401,7 +401,9 @@ describe("object id: full-length lowercase hex only (UP-06)", () => {
 // ── path ─────────────────────────────────────────────────────────────────────────────────────────────────
 
 describe("path: the lexical source-path rule (D-19)", () => {
-  const ROOT = "/r/product";
+  // `/r/product`, built on the host (Phase 50, W50-T046): sourcePathFindings resolves the value against the root, and
+  // on win32 resolve() answers drive-qualified with `\` separators, which isWithin compares with the root as given.
+  const ROOT = resolve("/", "r", "product");
   const LABEL = "upstream.sources[0].path";
 
   it("path: `../design-package` resolved against the repository root gives no finding", () => {
