@@ -6,10 +6,10 @@ current_phase: 50
 current_phase_name: Windows CI green
 status: executing
 stopped_at: Completed 50-01-PLAN.md
-last_updated: "2026-12-21T12:37:37.907Z"
+last_updated: "2026-12-21T13:01:17.106Z"
 last_activity: 2026-12-20
 last_activity_desc: Phase 50 execution started
-state_head: 8be104c071f1b51c85378e273847282cfbee684d
+state_head: 744b2ef37bc74a15e5ddc4d3f6e0166ecd160718
 progress:
   total_phases: 5
   completed_phases: 1
@@ -3171,7 +3171,6 @@ Recent decisions affecting current work:
 - READ-1 Group B: 12 rows in scripts/runnable-ref/note-read-sites.test.ts stay red; the root ladder fail-open needs a new gap plan, not yet written. CR-01, READ-1 and the fail-open are open.
 - ~~Before the next release tag (46-14 read-back 2026-11-29): npm-release v* rule type branch, no tag ruleset~~ Resolved 2026-11-30 (46-UAT.md test 1: deployment policy 68834987 type tag, ruleset 28377435); exercised by the 3.1.0-rc.2 release.
 - Phase 47 cannot close: six fix gaps are open — five red-team gaps from 47-15 (GAP-47-15-R02, R07, R08, R09, R10; see 47-15-RED-TEAM.md ## Ruling) and GAP-47-16-AG from the 47-16 Antigravity CLI live run (the launch agent lacks the tools to enqueue, claim and spawn; see 47-16-LIVE-RUNS.md). Plan them with /gsd-plan-phase 47 --gaps.
-- Plan 50-02 (D-07): three Windows tests run the released v3.0.0 state-check.js (git show v3.0.0:...), which carries C1 and stops with 'is not below the repository root' on win32: installer-cross-version (c) and (d), state-check 'an oversized BR-1.md ...'. The current runnables are fixed (bf00b389). A named human must choose how these cases behave on win32 (W50-T175, W50-T176).
 
 ### Quick Tasks Completed
 
