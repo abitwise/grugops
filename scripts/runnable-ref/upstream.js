@@ -127,7 +127,7 @@ import { createHash } from "node:crypto";
 import { closeSync, constants as fsConstants, fstatSync, lstatSync, openSync, readSync, realpathSync, statSync } from "node:fs";
 import { devNull } from "node:os";
 import { join, parse, resolve, sep } from "node:path";
-export const RUNNABLE_SET_STAMP = "sha256:205d517fcfed483e103945ceec7e4d62b37c8faa42cd6e251cb4afeda5afb533";
+export const RUNNABLE_SET_STAMP = "sha256:f74882e4fe929ba74bb92dbdbda486de6414c4c44b1e6971a0544f01fded944d";
 export const RUNNABLE_SET = Object.freeze(["claim.js", "note.js", "recover.js", "run-bounded.js", "state-check.js", "state-roll.js", "trace-render.js", "upstream.js"]);
 export const RUNNABLE_SELF = "upstream.js";
 // from install/state-layout.ts
@@ -384,6 +384,10 @@ export function rootChainPresence(realRoot, rel, leaf) {
             return { kind: "outside", real };
         return { kind: "present", entry, target, real };
     }
+}
+export function realPathNative(p) {
+    const native = realpathSync.native;
+    return typeof native === "function" ? native(p) : realpathSync(p);
 }
 // from scripts/frontmatter.ts
 const HTML_BLOCK_OPEN = /^ {0,3}<[!/a-zA-Z]/;
@@ -965,17 +969,27 @@ export function upstreamGitOpen(root, source, index) {
     const lexical = sourcePathFindings(root, source.path, `upstream.sources[${index}].path`);
     if (lexical.length > 0)
         upstreamGitUnknownBecause(lexical.join("; "));
+    // One native real path on every side of each compare below (plan 50-02, C2, D-06, research Pitfall 1): the source
+    // path, the product root and git's top-level. On windows-latest the JS realpath keeps the 8.3 short name RUNNER~1
+    // while git prints the long name, and a native source against a JS root would let the inside refusal fail open.
     let real;
     try {
-        real = realpathSync(resolve(root, source.path));
+        real = realPathNative(resolve(root, source.path));
     }
     catch (e) {
         const code = upstreamGitErrnoCode(e);
         return upstreamGitUnknownBecause(code === "ENOENT" ? `path ${source.path} does not exist` : `path ${source.path} cannot be resolved (${code})`);
     }
-    if (isWithin(real, root))
+    let realRoot;
+    try {
+        realRoot = realPathNative(root);
+    }
+    catch (e) {
+        return upstreamGitUnknownBecause(`the product repository root cannot be resolved (${upstreamGitErrnoCode(e)})`);
+    }
+    if (isWithin(real, realRoot))
         upstreamGitUnknownBecause(`path ${source.path} resolves inside the product repository`);
-    if (isWithin(root, real))
+    if (isWithin(realRoot, real))
         upstreamGitUnknownBecause(`path ${source.path} resolves to a directory that contains the product repository`);
     // A stat that throws (EACCES, or a race after realpath) is this source's UNKNOWN line, never the end of the whole
     // report (IN-04, T-44-42). The reason names the configured path, which is product text, and the errno code.
@@ -990,7 +1004,16 @@ export function upstreamGitOpen(root, source, index) {
         upstreamGitUnknownBecause(`path ${source.path} is not a directory`);
     const topArgs = ["rev-parse", "--show-toplevel"];
     const top = upstreamGitAnswer(real, topArgs, [0, 128, 129]);
-    if (top.status !== 0 || resolve(upstreamGitText(top)) !== real) {
+    let isTop = false;
+    if (top.status === 0) {
+        try {
+            isTop = realPathNative(resolve(upstreamGitText(top))) === real;
+        }
+        catch {
+            isTop = false; // a top-level that cannot be resolved is not this checkout's top
+        }
+    }
+    if (!isTop) {
         upstreamGitUnknownBecause(`${source.path} is not the top of a git checkout${top.status === 0 ? "" : ` (${upstreamGitComplaint(top, topArgs)})`}`);
     }
     const format = objectFormatOf(source.commit);

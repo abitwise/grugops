@@ -4761,6 +4761,23 @@ function canonicalDirectoryPath(candidate) {
     return join(canonicalDirectoryPath(parent), basename(abs));
 }
 /**
+ * The native real path of `p` (Phase 50, plan 50-02, C2, D-06, research Pitfall 1): `fs.realpathSync.native` where the
+ * platform has it, the portable `fs.realpathSync` otherwise. Every error propagates, ENOENT included.
+ *
+ * WHY NATIVE. On windows-latest the native resolver expands an 8.3 short name (`C:\Users\RUNNER~1\...` becomes
+ * `C:\Users\runneradmin\...`), while the JS `realpathSync` keeps it, and git prints the long name. A compare of git's
+ * answer with a JS real path therefore fails for every checkout under the runner's TEMP. upstreamGitOpen canonicalizes
+ * the source path, the product root and git's top-level with this one function: one native side against one JS side
+ * would make the inside-the-product refusal fail open (Pitfall 1).
+ *
+ * WHY NOT canonicalDirectoryPath. Its third rung resolves the deepest existing ancestor, so a missing source path would
+ * come back as a resolved spelling instead of the ENOENT that upstreamGitOpen reports as `path <p> does not exist`.
+ */
+export function realPathNative(p) {
+    const native = realpathSync.native;
+    return typeof native === "function" ? native(p) : realpathSync(p);
+}
+/**
  * The working directory the trusted-root walk STARTS from, in the one canonical spelling
  * (plan 33-16, closing windows-latest row W-21 of run 35499800942).
  *

@@ -316,6 +316,11 @@ export function runnableSpecs(set: readonly EmbedSpec[]): readonly EmbedSpec[] {
  * and leaves processes running gets one `left running:` line with a handle, and `--check-left` and `--stop-left` act
  * on that handle. leftRunningLine imports stripControlChars from scripts/state-rules.ts, an earlier authority of the
  * same row, so the region holds it once. EMBED_SPEC_COUNT stays 9.
+ * Plan 50-02 (2026-12-21, WIN-01, WIN-04, C2, D-06) adds scripts/context-io.ts realPathNative to the upstream.ts row:
+ * upstreamGitOpen canonicalizes the source path, the product root and git's top-level with that one native real-path
+ * function, so a checkout under an 8.3 short name (RUNNER~1 on windows-latest) is the top of its git checkout and the
+ * inside-the-product refusal cannot fail open on a mixed spelling (research Pitfall 1). scripts/upstream-git.ts imports
+ * it from scripts/context-io.ts, an earlier authority of the same row. EMBED_SPEC_COUNT stays 9.
  */
 export const EMBED_SPECS: readonly EmbedSpec[] = Object.freeze([
   {
@@ -615,6 +620,7 @@ export const EMBED_SPECS: readonly EmbedSpec[] = Object.freeze([
           "readRegularFileOrNull",
           "entryPresence",
           "HUMAN_STAMP_RE",
+          "realPathNative",
         ],
       },
       { module: "scripts/frontmatter.ts", roots: ["unfencedHeadingIndices", "sectionEndIndex"] },
