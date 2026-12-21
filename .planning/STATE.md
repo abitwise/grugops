@@ -5,16 +5,16 @@ milestone_name: Branching, safe runs and roadmap
 current_phase: 50
 current_phase_name: Windows CI green
 status: executing
-stopped_at: Completed 50-05-PLAN.md
-last_updated: "2026-12-21T20:02:33.099Z"
+stopped_at: Completed 50-06-PLAN.md
+last_updated: "2026-12-21T21:21:23.328Z"
 last_activity: 2026-12-20
 last_activity_desc: Phase 50 execution started
-state_head: 95911ea0de00b2dcc1d4756a4608674f28769e0c
+state_head: 840b5309f0e625141a619013f29fe960444fe305
 progress:
   total_phases: 5
   completed_phases: 1
   total_plans: 36
-  completed_plans: 29
+  completed_plans: 30
   percent: 20
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-19 after Phase 49)
 ## Current Position
 
 Phase: 50 (Windows CI green) — EXECUTING
-Plan: 6 of 12
+Plan: 7 of 12
 Status: Ready to execute
 Last activity: 2026-12-20 — Phase 50 execution started
 
@@ -1072,6 +1072,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 50 P03 | 18min | 3 tasks | 7 files |
 | Phase 50 P04 | 197min | 3 tasks | 28 files |
 | Phase 50 P05 | 34min | 3 tasks | 27 files |
+| Phase 50 P06 | 32min | 2 tasks | 13 files |
 
 ## Accumulated Context
 
@@ -3095,6 +3096,10 @@ Recent decisions affecting current work:
 - [Phase 50]: 50-05: recover compares worktree and git top-level real paths through realPathNative on both sides, embedded from context-io on the recover row (C4, product)
 - [Phase 50]: 50-05: recover lstatOrNull throws ENOTDIR for a path below a regular file on Windows too (WR-02, product)
 - [Phase 50]: 50-05: runnable test homes set USERPROFILE beside HOME (C3); the mode-0 recover cases skip by measured chmod capability (W50-T188, W50-T189)
+- [Phase 50]: Open Question 5: no undeterminable-home skip; with HOME and USERPROFILE both set to a missing path the home is undeterminable on windows-latest (diag probe 50896881288)
+- [Phase 50]: The board-dashboard FORCE_WATCH_ERROR seam fires on the first event after every arming: on Windows arming child watches spent the once-per-process seam (W50-T029)
+- [Phase 50]: check-role-rules shared-clone bounds are 460 s and 240 s, the slowest windows-latest run plus a half (W50-T030)
+- [Phase 50]: Platform skips W50-T191 (a root of /) and W50-T192 (| in a folder name)
 
 ### Pending Todos
 
@@ -3550,8 +3555,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-21T20:02:32.640Z
-Stopped at: Completed 50-05-PLAN.md
+Last session: 2026-12-21T21:21:22.857Z
+Stopped at: Completed 50-06-PLAN.md
 Resume file: None
 
 ## Operator Next Steps

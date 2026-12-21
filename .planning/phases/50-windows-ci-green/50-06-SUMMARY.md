@@ -229,3 +229,8 @@ None.
 
 - Top-level scripts/ and hooks/ pass on windows-latest in a probe run. The skip-site triage of those areas is the work of plans 50-07 to 50-09.
 - The proof that counts is still the `ci` push run on `main` (D-11, D-14).
+
+## Self-Check: PASSED
+
+- 50-06-SUMMARY.md and every key file listed exist.
+- Commits 4aabf00f, 6dac0563, 6c656d17 and bf526eba are ancestors of HEAD.
