@@ -21,7 +21,7 @@
 
 import { describe, it, expect, afterAll } from "vitest";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -128,6 +128,9 @@ const OLDER_GIT_REASON = "partial clone and git older than 2.45; make a full clo
 /** The cases that put a POSIX shell `git` wrapper first on PATH, or commit a symbolic link, do not run on Windows. */
 const ON_WINDOWS = process.platform === "win32";
 
+/** A directory link that needs no privilege: a junction on win32, a symbolic link elsewhere (plan 50-02). */
+const LINK_TYPE = ON_WINDOWS ? "junction" : undefined;
+
 describe("upstreamGitOpen: the opening checks every read shares with `check` (D-02, T-44-11)", () => {
   it("open: a good source gives its real path and object format", () => {
     const { base, product, env } = scratch();
@@ -141,6 +144,45 @@ describe("upstreamGitOpen: the opening checks every read shares with `check` (D-
     const source = designSource("1".repeat(40), "2".repeat(40), "../missing");
     expect(() => withProcessEnv(homeOf(env), () => upstreamGitOpen(product, source, 0))).toThrow(UpstreamGitUnknown);
     expect(() => withProcessEnv(homeOf(env), () => upstreamGitOpen(product, source, 0))).toThrow("path ../missing does not exist");
+  });
+
+  // Plan 50-02 (WIN-01, WIN-04, C2, D-06, research Pitfall 1): the source path, the product root and git's top-level
+  // are canonicalized by one native real-path function. On windows-latest git prints the long name and the JS
+  // realpathSync keeps the 8.3 short name RUNNER~1, so a mixed pair made every source "not the top of a git checkout",
+  // and a native source against a JS root would make the inside-the-product refusal fail open. On win32 each link
+  // below is a directory junction, which needs no privilege, so these cases run on Windows too.
+  it("open: a source reached through a symbolic-link spelling opens, with the native real path of the checkout", () => {
+    const { base, product, env } = scratch();
+    const { dir, source } = twoCommits(base, env);
+    symlinkSync(dir, join(base, "design-link"), LINK_TYPE);
+    const linked = designSource(source.commit, source.entry_blob, "../design-link");
+    const opened = withProcessEnv(homeOf(env), () => upstreamGitOpen(product, linked, 0));
+    expect(opened).toEqual({ real: realpathSync.native(dir), format: "sha1" });
+  });
+
+  it("open: a source resolving inside the product root is refused when the root is given through a symbolic-link spelling", () => {
+    const { base, product, env } = scratch();
+    const inner = makeUpstream(join(product, "vendor", "design"), { files: syntheticFiles(), objectFormat: "sha1", env });
+    symlinkSync(inner.dir, join(base, "design-link"), LINK_TYPE);
+    const baseLink = `${base}-link`;
+    tmpRoots.push(baseLink);
+    symlinkSync(base, baseLink, LINK_TYPE);
+    const source = designSource(inner.commit, blobAt(inner.dir, inner.commit, SYNTHETIC_ENTRY, env), "../design-link");
+    const linkedRoot = join(baseLink, "product");
+    expect(() => withProcessEnv(homeOf(env), () => upstreamGitOpen(linkedRoot, source, 0))).toThrow(
+      "path ../design-link resolves inside the product repository",
+    );
+  });
+
+  it("open: the source path, the product root and git's top-level each go through realPathNative, and no other real-path function", () => {
+    const text = readFileSync(new URL("./upstream-git.ts", import.meta.url), "utf8");
+    const start = text.indexOf("export function upstreamGitOpen(");
+    expect(start, "PREMISE: upstreamGitOpen is in scripts/upstream-git.ts").toBeGreaterThanOrEqual(0);
+    const body = text.slice(start, text.indexOf("\n}\n", start));
+    expect(body).toContain("realPathNative(resolve(root, source.path))");
+    expect(body).toContain("realPathNative(root)");
+    expect(body).toContain("realPathNative(resolve(upstreamGitText(top)))");
+    expect(body).not.toMatch(/realpathSync|canonicalDirectoryPath/);
   });
 });
 

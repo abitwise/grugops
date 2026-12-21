@@ -36,6 +36,7 @@ import {
   statSync,
   lstatSync,
   realpathSync,
+  symlinkSync,
   copyFileSync,
   openSync,
   closeSync,
@@ -19376,5 +19377,36 @@ describe("readTaskNoteRefs: STRAY_CONTEXT_ENTRY_REMEDY on exactly the non-task r
     }
     expect((e as NodeJS.ErrnoException).code).toBe("EACCES");
     expect(remedyOf(e)).toBeUndefined();
+  });
+});
+
+// ── Plan 50-02 (WIN-01, WIN-04, C2, D-06): realPathNative, the one native real path ─────────────────────────
+// upstreamGitOpen compares a source's real path with git's top-level and with the product root. On windows-latest
+// git prints the long name and the JS realpathSync keeps the 8.3 short name (RUNNER~1), so every side of those
+// compares uses this one function. A missing path throws its own ENOENT; it never falls back to an ancestor the way
+// canonicalDirectoryPath's third rung does. On win32 the link is a directory junction, which needs no privilege.
+
+describe("realPathNative (plan 50-02, C2, D-06, research Pitfall 1)", () => {
+  it("realPathNative: a directory reached through a symbolic link gives the same path as fs.realpathSync.native", () => {
+    const base = freshTmp("grugops-ctxio-5002-native-");
+    const target = join(base, "target");
+    mkdirSync(target);
+    const link = join(base, "link");
+    symlinkSync(target, link, process.platform === "win32" ? "junction" : undefined);
+    expect(mod.realPathNative(link)).toBe(realpathSync.native(link));
+    expect(mod.realPathNative(link)).not.toBe(link);
+  });
+
+  it("realPathNative: a missing path throws ENOENT and never resolves to an existing ancestor", () => {
+    const base = freshTmp("grugops-ctxio-5002-missing-");
+    let thrown: unknown = null;
+    let answer: unknown = null;
+    try {
+      answer = mod.realPathNative(join(base, "absent", "leaf"));
+    } catch (e) {
+      thrown = e;
+    }
+    expect(answer).toBeNull();
+    expect((thrown as NodeJS.ErrnoException | null)?.code).toBe("ENOENT");
   });
 });
