@@ -19410,3 +19410,35 @@ describe("realPathNative (plan 50-02, C2, D-06, research Pitfall 1)", () => {
     expect((thrown as NodeJS.ErrnoException | null)?.code).toBe("ENOENT");
   });
 });
+
+// ── Plan 50-02 (WIN-01, C1, D-15): relBelowRoot, the one boundary predicate for composed trace paths ─────────────
+// The trace model composes `<root>/<rel>` with `/`. On win32 the host separator is `\`, so a bare isWithin over the
+// composed spelling said no composed path was below the root. relBelowRoot resolves the composed path first, then
+// answers the `/`-joined relative path, or null when the path is not strictly below the root. The paths below are
+// real host paths; expected values are built with join, and no assertion normalizes a backslash (D-15).
+
+describe("relBelowRoot (plan 50-02, C1, D-15)", () => {
+  it("relBelowRoot: a path composed with `/` and a path joined with the host separator both give the `/`-joined relative path", () => {
+    const root = realTmpRoot("grugops-ctxio-5002-below-");
+    expect(mod.relBelowRoot(root, `${root}/a/b`)).toBe("a/b");
+    expect(mod.relBelowRoot(root, join(root, "a", "b"))).toBe("a/b");
+  });
+
+  it("relBelowRoot: the root itself and the root with a trailing `/` (an empty relative part) are not below it", () => {
+    const root = realTmpRoot("grugops-ctxio-5002-self-");
+    expect(mod.relBelowRoot(root, root)).toBeNull();
+    expect(mod.relBelowRoot(root, `${root}/`)).toBeNull();
+  });
+
+  it("relBelowRoot: a sibling whose name starts with the root's name is not below it", () => {
+    const root = realTmpRoot("grugops-ctxio-5002-sibling-");
+    expect(mod.relBelowRoot(root, `${root}2/x`)).toBeNull();
+  });
+
+  it("relBelowRoot: a `..` escape and an absolute path outside the root are not below it", () => {
+    const root = realTmpRoot("grugops-ctxio-5002-escape-");
+    const outside = realTmpRoot("grugops-ctxio-5002-outside-");
+    expect(mod.relBelowRoot(root, `${root}/../x`)).toBeNull();
+    expect(mod.relBelowRoot(root, join(outside, "x"))).toBeNull();
+  });
+});
