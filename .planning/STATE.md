@@ -5,16 +5,16 @@ milestone_name: Branching, safe runs and roadmap
 current_phase: 50
 current_phase_name: Windows CI green
 status: executing
-stopped_at: Completed 50-02-PLAN.md
-last_updated: "2026-12-21T13:55:07.617Z"
+stopped_at: Completed 50-03-PLAN.md
+last_updated: "2026-12-21T14:09:00.377Z"
 last_activity: 2026-12-20
 last_activity_desc: Phase 50 execution started
-state_head: 38a714f1adfd20adcf924f8dd0aa8c67e24885ac
+state_head: 59d5e4ae1c451328a934d6149e3ee945e37d0d63
 progress:
   total_phases: 5
   completed_phases: 1
   total_plans: 36
-  completed_plans: 26
+  completed_plans: 27
   percent: 20
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-19 after Phase 49)
 ## Current Position
 
 Phase: 50 (Windows CI green) — EXECUTING
-Plan: 3 of 12
+Plan: 4 of 12
 Status: Ready to execute
 Last activity: 2026-12-20 — Phase 50 execution started
 
@@ -1069,6 +1069,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 49 P24 | 15 min | 3 tasks | 6 files |
 | Phase 50 P01 | 18 min | 3 tasks | 8 files |
 | Phase 50 P02 | 2h 31m | 3 tasks | 32 files |
+| Phase 50 P03 | 18min | 3 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -3083,6 +3084,8 @@ Recent decisions affecting current work:
 - [Phase 50]: 50-02: realPathNative (context-io) is the one native real path; upstreamGitOpen applies it to the source, the product root and git's top-level, closing C2 and Pitfall 1
 - [Phase 50]: 50-02: relBelowRoot (context-io) is the one boundary predicate for a composed <root>/<rel> path; relOfPath and readTraceText call it, closing C1
 - [Phase 50]: 50-02: the three cases running the released v3.0.0 state-check assert its C1 stop (exit 2) on win32; decided by the named human at the 50-02 checkpoint, option assert-v300-c1
+- [Phase 50]: Plan 50-03 (D-07): the two run-bounded SIGTERM cases skip on win32 (W50-T184, W50-T185) and the Windows outside-stop residual is recorded in the run-bounded.ts header, docs/usage.md and .planning/todos/pending/windows-run-bounded-external-stop.md; decided by the named human at the 50-03 checkpoint, option option-a
+- [Phase 50]: run-bounded starts taskkill by its absolute path (TASKKILL_EXE: SystemRoot || windir || C:\Windows, System32, taskkill.exe), never by a PATH lookup (WIN-03, T-50-10)
 
 ### Pending Todos
 
@@ -3538,8 +3541,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-21T13:02:52.325Z
-Stopped at: Completed 50-02-PLAN.md
+Last session: 2026-12-21T14:08:59.677Z
+Stopped at: Completed 50-03-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
