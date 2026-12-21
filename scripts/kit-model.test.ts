@@ -593,7 +593,6 @@ describe("kit-model listAgentAdapters (KIT-02 adapter derivation authority)", ()
   // only; Windows behaviour is UNKNOWN - verify.
 
   it("a directory reachable by TWO paths contributes BOTH members — the guard bounds recursion, it does not narrow the set (CR-03)", () => {
-    if (process.platform === "win32") return;
     const root = adapterRoot(["real/x.md"]);
     const agents = join(root, ".claude/agents");
     // `alias` and `real` are ONE physical directory reached two ways. Members are reported at
@@ -625,7 +624,6 @@ describe("kit-model listAgentAdapters (KIT-02 adapter derivation authority)", ()
   //
   // Do NOT weaken this to a returned set to make the old assertion pass again; that reverses D-36.
   it("a symlink CYCLE throws a NAMED error carrying the declined relative path, at one link and at two (D-36 amends D-29)", () => {
-    if (process.platform === "win32") return;
     // The time bound exists to make NON-TERMINATION A TEST FAILURE rather than a hung suite: a
     // regression that removes the ancestor stack must go red here, not stall CI until it is killed.
     //
@@ -699,7 +697,6 @@ describe("kit-model listAgentAdapters (KIT-02 adapter derivation authority)", ()
   }, 60_000);
 
   it("the work bound refuses a CYCLE-FREE cross-linked DAG in bounded time, and the DAG is genuinely cycle-free (D-35, WR-01)", () => {
-    if (process.platform === "win32") return;
     // makeSymlinkDag builds the exact WR-01 shape. Its links all point FORWARD, so no directory
     // ever repeats on a recursion path: the ancestor stack correctly reports "no cycle" at every
     // step, which is precisely why the cycle answer cannot be what bounds this walk. Proof that the
@@ -789,7 +786,6 @@ describe("kit-model listSkillAdapters (KIT-02 skill derivation authority)", () =
   });
 
   it("a skill directory reachable by TWO paths contributes BOTH members (CR-03, the skill half)", () => {
-    if (process.platform === "win32") return;
     // Both exported callers share walkFilesRelative, so a regression in the cycle answer would be
     // invisible on this half if only the agent half were covered. Same Windows skip and same reason
     // as the agent-side case; proven on the POSIX legs only.

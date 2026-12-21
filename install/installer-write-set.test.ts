@@ -63,6 +63,17 @@ import { BOARD_REL } from "./state-layout.js";
 
 const USER_FILE_JS = join(import.meta.dirname, "user-file.js");
 
+// W50-T088 (Phase 50, D-05): every /dev/zero case needs a character device at /dev/zero. Windows has none (the path
+// names a missing D:\dev\zero there), so the cases are real skips on such a host, never passes. Measured here, not
+// read off the platform name; null when the device is there.
+const DEV_ZERO_ABSENT: string | null = (() => {
+  try {
+    return statSync("/dev/zero").isCharacterDevice() ? null : "/dev/zero is not a character device on this host";
+  } catch (e) {
+    return `no character device at /dev/zero on this host (${(e as NodeJS.ErrnoException).code ?? String(e)})`;
+  }
+})();
+
 // One scratch root for the whole file, removed at the end. realpath'd so a macOS /var → /private/var
 // spelling never makes an "outside" check compare two names for one directory.
 // 2026-11-28, plan 46-03 (D-14): the scratch root is a repository (makeRepoMarker), so install and --migrate do not refuse the targets below it.
@@ -542,18 +553,15 @@ describe("the shared kit's VERSION is read through readUserFile (DC-3, red-team 
       const s = stageShapeOrSkip("FIFO", ver, "kit VERSION case");
       return { target, home, ver, skip: s === null ? null : skipLine(s, "the /dev/zero case") };
     }
-    if (process.platform === "win32") return { target, home, ver, skip: "SKIPPED /dev/zero VERSION case on win32" };
+    if (DEV_ZERO_ABSENT !== null) return { target, home, ver, skip: `W50-T088: the /dev/zero VERSION case: ${DEV_ZERO_ABSENT}` };
     const s = stageSymlinkOrSkip("/dev/zero", ver, "symlink to /dev/zero", "kit VERSION case");
     return { target, home, ver, skip: s === null ? null : skipLine(s, "the FIFO case") };
   }
 
   for (const mode of ["--check", "--update"] as const) {
-    it(`kit VERSION: a FIFO with a blocked writer — ${mode} finishes, the writer stays blocked, and no verdict is read from it`, async () => {
+    it(`kit VERSION: a FIFO with a blocked writer — ${mode} finishes, the writer stays blocked, and no verdict is read from it`, async (ctx) => {
       const c = installedWithVersion("FIFO");
-      if (c.skip !== null) {
-        console.log(c.skip);
-        return;
-      }
+      if (c.skip !== null) ctx.skip(c.skip);
       const writer = startBlockedFifoWriter(c.ver);
       try {
         await pause(300);
@@ -581,12 +589,9 @@ describe("the shared kit's VERSION is read through readUserFile (DC-3, red-team 
       }
     });
 
-    it(`kit VERSION: a symlink to /dev/zero — ${mode} finishes quickly and reads no verdict from it`, () => {
+    it(`kit VERSION: a symlink to /dev/zero — ${mode} finishes quickly and reads no verdict from it`, (ctx) => {
       const c = installedWithVersion("/dev/zero");
-      if (c.skip !== null) {
-        console.log(c.skip);
-        return;
-      }
+      if (c.skip !== null) ctx.skip(c.skip);
       const started = Date.now();
       const r = runInstaller(c.target, c.home, 20_000, mode);
       expect(r.error, `${mode} did not finish on a /dev/zero VERSION`).toBeUndefined();

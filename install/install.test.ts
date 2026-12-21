@@ -3215,8 +3215,6 @@ describe("install.js / uninstall.js — single-installer contract (folds install
   const sha = (p: string): string => createHash("sha256").update(readFileSync(p)).digest("hex");
 
   it("write bound: a target adapter that is a SYMLINK is refused by name, and the file it points at is byte-unchanged (CR-01)", () => {
-    if (process.platform === "win32") return; // SeCreateSymbolicLink — see the block comment above.
-
     const target = makeFixture();
     const home = mkTmp();
     writeTargetConfig(target, '{"models":{"preset":"tiered"}}\n');
@@ -3261,8 +3259,6 @@ describe("install.js / uninstall.js — single-installer contract (folds install
   });
 
   it("write bound: --check names a symlinked target adapter instead of reading through it (D-09)", () => {
-    if (process.platform === "win32") return; // SeCreateSymbolicLink — see the block comment above.
-
     const target = makeFixture();
     const home = mkTmp();
     writeTargetConfig(target, '{"models":{"preset":"tiered"}}\n');
@@ -3294,8 +3290,6 @@ describe("install.js / uninstall.js — single-installer contract (folds install
   });
 
   it("write bound: an ANCESTOR directory symlink cannot carry a write outside the target (the leaf is a regular file)", () => {
-    if (process.platform === "win32") return; // SeCreateSymbolicLink — see the block comment above.
-
     const target = makeFixture();
     const home = mkTmp();
     writeTargetConfig(target, '{"models":{"preset":"tiered"}}\n');
@@ -3336,8 +3330,6 @@ describe("install.js / uninstall.js — single-installer contract (folds install
   });
 
   it("write bound: a DANGLING symlink at a target adapter path creates nothing outside the target", () => {
-    if (process.platform === "win32") return; // SeCreateSymbolicLink — see the block comment above.
-
     const target = makeFixture();
     const home = mkTmp();
     writeTargetConfig(target, '{"models":{"preset":"tiered"}}\n');
@@ -3369,8 +3361,6 @@ describe("install.js / uninstall.js — single-installer contract (folds install
   });
 
   it("write bound: a leaf symlink under an ancestor-symlinked directory is decided by ONE named refusal", () => {
-    if (process.platform === "win32") return; // SeCreateSymbolicLink — see the block comment above.
-
     const target = makeFixture();
     const home = mkTmp();
     writeTargetConfig(target, '{"models":{"preset":"tiered"}}\n');
@@ -5681,8 +5671,6 @@ describe("install.js / uninstall.js — single-installer contract (folds install
     // makes symlinkSync throw EPERM — the case would then assert nothing at all. The WR-02 claim
     // is therefore proven on the POSIX legs only; Windows behaviour is `UNKNOWN - verify`. This
     // mirrors, deliberately, how the permissions case above skips and says why.
-    if (process.platform === "win32") return;
-
     const src = makeSyntheticSrc();
     const target = mkTmp();
     const home = mkTmp();
@@ -5877,8 +5865,6 @@ describe("install.js / uninstall.js — single-installer contract (folds install
     // Same Windows skip and the same reason as the top-level symlink case above: symlinkSync
     // needs a privilege the runner may not hold, and a case that cannot build its fixture asserts
     // nothing. Proven on the POSIX legs only.
-    if (process.platform === "win32") return;
-
     const src = makeSyntheticSrc();
     const target = mkTmp();
     const home = mkTmp();
@@ -5917,8 +5903,6 @@ describe("install.js / uninstall.js — single-installer contract (folds install
     // Same Windows skip and the same reason as the symlink cases above: symlinkSync needs a
     // privilege the runner may not hold, and a case that cannot build its fixture asserts nothing.
     // Proven on the POSIX legs only.
-    if (process.platform === "win32") return;
-
     const src = makeSyntheticSrc();
     const target = mkTmp();
     const home = mkTmp();
@@ -5970,8 +5954,6 @@ describe("install.js / uninstall.js — single-installer contract (folds install
   it("source derivation: a symlink CYCLE is reported BY NAME and blocks the completion banner (WR-04, D-36)", () => {
     // Same Windows skip and the same reason as the symlink cases above: symlinkSync needs a
     // privilege the runner may not hold, and a case that cannot build its fixture asserts nothing.
-    if (process.platform === "win32") return;
-
     const src = makeSyntheticSrc();
     const target = mkTmp();
     const home = mkTmp();
@@ -6138,8 +6120,6 @@ describe("install.js / uninstall.js — single-installer contract (folds install
   it("WR-03 part 1: over the two-path fixture the installer's NESTED walk equals the authority's nested subset, by member AND by count", () => {
     // Same Windows skip and reason as every symlink case here: symlinkSync needs a privilege the
     // runner may not hold, and a case that cannot build its fixture asserts nothing.
-    if (process.platform === "win32") return;
-
     const src = makeSyntheticSrc();
 
     // The CR-03 shape: ONE physical directory holding a leaf, reached by TWO relative paths. No
@@ -6166,8 +6146,6 @@ describe("install.js / uninstall.js — single-installer contract (folds install
   });
 
   it("WR-03 part 2: over the CYCLE fixture the two sides name the SAME declined path and neither is silent (D-36)", () => {
-    if (process.platform === "win32") return;
-
     const src = makeSyntheticSrc();
 
     // The WR-04 reproduction: a leaf under `real/`, plus a link in that directory pointing at its
@@ -6324,8 +6302,6 @@ describe("install.js / uninstall.js — single-installer contract (folds install
   }, 60_000);
 
   it("source derivation: a CYCLE-FREE cross-linked DAG is refused by the WORK bound, not by the cycle answer, and the installer says so (D-35, WR-01)", () => {
-    if (process.platform === "win32") return;
-
     const src = makeSyntheticSrc();
     const target = mkTmp();
     const home = mkTmp();
@@ -11124,8 +11100,9 @@ describe("kit re-install (D-32, plan 33.1-32)", () => {
   // waits until the prompt `[y/N]` appears in the output (or the run ended), then types the answer,
   // and keeps the pipe open a moment so the answer is read before end of input. No --yes: --yes never
   // consents. `--target` is given, so the target question is not asked.
+  // W50-T078 (Phase 50, D-05): a case that needs this driver is a real skip, never a pass, when it returns a reason:
+  // script(1) has a BSD form and a util-linux form and Windows has neither, so win32 takes the no-form arm below.
   const ptyUnavailable = (): string | null => {
-    if (process.platform === "win32") return "win32 has no script(1) pseudo-terminal";
     if (process.platform !== "darwin" && process.platform !== "linux") return `no script(1) form known for ${process.platform}`;
     const w = spawnSync("sh", ["-c", "command -v script"], { encoding: "utf8" });
     return w.status === 0 && (w.stdout ?? "").trim() !== "" ? null : "script(1) is not installed";
@@ -11181,12 +11158,9 @@ describe("kit re-install (D-32, plan 33.1-32)", () => {
   ] as const) {
     it(`interactive (pseudo-terminal), answer ${label}: the prompt lists every edited file and ends [y/N]; the result equals the ${
       answer.toLowerCase().startsWith("y") ? "--backup-edited-kit" : "no-terminal"
-    } case`, () => {
+    } case`, (ctx) => {
       const why = ptyUnavailable();
-      if (why !== null) {
-        console.log(`SKIP interactive D-32 case: ${why}`);
-        return;
-      }
+      if (why !== null) ctx.skip(`W50-T078: interactive D-32 case: ${why}`);
       const { src, target, home, edited, kit, kitFiles } = editedOverUpdate();
       const r = runPty(src, target, home, answer);
       expect(r.stdout, "premise: the run saw a terminal and asked").toContain("[y/N]");
@@ -11212,12 +11186,9 @@ describe("kit re-install (D-32, plan 33.1-32)", () => {
     });
   }
 
-  it("interactive without --target: the target question and then D-32's question are both answered at the terminal (a non-blocking stdin is waited on, not read as no answer)", () => {
+  it("interactive without --target: the target question and then D-32's question are both answered at the terminal (a non-blocking stdin is waited on, not read as no answer)", (ctx) => {
     const why = ptyUnavailable();
-    if (why !== null) {
-      console.log(`SKIP interactive D-32 case: ${why}`);
-      return;
-    }
+    if (why !== null) ctx.skip(`W50-T078: interactive D-32 case: ${why}`);
     const { src, target, home, edited } = editedOverUpdate();
     // TARGET is the default the target question offers; an empty answer takes it.
     const r = runPty(src, target, home, "y", [], [["Install grugops into which repo?", ""]], false);
@@ -11230,12 +11201,9 @@ describe("kit re-install (D-32, plan 33.1-32)", () => {
     expect(kitState(target)).toBe(freshKit(src, home).kit);
   });
 
-  it("--yes at a terminal never consents: the prompt is not shown and nothing in the kit changes", () => {
+  it("--yes at a terminal never consents: the prompt is not shown and nothing in the kit changes", (ctx) => {
     const why = ptyUnavailable();
-    if (why !== null) {
-      console.log(`SKIP interactive D-32 case: ${why}`);
-      return;
-    }
+    if (why !== null) ctx.skip(`W50-T078: interactive D-32 case: ${why}`);
     const { src, target, home, kit } = editedOverUpdate();
     const r = runPty(src, target, home, "y", ["--yes"]);
     expect(r.stdout).not.toContain("[y/N]");
@@ -11316,7 +11284,7 @@ describe("kit re-install (D-32, plan 33.1-32)", () => {
   });
 
   for (const shape of ["FIFO", "directory"] as const) {
-    it(`hazard: a ${shape} at one adapter path (another adapter edited) — finishes, writes no kit file, a verify names the path, no prompt`, () => {
+    it(`hazard: a ${shape} at one adapter path (another adapter edited) — finishes, writes no kit file, a verify names the path, no prompt`, (ctx) => {
       const { src, target, home } = editedOverUpdate();
       const at = atRel(target, `.claude/agents/${SYNTH_ADAPTERS[1]}`);
       const skip = plantSpecial(at, shape, `D-32 hazard at ${SYNTH_ADAPTERS[1]}`);
@@ -11340,7 +11308,7 @@ describe("kit re-install (D-32, plan 33.1-32)", () => {
         expect(rp.stdout, "a hazard is refused before the question").not.toContain("[y/N]");
         expect(rp.status, rp.stdout).toBe(3);
         expect(kitState(target)).toBe(kit);
-      } else console.log(`SKIP the pseudo-terminal half: ${pty}`);
+      } else ctx.skip(`W50-T078: the pseudo-terminal half, after the no-terminal half passed: ${pty}`);
     });
   }
 
@@ -11627,12 +11595,9 @@ describe("kit re-install (D-32, plan 33.1-32)", () => {
     });
   }
 
-  it("B1 (consent refused at a terminal, answer n): the kit-file entries are written back as they were read", () => {
+  it("B1 (consent refused at a terminal, answer n): the kit-file entries are written back as they were read", (ctx) => {
     const why = ptyUnavailable();
-    if (why !== null) {
-      console.log(`SKIP interactive B1 case: ${why}`);
-      return;
-    }
+    if (why !== null) ctx.skip(`W50-T078: interactive B1 case: ${why}`);
     const { src, target, home } = installed();
     const before = kitFilesBytes(target);
     kitUpdate(src);

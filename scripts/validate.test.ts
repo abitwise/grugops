@@ -78,7 +78,7 @@ import {
   TRACE_DIR_REL,
   TRACEABILITY_REL,
 } from "../install/state-layout.js";
-import { skipLine, stageShapeOrSkip, stageSymlinkOrSkip } from "./check-platform-shapes.js";
+import { formatSkipEntry, hostCapabilityOrSkip, skipLine, stageShapeOrSkip, stageSymlinkOrSkip } from "./check-platform-shapes.js";
 // (Plan 45-08) Synthetic upstream checkouts and the recording git, for the citation cases.
 import {
   SYNTHETIC_ENTRY,
@@ -4187,11 +4187,19 @@ describe("validate-agent-factory.js — every build-request file passes through 
 // READ-1). Each case puts the path behind a symbolic link into a mode-000 directory, so the link itself is reachable
 // and only the target is not.
 
-/** Why a mode-000 directory denies nothing here, or null when the cases can run. */
+/**
+ * Why a mode-000 directory denies nothing here, or null when the cases can run. W50-T173 (Phase 50, D-05): measured once
+ * by the platform-shape corpus's "chmod 000 enforcement" probe, which finds a mode-0 file still read and a mode-0
+ * directory still listed as root, and on Windows, which maps chmod onto a read-only attribute. Each case that asks is
+ * then a real skip with this reason, never a pass.
+ */
+let mode000Measured: string | null | undefined;
 function mode000SkipReason(): string | null {
-  if (process.platform === "win32") return "win32 keeps no POSIX permission bits, so a mode-000 directory denies nothing";
-  if (typeof process.getuid === "function" && process.getuid() === 0) return "root reads a mode-000 directory, so nothing is denied";
-  return null;
+  if (mode000Measured === undefined) {
+    const s = hostCapabilityOrSkip("chmod 000 enforcement", "scripts/validate.test.ts: a path behind a mode-000 directory (plan 37-26)");
+    mode000Measured = s === null ? null : formatSkipEntry(s);
+  }
+  return mode000Measured;
 }
 
 /** Run `body` with `dir` at mode 000. The mode is given back in a `finally`, so a failed case leaves a removable tree. */
@@ -4235,12 +4243,9 @@ function untagged(line: string): string {
 }
 
 describe("IN-03: an unreachable state directory or layout marker is a named finding, never absent (plan 37-26, D-17)", () => {
-  it("with the D-14 marker, an NFR directory behind a mode-000 directory: exit 1, an ERROR naming it and EACCES", () => {
+  it("with the D-14 marker, an NFR directory behind a mode-000 directory: exit 1, an ERROR naming it and EACCES", (ctx) => {
     const skip = mode000SkipReason();
-    if (skip !== null) {
-      console.warn(`SKIPPED (plan 37-26 IN-03): ${skip}`);
-      return;
-    }
+    if (skip !== null) ctx.skip(`W50-T173: plan 37-26 IN-03: ${skip}`);
     const { d, locked } = nfrBehindLock(true);
     const r = withMode000(locked, () => {
       expect(existsSync(join(d, NFR_DIR_REL)), "PREMISE: an existence test reads the unreachable directory as absent").toBe(false);
@@ -4253,12 +4258,9 @@ describe("IN-03: an unreachable state directory or layout marker is a named find
     expect(r.stdout ?? "", out(r)).not.toContain("ALL CHECKS PASSED");
   });
 
-  it("without the marker, the same finding is a WARNING with the same text, and the run exits 0 bare (D-04, D-05)", () => {
+  it("without the marker, the same finding is a WARNING with the same text, and the run exits 0 bare (D-04, D-05)", (ctx) => {
     const skip = mode000SkipReason();
-    if (skip !== null) {
-      console.warn(`SKIPPED (plan 37-26 IN-03): ${skip}`);
-      return;
-    }
+    if (skip !== null) ctx.skip(`W50-T173: plan 37-26 IN-03: ${skip}`);
     const marked = nfrBehindLock(true);
     const bare = nfrBehindLock(false);
     const withMarker = withMode000(marked.locked, () => runFixture(marked.d));
@@ -4272,12 +4274,9 @@ describe("IN-03: an unreachable state directory or layout marker is a named find
     expect(untagged(warns[0] as string)).toBe(untagged(errs[0] as string));
   });
 
-  it("a layout marker behind a mode-000 directory: exit 1, an ERROR naming the marker, so a broken budget is never passed as a warning", () => {
+  it("a layout marker behind a mode-000 directory: exit 1, an ERROR naming the marker, so a broken budget is never passed as a warning", (ctx) => {
     const skip = mode000SkipReason();
-    if (skip !== null) {
-      console.warn(`SKIPPED (plan 37-26 IN-03): ${skip}`);
-      return;
-    }
+    if (skip !== null) ctx.skip(`W50-T173: plan 37-26 IN-03: ${skip}`);
     const d = budgetTree();
     const locked = linkIntoLocked(d, LAYOUT_MARKER_REL, (t) => writeFileSync(t, LAYOUT_MARKER_CONTENT));
     growBoardTo(d, BUDGETS.boardBytes + 1);
@@ -4318,12 +4317,9 @@ describe("IN-03: an unreachable state directory or layout marker is a named find
 // These are not budget facts, so they are ERRORS whatever the layout marker says; the trees below carry no marker.
 
 describe("READ-1: an unlistable tickets directory and an unreadable role file are ERRORS by path, never skipped (plan 37-26, D-17)", () => {
-  it("a tickets directory at mode 000: exit 1, an ERROR saying the directory could not be listed (EACCES)", () => {
+  it("a tickets directory at mode 000: exit 1, an ERROR saying the directory could not be listed (EACCES)", (ctx) => {
     const skip = mode000SkipReason();
-    if (skip !== null) {
-      console.warn(`SKIPPED (plan 37-26 READ-1): ${skip}`);
-      return;
-    }
+    if (skip !== null) ctx.skip(`W50-T173: plan 37-26 READ-1: ${skip}`);
     const d = budgetTree();
     writeFileSync(join(d, TICKETS_REL, "ABC-001.md"), READY_TICKET);
     const r = withMode000(join(d, TICKETS_REL), () => runFixture(d));
@@ -4333,12 +4329,9 @@ describe("READ-1: an unlistable tickets directory and an unreadable role file ar
     expect(r.stdout ?? "", out(r)).not.toContain("ALL CHECKS PASSED");
   });
 
-  it("a role file at mode 000 in a scratch kit: exit 1, an ERROR saying it exists but could not be read (EACCES)", () => {
+  it("a role file at mode 000 in a scratch kit: exit 1, an ERROR saying it exists but could not be read (EACCES)", (ctx) => {
     const skip = mode000SkipReason();
-    if (skip !== null) {
-      console.warn(`SKIPPED (plan 37-26 READ-1): ${skip}`);
-      return;
-    }
+    if (skip !== null) ctx.skip(`W50-T173: plan 37-26 READ-1: ${skip}`);
     const kit = copyGoodKit(true);
     const rel = "agent-factory/roles/qe-e2e.md";
     expect(existsSync(join(kit, rel)), "PREMISE: the good kit carries the role file").toBe(true);
