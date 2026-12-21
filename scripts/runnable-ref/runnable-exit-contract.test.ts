@@ -700,7 +700,7 @@ describe("EXIT-1: recover.js, an unexpected throw past every inner catch is exit
     const env = fixtureEnv(home);
     const repo = makeSalvageRepo(join(base, "repo"), env, { edits: { untracked: { "draft.md": "d\n" } } });
     // The run reads git under its own scrubbed environment; a scratch HOME keeps the developer's git config out of it.
-    const scratchHome = { HOME: home, XDG_CONFIG_HOME: home };
+    const scratchHome = { HOME: home, USERPROFILE: home, XDG_CONFIG_HOME: home };
     const plain = runPlainEnv(scratchHome, "recover", "salvage", "t0", "--root", makeSalvageRepo(join(base, "plain"), env, { edits: { untracked: { "x.md": "x\n" } } }));
     expect(plain.status, `PREMISE: the run reaches its single stdout write\n${plain.stderr}`).toBe(0);
     expect(plain.stdout, "PREMISE: the run reaches its single stdout write").toMatch(/^salvaged t0 /);
@@ -723,7 +723,7 @@ describe("EXIT-1: recover.js, an unexpected throw past every inner catch is exit
     const env = fixtureEnv(home);
     const repo = makeSalvageRepo(join(base, "repo"), env);
     const worktree = addAgentWorktree(repo, "w1", env);
-    const scratchHome = { HOME: home, XDG_CONFIG_HOME: home };
+    const scratchHome = { HOME: home, USERPROFILE: home, XDG_CONFIG_HOME: home };
     const faulted = (...args: string[]): ReturnType<typeof runFaulted> =>
       runFaulted(HOST.recover, [...args, "--root", repo], STDOUT_THROW, {
         scratch: mkTmp("grugops-exit-contract-fault-"),
@@ -768,7 +768,7 @@ describe("EXIT-1: recover.js, an unexpected throw past every inner catch is exit
       `#!/bin/sh\nfor a in "$@"; do [ "$a" = worktree ] && { echo "fatal: injected worktree list failure" >&2; exit 128; }; done\nexec '${realGit as string}' "$@"\n`,
       { mode: 0o755 },
     );
-    const extra = { HOME: home, XDG_CONFIG_HOME: home, PATH: `${bin}:${process.env.PATH ?? ""}` };
+    const extra = { HOME: home, USERPROFILE: home, XDG_CONFIG_HOME: home, PATH: `${bin}:${process.env.PATH ?? ""}` };
     for (const args of [["salvage", "t1"], ["worktrees"], ["worktrees", "remove", "none", "--list", "e3b0c44298fc"]]) {
       const r = runPlainEnv(extra, "recover", ...args, "--root", repo);
       const all = `${args.join(" ")}: status ${r.status}\nstdout:\n${r.stdout}\nstderr:\n${r.stderr}`;

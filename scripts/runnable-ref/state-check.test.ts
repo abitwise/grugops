@@ -1997,7 +1997,7 @@ describe("state-check.js — a sibling built from other authorities is runnable-
     expect(r.status, r.stdout + r.stderr).toBe(1);
     const lines = skewLines(r.stdout);
     expect(lines).toHaveLength(1);
-    expect(lines[0]).toContain(`${realpathSync(dir)}/claim.js: `);
+    expect(lines[0]).toContain(`${join(realpathSync(dir), "claim.js")}: `); // the host's separator (plan 50-05, W50-T179)
     expect(lines[0]).toContain(committedStamp());
   });
 
@@ -2015,7 +2015,7 @@ describe("state-check.js — a sibling built from other authorities is runnable-
     const lines = skewLines(r.stdout);
     expect(lines).toHaveLength(1);
     expect(lines[0]).toMatch(/^FINDING {2}/);
-    expect(lines[0]).toContain(`${realpathSync(dir)}/trace-render.js: `);
+    expect(lines[0]).toContain(`${join(realpathSync(dir), "trace-render.js")}: `); // the host's separator (plan 50-05, W50-T179)
     expect(lines[0]).toContain(theirStamp);
     expect(lines[0]).toContain(own);
     // 2026-11-25, plan 44-01 (UP-01, D-08): the six-member set, read from a run of this case; upstream.js joins it.

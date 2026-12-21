@@ -16,7 +16,7 @@
 
 import { describe, it, expect, afterAll } from "vitest";
 import { spawn, spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -349,10 +349,11 @@ describe("upstream.js — unknown: each cause is one named `UNKNOWN - verify` li
     const { base, env } = scratch();
     const design = makeUpstream(join(base, "design"), { files: syntheticFiles(), objectFormat: "sha1", env });
     makeNestedFolder(design.dir, "export-copy");
+    // git prints the long name with `/`, mkdtemp the 8.3 short name with `\` on windows-latest: one native real path each.
     expect(
-      fixtureGit(join(design.dir, "export-copy"), ["rev-parse", "--show-toplevel"], env),
+      realpathSync.native(fixtureGit(join(design.dir, "export-copy"), ["rev-parse", "--show-toplevel"], env)),
       "PREMISE: git answers for the parent repository there",
-    ).toBe(design.dir);
+    ).toBe(realpathSync.native(design.dir));
     const product = productDeclaring(base, sourceOf("design", "../design/export-copy", design));
     expectUnknown(checkUnchanged(product, env, [design.dir]), "../design/export-copy is not the top of a git checkout");
   });
@@ -501,7 +502,7 @@ describe("upstream.js — config read: a config that cannot be read or parsed st
         via: { url, line: (configCall[0] as { line: number }).line },
         code: "EIO",
       },
-      { scratch: mkTmp("grugops-upstream-fault-"), cwd: product, env: { HOME: env.HOME as string } },
+      { scratch: mkTmp("grugops-upstream-fault-"), cwd: product, env: { HOME: env.HOME as string, USERPROFILE: env.HOME as string } },
     );
     expect(r.fired, `PREMISE: the fault fired (site-not-via ${r.siteNotVia})`).toBeGreaterThan(0);
     expectConfigError(r, /\.grugops\/factory\.config\.json could not be read \(.*EIO.*\)/);
@@ -653,10 +654,11 @@ describe("upstream.js — adversarial git: replace refs, environment redirection
     const design = makeUpstream(join(base, "design"), { files: syntheticFiles(), objectFormat: "sha1", env });
     const other = makeUpstream(join(base, "other"), { files: { "readme.md": "# Other\n" }, objectFormat: "sha1", env });
     const redirected = { ...env, GIT_DIR: join(other.dir, ".git"), GIT_WORK_TREE: other.dir };
+    // Compared by native real path, as the PREMISE above (plan 50-05, W50-T180).
     expect(
-      plainGit(design.dir, ["rev-parse", "--show-toplevel"], redirected).stdout.trim(),
+      realpathSync.native(plainGit(design.dir, ["rev-parse", "--show-toplevel"], redirected).stdout.trim()),
       "CONTROL: plain `git -C <design>` answers for the other repository",
-    ).toBe(other.dir);
+    ).toBe(realpathSync.native(other.dir));
     const product = productDeclaring(base, sourceOf("design", "../design", design));
     const clean = checkUnchanged(product, env, [design.dir, other.dir]);
     const steered = checkUnchanged(product, redirected, [design.dir, other.dir]);
@@ -1864,7 +1866,7 @@ describe("upstream.js — source stat: a stat that fails is that source's own `U
       js,
       ["check"],
       { kind: "fs", fn: "statSync", site: { url, line: (stats[0] as { line: number }).line }, code: "EACCES" },
-      { scratch: mkTmp("grugops-upstream-fault-"), cwd: product, env: { HOME: env.HOME as string } },
+      { scratch: mkTmp("grugops-upstream-fault-"), cwd: product, env: { HOME: env.HOME as string, USERPROFILE: env.HOME as string } },
     );
     const all = `status ${r.status}\nstdout:\n${r.stdout}\nstderr:\n${r.stderr}`;
     expect(r.fired, `PREMISE: the fault fired (site-not-via ${r.siteNotVia})\n${all}`).toBeGreaterThan(0);

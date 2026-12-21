@@ -337,10 +337,10 @@ const MODE_SPEC: Record<AnyMode, ModeSpec> = {
   "body-file": { fixture: LEAN, args: BODY_FILE, env: () => BLANK },
   delivered: { fixture: LEAN, args: OBSERVATION, env: (root) => ({ ...BLANK, GRUGOPS_HOST_DELIVERED_ROOT: root }) },
   ambient: { fixture: LEAN, args: OBSERVATION, env: (root) => ({ ...BLANK, GRUGOPS_PROJECT_DIR: root }) },
-  home: { fixture: LEAN, args: OBSERVATION, env: (root) => ({ ...BLANK, HOME: root }) },
+  home: { fixture: LEAN, args: OBSERVATION, env: (root) => ({ ...BLANK, HOME: root, USERPROFILE: root }) },
   supersede: { fixture: template("{}\n", true, false), args: [...OBSERVATION, "--supersedes", "n1"], env: () => BLANK },
   governed: { fixture: GOVERNED, args: DIAL_REFUSES, env: () => BLANK },
-  "governed-home": { fixture: GOVERNED, args: DIAL_REFUSES, env: (root) => ({ ...BLANK, HOME: root }) },
+  "governed-home": { fixture: GOVERNED, args: DIAL_REFUSES, env: (root) => ({ ...BLANK, HOME: root, USERPROFILE: root }) },
   "governed-ambient": { fixture: LEAN, args: DIAL_REFUSES, env: () => ({ ...BLANK, GRUGOPS_PROJECT_DIR: GOVERNED }) },
   "governed-delivered": { fixture: LEAN, args: DIAL_REFUSES, env: () => ({ ...BLANK, GRUGOPS_HOST_DELIVERED_ROOT: GOVERNED }) },
   "ledger-present": { fixture: ledgerTemplate((ledger) => writeFileSync(ledger, '{"id":"earlier"}\n')), args: OBSERVATION, env: () => BLANK },
@@ -836,7 +836,7 @@ describe("READ-1 on note.js: the dial holds with no fault (T-41-55)", () => {
   });
 
   it("a retained repository under an undeterminable home never prints noted without its ledger line", () => {
-    const run = noFault("retained", OBSERVATION, (env) => { env.HOME = "/nonexistent"; });
+    const run = noFault("retained", OBSERVATION, (env) => { env.HOME = env.USERPROFILE = "/nonexistent"; });
     assertRootRefused(run);
     expect(run.ledger, run.all).toEqual([]);
   });
@@ -845,17 +845,17 @@ describe("READ-1 on note.js: the dial holds with no fault (T-41-55)", () => {
   // root refusal, not admit()'s D-14 finding.
   it("an unparseable config under an undeterminable home still refuses the note (GOV-02, D-14)", () => {
     const unparseable = (root: string): void => writeFileSync(join(root, GRUGOPS_DIR_REL, "factory.config.json"), "{ not json\n");
-    assertRootRefused(noFault("observation", OBSERVATION, (env) => { env.HOME = "/nonexistent"; }, unparseable));
+    assertRootRefused(noFault("observation", OBSERVATION, (env) => { env.HOME = env.USERPROFILE = "/nonexistent"; }, unparseable));
   });
 
   it("CONTROL: with HOME unset the dial holds, as it does today", () => {
-    assertDialRefused(noFault("governed", DIAL_REFUSES, (env) => { delete env.HOME; }));
+    assertDialRefused(noFault("governed", DIAL_REFUSES, (env) => { delete env.HOME; delete env.USERPROFILE; }));
   });
 
   it("CONTROL: with HOME naming a regular file the dial holds, as it does today", () => {
     const file = join(emptyDir(), "a-file");
     writeFileSync(file, "not a home\n");
-    assertDialRefused(noFault("governed", DIAL_REFUSES, (env) => { env.HOME = file; }));
+    assertDialRefused(noFault("governed", DIAL_REFUSES, (env) => { env.HOME = env.USERPROFILE = file; }));
   });
 
   it("CONTROL: a lean repository is noted, and so is one that names its own root", () => {
@@ -876,11 +876,11 @@ describe("READ-1 on note.js: the dial holds with no fault (T-41-55)", () => {
   });
 
   it("HOME naming nothing refuses the finding the dial refuses, and writes no note", () => {
-    assertRootRefused(noFault("governed", DIAL_REFUSES, (env) => { env.HOME = "/nonexistent"; }));
+    assertRootRefused(noFault("governed", DIAL_REFUSES, (env) => { env.HOME = env.USERPROFILE = "/nonexistent"; }));
   });
 
   it("HOME as the empty string refuses the finding the dial refuses, and writes no note (edge RUN-02 empty)", () => {
-    assertRootRefused(noFault("governed", DIAL_REFUSES, (env) => { env.HOME = ""; }));
+    assertRootRefused(noFault("governed", DIAL_REFUSES, (env) => { env.HOME = env.USERPROFILE = ""; }));
   });
 
   // D-38: with HOME at a real directory below the repository and the working directory at its root, the walk's first
@@ -888,36 +888,36 @@ describe("READ-1 on note.js: the dial holds with no fault (T-41-55)", () => {
   for (const sub of ["src", GRUGOPS_DIR_REL, ".git"]) {
     it(`HOME at ${sub} below the repository refuses the finding the dial refuses (D-38, T-41-55)`, () => {
       const stage = sub === "src" ? belowRepository : undefined;
-      assertRefusedAboveHome(noFault("governed", DIAL_REFUSES, (env, root) => { env.HOME = join(root, sub); }, stage));
+      assertRefusedAboveHome(noFault("governed", DIAL_REFUSES, (env, root) => { env.HOME = env.USERPROFILE = join(root, sub); }, stage));
     });
   }
 
   it("under that HOME a retained repository never prints noted without its ledger line (D-38, GOV-02)", () => {
-    const run = noFault("retained", OBSERVATION, (env, root) => { env.HOME = join(root, GRUGOPS_DIR_REL); });
+    const run = noFault("retained", OBSERVATION, (env, root) => { env.HOME = env.USERPROFILE = join(root, GRUGOPS_DIR_REL); });
     assertRefusedAboveHome(run);
     expect(run.ledger, run.all).toEqual([]);
   });
 
   it("under that HOME an unparseable config still refuses the note (D-38, D-14)", () => {
     const unparseable = (root: string): void => writeFileSync(join(root, GRUGOPS_DIR_REL, "factory.config.json"), "{ not json\n");
-    assertRefusedAboveHome(noFault("observation", OBSERVATION, (env, root) => { env.HOME = join(root, GRUGOPS_DIR_REL); }, unparseable));
+    assertRefusedAboveHome(noFault("observation", OBSERVATION, (env, root) => { env.HOME = env.USERPROFILE = join(root, GRUGOPS_DIR_REL); }, unparseable));
   });
 
   for (const [name, value] of EMPTY_NAMES) {
     it(`under that HOME, ${name} at a directory with no configuration does not step around the refusal (D-38)`, () => {
-      const change = (env: NodeJS.ProcessEnv, root: string): void => { env.HOME = join(root, "src"); env[name] = value(); };
+      const change = (env: NodeJS.ProcessEnv, root: string): void => { env.HOME = env.USERPROFILE = join(root, "src"); env[name] = value(); };
       assertRefusedAboveHome(noFault("governed", DIAL_REFUSES, change, belowRepository));
     });
   }
 
   it("under that HOME a named root carrying the configuration keeps the dial (D-38)", () => {
-    const change = (env: NodeJS.ProcessEnv, root: string): void => { env.HOME = join(root, "src"); env.GRUGOPS_PROJECT_DIR = root; };
+    const change = (env: NodeJS.ProcessEnv, root: string): void => { env.HOME = env.USERPROFILE = join(root, "src"); env.GRUGOPS_PROJECT_DIR = root; };
     assertDialRefused(noFault("governed", DIAL_REFUSES, change, belowRepository));
     assertNoted(noFault("governed", OBSERVATION, change, belowRepository));
   });
 
   it("THE STATED COST (D-38): a lean repository above HOME is refused rather than run lean", () => {
-    const belowHome = (env: NodeJS.ProcessEnv, root: string): void => { env.HOME = join(root, "src"); };
+    const belowHome = (env: NodeJS.ProcessEnv, root: string): void => { env.HOME = env.USERPROFILE = join(root, "src"); };
     const noConfig = (root: string): void => {
       belowRepository(root);
       rmSync(join(root, GRUGOPS_DIR_REL, "factory.config.json"));
@@ -929,8 +929,8 @@ describe("READ-1 on note.js: the dial holds with no fault (T-41-55)", () => {
   });
 
   it("CONTROL: at the bound itself the walk runs, so HOME at the working directory keeps today's answers (edge RUN-02 boundary)", () => {
-    assertDialRefused(noFault("governed", DIAL_REFUSES, (env, root) => { env.HOME = root; }));
-    assertNoted(noFault("observation", OBSERVATION, (env, root) => { env.HOME = root; }));
+    assertDialRefused(noFault("governed", DIAL_REFUSES, (env, root) => { env.HOME = env.USERPROFILE = root; }));
+    assertNoted(noFault("observation", OBSERVATION, (env, root) => { env.HOME = env.USERPROFILE = root; }));
   });
 
   it("CONTROL: a walk that ran and found nothing still ends lean, outside any repository (D-38 refuses only a walk that inspected nothing)", () => {
@@ -964,7 +964,7 @@ describe("READ-1 on note.js: the dial holds with no fault (T-41-55)", () => {
 
   it("LIMIT (R-41-07): a walk that starts below the bound stops there, and the repository's store gains nothing", () => {
     // Not accepted by any human: D-38 refuses a walk that inspected nothing, and this walk inspected `docs`.
-    const run = runInDocs((root) => belowRepository(root), (env, root) => { env.HOME = join(root, "src"); });
+    const run = runInDocs((root) => belowRepository(root), (env, root) => { env.HOME = env.USERPROFILE = join(root, "src"); });
     expect(run.r.status, run.all).toBe(0);
     expect(run.r.stdout, run.all).toMatch(SUCCESS_LINE);
     expect(run.inDocs, run.all).toBe(1);

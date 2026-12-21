@@ -86,8 +86,13 @@ const HOST_ENV: Readonly<Record<string, string>> = Object.fromEntries(
   ),
 );
 
-/** A process id that named a process of this machine a moment ago and names none now: a child started and awaited. */
-const GONE_PID = String(spawnSync(process.execPath, ["-e", ""]).pid);
+/**
+ * A process id that names no process for the whole run: the largest multiple of 4 the claim grammar records (PID_MAX in
+ * scripts/claim.ts is 2^31 - 1). It was the pid of a child started and awaited, but Windows hands a freed pid to a new
+ * process at once, so on windows-latest a later adopt or sweep child could hold it and the claim read `live` (plan
+ * 50-05, W50-T190). Linux caps pids at 2^22 and Windows far below 2^31, so signal 0 answers ESRCH everywhere.
+ */
+const GONE_PID = "2147483644";
 
 /** The host copy run with its working directory in `cwd`, with no origin names in its environment. */
 function run(cwd: string, ...args: string[]): Ran {

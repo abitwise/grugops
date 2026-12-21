@@ -33,6 +33,7 @@ import {
   readFileSync,
   readdirSync,
   renameSync,
+  rmdirSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -2048,6 +2049,9 @@ function plantShape(c: ShapeCell, root: string, js: string): string | null {
       const outside = mkTmp("grugops-read-shapes-outside-child-");
       const moved = moveAside(root, at, rel);
       expect(moved !== null && lstatSync(moved).isDirectory(), `PREMISE: ${rel} is a directory in the base fixture`).toBe(true);
+      // POSIX rename replaces an empty directory; Windows cannot rename onto an existing directory and answers EPERM (no
+      // handle is open on either side), so the empty target is removed first (plan 50-05, W50-T177).
+      rmdirSync(outside);
       renameSync(moved as string, outside);
       return link(outside, "symlink to a directory outside the repository root");
     }
@@ -2090,8 +2094,9 @@ function shapeBaseline(c: ShapeCell, mode: Mode): { status: number | null; stdou
 }
 
 /** The state-check finding lines of a run, and whether one is the expected kind naming `named`. */
-function namedFinding(stdout: string, code: string, named: string): boolean {
-  return stdout.split("\n").some((l) => /^FINDING /.test(l) && l.includes(code) && l.includes(named));
+function namedFinding(stdout: string, code: string, named: string | ((line: string) => boolean)): boolean {
+  const names = typeof named === "string" ? (l: string): boolean => l.includes(named) : named;
+  return stdout.split("\n").some((l) => /^FINDING /.test(l) && l.includes(code) && names(l));
 }
 
 /** The shapes that are a dangling link at the position, or at the dot-named entry a listing cell plants. */
@@ -2143,6 +2148,10 @@ function runShapeCell(c: ShapeCell): void {
   shapeCellsRun += 1;
   const planted = treeDigest(root);
   const named = c.pos.base === "host" ? c.path : plantedRel(c);
+  // The position as this host spells it below the root. context-io's notes-directory clause names the directory by its
+  // absolute path, which holds `named` as a substring on Linux and spells it with `\` on Windows (plan 50-05, W50-T178).
+  const onHost = c.pos.base === "host" ? null : join(root, ...named.split("/"));
+  const namesIt = (text: string): boolean => text.includes(named) || (onHost !== null && text.includes(onHost));
   for (const mode of c.pos.modes) {
     const r = runIn(js, root, MODE_ARGS[mode]);
     const all = `${cellId(c)}, ${mode}\nstatus ${r.status}\nstdout:\n${r.stdout}\nstderr:\n${r.stderr}`;
@@ -2179,7 +2188,7 @@ function runShapeCell(c: ShapeCell): void {
             expect(r.status, `a refused cell on the marker's chain is exit 2 at the layout marker\n${all}`).toBe(2);
             expect(r.stdout, `exit 2 has an empty stdout\n${all}`).toBe("");
             expect(r.stderr, `exit 2 names the layout marker\n${all}`).toContain("layout marker");
-            expect(r.stderr, `exit 2 names ${named}\n${all}`).toContain(named);
+            expect(namesIt(r.stderr), `exit 2 names ${named}\n${all}`).toBe(true);
           } else if (c.pos.kind === "root-chain" && c.shape === "regular file" && CHAIN_ROOT_KINDS["state-check"].includes(c.path)) {
             // A regular file AT a root kind traceDirectory asks (a context root, the trace directory) is a present
             // entry that is not a directory: the owner answers `present`, and traceDirectory's leaf-type rule makes it
@@ -2191,7 +2200,7 @@ function runShapeCell(c: ShapeCell): void {
             expect(r.stderr, `exit 2 names ${named} as not a directory\n${all}`).toContain(`${named} is present and is not a directory`);
           } else {
             expect(r.status, `a refused cell off the marker's chain is exit 1, trace-not-compared\n${all}`).toBe(1);
-            expect(namedFinding(r.stdout, "trace-not-compared", named), `a trace-not-compared finding names ${named}\n${all}`).toBe(true);
+            expect(namedFinding(r.stdout, "trace-not-compared", namesIt), `a trace-not-compared finding names ${named}\n${all}`).toBe(true);
           }
           continue;
         }
@@ -2200,22 +2209,22 @@ function runShapeCell(c: ShapeCell): void {
           // NFR catalog, so exit 1 there is red.
           expect(r.status, `a refused readState cell is exit 2\n${all}`).toBe(2);
           expect(r.stdout, `exit 2 has an empty stdout\n${all}`).toBe("");
-          expect(r.stderr, `exit 2 names ${named}\n${all}`).toContain(named);
+          expect(namesIt(r.stderr), `exit 2 names ${named}\n${all}`).toBe(true);
           continue;
         }
         // The other file cells, and the listing and file-follow kinds, keep plan 37-31's either-or: round 3 does not
         // change their outcomes, so exit 2 by name and exit 1 with a trace-not-compared finding are both accepted there.
         if (r.status === 2) {
           expect(r.stdout, `exit 2 has an empty stdout\n${all}`).toBe("");
-          expect(r.stderr, `exit 2 names ${named}\n${all}`).toContain(named);
+          expect(namesIt(r.stderr), `exit 2 names ${named}\n${all}`).toBe(true);
         } else {
           expect(r.status, `exit 1 with a trace-not-compared finding, or exit 2\n${all}`).toBe(1);
-          expect(namedFinding(r.stdout, "trace-not-compared", named), `a trace-not-compared finding names ${named}\n${all}`).toBe(true);
+          expect(namedFinding(r.stdout, "trace-not-compared", namesIt), `a trace-not-compared finding names ${named}\n${all}`).toBe(true);
         }
       } else {
         expect(r.status, all).toBe(2);
         expect(r.stdout, `exit 2 has an empty stdout\n${all}`).toBe("");
-        expect(r.stderr, `exit 2 names ${named}\n${all}`).toContain(named);
+        expect(namesIt(r.stderr), `exit 2 names ${named}\n${all}`).toBe(true);
         if (c.pos.runnable === "state-roll") expect(r.stderr, all).toContain("Nothing was rolled.");
       }
     } else {

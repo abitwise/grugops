@@ -60,6 +60,8 @@ export function fixtureEnv(home: string): NodeJS.ProcessEnv {
   return {
     ...env,
     HOME: home,
+    // os.homedir() reads USERPROFILE on Windows (plan 50-05, C3): the scratch home is the child's home there too.
+    USERPROFILE: home,
     XDG_CONFIG_HOME: home,
     GIT_CONFIG_NOSYSTEM: "1",
     GIT_CONFIG_GLOBAL: globalConfig,
@@ -272,7 +274,10 @@ export function setFsmonitor(dir: string, sentinelPath: string, env: NodeJS.Proc
   const hook = join(dirname(sentinelPath), "fsmonitor-hook.sh");
   writeFileSync(hook, `#!/bin/sh\n: > '${sentinelPath.replace(/'/g, "'\\''")}'\nexit 1\n`);
   chmodSync(hook, 0o755);
-  fixtureGit(dir, ["config", "core.fsmonitor", hook], env);
+  // git runs core.fsmonitor as a shell command when it holds a shell metacharacter, and a backslash is one: an unquoted
+  // Windows path reached sh with its separators eaten, so the hook never ran (plan 50-05, W50-T181). Quoted as one shell
+  // word, the path runs as written on every platform.
+  fixtureGit(dir, ["config", "core.fsmonitor", shellQuoted(hook)], env);
   return hook;
 }
 
