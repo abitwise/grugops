@@ -350,6 +350,22 @@ describe("EXIT-1 census for run-bounded (plan 49-01)", () => {
       expect(src, `run-bounded${ext}`).not.toMatch(/pkill|killall|taskkill \/IM|shell: true/);
     }
   });
+
+  // Phase 50, WIN-03, T-50-10: a bare `taskkill` is looked up on the caller's PATH, so it can be missing (an empty
+  // PATH) or another program of that name. The Windows stop program is started only through one absolute path under
+  // the Windows system folder.
+  it("taskkill is started only by its absolute path under the Windows system folder, never by its bare name", () => {
+    for (const ext of [".ts", ".js"]) {
+      const src = readFileSync(join(HERE, `run-bounded${ext}`), "utf8");
+      expect(/spawn(Sync)?\(\s*["'`]taskkill/.test(src), `run-bounded${ext}: a bare-name taskkill start`).toBe(false);
+      expect(
+        /const TASKKILL_EXE = nodePath\.win32\.join\(process\.env\.SystemRoot \|\| process\.env\.windir \|\| "C:\\\\Windows", "System32", "taskkill\.exe"\);/.test(src),
+        `run-bounded${ext}: the absolute taskkill path`,
+      ).toBe(true);
+      const starts = src.match(/spawn(Sync)?\(\s*TASKKILL_EXE,/g) ?? [];
+      expect(starts.length, `run-bounded${ext}: taskkill starts through TASKKILL_EXE`).toBe(1);
+    }
+  });
 });
 
 // ── Task 2: the memory cap through a systemd user scope, signal forwarding (BOUND-02, D-06, D-07) ─────────────────
@@ -450,12 +466,29 @@ describe("no systemd user scope: the time limit only (D-06)", () => {
     expect(existsSync(marker), "the command ran with no memory cap").toBe(true);
   });
 
-  it("with systemd-run off PATH, --time 2 still stops the command with exit 124", () => {
+  // Phase 50, WIN-03: with PATH an empty folder, a stop program started by bare name is not found. On Windows that left
+  // the command running while the last line said the tree was killed, and the run ended only through the reap grace
+  // (7072 ms in ci run 50643252681). So the command's own pid must be gone, and on win32 the run must end before 2 s
+  // plus REAP_GRACE_MS, read from the committed run-bounded.js.
+  it("with systemd-run off PATH, --time 2 still stops the command with exit 124", async () => {
     const cwd = mkTmp("grugops-run-bounded-noscope-time-");
-    const env = { ...process.env, PATH: emptyPath() };
-    const r = run(cwd, ["--time", "2", "--", process.execPath, "-e", NEVER_ENDS], env);
+    const pidFile = join(cwd, "child.pid");
+    const script = `require('node:fs').writeFileSync(process.env.PID_FILE, String(process.pid)); ${NEVER_ENDS}`;
+    const env = { ...process.env, PATH: emptyPath(), PID_FILE: pidFile };
+    const r = run(cwd, ["--time", "2", "--", process.execPath, "-e", script], env);
+    expect(existsSync(pidFile), `PREMISE: the command started and wrote its pid\n${r.stderr}`).toBe(true);
+    const pid = Number(readFileSync(pidFile, "utf8"));
+    leftovers.push(pid);
+    expect(Number.isSafeInteger(pid) && pid > 1, "PREMISE: a real pid").toBe(true);
     expect(r.status, r.stderr).toBe(124);
     expect(lines(r).at(-1)).toBe("run-bounded: stopped at time limit 2 s (process tree killed)");
+    expect(await goneWithin(pid, 3000), `command ${pid} still runs after the time stop`).toBe(true);
+    if (process.platform === "win32") {
+      const grace = /const REAP_GRACE_MS = ([0-9_]+);/.exec(readFileSync(RUN_BOUNDED_JS, "utf8"))?.[1];
+      expect(grace, "PREMISE: run-bounded.js defines REAP_GRACE_MS").toBeDefined();
+      const reapGraceMs = Number((grace as string).replace(/_/g, ""));
+      expect(r.ms, "the run ended through the reap grace, so the stop did not end the command").toBeLessThan(2000 + reapGraceMs);
+    }
   });
 });
 
