@@ -24,12 +24,14 @@ import {
   realpathSync,
   rmSync,
   symlinkSync,
+  truncateSync,
   utimesSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { hostCapabilityOrSkip, skipLine } from "../check-platform-shapes.js";
 import { fixtureEnv, fixtureGit } from "./upstream-fixture.test-support.js";
 import {
   addAgentWorktree,
@@ -389,6 +391,16 @@ function salvageBranches(repo: string, env: NodeJS.ProcessEnv): string[] {
   return fixtureGit(repo, ["for-each-ref", "--format=%(refname:short)", "refs/heads/grugops/salvage/"], env).split("\n").filter((b) => b !== "");
 }
 
+/**
+ * Overwrite a worktree's `.git` file with `text`. Git for Windows marks a worktree's `.git` file hidden
+ * (core.hideDotFiles), and Windows refuses to open an existing hidden file with the `w` flag (EPERM; Node's fs docs,
+ * "File system flags"), so the file is truncated and written with `r+`, which works on every platform (plan 50-05).
+ */
+function overwriteGitFile(path: string, text: string): void {
+  truncateSync(path, 0);
+  writeFileSync(path, text, { flag: "r+" });
+}
+
 /** Replace the folder `dir` with a regular file, so a worktree path that runs through it gives ENOTDIR. */
 function folderToFile(dir: string): void {
   rmSync(dir, { recursive: true, force: true });
@@ -528,7 +540,7 @@ describe("a worktree folder git cannot work in is never read as the checkout abo
       addAgentWorktree(repo, "w2", env, { untracked: { "two.md": "2\n" } });
       if (v.locked) lockWorktree(repo, w1, env, "agent x");
       if (v.damage === "remove") rmSync(join(w1, ".git"));
-      else writeFileSync(join(w1, ".git"), "not a gitfile\n");
+      else overwriteGitFile(join(w1, ".git"), "not a gitfile\n");
       const admin = join(repo, ".git", "worktrees", "w1");
       const before = damagedState(w1, admin);
       const mainBefore = checkoutState(repo, join(repo, ".git"), env);
@@ -592,7 +604,7 @@ describe("a worktree folder git cannot work in is never read as the checkout abo
     const repo = makeSalvageRepo(join(base, "repo"), env);
     const kept = addAgentWorktree(repo, "kept", env);
     addAgentWorktree(repo, "ok", env);
-    writeFileSync(join(kept, ".git"), "not a gitfile\n");
+    overwriteGitFile(join(kept, ".git"), "not a gitfile\n");
     const r = recover(repo, env, "worktrees");
     expect(r.status, `${r.stdout}\n${r.stderr}`).toBe(0);
     const lines = r.stdout.split("\n");
@@ -715,8 +727,13 @@ describe("salvage with `.claude/worktrees` ignored (CR-01; plan 49-09)", () => {
   }
 });
 
-/** True when the tests run as root, who can read every file and open every folder. */
-const RUNS_AS_ROOT = process.getuid?.() === 0;
+/**
+ * The skip of the two mode-0 cases, or null when this account is denied a mode-0 file and folder. Measured, not assumed:
+ * root reads every file, and Windows maps chmod onto a read-only attribute, so no permission-denied precondition can be
+ * made there (W50-T188, W50-T189: platform, no POSIX mode bits).
+ */
+const CHMOD_SKIP = hostCapabilityOrSkip("chmod 000 enforcement", "scripts/runnable-ref/recover.test.ts: a file and a folder at mode 000 (plan 49-09)");
+if (CHMOD_SKIP !== null) console.log(skipLine(CHMOD_SKIP, "the two mode-0 salvage cases of scripts/runnable-ref/recover.test.ts"));
 
 /**
  * A salvage of the main checkout of a fresh fixture after `plant` changed it, with the checkout's state taken after the
@@ -864,7 +881,8 @@ describe("salvage keeps or names every uncommitted change (CR-03, D-16, D-24, D-
     expect(commitPaths(repo, commit as string, env).filter((p) => p.startsWith("n"))).toEqual([]);
   });
 
-  it.skipIf(RUNS_AS_ROOT)("a file this user cannot read is named, and the other edits are still salvaged (skipped as root)", () => {
+  // W50-T188: platform, Windows has no POSIX mode bits (chmod sets only a read-only attribute); measured by CHMOD_SKIP.
+  it.skipIf(CHMOD_SKIP !== null)("a file this user cannot read is named, and the other edits are still salvaged (skipped as root)", () => {
     const { r, repo, env, lines, commit } = salvageAfter((repo) => {
       writeFiles(repo, { "locked.txt": "secret\n", "notes/n.md": "n\n" });
       chmodSync(join(repo, "locked.txt"), 0o000);
@@ -875,7 +893,8 @@ describe("salvage keeps or names every uncommitted change (CR-03, D-16, D-24, D-
     expect(commitPaths(repo, commit as string, env)).not.toContain("locked.txt");
   });
 
-  it.skipIf(RUNS_AS_ROOT)("a folder git cannot open is named (skipped as root)", () => {
+  // W50-T189: platform, Windows has no POSIX mode bits (chmod sets only a read-only attribute); measured by CHMOD_SKIP.
+  it.skipIf(CHMOD_SKIP !== null)("a folder git cannot open is named (skipped as root)", () => {
     let closed = "";
     try {
       const { r, lines } = salvageAfter((repo) => {
@@ -1062,7 +1081,8 @@ describe("the worktree offer: list, choose by number, remove (RECOV-03, D-20, D-
     expect(existsSync(w1)).toBe(false);
     expect(fixtureGit(repo, ["for-each-ref", "--format=%(refname)", "refs/heads"], env)).toBe("refs/heads/main");
     const left = fixtureGit(repo, ["worktree", "list", "--porcelain"], env).split("\n").filter((l) => l.startsWith("worktree "));
-    expect(left).toEqual([`worktree ${realpathSync(repo)}`]);
+    // git prints the main worktree in its own spelling (the long name, `/`, on windows-latest); compared by native real path.
+    expect(left.map((l) => realpathSync.native(l.slice("worktree ".length)))).toEqual([realpathSync.native(repo)]);
   });
 });
 
@@ -1603,8 +1623,9 @@ describe("the fresh worktree of Workflow 17 step 6 (D-29, D-30; plan 49-13, move
     const folder = join(repo, ".claude", "worktrees", "t1-retry-1");
     expect(existsSync(folder), "the folder lies under .claude/worktrees/").toBe(true);
     const top = fixtureGit(folder, ["rev-parse", "--show-toplevel"], env);
-    expect(realpathSync(top)).toBe(realpathSync(folder));
-    expect(realpathSync(top), "the new agent's working tree is not the old checkout").not.toBe(realpathSync(repo));
+    // git prints the long name; the JS realpathSync keeps an 8.3 short one on windows-latest, so both sides are native (C4).
+    expect(realpathSync.native(top)).toBe(realpathSync.native(folder));
+    expect(realpathSync.native(top), "the new agent's working tree is not the old checkout").not.toBe(realpathSync.native(repo));
     expect(fixtureGit(folder, ["symbolic-ref", "HEAD"], env)).toBe("refs/heads/grugops/retry/t1-1");
     expect(fixtureGit(folder, ["rev-parse", "HEAD"], env)).toBe(before.head);
 

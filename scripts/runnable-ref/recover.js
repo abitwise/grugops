@@ -194,7 +194,8 @@ import * as nodeOs from "node:os";
 import * as nodePath from "node:path";
 // <runnable-embeds> GENERATED — do not edit by hand; run `npm run generate:runnable-embeds`
 import { createHash } from "node:crypto";
-export const RUNNABLE_SET_STAMP = "sha256:7de9de3e75103e903a698443503d930792cfd55db334d4dd0dc056aef79a6775";
+import { realpathSync } from "node:fs";
+export const RUNNABLE_SET_STAMP = "sha256:e084fbe767c869ab175a8b1fc97c58f6a4c667d21883a7fcc53f2f03035b2b52";
 export const RUNNABLE_SET = Object.freeze(["claim.js", "note.js", "recover.js", "run-bounded.js", "state-check.js", "state-roll.js", "trace-render.js", "upstream.js"]);
 export const RUNNABLE_SELF = "recover.js";
 // from scripts/state-rules.ts
@@ -213,6 +214,11 @@ export const QUEUE_TASK_NAME_RE = /^[A-Za-z0-9._-]+$/;
 export function isSafeQueueName(name) {
     // Reject empty, `.`/`..`, path separators, absolute paths, and anything outside the allowlist.
     return QUEUE_TASK_NAME_RE.test(name) && name !== "." && name !== "..";
+}
+// from scripts/context-io.ts
+export function realPathNative(p) {
+    const native = realpathSync.native;
+    return typeof native === "function" ? native(p) : realpathSync(p);
 }
 // from scripts/recover-model.ts
 export const SALVAGE_BRANCH_PREFIX = "grugops/salvage/";
@@ -658,7 +664,8 @@ function ignoredAmong(c, entries) {
  * listed path that cannot be resolved is compared as git wrote it.
  */
 function snapshotFacts(dir, records, ignored) {
-    const realDir = nodeFs.realpathSync(dir);
+    // Both sides of the compare through the one native real path (plan 50-05, C4): `dir` and the paths git listed.
+    const realDir = realPathNative(dir);
     const nested = [];
     for (const record of records) {
         let real;
@@ -762,15 +769,39 @@ function ignoredLines(c, where) {
         lines.push(`ignored ${where} ... and ${ignored.length - IGNORED_SHOWN} more`);
     return lines;
 }
-/** The lstat of `path`, or null when nothing is there. */
+/**
+ * The lstat of `path`, or null when nothing is there. A path below a regular file throws ENOTDIR on every platform: POSIX
+ * answers ENOTDIR itself, while Windows answers ENOENT, which would call a worktree whose folder became a file `gone`
+ * instead of refusing it by name (plan 50-05, 49-REVIEW.md WR-02).
+ */
 function lstatOrNull(path) {
     try {
         return nodeFs.lstatSync(path);
     }
     catch (e) {
-        if (e.code === "ENOENT")
-            return null;
-        throw e;
+        if (e.code !== "ENOENT")
+            throw e;
+        if (fileOnTheWay(path)) {
+            throw Object.assign(new Error(`ENOTDIR: not a directory, lstat '${path}'`), { code: "ENOTDIR", syscall: "lstat", path });
+        }
+        return null;
+    }
+}
+/** True when the nearest existing folder above `path` is not a folder: a part on the way is a file. */
+function fileOnTheWay(path) {
+    let dir = nodePath.dirname(nodePath.resolve(path));
+    for (;;) {
+        try {
+            return !nodeFs.statSync(dir).isDirectory();
+        }
+        catch (e) {
+            if (e.code !== "ENOENT")
+                return false;
+        }
+        const up = nodePath.dirname(dir);
+        if (up === dir)
+            return false;
+        dir = up;
     }
 }
 /** True when `path` lies strictly below `base`, both real paths. */
@@ -778,11 +809,15 @@ function isBelow(base, path) {
     const rel = nodePath.relative(base, path);
     return rel !== "" && rel !== ".." && !rel.startsWith(`..${nodePath.sep}`) && !nodePath.isAbsolute(rel);
 }
-/** The real path of `path`, whose last parts may be missing: the real path of the nearest part that exists, plus the rest. */
+/**
+ * The native real path of `path`, whose last parts may be missing: the native real path of the nearest part that exists,
+ * plus the rest. Native, as on the other side of every compare it feeds (plan 50-05, C4): on Windows the JS
+ * realpathSync keeps an 8.3 short name such as RUNNER~1, which git and the native resolver expand.
+ */
 function realPathOfMissing(path) {
     const parent = nodePath.dirname(path);
     if (parent === path || lstatOrNull(path) !== null)
-        return nodeFs.realpathSync(path);
+        return realPathNative(path);
     return nodePath.join(realPathOfMissing(parent), nodePath.basename(path));
 }
 /** Every worktree `git worktree list` names for the repository of `top`, the main one included. */
@@ -839,7 +874,8 @@ function strayFolders(base, found) {
  * command (49-REVIEW.md WR-02).
  */
 function agentWorktrees(top) {
-    const realTop = nodeFs.realpathSync(top);
+    // The top, the worktree folder and each listed worktree all through the one native real path (plan 50-05, C4).
+    const realTop = realPathNative(top);
     let folder = realTop;
     for (const part of AGENT_WORKTREES_REL.split("/")) {
         folder = nodePath.join(folder, part);
@@ -851,7 +887,7 @@ function agentWorktrees(top) {
         if (!st.isDirectory())
             return [];
     }
-    const base = nodeFs.realpathSync(folder);
+    const base = realPathNative(folder);
     const relOf = (path) => nodePath.relative(realTop, path).split(nodePath.sep).join("/");
     const found = [];
     for (const record of worktreeRecords(top)) {
@@ -959,7 +995,8 @@ function ownCheckoutProblem(dir, env) {
     if (run.stopped !== null || run.status !== 0)
         return `git rev-parse failed: ${complaint(run)}`;
     try {
-        return nodeFs.realpathSync(run.stdout.trim()) === nodeFs.realpathSync(dir) ? null : LOST_GIT_FILE;
+        // git's answer and the folder through the one native real path (plan 50-05, C4): git prints the long name.
+        return realPathNative(run.stdout.trim()) === realPathNative(dir) ? null : LOST_GIT_FILE;
     }
     catch {
         return LOST_GIT_FILE;

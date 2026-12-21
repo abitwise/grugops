@@ -326,6 +326,12 @@ export function runnableSpecs(set: readonly EmbedSpec[]): readonly EmbedSpec[] {
  * `<root>/<rel>` is strictly below the root, and take its `/`-joined relative path, instead of a hand-written isWithin
  * test over the `/`-composed spelling, which on win32 (host separator `\`) put no composed path below the root.
  * relBelowRoot reaches isWithin, a root of both rows already. EMBED_SPEC_COUNT stays 9.
+ * Plan 50-05 (2026-12-21, WIN-01, C4, D-06) adds a scripts/context-io.ts authority with the root realPathNative to the
+ * recover.ts row, after scripts/claim.ts and before scripts/recover-model.ts: recover compares a worktree folder, the
+ * worktree list git printed and git's top-level through that one native real-path function on both sides, so an 8.3
+ * short spelling of the temporary folder (RUNNER~1 on windows-latest, which the JS realpathSync keeps) cannot hide an
+ * agent worktree or read a retry worktree as another checkout (research Pitfall 1). realPathNative reaches only node:fs.
+ * EMBED_SPEC_COUNT stays 9.
  */
 export const EMBED_SPECS: readonly EmbedSpec[] = Object.freeze([
   {
@@ -723,6 +729,7 @@ export const EMBED_SPECS: readonly EmbedSpec[] = Object.freeze([
     authorities: [
       { module: "scripts/state-rules.ts", roots: ["stripControlChars"] },
       { module: "scripts/claim.ts", roots: ["isSafeQueueName"] },
+      { module: "scripts/context-io.ts", roots: ["realPathNative"] },
       {
         module: "scripts/recover-model.ts",
         roots: [
