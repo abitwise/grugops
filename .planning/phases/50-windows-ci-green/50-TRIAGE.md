@@ -308,3 +308,14 @@ Planner decisions for this phase (Claude's discretion, 50-CONTEXT.md), recorded 
   walk), never into a tracked path.
 - The tracer's far-end evidence (the first probe run on `windows-latest`) and the id of the `ci`
   push run on `main` that the human's push starts are added here by plan 50-01 Task 3.
+- Tracer far-end evidence (plan 50-01 Task 3, 2026-12-21): the named human pushed `main`
+  (`10c7af8e..02112029`). Probe run **50771417243** (`workflow_dispatch`, ref `main`, head
+  02112029, `files="scripts/posix-path.test.ts"`) concluded `success` on `windows-latest`; the
+  `shell: bash` step ran, so research assumption A2 holds and no `node -e` launcher was needed.
+  Its `vitest-report` artifact names one file, `D:/a/grugops/grugops/scripts/posix-path.test.ts`,
+  8 tests, 8 passed; `50-probe-report.mjs --files scripts/posix-path.test.ts` mapped that path to
+  the tracked file and exited 0. This was the only workflow the executor started (D-12).
+- The `ci` push run on `main` that the push started is **50771169541** (event `push`, head
+  02112029). It was not waited on (about 2.5 hours); its `vitest-report-ubuntu-latest` and
+  `vitest-report-windows-latest` artifacts are what plan 50-02 reads for the Windows-only skips
+  by name.
