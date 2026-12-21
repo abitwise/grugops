@@ -171,8 +171,8 @@ import * as nodePath from "node:path";
 // <runnable-embeds> GENERATED — do not edit by hand; run `npm run generate:runnable-embeds`
 import { createHash } from "node:crypto";
 import { type Stats, closeSync, constants as fsConstants, fstatSync, lstatSync, openSync, readSync, readdirSync, realpathSync, statSync } from "node:fs";
-import { join, parse, resolve, sep } from "node:path";
-export const RUNNABLE_SET_STAMP = "sha256:f74882e4fe929ba74bb92dbdbda486de6414c4c44b1e6971a0544f01fded944d";
+import { isAbsolute, join, parse, relative, resolve, sep } from "node:path";
+export const RUNNABLE_SET_STAMP = "sha256:7de9de3e75103e903a698443503d930792cfd55db334d4dd0dc056aef79a6775";
 export const RUNNABLE_SET = Object.freeze(["claim.js", "note.js", "recover.js", "run-bounded.js", "state-check.js", "state-roll.js", "trace-render.js", "upstream.js"] as const);
 export const RUNNABLE_SELF = "state-check.js";
 // from install/state-layout.ts
@@ -1790,6 +1790,13 @@ export function isWithin(real: string, boundary: string): boolean {
   const prefix = boundary.endsWith(sep) ? boundary : `${boundary}${sep}`;
   return real === boundary || real.startsWith(prefix);
 }
+export function relBelowRoot(root: string, composed: string): string | null {
+  const p = resolve(composed);
+  if (p === root || !isWithin(p, root)) return null;
+  const rel = relative(root, p);
+  if (rel === "" || isAbsolute(rel) || rel === ".." || rel.startsWith(`..${sep}`)) return null;
+  return rel.split(sep).join("/");
+}
 export const ROOT_CHAIN_LINK_REFUSAL =
   "is a symbolic link, and no symbolic link below the repository root is followed on the way to a state path";
 export function rootChainOf(rel: string): string[] {
@@ -3129,10 +3136,12 @@ function contextTasks(contextReal: string): string[] {
  * reader then cannot find vanished, and is refused, never missing. Every refusal is could-not-run.
  */
 function readTraceText(path: string): string | null {
-  // The trace model composes `<root>/<rel>`; the embedded isWithin, the one boundary predicate, decides that it is
-  // below the root (IN-13, plan 37-35), and the repository-relative path is `/`-joined for the root-chain owner.
-  if (!isWithin(path, root) || path === root) couldNotRun(`the trace file ${path} is not below the repository root, so it was not read.`);
-  const rel = nodePath.relative(root, path).split(nodePath.sep).join("/");
+  // The trace model composes `<root>/<rel>`; the embedded relBelowRoot, the one boundary predicate for composed
+  // paths, decides that it is below the root and gives the `/`-joined repository-relative path for the root-chain
+  // owner (IN-13, plan 37-35; plan 50-02, C1, D-15), so a `/`-composed path is below the root on win32 too.
+  const below = relBelowRoot(root, path);
+  if (below === null) couldNotRun(`the trace file ${path} is not below the repository root, so it was not read.`);
+  const rel = below;
   const at = locate(rel);
   if (at.kind === "absent") return null;
   if (at.kind === "error") couldNotRun(`cannot resolve the trace file ${rel}: ${at.reason}.`);

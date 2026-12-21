@@ -44,7 +44,7 @@ linkSync, unlinkSync, mkdirSync, openSync, fstatSync, readSync, closeSync, statS
 // asks it of every component of a repository-relative state path and refuses a symbolic link there.
 lstatSync, constants as fsConstants, } from "node:fs";
 import { homedir } from "node:os";
-import { basename, dirname, isAbsolute, join, parse, resolve, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, parse, relative, resolve, sep } from "node:path";
 import { CHECKPOINTS, CHECKPOINT_DEFAULTS, STRICTEST_MATRIX, canonicalizeDisposition, } from "./checkpoints.js";
 // ── The six note kinds (SCTX-01) ──────────────────────────────────────────────────────────────
 export const NOTE_KINDS = [
@@ -1997,6 +1997,24 @@ export function entryPresence(path) {
 export function isWithin(real, boundary) {
     const prefix = boundary.endsWith(sep) ? boundary : `${boundary}${sep}`;
     return real === boundary || real.startsWith(prefix);
+}
+/**
+ * The `/`-joined repository-relative path of `composed` when it is strictly below `root`, or null (Phase 50, plan
+ * 50-02, C1, D-15). The one boundary predicate for a path the trace model composed as `<root>/<rel>`: both runnables
+ * that read composed trace paths (trace-render's relOfPath and state-check's readTraceText) embed it, and keep no
+ * boundary test of their own. The composed path is resolved first, so on win32 its `/` becomes the host separator `\`
+ * and the drive is kept; isWithin then decides containment. Null for the root itself, an empty relative part
+ * (`<root>/`), a sibling sharing the root's name prefix, a `..` escape, and a relative form that is absolute (another
+ * drive, where `relative` cannot step across: research Pitfall 7).
+ */
+export function relBelowRoot(root, composed) {
+    const p = resolve(composed);
+    if (p === root || !isWithin(p, root))
+        return null;
+    const rel = relative(root, p);
+    if (rel === "" || isAbsolute(rel) || rel === ".." || rel.startsWith(`..${sep}`))
+        return null;
+    return rel.split(sep).join("/");
 }
 /** The reason phrase a symbolic link on the root chain carries (plan 37-33, D-20, CR-05). */
 export const ROOT_CHAIN_LINK_REFUSAL = "is a symbolic link, and no symbolic link below the repository root is followed on the way to a state path";

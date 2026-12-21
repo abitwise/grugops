@@ -2847,7 +2847,7 @@ describe("flagged: a link at .grugops/queue (plan 37-35)", () => {
 
 describe("IN-13 census: state-check keeps no hand-written boundary copy (plan 37-35)", () => {
   // Each clause is a soft expectation, so one run names every clause the source breaks.
-  it("over the hand-written part of state-check.ts (syntax tree): no insideRoot node, entryPresence only in runnableSkewFindings, every rootChainPresence call passes root first, no startsWith call mentions root, runnableSkewFindings and readTraceText call isWithin", () => {
+  it("over the hand-written part of state-check.ts (syntax tree): no insideRoot node, entryPresence only in runnableSkewFindings, every rootChainPresence call passes root first, no startsWith call mentions root, runnableSkewFindings calls isWithin and readTraceText calls relBelowRoot", () => {
     const source = handWrittenCheck();
     const insideRootNodes: string[] = [];
     const visit = (n: ts.Node): void => {
@@ -2877,11 +2877,15 @@ describe("IN-13 census: state-check keeps no hand-written boundary copy (plan 37
     const rootPrefix = calls.filter((c) => calleeName(c) === "startsWith" && c.arguments.some((a) => identifierTexts(a).has("root")));
     expect.soft(rootPrefix.map((c) => c.getText(source)), "a startsWith call whose argument mentions root").toEqual([]);
 
-    for (const fn of ["runnableSkewFindings", "readTraceText"]) {
+    // Plan 50-02 (C1, D-15): readTraceText asks the generated relBelowRoot, the one predicate for a path the trace
+    // model composed as `<root>/<rel>`, and keeps no isWithin test of its own over that `/`-composed spelling.
+    for (const [fn, predicate] of [["runnableSkewFindings", "isWithin"], ["readTraceText", "relBelowRoot"]] as const) {
       const named = calls.filter((c) => enclosingFunction(c) === fn).map(calleeName);
       expect(named.length, `PREMISE: ${fn} is in the hand-written part`).toBeGreaterThan(0);
-      expect.soft(named, `${fn} asks the generated isWithin`).toContain("isWithin");
+      expect.soft(named, `${fn} asks the generated ${predicate}`).toContain(predicate);
     }
+    const traceReadCalls = calls.filter((c) => enclosingFunction(c) === "readTraceText").map(calleeName);
+    expect.soft(traceReadCalls, "readTraceText keeps no isWithin test of its own").not.toContain("isWithin");
   });
 });
 

@@ -106,8 +106,8 @@ import * as nodePath from "node:path";
 // <runnable-embeds> GENERATED — do not edit by hand; run `npm run generate:runnable-embeds`
 import { createHash, randomUUID } from "node:crypto";
 import { type Stats, closeSync, constants as fsConstants, fstatSync, lstatSync, openSync, readSync, readdirSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
-import { join, parse, resolve, sep } from "node:path";
-export const RUNNABLE_SET_STAMP = "sha256:f74882e4fe929ba74bb92dbdbda486de6414c4c44b1e6971a0544f01fded944d";
+import { isAbsolute, join, parse, relative, resolve, sep } from "node:path";
+export const RUNNABLE_SET_STAMP = "sha256:7de9de3e75103e903a698443503d930792cfd55db334d4dd0dc056aef79a6775";
 export const RUNNABLE_SET = Object.freeze(["claim.js", "note.js", "recover.js", "run-bounded.js", "state-check.js", "state-roll.js", "trace-render.js", "upstream.js"] as const);
 export const RUNNABLE_SELF = "trace-render.js";
 // from install/state-layout.ts
@@ -802,6 +802,13 @@ export function isWithin(real: string, boundary: string): boolean {
   const prefix = boundary.endsWith(sep) ? boundary : `${boundary}${sep}`;
   return real === boundary || real.startsWith(prefix);
 }
+export function relBelowRoot(root: string, composed: string): string | null {
+  const p = resolve(composed);
+  if (p === root || !isWithin(p, root)) return null;
+  const rel = relative(root, p);
+  if (rel === "" || isAbsolute(rel) || rel === ".." || rel.startsWith(`..${sep}`)) return null;
+  return rel.split(sep).join("/");
+}
 export const ROOT_CHAIN_LINK_REFUSAL =
   "is a symbolic link, and no symbolic link below the repository root is followed on the way to a state path";
 export function rootChainOf(rel: string): string[] {
@@ -1274,15 +1281,17 @@ for (const rel of plan.keys()) regularFileAt(rel, rootChainPresence(root, rel, "
 
 /**
  * The repository-relative form, with `/` separators, of a path the trace model composed under the root. Whether it
- * is under the root is the generated isWithin's answer, the one boundary predicate (37-REVIEW.md IN-13, plan 37-34):
- * the renderer keeps no boundary test of its own. A path that is not under the root, or is the root itself, is
- * could-not-run by name: the trace model only composes paths below the root, so this never decides a pass. A listed
+ * is under the root, and its relative form, is the generated relBelowRoot's answer, the one boundary predicate for
+ * composed paths (37-REVIEW.md IN-13, plan 37-34; plan 50-02, C1, D-15): the renderer keeps no boundary test of its
+ * own, so a `/`-composed path is below the root on win32 too. A path that is not under the root, or is the root
+ * itself, is could-not-run by name: the trace model only composes paths below the root, so this never decides a pass. A listed
  * name the state layout cannot hold (a backslash in it) is could-not-run by name too, on the generated rootChainOf's
  * own rule, so it never reaches the owner as an unexpected throw.
  */
 function relOfPath(path: string): string {
-  if (!isWithin(path, root) || path === root) couldNotRun(`the path ${path} is not below the repository root.`);
-  const rel = nodePath.relative(root, path).split(nodePath.sep).join("/");
+  const below = relBelowRoot(root, path);
+  if (below === null) couldNotRun(`the path ${path} is not below the repository root.`);
+  const rel = below;
   try {
     rootChainOf(rel);
   } catch (e) {

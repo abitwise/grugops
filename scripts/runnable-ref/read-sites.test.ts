@@ -2463,11 +2463,21 @@ function callsNamed(sf: ts.SourceFile, name: string): string[] {
  * 2026-10-24, plan 37-38: trace-render 1 (relOfPath, plan 37-34), state-check 2 (readTraceText and
  * runnableSkewFindings, plan 37-35), state-roll 1 (the check after the roll creates the archive directory, at the top
  * level, plan 37-36).
+ * 2026-12-21, plan 50-02 (C1, D-15): relOfPath and readTraceText ask the generated relBelowRoot instead, the one
+ * predicate for a path the trace model composed as `<root>/<rel>` (RELBELOWROOT_CALLS below), so trace-render keeps no
+ * isWithin call of its own and state-check keeps one (runnableSkewFindings, a real path, not a composed one).
  */
 const ISWITHIN_CALLS: Record<Runnable, readonly string[]> = {
-  "trace-render": ["relOfPath:path,root"],
-  "state-check": ["readTraceText:path,root", "runnableSkewFindings:hereReal,root"],
+  "trace-render": [],
+  "state-check": ["runnableSkewFindings:hereReal,root"],
   "state-roll": ["<top>:made,root"],
+};
+
+/** The calls of the generated relBelowRoot in each runnable's hand-written part (plan 50-02, C1, D-15). */
+const RELBELOWROOT_CALLS: Record<Runnable, readonly string[]> = {
+  "trace-render": ["relOfPath:root,path"],
+  "state-check": ["readTraceText:root,path"],
+  "state-roll": [],
 };
 
 describe("IN-13: one boundary predicate across the three runnables (plan 37-38, D-19)", () => {
@@ -2491,6 +2501,9 @@ describe("IN-13: one boundary predicate across the three runnables (plan 37-38, 
       const calls = callsNamed(sf, "isWithin");
       console.log(`ISWITHIN_CALLS ${name}: ${calls.length} (${calls.join("; ")})`);
       expect(calls).toEqual(ISWITHIN_CALLS[name]);
+      expect(callsNamed(sf, "relBelowRoot"), `${name}.ts asks the generated relBelowRoot only at the pinned positions`).toEqual(
+        RELBELOWROOT_CALLS[name],
+      );
     });
 
     it(`${name}.js defines isWithin exactly once (the generated one)`, () => {

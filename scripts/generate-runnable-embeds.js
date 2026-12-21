@@ -289,6 +289,11 @@ export function runnableSpecs(set) {
  * function, so a checkout under an 8.3 short name (RUNNER~1 on windows-latest) is the top of its git checkout and the
  * inside-the-product refusal cannot fail open on a mixed spelling (research Pitfall 1). scripts/upstream-git.ts imports
  * it from scripts/context-io.ts, an earlier authority of the same row. EMBED_SPEC_COUNT stays 9.
+ * Plan 50-02 (2026-12-21, WIN-01, C1, D-15) adds scripts/context-io.ts relBelowRoot to the state-check.ts and
+ * trace-render.ts rows: readTraceText and relOfPath ask that one predicate whether a path the trace model composed as
+ * `<root>/<rel>` is strictly below the root, and take its `/`-joined relative path, instead of a hand-written isWithin
+ * test over the `/`-composed spelling, which on win32 (host separator `\`) put no composed path below the root.
+ * relBelowRoot reaches isWithin, a root of both rows already. EMBED_SPEC_COUNT stays 9.
  */
 export const EMBED_SPECS = Object.freeze([
     {
@@ -379,6 +384,7 @@ export const EMBED_SPECS = Object.freeze([
                     "listContextTasks",
                     "rootChainPresence",
                     "isWithin",
+                    "relBelowRoot",
                     "ROOT_CHAIN_LINK_REFUSAL",
                     "HUMAN_STAMP_RE",
                 ],
@@ -439,6 +445,7 @@ export const EMBED_SPECS = Object.freeze([
                     "listContextTasks",
                     "rootChainPresence",
                     "isWithin",
+                    "relBelowRoot",
                     "ROOT_CHAIN_LINK_REFUSAL",
                 ],
             },

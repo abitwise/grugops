@@ -1763,7 +1763,7 @@ describe("READ-1 round 2: a listed trace-directory name the state layout cannot 
 
 describe("IN-13 census: trace-render keeps no hand-written boundary copy", () => {
   // Each clause is a soft expectation, so one run names every clause the source breaks.
-  it("over the hand-written part of trace-render.ts (syntax tree): no insideRoot node, no entryPresence call, every rootChainPresence call passes root first, no startsWith call mentions root, relOfPath calls isWithin", () => {
+  it("over the hand-written part of trace-render.ts (syntax tree): no insideRoot node, no entryPresence call, every rootChainPresence call passes root first, no startsWith call mentions root, relOfPath calls relBelowRoot", () => {
     const source = handWritten("trace-render.ts");
     const insideRootNodes: string[] = [];
     const visit = (n: ts.Node): void => {
@@ -1805,7 +1805,11 @@ describe("IN-13 census: trace-render keeps no hand-written boundary copy", () =>
 
     const relOfPath = functionsNamed(source, "relOfPath");
     expect(relOfPath, "PREMISE: one hand-written relOfPath").toHaveLength(1);
-    expect.soft(callsIn(relOfPath[0] as ts.Node).map(calledName), "relOfPath asks the generated isWithin").toContain("isWithin");
+    // Plan 50-02 (C1, D-15): relOfPath asks the generated relBelowRoot, the one predicate for a composed path, and keeps
+    // no isWithin test of its own over the `/`-composed spelling (which on win32 put no composed path below the root).
+    const relOfPathCalls = callsIn(relOfPath[0] as ts.Node).map(calledName);
+    expect.soft(relOfPathCalls, "relOfPath asks the generated relBelowRoot").toContain("relBelowRoot");
+    expect.soft(relOfPathCalls, "relOfPath keeps no isWithin test of its own").not.toContain("isWithin");
   });
 });
 
