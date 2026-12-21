@@ -1748,7 +1748,9 @@ describe("D-33 (WR-20): the unusable-marker remedy, followed as printed", () => 
     expect(step.stdout, "install did not choose Claude Code because .claude is there").toMatch(/^agents: Claude Code \(detected: \.claude\)$/m);
     expect(existsSync(F), `the printed install wrote under the foreign kit home\n${step.stdout}`).toBe(false);
     const after = readMarkerObject(w.target);
-    expect(pathText(String(after.target)), step.stdout).toBe(pathText(w.target));
+    // install records its target by real path (realTargetPath, realpathSync.native): on Windows that is the long name of
+    // the runner's temp directory, where the world's own path keeps the 8.3 short one (Phase 50, W50-T002).
+    expect(pathText(String(after.target)), step.stdout).toBe(realTargetPath(w.target));
     expect(pathText(String(after.grugopsHome)), step.stdout).toBe(pathText(join(w.home, ".grugops")));
   }, 600_000);
 });
