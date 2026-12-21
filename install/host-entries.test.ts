@@ -25,7 +25,7 @@ import { spawnSync } from "node:child_process";
 import { HOST_TOOLS, HOST_TOOL_COUNT, ROUTE_POINTERS, KIT_ROUTE, AGENT_SKILL_REL, ANTIGRAVITY_AGENT_REL, agentFlag, launchSession, type HostTool } from "./host-tools.js";
 import { renderedEntryRels } from "../scripts/generate-host-entries.js";
 import { LEGACY_ADAPTER_KINDS, contentRecord, fileRecord } from "./install-marker.js";
-import { INSTALL_JS, MARKER_REL, PI_SUBAGENTS_DECLARATION, REPO_ROOT, hostSetSource, pathText, runInstall, runUninstall, snapshotTree, spawnBin, type Run } from "./installer-paths.test-support.js";
+import { INSTALL_JS, MARKER_REL, PI_SUBAGENTS_DECLARATION, REPO_ROOT, hostSetSource, pathText, runInstall, runPrintedCommand, runUninstall, snapshotTree, spawnBin, type Run } from "./installer-paths.test-support.js";
 import { srcHostSubagentFiles } from "./kit-source.js";
 import { stageShapeOrSkip, skipLine } from "../scripts/check-platform-shapes.js";
 import { fileRecords, markerLedger, readMarkerObject, withLedger, withoutAgentsField } from "./ledger.test-support.js";
@@ -909,4 +909,36 @@ describe("pi-subagents check (47-11)", () => {
     expectSkipped(r);
     expect(snapshotTree(at(row.target, ".pi/agents")), "the skipped run changed a Pi sub-agent file").toBe(agentsBefore);
   }, 240_000);
+});
+
+// ── the harness home is the child's home on every OS (Phase 50, C3, W50-T004 and W50-T005) ────────────────────────────
+// Node's os.homedir() "On Windows, it uses the USERPROFILE environment variable if defined" (Node os docs), so a helper
+// that hands a spawned installer a scratch home through HOME alone lets it read the runner's real profile on Windows:
+// the start run's pi-subagents reds. The support module has no test module of its own, so its two home-setting sites are
+// held here: spawnBin, through a child that prints what it sees, and runPrintedCommand, through its premise.
+describe("the harness home is the spawned child's home on every OS (Phase 50, C3)", () => {
+  const probe = join(ROOT, "homedir-probe.mjs");
+  writeFileSync(
+    probe,
+    'import { homedir } from "node:os";\nprocess.stdout.write(JSON.stringify({ homedir: homedir(), USERPROFILE: process.env.USERPROFILE ?? null }));\n',
+  );
+
+  it("spawnBin with a scratch home: the child's os.homedir() and USERPROFILE are that home", () => {
+    const home = mkdtempSync(join(ROOT, "home-"));
+    const r = spawnBin(probe, [], ROOT, join(home, ".grugops"), { home });
+    expect(r.status, r.stderr).toBe(0);
+    const seen = JSON.parse(r.stdout) as { homedir: string; USERPROFILE: string | null };
+    expect(seen.homedir, "the child's os.homedir() is not the scratch home").toBe(home);
+    expect(seen.USERPROFILE, "the child's USERPROFILE is not the scratch home").toBe(home);
+  });
+
+  it("runPrintedCommand with a scratch home: the child's environment holds it as HOME and as USERPROFILE", () => {
+    const home = mkdtempSync(join(ROOT, "home-"));
+    const target = mkdtempSync(join(ROOT, "t-"));
+    const q = (s: string): string => "'" + s + "'";
+    const text = "`GRUGOPS_HOME=" + q(join(home, ".grugops")) + " INSTALL_MODE=copy GRUGOPS_SRC=" + q(REPO_ROOT) + " node " + q(INSTALL_JS) + " --target " + q(target) + " --check`";
+    const r = runPrintedCommand(text, { home, timeoutMs: 120_000 });
+    expect(r.premise.home, "the child's HOME is not the scratch home").toBe(home);
+    expect(r.premise.userProfile, "the child's USERPROFILE is not the scratch home").toBe(home);
+  }, 180_000);
 });

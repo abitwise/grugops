@@ -825,6 +825,10 @@ export interface PrintedRun extends Run {
     readonly targetBeforeRun: string | undefined;
     /** Whether the conflicting TARGET directory is still empty after the run (false means the command wrote into it). */
     readonly conflictingTargetEmpty: boolean;
+    /** The HOME the child's environment held: the required scratch `home`. */
+    readonly home: string | undefined;
+    /** The USERPROFILE the child's environment held (Phase 50, C3): the scratch `home` too, since os.homedir() reads it on Windows. */
+    readonly userProfile: string | undefined;
   };
 }
 
@@ -961,6 +965,8 @@ export function runPrintedCommand(
           conflictingTarget,
           targetBeforeRun,
           conflictingTargetEmpty: readdirSync(conflictingTarget).length === 0,
+          home: env.HOME,
+          userProfile: env.USERPROFILE,
         },
       };
     } finally {
