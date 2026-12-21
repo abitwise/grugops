@@ -425,6 +425,7 @@ const ALLOCATE_512M =
   "const keep = []; for (let i = 0; i < 64; i++) keep.push(Buffer.alloc(8 * 1024 * 1024, 1)); setInterval(() => {}, 1000);";
 
 describe("the memory cap in a systemd user scope (BOUND-02, D-06, D-07)", () => {
+  // W50-T127: platform: no systemd user scope off Linux, so the memory cap and the scope route cannot run
   it.skipIf(MEMORY_SKIP !== null)("the first stderr line names the applied cap: 25% of total RAM as GiB with one decimal", () => {
     const cwd = mkTmp("grugops-run-bounded-scope-");
     const r = run(cwd, ["--", process.execPath, "-e", "process.exit(0)"]);
@@ -433,6 +434,7 @@ describe("the memory cap in a systemd user scope (BOUND-02, D-06, D-07)", () => 
     expect(lines(r)[0]).toBe(`run-bounded: time 600 s enforced; memory ${cap} enforced (systemd scope)`);
   });
 
+  // W50-T128: platform: no systemd user scope off Linux, so the memory cap and the scope route cannot run
   it.skipIf(MEMORY_SKIP !== null)("--memory 64M on a command holding 512 MiB exits 123 with the named last line, and no unit is left", () => {
     const cwd = mkTmp("grugops-run-bounded-oom-");
     const r = run(cwd, ["--time", "60", "--memory", "64M", "--", process.execPath, "-e", ALLOCATE_512M]);
@@ -444,6 +446,7 @@ describe("the memory cap in a systemd user scope (BOUND-02, D-06, D-07)", () => 
     expect(unitsOfRun(r.pid), "reset-failed leaves no grugops-bounded-* unit of this run behind").toEqual([]);
   });
 
+  // W50-T129: platform: no systemd user scope off Linux, so the memory cap and the scope route cannot run
   it.skipIf(MEMORY_SKIP !== null)("a command found but not executable is exit 126 inside the scope path, never systemd-run's own 1", () => {
     const cwd = mkTmp("grugops-run-bounded-noexec-");
     const file = join(cwd, "not-executable");
@@ -493,11 +496,19 @@ describe("no systemd user scope: the time limit only (D-06)", () => {
 });
 
 describe("a termination signal to run-bounded stops the child's tree (D-07)", () => {
-  for (const [label, env] of [
-    ["the default route", (): NodeJS.ProcessEnv => ({ ...process.env })],
-    ["the no-scope route", (): NodeJS.ProcessEnv => ({ ...process.env, PATH: emptyPath() })],
+  // On Windows these two cases skip (decided by the named human at the 50-03 checkpoint, option option-a): Windows has
+  // no SIGTERM a process can listen for, and Node ends the target at once, so run-bounded's listener never runs. The
+  // residual this leaves, an outside stop of run-bounded on Windows leaving its command running, is recorded in the
+  // run-bounded.ts header, in docs/usage.md and in .planning/todos/pending/windows-run-bounded-external-stop.md.
+  for (const [label, triageId, env] of [
+    ["the default route", "W50-T184", (): NodeJS.ProcessEnv => ({ ...process.env })],
+    ["the no-scope route", "W50-T185", (): NodeJS.ProcessEnv => ({ ...process.env, PATH: emptyPath() })],
   ] as const) {
-    it(`${label}: SIGTERM kills the child and run-bounded exits 143 with the named last line`, async () => {
+    it(`${label}: SIGTERM kills the child and run-bounded exits 143 with the named last line`, async (ctx) => {
+      ctx.skip(
+        process.platform === "win32",
+        `${triageId}: Windows has no SIGTERM listener; Node ends the target at once (child_process docs)`,
+      );
       const cwd = mkTmp("grugops-run-bounded-sigterm-");
       const pidFile = join(cwd, "child.pid");
       const script = `require('node:fs').writeFileSync(process.env.PID_FILE, String(process.pid)); ${NEVER_ENDS}`;
@@ -612,10 +623,15 @@ function leftMode(mode: "--check-left" | "--stop-left", handle: string): Ran {
   return run(mkTmp("grugops-run-bounded-mode-"), [mode, handle], { ...process.env, PATH: emptyPath() });
 }
 
-const POSIX_SKIP = process.platform === "win32" ? "Windows looks for nothing left running (phase 50, WIN-03)" : null;
+/** Windows has no process groups or systemd scopes, so run-bounded refuses --check-left and --stop-left there. */
+const POSIX_SKIP =
+  process.platform === "win32"
+    ? "W50-T145: Windows has no process groups or systemd scopes, so run-bounded refuses --check-left and --stop-left there"
+    : null;
 const LINUX_SKIP = process.platform !== "linux" ? `not Linux (${process.platform}), so no /proc to read start times from` : null;
 
 describe("left running off the scope route: reported with a handle, never stopped by the run (plan 49-15, D-25, WR-09)", () => {
+  // W50-T130: platform: no /proc start times or process groups off Linux; on Windows --check-left/--stop-left are refused
   it.skipIf(LINUX_SKIP !== null)("tracer: a child left in the command's group is named with a handle, still runs, and --check-left / --stop-left act on it", async () => {
     const cwd = mkTmp("grugops-run-bounded-left-");
     const pidFile = join(cwd, "children.pid");
@@ -643,6 +659,7 @@ describe("left running off the scope route: reported with a handle, never stoppe
     expect(after.stdout).toBe(`nothing left ${handle}\n`);
   });
 
+  // W50-T131: platform: no /proc start times or process groups off Linux; on Windows --check-left/--stop-left are refused
   it.skipIf(LINUX_SKIP !== null)("the command's own exit 3 passes through, with the same line before the last", async () => {
     const cwd = mkTmp("grugops-run-bounded-left-3-");
     const pidFile = join(cwd, "children.pid");
@@ -656,7 +673,7 @@ describe("left running off the scope route: reported with a handle, never stoppe
     expect(await goneWithin(pid, 3000)).toBe(true);
   });
 
-  it.skipIf(POSIX_SKIP !== null)("a child that ends by itself about 200 ms after the command gives no line", () => {
+  it("a child that ends by itself about 200 ms after the command gives no line", () => {
     const cwd = mkTmp("grugops-run-bounded-left-short-");
     const pidFile = join(cwd, "children.pid");
     const r = run(cwd, ["--", process.execPath, "-e", leaveScript(1, 0, "setTimeout(() => {}, 200)")], {
@@ -670,7 +687,7 @@ describe("left running off the scope route: reported with a handle, never stoppe
     expect(lines(r).at(-1)).toBe("run-bounded: finished with exit 0");
   });
 
-  it.skipIf(POSIX_SKIP !== null)("a command that leaves nothing gives no line and takes no longer than before, within two seconds", () => {
+  it("a command that leaves nothing gives no line and takes no longer than before, within two seconds", () => {
     const cwd = mkTmp("grugops-run-bounded-left-none-");
     const r = run(cwd, ["--", process.execPath, "-e", "process.exit(0)"], { ...process.env, PATH: emptyPath() });
     expect(r.status, r.stderr).toBe(0);
@@ -678,6 +695,7 @@ describe("left running off the scope route: reported with a handle, never stoppe
     expect(r.ms).toBeLessThan(2000);
   });
 
+  // W50-T134: platform: no /proc start times or process groups off Linux; on Windows --check-left/--stop-left are refused
   it.skipIf(LINUX_SKIP !== null)("six children: the line names five and says `and 1 more`, and --stop-left stops all six", async () => {
     const cwd = mkTmp("grugops-run-bounded-left-six-");
     const pidFile = join(cwd, "children.pid");
@@ -693,6 +711,7 @@ describe("left running off the scope route: reported with a handle, never stoppe
     for (const pid of pids) expect(await goneWithin(pid, 3000), `child ${pid} still runs`).toBe(true);
   });
 
+  // W50-T135: platform: no /proc start times or process groups off Linux; on Windows --check-left/--stop-left are refused
   it.skipIf(LINUX_SKIP !== null)("a child whose name holds a control character is printed without it", async () => {
     const cwd = mkTmp("grugops-run-bounded-left-name-");
     const fifo = join(cwd, "ff");
@@ -721,6 +740,7 @@ describe("left running off the scope route: reported with a handle, never stoppe
     expect(await goneWithin(pid, 3000)).toBe(true);
   });
 
+  // W50-T136: platform: no /proc start times or process groups off Linux; on Windows --check-left/--stop-left are refused
   it.skipIf(LINUX_SKIP !== null)("the reviewer's `bash -c 'sleep 12 & echo started'` under --time 3: exit 0, the sleep named, and --stop-left stops it", async () => {
     const onPath = (name: string): string | undefined =>
       (process.env.PATH ?? "")
@@ -796,6 +816,7 @@ function scopeMode(mode: "--check-left" | "--stop-left", handle: string): Ran {
 }
 
 describe("left running on the scope route: the unit is the handle (plan 49-15, D-25, IN-01)", () => {
+  // W50-T137: platform: no systemd user scope off Linux, so the memory cap and the scope route cannot run
   it.skipIf(MEMORY_SKIP !== null)("a leftover in the group and one started detached are both named with the unit as handle; --stop-left stops both and no unit is left", async () => {
     const cwd = mkTmp("grugops-run-bounded-scope-left-");
     const pidFile = join(cwd, "children.pid");
@@ -829,6 +850,7 @@ describe("left running on the scope route: the unit is the handle (plan 49-15, D
     expect(unitsOfRun(r.pid)).toEqual([]);
   });
 
+  // W50-T138: platform: no systemd user scope off Linux, so the memory cap and the scope route cannot run
   it.skipIf(MEMORY_SKIP !== null)("--check-left after systemd ended the scope at its time limit prints nothing left, exits 0 and clears the failed unit", async () => {
     const cwd = mkTmp("grugops-run-bounded-scope-timeout-");
     const pidFile = join(cwd, "children.pid");
@@ -844,6 +866,7 @@ describe("left running on the scope route: the unit is the handle (plan 49-15, D
     expect(unitsOfRun(r.pid)).toEqual([]);
   });
 
+  // W50-T139: platform: no systemd user scope off Linux, so the memory cap and the scope route cannot run
   it.skipIf(MEMORY_SKIP !== null)("a SIGTERM as soon as the first line appears ends with no unit of this run listed (IN-01)", async () => {
     const cwd = mkTmp("grugops-run-bounded-scope-early-");
     const p = spawn(process.execPath, [HOST_JS, "--", process.execPath, "-e", NEVER_ENDS], { cwd, stdio: ["ignore", "ignore", "pipe"] });
@@ -861,6 +884,7 @@ describe("left running on the scope route: the unit is the handle (plan 49-15, D
     expect(unitsOfRun(runPid), stderr).toEqual([]);
   });
 
+  // W50-T140: platform: no systemd user scope off Linux, so the memory cap and the scope route cannot run
   it.skipIf(MEMORY_SKIP !== null)("a run that leaves nothing ends with no unit of this run listed", () => {
     const cwd = mkTmp("grugops-run-bounded-scope-none-");
     const r = run(cwd, ["--", process.execPath, "-e", "process.exit(0)"]);
@@ -870,6 +894,7 @@ describe("left running on the scope route: the unit is the handle (plan 49-15, D
     expect(unitsOfRun(r.pid)).toEqual([]);
   });
 
+  // W50-T141: platform: no systemd user scope off Linux, so the memory cap and the scope route cannot run
   it.skipIf(MEMORY_SKIP !== null)("the time limit still kills the whole tree on the scope route, and no unit is left (D-01, IN-01)", () => {
     const cwd = mkTmp("grugops-run-bounded-scope-time-");
     const r = run(cwd, ["--time", "2", "--", process.execPath, "-e", NEVER_ENDS]);
@@ -898,6 +923,7 @@ describe("a forged or stale handle stops nothing (plan 49-15, D-25, T-49-69)", (
     return start as string;
   }
 
+  // W50-T142: platform: no /proc start times or process groups off Linux; on Windows --check-left/--stop-left are refused
   it.skipIf(LINUX_SKIP !== null)("the caller's own group is refused, and the process the handle names still runs", async () => {
     // A detached wrapper W leads a new group, starts a witness S and a waiter X in it, and exits. X waits until W has
     // ended, then runs `--stop-left group-W-S.<start>`, so run-bounded's own group is the handle's group, which has no
@@ -940,6 +966,7 @@ describe("a forged or stale handle stops nothing (plan 49-15, D-25, T-49-69)", (
     expect(alive(witness), "the witness still runs").toBe(true);
   });
 
+  // W50-T143: platform: no /proc start times or process groups off Linux; on Windows --check-left/--stop-left are refused
   it.skipIf(LINUX_SKIP !== null)("a group whose leader still runs is refused, and the leader still runs", async () => {
     const pid = leader();
     const handle = `group-${pid}-${pid}.${await started(pid)}`;
@@ -951,6 +978,7 @@ describe("a forged or stale handle stops nothing (plan 49-15, D-25, T-49-69)", (
     expect(alive(pid)).toBe(true);
   });
 
+  // W50-T144: platform: no /proc start times or process groups off Linux; on Windows --check-left/--stop-left are refused
   it.skipIf(LINUX_SKIP !== null)("witnesses that all ended, or a start time that differs, are refused, and the members still run", async () => {
     const cwd = mkTmp("grugops-run-bounded-forged-");
     const pidFile = join(cwd, "children.pid");
@@ -975,6 +1003,7 @@ describe("a forged or stale handle stops nothing (plan 49-15, D-25, T-49-69)", (
     expect(await goneWithin(pid, 3000)).toBe(true);
   });
 
+  // W50-T145: platform: no process groups or systemd scopes on Windows; --check-left/--stop-left are refused there
   it.skipIf(POSIX_SKIP !== null)("a scope handle whose run-bounded pid still runs is refused for --stop-left", async () => {
     const pid = leader();
     await started(pid).catch(() => "");

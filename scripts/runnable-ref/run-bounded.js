@@ -72,14 +72,16 @@
 // without a shell, so such a command is refused with a line telling the caller to pass `cmd.exe /d /c <file> ...`
 // explicitly. Nothing is ever stopped by its name or by matching a command line. run-bounded's own stops never signal
 // after the reap; the only signal after it is `--stop-left`, which proves the group first (LEFT RUNNING).
-//   SIGINT, SIGTERM and SIGHUP sent to run-bounded stop the command's tree (and the scope), then run-bounded prints
-// `stopped by <SIGNAL>` and exits 128 plus the signal number. It listens for them before it prints its first line, so
-// a signal sent as soon as that line appears is handled the same way.
+//   On POSIX, SIGINT, SIGTERM and SIGHUP sent to run-bounded stop the command's tree (and the scope), then
+// run-bounded prints `stopped by <SIGNAL>` and exits 128 plus the signal number. It listens for them before it prints
+// its first line, so a signal sent as soon as that line appears is handled the same way.
 //   Residuals, recorded rather than hidden: off the scope route a process that calls setsid leaves the group and
 // escapes the group kill (T-49-02), and a SIGKILL of run-bounded itself, which cannot be forwarded, leaves the command
 // unbounded; on the scope route RuntimeMaxSec still ends it (M5). A systemd-run that fails after the probe passed
 // exits 1, which passes through as the command's 1. On Windows a grandchild whose parent already exited is not in the
-// `/T` tree, and the Windows branch is not run in this repository's tests (Windows CI is phase 50, WIN-03).
+// `/T` tree. On Windows an outside stop of run-bounded leaves the command running: Windows has no SIGTERM a process can
+// listen for, and Node ends the target at once, so no listener runs and nothing stops the tree. The time limit and the
+// tree kill are not affected. The Windows time limit and tree kill run in this repository's tests on windows-latest CI.
 // LEFT RUNNING (plan 49-15, D-25, WR-09). When the command ends with no limit fired and no signal forwarded,
 // run-bounded looks every 50 ms, for at most half a second (LEFTOVER_GRACE_MS), for processes it left: off the scope
 // route the members of the command's process group that are not zombies, read from /proc on Linux and from `ps -A`
@@ -106,8 +108,8 @@
 // process that called setsid is neither seen nor stopped off the scope route (T-49-02); a leftover that holds the
 // command's output open keeps a caller that reads that output waiting; a scope that systemd ended at its time limit
 // stays listed as failed until a check or a stop; a witness that left the group and joined it again, or a pid reused in
-// the moment between the proof and the signal, is not caught; on Windows nothing is looked for (`UNKNOWN - verify`,
-// phase 50, WIN-03); and the listing through `ps` on macOS is `UNKNOWN - verify`.
+// the moment between the proof and the signal, is not caught; on Windows nothing left running is looked for, by design;
+// and the listing through `ps` on macOS is `UNKNOWN - verify`.
 // BUILTINS ONLY. A host runs this file with no kit and no node_modules, so it imports `node:` builtins and nothing
 // else, as namespaces, so the names the generated region imports never collide with its own.
 //
@@ -914,7 +916,7 @@ function leftMode(argv) {
             "(grugops-bounded-<pid>-<8 hex>, or group-<pgid>-<pid>.<start> with one to five witnesses)");
     }
     if (process.platform === "win32") {
-        refuse("--check-left and --stop-left do not run on Windows, where run-bounded looks for nothing left running (phase 50, WIN-03)");
+        refuse("--check-left and --stop-left do not run on Windows, where run-bounded looks for nothing left running");
     }
     if (handle.kind === "group")
         groupMode(mode === "--stop-left", raw, handle);
@@ -1078,7 +1080,7 @@ child.on("exit", (code, signal) => {
             finishTime();
     }
     // What the command left running is reported, never stopped (D-25); the line comes before the last line, and a scope
-    // that holds it is left for the Orchestrator. Windows looks for nothing (phase 50, WIN-03).
+    // that holds it is left for the Orchestrator. Windows looks for nothing, by design.
     const pid = child?.pid;
     let left = null;
     if (route?.kind === "group" && pid !== undefined)
