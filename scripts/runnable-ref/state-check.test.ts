@@ -996,6 +996,15 @@ describe("state-check.js — every build-request file passes through the one gra
     const oldJs = join(scratch, "state-check.js");
     writeFileSync(oldJs, old.stdout);
     const then = spawnSync(process.execPath, [oldJs, root], { encoding: "utf8", cwd: scratch });
+    // win32: the released v3.0.0 state-check carries C1 (fixed in bf00b389 for the current runnables; W50-T176,
+    // decided by the named human at the 50-02 checkpoint, option assert-v300-c1): it finds no composed trace path below
+    // the root and stops with exit 2 and its could-not-run line. A tagged release cannot change, so that is asserted.
+    if (process.platform === "win32") {
+      expect(then.status, `${then.stdout}${then.stderr}`).toBe(2);
+      expect(then.stdout, `${then.stdout}${then.stderr}`).toBe("");
+      expect(then.stderr).toContain("is not below the repository root, so it was not read.");
+      return;
+    }
     expect(then.status, `${then.stdout}${then.stderr}`).toBe(0);
     expect(withoutCounts(then.stdout)).toBe("No findings.\n");
   });

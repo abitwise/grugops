@@ -334,6 +334,19 @@ describe("build requests across versions (plan 45-05, BR-02)", () => {
   const findingLines = (out: string): string[] => out.split("\n").filter((l) => /^(FINDING|WARN|LAYOUT) /.test(l));
   const lastLine = (out: string): string | undefined => out.trimEnd().split("\n").at(-1);
 
+  /**
+   * What the v3.0.0 state-check does on win32 (plan 50-02, W50-T175, decided by the named human at the 50-02 checkpoint,
+   * option assert-v300-c1): the released v3.0.0 runnable carries C1, so it composes `<root>/<rel>` and finds no trace path
+   * below the root on win32; it stops with exit 2 and its C1 could-not-run line. The current runnables are fixed in
+   * bf00b389, and a tagged release cannot change, so on win32 the case asserts this real behavior instead of a pass.
+   */
+  const V300_CARRIES_C1 = process.platform === "win32";
+  const expectV300C1 = (r: Ran): void => {
+    expect(r.status, all(r)).toBe(2);
+    expect(r.stdout, all(r)).toBe("");
+    expect(r.stderr, all(r)).toContain("is not below the repository root, so it was not read.");
+  };
+
   /** The v3.0.0 state-check.js written into `<dir>/tools/grugops/` with the module package.json; returns its path. */
   function oldStateCheckIn(dir: string): string {
     const old = spawnSync("git", ["show", "v3.0.0:scripts/runnable-ref/state-check.js"], {
@@ -384,6 +397,11 @@ describe("build requests across versions (plan 45-05, BR-02)", () => {
     const oldJs = oldStateCheckIn(join(SCRATCH, `br-${++seq}`, "old"));
     for (const target of [v30Tree(), v31Tree()]) {
       const r = stateCheck(oldJs, target);
+      // win32: v3.0.0 carries C1 (fixed in bf00b389 for the current runnables), W50-T175.
+      if (V300_CARRIES_C1) {
+        expectV300C1(r);
+        continue;
+      }
       expect(r.status, all(r)).toBe(0);
       expect(findingLines(r.stdout), all(r)).toEqual([]);
       expect(lastLine(r.stdout), all(r)).toBe("No findings.");
@@ -404,9 +422,14 @@ describe("build requests across versions (plan 45-05, BR-02)", () => {
     }
     const target = v30Tree();
     const skewed = stateCheck(oldJs, target);
-    expect(skewed.status, all(skewed)).toBe(1);
-    const skewFindings = findingLines(skewed.stdout).filter((l) => l.endsWith("(runnable-version-skew)"));
-    expect(skewFindings.length, all(skewed)).toBeGreaterThan(0);
+    // win32: v3.0.0 carries C1 (fixed in bf00b389 for the current runnables), so it stops before its skew check, W50-T175.
+    if (V300_CARRIES_C1) {
+      expectV300C1(skewed);
+    } else {
+      expect(skewed.status, all(skewed)).toBe(1);
+      const skewFindings = findingLines(skewed.stdout).filter((l) => l.endsWith("(runnable-version-skew)"));
+      expect(skewFindings.length, all(skewed)).toBeGreaterThan(0);
+    }
     // A product declaring one synthetic source, run with the upstream.js in the same mixed directory.
     const env = fixtureEnv(join(base, "home"));
     const design = makeUpstream(join(base, "design"), { files: syntheticFiles(), objectFormat: "sha1", env });
