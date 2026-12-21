@@ -5,16 +5,16 @@ milestone_name: Branching, safe runs and roadmap
 current_phase: 50
 current_phase_name: Windows CI green
 status: executing
-stopped_at: Completed 50-03-PLAN.md
-last_updated: "2026-12-21T14:09:00.377Z"
+stopped_at: Completed 50-04-PLAN.md
+last_updated: "2026-12-21T18:39:46.035Z"
 last_activity: 2026-12-20
 last_activity_desc: Phase 50 execution started
-state_head: 59d5e4ae1c451328a934d6149e3ee945e37d0d63
+state_head: e20940bb5e932f40ce73d571bc37f23e9b4c6543
 progress:
   total_phases: 5
   completed_phases: 1
   total_plans: 36
-  completed_plans: 27
+  completed_plans: 28
   percent: 20
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-19 after Phase 49)
 ## Current Position
 
 Phase: 50 (Windows CI green) — EXECUTING
-Plan: 4 of 12
+Plan: 5 of 12
 Status: Ready to execute
 Last activity: 2026-12-20 — Phase 50 execution started
 
@@ -1070,6 +1070,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 50 P01 | 18 min | 3 tasks | 8 files |
 | Phase 50 P02 | 2h 31m | 3 tasks | 32 files |
 | Phase 50 P03 | 18min | 3 tasks | 7 files |
+| Phase 50 P04 | 197min | 3 tasks | 28 files |
 
 ## Accumulated Context
 
@@ -3086,6 +3087,10 @@ Recent decisions affecting current work:
 - [Phase 50]: 50-02: the three cases running the released v3.0.0 state-check assert its C1 stop (exit 2) on win32; decided by the named human at the 50-02 checkpoint, option assert-v300-c1
 - [Phase 50]: Plan 50-03 (D-07): the two run-bounded SIGTERM cases skip on win32 (W50-T184, W50-T185) and the Windows outside-stop residual is recorded in the run-bounded.ts header, docs/usage.md and .planning/todos/pending/windows-run-bounded-external-stop.md; decided by the named human at the 50-03 checkpoint, option option-a
 - [Phase 50]: run-bounded starts taskkill by its absolute path (TASKKILL_EXE: SystemRoot || windir || C:\Windows, System32, taskkill.exe), never by a PATH lookup (WIN-03, T-50-10)
+- [Phase 50]: uninstall.ts states every printed target in canonicalPathSpelling (COMMAND_TARGET), as install.ts does, so the doctor and the uninstaller print one text for one command on Windows
+- [Phase 50]: The copyKit cpSync takes a copy-everything filter so Node 22 uses its JS directory walk; its C++ CpSyncCopyDir reads a non-ASCII destination in the ANSI code page on Windows
+- [Phase 50]: The H0-H3 hand-written commands quote their path words; shellWords stays POSIX to keep checking the product's own quoting
+- [Phase 50]: The kit-home-holding-* opencode-permission arm skips on win32 (W50-T186, W50-T187): a platform skip, Windows cannot make that file name
 
 ### Pending Todos
 
@@ -3541,8 +3546,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-21T14:08:59.677Z
-Stopped at: Completed 50-03-PLAN.md
+Last session: 2026-12-21T18:39:45.564Z
+Stopped at: Completed 50-04-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
