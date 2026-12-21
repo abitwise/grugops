@@ -3931,14 +3931,13 @@ describe("validate-agent-factory.js — every BUDGETS key is checked (plan 37-02
     expect(lines.filter((l) => l.includes(`${TRACE_DIR_REL}/ABC-002.md`) && l.includes("not a regular file"))).toHaveLength(1);
   });
 
-  it("a FIFO ending .md in the NFR directory is reported by name in bounded time, never opened", () => {
+  it("a FIFO ending .md in the NFR directory is reported by name in bounded time, never opened", (ctx) => {
     const d = budgetTree();
     mkdirSync(join(d, NFR_DIR_REL), { recursive: true });
     const fifo = join(d, NFR_DIR_REL, "NFR-009.md");
     const skipped = stageShapeOrSkip("FIFO", fifo, "scripts/validate.test.ts: a FIFO in the NFR directory (plan 37-02)");
     if (skipped !== null) {
-      console.warn(skipLine(skipped, "the directory-ending-.md case beside this one (the same lstat rule)"));
-      return;
+      ctx.skip(`W50-T195: ${skipLine(skipped, "the directory-ending-.md case beside this one (the same lstat rule)")}`);
     }
     const r = spawnSync("node", [VALIDATOR_JS], {
       encoding: "utf8",
@@ -4018,14 +4017,13 @@ describe("validate-agent-factory.js — the build-request byte budget (plan 45-0
     expect(lines[0]).toContain("(BUDGETS.buildRequestBytes)");
   });
 
-  it("a FIFO named BR-2.md in the folder is reported as not a regular file in bounded time, never opened", () => {
+  it("a FIFO named BR-2.md in the folder is reported as not a regular file in bounded time, never opened", (ctx) => {
     const d = budgetTree();
     mkdirSync(join(d, BUILD_REQUESTS_REL), { recursive: true });
     const fifo = join(d, BUILD_REQUESTS_REL, "BR-2.md");
     const skipped = stageShapeOrSkip("FIFO", fifo, "scripts/validate.test.ts: a FIFO in the build-request folder (plan 45-04)");
     if (skipped !== null) {
-      console.warn(skipLine(skipped, "the NFR FIFO case of plan 37-02 (the same lstat rule)"));
-      return;
+      ctx.skip(`W50-T195: ${skipLine(skipped, "the NFR FIFO case of plan 37-02 (the same lstat rule)")}`);
     }
     const r = spawnSync("node", [VALIDATOR_JS], {
       encoding: "utf8",
@@ -4137,13 +4135,12 @@ describe("validate-agent-factory.js — every build-request file passes through 
     expect(out(r)).not.toContain(PLANTED_MARKER);
   });
 
-  it("a FIFO named `pipe` in the build-request folder is refused by its name in bounded time, never opened", () => {
+  it("a FIFO named `pipe` in the build-request folder is refused by its name in bounded time, never opened", (ctx) => {
     const d = budgetTree();
     mkdirSync(join(d, BUILD_REQUESTS_REL), { recursive: true });
     const skipped = stageShapeOrSkip("FIFO", join(d, BUILD_REQUESTS_REL, "pipe"), "scripts/validate.test.ts: a FIFO in the build-request folder (plan 45-04)");
     if (skipped !== null) {
-      console.warn(skipLine(skipped, "the build-request FIFO case of the byte budget (the same lstat rule)"));
-      return;
+      ctx.skip(`W50-T195: ${skipLine(skipped, "the build-request FIFO case of the byte budget (the same lstat rule)")}`);
     }
     const r = spawnSync("node", [VALIDATOR_JS], {
       encoding: "utf8",
@@ -4156,7 +4153,7 @@ describe("validate-agent-factory.js — every build-request file passes through 
     expect(untagged(errs[0] as string).startsWith(`${BUILD_REQUESTS_REL}/pipe: refused by the build-request grammar (bad-file-name): `)).toBe(true);
   });
 
-  it("a symbolic link named BR-3.md is the budget pass's not-a-regular-file finding and is never parsed", () => {
+  it("a symbolic link named BR-3.md is the budget pass's not-a-regular-file finding and is never parsed", (ctx) => {
     const d = budgetTree();
     plant(d, `${STATE_ROOT_REL}/elsewhere/BR-3.md`, buildRequestDoc({ id: "BR-3" }));
     mkdirSync(join(d, BUILD_REQUESTS_REL), { recursive: true });
@@ -4167,8 +4164,7 @@ describe("validate-agent-factory.js — every build-request file passes through 
       "scripts/validate.test.ts: a link in the build-request folder (plan 45-04)",
     );
     if (skipped !== null) {
-      console.warn(skipLine(skipped, "the FIFO case beside this one (the same lstat rule)"));
-      return;
+      ctx.skip(`W50-T195: ${skipLine(skipped, "the FIFO case beside this one (the same lstat rule)")}`);
     }
     const r = runFixture(d);
     expect(tagged(r, "ERROR"), out(r)).toEqual([]);
@@ -5177,6 +5173,8 @@ describe("upstream statement (plan 45-08, TRC-01)", () => {
     plant(root, `${CONTEXT_REL}/stray.txt`, "not a task\n");
     const env: NodeJS.ProcessEnv = {};
     const log = join(parent, "git-calls.log");
+    // W50-T201 (Phase 50, D-05): the recording git is a POSIX shell script named `git`, which Windows cannot run
+    // directly (as W50-T174), so on win32 this case asserts the output only, not that no git process ran.
     if (process.platform !== "win32") env.PATH = `${recordingGitDir(log)}:${process.env.PATH ?? ""}`;
     const withNotes = runCitation(root, undefined, env);
     expect(withNotes.stdout, out(withNotes)).toBe("ALL CHECKS PASSED\n");
@@ -5443,6 +5441,8 @@ describe("citation (plan 45-08, TRC-03)", () => {
     expect(r.status).toBe(1);
   });
 
+  // W50-T174 (Phase 50, D-05): the case counts git calls through recordingGitDir, a POSIX shell script named `git` put
+  // first on PATH (joined with `:`); Windows runs no shell script directly as a command, so the case cannot run there.
   it.skipIf(process.platform === "win32")("two tickets citing refs at one commit read the manifest once", () => {
     const w = citationWorld();
     citeTicket(w.root, "ABC-001", "In Development");

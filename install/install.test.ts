@@ -27,9 +27,11 @@
 //
 // Vitest globals:false (the repo default) → import test fns explicitly.
 
-import { describe, it, expect, afterEach, afterAll } from "vitest";
+import { describe, it, expect, afterEach, afterAll, type TestContext } from "vitest";
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import {
+  accessSync,
+  constants as fsConstants,
   appendFileSync,
   mkdtempSync,
   mkdirSync,
@@ -140,7 +142,9 @@ import { srcNestedAdapterFiles, srcHostSubagentFiles, MAX_WALK_ENTRIES, SOURCE_M
 // behind (plan 33-06, CAP-02). The expected kit root is spelled by canonicalPath below, which since plan
 // 34-12 delegates to the installer's own install/user-file.ts realTargetPath, not to scripts/posix-path.ts
 // toPosix (a second spelling that did not upper-case a drive letter).
-import { stageSymlinkOrSkip, stageShapeOrSkip, skipLine, type SkipEntry } from "../scripts/check-platform-shapes.js";
+// W50-T193 (Phase 50, D-04, D-05): a case whose fixture this host refuses calls ctx.skip with that row, so vitest reports
+// it skipped, never passed (it printed the row and returned before); each such note starts with the id.
+import { formatSkipEntry, hostCapabilityOrSkip, stageSymlinkOrSkip, stageShapeOrSkip, skipLine, type SkipEntry } from "../scripts/check-platform-shapes.js";
 // The installer's one spelling of a real path (plan 34-12): canonicalPath below delegates to it.
 import { realTargetPath } from "./user-file.js";
 // Plan 34.1-06 (D-23): the adapter kinds every install before this phase wrote, the one statement of the legacy rule.
@@ -700,6 +704,32 @@ function restrictAndProbe(dir: string, mode: number): { restricted: boolean; rea
       `${process.platform} does not honour POSIX mode bits. The fixture does not exist here, so ` +
       `this case asserts nothing rather than asserting vacuously.`,
   };
+}
+
+// MODE FIXTURES ON A HOST THAT IGNORES THEM (Phase 50, D-04, D-05, D-06). A case whose fixture is a POSIX mode is a
+// real skip with its reason, never a pass, where this process can still do what the mode forbids: as root, and on
+// Windows, where chmod sets only a file's read-only attribute. Each answer is measured, not read off the platform name.
+//
+// W50-T196: a directory or file at mode 000 still read or listed, measured once by the platform-shape corpus's
+// `chmod 000 enforcement` capability; null when the mode denies.
+const MODE_000_SKIP: string | null = (() => {
+  const s = hostCapabilityOrSkip("chmod 000 enforcement", "install/install.test.ts: an unreadable source directory");
+  return s === null ? null : `W50-T196: ${formatSkipEntry(s)}`;
+})();
+
+/**
+ * Whether this process may still write `path` after the case set its mode (W50-T199 for a mode-0555 directory, W50-T200
+ * for a mode-0444 file): the PREMISE of an unwritable-destination case, asked after its own chmod. accessSync answers
+ * for the account (root may write) and for Windows, whose access check reads only a file's read-only attribute, never a
+ * directory's.
+ */
+function stillWritable(path: string): boolean {
+  try {
+    accessSync(path, fsConstants.W_OK);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 // runInstallFrom / runUninstallFrom — the runInstall/runUninstall pair with an explicit
@@ -1640,7 +1670,7 @@ describe("install.js / uninstall.js — single-installer contract (folds install
   });
 
   // ── never-delete: uninstall preserves a USER-owned AGENTS.md symlink (install.test.sh Check 5, CR-01) ─
-  it("never-delete: uninstall preserves a user-owned AGENTS.md symlink, and a grugops-source one it has no install record of", () => {
+  it("never-delete: uninstall preserves a user-owned AGENTS.md symlink, and a grugops-source one it has no install record of", (ctx) => {
     // Both links are staged through the D-16 helper, not `spawnSync("ln", ["-s", …])`: on
     // windows-latest run 35394268365 the MSYS `ln` in PATH exited 0 and left a COPY, so
     // `isSymbolicLink()` read false over a fixture the case never had. `symlinkSync` either stages
@@ -1655,8 +1685,7 @@ describe("install.js / uninstall.js — single-installer contract (folds install
     writeFileSync(join(userT, "my-real-agents.md"), "USER-OWNED AGENTS — uninstall must never delete this.\n");
     const skippedUser = stageSymlinkOrSkip("my-real-agents.md", join(userT, "AGENTS.md"), "symlink AGENTS.md (user-owned)", POSITION);
     if (skippedUser !== null) {
-      console.warn(skipLine(skippedUser, PINNED_BY));
-      return;
+      ctx.skip(`W50-T193: ${skipLine(skippedUser, PINNED_BY)}`);
     }
     // PREMISE: the link exists as a link, or the assertions below measure a regular file.
     expect(lstatSync(join(userT, "AGENTS.md")).isSymbolicLink(), "PREMISE: the user-owned link was not staged").toBe(true);
@@ -1670,8 +1699,7 @@ describe("install.js / uninstall.js — single-installer contract (folds install
     const grugT = makeFixture();
     const skippedGrug = stageSymlinkOrSkip(join(REPO_ROOT, "AGENTS.md"), join(grugT, "AGENTS.md"), "symlink AGENTS.md (grugops-source)", POSITION);
     if (skippedGrug !== null) {
-      console.warn(skipLine(skippedGrug, PINNED_BY));
-      return;
+      ctx.skip(`W50-T193: ${skipLine(skippedGrug, PINNED_BY)}`);
     }
     expect(lstatSync(join(grugT, "AGENTS.md")).isSymbolicLink(), "PREMISE: the grugops-source link was not staged").toBe(true);
     expect(runUninstall(grugT, mkTmp()).status).toBe(0);
@@ -4701,7 +4729,7 @@ describe("install.js / uninstall.js — single-installer contract (folds install
   // fixture must carry the three D-03 old-layout signals — in-repo vendored kit present, a
   // repo-relative adapter with NO grugops:materialized-kit block, and NO .grugops/install.json
   // marker — plus the symlink + rootConfig variants Plan 02's LANDMINE / D-04 cases need.
-  it("migrate: old-layout fixture is shaped correctly (in-repo kit, repo-relative adapter, no marker)", () => {
+  it("migrate: old-layout fixture is shaped correctly (in-repo kit, repo-relative adapter, no marker)", (ctx) => {
     const d = makeOldLayoutFixture();
     // (1) in-repo vendored kit present → hasInRepoKit detection signal.
     expect(existsSync(join(d, "agent-factory", "roles", "orchestrator.md"))).toBe(true);
@@ -4727,8 +4755,7 @@ describe("install.js / uninstall.js — single-installer contract (folds install
     expect(existsSync(join(dLink, "source-clone", "orchestrator-src.md"))).toBe(true);
     const skipped = stageOldLayoutSymlinkAdapter(dLink, "install/install.test.ts: old-layout fixture shape, symlink variant");
     if (skipped !== null) {
-      console.warn(skipLine(skipped, "the plain and rootConfig arms of this same case, asserted above"));
-      return;
+      ctx.skip(`W50-T193: ${skipLine(skipped, "the plain and rootConfig arms of this same case, asserted above")}`);
     }
     expect(lstatSync(join(dLink, ".claude", "agents", "grugops-orchestrator.md")).isSymbolicLink()).toBe(true);
     expect(readFileSync(join(dLink, ".claude", "agents", "grugops-orchestrator.md"), "utf8")).toContain(
@@ -5039,14 +5066,13 @@ describe("install.js / uninstall.js — single-installer contract (folds install
   // into a source clone, so it may be the user's, and it is a refusal: left in place, not followed, not
   // unlinked, and the whole kit write is refused (D-32), and so is the whole migration (red-team B1).
   // The own-link unlink-and-materialize path is pinned in "kit write all-or-nothing (plan 33.1-31, D-32)".
-  it("migrate: symlink adapter does not corrupt source clone", () => {
+  it("migrate: symlink adapter does not corrupt source clone", (ctx) => {
     const target = makeOldLayoutFixture({ symlink: true });
     // The LANDMINE link is staged through the D-16 helper; a host that refuses it prints one
     // counted SKIPPED row and the through-the-link write stays unmeasured here, by name.
     const skipped = stageOldLayoutSymlinkAdapter(target, "install/install.test.ts: migrate symlink adapter LANDMINE");
     if (skipped !== null) {
-      console.warn(skipLine(skipped, "the plain-adapter migrate cases beside this one (the through-the-link write is unmeasured on this host)"));
-      return;
+      ctx.skip(`W50-T193: ${skipLine(skipped, "the plain-adapter migrate cases beside this one (the through-the-link write is unmeasured on this host)")}`);
     }
     // PREMISE: the adapter IS a link, or the case below measures a regular-file migrate twice.
     const adapter = join(target, ".claude", "agents", "grugops-orchestrator.md");
@@ -5521,12 +5547,8 @@ describe("install.js / uninstall.js — single-installer contract (folds install
     const target = mkTmp();
     writeFileSync(join(target, "CLAUDE.md"), "# User Project\n");
 
-    // SKIPPED WHERE THE FIXTURE CANNOT EXIST. Creating a symlink on Windows requires the
-    // SeCreateSymbolicLink privilege, which an unprivileged CI runner does not hold and which makes
-    // symlinkSync throw EPERM — the plants would then assert nothing at all. The CR-02 claim is
-    // therefore proven on the POSIX legs only; Windows behaviour is `UNKNOWN - verify`. Only the two
-    // PLANTS are conditional; every pre-existing assertion in this case still runs on Windows.
-    const canSymlink = process.platform !== "win32";
+    // W50-T202 (Phase 50): the two symlinked PLANTS were skipped on win32, for the SeCreateSymbolicLink privilege; they
+    // now run there too, and the windows-latest probe decides.
 
     // PLANT 1 — a symlinked ADAPTER inside the source .claude/agents. Flat and top-level, so the
     // flat-directory contract admits it: the correct outcome is installed, then removed. It REPLACES
@@ -5538,25 +5560,21 @@ describe("install.js / uninstall.js — single-installer contract (folds install
     // real SKILL.md. The platform loads it as a skill, so the installer installs it and the reversal
     // must remove it. Skills are NOT rendered, so this one still ADDS a member.
     const linkedSkill = "grugops-linked-skill";
-    if (canSymlink) {
-      linkifyMember(src, linkedAdapter, linkTarget);
-      mkdirSync(join(src, "outside-skill"), { recursive: true });
-      writeFileSync(join(src, "outside-skill", "SKILL.md"), "> synthetic linked skill\n");
-      symlinkSync(join(src, "outside-skill"), join(src, ".claude", "skills", linkedSkill));
-    }
+    linkifyMember(src, linkedAdapter, linkTarget);
+    mkdirSync(join(src, "outside-skill"), { recursive: true });
+    writeFileSync(join(src, "outside-skill", "SKILL.md"), "> synthetic linked skill\n");
+    symlinkSync(join(src, "outside-skill"), join(src, ".claude", "skills", linkedSkill));
 
     expect(runInstallFrom(src, target, home).status).toBe(0);
 
     // The plants must actually be INSTALLED, or the removal assertions below would pass vacuously
     // over files that were never there. This is the half that keeps "removed" from meaning "absent
     // because it never arrived".
-    if (canSymlink) {
-      expect(existsSync(join(target, ".claude", "agents", linkedAdapter))).toBe(true);
-      // The link's TARGET is a distinct member and lands too — a symlink and its target in one
-      // directory are two members, never one merged member (KIT-01 adjacency edge).
-      expect(existsSync(join(target, ".claude", "agents", linkTarget))).toBe(true);
-      expect(existsSync(join(target, ".claude", "skills", linkedSkill, "SKILL.md"))).toBe(true);
-    }
+    expect(existsSync(join(target, ".claude", "agents", linkedAdapter))).toBe(true);
+    // The link's TARGET is a distinct member and lands too — a symlink and its target in one
+    // directory are two members, never one merged member (KIT-01 adjacency edge).
+    expect(existsSync(join(target, ".claude", "agents", linkTarget))).toBe(true);
+    expect(existsSync(join(target, ".claude", "skills", linkedSkill, "SKILL.md"))).toBe(true);
 
     // A user-authored adapter the kit source knows nothing about.
     const mine = join(target, ".claude", "agents", "my-own.md");
@@ -5574,13 +5592,11 @@ describe("install.js / uninstall.js — single-installer contract (folds install
     // CR-02, THE ASSERTION THE OLD FIXTURE COULD NOT MAKE. Both symlinked shapes are gone from the
     // target, and the uninstall NAMED each one it removed — a reversal that is silent about a member
     // is the repudiation half of the same defect (T-27-120).
-    if (canSymlink) {
-      expect(existsSync(join(target, ".claude", "agents", linkedAdapter))).toBe(false);
-      expect(existsSync(join(target, ".claude", "agents", linkTarget))).toBe(false);
-      expect(existsSync(join(target, ".claude", "skills", linkedSkill))).toBe(false);
-      expect(un.stdout).toContain(`.claude/agents/${linkedAdapter}`);
-      expect(un.stdout).toContain(`.claude/skills/${linkedSkill}/SKILL.md`);
-    }
+    expect(existsSync(join(target, ".claude", "agents", linkedAdapter))).toBe(false);
+    expect(existsSync(join(target, ".claude", "agents", linkTarget))).toBe(false);
+    expect(existsSync(join(target, ".claude", "skills", linkedSkill))).toBe(false);
+    expect(un.stdout).toContain(`.claude/agents/${linkedAdapter}`);
+    expect(un.stdout).toContain(`.claude/skills/${linkedSkill}/SKILL.md`);
     // The user's own file survives with UNCHANGED bytes, and the directory survives because it is
     // not empty (rmdirIfEmpty never removes a directory holding user content).
     expect(existsSync(mine)).toBe(true);
@@ -5774,12 +5790,11 @@ describe("install.js / uninstall.js — single-installer contract (folds install
     expect(installedSkills(target)).toEqual([]);
   });
 
-  it("source derivation: an unreadable-by-PERMISSIONS adapter directory is reported the same way", () => {
+  it("source derivation: an unreadable-by-PERMISSIONS adapter directory is reported the same way", (ctx) => {
     // The second unreadable shape (EACCES). Skipped where the fixture cannot exist: Windows does
     // not honour POSIX mode bits, and root bypasses them — in either case a chmod 000 directory is
-    // still readable and the case would assert nothing.
-    const rootish = typeof process.getuid === "function" && process.getuid() === 0;
-    if (process.platform === "win32" || rootish) return;
+    // still readable and the case would assert nothing. Measured (W50-T196), and a real skip.
+    if (MODE_000_SKIP !== null) ctx.skip(MODE_000_SKIP);
 
     const src = makeSyntheticSrc();
     const target = mkTmp();
@@ -6025,7 +6040,8 @@ describe("install.js / uninstall.js — single-installer contract (folds install
       // take. The reason is printed on the skip so the case is never silently vacuous.
       const probe = restrictAndProbe(nest, 0o000);
       if (!probe.restricted) {
-        console.log(probe.reason);
+        // W50-T196 (Phase 50): only this arm is skipped, with its reason printed; the control arm below still runs.
+        console.log(`W50-T196: ${probe.reason}`);
       } else {
         const walk = srcNestedAdapterFiles(src);
         // The channel exists and the walk WRITES to it. Asserted before the installer's output,
@@ -6200,14 +6216,11 @@ describe("install.js / uninstall.js — single-installer contract (folds install
   // pass a guard, the installer reports so it can finish its other classes. Member-set equality is
   // structurally unavailable once one side throws, and asserting it anyway would only be satisfiable
   // by weakening one of the two floors — the opposite of what these cases are for.
-  it("WR-03 part 3: over the UNREADABLE fixture the two sides name the SAME directory and neither is silent (CR-02, D-41)", () => {
+  it("WR-03 part 3: over the UNREADABLE fixture the two sides name the SAME directory and neither is silent (CR-02, D-41)", (ctx) => {
     const { src, nest } = makeUnreadableNestFixture();
     try {
       const probe = restrictAndProbe(nest, 0o000);
-      if (!probe.restricted) {
-        console.log(probe.reason);
-        return;
-      }
+      if (!probe.restricted) ctx.skip(`W50-T196: ${probe.reason}`);
 
       const walk = srcNestedAdapterFiles(src);
       let thrown = "";
@@ -7288,7 +7301,7 @@ describe("install.js / uninstall.js — single-installer contract (folds install
       expect(u.stdout).toContain(`${OLD_REL} (grugops runnable, recorded in the install ledger`);
     });
 
-    it("[LAYOUT-03] link on the way: a record whose path passes through a link into memory-bank/ is not install's; nothing under the state root is removed or changed", () => {
+    it("[LAYOUT-03] link on the way: a record whose path passes through a link into memory-bank/ is not install's; nothing under the state root is removed or changed", (ctx) => {
       const POSITION = "install/install.test.ts: D66 link on the way";
       const PINNED_BY = "the held, edited and unrecorded D66 cases beside this one (the link half is unmeasured on this host)";
       const w = installedHost(COMMONJS_HOST);
@@ -7298,8 +7311,7 @@ describe("install.js / uninstall.js — single-installer contract (folds install
       moveRecord(w, NEW_REL, OLD_REL);
       const skipped = stageSymlinkOrSkip(join("..", MEMORY_BANK_REL, "parked-tools"), join(w.target, "tools", "grugops"), "symlink tools/grugops into a state root (D66)", POSITION);
       if (skipped !== null) {
-        console.warn(skipLine(skipped, PINNED_BY));
-        return;
+        ctx.skip(`W50-T193: ${skipLine(skipped, PINNED_BY)}`);
       }
       expect(lstatSync(join(w.target, "tools", "grugops")).isSymbolicLink(), "PREMISE: the link was not staged").toBe(true);
       const before = snapshot(at(w, MEMORY_BANK_REL));
@@ -8554,13 +8566,12 @@ describe("file ownership (Gap B, WR-05, plan 33.1-28)", () => {
     }
   });
 
-  it("file ownership: a never-installed target keeps an AGENTS.md link to the kit source; an installed one's own link is removed", () => {
+  it("file ownership: a never-installed target keeps an AGENTS.md link to the kit source; an installed one's own link is removed", (ctx) => {
     const POSITION = "install/install.test.ts: file ownership AGENTS.md link";
     const neverT = makeFixture();
     const s1 = stageSymlinkOrSkip(join(REPO_ROOT, "AGENTS.md"), join(neverT, "AGENTS.md"), "symlink AGENTS.md (kit source)", POSITION);
     if (s1 !== null) {
-      console.warn(skipLine(s1, "the never-installed AGENTS.md copy case above"));
-      return;
+      ctx.skip(`W50-T193: ${skipLine(s1, "the never-installed AGENTS.md copy case above")}`);
     }
     const r = runUninstall(neverT, mkTmp());
     expect(r.status, r.stdout).toBe(0);
@@ -9031,20 +9042,19 @@ describe("readUserFile: the one bounded reader of a user path (DC-3, plan 33.1-2
   // Red-team of plan 33.1-26: `absent` means nothing is at the path. A path under a regular file
   // (ENOTDIR) and a dangling symlink both name SOMETHING, and a caller that read either as absent
   // wrote through it (the dangling link) or crashed on the write (ENOTDIR).
-  it("readUserFile: an absent path is `absent`; a path under a regular file and a dangling symlink are not", () => {
+  it("readUserFile: an absent path is `absent`; a path under a regular file and a dangling symlink are not", (ctx) => {
     const d = mkTmp();
     expect(readUserFileInChild(join(d, "nope")).result).toEqual({ state: "absent" });
     writeFileSync(join(d, "file"), "x");
     expect(readUserFileInChild(join(d, "file", "under")).result).toEqual({ state: "unreadable", code: "ENOTDIR" });
     const skip = stageSymlinkOrSkip(join(d, "missing-target"), join(d, "dangling"), "dangling symlink", "readUserFile case");
     if (skip !== null) {
-      console.log(skipLine(skip, "the absent-path assertion above"));
-      return;
+      ctx.skip(`W50-T193: ${skipLine(skip, "the absent-path assertion above")}`);
     }
     expect(readUserFileInChild(join(d, "dangling")).result).toEqual({ state: "not-regular", kind: "dangling symbolic link" });
   });
 
-  it("readUserFile: a regular file, and a symlink to one, are `ok` with their bytes and text", () => {
+  it("readUserFile: a regular file, and a symlink to one, are `ok` with their bytes and text", (ctx) => {
     const d = mkTmp();
     writeFileSync(join(d, "f.md"), "hello — grug\n");
     // `mode` since red-team L1 of plan 33.1-34: the permission bits a file record is compared with.
@@ -9052,8 +9062,7 @@ describe("readUserFile: the one bounded reader of a user path (DC-3, plan 33.1-2
     expect(readUserFileInChild(join(d, "f.md")).result).toEqual(want);
     const skip = stageSymlinkOrSkip(join(d, "f.md"), join(d, "link.md"), "symlink to a regular file", "readUserFile case");
     if (skip !== null) {
-      console.log(skipLine(skip, "the regular-file assertion above"));
-      return;
+      ctx.skip(`W50-T193: ${skipLine(skip, "the regular-file assertion above")}`);
     }
     expect(readUserFileInChild(join(d, "link.md")).result).toEqual(want);
   });
@@ -9064,26 +9073,24 @@ describe("readUserFile: the one bounded reader of a user path (DC-3, plan 33.1-2
     expect(readUserFileInChild(join(d, "dir")).result).toEqual({ state: "not-regular", kind: "directory" });
   });
 
-  it("readUserFile: a FIFO is `not-regular` (fifo) without blocking", () => {
+  it("readUserFile: a FIFO is `not-regular` (fifo) without blocking", (ctx) => {
     const d = mkTmp();
     const fifo = join(d, "fifo");
     const skip = stageShapeOrSkip("FIFO", fifo, "readUserFile case");
     if (skip !== null) {
-      console.log(skipLine(skip, "the directory case above"));
-      return;
+      ctx.skip(`W50-T193: ${skipLine(skip, "the directory case above")}`);
     }
     const r = readUserFileInChild(fifo);
     expect(r.timedOut, "readUserFile blocked on a FIFO").toBe(false);
     expect(r.result).toEqual({ state: "not-regular", kind: "fifo" });
   });
 
-  it("readUserFile: a FIFO with a writer blocked on it is never opened, so the writer stays blocked", async () => {
+  it("readUserFile: a FIFO with a writer blocked on it is never opened, so the writer stays blocked", async (ctx) => {
     const d = mkTmp();
     const fifo = join(d, "fifo");
     const skip = stageShapeOrSkip("FIFO", fifo, "readUserFile case");
     if (skip !== null) {
-      console.log(skipLine(skip, "the directory case above"));
-      return;
+      ctx.skip(`W50-T193: ${skipLine(skip, "the directory case above")}`);
     }
     const writer = startBlockedFifoWriter(fifo);
     try {
@@ -9098,39 +9105,36 @@ describe("readUserFile: the one bounded reader of a user path (DC-3, plan 33.1-2
     }
   });
 
-  it("readUserFile: a character device, directly and through a symlink to /dev/zero, is `not-regular`", () => {
-    if (process.platform === "win32") {
-      console.log("SKIPPED readUserFile character-device case: /dev/null and /dev/zero are POSIX paths");
-      return;
-    }
+  it("readUserFile: a character device, directly and through a symlink to /dev/zero, is `not-regular`", (ctx) => {
+    // W50-T197 (Phase 50, D-05): the case needs character devices at /dev/null and /dev/zero. Windows has neither (the
+    // paths name missing files on the current drive), so there it is a real skip, measured, never a pass.
+    const noDevice = ["/dev/null", "/dev/zero"].filter((p) => !(statSync(p, { throwIfNoEntry: false })?.isCharacterDevice() ?? false));
+    if (noDevice.length > 0) ctx.skip(`W50-T197: readUserFile character-device case: no character device at ${noDevice.join(" or ")} on this host`);
     expect(readUserFileInChild("/dev/null").result).toEqual({ state: "not-regular", kind: "character device" });
     const d = mkTmp();
     const skip = stageSymlinkOrSkip("/dev/zero", join(d, "zero"), "symlink to /dev/zero", "readUserFile case");
     if (skip !== null) {
-      console.log(skipLine(skip, "the /dev/null assertion above"));
-      return;
+      ctx.skip(`W50-T193: ${skipLine(skip, "the /dev/null assertion above")}`);
     }
     const r = readUserFileInChild(join(d, "zero"));
     expect(r.timedOut, "readUserFile read /dev/zero without end").toBe(false);
     expect(r.result).toEqual({ state: "not-regular", kind: "character device" });
   });
 
-  it("readUserFile: a symlink loop is `unreadable` (ELOOP)", () => {
+  it("readUserFile: a symlink loop is `unreadable` (ELOOP)", (ctx) => {
     const d = mkTmp();
     const a = stageSymlinkOrSkip(join(d, "b"), join(d, "a"), "symlink loop", "readUserFile case");
     const b = a === null ? stageSymlinkOrSkip(join(d, "a"), join(d, "b"), "symlink loop", "readUserFile case") : a;
     if (b !== null) {
-      console.log(skipLine(b, "the dangling-symlink case above"));
-      return;
+      ctx.skip(`W50-T193: ${skipLine(b, "the dangling-symlink case above")}`);
     }
     expect(readUserFileInChild(join(d, "a")).result).toEqual({ state: "unreadable", code: "ELOOP" });
   });
 
-  it("readUserFile: a unix socket is `not-regular` (socket)", async () => {
-    if (process.platform === "win32") {
-      console.log("SKIPPED readUserFile socket case: a socket bound at a filesystem path is a POSIX shape");
-      return;
-    }
+  it("readUserFile: a unix socket is `not-regular` (socket)", async (ctx) => {
+    // W50-T198 (Phase 50, D-05): on Windows node:net binds a listening path as a named pipe, which must be named under
+    // the pipe namespace (node:net, IPC support), so no socket can sit at a filesystem path there. A real skip.
+    if (process.platform === "win32") ctx.skip("W50-T198: readUserFile socket case: Windows binds a listening path as a named pipe, so no socket sits at a filesystem path");
     const d = mkTmp();
     const at = join(d, "sock");
     const server = createServer();
@@ -9160,15 +9164,14 @@ function runInstallBounded(target: string, home: string, timeoutMs: number, ...a
 }
 
 describe("special file at a user path: install neither hangs on it nor writes to it (DC-3, D-18, plan 33.1-26)", () => {
-  it("special file: a FIFO at CLAUDE.md does not hang install, stays a FIFO, and is reported `verify`", () => {
+  it("special file: a FIFO at CLAUDE.md does not hang install, stays a FIFO, and is reported `verify`", (ctx) => {
     const target = makeFixture();
     const home = mkTmp();
     const at = join(target, "CLAUDE.md");
     rmSync(at);
     const skip = stageShapeOrSkip("FIFO", at, "install CLAUDE.md case");
     if (skip !== null) {
-      console.log(skipLine(skip, "the directory-at-CLAUDE.md case"));
-      return;
+      ctx.skip(`W50-T193: ${skipLine(skip, "the directory-at-CLAUDE.md case")}`);
     }
     const r = runInstallBounded(target, home, 30_000);
     expect(r.error, "install hung on a FIFO at CLAUDE.md").toBeUndefined();
@@ -9178,15 +9181,14 @@ describe("special file at a user path: install neither hangs on it nor writes to
     expect(r.status, r.stdout + r.stderr).toBe(3);
   });
 
-  it("special file: a FIFO at CLAUDE.md with a writer blocked on it is never opened", async () => {
+  it("special file: a FIFO at CLAUDE.md with a writer blocked on it is never opened", async (ctx) => {
     const target = makeFixture();
     const home = mkTmp();
     const at = join(target, "CLAUDE.md");
     rmSync(at);
     const skip = stageShapeOrSkip("FIFO", at, "install CLAUDE.md case");
     if (skip !== null) {
-      console.log(skipLine(skip, "the directory-at-CLAUDE.md case"));
-      return;
+      ctx.skip(`W50-T193: ${skipLine(skip, "the directory-at-CLAUDE.md case")}`);
     }
     const writer = startBlockedFifoWriter(at);
     try {
@@ -9278,15 +9280,14 @@ describe("special file at every install.js user-path read site (DC-3, D-18, plan
 
   for (const c of SPECIAL_PATH_CASES) {
     const mode = c.doctor ? "--check" : "install";
-    it(`special file: a FIFO at ${c.rel} (${c.sites}) — ${mode} finishes, never opens it, leaves it a FIFO`, async () => {
+    it(`special file: a FIFO at ${c.rel} (${c.sites}) — ${mode} finishes, never opens it, leaves it a FIFO`, async (ctx) => {
       const target = makeFixture();
       const home = mkTmp();
       if (c.doctor) expect(runInstall(target, home).status).toBe(0);
       const at = join(target, c.rel);
       const skip = plantSpecial(at, "FIFO", `install ${c.rel} case`);
       if (skip !== null) {
-        console.log(skipLine(skip, `the directory case for ${c.rel}`));
-        return;
+        ctx.skip(`W50-T193: ${skipLine(skip, `the directory case for ${c.rel}`)}`);
       }
       const writer = startBlockedFifoWriter(at);
       try {
@@ -9318,15 +9319,14 @@ describe("special file at every install.js user-path read site (DC-3, D-18, plan
     });
   }
 
-  it("special file: the render reports its existing refusal for a FIFO at .grugops/factory.config.json, on install and --check", () => {
+  it("special file: the render reports its existing refusal for a FIFO at .grugops/factory.config.json, on install and --check", (ctx) => {
     const target = makeFixture();
     const home = mkTmp();
     expect(runInstall(target, home).status).toBe(0);
     const rel = ".grugops/factory.config.json";
     const skip = plantSpecial(join(target, rel), "FIFO", "render refusal case");
     if (skip !== null) {
-      console.log(skipLine(skip, "the directory render case"));
-      return;
+      ctx.skip(`W50-T193: ${skipLine(skip, "the directory render case")}`);
     }
     for (const args of [[], ["--check"]]) {
       const r = runInstallBounded(target, home, 60_000, ...args);
@@ -9345,14 +9345,13 @@ describe("special file at a --migrate legacy config (DC-3, D-18, plan 33.1-26)",
 
   for (const leg of LEGACY) {
     for (const shape of ["FIFO", "directory"] as const) {
-      it(`special file: --migrate with a ${shape} at ${leg.rel} finishes, leaves it in place, and does not seed from it`, async () => {
+      it(`special file: --migrate with a ${shape} at ${leg.rel} finishes, leaves it in place, and does not seed from it`, async (ctx) => {
         const target = makeOldLayoutFixture({ rootConfig: leg.rootConfig });
         const home = mkTmp();
         const at = join(target, leg.rel);
         const skip = plantSpecial(at, shape, `--migrate ${leg.rel} case`);
         if (skip !== null) {
-          console.log(skipLine(skip, `the directory case for ${leg.rel}`));
-          return;
+          ctx.skip(`W50-T193: ${skipLine(skip, `the directory case for ${leg.rel}`)}`);
         }
         const writer = shape === "FIFO" ? startBlockedFifoWriter(at) : null;
         try {
@@ -9463,14 +9462,13 @@ function expectMarkerUntouched(target: string, shape: MarkerShape): void {
 describe("IN-04: a special file at .grugops/install.json hangs nothing (DC-3, plan 33.1-27)", () => {
   for (const shape of MARKER_SHAPES) {
     for (const run of ["install --yes", "uninstall", "install --check"] as const) {
-      it(`IN-04: a ${shape} at the marker — ${run} finishes with the unreadable-marker finding and leaves it as it was`, async () => {
+      it(`IN-04: a ${shape} at the marker — ${run} finishes with the unreadable-marker finding and leaves it as it was`, async (ctx) => {
         const target = makeFixture();
         const home = mkTmp();
         expect(runInstall(target, home).status).toBe(0);
         const planted = plantMarker(target, shape);
         if (planted.skip !== null) {
-          console.log(planted.skip);
-          return;
+          ctx.skip(`W50-T193: ${planted.skip}`);
         }
         const writer = planted.fifo !== null ? startBlockedFifoWriter(planted.fifo) : null;
         try {
@@ -9514,15 +9512,14 @@ describe("uninstall reads every user path through readUserFile (DC-3, plan 33.1-
     "tools/grugops/reference-check.js",
   ];
   for (const rel of EDITED) {
-    it(`uninstall: a FIFO at ${rel} on an installed target — the run finishes, the writer stays blocked, the FIFO stays, and the path is reported`, async () => {
+    it(`uninstall: a FIFO at ${rel} on an installed target — the run finishes, the writer stays blocked, the FIFO stays, and the path is reported`, async (ctx) => {
       const target = makeFixture();
       const home = mkTmp();
       expect(runInstall(target, home).status).toBe(0);
       const at = join(target, ...rel.split("/"));
       const skip = plantSpecial(at, "FIFO", `uninstall ${rel} case`);
       if (skip !== null) {
-        console.log(skipLine(skip, "the directory cases"));
-        return;
+        ctx.skip(`W50-T193: ${skipLine(skip, "the directory cases")}`);
       }
       const writer = startBlockedFifoWriter(at);
       try {
@@ -9838,7 +9835,7 @@ describe("kit-file ownership (Gap B, plan 33.1-30)", () => {
     }
   });
 
-  it("kit-file ownership: a --symlink install records link:<target> for each linked skill and sha256 for each rendered file; uninstall removes the links; a link the user re-pointed is left and its file untouched", () => {
+  it("kit-file ownership: a --symlink install records link:<target> for each linked skill and sha256 for each rendered file; uninstall removes the links; a link the user re-pointed is left and its file untouched", (ctx) => {
     const target = makeFixture();
     const home = mkTmp();
     expect(runInstall(target, home, "--symlink").status).toBe(0);
@@ -9847,8 +9844,7 @@ describe("kit-file ownership (Gap B, plan 33.1-30)", () => {
     expect(Object.keys(rec)).toEqual(kit);
     const links = kit.filter((rel) => lstatSync(at(target, rel)).isSymbolicLink());
     if (links.length === 0) {
-      console.log("SKIP: install/install.test.ts --symlink made no link on this host (symlink creation refused)");
-      return;
+      ctx.skip("W50-T193: SKIP: install/install.test.ts --symlink made no link on this host (symlink creation refused)");
     }
     for (const rel of kit) {
       if (links.includes(rel)) expect(rec[rel], rel).toBe(`link:${readlinkSync(at(target, rel))}`);
@@ -9868,15 +9864,15 @@ describe("kit-file ownership (Gap B, plan 33.1-30)", () => {
     for (const rel of kit.filter((k) => k !== repointed)) expect(present(target, rel), `${rel} was not removed`).toBe(false);
   });
 
-  it("kit-file ownership: a link re-pointed to another checkout's copy of the same kit file is left and counted when uninstall runs from that checkout (the record names the link install made)", () => {
+  it("kit-file ownership: a link re-pointed to another checkout's copy of the same kit file is left and counted when uninstall runs from that checkout (the record names the link install made)", (ctx) => {
     const target = makeFixture();
     const home = mkTmp();
     expect(runInstall(target, home, "--symlink").status).toBe(0);
     const rec = fileRecords(readMarkerJson(target), true);
     const link = Object.keys(rec).find((rel) => rec[rel].startsWith("link:"));
     if (link === undefined) {
-      console.log("SKIP: install/install.test.ts --symlink made no link on this host (symlink creation refused)");
-      return;
+      ctx.skip("W50-T193: SKIP: install/install.test.ts --symlink made no link on this host (symlink creation refused)");
+      return; // unreached: ctx.skip throws; it narrows `link` for the compiler
     }
     const other = kitCopy();
     rmSync(at(target, link));
@@ -10092,7 +10088,7 @@ describe("kit-file ownership (Gap B, plan 33.1-30)", () => {
     { name: "(5) a FIFO at a runnable", rel: "tools/grugops/host-protection.js", shape: "FIFO", legacy: false },
   ];
   for (const c of SPECIAL_CASES) {
-    it(`kit-file ownership special file ${c.name}: uninstall finishes, the special file stays, and its path is reported`, async () => {
+    it(`kit-file ownership special file ${c.name}: uninstall finishes, the special file stays, and its path is reported`, async (ctx) => {
       const target = makeFixture();
       const home = mkTmp();
       expect(runInstall(target, home).status).toBe(0);
@@ -10100,8 +10096,7 @@ describe("kit-file ownership (Gap B, plan 33.1-30)", () => {
       const p = at(target, c.rel);
       const skip = plantSpecial(p, c.shape, `kit-file ownership ${c.name}`);
       if (skip !== null) {
-        console.log(skipLine(skip, "the directory cases"));
-        return;
+        ctx.skip(`W50-T193: ${skipLine(skip, "the directory cases")}`);
       }
       if (c.shape === "directory") {
         const r = runUninstallBounded(target, home, 20_000);
@@ -10113,15 +10108,14 @@ describe("kit-file ownership (Gap B, plan 33.1-30)", () => {
     });
   }
 
-  it("kit-file ownership special file (4) AGENTS.md is a symlink to a FIFO: uninstall finishes and never opens it", async () => {
+  it("kit-file ownership special file (4) AGENTS.md is a symlink to a FIFO: uninstall finishes and never opens it", async (ctx) => {
     const target = makeFixture();
     const home = mkTmp();
     expect(runInstall(target, home).status).toBe(0);
     const fifo = join(target, "a-fifo");
     const skip = plantSpecial(fifo, "FIFO", "kit-file ownership (4)");
     if (skip !== null) {
-      console.log(skipLine(skip, "the directory cases"));
-      return;
+      ctx.skip(`W50-T193: ${skipLine(skip, "the directory cases")}`);
     }
     rmSync(join(target, "AGENTS.md"), { force: true });
     symlinkSync(fifo, join(target, "AGENTS.md"));
@@ -10129,7 +10123,7 @@ describe("kit-file ownership (Gap B, plan 33.1-30)", () => {
     expect(lstatSync(join(target, "AGENTS.md")).isSymbolicLink()).toBe(true);
   });
 
-  it("kit-file ownership special file (6) a ledger with no kit-file entries, the KIT SOURCE of a skill is a FIFO: it is never opened, and the skill is left", async () => {
+  it("kit-file ownership special file (6) a ledger with no kit-file entries, the KIT SOURCE of a skill is a FIFO: it is never opened, and the skill is left", async (ctx) => {
     const target = makeFixture();
     const home = mkTmp();
     expect(runInstall(target, home).status).toBe(0);
@@ -10140,8 +10134,7 @@ describe("kit-file ownership (Gap B, plan 33.1-30)", () => {
     const fifo = join(other, ...rel.split("/"));
     const skip = plantSpecial(fifo, "FIFO", "kit-file ownership (6)");
     if (skip !== null) {
-      console.log(skipLine(skip, "the directory cases"));
-      return;
+      ctx.skip(`W50-T193: ${skipLine(skip, "the directory cases")}`);
     }
     await withBlockedWriter(fifo, () => {
       const r = spawnSync("node", [UNINSTALL_JS], {
@@ -10249,7 +10242,6 @@ describe("kit write all-or-nothing (plan 33.1-31, D-32)", () => {
     );
     return { src, target, home, kit: kitState(target), kitFiles };
   };
-  const rootish = typeof process.getuid === "function" && process.getuid() === 0;
 
   // ── Task 1: the render refusal (the tracer) ───────────────────────────────────────────────────
   it("a render refusal on a re-install after a kit update leaves every installed kit file byte-identical and the kit-file entries unchanged", () => {
@@ -10294,8 +10286,8 @@ describe("kit write all-or-nothing (plan 33.1-31, D-32)", () => {
 
   // ── Task 2: every other refusal on the kit path ───────────────────────────────────────────────
   for (const which of ["agents", "skills"] as const) {
-    it(`an unreadable ${which} source directory: no kit file is written or changed, and a verify names the directory`, () => {
-      if (process.platform === "win32" || rootish) return; // chmod 000 is not a fixture there
+    it(`an unreadable ${which} source directory: no kit file is written or changed, and a verify names the directory`, (ctx) => {
+      if (MODE_000_SKIP !== null) ctx.skip(MODE_000_SKIP); // chmod 000 is not a fixture there (measured)
       const { src, target, home, kit, kitFiles } = installed();
       kitUpdate(src);
       const dir = join(src, ".claude", which);
@@ -10329,7 +10321,7 @@ describe("kit write all-or-nothing (plan 33.1-31, D-32)", () => {
   // install made before the render: readlink equals this checkout's adapter source (uninstall's
   // removeKitAdapters names the same path). It is unlinked in the write phase, just before the file
   // is materialized, and only when nothing refused.
-  const migrateFixture = (): { src: string; target: string; home: string; dest: string; own: string } | null => {
+  const migrateFixture = (ctx: TestContext): { src: string; target: string; home: string; dest: string; own: string } => {
     const src = makeSyntheticSrc();
     const target = makeOldLayoutFixture();
     const home = mkTmp();
@@ -10338,16 +10330,12 @@ describe("kit write all-or-nothing (plan 33.1-31, D-32)", () => {
     const own = join(src, ".claude", "agents", adapter);
     rmSync(dest, { force: true });
     const skip = stageSymlinkOrSkip(own, dest, "install's own link at a resolver adapter", "plan 33.1-31 --migrate cases");
-    if (skip !== null) {
-      console.warn(skipLine(skip, "the --migrate all-or-nothing cases"));
-      return null;
-    }
+    if (skip !== null) ctx.skip(`W50-T193: ${skipLine(skip, "the --migrate all-or-nothing cases")}`);
     return { src, target, home, dest, own };
   };
 
-  it("--migrate: install's own link at a resolver adapter is unlinked and re-materialized on success", () => {
-    const f = migrateFixture();
-    if (f === null) return;
+  it("--migrate: install's own link at a resolver adapter is unlinked and re-materialized on success", (ctx) => {
+    const f = migrateFixture(ctx);
     const ownBefore = readFileSync(f.own, "utf8");
     const r = run(f.src, f.target, f.home, ["--migrate", "--backup-edited-kit"]);
     expect(r.status, r.stdout).toBe(0);
@@ -10357,9 +10345,8 @@ describe("kit write all-or-nothing (plan 33.1-31, D-32)", () => {
     expect(readFileSync(f.own, "utf8")).toBe(ownBefore);
   });
 
-  it("--migrate with a render refusal: install's own link is NOT unlinked, and no kit file changes", () => {
-    const f = migrateFixture();
-    if (f === null) return;
+  it("--migrate with a render refusal: install's own link is NOT unlinked, and no kit file changes", (ctx) => {
+    const f = migrateFixture(ctx);
     // The legacy config is carried forward to .grugops/factory.config.json by pre-step 1, and the
     // render then refuses its models value.
     writeFileSync(join(f.target, "agent-factory", "config", "factory.config.json"), BAD_CONFIG);
@@ -10375,13 +10362,12 @@ describe("kit write all-or-nothing (plan 33.1-31, D-32)", () => {
     expect(readFileSync(f.own, "utf8")).toBe(ownBefore);
   });
 
-  it("--migrate: a link at a resolver adapter that is not install's own is a refusal — nothing is unlinked, nothing is written through it, and no kit file changes", () => {
+  it("--migrate: a link at a resolver adapter that is not install's own is a refusal — nothing is unlinked, nothing is written through it, and no kit file changes", (ctx) => {
     const src = makeSyntheticSrc();
     const target = makeOldLayoutFixture({ symlink: true });
     const skip = stageOldLayoutSymlinkAdapter(target, "plan 33.1-31: a foreign link under --migrate");
     if (skip !== null) {
-      console.warn(skipLine(skip, "the --migrate all-or-nothing cases"));
-      return;
+      ctx.skip(`W50-T193: ${skipLine(skip, "the --migrate all-or-nothing cases")}`);
     }
     const dest = join(target, ".claude", "agents", "grugops-orchestrator.md");
     const clone = join(target, "source-clone", "orchestrator-src.md");
@@ -10498,7 +10484,9 @@ describe("kit write all-or-nothing (plan 33.1-31, D-32)", () => {
       symlinkSync(moved, atRel(t, ".claude/agents"));
       return null;
     });
-    for (const s of skips) console.warn(`SKIPPED ${s}`);
+    // W50-T193 (Phase 50): an arm whose fixture this host refuses is printed here and the other arms still run (a
+    // partial case, not an early return).
+    for (const s of skips) console.warn(`W50-T193: SKIPPED ${s}`);
     expect(n, "no case ran").toBeGreaterThan(0);
     expect(failures, failures.join("\n")).toEqual([]);
   }, 900_000);
@@ -10527,16 +10515,13 @@ describe("kit write all-or-nothing (plan 33.1-31, D-32)", () => {
   };
   // An old in-repo layout whose every adapter is install's OWN link (the link a pre-render --symlink
   // install made: readlink equals this checkout's adapter source), as the red-team built it.
-  const ownLinkOldLayout = (): { src: string; target: string; home: string } | null => {
+  const ownLinkOldLayout = (ctx: TestContext): { src: string; target: string; home: string } => {
     const src = makeSyntheticSrc();
     const target = makeOldLayoutFixture();
     rmSync(join(target, ".claude", "agents", "grugops-orchestrator.md"), { force: true });
     for (const a of SYNTH_ADAPTERS) {
       const skip = stageSymlinkOrSkip(join(src, ".claude", "agents", a), join(target, ".claude", "agents", a), "install's own adapter link", "red-team B1 of plan 33.1-31");
-      if (skip !== null) {
-        console.warn(skipLine(skip, "the B1 fix-and-re-run cases"));
-        return null;
-      }
+      if (skip !== null) ctx.skip(`W50-T193: ${skipLine(skip, "the B1 fix-and-re-run cases")}`);
     }
     return { src, target, home: mkTmp() };
   };
@@ -10555,9 +10540,8 @@ describe("kit write all-or-nothing (plan 33.1-31, D-32)", () => {
   const GOOD_LEGACY = '{ "_edited": "FIXED-BY-THE-USER" }\n';
 
   for (const dry of [false, true]) {
-    it(`B1: a --migrate whose kit plan refuses (a bad legacy models value) changes NOTHING${dry ? " (DRY_RUN)" : ""}, and after the fix a re-run of --migrate completes`, () => {
-      const f = ownLinkOldLayout();
-      if (f === null) return;
+    it(`B1: a --migrate whose kit plan refuses (a bad legacy models value) changes NOTHING${dry ? " (DRY_RUN)" : ""}, and after the fix a re-run of --migrate completes`, (ctx) => {
+      const f = ownLinkOldLayout(ctx);
       writeFileSync(atRel(f.target, LEGACY), BAD_CONFIG);
       const before = treeState(f.target);
       const srcBefore = sourceAdapters(f.src);
@@ -10584,9 +10568,8 @@ describe("kit write all-or-nothing (plan 33.1-31, D-32)", () => {
     });
   }
 
-  it("B1: a --migrate whose kit plan refuses (a foreign link at one adapter path) changes NOTHING, and after the link is removed a re-run of --migrate completes", () => {
-    const f = ownLinkOldLayout();
-    if (f === null) return;
+  it("B1: a --migrate whose kit plan refuses (a foreign link at one adapter path) changes NOTHING, and after the link is removed a re-run of --migrate completes", (ctx) => {
+    const f = ownLinkOldLayout(ctx);
     const outside = mkTmp();
     writeFileSync(join(outside, "victim.md"), "outside file\n");
     const foreign = join(f.target, ".claude", "agents", SYNTH_ADAPTERS[0]);
@@ -10643,9 +10626,8 @@ describe("kit write all-or-nothing (plan 33.1-31, D-32)", () => {
     for (const rel of resolverRels) expect(kf[rel], rel).toMatch(/^sha256:/);
   });
 
-  it("B1: a plain install over an old layout with install's own links completes (no dead end outside --migrate)", () => {
-    const f = ownLinkOldLayout();
-    if (f === null) return;
+  it("B1: a plain install over an old layout with install's own links completes (no dead end outside --migrate)", (ctx) => {
+    const f = ownLinkOldLayout(ctx);
     const srcBefore = sourceAdapters(f.src);
     // D-32 (plan 33.1-32): the old layout's regular kit files have no record and differ from the kit
     // source, so the run needs consent.
@@ -10761,19 +10743,25 @@ describe("kit write all-or-nothing (plan 33.1-31, D-32)", () => {
 
   // Borderline (b): a kit destination this process cannot write. The plan checks writability (the
   // nearest existing directory for a create, the file for a rewrite) before the first write.
-  it("borderline (b): an unwritable existing .claude/agents (a create) or an unwritable skill file (a rewrite) refuses the whole kit", () => {
-    if (process.platform === "win32" || rootish) return; // mode bits are not a fixture there
+  it("borderline (b): an unwritable existing .claude/agents (a create) or an unwritable skill file (a rewrite) refuses the whole kit", (ctx) => {
+    // Each half asks its PREMISE after its own chmod (stillWritable): a half whose mode does not take on this host is
+    // skipped with its reason (W50-T199, W50-T200), and the case is then reported skipped, never passed.
+    const skipped: string[] = [];
     // A create into a directory mode 555.
     const src = makeSyntheticSrc();
     const t = makeFixture();
     mkdirSync(join(t, ".claude", "agents"), { recursive: true });
     chmodSync(join(t, ".claude", "agents"), 0o555); // mode-census: access-denial
     try {
-      const r = run(src, t, mkTmp());
-      expect(r.status, r.stdout).toBe(3);
-      expect(verifyLines(r.stdout).some((l) => lineNamesPath(l, join(t, ".claude", "agents")) && /not writable/.test(l)), r.stdout).toBe(true);
-      expect(kitWriteLines(r.stdout), r.stdout).toEqual([]);
-      expect(existsSync(join(t, ".claude", "skills")), "no skill was written").toBe(false);
+      if (stillWritable(join(t, ".claude", "agents"))) {
+        skipped.push(`W50-T199: the create half: a directory at mode 0555 still takes a write on this host (${process.platform})`);
+      } else {
+        const r = run(src, t, mkTmp());
+        expect(r.status, r.stdout).toBe(3);
+        expect(verifyLines(r.stdout).some((l) => lineNamesPath(l, join(t, ".claude", "agents")) && /not writable/.test(l)), r.stdout).toBe(true);
+        expect(kitWriteLines(r.stdout), r.stdout).toEqual([]);
+        expect(existsSync(join(t, ".claude", "skills")), "no skill was written").toBe(false);
+      }
     } finally {
       chmodSync(join(t, ".claude", "agents"), 0o755); // mode-census: restore
     }
@@ -10784,16 +10772,21 @@ describe("kit write all-or-nothing (plan 33.1-31, D-32)", () => {
     chmodSync(ro, 0o444); // mode-census: access-denial
     const kitRo = kitState(target);
     try {
-      const r = run(s2, target, home);
-      expect(r.status, r.stdout).toBe(3);
-      expect(verifyLines(r.stdout).some((l) => lineNamesPath(l, ro) && /not writable/.test(l)), r.stdout).toBe(true);
-      expect(kitWriteLines(r.stdout), r.stdout).toEqual([]);
-      expect(kitState(target)).toBe(kitRo);
-      expect(kitRo, "premise: kitState does not see the mode, so the 444 file reads as the installed one").toBe(kit);
-      expect(kitFilesOf(target)).toBe(kitFiles);
+      if (stillWritable(ro)) {
+        skipped.push(`W50-T200: the rewrite half: a file at mode 0444 still takes a write on this host (${process.platform})`);
+      } else {
+        const r = run(s2, target, home);
+        expect(r.status, r.stdout).toBe(3);
+        expect(verifyLines(r.stdout).some((l) => lineNamesPath(l, ro) && /not writable/.test(l)), r.stdout).toBe(true);
+        expect(kitWriteLines(r.stdout), r.stdout).toEqual([]);
+        expect(kitState(target)).toBe(kitRo);
+        expect(kitRo, "premise: kitState does not see the mode, so the 444 file reads as the installed one").toBe(kit);
+        expect(kitFilesOf(target)).toBe(kitFiles);
+      }
     } finally {
       chmodSync(ro, 0o644); // mode-census: restore
     }
+    if (skipped.length > 0) ctx.skip(skipped.join("; "));
   });
 
   // The state of a directory outside the target (files, links, special files), by lstat.
@@ -11289,8 +11282,7 @@ describe("kit re-install (D-32, plan 33.1-32)", () => {
       const at = atRel(target, `.claude/agents/${SYNTH_ADAPTERS[1]}`);
       const skip = plantSpecial(at, shape, `D-32 hazard at ${SYNTH_ADAPTERS[1]}`);
       if (skip !== null) {
-        console.log(skipLine(skip, "the D-32 hazard case"));
-        return;
+        ctx.skip(`W50-T193: ${skipLine(skip, "the D-32 hazard case")}`);
       }
       const kit = kitState(target);
       const t0 = Date.now();
@@ -11312,11 +11304,7 @@ describe("kit re-install (D-32, plan 33.1-32)", () => {
     });
   }
 
-  it("failed backup: an unwritable adapter directory with --backup-edited-kit → exit 3, a verify naming the backup, every kit file as it was, and the completed backup kept and reported", () => {
-    if (process.platform === "win32" || (typeof process.getuid === "function" && process.getuid() === 0)) {
-      console.log("SKIP failed-backup case: mode bits are not a fixture as root or on win32");
-      return;
-    }
+  it("failed backup: an unwritable adapter directory with --backup-edited-kit → exit 3, a verify naming the backup, every kit file as it was, and the completed backup kept and reported", (ctx) => {
     const { src, target, home, edited } = editedOverUpdate();
     // A second edited file in another directory, backed up first (skills precede adapters).
     const skillRel = ".claude/skills/grugops-gate/SKILL.md";
@@ -11326,6 +11314,8 @@ describe("kit re-install (D-32, plan 33.1-32)", () => {
     chmodSync(agents, 0o555); // mode-census: access-denial
     let r: Run;
     try {
+      // PREMISE (W50-T199): a directory at mode 0555 refuses a write here; as root, and on Windows, it does not.
+      if (stillWritable(agents)) ctx.skip(`W50-T199: failed-backup case: a directory at mode 0555 still takes a write on this host (${process.platform})`);
       r = run(src, target, home, ["--backup-edited-kit"]);
     } finally {
       chmodSync(agents, 0o755); // mode-census: restore
@@ -11349,7 +11339,7 @@ describe("kit re-install (D-32, plan 33.1-32)", () => {
   // The backup path is taken (red-team shapes at `<file>.grugops-edited-<stamp>`): the clock is pinned
   // with the wrapper pattern the handoffs-backup case uses, so the stamp is known before the run.
   for (const shape of ["regular file", "dangling link", "FIFO"] as const) {
-    it(`backup path taken by a ${shape}: no backup, no kit write, a verify naming it, and the ${shape} untouched`, () => {
+    it(`backup path taken by a ${shape}: no backup, no kit write, a verify naming it, and the ${shape} untouched`, (ctx) => {
       const { src, target, home, kit } = editedOverUpdate();
       const at = `${atRel(target, EDITED_REL)}${BACKUP_MARK}2026-06-22T12-00-00.000Z`;
       if (shape === "regular file") writeFileSync(at, "the user's own file\n");
@@ -11357,8 +11347,7 @@ describe("kit re-install (D-32, plan 33.1-32)", () => {
       else {
         const skip = stageShapeOrSkip("FIFO", at, "D-32 backup path");
         if (skip !== null) {
-          console.log(skipLine(skip, "the D-32 backup-path FIFO case"));
-          return;
+          ctx.skip(`W50-T193: ${skipLine(skip, "the D-32 backup-path FIFO case")}`);
         }
       }
       const planted = treeState(atRel(target, ".claude"));
@@ -11497,13 +11486,12 @@ describe("kit re-install (D-32, plan 33.1-32)", () => {
     expect(r.stdout !== "", `the wrapper printed nothing; stderr: ${r.stderr}`).toBe(true);
     return { status: r.status, stdout: r.stdout ?? "", stderr: r.stderr ?? "" };
   };
-  const rootOrWin = (): boolean => process.platform === "win32" || (typeof process.getuid === "function" && process.getuid() === 0);
 
   // Each arm that writes no kit file, over the same fixture: installed at v1, the kit updated to v2,
   // one adapter edited, and one unedited skill deleted by the user.
   type Arm = {
     readonly name: string;
-    readonly setup: (x: { target: string }) => string | null; // a skip reason, or null
+    readonly setup: (x: { target: string }) => string | null; // a skip reason carrying its W50 id, or null
     readonly go: (x: { src: string; target: string; home: string }) => Run;
     readonly cleanup?: (x: { target: string }) => void;
   };
@@ -11512,7 +11500,7 @@ describe("kit re-install (D-32, plan 33.1-32)", () => {
       name: "kit-plan refusal: a directory at another adapter",
       setup: ({ target }) => {
         const s = plantSpecial(atRel(target, OTHER_REL), "directory", "B1 arm");
-        return s === null ? null : skipLine(s, "B1 directory arm");
+        return s === null ? null : `W50-T193: ${skipLine(s, "B1 directory arm")}`;
       },
       go: ({ src, target, home }) => run(src, target, home),
     },
@@ -11523,7 +11511,7 @@ describe("kit re-install (D-32, plan 33.1-32)", () => {
         writeFileSync(outside, "127.0.0.1 localhost\n");
         rmSync(atRel(target, OTHER_REL), { force: true });
         const s = stageSymlinkOrSkip(outside, atRel(target, OTHER_REL), "symlink at an adapter (outside file)", "B1 link arm");
-        return s === null ? null : skipLine(s, "B1 link arm");
+        return s === null ? null : `W50-T193: ${skipLine(s, "B1 link arm")}`;
       },
       go: ({ src, target, home }) => run(src, target, home, ["--backup-edited-kit"]),
     },
@@ -11531,16 +11519,16 @@ describe("kit re-install (D-32, plan 33.1-32)", () => {
       name: "kit-plan refusal: a FIFO at another adapter",
       setup: ({ target }) => {
         const s = plantSpecial(atRel(target, OTHER_REL), "FIFO", "B1 arm");
-        return s === null ? null : skipLine(s, "B1 FIFO arm");
+        return s === null ? null : `W50-T193: ${skipLine(s, "B1 FIFO arm")}`;
       },
       go: ({ src, target, home }) => run(src, target, home, ["--backup-edited-kit"]),
     },
     {
       name: "kit-plan refusal: a read-only unedited adapter the kit update must rewrite",
       setup: ({ target }) => {
-        if (rootOrWin()) return "mode bits are not a fixture as root or on win32";
         chmodSync(atRel(target, OTHER_REL), 0o444); // mode-census: access-denial
-        return null;
+        // PREMISE (W50-T200): a file at mode 0444 refuses a write here; as root it does not.
+        return stillWritable(atRel(target, OTHER_REL)) ? `W50-T200: a file at mode 0444 still takes a write on this host (${process.platform})` : null;
       },
       go: ({ src, target, home }) => run(src, target, home, ["--backup-edited-kit"]),
       cleanup: ({ target }) => chmodSync(atRel(target, OTHER_REL), 0o644), // mode-census: restore
@@ -11561,16 +11549,16 @@ describe("kit re-install (D-32, plan 33.1-32)", () => {
     {
       name: "a failed backup: an unwritable adapter directory, with the flag",
       setup: ({ target }) => {
-        if (rootOrWin()) return "mode bits are not a fixture as root or on win32";
         chmodSync(atRel(target, ".claude/agents"), 0o555); // mode-census: access-denial
-        return null;
+        // PREMISE (W50-T199): a directory at mode 0555 refuses a write here; as root, and on Windows, it does not.
+        return stillWritable(atRel(target, ".claude/agents")) ? `W50-T199: a directory at mode 0555 still takes a write on this host (${process.platform})` : null;
       },
       go: ({ src, target, home }) => run(src, target, home, ["--backup-edited-kit"]),
       cleanup: ({ target }) => chmodSync(atRel(target, ".claude/agents"), 0o755), // mode-census: restore
     },
   ];
   for (const arm of ARMS) {
-    it(`B1 (${arm.name}): exit 3, no kit write, and the kit-file entries are written back as they were read`, () => {
+    it(`B1 (${arm.name}): exit 3, no kit write, and the kit-file entries are written back as they were read`, (ctx) => {
       const { src, target, home } = installed();
       const before = kitFilesBytes(target);
       expect(before, "premise: the install recorded kit-file entries").toBeDefined();
@@ -11579,8 +11567,8 @@ describe("kit re-install (D-32, plan 33.1-32)", () => {
       rmSync(atRel(target, GONE_REL));
       const skip = arm.setup({ target });
       if (skip !== null) {
-        console.log(`SKIP B1 arm "${arm.name}": ${skip}`);
-        return;
+        arm.cleanup?.({ target });
+        ctx.skip(`${skip} (B1 arm "${arm.name}")`);
       }
       let r: Run;
       try {
@@ -11621,7 +11609,7 @@ describe("kit re-install (D-32, plan 33.1-32)", () => {
 
   for (const shape of ["directory", "symbolic link to a file outside the target"] as const) {
     for (const next of ["uninstall", "re-install"] as const) {
-      it(`B1 remedy (${shape} at another adapter, then ${next}): after the refusal, removing the ${shape} and restoring the edit is enough`, () => {
+      it(`B1 remedy (${shape} at another adapter, then ${next}): after the refusal, removing the ${shape} and restoring the edit is enough`, (ctx) => {
         const { src, target, home } = installed();
         const before = kitFilesBytes(target);
         const original = readFileSync(atRel(target, EDITED_REL));
@@ -11634,8 +11622,7 @@ describe("kit re-install (D-32, plan 33.1-32)", () => {
           writeFileSync(outside, "127.0.0.1 localhost\n");
           const s = stageSymlinkOrSkip(outside, other, "symlink at an adapter (outside file)", "B1 remedy link");
           if (s !== null) {
-            console.log(skipLine(s, "B1 remedy link case"));
-            return;
+            ctx.skip(`W50-T193: ${skipLine(s, "B1 remedy link case")}`);
           }
         }
         const r = run(src, target, home);
@@ -14024,6 +14011,8 @@ describe("bounded runner and recovery tool on a host (BOUND-01, RECOV-02, RECOV-
     expect(switched.status, switched.stderr).toBe(0);
   }, 180_000);
 
+  // W50-T079 (Phase 50, D-05): run-bounded.js refuses --stop-left on Windows by design ("run-bounded looks for nothing left
+  // running" there, run-bounded.ts leftMode), so the case cannot run on win32. The !== "linux" part is not Windows-only.
   it.skipIf(process.platform !== "linux")("the installed run-bounded.js, off the scope route, reports a leftover with a handle, leaves it running, and --stop-left stops it (WR-09, D-25)", async () => {
     const target = mkTmp();
     expect(spawnSync("git", ["init", "-q", target], { encoding: "utf8" }).status).toBe(0);
@@ -14114,6 +14103,8 @@ describe("the closing notes name the settings file and its field reference (TIDY
     expect(settingsLines(r.stdout)).toEqual([settingsLine(kitRootOf(home))]);
   });
 
+  // W50-T080 (Phase 50, D-05): Windows file names cannot hold a character below 0x20 (Win32 file naming rules), so a kit
+  // home whose name carries ESC cannot be made there.
   it.skipIf(process.platform === "win32")("an escape character in the kit home path is taken out of the line (win32 file names cannot hold one)", () => {
     const target = makeFixture();
     const home = join(mkTmp(), "kit\u001b[31mhome");
@@ -14402,6 +14393,8 @@ describe("agent picker at a terminal (D-02)", () => {
   const NO_PTY = "script(1) is not available to give the installer a terminal";
   if (PTY === undefined) console.log(`agent picker at a terminal (D-02): skipped: ${NO_PTY}`);
   else console.log(`agent picker at a terminal (D-02): using ${PTY.name}`);
+  // W50-T183 (Phase 50, D-05): measured, no platform conditional. No script(1) form gives a terminal on Windows (Git for
+  // Windows ships neither the BSD nor the util-linux script), so all 7 cases are real skips there, with NO_PTY printed.
   const ptyIt = PTY === undefined ? it.skip : it;
 
   /** The flags libuv's raw mode changes, as stty spells them. */

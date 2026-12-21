@@ -36,7 +36,7 @@
 //
 // Vitest `globals: false` (the repo default) → the test functions are imported explicitly.
 
-import { describe, it, expect, afterAll } from "vitest";
+import { describe, it, expect, afterAll, type TestContext } from "vitest";
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import {
   existsSync,
@@ -63,6 +63,10 @@ import { BOARD_REL } from "./state-layout.js";
 
 const USER_FILE_JS = join(import.meta.dirname, "user-file.js");
 
+// W50-T194 (Phase 50, D-04, D-05): a platform-shape fixture this host refuses (a FIFO, a symbolic link: the D-16
+// stage*OrSkip helpers) makes its case a real skip with the corpus's printed row, never a pass. Each such note starts
+// with the id.
+//
 // W50-T088 (Phase 50, D-05): every /dev/zero case needs a character device at /dev/zero. Windows has none (the path
 // names a missing D:\dev\zero there), so the cases are real skips on such a host, never passes. Measured here, not
 // read off the platform name; null when the device is there.
@@ -182,12 +186,12 @@ function plantAt(target: string, outside: string, rel: string, shape: FileShape 
   const outsideBefore = (): string[] => outsideListing();
   const link = (to: string, label: string): string | null => {
     const s = stageSymlinkOrSkip(to, at, label, `write-set ${rel}`);
-    return s === null ? null : skipLine(s, "the FIFO and regular-file shapes");
+    return s === null ? null : `W50-T194: ${skipLine(s, "the FIFO and regular-file shapes")}`;
   };
   switch (shape) {
     case "FIFO": {
       const s = stageShapeOrSkip("FIFO", at, `write-set ${rel}`);
-      if (s !== null) return { skip: skipLine(s, "the link shapes"), writer: null, check: () => {} };
+      if (s !== null) return { skip: `W50-T194: ${skipLine(s, "the link shapes")}`, writer: null, check: () => {} };
       const before = outsideBefore();
       return {
         skip: null,
@@ -235,7 +239,7 @@ function plantAt(target: string, outside: string, rel: string, shape: FileShape 
       const s2 = s1 === null ? stageSymlinkOrSkip(at, other, "symlink loop", `write-set ${rel}`) : s1;
       const before = outsideBefore();
       return {
-        skip: s2 === null ? null : skipLine(s2, "the FIFO shape"),
+        skip: s2 === null ? null : `W50-T194: ${skipLine(s2, "the FIFO shape")}`,
         writer: null,
         check: () => {
           expect(readlinkSync(at)).toBe(other);
@@ -275,9 +279,7 @@ function plantAt(target: string, outside: string, rel: string, shape: FileShape 
       };
     }
     case "/dev/zero": {
-      if (process.platform === "win32") {
-        return { skip: "SKIPPED /dev/zero shape: a POSIX device path", writer: null, check: () => {} };
-      }
+      if (DEV_ZERO_ABSENT !== null) return { skip: `W50-T088: the /dev/zero shape: ${DEV_ZERO_ABSENT}`, writer: null, check: () => {} };
       const skip = link("/dev/zero", "symlink to /dev/zero");
       return {
         skip,
@@ -313,7 +315,7 @@ function expectRefusedAndReported(r: ReturnType<typeof runInstaller>, rel: strin
   expect(r.status, `${ctx}\n${(r.stdout ?? "").slice(-2000)}\n${r.stderr}`).toBe(label === "note" ? 0 : 3);
 }
 
-async function runShapeCase(rel: string, shape: FileShape | DirShape): Promise<void> {
+async function runShapeCase(ctx: TestContext, rel: string, shape: FileShape | DirShape): Promise<void> {
   const root = fresh("case");
   const target = join(root, "target");
   const outside = join(root, "outside");
@@ -322,10 +324,7 @@ async function runShapeCase(rel: string, shape: FileShape | DirShape): Promise<v
   mkdirSync(outside);
   mkdirSync(home);
   const planted = plantAt(target, outside, rel, shape);
-  if (planted.skip !== null) {
-    console.log(planted.skip);
-    return;
-  }
+  if (planted.skip !== null) ctx.skip(planted.skip);
   try {
     if (planted.writer) {
       await pause(300);
@@ -421,8 +420,8 @@ describe("a special file or a link at every file path install writes (DC-3, D-18
   });
   for (const rel of WRITE_FILES) {
     for (const shape of FILE_SHAPES) {
-      it(`write set: ${shape} at ${rel}`, async () => {
-        await runShapeCase(rel, shape);
+      it(`write set: ${shape} at ${rel}`, async (ctx) => {
+        await runShapeCase(ctx, rel, shape);
       });
     }
   }
@@ -431,8 +430,8 @@ describe("a special file or a link at every file path install writes (DC-3, D-18
 describe("a special file or a link where every directory install writes into should be (DC-3, D-18, red-team of plan 33.1-26)", () => {
   for (const rel of WRITE_DIRS) {
     for (const shape of DIR_SHAPES) {
-      it(`write set: ${shape} at directory ${rel}`, async () => {
-        await runShapeCase(rel, shape);
+      it(`write set: ${shape} at directory ${rel}`, async (ctx) => {
+        await runShapeCase(ctx, rel, shape);
       });
     }
   }
@@ -551,11 +550,11 @@ describe("the shared kit's VERSION is read through readUserFile (DC-3, red-team 
     rmSync(ver);
     if (shape === "FIFO") {
       const s = stageShapeOrSkip("FIFO", ver, "kit VERSION case");
-      return { target, home, ver, skip: s === null ? null : skipLine(s, "the /dev/zero case") };
+      return { target, home, ver, skip: s === null ? null : `W50-T194: ${skipLine(s, "the /dev/zero case")}` };
     }
     if (DEV_ZERO_ABSENT !== null) return { target, home, ver, skip: `W50-T088: the /dev/zero VERSION case: ${DEV_ZERO_ABSENT}` };
     const s = stageSymlinkOrSkip("/dev/zero", ver, "symlink to /dev/zero", "kit VERSION case");
-    return { target, home, ver, skip: s === null ? null : skipLine(s, "the FIFO case") };
+    return { target, home, ver, skip: s === null ? null : `W50-T194: ${skipLine(s, "the FIFO case")}` };
   }
 
   for (const mode of ["--check", "--update"] as const) {
@@ -608,7 +607,7 @@ describe("the doctor reads the state files it checks, never their presence alone
   // 2026-10-21, plan 36-02: the board plant follows the doctor to BOARD_REL (the seed moved under memory-bank/plans/).
   for (const rel of [BOARD_REL, ".grugops/factory.config.json"]) {
     for (const shape of ["FIFO", "directory"] as const) {
-      it(`--check: a ${shape} at ${rel} is never reported ok`, async () => {
+      it(`--check: a ${shape} at ${rel} is never reported ok`, async (ctx) => {
         const root = fresh("doc");
         const target = join(root, "target");
         const home = join(root, "home");
@@ -619,8 +618,7 @@ describe("the doctor reads the state files it checks, never their presence alone
         rmSync(at);
         const s = stageShapeOrSkip(shape, at, `doctor ${rel}`);
         if (s !== null) {
-          console.log(skipLine(s, "the directory case"));
-          return;
+          ctx.skip(`W50-T194: ${skipLine(s, "the directory case")}`);
         }
         const writer = shape === "FIFO" ? startBlockedFifoWriter(at) : null;
         try {
@@ -649,7 +647,7 @@ describe("the doctor reads the state files it checks, never their presence alone
 // ── --migrate never renames the legacy config it could not carry forward (finding 5) ────────────
 describe("--migrate keeps the legacy config when its destination is not a readable regular file (red-team of plan 33.1-26)", () => {
   for (const shape of ["FIFO", "directory"] as const) {
-    it(`--migrate: a ${shape} at .grugops/factory.config.json — the legacy config is neither renamed nor lost`, async () => {
+    it(`--migrate: a ${shape} at .grugops/factory.config.json — the legacy config is neither renamed nor lost`, async (ctx) => {
       const root = fresh("mig");
       const target = join(root, "target");
       const home = join(root, "home");
@@ -661,8 +659,7 @@ describe("--migrate keeps the legacy config when its destination is not a readab
       mkdirSync(dirname(dest), { recursive: true });
       const s = stageShapeOrSkip(shape, dest, "--migrate destination");
       if (s !== null) {
-        console.log(skipLine(s, "the directory case"));
-        return;
+        ctx.skip(`W50-T194: ${skipLine(s, "the directory case")}`);
       }
       const writer = shape === "FIFO" ? startBlockedFifoWriter(dest) : null;
       try {
@@ -712,12 +709,11 @@ function callInChild(fn: "readUserFile" | "readForWrite", args: string[]): { tim
 }
 
 describe("readUserFile and readForWrite: absent means nothing is there (red-team of plan 33.1-26)", () => {
-  it("readUserFile: a dangling symlink is `not-regular` (dangling symbolic link), never `absent`", () => {
+  it("readUserFile: a dangling symlink is `not-regular` (dangling symbolic link), never `absent`", (ctx) => {
     const d = fresh("ruf");
     const s = stageSymlinkOrSkip(join(d, "nowhere"), join(d, "dangling"), "dangling symlink", "readUserFile case");
     if (s !== null) {
-      console.log(skipLine(s, "the ENOTDIR case"));
-      return;
+      ctx.skip(`W50-T194: ${skipLine(s, "the ENOTDIR case")}`);
     }
     expect(callInChild("readUserFile", [join(d, "dangling")]).result).toEqual({ state: "not-regular", kind: "dangling symbolic link" });
   });
@@ -739,7 +735,7 @@ describe("readUserFile and readForWrite: absent means nothing is there (red-team
     expect(okRead).toEqual({ state: "ok", bytes: 5, mode: statSync(join(d, "real", "f.md")).mode & 0o7777 });
   });
 
-  it("readForWrite: a link, a special file or a non-directory at the path or on the way is `blocked`, naming where", () => {
+  it("readForWrite: a link, a special file or a non-directory at the path or on the way is `blocked`, naming where", (ctx) => {
     const d = fresh("rfw");
     writeFileSync(join(d, "file"), "x");
     mkdirSync(join(d, "dir"));
@@ -753,8 +749,7 @@ describe("readUserFile and readForWrite: absent means nothing is there (red-team
     for (const [to, at] of links) {
       const s = stageSymlinkOrSkip(to, at, "symlink", "readForWrite case");
       if (s !== null) {
-        console.log(skipLine(s, "the non-directory case"));
-        return;
+        ctx.skip(`W50-T194: ${skipLine(s, "the non-directory case")}`);
       }
     }
     const blocked = (p: string): Record<string, unknown> | null => callInChild("readForWrite", [d, p]).result;
@@ -766,8 +761,7 @@ describe("readUserFile and readForWrite: absent means nothing is there (red-team
     const fifo = join(d, "fifo");
     const s = stageShapeOrSkip("FIFO", fifo, "readForWrite case");
     if (s !== null) {
-      console.log(skipLine(s, "the link cases"));
-      return;
+      ctx.skip(`W50-T194: ${skipLine(s, "the link cases")}`);
     }
     const r = callInChild("readForWrite", [d, fifo]);
     expect(r.timedOut).toBe(false);
