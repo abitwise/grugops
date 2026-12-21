@@ -68,10 +68,11 @@
 // that whole group, only while run-bounded's own child has not been reaped, so the group id cannot have been reused
 // (T-49-03). On the scope route a stop also runs `systemctl --user kill --signal=SIGKILL` on the scope, which reaches a
 // process that left the group (49-RESEARCH.md M4). On Windows the command is spawned with windowsHide and not detached,
-// and a stop runs `taskkill /PID <pid> /T /F` in exec form; Node cannot spawn a `.cmd` or `.bat` file without a shell,
-// so such a command is refused with a line telling the caller to pass `cmd.exe /d /c <file> ...` explicitly. Nothing is
-// ever stopped by its name or by matching a command line. run-bounded's own stops never signal after the reap; the
-// only signal after it is `--stop-left`, which proves the group first (LEFT RUNNING).
+// and a stop runs `taskkill /PID <pid> /T /F` in exec form, started by its absolute path under the Windows system folder
+// (`%SystemRoot%\System32\taskkill.exe`, TASKKILL_EXE), never by a PATH lookup; Node cannot spawn a `.cmd` or `.bat` file
+// without a shell, so such a command is refused with a line telling the caller to pass `cmd.exe /d /c <file> ...`
+// explicitly. Nothing is ever stopped by its name or by matching a command line. run-bounded's own stops never signal
+// after the reap; the only signal after it is `--stop-left`, which proves the group first (LEFT RUNNING).
 //   SIGINT, SIGTERM and SIGHUP sent to run-bounded stop the command's tree (and the scope), then run-bounded prints
 // `stopped by <SIGNAL>` and exits 128 plus the signal number. It listens for them before it prints its first line, so
 // a signal sent as soon as that line appears is handled the same way.
@@ -404,6 +405,13 @@ let childReaped = false;
 /** How long every systemd and taskkill call may take, in milliseconds. */
 const CONTROL_TIMEOUT_MS = 10_000;
 
+/**
+ * The Windows stop program, by its absolute path under the Windows system folder (Phase 50, WIN-03). Started by bare
+ * name it was looked up on the caller's PATH, so with PATH set to an empty folder it was not found and the command kept
+ * running while the last line said the tree was killed, and a PATH entry could put another program of that name first.
+ */
+const TASKKILL_EXE = nodePath.win32.join(process.env.SystemRoot || process.env.windir || "C:\\Windows", "System32", "taskkill.exe");
+
 // EXIT-1 (plan 37-20): a throw that escapes every inner catch is could-not-run, never the command's code. Registered
 // before argv is read, and every binding the handler reads is declared above it.
 process.on("uncaughtException", (e) => stoppedUnexpectedly(e));
@@ -649,7 +657,7 @@ function stopTree(): void {
   const unreaped = child !== null && !childReaped && pid !== undefined;
   if (route?.kind === "windows") {
     if (unreaped) {
-      nodeChild.spawnSync("taskkill", ["/PID", String(pid), "/T", "/F"], {
+      nodeChild.spawnSync(TASKKILL_EXE, ["/PID", String(pid), "/T", "/F"], {
         stdio: "ignore",
         shell: false,
         windowsHide: true,
