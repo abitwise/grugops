@@ -587,10 +587,9 @@ describe("kit-model listAgentAdapters (KIT-02 adapter derivation authority)", ()
   // that DROPPED a legitimate member, and this walk carried NO guard and recursed until the host
   // stopped it. A treatment that fixes only one direction fails one of these two cases.
   //
-  // Windows skip, same reason as install.test.ts's symlink cases: symlinkSync needs the
-  // SeCreateSymbolicLink privilege an unprivileged runner may not hold, and a case that cannot
-  // build its fixture asserts nothing. The symlink and cycle claims are proven on the POSIX legs
-  // only; Windows behaviour is UNKNOWN - verify.
+  // Run on every OS (Phase 50, plan 50-07): the symlink and cycle cases returned early on win32 for
+  // the SeCreateSymbolicLink privilege; with the return removed they ran and passed on
+  // windows-latest (windows-probe run 50919900829), where symlinkSync makes the link.
 
   it("a directory reachable by TWO paths contributes BOTH members — the guard bounds recursion, it does not narrow the set (CR-03)", () => {
     const root = adapterRoot(["real/x.md"]);
@@ -787,8 +786,8 @@ describe("kit-model listSkillAdapters (KIT-02 skill derivation authority)", () =
 
   it("a skill directory reachable by TWO paths contributes BOTH members (CR-03, the skill half)", () => {
     // Both exported callers share walkFilesRelative, so a regression in the cycle answer would be
-    // invisible on this half if only the agent half were covered. Same Windows skip and same reason
-    // as the agent-side case; proven on the POSIX legs only.
+    // invisible on this half if only the agent half were covered. Runs on every OS, as the agent-side
+    // case.
     const root = skillRoot(["real/SKILL.md"]);
     const skills = join(root, ".claude/skills");
     symlinkSync(join(skills, "real"), join(skills, "alias"));

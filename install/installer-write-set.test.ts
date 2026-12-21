@@ -758,6 +758,9 @@ describe("readUserFile and readForWrite: absent means nothing is there (red-team
     expect(blocked(join(d, "dirlink", "f"))).toMatchObject({ state: "blocked", at: join(d, "dirlink") });
     expect(blocked(join(d, "file", "under"))).toMatchObject({ state: "blocked", at: join(d, "file") });
     expect(blocked(join(d, "dir"))).toMatchObject({ state: "blocked", at: join(d, "dir") });
+    // A path that is not under the root is refused, whatever is there (asked before the FIFO half, so it runs where a
+    // FIFO cannot be made).
+    expect(callInChild("readForWrite", [d, join(out, "f")]).result).toMatchObject({ state: "blocked" });
     const fifo = join(d, "fifo");
     const s = stageShapeOrSkip("FIFO", fifo, "readForWrite case");
     if (s !== null) {
@@ -767,7 +770,5 @@ describe("readUserFile and readForWrite: absent means nothing is there (red-team
     expect(r.timedOut).toBe(false);
     expect(r.result).toMatchObject({ state: "blocked", at: fifo });
     expect(callInChild("readForWrite", [d, join(fifo, "under")]).result).toMatchObject({ state: "blocked", at: fifo });
-    // A path that is not under the root is refused, whatever is there.
-    expect(callInChild("readForWrite", [d, join(out, "f")]).result).toMatchObject({ state: "blocked" });
   });
 });

@@ -3233,10 +3233,11 @@ describe("install.js / uninstall.js — single-installer contract (folds install
   // destination shapes MEASURED against the pre-fix committed build, each one asserting its fixture
   // PREMISE before its effect so a case can never pass over a fixture it failed to build.
   //
-  // SKIPPED WHERE THE FIXTURE CANNOT EXIST. Creating a symlink on Windows requires the
-  // SeCreateSymbolicLink privilege an unprivileged runner does not hold, so symlinkSync throws
-  // EPERM and the plant would assert nothing at all. These claims are proven on the POSIX legs
-  // only; Windows behaviour is `UNKNOWN - verify`. The two STRUCTURAL cases run everywhere.
+  // RUN ON WINDOWS TOO (Phase 50, plan 50-07). These cases returned early on win32, on the guess
+  // that symlinkSync would throw EPERM for want of the SeCreateSymbolicLink privilege. With the
+  // return removed they ran and passed on windows-latest (windows-probe run 50919900829), where symlinkSync makes the
+  // link; a plant that failed would fail its case there, never pass it. The two STRUCTURAL cases
+  // run everywhere.
 
   // sha — the same content-address the `snapshot` helper takes, over one file. Used to prove a
   // sentinel OUTSIDE the target is byte-unchanged across a run that would have written through it.
@@ -5548,7 +5549,7 @@ describe("install.js / uninstall.js — single-installer contract (folds install
     writeFileSync(join(target, "CLAUDE.md"), "# User Project\n");
 
     // W50-T202 (Phase 50): the two symlinked PLANTS were skipped on win32, for the SeCreateSymbolicLink privilege; they
-    // now run there too, and the windows-latest probe decides.
+    // now run there too, and the case passed on windows-latest (windows-probe run 50919900829).
 
     // PLANT 1 — a symlinked ADAPTER inside the source .claude/agents. Flat and top-level, so the
     // flat-directory contract admits it: the correct outcome is installed, then removed. It REPLACES
@@ -5682,11 +5683,8 @@ describe("install.js / uninstall.js — single-installer contract (folds install
   });
 
   it("source derivation: a SYMLINKED source adapter is a member of BOTH derivations, not silently dropped (WR-02)", () => {
-    // SKIPPED WHERE THE FIXTURE CANNOT EXIST. Creating a symlink on Windows requires the
-    // SeCreateSymbolicLink privilege, which an unprivileged CI runner does not hold and which
-    // makes symlinkSync throw EPERM — the case would then assert nothing at all. The WR-02 claim
-    // is therefore proven on the POSIX legs only; Windows behaviour is `UNKNOWN - verify`. This
-    // mirrors, deliberately, how the permissions case above skips and says why.
+    // Runs on every OS (Phase 50, plan 50-07): it returned early on win32 for the symlink privilege,
+    // and with the return removed it ran and passed on windows-latest (windows-probe run 50919900829).
     const src = makeSyntheticSrc();
     const target = mkTmp();
     const home = mkTmp();
@@ -5877,9 +5875,7 @@ describe("install.js / uninstall.js — single-installer contract (folds install
   });
 
   it("source derivation: a NESTED SYMLINKED source adapter is refused BY NAME, not silently skipped (WR-02)", () => {
-    // Same Windows skip and the same reason as the top-level symlink case above: symlinkSync
-    // needs a privilege the runner may not hold, and a case that cannot build its fixture asserts
-    // nothing. Proven on the POSIX legs only.
+    // Runs on every OS, as the top-level symlink case above (passed on windows-latest, windows-probe run 50919900829).
     const src = makeSyntheticSrc();
     const target = mkTmp();
     const home = mkTmp();
@@ -5915,9 +5911,7 @@ describe("install.js / uninstall.js — single-installer contract (folds install
   });
 
   it("source derivation: TWO paths to ONE directory produce TWO refusals, not one (CR-03, D-29)", () => {
-    // Same Windows skip and the same reason as the symlink cases above: symlinkSync needs a
-    // privilege the runner may not hold, and a case that cannot build its fixture asserts nothing.
-    // Proven on the POSIX legs only.
+    // Runs on every OS, as the symlink cases above (passed on windows-latest, windows-probe run 50919900829).
     const src = makeSyntheticSrc();
     const target = mkTmp();
     const home = mkTmp();
@@ -5967,8 +5961,7 @@ describe("install.js / uninstall.js — single-installer contract (folds install
   // weaker than CR-03 and is closed as an honesty fix. Whether the platform LOADS the paths
   // reachable only through such a cycle is `UNKNOWN - verify`; nothing here rests on it.
   it("source derivation: a symlink CYCLE is reported BY NAME and blocks the completion banner (WR-04, D-36)", () => {
-    // Same Windows skip and the same reason as the symlink cases above: symlinkSync needs a
-    // privilege the runner may not hold, and a case that cannot build its fixture asserts nothing.
+    // Runs on every OS, as the symlink cases above (passed on windows-latest, windows-probe run 50919900829).
     const src = makeSyntheticSrc();
     const target = mkTmp();
     const home = mkTmp();
@@ -6134,8 +6127,7 @@ describe("install.js / uninstall.js — single-installer contract (folds install
   // honest formulation is: equal MEMBERS where the two agree, and the same PATH NAMED where they
   // deliberately differ.
   it("WR-03 part 1: over the two-path fixture the installer's NESTED walk equals the authority's nested subset, by member AND by count", () => {
-    // Same Windows skip and reason as every symlink case here: symlinkSync needs a privilege the
-    // runner may not hold, and a case that cannot build its fixture asserts nothing.
+    // Runs on every OS, as every symlink case here (passed on windows-latest, windows-probe run 50919900829).
     const src = makeSyntheticSrc();
 
     // The CR-03 shape: ONE physical directory holding a leaf, reached by TWO relative paths. No
