@@ -14,6 +14,7 @@
 // Drives the COMMITTED .js modules, the repo idiom.
 
 import { describe, it, expect } from "vitest";
+import { win32 } from "node:path";
 import { kitNameCollisions } from "./kit-source.js";
 import { pathLimitProblem, PATH_MAX_BYTES, NAME_MAX_BYTES } from "./user-file.js";
 
@@ -93,5 +94,19 @@ describe("kit plan: a destination over the platform path limits (red-team border
     expect(pathLimitProblem(`/t/${"n".repeat(NAME_MAX_BYTES + 1)}`)).toMatch(/name limit/);
     // 128 two-byte characters are 256 bytes: over, though only 128 characters.
     expect(pathLimitProblem(`/t/${"\u00e9".repeat(128)}`)).toMatch(/name limit/);
+  });
+
+  // Phase 50 (W50-T012): on Windows `/` separates components as `\` does, and the installer spells every path with
+  // `/` (canonicalPathSpelling). Split on `\` alone, a canonical Windows path read as one component, and every
+  // destination longer than NAME_MAX bytes was refused as over the name limit. node:path's win32 flavor runs the
+  // Windows reading on every host.
+  it("Windows: a component is ended by `\\` and by `/`, so a long path of short components is within the name limit in either spelling", () => {
+    const d = "d".repeat(200);
+    const e = "e".repeat(200);
+    expect(pathLimitProblem(`C:\\${d}\\${e}`, win32), "backslash spelling").toBeNull();
+    expect(pathLimitProblem(`C:/${d}/${e}`, win32), "canonical spelling").toBeNull();
+    expect(pathLimitProblem(`C:/${d}\\${e}`, win32), "mixed spelling").toBeNull();
+    expect(pathLimitProblem(`C:/t/${"n".repeat(NAME_MAX_BYTES + 1)}`, win32)).toMatch(/name limit/);
+    expect(pathLimitProblem(`C:\\t\\${"n".repeat(NAME_MAX_BYTES + 1)}`, win32)).toMatch(/name limit/);
   });
 });
