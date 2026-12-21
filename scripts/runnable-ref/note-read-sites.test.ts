@@ -979,3 +979,24 @@ describe("READ-1 on note.js: the dial holds with no fault (T-41-55)", () => {
     expect(run.inRoot, run.all).toEqual([]);
   });
 });
+
+// Phase 50, plan 50-05 (C3): os.homedir() reads USERPROFILE on Windows and HOME elsewhere, so a mode that names its home
+// as HOME alone leaves the spawned note.js the runner's own profile there.
+/** What os.homedir() and USERPROFILE are in a node spawned under `env` (plan 50-05, C3). */
+function spawnedHome(env: NodeJS.ProcessEnv): { readonly home: string; readonly userProfile: string | null } {
+  const probe = 'process.stdout.write(JSON.stringify({ home: require("node:os").homedir(), userProfile: process.env.USERPROFILE ?? null }))';
+  const r = spawnSync(process.execPath, ["-e", probe], { env, encoding: "utf8", timeout: 30_000 });
+  expect(r.status, r.stderr).toBe(0);
+  return JSON.parse(r.stdout) as { home: string; userProfile: string | null };
+}
+
+describe("the home modes give the spawned runnable the fixture home on every platform (Phase 50, plan 50-05, C3)", () => {
+  for (const mode of ["home", "governed-home"] as const) {
+    it(`${mode}: os.homedir() in a spawned node is the fixture root, with USERPROFILE beside HOME`, () => {
+      const root = mkTmp("grugops-note-read-home-");
+      const seen = spawnedHome({ ...process.env, ...MODE_SPEC[mode].env(root) });
+      expect(seen.userProfile, "USERPROFILE is the fixture root").toBe(root);
+      expect(seen.home, "os.homedir() is the fixture root").toBe(root);
+    });
+  }
+});

@@ -2691,3 +2691,22 @@ describe("upstream.js — requests: the answer proposal after a pin move (plan 4
     expect(readFileSync(configPath).equals(configBefore), "the config bytes are unchanged").toBe(true);
   });
 });
+
+// Phase 50, plan 50-05 (C3): os.homedir() reads USERPROFILE on Windows and HOME elsewhere, so a fixture home given as
+// HOME alone leaves a spawned runnable the runner's own profile there.
+/** What os.homedir() and USERPROFILE are in a node spawned under `env` (plan 50-05, C3). */
+function spawnedHome(env: NodeJS.ProcessEnv): { readonly home: string; readonly userProfile: string | null } {
+  const probe = 'process.stdout.write(JSON.stringify({ home: require("node:os").homedir(), userProfile: process.env.USERPROFILE ?? null }))';
+  const r = spawnSync(process.execPath, ["-e", probe], { env, encoding: "utf8", timeout: 30_000 });
+  expect(r.status, r.stderr).toBe(0);
+  return JSON.parse(r.stdout) as { home: string; userProfile: string | null };
+}
+
+describe("the fixture home is the spawned child's home on every platform (Phase 50, plan 50-05, C3)", () => {
+  it("fixtureEnv's home is what os.homedir() answers in a spawned node, with USERPROFILE beside HOME", () => {
+    const home = join(mkTmp("grugops-upstream-home-"), "home");
+    const seen = spawnedHome(fixtureEnv(home));
+    expect(seen.userProfile, "USERPROFILE is the fixture home").toBe(home);
+    expect(seen.home, "os.homedir() is the fixture home").toBe(home);
+  });
+});
