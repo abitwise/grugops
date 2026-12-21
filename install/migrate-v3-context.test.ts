@@ -343,6 +343,7 @@ describe("install --migrate --archive-done-context: the context archive (plan 38
         GRUGOPS_SRC: join(import.meta.dirname, ".."),
         GRUGOPS_HOME: w.kitHome,
         HOME: w.home,
+        USERPROFILE: w.home,
         TARGET: w.target,
         NODE_OPTIONS: `--import ${writeFaultPreload(scratch)}`,
       },

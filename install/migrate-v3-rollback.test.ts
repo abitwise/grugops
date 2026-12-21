@@ -101,7 +101,7 @@ function world(): { target: string; kitHome: string; home: string; scratch: stri
 // Plan 47-11 (D-25): every run here names every agent, Pi included, so the env carries the seeded Pi agent directory
 // (piSubagentsEnv) that declares the `pi-subagents` package; the faulted, the direct and the preloaded spawns all read it.
 function installEnv(w: { target: string; kitHome: string; home: string }): Record<string, string> {
-  return { ...piSubagentsEnv(), INSTALL_MODE: "copy", GRUGOPS_SRC: REPO_ROOT, GRUGOPS_HOME: w.kitHome, HOME: w.home, TARGET: w.target };
+  return { ...piSubagentsEnv(), INSTALL_MODE: "copy", GRUGOPS_SRC: REPO_ROOT, GRUGOPS_HOME: w.kitHome, HOME: w.home, USERPROFILE: w.home, TARGET: w.target };
 }
 
 /** The install.js arguments of every run here: unattended, every agent named, --migrate. */

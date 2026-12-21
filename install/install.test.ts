@@ -923,6 +923,7 @@ describe("install.js / uninstall.js — single-installer contract (folds install
   // is `fresh`: a repository that already holds planning state (a board at either root) is never switched to FAIL
   // severity by an install, whatever its board's size. Every run sets GRUGOPS_HOME and HOME to scratch directories.
   const markerRun = (target: string, kitHome: string, args: string[] = [], dryRun = false) => {
+    const scratchHome = mkTmp();
     const r = spawnSync("node", [INSTALL_JS, "--yes", ...withAgentFlags(args)], {
       encoding: "utf8",
       env: {
@@ -930,7 +931,8 @@ describe("install.js / uninstall.js — single-installer contract (folds install
         INSTALL_MODE: "copy",
         GRUGOPS_SRC: REPO_ROOT,
         GRUGOPS_HOME: kitHome,
-        HOME: mkTmp(),
+        HOME: scratchHome,
+        USERPROFILE: scratchHome,
         TARGET: target,
         DRY_RUN: dryRun ? "1" : "",
       },
@@ -6988,12 +6990,12 @@ describe("install.js / uninstall.js — single-installer contract (folds install
   const licenseInstall = (target: string, home: string, scratchHome: string, dryRun = false) =>
     spawnSync("node", [INSTALL_JS, "--yes", ...withAgentFlags([])], {
       encoding: "utf8",
-      env: { ...process.env, ...piSubagentsEnv(), INSTALL_MODE: "copy", GRUGOPS_SRC: REPO_ROOT, GRUGOPS_HOME: home, HOME: scratchHome, TARGET: target, DRY_RUN: dryRun ? "1" : "" },
+      env: { ...process.env, ...piSubagentsEnv(), INSTALL_MODE: "copy", GRUGOPS_SRC: REPO_ROOT, GRUGOPS_HOME: home, HOME: scratchHome, USERPROFILE: scratchHome, TARGET: target, DRY_RUN: dryRun ? "1" : "" },
     });
   const licenseUninstall = (target: string, home: string, scratchHome: string) =>
     spawnSync("node", [UNINSTALL_JS], {
       encoding: "utf8",
-      env: { ...process.env, INSTALL_MODE: "copy", GRUGOPS_SRC: REPO_ROOT, GRUGOPS_HOME: home, HOME: scratchHome, TARGET: target, DRY_RUN: "" },
+      env: { ...process.env, INSTALL_MODE: "copy", GRUGOPS_SRC: REPO_ROOT, GRUGOPS_HOME: home, HOME: scratchHome, USERPROFILE: scratchHome, TARGET: target, DRY_RUN: "" },
     });
   /** Every path under `dir` whose name is a license or notice file, repo-relative, sorted. */
   function licenseLikeFiles(dir: string): string[] {
@@ -7208,7 +7210,7 @@ describe("install.js / uninstall.js — single-installer contract (folds install
       const r = spawnSync("node", [INSTALL_JS, "--yes", ...withAgentFlags(args)], {
         encoding: "utf8",
         timeout: 180_000,
-        env: { ...process.env, ...piSubagentsEnv(), INSTALL_MODE: "copy", GRUGOPS_SRC: REPO_ROOT, GRUGOPS_HOME: w.home, HOME: w.scratchHome, TARGET: w.target, DRY_RUN: dryRun ? "1" : "" },
+        env: { ...process.env, ...piSubagentsEnv(), INSTALL_MODE: "copy", GRUGOPS_SRC: REPO_ROOT, GRUGOPS_HOME: w.home, HOME: w.scratchHome, USERPROFILE: w.scratchHome, TARGET: w.target, DRY_RUN: dryRun ? "1" : "" },
       });
       expect(r.error).toBeUndefined();
       return { status: r.status, stdout: r.stdout ?? "", out: `${r.stdout ?? ""}\n${r.stderr ?? ""}` };
@@ -12186,7 +12188,7 @@ describe("launch agents: install sets no default agent on any host (quick task 2
     const home = mkTmp();
     const r = spawnSync("node", [INSTALL_JS, "--yes", ...ALL_AGENT_FLAGS], {
       encoding: "utf8",
-      env: { ...process.env, ...piSubagentsEnv(), INSTALL_MODE: "copy", GRUGOPS_SRC: REPO_ROOT, HOME: home, GRUGOPS_HOME: join(home, ".grugops"), TARGET: target },
+      env: { ...process.env, ...piSubagentsEnv(), INSTALL_MODE: "copy", GRUGOPS_SRC: REPO_ROOT, HOME: home, USERPROFILE: home, GRUGOPS_HOME: join(home, ".grugops"), TARGET: target },
     });
     expect(r.status, r.stdout + r.stderr).toBe(0);
     for (const name of ["SYSTEM.md", "APPEND_SYSTEM.md", "settings.json"]) {
@@ -12267,7 +12269,7 @@ describe("upstream reader on a host (UP-02, D-20)", () => {
     const home = mkTmp();
     const r = spawnSync("node", [INSTALL_JS, "--yes", ...ALL_AGENT_FLAGS], {
       encoding: "utf8",
-      env: { ...process.env, ...piSubagentsEnv(), INSTALL_MODE: "copy", GRUGOPS_SRC: REPO_ROOT, HOME: home, GRUGOPS_HOME: join(home, ".grugops"), TARGET: target },
+      env: { ...process.env, ...piSubagentsEnv(), INSTALL_MODE: "copy", GRUGOPS_SRC: REPO_ROOT, HOME: home, USERPROFILE: home, GRUGOPS_HOME: join(home, ".grugops"), TARGET: target },
     });
     expect(r.status, r.stdout + r.stderr).toBe(0);
 
@@ -14865,7 +14867,7 @@ describe("install.js — an adapter this kit version no longer ships (plan 39-10
     const r = spawnSync("node", [bin, ...args], {
       encoding: "utf8",
       maxBuffer: 64 * 1024 * 1024,
-      env: { ...process.env, ...piSubagentsEnv(), INSTALL_MODE: "copy", GRUGOPS_SRC: src, GRUGOPS_HOME: home, HOME: userHome, TARGET: target },
+      env: { ...process.env, ...piSubagentsEnv(), INSTALL_MODE: "copy", GRUGOPS_SRC: src, GRUGOPS_HOME: home, HOME: userHome, USERPROFILE: userHome, TARGET: target },
     });
     return { status: r.status, stdout: r.stdout ?? "", stderr: r.stderr ?? "" };
   }

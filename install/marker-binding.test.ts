@@ -231,7 +231,7 @@ describe("install's marker is bound to its directory, and only install's own mar
     cpSync(other, t, { recursive: true, verbatimSymlinks: true });
     const d = spawnSync(process.execPath, [INSTALL_JS, "--check"], {
       encoding: "utf8",
-      env: { ...process.env, GRUGOPS_HOME: KIT_HOME, HOME, TARGET: t, GRUGOPS_SRC: REPO_ROOT },
+      env: { ...process.env, GRUGOPS_HOME: KIT_HOME, HOME, USERPROFILE: HOME, TARGET: t, GRUGOPS_SRC: REPO_ROOT },
     });
     expect(d.stdout, d.stdout).toMatch(/WARN\s+.*install marker .* written for another directory/);
   });
@@ -241,7 +241,7 @@ describe("install's marker is bound to its directory, and only install's own mar
     const before = snapshotTree(t);
     const r = spawnSync(process.execPath, [INSTALL_JS, "--yes", ...ALL_AGENT_FLAGS], {
       encoding: "utf8",
-      env: { ...process.env, ...piSubagentsEnv(), INSTALL_MODE: "banana", GRUGOPS_HOME: KIT_HOME, HOME, TARGET: t, GRUGOPS_SRC: REPO_ROOT },
+      env: { ...process.env, ...piSubagentsEnv(), INSTALL_MODE: "banana", GRUGOPS_HOME: KIT_HOME, HOME, USERPROFILE: HOME, TARGET: t, GRUGOPS_SRC: REPO_ROOT },
     });
     expect(r.status, r.stdout + r.stderr).toBe(2);
     expect(r.stderr).toMatch(/INSTALL_MODE/);

@@ -464,7 +464,13 @@ export function spawnBin(bin: string, args: readonly string[], target: string, g
     }
     delete env.GRUGOPS_HOME;
   }
-  if (opts.home !== undefined) env.HOME = opts.home;
+  // Phase 50 (C3): Node's os.homedir() "On Windows, it uses the USERPROFILE environment variable if defined" (Node os
+  // docs), so a scratch home set through HOME alone left a spawned installer reading the runner's real profile on
+  // Windows. USERPROFILE gets the same value, as hermeticEnv below does; the product is right to read the platform's own.
+  if (opts.home !== undefined) {
+    env.HOME = opts.home;
+    env.USERPROFILE = opts.home;
+  }
   if (opts.dryRun) env.DRY_RUN = "1";
   else delete env.DRY_RUN;
   // Plan 46-05 (D-09): a run is a checkout run unless the test sets the npx marker through `env`, so an exported
@@ -947,6 +953,7 @@ export function runPrintedCommand(
       return {
         status: r.status,
         signal: r.signal,
+    env.USERPROFILE = opts.home; // os.homedir() reads USERPROFILE on Windows (Phase 50, C3; see spawnBin)
         error: r.error,
         stdout: r.stdout ?? "",
         stderr: r.stderr ?? "",

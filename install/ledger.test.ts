@@ -845,7 +845,7 @@ function install(t: string, args: readonly string[] = [], dryRun = false): Run {
   return r;
 }
 function uninstallWith(t: string, src: string, dryRun = false): Run {
-  const env: NodeJS.ProcessEnv = { ...process.env, INSTALL_MODE: "copy", GRUGOPS_SRC: src, GRUGOPS_HOME: KIT_HOME, TARGET: t, HOME };
+  const env: NodeJS.ProcessEnv = { ...process.env, INSTALL_MODE: "copy", GRUGOPS_SRC: src, GRUGOPS_HOME: KIT_HOME, TARGET: t, HOME, USERPROFILE: HOME };
   if (dryRun) env.DRY_RUN = "1";
   else delete env.DRY_RUN;
   const r = spawnSync(process.execPath, [join(REPO_ROOT, "install", "uninstall.js")], { encoding: "utf8", env, timeout: 180_000, maxBuffer: 64 * 1024 * 1024 });
