@@ -265,14 +265,14 @@ Plans:
   4. The 45-06 graft-protection test ("a .git/info/grafts file cutting the parent still gives descendant") runs unskipped and passes on Windows, recorded against 45-UAT test 5 (WIN-04)
   5. `.planning/WINDOWS.md` matches the green CI run, reconciled from that run and not by hand (WIN-05)
 
-**Plans:** 1/12 plans executed
+**Plans:** 2/12 plans executed
 
 Plans:
 **Wave 1**
 - [x] 50-01-PLAN.md — tracer: `windows-probe.yml` dispatch workflow and its guard, the ci.yml JSON report per leg, the by-name report reader, the D-09 baseline and the seeded `50-TRIAGE.md`; human pushes main (WIN-01)
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 50-02-PLAN.md — C1 and C2 product fixes: one embedded `relBelowRoot` for composed trace paths and one `realPathNative` for upstream checkout compares, proven on windows-latest with the graft case (WIN-01, WIN-04)
+- [x] 50-02-PLAN.md — C1 and C2 product fixes: one embedded `relBelowRoot` for composed trace paths and one `realPathNative` for upstream checkout compares, proven on windows-latest with the graft case (WIN-01, WIN-04)
 
 **Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 50-03-PLAN.md — run-bounded on Windows: taskkill by absolute path, a named-human decision on the outside-stop residual, triage ids at its skips, header and docs (WIN-03, WIN-01)
@@ -365,7 +365,7 @@ Plans:
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
 | 49. Safe runs, recovery and claim check | v3.2 | 24/24 | Closed by human decision D-35 (verification gaps_found 27/29, no override; round-5 review rows to backlog 999.19) | 2026-12-19 |
-| 50. Windows CI green | v3.2 | 1/12 | In Progress | - |
+| 50. Windows CI green | v3.2 | 2/12 | In Progress | - |
 | 51. Branching model | v3.2 | 0/0 | Not started | - |
 | 52. Host roadmap | v3.2 | 0/0 | Not started | - |
 | 53. Dynamic role, multi-host red-team and release 3.2.0 | v3.2 | 0/0 | Not started | - |

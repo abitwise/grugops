@@ -5,16 +5,16 @@ milestone_name: Branching, safe runs and roadmap
 current_phase: 50
 current_phase_name: Windows CI green
 status: executing
-stopped_at: Completed 50-01-PLAN.md
-last_updated: "2026-12-21T13:01:17.106Z"
+stopped_at: Completed 50-02-PLAN.md
+last_updated: "2026-12-21T13:02:52.954Z"
 last_activity: 2026-12-20
 last_activity_desc: Phase 50 execution started
-state_head: 744b2ef37bc74a15e5ddc4d3f6e0166ecd160718
+state_head: b5fa0e21d82c5fbe23e1ffab7d50b690dbb73081
 progress:
   total_phases: 5
   completed_phases: 1
   total_plans: 36
-  completed_plans: 25
+  completed_plans: 26
   percent: 20
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-19 after Phase 49)
 ## Current Position
 
 Phase: 50 (Windows CI green) — EXECUTING
-Plan: 2 of 12
+Plan: 3 of 12
 Status: Ready to execute
 Last activity: 2026-12-20 — Phase 50 execution started
 
@@ -1068,6 +1068,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 49 P23 | 14 min | 2 tasks | 6 files |
 | Phase 49 P24 | 15 min | 3 tasks | 6 files |
 | Phase 50 P01 | 18 min | 3 tasks | 8 files |
+| Phase 50 P02 | 2h 31m | 3 tasks | 32 files |
 
 ## Accumulated Context
 
@@ -3079,6 +3080,9 @@ Recent decisions affecting current work:
 - [Phase 49]: D-35 (2026-12-19, user reply "b"): phase closed by decision after four gap-closure rounds; plan 49-25 not run; verification gaps_found 27/29 left standing with no override; round-5 CR-01, WR-01..WR-06, IN-01..IN-04 deferred to backlog 999.19; routing, not an acceptance
 - [Phase 50]: 50-01: the baseline parse is checked by FAIL line count against each run's summary (1097, 1143); distinct names are 1095 and 1141 because two trace-render test pairs share one full name, kept with a count, not folded
 - [Phase 50]: 50-01: the probe's shell: bash step ran on windows-latest (A2 holds); tracer evidence is probe run 50771417243; ci push run 50771169541 (head 02112029) is the run plan 50-02 reads for Windows-only skips by name
+- [Phase 50]: 50-02: realPathNative (context-io) is the one native real path; upstreamGitOpen applies it to the source, the product root and git's top-level, closing C2 and Pitfall 1
+- [Phase 50]: 50-02: relBelowRoot (context-io) is the one boundary predicate for a composed <root>/<rel> path; relOfPath and readTraceText call it, closing C1
+- [Phase 50]: 50-02: the three cases running the released v3.0.0 state-check assert its C1 stop (exit 2) on win32; decided by the named human at the 50-02 checkpoint, option assert-v300-c1
 
 ### Pending Todos
 
@@ -3534,8 +3538,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-21T09:41:21.376Z
-Stopped at: Completed 50-01-PLAN.md
+Last session: 2026-12-21T13:02:52.325Z
+Stopped at: Completed 50-02-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
