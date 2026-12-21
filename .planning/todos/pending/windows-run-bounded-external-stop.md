@@ -10,7 +10,7 @@ found_during: phase 50 plan 50-03
 
 On POSIX, a SIGINT, SIGTERM or SIGHUP sent to `run-bounded.js` stops the command's process tree, then run-bounded prints `stopped by <SIGNAL> (process tree killed)` and exits 128 plus the signal number.
 
-On Windows, there is no SIGTERM a process can listen for. Node's `subprocess.kill('SIGTERM')` ends the target at once ("the process will always be killed forcefully and abruptly", Node child_process docs; "'SIGTERM' is not supported on Windows, it can be listened on", Node process docs). So run-bounded's listener never runs, and the command it started keeps running until something else ends it. The time limit and the tree kill (`taskkill /T /F` by its absolute path) are not affected: both pass on windows-latest (probe runs 50815650897 and the plan 50-03 Task 3 probe).
+On Windows, there is no SIGTERM a process can listen for. Node's `subprocess.kill('SIGTERM')` ends the target at once ("the process will always be killed forcefully and abruptly", Node child_process docs; "'SIGTERM' is not supported on Windows, it can be listened on", Node process docs). So run-bounded's listener never runs, and the command it started keeps running until something else ends it. The time limit and the tree kill (`taskkill /T /F` by its absolute path) are not affected: both pass on windows-latest (probe runs 50815650897 and 50817852127).
 
 The two tests `a termination signal to run-bounded stops the child's tree (D-07) > the default route / the no-scope route: SIGTERM kills the child and run-bounded exits 143 with the named last line` skip on win32 with triage ids W50-T184 and W50-T185 (decided by the named human at the 50-03 checkpoint, option option-a).
 
