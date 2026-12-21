@@ -29,6 +29,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { fixtureEnv, fixtureGit } from "./upstream-fixture.test-support.js";
 import {
   addAgentWorktree,
@@ -1882,5 +1883,76 @@ describe("the refill holds a returned task at three or more `salvage-left:` note
     const afterOneMore = readHeldCount(repo, env);
     expect(afterOneMore).toBe(1);
     expect(rule(afterOneMore)).toBe(false);
+  });
+});
+
+/**
+ * A preload for the spawned recover.js that gives it the Windows real-path pair (Phase 50, plan 50-05, C4). On
+ * windows-latest the JS `fs.realpathSync` keeps an 8.3 short name (`C:\Users\RUNNER~1\...`) while
+ * `fs.realpathSync.native` expands it, and git prints the long name. Linux has no short names, so the preload stands a
+ * directory link in for one: under it the JS resolver keeps the link's spelling, as Windows keeps `RUNNER~1`, and
+ * `.native` is left as Node's own. Nothing in the value under test is rewritten; the program's own calls are.
+ */
+function shortNamePreload(dir: string): string {
+  const file = join(dir, "short-name-preload.mjs");
+  writeFileSync(
+    file,
+    [
+      'import fs from "node:fs";',
+      'import { sep } from "node:path";',
+      'import { syncBuiltinESMExports } from "node:module";',
+      "const alias = process.env.W50_SHORT_SPELLING;",
+      "const target = fs.realpathSync.native(alias);",
+      "const portable = fs.realpathSync;",
+      "const keepsShort = function realpathSync(p, options) {",
+      "  const real = portable(p, options);",
+      "  const text = String(p);",
+      "  if (text !== alias && !text.startsWith(alias + sep)) return real;",
+      "  if (real === target) return alias;",
+      "  return real.startsWith(target + sep) ? alias + real.slice(target.length) : real;",
+      "};",
+      "keepsShort.native = portable.native;",
+      "fs.realpathSync = keepsShort;",
+      "syncBuiltinESMExports();",
+      "",
+    ].join("\n"),
+  );
+  return file;
+}
+
+describe("an 8.3 short spelling cannot split recover's real-path compares (Phase 50, plan 50-05, C4, D-06)", () => {
+  it("with its working directory and the worktree folder reached through a short spelling, the retry worktree is still its own checkout and its git file intact: the listing is the long-spelling one", () => {
+    const { base, env } = scratch();
+    const repo = makeSalvageRepo(join(base, "repo"), env);
+    const folder = addAgentWorktree(repo, "t1-retry-1", env);
+    const longListing = recover(repo, env, "worktrees");
+    expect(longListing.status, `${longListing.stdout}\n${longListing.stderr}`).toBe(0);
+    expect(longListing.stdout, "PREMISE: by the long spelling it is offered").toMatch(/^1 \.claude\/worktrees\/t1-retry-1 agent-t1-retry-1 removable$/m);
+
+    // The short spelling: a directory link to the repository (a junction on win32, which needs no privilege).
+    const short = join(base, "SHORT~1");
+    symlinkSync(repo, short, process.platform === "win32" ? "junction" : "dir");
+    // git keeps the worktree's path as it was given when the worktree was added from a short-spelled directory.
+    const gitTop = fixtureGit(repo, ["rev-parse", "--show-toplevel"], env);
+    const gitdirFile = join(repo, ".git", "worktrees", "t1-retry-1", "gitdir");
+    const record = readFileSync(gitdirFile, "utf8");
+    expect(record.startsWith(`${gitTop}/`), `PREMISE: git recorded the worktree below its top: ${record}`).toBe(true);
+    writeFileSync(gitdirFile, `${short}${record.slice(gitTop.length)}`);
+    const listed = fixtureGit(repo, ["worktree", "list", "--porcelain"], env).split("\n").filter((l) => l.startsWith("worktree "));
+    expect(listed, "PREMISE: git lists the worktree by the short spelling").toContain(`worktree ${short}${record.slice(gitTop.length).trim().replace(/\/\.git$/, "")}`);
+    expect(realpathSync.native(join(short, ".claude", "worktrees", "t1-retry-1")), "PREMISE: both spellings are one folder").toBe(realpathSync.native(folder));
+
+    const shortEnv = {
+      ...env,
+      W50_SHORT_SPELLING: short,
+      NODE_OPTIONS: `--import=${pathToFileURL(shortNamePreload(base)).href}`,
+    };
+    const shortListing = recover(short, shortEnv, "worktrees");
+    expect(shortListing.stderr).toBe("");
+    // Compared as one JSON line each, so a report shows both outcomes whole.
+    expect(
+      JSON.stringify({ status: shortListing.status, stdout: shortListing.stdout }),
+      "the short spelling gives the long spelling's outcome: offered, not hidden and not refused as a lost .git file",
+    ).toBe(JSON.stringify({ status: longListing.status, stdout: longListing.stdout }));
   });
 });
