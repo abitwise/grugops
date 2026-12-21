@@ -248,6 +248,19 @@ describe("admission-server — end-to-end stdio JSON-RPC (the server is NOT the 
     return responses;
   }
 
+  /**
+   * What a child started with `env` takes as its home: `os.homedir()`, and USERPROFILE, which `os.homedir()` reads first
+   * on Windows (Node os docs). The undeterminable-home case asserts its premise with it (Phase 50, W50-T028).
+   */
+  const HOME_PROBE = "process.stdout.write(JSON.stringify({ homedir: require('node:os').homedir(), userprofile: process.env.USERPROFILE ?? null }))";
+  function childHome(env: Record<string, string>): { homedir: string; userprofile: string | null } {
+    const r = spawnSync("node", ["-e", HOME_PROBE], { encoding: "utf8", env: { ...process.env, ...env } });
+    return JSON.parse(r.stdout) as { homedir: string; userprofile: string | null };
+  }
+
+  /** A home that names nothing real, on every OS. */
+  const UNDETERMINABLE_HOME = { HOME: "/nonexistent" };
+
   it("initialize + tools/list expose exactly one tool, propose_note", () => {
     const [init, list] = driveServer([
       { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18" } },
@@ -295,13 +308,16 @@ describe("admission-server — end-to-end stdio JSON-RPC (the server is NOT the 
     // than answer. The later message is what proves it did not end.
     const root = repoWithGovernance({ human_admission: "off" });
     mkdirSync(join(root, ".git"));
+    const home = childHome(UNDETERMINABLE_HOME);
+    expect(home.userprofile, "PREMISE: the server's USERPROFILE names nothing real").toBe("/nonexistent");
+    expect(home.homedir, "PREMISE: the server's home names nothing real").toBe("/nonexistent");
     const responses = driveServer(
       [
         { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18" } },
         { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "propose_note", arguments: args({ task: "asrv-noroot" }) } },
         { jsonrpc: "2.0", id: 3, method: "tools/list" },
       ],
-      { HOME: "/nonexistent", CLAUDE_PROJECT_DIR: "", GRUGOPS_PROJECT_DIR: "", GRUGOPS_HOST_DELIVERED_ROOT: "" },
+      { ...UNDETERMINABLE_HOME, CLAUDE_PROJECT_DIR: "", GRUGOPS_PROJECT_DIR: "", GRUGOPS_HOST_DELIVERED_ROOT: "" },
       root,
     );
     const call = responses.find((r) => r.id === 2);

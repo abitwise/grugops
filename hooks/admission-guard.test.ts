@@ -82,6 +82,21 @@ function runGuard(payload: string, env: Record<string, string> = {}): SyncRun {
   return spawnDecider(GUARD_JS, payload, { ...baseEnv, ...env });
 }
 
+/**
+ * What a child started with `env` takes as its home: `os.homedir()`, and USERPROFILE, which `os.homedir()` reads first
+ * on Windows (Node os docs). The undeterminable-home case asserts its premise with it (Phase 50, W50-T001).
+ */
+const HOME_PROBE = "process.stdout.write(JSON.stringify({ homedir: require('node:os').homedir(), userprofile: process.env.USERPROFILE ?? null }))";
+function childHome(env: Record<string, string>): { homedir: string; userprofile: string | null } {
+  const baseEnv: Record<string, string> = {};
+  for (const [k, v] of Object.entries(process.env)) if (k !== APPROVAL && v !== undefined) baseEnv[k] = v;
+  const r = spawnSync("node", ["-e", HOME_PROBE], { encoding: "utf8", env: { ...baseEnv, ...env } });
+  return JSON.parse(r.stdout) as { homedir: string; userprofile: string | null };
+}
+
+/** A home that names nothing real, on every OS. */
+const UNDETERMINABLE_HOME = { HOME: "/nonexistent" };
+
 function expectDeny(payload: string, env: Record<string, string> = {}): void {
   const { stdout } = runGuard(payload, env);
   expect(stdout).toContain('"permissionDecision":"deny"');
@@ -145,8 +160,11 @@ describe("admission-guard.js (GOV-01 per-call structured gate) — child-spawn d
   });
 
   it("deny: a finding under an undeterminable home with no project variable, because no root can be named (plan 41-13)", () => {
+    const home = childHome(UNDETERMINABLE_HOME);
+    expect(home.userprofile, "PREMISE: the child's USERPROFILE names nothing real").toBe("/nonexistent");
+    expect(home.homedir, "PREMISE: the child's home names nothing real").toBe("/nonexistent");
     const { stdout } = runGuard(payload({ ...HIGH, verified_by: "human:eve" }), {
-      HOME: "/nonexistent",
+      ...UNDETERMINABLE_HOME,
       CLAUDE_PROJECT_DIR: "",
       GRUGOPS_PROJECT_DIR: "",
       GRUGOPS_HOST_DELIVERED_ROOT: "",

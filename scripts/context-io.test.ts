@@ -4226,10 +4226,28 @@ describe("30-11 RA2-1 — the admit verb does not take the governance root from 
     return { status: r.status, msg: ((r.stdout ?? "") + (r.stderr ?? "")).trim() };
   }
 
+  /**
+   * What a child started with `env` takes as its home: `os.homedir()`, and USERPROFILE, which `os.homedir()` reads first
+   * on Windows (Node os docs). The undeterminable-home case asserts its premise with it (Phase 50, W50-T032).
+   */
+  const HOME_PROBE = "process.stdout.write(JSON.stringify({ homedir: require('node:os').homedir(), userprofile: process.env.USERPROFILE ?? null }))";
+  function childHome(env: Record<string, string>): { homedir: string; userprofile: string | null } {
+    const base: Record<string, string> = {};
+    for (const [k, v] of Object.entries(process.env)) if (k !== "CLAUDE_PROJECT_DIR" && v !== undefined) base[k] = v;
+    const r = spawnSync("node", ["-e", HOME_PROBE], { encoding: "utf8", env: { ...base, ...env } });
+    return JSON.parse(r.stdout) as { homedir: string; userprofile: string | null };
+  }
+
+  /** A home that names nothing real, on every OS. */
+  const UNDETERMINABLE_HOME = { HOME: "/nonexistent" };
+
   it("an undeterminable home with no project variable exits 1 and names no root (plan 41-13)", () => {
     const f = fixture();
+    const home = childHome(UNDETERMINABLE_HOME);
+    expect(home.userprofile, "PREMISE: the admit child's USERPROFILE names nothing real").toBe("/nonexistent");
+    expect(home.homedir, "PREMISE: the admit child's home names nothing real").toBe("/nonexistent");
     const r = admitCli(["t", f.note], {
-      HOME: "/nonexistent",
+      ...UNDETERMINABLE_HOME,
       GRUGOPS_PROJECT_DIR: "",
       GRUGOPS_HOST_DELIVERED_ROOT: "",
     });
