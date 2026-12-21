@@ -5,16 +5,16 @@ milestone_name: Branching, safe runs and roadmap
 current_phase: 50
 current_phase_name: Windows CI green
 status: executing
-stopped_at: Completed 50-04-PLAN.md
-last_updated: "2026-12-21T18:39:46.035Z"
+stopped_at: Completed 50-05-PLAN.md
+last_updated: "2026-12-21T20:02:33.099Z"
 last_activity: 2026-12-20
 last_activity_desc: Phase 50 execution started
-state_head: e20940bb5e932f40ce73d571bc37f23e9b4c6543
+state_head: 95911ea0de00b2dcc1d4756a4608674f28769e0c
 progress:
   total_phases: 5
   completed_phases: 1
   total_plans: 36
-  completed_plans: 28
+  completed_plans: 29
   percent: 20
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-19 after Phase 49)
 ## Current Position
 
 Phase: 50 (Windows CI green) — EXECUTING
-Plan: 5 of 12
+Plan: 6 of 12
 Status: Ready to execute
 Last activity: 2026-12-20 — Phase 50 execution started
 
@@ -1071,6 +1071,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 50 P02 | 2h 31m | 3 tasks | 32 files |
 | Phase 50 P03 | 18min | 3 tasks | 7 files |
 | Phase 50 P04 | 197min | 3 tasks | 28 files |
+| Phase 50 P05 | 34min | 3 tasks | 27 files |
 
 ## Accumulated Context
 
@@ -3091,6 +3092,9 @@ Recent decisions affecting current work:
 - [Phase 50]: The copyKit cpSync takes a copy-everything filter so Node 22 uses its JS directory walk; its C++ CpSyncCopyDir reads a non-ASCII destination in the ANSI code page on Windows
 - [Phase 50]: The H0-H3 hand-written commands quote their path words; shellWords stays POSIX to keep checking the product's own quoting
 - [Phase 50]: The kit-home-holding-* opencode-permission arm skips on win32 (W50-T186, W50-T187): a platform skip, Windows cannot make that file name
+- [Phase 50]: 50-05: recover compares worktree and git top-level real paths through realPathNative on both sides, embedded from context-io on the recover row (C4, product)
+- [Phase 50]: 50-05: recover lstatOrNull throws ENOTDIR for a path below a regular file on Windows too (WR-02, product)
+- [Phase 50]: 50-05: runnable test homes set USERPROFILE beside HOME (C3); the mode-0 recover cases skip by measured chmod capability (W50-T188, W50-T189)
 
 ### Pending Todos
 
@@ -3546,8 +3550,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-21T18:39:45.564Z
-Stopped at: Completed 50-04-PLAN.md
+Last session: 2026-12-21T20:02:32.640Z
+Stopped at: Completed 50-05-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
