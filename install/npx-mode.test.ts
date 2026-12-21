@@ -17,7 +17,7 @@ import { join } from "node:path";
 import { NPX_VERSION_ENV, NPX_VERSION_SHAPE, npxSourceSpec, npxVersionProblem } from "./npx-marker.js";
 import * as npxMarker from "./npx-marker.js";
 import { installMarkerProblems } from "./install-marker.js";
-import { REPO_ROOT, makeRepoDir, runInstall, runUninstall, snapshotTree, type RunOptions } from "./installer-paths.test-support.js";
+import { REPO_ROOT, makeRepoDir, pathText, runInstall, runUninstall, shellWords, snapshotTree, type RunOptions } from "./installer-paths.test-support.js";
 
 const VERSION = String((JSON.parse(readFileSync(join(REPO_ROOT, "package.json"), "utf8")) as { version?: unknown }).version);
 const SPEC = `npm:grugops@${VERSION}`;
@@ -225,7 +225,11 @@ describe("install.js under the npx marker (plan 46-05, D-09, D-10, INST-05)", ()
     expect(r.status, r.stdout + r.stderr).toBe(0);
     expect(r.stdout).toContain(`source: ${SPEC}\n`);
     expect(r.stdout).toContain("== update complete ==");
-    expect(r.stdout).toContain(`GRUGOPS_HOME=${kitHome} INSTALL_MODE=copy npx grugops@${VERSION} --check --target <repo>`);
+    // Read word by word (Phase 50, W50-T023): the kit home is a quoted word where its path needs quoting (a Windows
+    // path), and it is spelled as the installer spells every printed path (canonicalPathSpelling, through pathText).
+    const hint = /`([^`]*npx grugops@[^`]* --check --target <repo>)`/.exec(r.stdout)?.[1];
+    expect(hint, r.stdout).toBeDefined();
+    expect(shellWords(hint ?? "")).toEqual([`GRUGOPS_HOME=${pathText(kitHome)}`, "INSTALL_MODE=copy", "npx", `grugops@${VERSION}`, "--check", "--target", "<repo>"]);
     expect(existsSync(join(kitHome, "agent-factory")), "the kit home was refreshed").toBe(true);
     expect(scriptLines(r.stdout)).toEqual([]);
   });

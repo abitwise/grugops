@@ -297,7 +297,9 @@ describe(`host entries: each launch agent after a single-agent install (${LAUNCH
 const reachOf = (stdout: string): string[] => lines(stdout).filter((l) => /^ {2}reach\s/.test(l));
 /** The host name a reach line is about (the text before its first `: `, after the label column). */
 const reachHost = (line: string): string => line.trim().replace(/^reach\s+/, "").split(": ")[0];
-const ADAPTER_AGREE = /^ {2}ok\s+kit-root sources agree \(\//;
+// The line names the kit root by its absolute path in the installer's spelling: `/…` on POSIX, `C:/…` on Windows
+// (Phase 50, W50-T004).
+const ADAPTER_AGREE = /^ {2}ok\s+kit-root sources agree \((?:\/|[A-Za-z]:\/)/;
 const MARKER_AGREE = /^ {2}ok\s+kit-root sources agree \(rule and marker: .*\); no Claude Code adapter is installed here, so no adapter KIT= line was read$/;
 
 describe("--check reports only the installed agents: one reach line per installed agent (plan 34.1-10, D-07)", () => {

@@ -31,6 +31,8 @@ import {
   MARKER_REL,
   REPO_ROOT,
   commandContextFor,
+  insideCheckout,
+  installTarget,
   lineNamesPath,
   makeFixture,
   pathText,
@@ -2314,14 +2316,14 @@ describe("WR-17: a route note never points at a line the run did not print (D-26
     expect(second.status, second.stdout + second.stderr).toBe(0);
     const notes = notesFor(second.stdout, PI_PROMPT_REL);
     expect(notes.length, second.stdout).toBe(1);
-    const command = agentCommand("install.js", row.target, [piHost()], commandContextFor({ grugopsHome: row.kitHome }));
+    const command = agentCommand("install.js", installTarget(row.target), [piHost()], commandContextFor({ grugopsHome: row.kitHome }));
     expect(notes[0], "the note does not name the command that writes the carrier").toContain(`\`${command}\` writes it`);
     for (const l of second.stdout.split("\n")) expect(l, "a line points at a line this run never printed").not.toContain(`the line above about ${PI_PROMPT_REL}`);
     const others = second.stdout.split("\n").filter((l) => l.includes(PI_PROMPT_REL) && !notes.includes(l));
     expect(others, "premise: no other line of this run names the Pi template").toEqual([]);
     // Run as printed in the user's environment (D-33, WR-19): only the printed text names the kit home.
     const ran = runPrintedCommand(notes[0], { home });
-    expect(relative(REPO_ROOT, ran.premise.cwd).startsWith(".."), `premise: the printed command ran from ${ran.premise.cwd}, inside the checkout`).toBe(true);
+    expect(!insideCheckout(ran.premise.cwd), `premise: the printed command ran from ${ran.premise.cwd}, inside the checkout`).toBe(true);
     expect(pathText(ran.premise.grugopsHome ?? ""), "premise: the printed text set the run's kit home").toBe(pathText(row.kitHome));
     expect(ran.status, ran.stdout + ran.stderr).toBe(0);
     expect(lstatSync(piFile(row.target)).isFile(), "the printed command did not write the Pi template").toBe(true);
@@ -2387,7 +2389,7 @@ describe("IN-21: --check and a recorded agent with nothing installed (D-26)", ()
     expect(countedRouteLines(c.stdout), c.stdout).toEqual([]);
     const notes = nothingNotes(c.stdout, piHost().name);
     expect(notes.length, c.stdout).toBe(1);
-    expect(notes[0]).toContain(`\`${agentCommand("install.js", row.target, [piHost()], commandContextFor({ grugopsHome: row.kitHome }))}\``);
+    expect(notes[0]).toContain(`\`${agentCommand("install.js", installTarget(row.target), [piHost()], commandContextFor({ grugopsHome: row.kitHome }))}\``);
     expect(notes[0]).toContain(PI_PROMPT_REL);
     rmSync(blocker);
     const ran = runPrintedCommand(notes[0], { home });
@@ -2445,7 +2447,7 @@ describe("IN-21: --check and a recorded agent with nothing installed (D-26)", ()
     expect(notes.length, c.stdout).toBe(1);
     expect(notes[0]).toContain("(its marker has no `agents` list)");
     expect(notes[0]).toContain(PI_PROMPT_REL);
-    expect(notes[0]).toContain(`\`${agentCommand("install.js", row.target, [piHost()], commandContextFor({ grugopsHome: row.kitHome }))}\``);
+    expect(notes[0]).toContain(`\`${agentCommand("install.js", installTarget(row.target), [piHost()], commandContextFor({ grugopsHome: row.kitHome }))}\``);
     expect(nothingNotes(c.stdout, piHost().name), "a legacy agent is not \"recorded ... as chosen\"").toEqual([]);
     expect(c.stdout).not.toContain(`${piHost().name} is recorded in .grugops/install.json as chosen`);
   });
@@ -2501,12 +2503,12 @@ describe("WR-19 (D-33): a printed command carries the kit home the run used and 
     const c = check(row.target, kitHome, { home });
     const notes = nothingNotes(c.stdout, piHost().name);
     expect(notes.length, c.stdout).toBe(1);
-    const expected = agentCommand("install.js", row.target, [piHost()], commandContextFor({ grugopsHome: kitHome }));
+    const expected = agentCommand("install.js", installTarget(row.target), [piHost()], commandContextFor({ grugopsHome: kitHome }));
     expect(expected.startsWith("GRUGOPS_HOME="), `premise: the kit home is not the default, so the command carries it: ${expected}`).toBe(true);
     expect(notes[0], "the note does not print the command with the run's kit home").toContain(`\`${expected}\``);
     rmSync(blocker);
     const ran = runPrintedCommand(notes[0], { home });
-    expect(relative(REPO_ROOT, ran.premise.cwd).startsWith(".."), `premise: the printed command ran from ${ran.premise.cwd}, inside the checkout`).toBe(true);
+    expect(!insideCheckout(ran.premise.cwd), `premise: the printed command ran from ${ran.premise.cwd}, inside the checkout`).toBe(true);
     expect(ran.premise.grugopsHome, "premise: the child's GRUGOPS_HOME came from the printed text").toBeDefined();
     expect(pathText(ran.premise.grugopsHome ?? ""), "premise: the printed text set the run's kit home").toBe(pathText(kitHome));
     expect(ran.status, ran.stdout + ran.stderr).toBe(0);
@@ -2590,7 +2592,7 @@ describe("WR-21 (D-36): the doctor's printed commands carry the record's kit hom
     const words = expectStatedRemedy(line, { kitHome, home }, target);
     expect(words.filter((w) => hostForFlag(w) !== null), line).toEqual([]);
     const ran = runPrintedCommand(line, { home });
-    expect(relative(REPO_ROOT, ran.premise.cwd).startsWith(".."), `premise: the printed command ran from ${ran.premise.cwd}, inside the checkout`).toBe(true);
+    expect(!insideCheckout(ran.premise.cwd), `premise: the printed command ran from ${ran.premise.cwd}, inside the checkout`).toBe(true);
     expect(ran.premise.grugopsHome, "premise: the child's GRUGOPS_HOME came from the printed text").toBeDefined();
     expect(pathText(ran.premise.grugopsHome ?? ""), "premise: the printed text set K").toBe(pathText(kitHome));
     expect(ran.status, ran.stdout + ran.stderr).toBe(0);
@@ -2620,7 +2622,7 @@ describe("WR-21 (D-36): the doctor's printed commands carry the record's kit hom
     expect(printedInvocation(printedCommand(line)).assigned.INSTALL_MODE, `the printed command does not state INSTALL_MODE=symlink: ${line}`).toBe("symlink");
     expect(words, `the printed command carries --symlink: ${line}`).not.toContain("--symlink");
     const ran = runPrintedCommand(line, { home });
-    expect(relative(REPO_ROOT, ran.premise.cwd).startsWith(".."), `premise: the printed command ran from ${ran.premise.cwd}, inside the checkout`).toBe(true);
+    expect(!insideCheckout(ran.premise.cwd), `premise: the printed command ran from ${ran.premise.cwd}, inside the checkout`).toBe(true);
     expect(pathText(ran.premise.grugopsHome ?? ""), "premise: the printed text set K").toBe(pathText(kitHome));
     expect(ran.status, ran.stdout + ran.stderr).toBe(0);
     expect(existsSync(join(target, "AGENTS.md")), "the printed command did not write AGENTS.md again").toBe(true);
@@ -2665,7 +2667,7 @@ describe("WR-25 (D-38): a printed command states its kit home and install mode",
     expectStatedRemedy(line, { kitHome: defaultKit, home }, row.target);
     expect(existsSync(exported), "premise: the --check run created the exported kit home").toBe(false);
     const ran = runPrintedCommand(line, { home });
-    expect(relative(REPO_ROOT, ran.premise.cwd).startsWith(".."), `premise: the printed command ran from ${ran.premise.cwd}, inside the checkout`).toBe(true);
+    expect(!insideCheckout(ran.premise.cwd), `premise: the printed command ran from ${ran.premise.cwd}, inside the checkout`).toBe(true);
     expect(pathText(ran.premise.grugopsHome), "premise: the child's GRUGOPS_HOME is the printed one").toBe(pathText(defaultKit));
     expect(pathText(ran.premise.conflictingKitHome), "premise: the conflicting GRUGOPS_HOME is the printed one").not.toBe(pathText(defaultKit));
     expect(ran.premise.conflictingKitHomeCreated, "the conflicting kit home was created: the printed command took its kit home from the environment").toBe(false);
@@ -2712,7 +2714,7 @@ describe("WR-25 (D-38): a printed command states its kit home and install mode",
     expect(words, `the printed command carries --symlink: ${line}`).not.toContain("--symlink");
 
     const ran = runPrintedCommand(line, { home });
-    expect(relative(REPO_ROOT, ran.premise.cwd).startsWith(".."), `premise: the printed command ran from ${ran.premise.cwd}, inside the checkout`).toBe(true);
+    expect(!insideCheckout(ran.premise.cwd), `premise: the printed command ran from ${ran.premise.cwd}, inside the checkout`).toBe(true);
     expect(ran.premise.conflictingInstallMode, "premise: the conflicting INSTALL_MODE is not symlink").toBe("symlink");
     expect(ran.premise.installModeBeforePrinted, "premise: the child's environment did not hold INSTALL_MODE=symlink before the printed assignments").toBe("symlink");
     expect(ran.premise.installMode, "premise: the child's INSTALL_MODE is not the printed copy").toBe("copy");
@@ -2771,7 +2773,7 @@ describe("WR-25 (D-38): a printed command states its kit home and install mode",
 
     // The install command, followed as printed (runPrintedCommand runs the first printed command in the text).
     const ran = runPrintedCommand(fail, { home });
-    expect(relative(REPO_ROOT, ran.premise.cwd).startsWith(".."), `premise: the printed command ran from ${ran.premise.cwd}, inside the checkout`).toBe(true);
+    expect(!insideCheckout(ran.premise.cwd), `premise: the printed command ran from ${ran.premise.cwd}, inside the checkout`).toBe(true);
     expect(ran.premise.kitHomeBeforePrinted, "premise: the child's environment did not hold the conflicting GRUGOPS_HOME before the printed assignments").toBe(ran.premise.conflictingKitHome);
     expect(pathText(ran.premise.grugopsHome), "premise: the child's GRUGOPS_HOME is not the printed K").toBe(pathText(row.kitHome));
     expect(ran.premise.installModeBeforePrinted, "premise: the child's environment did not hold the conflicting INSTALL_MODE").toBe("symlink");
@@ -2854,7 +2856,7 @@ describe("WR-25 (D-38): a printed command states its kit home and install mode",
     const d = plainCheck(target, kitHome, home);
     expect(failLines(d.stdout), d.stdout).toEqual([]);
     const ran = runPrintedCommand(agentsRemedyLine(d.stdout), { home });
-    expect(relative(REPO_ROOT, ran.premise.cwd).startsWith(".."), `premise: the printed command ran from ${ran.premise.cwd}, inside the checkout`).toBe(true);
+    expect(!insideCheckout(ran.premise.cwd), `premise: the printed command ran from ${ran.premise.cwd}, inside the checkout`).toBe(true);
     expect(pathText(ran.premise.grugopsHome), "premise: the printed command states K").toBe(pathText(kitHome));
     expect(ran.status, ran.stdout + ran.stderr).toBe(0);
     expect(lstatSync(join(target, "AGENTS.md")).isFile(), "the printed command did not write AGENTS.md again").toBe(true);
@@ -3015,7 +3017,7 @@ describe("WR-25 (D-38): a printed command states its kit home and install mode",
     // The by-hand step, then the check command as printed.
     renameSync(moved, kitHome);
     const ran = runPrintedCommand(line, { home });
-    expect(relative(REPO_ROOT, ran.premise.cwd).startsWith(".."), `premise: the printed command ran from ${ran.premise.cwd}, inside the checkout`).toBe(true);
+    expect(!insideCheckout(ran.premise.cwd), `premise: the printed command ran from ${ran.premise.cwd}, inside the checkout`).toBe(true);
     expect(ran.premise.kitHomeBeforePrinted, "premise: the child's environment held the conflicting GRUGOPS_HOME").toBe(ran.premise.conflictingKitHome);
     expect(ran.premise.installModeBeforePrinted, "premise: the child's environment held the conflicting INSTALL_MODE").toBe(ran.premise.conflictingInstallMode);
     expect(pathText(ran.premise.grugopsHome), "premise: the printed check command states A").toBe(pathText(kitHome));

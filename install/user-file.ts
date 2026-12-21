@@ -121,6 +121,27 @@ const codeOf = (e: unknown): string => {
   return typeof code === "string" && code !== "" ? code : "UNKNOWN";
 };
 
+/**
+ * Whether the nearest ancestor of `path` that exists is something other than a directory (Phase 50, W50-T005, W50-T011). stat on
+ * a path under a regular file answers ENOTDIR on POSIX and ENOENT on Windows, so readUserFile asks this after an ENOENT
+ * before it calls the path absent. Each ancestor is read with stat, which follows a link as readUserFile's own stat
+ * does; an ancestor that cannot be read for another reason ends the walk with false, so the answer stays `absent` as
+ * it was before this check.
+ */
+function nonDirectoryOnTheWay(path: string): boolean {
+  let dir = dirname(resolve(path));
+  for (;;) {
+    try {
+      return !statSync(dir).isDirectory();
+    } catch (e) {
+      if (codeOf(e) !== "ENOENT") return false;
+    }
+    const up = dirname(dir);
+    if (up === dir) return false;
+    dir = up;
+  }
+}
+
 export function readUserFile(path: string, maxBytes: number = USER_FILE_MAX_BYTES): UserFileRead {
   let before: StatShape;
   try {
@@ -135,7 +156,10 @@ export function readUserFile(path: string, maxBytes: number = USER_FILE_MAX_BYTE
       return { state: "not-regular", kind: link.isSymbolicLink() ? "dangling symbolic link" : kindOf(link) };
     } catch (e2) {
       const code2 = codeOf(e2);
-      return code2 === "ENOENT" ? { state: "absent" } : { state: "unreadable", code: code2 };
+      if (code2 !== "ENOENT") return { state: "unreadable", code: code2 };
+      // A path under a regular file names something too (Phase 50, W50-T005, W50-T011): POSIX stat answers ENOTDIR for it, and
+      // Windows answers ENOENT, so the nearest folder on the way that exists says which it is.
+      return nonDirectoryOnTheWay(path) ? { state: "unreadable", code: "ENOTDIR" } : { state: "absent" };
     }
   }
   if (!before.isFile()) return { state: "not-regular", kind: kindOf(before) };
@@ -892,7 +916,7 @@ export const PATH_MAX_BYTES = process.platform === "linux" ? 4096 : 1024;
  * either limit fails with ENAMETOOLONG, and readForWrite cannot see that ahead of time when a
  * directory on the way does not exist yet (it answers `create` at the first absent directory).
  */
-export function pathLimitProblem(path: string): string | null {
+export function pathLimitProblem(path: string, flavor: PathFlavor = HOST_FLAVOR): string | null {
   const bytes = Buffer.byteLength(path, "utf8");
   if (bytes >= PATH_MAX_BYTES) {
     return (
@@ -900,7 +924,10 @@ export function pathLimitProblem(path: string): string | null {
       `(PATH_MAX ${PATH_MAX_BYTES}, which counts the terminating NUL), so it cannot be created`
     );
   }
-  for (const part of path.split(sep)) {
+  // Phase 50 (W50-T012): on Windows `/` separates components as `\` does, and canonicalPathSpelling writes every path
+  // with `/`, so splitting on sep alone read a whole canonical path as one component and refused it over NAME_MAX.
+  // `flavor` is the host's node:path unless a caller names another (a test runs the Windows reading on any host).
+  for (const part of path.split(flavor.sep === "\\" ? /[\\/]/ : flavor.sep)) {
     const n = Buffer.byteLength(part, "utf8");
     if (n > NAME_MAX_BYTES) {
       return (

@@ -63,7 +63,7 @@ import { createHash } from "node:crypto";
 import { chmodSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
-import { canonicalPathSpelling, realTargetPath, type PathFlavor } from "./user-file.js";
+import { canonicalPathSpelling, realPathThroughExisting, realTargetPath, type PathFlavor } from "./user-file.js";
 import { BOARD_REL, CONTEXT_REL, LEGACY_BOARD_REL, LEGACY_STATE_ROOT_REL, PROGRESS_REL } from "./state-layout.js";
 import { HOST_SKILL_DIRS, HOST_TOOLS, agentFlag, commandContextFromRecord, hostForFlag, type CommandContext, type HostTool } from "./host-tools.js";
 
@@ -289,6 +289,17 @@ const HOST_FLAVOR: PathFlavor = { sep, isAbsolute };
  */
 export function pathText(s: string, flavor: PathFlavor = HOST_FLAVOR): string {
   return canonicalPathSpelling(s, flavor);
+}
+
+/**
+ * The target as install.js states it in a command it prints (Phase 50; W50-T002, W50-T003, W50-T005, W50-T013, W50-T017): install.ts resolves `--target` and
+ * spells it with canonicalPathSpelling (resolveTarget), so an expected install command is built from this spelling,
+ * not from the native path a test made; that holds for every command install.js prints, an uninstall command in its
+ * closing notes included. uninstall.js states the native absolute path (abspath), so a command uninstall.js prints
+ * keeps the test's own path.
+ */
+export function installTarget(target: string, flavor: PathFlavor = HOST_FLAVOR): string {
+  return canonicalPathSpelling(resolve(target), flavor);
 }
 
 /** The characters that may follow a path a report line names: a space, `(`, `)` or `:` (or the end of the line). */
@@ -838,9 +849,18 @@ export interface PrintedRun extends Run {
   };
 }
 
-/** Whether `dir` is the checkout root or a directory inside it (both sides through realpath, so a link cannot hide it). */
-function insideCheckout(dir: string): boolean {
-  const rel = relative(realpathSync(REPO_ROOT), realpathSync(dir));
+/**
+ * Whether `dir` is the checkout root or a directory inside it (both sides through realpath, so a link cannot hide it).
+ * Exported by Phase 50 (W50-T002, W50-T013): a test's premise that a run's working directory is outside the checkout
+ * asks this, because `relative(REPO_ROOT, cwd).startsWith("..")` is false on Windows when the two are on different
+ * drives (path.relative then answers the absolute `cwd`).
+ */
+export function insideCheckout(dir: string): boolean {
+  // realPathThroughExisting (the installer's own), not realpathSync: runPrintedCommand removes its scratch working
+  // directory when the run ends, so a premise asked afterwards names a directory that is gone.
+  const here = realPathThroughExisting(dir);
+  if (here === null) throw new Error(`insideCheckout: the real path of ${dir} cannot be read`);
+  const rel = relative(realPathThroughExisting(REPO_ROOT) ?? REPO_ROOT, here);
   return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
 }
 
@@ -933,6 +953,7 @@ export function runPrintedCommand(
     env.GRUGOPS_SRC = conflictingSrc;
     env.TARGET = conflictingTarget;
     env.HOME = opts.home;
+    env.USERPROFILE = opts.home; // os.homedir() reads USERPROFILE on Windows (Phase 50, C3; see spawnBin)
     const kitHomeBeforePrinted = env.GRUGOPS_HOME;
     const installModeBeforePrinted = env.INSTALL_MODE;
     const srcBeforePrinted = env.GRUGOPS_SRC;
@@ -953,7 +974,6 @@ export function runPrintedCommand(
       return {
         status: r.status,
         signal: r.signal,
-    env.USERPROFILE = opts.home; // os.homedir() reads USERPROFILE on Windows (Phase 50, C3; see spawnBin)
         error: r.error,
         stdout: r.stdout ?? "",
         stderr: r.stderr ?? "",

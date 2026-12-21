@@ -14,7 +14,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync,
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { spawnSync } from "node:child_process";
-import { REPO_ROOT, snapshotTree } from "./installer-paths.test-support.js";
+import { REPO_ROOT, pathText, snapshotTree } from "./installer-paths.test-support.js";
 import { jsImportClosure } from "../scripts/js-import-closure.js";
 import { NPX_VERSION_ENV } from "./npx-marker.js";
 
@@ -116,7 +116,9 @@ describe("the launcher's environment for the child (D-09)", () => {
     const r = runLauncher(root, ["--claude"], { GRUGOPS_SRC: undefined, [NPX_VERSION_ENV]: undefined });
     expect(r.status, r.stderr).toBe(0);
     expect(r.records).toHaveLength(1);
-    expect(r.records[0].src).toBe(root);
+    // The launcher hands the child the package root in the installer's one spelling (canonicalPathSpelling, through
+    // pathText): forward slashes on Windows (Phase 50, W50-T014).
+    expect(r.records[0].src).toBe(pathText(root));
     expect(r.records[0].npx).toBe(VERSION);
   });
 
@@ -125,7 +127,7 @@ describe("the launcher's environment for the child (D-09)", () => {
     const r = runLauncher(root, ["uninstall"], { GRUGOPS_SRC: "/elsewhere", [NPX_VERSION_ENV]: "0.0.0" });
     expect(r.status, r.stderr).toBe(0);
     expect(r.records).toHaveLength(1);
-    expect(r.records[0].src).toBe(root);
+    expect(r.records[0].src).toBe(pathText(root));
     expect(r.records[0].npx).toBe(VERSION);
   });
 });

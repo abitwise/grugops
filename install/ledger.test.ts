@@ -936,7 +936,8 @@ describe("a marker in the round-2 six-record shape is read as no record (fail cl
       // Plan 34.1-26 (D-33): the remedy prints the install command, then the uninstall command, both flag-less here.
       // Re-pinned by plan 34.1-41 (2026-10-13, D-36): the explanation after the two commands names the kit home the
       // install step copies the kit into before it says the install writes a marker for this directory.
-      expect(lines(u.stdout, "verify").some((l) => /Run `[^`]*\/install\.js --target [^`]*` \(with no agent flag, install chooses the agents detected here[^)]*\), then `[^`]*\/uninstall\.js --target [^`]*`: install copies the kit into [^,]+, writes a marker for this directory/.test(l) && /no install ledger/.test(l)), u.stdout).toBe(true);
+      // Phase 50 (W50-T015): the script word is quoted where its path needs it (a Windows path), so a quote may follow the file name.
+      expect(lines(u.stdout, "verify").some((l) => /Run `[^`]*\/install\.js'? --target [^`]*` \(with no agent flag, install chooses the agents detected here[^)]*\), then `[^`]*\/uninstall\.js'? --target [^`]*`: install copies the kit into [^,]+, writes a marker for this directory/.test(l) && /no install ledger/.test(l)), u.stdout).toBe(true);
       expect(lines(u.stdout, "removed")).toEqual([]);
       // A re-install replaces it: one ledger, none of the retired records.
       const i = install(t, ["--yes"]);

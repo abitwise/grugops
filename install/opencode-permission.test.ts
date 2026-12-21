@@ -181,6 +181,8 @@ describe("OpenCode external_directory rule: every refusal is a note, writes noth
     readonly plant: (r: ReturnType<typeof row>) => void;
     readonly kitHome?: (dir: string, home: string) => string;
     readonly check?: (r: ReturnType<typeof row>) => void;
+    /** The triage ids of the real and the DRY_RUN case when Windows cannot make the arm's path (Phase 50). */
+    readonly win32Skip?: { readonly real: string; readonly dryRun: string; readonly why: string };
   }> = [
     { name: "a `//` comment (JSONC)", plant: (r) => writeFileSync(fileOf(r.target), '{\n  // mine\n  "model": "x"\n}\n') },
     { name: "a trailing comma", plant: (r) => writeFileSync(fileOf(r.target), '{\n  "model": "x",\n}\n') },
@@ -193,7 +195,13 @@ describe("OpenCode external_directory rule: every refusal is a note, writes noth
       check: (r) => expect(readFileSync(join(r.target, "opencode.jsonc"), "utf8")).toBe('{\n  // the user\'s config\n}\n'),
     },
     { name: "GRUGOPS_HOME outside the scratch home", plant: () => {}, kitHome: (dir) => join(dir, "elsewhere", ".grugops") },
-    { name: "a GRUGOPS_HOME whose path holds `*`", plant: () => {}, kitHome: (_dir, home) => join(home, "kit*s") },
+    // W50-T186, W50-T187: platform: Windows refuses `*` in a file name, so no kit home whose path holds it can exist there.
+    {
+      name: "a GRUGOPS_HOME whose path holds `*`",
+      plant: () => {},
+      kitHome: (_dir, home) => join(home, "kit*s"),
+      win32Skip: { real: "W50-T186", dryRun: "W50-T187", why: "Windows refuses `*` in a file name, so a kit home whose path holds it cannot be made (Win32 file naming rules)" },
+    },
     {
       name: "opencode.json a link to a file outside the target",
       plant: (r) => {
@@ -214,7 +222,9 @@ describe("OpenCode external_directory rule: every refusal is a note, writes noth
 
   for (const arm of ARMS) {
     for (const dryRun of [false, true]) {
-      it(`(b) ${arm.name}${dryRun ? " (DRY_RUN)" : ""}: a note with the rule to add by hand, opencode.json byte-identical, no entry, exit 0`, () => {
+      it(`(b) ${arm.name}${dryRun ? " (DRY_RUN)" : ""}: a note with the rule to add by hand, opencode.json byte-identical, no entry, exit 0`, (ctx) => {
+        const skip = arm.win32Skip;
+        ctx.skip(process.platform === "win32" && skip !== undefined, skip === undefined ? "" : `${dryRun ? skip.dryRun : skip.real}: ${skip.why}`);
         const r = row(arm.kitHome);
         arm.plant(r);
         const isLink = existsSync(fileOf(r.target)) && lstatSync(fileOf(r.target)).isSymbolicLink();

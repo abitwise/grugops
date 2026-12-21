@@ -20,10 +20,10 @@
 
 import { describe, it, expect, afterAll } from "vitest";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
-import { findRepoTop, markerFoldersBelowTop } from "./user-file.js";
+import { findRepoTop, markerFoldersBelowTop, realTargetPath } from "./user-file.js";
 import { skipLine, stageShapeOrSkip } from "../scripts/check-platform-shapes.js";
 import { NPX_VERSION_ENV } from "./npx-marker.js";
 import { HOST_TOOLS, agentFlag } from "./host-tools.js";
@@ -39,6 +39,7 @@ import {
   printedCommand,
   printedCommands,
   runPrintedCommand,
+  shellWords,
   snapshotTree,
   spawnBin,
   withAgentFlags,
@@ -528,6 +529,23 @@ const walkUpEnv = (r: Row, extra: Readonly<Record<string, string | undefined>> =
   ...extra,
 });
 
+/** The words of a printed command after its leading NAME=value assignments, as shellWords reads its quoting. */
+const commandWords = (command: string): string[] => {
+  const words = shellWords(command);
+  let i = 0;
+  while (i < words.length && /^[A-Z_][A-Z0-9_]*=/.test(words[i] ?? "")) i++;
+  return words.slice(i);
+};
+/**
+ * Whether a printed command runs `node <dir>/<binary> --target <folder>`, read word by word (Phase 50, W50-T027). The
+ * text was matched before (`uninstall.js --target`, lineNamesPath): on Windows the script and the target are quoted
+ * words, so a quote stood between the file name and `--target` and after the path, and the text never matched.
+ */
+const runsWithTarget = (command: string, binary: "install.js" | "uninstall.js", folder: string): boolean => {
+  const w = commandWords(command);
+  return w[0] === "node" && basename(w[1] ?? "") === binary && w[2] === "--target" && w[3] !== undefined && pathText(w[3]) === pathText(folder);
+};
+
 /** Every agent flag (agentFlag of each HOST_TOOLS row) that a printed command holds as a word, in registry order. */
 const agentFlagsIn = (command: string): string[] => {
   const words = command.split(/\s+/);
@@ -546,8 +564,7 @@ describe("WR-02: uninstall does not report complete over an install in a subfold
       if (dryRun) expect(run.stdout).toContain("(DRY_RUN — nothing changed)");
       const lines = verifyLinesNaming(run.stdout, sub);
       expect(lines.length, run.stdout).toBe(1);
-      expect(lineNamesPath(printedCommand(lines[0]), sub), lines[0]).toBe(true);
-      expect(printedCommand(lines[0])).toContain("uninstall.js --target");
+      expect(runsWithTarget(printedCommand(lines[0]), "uninstall.js", sub), lines[0]).toBe(true);
       expect(existsSync(join(sub, MARKER_REL))).toBe(true);
       expect(snapshotTree(sub)).toBe(before);
     });
@@ -585,8 +602,7 @@ describe("WR-02: uninstall does not report complete over an install in a subfold
     const lines = verifyLinesNaming(run.stdout, sub);
     expect(lines.length, run.stdout).toBe(1);
     const command = printedCommand(lines[0]);
-    expect(command).toContain("uninstall.js --target");
-    expect(lineNamesPath(command, sub), command).toBe(true);
+    expect(runsWithTarget(command, "uninstall.js", sub), command).toBe(true);
     expect(existsSync(join(sub, MARKER_REL)), "premise: the dry run left repo/sub's marker").toBe(true);
     // Run first, so a command that removes nothing fails on the marker the review reported, not only on the flag.
     const ran = runPrintedCommand(lines[0], { home: r.home, timeoutMs: 180_000 });
@@ -609,7 +625,9 @@ describe("WR-02: uninstall does not report complete over an install in a subfold
     // printedCommand reads only the `node <script>` form, so the npx command is the line's one backtick span.
     const command = /`([^`]*)`/.exec(lines[0])?.[1] ?? "";
     expect(command).toContain(`npx grugops@${NPX_RUN_VERSION} uninstall --target `);
-    expect(lineNamesPath(command, sub), command).toBe(true);
+    const npxWords = commandWords(command);
+    expect(npxWords.slice(0, 4), command).toEqual(["npx", `grugops@${NPX_RUN_VERSION}`, "uninstall", "--target"]);
+    expect(pathText(npxWords[4] ?? ""), command).toBe(pathText(sub));
     expect(command).not.toMatch(/\/(un)?install\.js\b/);
     expect(agentFlagsIn(command).join(" "), command).toBe("");
   });
@@ -647,7 +665,7 @@ const warningLinesNaming = (stderr: string, folder: string): string[] =>
   stderr.split("\n").filter((l) => l.startsWith("warning:") && lineNamesPath(l, join(folder, MARKER_REL)));
 /** Whether a printed command (a backtick span of `line`) names `binary` with `--target <folder>`. */
 const namesCommandFor = (line: string, binary: "install.js" | "uninstall.js", folder: string): boolean =>
-  printedCommands(line).some((c) => c.includes(`/${binary} --target `) && lineNamesPath(c, folder));
+  printedCommands(line).some((c) => runsWithTarget(c, binary, folder));
 
 describe("WR-02: install warns about an install in a subfolder, and keeps the top level as the target (plan 46-12)", () => {
   for (const dryRun of [true, false]) {
@@ -674,7 +692,7 @@ describe("WR-02: install warns about an install in a subfolder, and keeps the to
     expect(run.status, run.stdout + run.stderr).toBe(0);
     const lines = warningLinesNaming(run.stderr, sub);
     expect(lines.length, run.stderr).toBe(1);
-    const install = printedCommands(lines[0]).find((c) => c.includes("/install.js --target "));
+    const install = printedCommands(lines[0]).find((c) => runsWithTarget(c, "install.js", sub));
     expect(install, lines[0]).toBeDefined();
     const ran = runPrintedCommand("`" + (install ?? "") + "`", { home: r.home, timeoutMs: 180_000 });
     expect(ran.status, ran.stdout + ran.stderr).toBe(0);
@@ -734,9 +752,8 @@ describe("WR-02: install warns about an install in a subfolder, and keeps the to
     expect(existsSync(join(sub, MARKER_REL)), run.stdout).toBe(true);
     const lines = warningLinesNaming(run.stderr, sub);
     expect(lines.length, run.stderr).toBe(1);
-    const uninstall = printedCommands(lines[0]).find((c) => c.includes("/uninstall.js --target "));
+    const uninstall = printedCommands(lines[0]).find((c) => runsWithTarget(c, "uninstall.js", sub));
     expect(uninstall, lines[0]).toBeDefined();
-    expect(lineNamesPath(uninstall ?? "", sub), lines[0]).toBe(true);
     expect(agentFlagsIn(uninstall ?? "").join(" "), lines[0]).toBe("");
     const ran = runPrintedCommand("`" + (uninstall ?? "") + "`", { home: r.home, timeoutMs: 180_000 });
     expect(ran.status, ran.stdout + ran.stderr).toBe(0);
@@ -800,15 +817,18 @@ function mustGit(cwd: string, ...args: string[]): void {
   const r = git(cwd, ...args);
   if (r.status !== 0) throw new Error(`git ${args.join(" ")} failed in ${cwd}: ${r.stderr}`);
 }
+// Both answers by the installer's own real path (user-file.ts realTargetPath, realpathSync.native), Phase 50 W50-T027:
+// on Windows realpathSync keeps the 8.3 short name the runner's temp directory is reached by (RUNNER~1), while git
+// answers the long name (runneradmin), so the JS realpath of the two named one directory in two spellings.
 /** git's answer: the real path of `git rev-parse --show-toplevel`, or null on a non-zero exit. */
 function gitTop(dir: string): string | null {
   const r = git(dir, "rev-parse", "--show-toplevel");
-  return r.status === 0 ? realpathSync(r.stdout.trim()) : null;
+  return r.status === 0 ? realTargetPath(r.stdout.trim()) : null;
 }
 /** findRepoTop's answer by real path. */
 function ourTop(dir: string): string | null {
   const top = findRepoTop(dir);
-  return top === null ? null : realpathSync(top);
+  return top === null ? null : realTargetPath(top);
 }
 
 describe("findRepoTop agrees with git rev-parse --show-toplevel (D-13, plan 46-02 decision option-a)", () => {

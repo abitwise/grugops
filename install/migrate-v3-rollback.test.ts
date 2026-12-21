@@ -248,13 +248,16 @@ describe("install --migrate v3 rollback (phase 38, plan 38-06)", () => {
         'import { createRequire, syncBuiltinESMExports } from "node:module";',
         "const require = createRequire(import.meta.url);",
         'const fs = require("node:fs");',
+        'const path = require("node:path");',
         "const original = fs.writeFileSync;",
         "const staging = process.env.ROLLBACK_TEST_STAGING;",
         "const board = process.env.ROLLBACK_TEST_BOARD;",
         "const log = process.env.ROLLBACK_TEST_LOG;",
         "let done = false;",
         "const wrapper = function (p, ...rest) {",
-        '  if (!done && typeof p === "string" && p.startsWith(staging + "/")) {',
+        // Phase 50 (W50-T182): both sides through node:path resolve and its own separator. The product joins the
+        // staging path with node:path, which writes a backslash on Windows, so the `staging + "/"` prefix never matched.
+        '  if (!done && typeof p === "string" && path.resolve(p).startsWith(path.resolve(staging) + path.sep)) {',
         "    done = true;",
         '    fs.appendFileSync(board, "x");',
         '    fs.appendFileSync(log, "fired\\n");',

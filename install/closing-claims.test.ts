@@ -25,7 +25,9 @@ import { tmpdir } from "node:os";
 import { createHash } from "node:crypto";
 import {
   commandContextFor,
+  installTarget,
   makeFixture,
+  pathText,
   printedCommand,
   printedInvocation,
   runInstall,
@@ -353,7 +355,7 @@ function expectStatedInstall(span: string, kitHome: string, home: string, args: 
   const { assigned, words } = printedInvocation(span);
   expect(statedSpelling(assigned), `${why}: the assignments are not the stated ones: ${span}`).toEqual(statedWords("install.js", { kitHome, home }));
   expect(words[0], `${why}: ${span}`).toBe("node");
-  expect(words[1], `${why}: the script is not this checkout's install.js: ${span}`).toBe(join(REPO_ROOT, "install", "install.js"));
+  expect(words[1], `${why}: the script is not this checkout's install.js: ${span}`).toBe(pathText(join(REPO_ROOT, "install", "install.js")));
   expect(words.slice(2), `${why}: ${span}`).toEqual([...statedModeWords("install.js", { kitHome, home }), ...args]);
 }
 
@@ -422,7 +424,7 @@ describe("closing claims: --update says complete only when it copied the kit (pl
     expect(assigned.INSTALL_MODE, `the printed command does not state copy: ${after}`).toBe("copy");
     expect(resolve(assigned.GRUGOPS_SRC ?? ""), `the printed GRUGOPS_SRC is not this checkout: ${after}`).toBe(REPO_ROOT);
     expect(words[0], after).toBe("node");
-    expect(words[1], `the script is not this checkout's install.js: ${after}`).toBe(join(REPO_ROOT, "install", "install.js"));
+    expect(words[1], `the script is not this checkout's install.js: ${after}`).toBe(pathText(join(REPO_ROOT, "install", "install.js")));
     expect(words.slice(2), `the printed command carries more than --update: ${after}`).toEqual(["--update"]);
     // The fix the verify line names: the kit home is a regular file. It is removed by hand.
     rmSync(kitHome);
@@ -553,12 +555,12 @@ describe("closing claims: an already-migrated --migrate says what it changed (pl
     // words are checked too.
     const lines = r.stdout.split("\n");
     const after = lines[lines.indexOf(lastBanner(r.stdout)) + 1] ?? "";
-    const want = agentCommand("install.js", target, HOST_TOOLS, commandContextFor({ grugopsHome: kitHome }), ["--migrate"]);
+    const want = agentCommand("install.js", installTarget(target), HOST_TOOLS, commandContextFor({ grugopsHome: kitHome }), ["--migrate"]);
     expect(after, r.stdout).toContain("`" + want + "`");
     expect(after, "the line names the mode it runs again").toContain(" runs --migrate again for the same agents");
     // Routed through the tests' statement of the rule by plan 34.1-48 (2026-10-13, D-38): the stated assignments, then
     // node and the script, the stated mode words, the target, every registry agent's flag and --migrate.
-    expectStatedInstall(want, kitHome, home, ["--target", target, ...HOST_TOOLS.map(agentFlag), "--migrate"], "the command runs --migrate again with the run's kit home");
+    expectStatedInstall(want, kitHome, home, ["--target", installTarget(target), ...HOST_TOOLS.map(agentFlag), "--migrate"], "the command runs --migrate again with the run's kit home");
     expect(want.endsWith(` --migrate`), want).toBe(true);
     expect(r.stdout, r.stdout).not.toMatch(NO_CHANGE_SENTENCE);
     expect(r.status, r.stdout).toBe(3);

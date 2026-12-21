@@ -191,7 +191,8 @@ describe("install's marker is bound to its directory, and only install's own mar
       expect(v, u.stdout).toContain(recorded);
       expect(v, u.stdout).toContain(recordedTarget(moved));
       // The remedy prints the install command (uninstall.ts reinstallCommand, plan 34.1-25), by the script's absolute path.
-      expect(v, u.stdout).toMatch(/Otherwise run `[^`]*\/install\/install\.js --target /);
+      // Phase 50 (W50-T016): the script word is quoted where its path needs it (a Windows path), so a quote may follow the file name.
+      expect(v, u.stdout).toMatch(/Otherwise run `[^`]*\/install\/install\.js'? --target /);
       // Re-pinned by plan 34.1-41 (2026-10-13, D-36): the remedy names the kit home its install step copies the kit into,
       // this run's (GRUGOPS_HOME is KIT_HOME here), never the moved marker's.
       expect(lineNamesPath(v, KIT_HOME) && pathText(v).includes(`copies the kit into ${pathText(KIT_HOME)}, `), `the remedy does not name the kit home its install step copies into\n${v}`).toBe(true);

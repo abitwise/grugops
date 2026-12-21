@@ -47,7 +47,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { join, parse } from "node:path";
 import { tmpdir } from "node:os";
 import {
   ALL_AGENT_FLAGS,
@@ -280,8 +280,10 @@ describe("D739: one directory under two spellings is refused by identity (plan 4
     expect(nodes, "the scratch path's identity can be read").not.toBeNull();
     const list = nodes as PathNode[];
     const existing = list.filter((n) => n.id !== null);
-    // The root, then one node per component of the real spelling, then the two missing names.
-    expect(existing.length).toBe((real as string).split("/").filter((s) => s !== "").length + 1);
+    // The root, then one node per component of the real spelling below it, then the two missing names. The root is
+    // taken off by node:path first (Phase 50, W50-T007): on Windows it is `C:/`, whose `C:` is no component below it.
+    const below = (real as string).slice(parse(real as string).root.length);
+    expect(existing.length).toBe(below.split("/").filter((s) => s !== "").length + 1);
     expect(list.slice(existing.length)).toEqual([
       { name: "missing-a", id: null },
       { name: "missing-b", id: null },

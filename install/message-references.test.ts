@@ -57,6 +57,7 @@ import {
   MARKER_REL,
   commandContextFor,
   makeOldLayoutFixture,
+  installTarget,
   printedCommand,
   printedInvocation,
   runInstall,
@@ -1162,7 +1163,7 @@ describe("(e) MSG-1 scenario matrix: every reference a run prints points at a li
     rmSync(at(w, PI_PROMPT_REL));
     const oc = install(w, [agentFlag(hostOf("opencode-command"))]);
     expect(oc.status, oc.stdout + oc.stderr).toBe(0);
-    expect(oc.stdout).toContain(`\`${agentCommand("install.js", w.target, [hostOf("pi-prompt-template")], commandContextFor({ grugopsHome: w.kitHome }))}\` writes it`);
+    expect(oc.stdout).toContain(`\`${agentCommand("install.js", installTarget(w.target), [hostOf("pi-prompt-template")], commandContextFor({ grugopsHome: w.kitHome }))}\` writes it`);
     // WR-17: this run prints no "line above" for the Pi template (its writer did not run), so no reference is required.
     expectReferences([["install --pi", pi], ["install --opencode", oc]], false);
   }, 240_000);
@@ -1179,7 +1180,7 @@ describe("(e) MSG-1 scenario matrix: every reference a run prints points at a li
       const at0 = lines.findIndex((l) => l.startsWith("  Each `verify` line above names"));
       expect(at0, r.stdout).toBeGreaterThan(-1);
       const banner = lines[at0 + 1] ?? "";
-      expect(banner).toContain(`\`${agentCommand("install.js", w.target, [claude], commandContextFor({ grugopsHome: w.kitHome }))}\``);
+      expect(banner).toContain(`\`${agentCommand("install.js", installTarget(w.target), [claude], commandContextFor({ grugopsHome: w.kitHome }))}\``);
       expectReferences([["install --claude", r]]);
       writeFileSync(at(w, ".claude/settings.json"), "{}\n");
       // Run as printed in the user's environment (D-33, WR-19): a scratch directory outside the checkout, with no
@@ -1251,7 +1252,7 @@ describe("(e) MSG-1 scenario matrix: every reference a run prints points at a li
     const at0 = lines.findIndex((l) => l.startsWith("== migrate INCOMPLETE — "));
     expect(at0, r.stdout).toBeGreaterThan(-1);
     const line = lines[at0 + 1] ?? "";
-    const want = agentCommand("install.js", w.target, chosen, commandContextFor({ grugopsHome: w.kitHome }), ["--migrate"]);
+    const want = agentCommand("install.js", installTarget(w.target), chosen, commandContextFor({ grugopsHome: w.kitHome }), ["--migrate"]);
     expect(line, "the migrate banner does not print the builder's --migrate command").toContain("`" + want + "`");
     const { assigned, words } = printedInvocation(printedCommand(line));
     expect(statedSpelling(assigned), "the printed command's assignments are the ones stated for the world's kit home (the default)").toEqual(
@@ -1291,7 +1292,7 @@ describe("(e) MSG-1 scenario matrix: every reference a run prints points at a li
     expect(lines.length, `premise: one carrier line about the Pi template\n${doc.stdout}`).toBe(1);
     const line = lines[0];
     expect(line, "the remedy phrase").toContain("Re-run install.js, which writes it where nothing is");
-    const want = agentCommand("install.js", w.target, [], commandContextFor({ grugopsHome: w.kitHome }));
+    const want = agentCommand("install.js", installTarget(w.target), [], commandContextFor({ grugopsHome: w.kitHome }));
     expect(line, "the remedy does not print the builder's command").toContain("`" + want + "`");
     const { assigned, words } = printedInvocation(printedCommand(line));
     expect(statedSpelling(assigned), "the printed command's assignments are the ones stated for the world's kit home (the default)").toEqual(

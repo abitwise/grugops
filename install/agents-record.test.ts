@@ -99,7 +99,7 @@ import { describe, it, expect, afterAll } from "vitest";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { chmodSync, existsSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, realpathSync, renameSync, rmSync, symlinkSync, truncateSync, writeFileSync } from "node:fs";
-import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { dirname, isAbsolute, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import ts from "typescript";
 import {
@@ -139,6 +139,8 @@ import {
   type PrintedRun,
   type Run,
   commandContextFor,
+  insideCheckout,
+  installTarget,
   lineNamesPath,
   makeOldLayoutFixture,
   pathText,
@@ -158,7 +160,7 @@ import {
   makeRepoMarker,
 } from "./installer-paths.test-support.js";
 import { readMarkerObject, withLedger } from "./ledger.test-support.js";
-import { USER_FILE_MAX_BYTES } from "./user-file.js";
+import { USER_FILE_MAX_BYTES, realTargetPath } from "./user-file.js";
 import { NPX_VERSION_ENV } from "./npx-marker.js";
 // Phase 36 (D-13 step 2, plan 36-03): the legacy handoffs directory is named only through the state path authority.
 import {
@@ -251,7 +253,7 @@ function runPrinted(w: World, stdout: string, kitHome: string = w.grugopsHome): 
   const span = printedCommand(stdout);
   const r = runPrintedCommand(stdout, { home: w.home, timeoutMs: 120_000 });
   finished(r, `the printed command ${span}`);
-  expect(relative(REPO_ROOT, r.premise.cwd).startsWith(".."), `premise: the printed command ran from ${r.premise.cwd}, inside the checkout`).toBe(true);
+  expect(!insideCheckout(r.premise.cwd), `premise: the printed command ran from ${r.premise.cwd}, inside the checkout`).toBe(true);
   const child = pathText(r.premise.grugopsHome);
   expect(child, `premise: the child's kit home is not the one the rule states for this command: ${span}`).toBe(
     statedKitHome(printedBinary(span), { kitHome, home: w.home }),
@@ -606,6 +608,10 @@ describe("runPrintedCommand: the harness premise (D-33, WR-19; D-38, WR-25)", ()
   // which is exactly the variable whose presence exposes a printed command that leaves its kit home to the shell. It
   // now sets a conflicting GRUGOPS_HOME first, whatever the test process's own environment sets, and only the printed
   // text can override it. The text is written by hand, so this row does not depend on the builder.
+  // Phase 50 (W50-T002): the hand-written texts quote each path word, as the builder does (host-tools.ts shellWord). A
+  // printed command is a POSIX shell command, and shellWords reads it as one: an unquoted `D:\a\...` loses its
+  // backslashes there, so a Windows path in an unquoted text named no script at all and every row refused it.
+  const sh = (word: string): string => "'" + word.split("'").join("'\\''") + "'";
   it("H0 (D-38): a printed command run from a test process whose environment sets GRUGOPS_HOME runs with the printed GRUGOPS_HOME; the child's environment held the conflicting kit home first, and neither it nor the test process's kit home exists afterwards", () => {
     const dir = join(SCRATCH, `premise-${seq++}`);
     const home = join(dir, "home");
@@ -615,7 +621,7 @@ describe("runPrintedCommand: the harness premise (D-33, WR-19; D-38, WR-25)", ()
     const injected = join(dir, "injected-kit");
     const printedKit = join(home, ".grugops");
     // Re-pinned by plan 34.1-48 (2026-10-13, D-38): the hand-written text states the install mode and the checkout too.
-    const text = "`GRUGOPS_HOME=" + printedKit + " INSTALL_MODE=copy GRUGOPS_SRC=" + REPO_ROOT + " node " + INSTALL_JS + " --target " + target + " --check`";
+    const text = "`GRUGOPS_HOME=" + sh(printedKit) + " INSTALL_MODE=copy GRUGOPS_SRC=" + sh(REPO_ROOT) + " node " + sh(INSTALL_JS) + " --target " + sh(target) + " --check`";
     const saved = process.env.GRUGOPS_HOME;
     process.env.GRUGOPS_HOME = injected;
     try {
@@ -627,7 +633,7 @@ describe("runPrintedCommand: the harness premise (D-33, WR-19; D-38, WR-25)", ()
       expect(pathText(r.premise.conflictingKitHome), "premise: the conflicting kit home is the printed one").not.toBe(pathText(printedKit));
       expect(pathText(r.premise.conflictingKitHome), "premise: the conflicting kit home is the test process's own").not.toBe(pathText(injected));
       expect(r.premise.conflictingKitHomeCreated, "the conflicting kit home was created").toBe(false);
-      expect(relative(REPO_ROOT, r.premise.cwd).startsWith(".."), `the printed command ran from ${r.premise.cwd}, inside the checkout`).toBe(true);
+      expect(!insideCheckout(r.premise.cwd), `the printed command ran from ${r.premise.cwd}, inside the checkout`).toBe(true);
       expect(r.signal, r.stderr).toBeNull();
       expect(pathText(r.stdout + r.stderr), "the child names the test process's kit home").not.toContain(pathText(injected));
       expect(pathText(r.stdout + r.stderr), "the child names the conflicting kit home").not.toContain(pathText(r.premise.conflictingKitHome));
@@ -647,7 +653,7 @@ describe("runPrintedCommand: the harness premise (D-33, WR-19; D-38, WR-25)", ()
     mkdirSync(home, { recursive: true });
     mkdirSync(target, { recursive: true });
     for (const script of [INSTALL_JS, UNINSTALL_JS]) {
-      const text = "`node " + script + " --target " + target + " " + flag("codex") + "`";
+      const text = "`node " + sh(script) + " --target " + sh(target) + " " + flag("codex") + "`";
       expect(() => runPrintedCommand(text, { home, timeoutMs: 120_000 }), text).toThrow(/GRUGOPS_HOME/);
     }
     expect(readdirSync(target), "the command ran: the target holds files").toEqual([]);
@@ -665,17 +671,17 @@ describe("runPrintedCommand: the harness premise (D-33, WR-19; D-38, WR-25)", ()
     mkdirSync(target, { recursive: true });
     const src = join(dir, "checkout-link");
     symlinkSync(REPO_ROOT, src);
-    const kitWord = "GRUGOPS_HOME=" + join(home, ".grugops") + " ";
-    const text = "`" + kitWord + "INSTALL_MODE=copy GRUGOPS_SRC=" + src + " node " + INSTALL_JS + " --target " + target + " " + flag("codex") + "`";
+    const kitWord = "GRUGOPS_HOME=" + sh(join(home, ".grugops")) + " ";
+    const text = "`" + kitWord + "INSTALL_MODE=copy GRUGOPS_SRC=" + sh(src) + " node " + sh(INSTALL_JS) + " --target " + sh(target) + " " + flag("codex") + "`";
     expect(() => runPrintedCommand(text, { home, timeoutMs: 120_000 }), "expected this checkout").toThrow(/GRUGOPS_SRC/);
     expect(() => runPrintedCommand(text, { home, timeoutMs: 120_000, expectSrc: join(dir, "elsewhere") }), "expected another directory").toThrow(/GRUGOPS_SRC/);
-    const noSrc = "`" + kitWord + "INSTALL_MODE=copy node " + INSTALL_JS + " --target " + target + " " + flag("codex") + "`";
+    const noSrc = "`" + kitWord + "INSTALL_MODE=copy node " + sh(INSTALL_JS) + " --target " + sh(target) + " " + flag("codex") + "`";
     expect(() => runPrintedCommand(noSrc, { home, timeoutMs: 120_000 }), noSrc).toThrow(/states no GRUGOPS_SRC/);
-    const unNoSrc = "`" + kitWord + "node " + UNINSTALL_JS + " --target " + target + " " + flag("codex") + "`";
+    const unNoSrc = "`" + kitWord + "node " + sh(UNINSTALL_JS) + " --target " + sh(target) + " " + flag("codex") + "`";
     expect(() => runPrintedCommand(unNoSrc, { home, timeoutMs: 120_000 }), unNoSrc).toThrow(/states no GRUGOPS_SRC/);
-    const noMode = "`" + kitWord + "GRUGOPS_SRC=" + REPO_ROOT + " node " + INSTALL_JS + " --target " + target + " " + flag("codex") + "`";
+    const noMode = "`" + kitWord + "GRUGOPS_SRC=" + sh(REPO_ROOT) + " node " + sh(INSTALL_JS) + " --target " + sh(target) + " " + flag("codex") + "`";
     expect(() => runPrintedCommand(noMode, { home, timeoutMs: 120_000 }), noMode).toThrow(/states no INSTALL_MODE/);
-    const unMode = "`" + kitWord + "INSTALL_MODE=copy GRUGOPS_SRC=" + REPO_ROOT + " node " + UNINSTALL_JS + " --target " + target + "`";
+    const unMode = "`" + kitWord + "INSTALL_MODE=copy GRUGOPS_SRC=" + sh(REPO_ROOT) + " node " + sh(UNINSTALL_JS) + " --target " + sh(target) + "`";
     expect(() => runPrintedCommand(unMode, { home, timeoutMs: 120_000 }), unMode).toThrow(/INSTALL_MODE/);
     expect(readdirSync(target), "the command ran: the target holds files").toEqual([]);
     expect(existsSync(join(home, ".grugops")), "the command ran: a kit appeared under HOME").toBe(false);
@@ -690,8 +696,8 @@ describe("runPrintedCommand: the harness premise (D-33, WR-19; D-38, WR-25)", ()
     const injectedSrc = join(dir, "injected-src");
     mkdirSync(printedSrc, { recursive: true });
     mkdirSync(injectedSrc, { recursive: true });
-    const kitWord = "GRUGOPS_HOME=" + join(home, ".grugops") + " ";
-    const withSrc = "`" + kitWord + "INSTALL_MODE=copy GRUGOPS_SRC=" + printedSrc + " node " + INSTALL_JS + " --target " + target + " --check`";
+    const kitWord = "GRUGOPS_HOME=" + sh(join(home, ".grugops")) + " ";
+    const withSrc = "`" + kitWord + "INSTALL_MODE=copy GRUGOPS_SRC=" + sh(printedSrc) + " node " + sh(INSTALL_JS) + " --target " + sh(target) + " --check`";
     const saved = { src: process.env.GRUGOPS_SRC, mode: process.env.INSTALL_MODE, target: process.env.TARGET };
     process.env.GRUGOPS_SRC = injectedSrc;
     process.env.INSTALL_MODE = "copy";
@@ -709,7 +715,7 @@ describe("runPrintedCommand: the harness premise (D-33, WR-19; D-38, WR-25)", ()
       expect(r.premise.targetBeforeRun, "premise: the child's environment did not hold the conflicting TARGET").toBe(r.premise.conflictingTarget);
       expect(pathText(r.premise.conflictingTarget), "premise: the conflicting TARGET is the test process's own").not.toBe(pathText(target));
       expect(r.premise.conflictingTargetEmpty, "the child wrote into the conflicting TARGET").toBe(true);
-      const linked = "`" + kitWord + "INSTALL_MODE=symlink GRUGOPS_SRC=" + REPO_ROOT + " node " + INSTALL_JS + " --target " + target + " --check`";
+      const linked = "`" + kitWord + "INSTALL_MODE=symlink GRUGOPS_SRC=" + sh(REPO_ROOT) + " node " + sh(INSTALL_JS) + " --target " + sh(target) + " --check`";
       const q = runPrintedCommand(linked, { home, timeoutMs: 120_000 });
       expect(q.signal, q.stderr).toBeNull();
       expect(q.premise.installMode, "the printed INSTALL_MODE=symlink did not reach the child").toBe("symlink");
@@ -725,9 +731,9 @@ describe("runPrintedCommand: the harness premise (D-33, WR-19; D-38, WR-25)", ()
   it("H3 (D-38): a printed assignment to any name other than GRUGOPS_HOME, INSTALL_MODE and GRUGOPS_SRC throws, whatever the call expects", () => {
     const home = join(SCRATCH, `premise-${seq++}`, "home");
     mkdirSync(home, { recursive: true });
-    const stated = "GRUGOPS_HOME=" + join(home, ".grugops") + " INSTALL_MODE=copy GRUGOPS_SRC=" + REPO_ROOT;
+    const stated = "GRUGOPS_HOME=" + sh(join(home, ".grugops")) + " INSTALL_MODE=copy GRUGOPS_SRC=" + sh(REPO_ROOT);
     for (const extra of ["TARGET=/tmp/a/t", "DRY_RUN=1", "HOME=/tmp/a"]) {
-      const text = "`" + extra + " " + stated + " node " + INSTALL_JS + " --target /tmp/a/t`";
+      const text = "`" + extra + " " + stated + " node " + sh(INSTALL_JS) + " --target /tmp/a/t`";
       const name = extra.slice(0, extra.indexOf("="));
       expect(() => runPrintedCommand(text, { home }), text).toThrow(new RegExp(`sets ${name}`));
       expect(() => runPrintedCommand(text, { home, expectSrc: REPO_ROOT }), text).toThrow(new RegExp(`sets ${name}`));
@@ -1019,8 +1025,8 @@ describe("D-31 (IN-23): install's closing notes read the record", () => {
     const recorded = out.filter((l) => l.startsWith(RECORDED_PREFIX));
     expect(recorded, r.stdout).toHaveLength(1);
     const ctx = ctxOf(w);
-    const installCmd = agentCommand("install.js", w.target, [row("pi")], ctx);
-    const dropCmd = agentCommand("uninstall.js", w.target, [row("pi")], ctx);
+    const installCmd = agentCommand("install.js", installTarget(w.target), [row("pi")], ctx);
+    const dropCmd = agentCommand("uninstall.js", installTarget(w.target), [row("pi")], ctx);
     expect(recorded[0]).toContain(`: ${row("pi").name}. To install one: `);
     expect(recorded[0]).toContain(`\`${installCmd}\` (${row("pi").name})`);
     expect(recorded[0]).toContain(`to take one out of the record: \`${dropCmd}\` (${row("pi").name})`);
@@ -1045,7 +1051,7 @@ describe("D-31 (IN-23): install's closing notes read the record", () => {
     const left = out.filter((l) => l.startsWith(LEFT_PREFIX));
     expect(left, r.stdout).toHaveLength(1);
     expect(left[0]).toContain(row("codex").name);
-    expect(left[0]).toContain(`\`${agentCommand("uninstall.js", w.target, [row("codex")], ctxOf(w))}\` (${row("codex").name})`);
+    expect(left[0]).toContain(`\`${agentCommand("uninstall.js", installTarget(w.target), [row("codex")], ctxOf(w))}\` (${row("codex").name})`);
     expect(out.filter((l) => l.startsWith(RECORDED_PREFIX)), r.stdout).toEqual([]);
   });
 });
@@ -1263,14 +1269,14 @@ describe("MSG-1: every kept arm and every re-run remedy prints a command that, r
     // printed command carries --symlink.
     expect(shellWords(printed), `the printed command carries --symlink: ${printed}`).not.toContain("--symlink");
     expect(printedInvocation(printed).assigned.INSTALL_MODE, `the printed command does not state INSTALL_MODE=symlink: ${printed}`).toBe("symlink");
-    expect(printed).toBe(agentCommand("install.js", w.target, chosen, commandContextFor({ grugopsHome: w.grugopsHome, installMode: "symlink" })));
+    expect(printed).toBe(agentCommand("install.js", installTarget(w.target), chosen, commandContextFor({ grugopsHome: w.grugopsHome, installMode: "symlink" })));
     rmSync(at(w.target, ".pi/prompts"));
     const fin = runPrintedCommand(banner[0], { home: w.home, timeoutMs: 180_000 });
     // Plan 34.1-48 (D-38): the child held a conflicting INSTALL_MODE=copy before the printed INSTALL_MODE=symlink.
     expect(fin.premise.installModeBeforePrinted, "premise: the child's environment did not hold the conflicting copy mode").toBe("copy");
     expect(fin.premise.installMode, "premise: the child's INSTALL_MODE is not the printed symlink").toBe("symlink");
     finished(fin, `the printed command ${printed}`);
-    expect(relative(REPO_ROOT, fin.premise.cwd).startsWith(".."), `premise: the printed command ran from ${fin.premise.cwd}, inside the checkout`).toBe(true);
+    expect(!insideCheckout(fin.premise.cwd), `premise: the printed command ran from ${fin.premise.cwd}, inside the checkout`).toBe(true);
     expect(childKitHome(fin), "premise: the child's kit home is the one the rule states (the world's is the default)").toBe(
       statedKitHome("install.js", { kitHome: w.grugopsHome, home: w.home }),
     );
@@ -1431,7 +1437,7 @@ describe("D-33 (WR-20): the unusable-marker remedy, followed as printed", () => 
 
     const step1 = runPrintedCommand("`" + installCmd + "`", { home: w.home, timeoutMs: 180_000 });
     finished(step1, `the printed install command ${installCmd}`);
-    expect(relative(REPO_ROOT, step1.premise.cwd).startsWith(".."), `premise: the printed command ran from ${step1.premise.cwd}`).toBe(true);
+    expect(!insideCheckout(step1.premise.cwd), `premise: the printed command ran from ${step1.premise.cwd}`).toBe(true);
     expect(pathText(String(step1.premise.grugopsHome)), "premise: the child's kit home is the printed one").toBe(pathText(K));
     expect(step1.status, step1.stdout + step1.stderr).toBe(0);
     const untouched = linesWith(step1.stdout, "skipped").filter((l) => l.includes(`${AGENT_SKILL_REL} (`) && l.includes("a file is already there — left untouched"));
@@ -1542,7 +1548,7 @@ describe("D-33 (WR-20): the unusable-marker remedy, followed as printed", () => 
 
     const step1 = runPrintedCommand("`" + installCmd + "`", { home: w.home, timeoutMs: 180_000 });
     finished(step1, `the printed install command ${installCmd}`);
-    expect(relative(REPO_ROOT, step1.premise.cwd).startsWith(".."), `premise: the printed command ran from ${step1.premise.cwd}`).toBe(true);
+    expect(!insideCheckout(step1.premise.cwd), `premise: the printed command ran from ${step1.premise.cwd}`).toBe(true);
     expect(childKitHome(step1), "premise: the child's kit home is the stated one (the world's is the default)").toBe(
       statedKitHome("install.js", { kitHome: join(w.home, ".grugops"), home: w.home }),
     );
@@ -1606,7 +1612,7 @@ describe("D-33 (WR-20): the unusable-marker remedy, followed as printed", () => 
 
       const step1 = runPrintedCommand("`" + installCmd + "`", { home: w.home, timeoutMs: 180_000 });
       finished(step1, `the printed install command ${installCmd}`);
-      expect(relative(REPO_ROOT, step1.premise.cwd).startsWith(".."), `premise: the printed command ran from ${step1.premise.cwd}`).toBe(true);
+      expect(!insideCheckout(step1.premise.cwd), `premise: the printed command ran from ${step1.premise.cwd}`).toBe(true);
       expect(step1.status, step1.stdout + step1.stderr).toBe(0);
       expect(agentsOf(w), step1.stdout).toEqual(ids("codex"));
       expect(ledgerEntries(w).some((e) => e.path === AGENT_SKILL_REL), "install recorded the file it left untouched").toBe(false);
@@ -1655,7 +1661,7 @@ describe("D-33 (WR-20): the unusable-marker remedy, followed as printed", () => 
 
     const step1 = runPrintedCommand("`" + installSpans[0] + "`", { home: w.home, timeoutMs: 180_000 });
     finished(step1, `the printed install command ${installSpans[0]}`);
-    expect(relative(REPO_ROOT, step1.premise.cwd).startsWith(".."), `premise: the printed command ran from ${step1.premise.cwd}`).toBe(true);
+    expect(!insideCheckout(step1.premise.cwd), `premise: the printed command ran from ${step1.premise.cwd}`).toBe(true);
     expect(pathText(String(step1.premise.grugopsHome)), "premise: the child's kit home is the printed one").toBe(pathText(K));
     expect(existsSync(join(w.home, ".grugops")), `the printed install wrote a kit under HOME\n${step1.stdout}`).toBe(false);
     // The one outcome plan 34.1-36 Task 1 step 0 observed (arm (i)).
@@ -1734,7 +1740,7 @@ describe("D-33 (WR-20): the unusable-marker remedy, followed as printed", () => 
     // (a)'s install span, followed as printed.
     const step = runPrintedCommand("`" + aSpan + "`", { home: w.home, timeoutMs: 180_000 });
     finished(step, `the printed install command ${aSpan}`);
-    expect(relative(REPO_ROOT, step.premise.cwd).startsWith(".."), `premise: the printed command ran from ${step.premise.cwd}`).toBe(true);
+    expect(!insideCheckout(step.premise.cwd), `premise: the printed command ran from ${step.premise.cwd}`).toBe(true);
     expect(childKitHome(step), "premise: the child's kit home is the stated one (the run's own, the default)").toBe(
       statedKitHome("install.js", { kitHome: join(w.home, ".grugops"), home: w.home }),
     );
@@ -2123,7 +2129,8 @@ describe("D-36 (WR-23): an uninstall command carries the kit checkout the run us
     expect(statedSpelling(assigned), `the kept line's command does not carry the stated assignments (the run's GRUGOPS_SRC) before node: ${kept[0]}`).toEqual(
       statedWords("uninstall.js", { kitHome: w.grugopsHome, home: w.home, src: link }),
     );
-    expect(assigned.GRUGOPS_SRC, `the kept line's command does not carry the run's GRUGOPS_SRC: ${kept[0]}`).toBe(link);
+    // The run's GRUGOPS_SRC in the one spelling uninstall.ts gives it (canonicalPathSpelling, through pathText): Phase 50, W50-T002.
+    expect(assigned.GRUGOPS_SRC, `the kept line's command does not carry the run's GRUGOPS_SRC: ${kept[0]}`).toBe(pathText(link));
     expect(words[0], `the kept line's command has no node word after its assignments: ${kept[0]}`).toBe("node");
     expect(pathText(words[1]), kept[0]).toBe(pathText(UNINSTALL_JS));
     expect(words.slice(2), kept[0]).toEqual(["--target", w.target, flag("codex")]);
@@ -2132,7 +2139,7 @@ describe("D-36 (WR-23): an uninstall command carries the kit checkout the run us
     // Re-pinned by plan 34.1-48 (2026-10-13, D-38): `expectSrc` names the checkout this row set (the link), not an opt-in.
     const fin = runPrintedCommand(kept[0], { home: w.home, timeoutMs: 120_000, expectSrc: link });
     finished(fin, `the printed command ${printedCommand(kept[0])}`);
-    expect(relative(REPO_ROOT, fin.premise.cwd).startsWith(".."), `premise: the printed command ran from ${fin.premise.cwd}, inside the checkout`).toBe(true);
+    expect(!insideCheckout(fin.premise.cwd), `premise: the printed command ran from ${fin.premise.cwd}, inside the checkout`).toBe(true);
     expect(childKitHome(fin), "premise: the child's kit home is the stated one").toBe(statedKitHome("uninstall.js", { kitHome: w.grugopsHome, home: w.home }));
     expect(fin.premise.grugopsSrc, "premise: the child saw no GRUGOPS_SRC").toBeDefined();
     expect(pathText(fin.premise.grugopsSrc ?? ""), "premise: the child's GRUGOPS_SRC is not the printed link").toBe(pathText(link));
@@ -2462,8 +2469,10 @@ function remedyShapes() {
     readonly duplicateKeys?: readonly string[];
   };
   const kit = join(SCRATCH, "unit-kit");
+  // The marker's `target` is the spelling install writes it with (user-file.ts realTargetPath, Phase 50, W50-T002): on
+  // Windows realpathSync keeps an 8.3 short name that realpathSync.native expands, so a hand-made `here` read unbound.
   const fields = (here: string): string =>
-    `"grugopsHome": ${JSON.stringify(kit)}, "kitRoot": ${JSON.stringify(join(kit, "kit"))}, "installMode": "copy", "target": ${JSON.stringify(here)}`;
+    `"grugopsHome": ${JSON.stringify(kit)}, "kitRoot": ${JSON.stringify(join(kit, "kit"))}, "installMode": "copy", "target": ${JSON.stringify(realTargetPath(here) ?? here)}`;
   const text = (s: string): Buffer => Buffer.from(s, "utf8");
   const elsewhere = realpathSync(mkdtempSync(join(SCRATCH, "unit-elsewhere-")));
   const CANARY = "CANARY-d37";
@@ -2617,7 +2626,7 @@ describe("D-35 (34.1 review CR-04): no marker remedy offers removal while a well
     setAgentsByHand(w, ids("claude", "codex"));
     const again = runPrintedCommand(failLine, { home: w.home, timeoutMs: 120_000 });
     finished(again, `the printed check command ${printedCommand(failLine)}`);
-    expect(relative(REPO_ROOT, again.premise.cwd).startsWith(".."), `premise: the printed command ran from ${again.premise.cwd}, inside the checkout`).toBe(true);
+    expect(!insideCheckout(again.premise.cwd), `premise: the printed command ran from ${again.premise.cwd}, inside the checkout`).toBe(true);
     expect(childKitHome(again), `premise: the child's kit home is the one stated for the printed check command: ${printedCommand(failLine)}`).toBe(
       statedKitHome("install.js", { kitHome: w.grugopsHome, home: w.home }),
     );
@@ -2668,7 +2677,7 @@ describe("D-35 (34.1 review CR-04): no marker remedy offers removal while a well
     writeFileSync(at(w.target, MARKER_REL), original);
     const again = runPrintedCommand(failLine, { home: w.home, timeoutMs: 120_000 });
     finished(again, `the printed check command ${printedCommand(failLine)}`);
-    expect(relative(REPO_ROOT, again.premise.cwd).startsWith(".."), `premise: the printed command ran from ${again.premise.cwd}, inside the checkout`).toBe(true);
+    expect(!insideCheckout(again.premise.cwd), `premise: the printed command ran from ${again.premise.cwd}, inside the checkout`).toBe(true);
     expect(linesWith(again.stdout, "FAIL"), again.stdout).toEqual([]);
     expect(again.status, again.stdout).toBe(0);
 
@@ -3205,7 +3214,10 @@ describe("D-37 (34.1 review CR-05): no printed text offers deleting the marker, 
     const fails = linesWith(check.stdout, "FAIL").filter((l) => l.includes(MARKER_REL));
     expect(fails.length, `one FAIL line about the marker\n${check.stdout}`).toBe(1);
     const failLine = fails[0];
-    expect(failLine, "the FAIL's opening").toContain(`${MARKER_REL} holds a malformed install ledger (${why})`);
+    // Phase 50 (W50-T002): the doctor names the marker by its full path, in the host's spelling, so the path is matched
+    // through lineNamesPath and the rest of the opening as text.
+    expect(lineNamesPath(failLine, at(w.target, MARKER_REL)), `the FAIL's opening does not name the marker: ${failLine}`).toBe(true);
+    expect(failLine, "the FAIL's opening").toContain(` holds a malformed install ledger (${why})`);
     expect(failLine, check.stdout).toContain("by hand");
     expect(failLine, check.stdout).toContain("never delete the marker");
     for (const l of [...check.stdout.split("\n"), ...check.stderr.split("\n")]) {
@@ -3214,14 +3226,14 @@ describe("D-37 (34.1 review CR-05): no printed text offers deleting the marker, 
       expect(l, "--check: a line offers removing the marker").not.toMatch(REMOVAL_OFFER);
     }
     const printed = printedCommand(failLine);
-    expect(printed, failLine).toBe(agentCommand("install.js", w.target, [], ctxOf(w), ["--check"]));
+    expect(printed, failLine).toBe(agentCommand("install.js", installTarget(w.target), [], ctxOf(w), ["--check"]));
     expect(failLine.trimEnd().endsWith(`\`${printed}\``), `the FAIL does not end with the check command: ${failLine}`).toBe(true);
 
     // Follow it: restore the entry by hand (the fix the line named), then run the printed check command as printed.
     writeFileSync(at(w.target, MARKER_REL), original);
     const again = runPrintedCommand(failLine, { home: w.home, timeoutMs: 120_000 });
     finished(again, `the printed check command ${printed}`);
-    expect(relative(REPO_ROOT, again.premise.cwd).startsWith(".."), `premise: the printed command ran from ${again.premise.cwd}, inside the checkout`).toBe(true);
+    expect(!insideCheckout(again.premise.cwd), `premise: the printed command ran from ${again.premise.cwd}, inside the checkout`).toBe(true);
     expect(linesWith(again.stdout, "FAIL"), again.stdout).toEqual([]);
     expect(again.status, again.stdout).toBe(0);
   });
@@ -3433,7 +3445,7 @@ describe("D-37 (34.1 review CR-05): no printed text offers deleting the marker, 
     const cOwner = linesWith(cr.stdout, "verify").filter((l) => l.includes(MARKER_REL) && BY_HAND.test(l) && l.includes("never delete the marker"));
     expect(cOwner.length, `control: one never-remove verify over the marker\n${cr.stdout}`).toBe(1);
     expect(printedCommands(`${cr.stdout}\n${cr.stderr}`), `control: the closing's install command\n${cr.stdout}`).toEqual([
-      agentCommand("install.js", c.target, [row("codex")], ctxOf(c)),
+      agentCommand("install.js", installTarget(c.target), [row("codex")], ctxOf(c)),
     ]);
     expect(removalOffers(cr), "control: a line offers removing the marker").toEqual([]);
   });
@@ -3458,7 +3470,7 @@ describe("D-37 (34.1 review CR-05): no printed text offers deleting the marker, 
     expect(snapshotTree(w.target), `the target changed (the marker included)\n${r.stdout}`).toBe(before);
     expect(snapshotTree(w.home), `HOME (the kit home under it) changed\n${r.stdout}`).toBe(homeBefore);
     expect(removalOffers(r), "a line offers removing the marker").toEqual([]);
-    const want = agentCommand("install.js", w.target, [row("codex")], ctxOf(w));
+    const want = agentCommand("install.js", installTarget(w.target), [row("codex")], ctxOf(w));
     expect(printedCommands(`${r.stdout}\n${r.stderr}`), `the closing prints exactly the --codex install command\n${r.stdout}`).toEqual([want]);
 
     // Follow it: put the marker's original bytes back by hand (the fix the verify names), then run the printed command
@@ -3553,7 +3565,7 @@ describe("D-37 (34.1 review CR-05): no printed text offers deleting the marker, 
     expect(lines.filter((l) => l.startsWith("== migrate INCOMPLETE — ")).length, `--migrate: one migrate INCOMPLETE banner\n${m.stdout}`).toBe(1);
     expect(lines.filter((l) => l.startsWith("== install INCOMPLETE — ")), `--migrate: an install INCOMPLETE banner\n${m.stdout}`).toEqual([]);
     expect(printedCommands(`${m.stdout}\n${m.stderr}`), `--migrate: the closing prints exactly the --migrate command with no agent flag\n${m.stdout}`).toEqual([
-      agentCommand("install.js", w.target, [], ctxOf(w), ["--migrate"]),
+      agentCommand("install.js", installTarget(w.target), [], ctxOf(w), ["--migrate"]),
     ]);
     for (const l of allLines(m)) expect(l, "--migrate: a line says the same agents for agents nobody named").not.toContain("the same agents");
     expect(removalOffers(m), "--migrate: a line offers removing the marker").toEqual([]);
@@ -3568,7 +3580,7 @@ describe("D-37 (34.1 review CR-05): no printed text offers deleting the marker, 
   // install with a user's handoff and one trailing comma in the marker; with the comma fixed, the printed --migrate
   // command backs up the handoff and records the backup.
   it("R57c (WR-43, D-47): install --migrate --codex over (i) an old in-repo layout whose .grugops is a user's file and (ii) an install with a user's handoff and a trailing comma exits 3, changes nothing, prints one migrate INCOMPLETE banner, no install banner, and exactly the --migrate --codex command; followed as printed after the by-hand fix, (i) migrates the old layout (config carried, the legacy file renamed aside, agents ['codex']) and (ii) backs up and records the handoff", () => {
-    const want = (w: World): string => agentCommand("install.js", w.target, [row("codex")], ctxOf(w), ["--migrate"]);
+    const want = (w: World): string => agentCommand("install.js", installTarget(w.target), [row("codex")], ctxOf(w), ["--migrate"]);
     const refusedMigrate = (w: World, what: string): Run => {
       const before = snapshotTree(w.target);
       const homeBefore = snapshotTree(w.home);
@@ -3665,7 +3677,7 @@ describe("D-37 (34.1 review CR-05): no printed text offers deleting the marker, 
       expect(l, "a line says the same agents for agents no flag and no agent list named").not.toContain("the same agents");
     }
     expect(printedCommands(`${r.stdout}\n${r.stderr}`), `the closing prints exactly the install command with no agent flag\n${r.stdout}\n${r.stderr}`).toEqual([
-      agentCommand("install.js", w.target, [], ctxOf(w)),
+      agentCommand("install.js", installTarget(w.target), [], ctxOf(w)),
     ]);
     expect(removalOffers(r), "a line offers removing the marker").toEqual([]);
     expectFlaglessMigrateRefusal(w, before, homeBefore);
@@ -3734,7 +3746,7 @@ describe("D-37 (34.1 review CR-05): no printed text offers deleting the marker, 
     expect(snapshotTree(w.home), `HOME (the kit home under it) changed\n${r.stdout}`).toBe(homeBefore);
     const printed = printedCommands(`${r.stdout}\n${r.stderr}`);
     expect(printed, `the closing prints exactly the install command with no agent flag\n${r.stdout}\n${r.stderr}`).toEqual([
-      agentCommand("install.js", w.target, [], ctxOf(w)),
+      agentCommand("install.js", installTarget(w.target), [], ctxOf(w)),
     ]);
     // Builder-independent: no printed command holds any agent flag (the registry's, spelled by agentFlag).
     for (const c of printed) for (const f of HOST_TOOLS.map(agentFlag)) expect(shellWords(c), `a printed command names ${f}: ${c}`).not.toContain(f);
@@ -4464,7 +4476,7 @@ function matrixRows(defect: MarkerDefect): MatrixResult {
           if (printed.length > 0) bad(`a foreign read's output names a command: ${printed.join(" | ")}`);
           for (const l of allLines(r)) if (/\b(un)?install\.js\b/.test(l)) bad(`a line names an installer script after a foreign read: ${l}`);
         } else {
-          const want = agentCommand("install.js", w.target, run.install.agents.map(row), ctxOf(w), run.install.migrate ? ["--migrate"] : []);
+          const want = agentCommand("install.js", installTarget(w.target), run.install.agents.map(row), ctxOf(w), run.install.migrate ? ["--migrate"] : []);
           if (JSON.stringify(printed) !== JSON.stringify([want])) bad(`the closing does not print exactly the ${kind} command for this run's agents\n  got  ${JSON.stringify(printed)}\n  want ${JSON.stringify([want])}`);
         }
       }
