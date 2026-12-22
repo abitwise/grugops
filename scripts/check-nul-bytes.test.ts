@@ -261,7 +261,7 @@ describe("check-nul-bytes — the REFUSAL half, watched failing against a real t
     expect(r.stdout).not.toMatch(/forbidden control-byte total/);
   });
 
-  it("the two git views agree on PATH BYTES, which is what -z on both calls buys", () => {
+  it("the two git views agree on PATH BYTES, which is what -z on both calls buys", (ctx) => {
     // ASSERT THE HARNESS'S OWN PREMISE, because the obvious one is WRONG and was measured to be.
     //
     // The review's stated hazard was that `out.split("\n")` in gitBinaryPaths() would break on a
@@ -280,24 +280,18 @@ describe("check-nul-bytes — the REFUSAL half, watched failing against a real t
     // A FILENAME THE HOST REFUSES IS A PLATFORM SHAPE, NOT A TEST DEFECT (plan 33-05, D-16). On
     // windows-latest (run 35394268365) this `writeFileSync` died with `ENOENT … open '…\a<newline>'`
     // before the silent `return` below could fire. The construction goes through the corpus helper
-    // and a refusal is PRINTED as the platform-shape remainder row — the gate's own probe of the
-    // same capability is where the absence is counted — and the case returns.
+    // and a refusal is a reported skip carrying the platform-shape remainder row (W50-T249) — the
+    // gate's own probe of the same capability is where the absence is counted.
     const POSITION = "scripts/check-nul-bytes.test.ts: a tracked file named a<newline>b.md";
     const refused = stageNameOrSkip(() => writeFileSync(join(root, weird), "# clean\n"), POSITION);
     if (refused !== null) {
-      console.warn(skipLine(refused, "the -z agreement asserted over ordinary names by every other REFUSAL case, and the real-tree cross-check"));
-      return;
+      ctx.skip(`W50-T249: ${skipLine(refused, "the -z agreement asserted over ordinary names by every other REFUSAL case, and the real-tree cross-check")}`);
     }
     const added = spawnSync("git", ["add", "--", weird], { cwd: root, encoding: "utf8" });
-    // git itself may refuse the name where the filesystem did not; printed, never silent.
+    // git itself may refuse the name where the filesystem did not; the same skip id, never silent.
     if (added.status !== 0) {
-      console.warn(
-        skipLine(
-          skipEntry("control byte in a path component (git add)", POSITION, `git on this host refused to add a filename carrying a newline: ${(added.stderr ?? "").trim()}`),
-          "the -z agreement asserted over ordinary names by every other REFUSAL case",
-        ),
-      );
-      return;
+      const entry = skipEntry("control byte in a path component (git add)", POSITION, `git on this host refused to add a filename carrying a newline: ${(added.stderr ?? "").trim()}`);
+      ctx.skip(`W50-T249: ${skipLine(entry, "the -z agreement asserted over ordinary names by every other REFUSAL case")}`);
     }
 
     const zPaths = spawnSync("git", ["ls-files", "-z"], { cwd: root, encoding: "utf8" })

@@ -817,7 +817,7 @@ describe("31-27 — one shared file-shape corpus, the SAME decision required of 
   }
 
   for (const shape of SHAPES) {
-    it(`"${shape.name}" produces the SAME decision class from both implementations`, () => {
+    it(`"${shape.name}" produces the SAME decision class from both implementations`, (ctx) => {
       const root = mirror();
       const at = join(root, POSITION);
       rmSync(at, { recursive: true, force: true });
@@ -825,20 +825,18 @@ describe("31-27 — one shared file-shape corpus, the SAME decision required of 
       if (!made) {
         // A LOUD skip carrying the shape and the platform. It is COUNTED below, and the count is
         // asserted against what the platform predicate reported — a corpus that silently ran fewer
-        // shapes than it claims is a red test here, not a green one. The row is PRINTED in the
-        // one format the platform-shape remainder prints (plan 33-05, D-16) — the old
-        // `expect("SKIPPED …").toContain("SKIPPED")` printed nothing — and a PORTABLE shape that
-        // returned false is a harness fault, refused by name rather than counted as a skip.
+        // shapes than it claims is a red test here, not a green one. The skip note carries the row
+        // in the one format the platform-shape remainder prints (plan 33-05, D-16), and the case is
+        // reported skipped (W50-T250, plan 50-14), not passed. A PORTABLE shape that returned false
+        // is a harness fault, refused by name rather than counted as a skip.
         expect(
           shape.reasonWhenAbsent,
           `"${shape.name}" is a portable shape and its constructor returned false on this host`,
         ).toBeDefined();
         const entry = skipEntry(shape.name, PARITY_POSITION, shape.reasonWhenAbsent ?? "");
+        // Counted before ctx.skip, which ends the case.
         skipped.push(`${shape.name}@${entry.platform}`);
-        console.warn(
-          skipLine(entry, "the DIRECTORY row of this same corpus, which reaches the same fstat rule"),
-        );
-        return;
+        ctx.skip(`W50-T250: ${skipLine(entry, "the DIRECTORY row of this same corpus, which reaches the same fstat rule")}`);
       }
       const t0 = Date.now();
       const fromModule = classifyModule(at);
@@ -872,7 +870,7 @@ describe("31-27 — one shared file-shape corpus, the SAME decision required of 
       `[31-27 parity] platform=${process.platform} driven=${String(rows.length)} ` +
         `skipped=${String(skipped.length)} maxMs=${String(Math.max(...rows.map((r) => r.ms)))}\n` +
         rows.map((r) => `  ${r.shape.padEnd(26)} module=${r.module.padEnd(20)} wrapper=${r.wrapper}`).join("\n") +
-        (skipped.length > 0 ? `\n  SKIPPED: ${skipped.join(", ")}` : ""),
+        (skipped.length > 0 ? `\n  W50-T250: SKIPPED: ${skipped.join(", ")}` : ""),
     );
   });
 });

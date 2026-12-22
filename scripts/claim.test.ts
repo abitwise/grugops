@@ -298,7 +298,7 @@ describe("claim.js — claimPending: one call claims and moves the subtask (RUN-
     },
   );
 
-  it("a pending file that is not a regular file is refused, never opened (WR-05)", () => {
+  it("a pending file that is not a regular file is refused, never opened (WR-05)", (ctx) => {
     const root = makeQueueRoot("claim-pending-fifo-");
     const skipped = stageShapeOrSkip(
       "FIFO",
@@ -306,8 +306,7 @@ describe("claim.js — claimPending: one call claims and moves the subtask (RUN-
       "scripts/claim.test.ts: a FIFO at the pending subtask (plan 41-19)",
     );
     if (skipped !== null) {
-      console.warn(skipLine(skipped, "the ref: refusal cases beside this one (the same check before takeClaim)"));
-      return;
+      ctx.skip(`W50-T247: ${skipLine(skipped, "the ref: refusal cases beside this one (the same check before takeClaim)")}`);
     }
     // In a child, so a read that opened the FIFO would end in the timeout rather than hang the suite.
     const script =
@@ -419,7 +418,7 @@ describe("claim.js — queue entries are asked by lstat, never opened blind (T-4
 
   it(
     "a FIFO at claimed/<task>/claim.md is never opened: the row shows nothing of it, and the sweep leaves it",
-    () => {
+    (ctx) => {
       const root = makeQueueRoot("claim-fifo-");
       mkdirSync(join(root, "claimed", "t"));
       const skipped = stageShapeOrSkip(
@@ -428,8 +427,7 @@ describe("claim.js — queue entries are asked by lstat, never opened blind (T-4
         "scripts/claim.test.ts: a FIFO at the claim record (plan 41-01)",
       );
       if (skipped !== null) {
-        console.warn(skipLine(skipped, "the symlink case beside this one (the same lstat rule)"));
-        return;
+        ctx.skip(`W50-T247: ${skipLine(skipped, "the symlink case beside this one (the same lstat rule)")}`);
       }
 
       expect(renderAndSweepInChild(root, Date.now())).toEqual({ status: 0, signal: null });
@@ -897,7 +895,8 @@ describe("claim.js — a claim directory with no usable record (plan 41-10, WR-0
       "scripts/claim.test.ts: a FIFO in the mixed fixture (plan 41-10)",
     );
     if (skipped !== null) {
-      console.warn(skipLine(skipped, "the link record of this fixture (the same lstat rule)"));
+      // A partial arm: the case goes on to assert the row count without the FIFO record.
+      console.warn(`W50-T247: ${skipLine(skipped, "the link record of this fixture (the same lstat rule)")}`);
       rmSync(join(claimed, "fifo-record"), { recursive: true });
     }
     writeFileSync(join(claimed, "stray.txt"), "");

@@ -804,19 +804,18 @@ describe("31-43 IN-20 — the printed label is derived from the outcome that hap
     );
   });
 
-  it("MIRROR: a driver killed by a signal is named as that, not as a refusal", () => {
+  it("MIRROR: a driver killed by a signal is named as that, not as a refusal", (ctx) => {
     // THE PREMISE, MEASURED (plan 33-05, D-16): a driver that signals itself ends with a SIGNAL only
     // where the host delivers one. On windows-latest (run 35394268365) the same mirror ended with a
     // status and the gate — correctly — printed `NOT ORDINARY (nonzero-exit)`; this case then
     // asserted the outcome the host cannot produce. The capability is probed through the corpus, and
-    // its absence is printed as the remainder row and counted by the gate's own probe.
+    // its absence is a reported skip carrying the remainder row, counted by the gate's own probe.
     // The gate is the TABLE's row, so the COVERAGE case below derives the label this skip leaves
     // unwatched from the same capability and position (plan 33-18, W-12).
     const gate = mirrorGate("signals-itself");
     const cannot = hostCapabilityOrSkip(gate.capability, gate.position);
     if (cannot !== null) {
-      console.warn(skipLine(cannot, "the crashed / nonzero-exit / no-write / unclassifiable MIRROR cases beside this one, which drive the same label derivation"));
-      return;
+      ctx.skip(`W50-T248: ${skipLine(cannot, "the crashed / nonzero-exit / no-write / unclassifiable MIRROR cases beside this one, which drive the same label derivation")}`);
     }
     const run = runMirror(gate.kind);
     const probe = probeExports();
