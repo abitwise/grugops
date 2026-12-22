@@ -5,16 +5,16 @@ milestone_name: Branching, safe runs and roadmap
 current_phase: 50
 current_phase_name: Windows CI green
 status: executing
-stopped_at: Completed 50-10-PLAN.md
-last_updated: "2026-12-22T08:25:35.582Z"
+stopped_at: Completed 50-11-PLAN.md
+last_updated: "2026-12-22T08:50:40.674Z"
 last_activity: 2026-12-21
 last_activity_desc: Phase 50 execution started
-state_head: 145f95c9c3620b5aff7cd589cbbe35cff5afcd30
+state_head: 05501e0dbba42cf406d3ab798f3ff6cf665c26c0
 progress:
   total_phases: 5
   completed_phases: 1
   total_plans: 36
-  completed_plans: 34
+  completed_plans: 35
   percent: 20
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-19 after Phase 49)
 ## Current Position
 
 Phase: 50 (Windows CI green) — EXECUTING
-Plan: 11 of 12
+Plan: 12 of 12
 Status: Ready to execute
 Last activity: 2026-12-21 — Phase 50 execution started
 
@@ -1077,6 +1077,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 50 P08 | 39min | 3 tasks | 16 files |
 | Phase 50 P09 | 26 min | 2 tasks | 8 files |
 | Phase 50 P10 | 417 min | 3 tasks | 18 files |
+| Phase 50 P11 | 22 min | 2 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -3118,6 +3119,8 @@ Recent decisions affecting current work:
 - [Phase 50]: Plan 50-10: W50-T123 and W50-T124 run on Windows; their condition is a measured NO_SH and windows-latest has sh
 - [Phase 50]: Plan 50-10: the five reds of full run 50948194116 were harness faults fixed at their cause (W50-T242 to W50-T245, W50-T118); full run 50977787082 at f2fb4844 is green on both test legs
 - [Phase 50]: Plan 50-10: the path-spelling census rule (t6) accepts a measured .isCharacterDevice() read as the guard before a /dev/zero link
+- [Phase 50]: 50-11: the release gate requires test (windows-latest) beside test (ubuntu-latest) (REQUIRED_CI_JOBS, judged per job; WIN-02, D-01)
+- [Phase 50]: 50-11: gate wait 250 min, largest honored 260, ci-passed timeout 270, from the slowest measured Windows leg 196m58s (run 50977787082) plus 50 (D-02)
 
 ### Pending Todos
 
@@ -3573,8 +3576,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-22T08:25:35.118Z
-Stopped at: Completed 50-10-PLAN.md
+Last session: 2026-12-22T08:50:40.196Z
+Stopped at: Completed 50-11-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
