@@ -5,16 +5,16 @@ milestone_name: Branching, safe runs and roadmap
 current_phase: 50
 current_phase_name: Windows CI green
 status: executing
-stopped_at: Completed 50-06-PLAN.md
-last_updated: "2026-12-21T21:21:23.328Z"
-last_activity: 2026-12-20
+stopped_at: Completed 50-07-PLAN.md
+last_updated: "2026-12-22T00:15:03.477Z"
+last_activity: 2026-12-21
 last_activity_desc: Phase 50 execution started
-state_head: 840b5309f0e625141a619013f29fe960444fe305
+state_head: 75f43758616223eea9448bfbeac13abf6223a249
 progress:
   total_phases: 5
   completed_phases: 1
   total_plans: 36
-  completed_plans: 30
+  completed_plans: 31
   percent: 20
 ---
 
@@ -30,9 +30,9 @@ See: .planning/PROJECT.md (updated 2026-12-19 after Phase 49)
 ## Current Position
 
 Phase: 50 (Windows CI green) — EXECUTING
-Plan: 7 of 12
+Plan: 8 of 12
 Status: Ready to execute
-Last activity: 2026-12-20 — Phase 50 execution started
+Last activity: 2026-12-21 — Phase 50 execution started
 
 
 ## Gap-closure round 7 — PLANNED 2026-08-06, ready to execute
@@ -1073,6 +1073,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 50 P04 | 197min | 3 tasks | 28 files |
 | Phase 50 P05 | 34min | 3 tasks | 27 files |
 | Phase 50 P06 | 32min | 2 tasks | 13 files |
+| Phase 50 P07 | 114min | 3 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -3100,6 +3101,9 @@ Recent decisions affecting current work:
 - [Phase 50]: The board-dashboard FORCE_WATCH_ERROR seam fires on the first event after every arming: on Windows arming child watches spent the once-per-process seam (W50-T029)
 - [Phase 50]: check-role-rules shared-clone bounds are 460 s and 240 s, the slowest windows-latest run plus a half (W50-T030)
 - [Phase 50]: Platform skips W50-T191 (a root of /) and W50-T192 (| in a folder name)
+- [Phase 50]: Symbolic links work on windows-latest: the 16 symlink cases that returned early on win32 and the KIT-02 plants run and pass there (probes 50919900829, 50926333732); no symlink skip is kept
+- [Phase 50]: D-16 platform-shape refusals that printed a row and returned are real ctx.skip calls with W50-T193/T194/T195; FIFO fixtures skip on Windows, link fixtures run
+- [Phase 50]: A mode-0444 file refuses a write on Windows and a mode-0555 directory does not: W50-T200 runs there, W50-T199 skips, each decided by a premise after the case's own chmod
 
 ### Pending Todos
 
@@ -3555,8 +3559,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-21T21:21:22.857Z
-Stopped at: Completed 50-06-PLAN.md
+Last session: 2026-12-22T00:15:02.995Z
+Stopped at: Completed 50-07-PLAN.md
 Resume file: None
 
 ## Operator Next Steps

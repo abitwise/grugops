@@ -152,7 +152,7 @@ See `key-decisions`.
 
 **1. [Rule 2 - Missing critical] Silent skips the static scan did not see**
 - **Found during:** Task 2
-- **Issue:** about 55 more sites in the four files counted as passes on Windows. They printed a D-16 row or returned on `win32 || rootish`, which the scan's regex did not match. Plan 50-08 treats both install files as fully handled by this plan.
+- **Issue:** about 50 more sites in the four files counted as passes on Windows (37 D-16 rows and about 13 mode, device and socket returns). They printed a D-16 row or returned on `win32 || rootish`, which the scan's regex did not match. Plan 50-08 treats both install files as fully handled by this plan.
 - **Fix:** each site now calls `ctx.skip` with a W50 id, or runs where the measured premise holds. New rows W50-T193 to W50-T202 record them.
 - **Files modified:** the four test files and 50-TRIAGE.md
 - **Commit:** 048e187c
