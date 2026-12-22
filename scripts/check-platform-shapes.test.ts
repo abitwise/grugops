@@ -1090,6 +1090,10 @@ const SKIP_CENSUS_SCANNED_FLOOR = 170;
  * above it, and an unlisted file may hold none. Plan 50-14 lowers the counts to what it measures; plan
  * 50-15 deletes this constant and turns the open-list case into "every scanned test file is free of an
  * untagged silent-skip site".
+ *
+ * 2026-12-22, plan 50-14: 37 untagged findings in 15 files before, 13 in 7 files after. All 24 under
+ * scripts/ are gone: 21 end through ctx.skip, and 3 are tagged and pinned in SKIP_CENSUS_TAGGED.
+ * hooks/ had none. The 13 left are the install/ sites of plan 50-15.
  */
 const OPEN_SILENT_SKIPS: Readonly<Record<string, number>> = {
   "install/host-entries.test.ts": 1,
@@ -1099,14 +1103,6 @@ const OPEN_SILENT_SKIPS: Readonly<Record<string, number>> = {
   "install/installer-special-files.test.ts": 6,
   "install/ledger.test.ts": 2,
   "install/target-rules.test.ts": 1,
-  "scripts/adapters-freshness.test.ts": 1,
-  "scripts/check-nul-bytes.test.ts": 2,
-  "scripts/check-platform-shapes.test.ts": 1,
-  "scripts/claim.test.ts": 2,
-  "scripts/frontmatter.test.ts": 14,
-  "scripts/nonblocking-reader-parity.test.ts": 1,
-  "scripts/runnable-ref/run-bounded.test.ts": 1,
-  "scripts/runnable-ref/state-check.test.ts": 2,
 };
 
 interface SilentSkipFinding {
