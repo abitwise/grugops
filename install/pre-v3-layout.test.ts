@@ -43,6 +43,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
+import { formatSkipEntry, hostCapabilityOrSkip } from "../scripts/check-platform-shapes.js";
 import {
   BOARD_REL,
   LAYOUT_MARKER_REL,
@@ -85,13 +86,16 @@ function world(): { target: string; kitHome: string; home: string } {
   return { target, kitHome: join(root, "kit-home"), home };
 }
 
-/** Why a directory mode cannot make lstat fail here, or null when the mode 000 case can run. */
-const CHMOD_SKIP: string | null =
-  process.platform === "win32"
-    ? "win32: a directory mode does not stop a read"
-    : typeof process.getuid === "function" && process.getuid() === 0
-      ? "running as root: a directory mode does not stop root"
-      : null;
+/**
+ * Why a directory mode cannot make lstat fail here, or null when the mode 000 cases (d) and (i) can run. W50-T101 and
+ * W50-T102: measured once by the platform-shape corpus's `chmod 000 enforcement` capability, not read off the platform
+ * name: as root, and on Windows, where chmod sets only a read-only attribute, a mode-000 directory is still read
+ * (windows-latest, plan 50-07 probes 50919900829 and 50926333732, W50-T196).
+ */
+const CHMOD_SKIP: string | null = (() => {
+  const s = hostCapabilityOrSkip("chmod 000 enforcement", "install/pre-v3-layout.test.ts: (d) and (i) an unreadable pre-v3 root");
+  return s === null ? null : `W50-T101, W50-T102: ${formatSkipEntry(s)}`;
+})();
 if (CHMOD_SKIP !== null) console.log(`SKIP case (d) of pre-v3-layout.test.ts — ${CHMOD_SKIP}`);
 
 /** The refusal's shape, shared by (a) to (c). */

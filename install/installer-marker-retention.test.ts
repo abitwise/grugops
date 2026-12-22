@@ -19,17 +19,19 @@
 // there), so the test does not restate the rule it checks.
 //
 // Drives the COMMITTED install/install.js and install/uninstall.js (npm run build first). Hermetic: HOME,
-// GRUGOPS_HOME and TARGET are scratch directories removed at the end. The chmod cases are skipped on
-// win32 and as root, where a mode does not block a removal, and the reason is printed.
+// GRUGOPS_HOME and TARGET are scratch directories removed at the end. Each chmod case asks its premise after its own
+// chmod and is a reported skip where the mode does not take (as root, and on Windows for a directory mode or a mode
+// beyond the read-only attribute), with its W50 id (Phase 50).
 //
 // Clear professional voice: this is a safety surface. Vitest `globals: false` → explicit imports.
 
 import { describe, it, expect, afterAll } from "vitest";
-import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { accessSync, chmodSync, constants as fsConstants, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { makeRepoMarker, MARKER_REL, type Run, runInstall, runUninstall, snapshotTree } from "./installer-paths.test-support.js";
 import { ledgerOf, plantLegacyGemini, readMarkerObject, type RawEntry } from "./ledger.test-support.js";
+import { formatSkipEntry, hostCapabilityOrSkip } from "../scripts/check-platform-shapes.js";
 
 // 2026-11-28, plan 46-03 (D-14): the scratch root is a repository (makeRepoMarker), so install and --migrate do not refuse the targets below it.
 const SCRATCH = makeRepoMarker(realpathSync(mkdtempSync(join(tmpdir(), "grugops-marker-retention-"))));
@@ -55,14 +57,32 @@ function fresh(tag: string): string {
 const NO_STACK = /^\s+at .+\(.+:\d+:\d+\)$/m;
 const at = (t: string, rel: string): string => join(t, ...rel.split("/"));
 
-/** Why a mode cannot block a removal here, or null when the chmod cases can run. */
-const CHMOD_SKIP: string | null =
-  process.platform === "win32"
-    ? "win32: a directory mode does not stop a removal"
-    : typeof process.getuid === "function" && process.getuid() === 0
-      ? "running as root: a directory mode does not stop root's removal"
-      : null;
-if (CHMOD_SKIP !== null) console.log(`SKIP the chmod cases of installer-marker-retention.test.ts — ${CHMOD_SKIP}`);
+/**
+ * Whether this process may still write `path` after the case set its mode: the PREMISE of a chmod case, asked after its
+ * own chmod (Phase 50, as install.test.ts stillWritable). accessSync answers for the account (root may write) and for
+ * Windows, whose access check reads only a file's read-only attribute, never a directory's (W50-T083: a mode-0555
+ * directory still takes a write there, plan 50-07 probes 50919900829 and 50926333732, W50-T199; W50-T084: a mode-0444
+ * file refuses one, W50-T200).
+ */
+function stillWritable(path: string): boolean {
+  try {
+    accessSync(path, fsConstants.W_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * W50-T085: a mode such as 0600 cannot be stored where the platform-shape corpus measures the `POSIX permission bits
+ * beyond read-only` capability absent (Windows keeps only the read-only attribute, WINDOWS.md row 318), so the user's
+ * mode edit is no edit there; null when it can be stored.
+ */
+const MODE_BITS_SKIP: string | null = (() => {
+  const s = hostCapabilityOrSkip("POSIX permission bits beyond read-only", "install/installer-marker-retention.test.ts: WR-03 the file only chmod'ed by the user");
+  return s === null ? null : `W50-T085: ${formatSkipEntry(s)}`;
+})();
+if (MODE_BITS_SKIP !== null) console.log(`SKIP the WR-03 chmod case of installer-marker-retention.test.ts — ${MODE_BITS_SKIP}`);
 
 interface World {
   readonly t: string;
@@ -133,9 +153,9 @@ const keptBanner = (n: number, dry = false): string =>
   `== uninstall complete — ${n} recorded item(s) left in place; .grugops/install.json kept to record them${dry ? " (DRY_RUN — nothing changed)" : ""} ==`;
 
 describe("WR-02: an uninstall that could not finish keeps the marker, and a re-run finishes (plan 33.1-39)", () => {
-  it.skipIf(CHMOD_SKIP !== null)(
+  it(
     "the verifier's reproduction: chmod 555 .claude/agents → exit 3, a verify per adapter, the marker kept and rewritten to what is left; chmod 755 → the re-run removes every adapter and the marker, exit 0",
-    () => {
+    (ctx) => {
       const w = installed("chmod");
       const before = ledgerOf(readMarkerObject(w.t));
       const adapters = before.filter((e) => e.kind === "file" && e.path.startsWith(".claude/agents/")).map((e) => e.path);
@@ -144,6 +164,7 @@ describe("WR-02: an uninstall that could not finish keeps the marker, and a re-r
       CHMOD_DIRS.push(agents);
       chmodSync(agents, 0o555); // mode-census: row-315
       try {
+        if (stillWritable(agents)) ctx.skip(`W50-T083: a directory at mode 0555 still takes a write here (${process.platform}), so no removal fails`);
         // The preview changes nothing (it assumes each removal it names succeeds, as uninstall.ts documents).
         const snap = snapshotTree(w.t);
         const dry = uninstall(w, true);
@@ -232,9 +253,9 @@ describe("WR-02: an uninstall that could not finish keeps the marker, and a re-r
     expect(r.stdout).not.toContain("kept to record them");
   }, 300_000);
 
-  it.skipIf(CHMOD_SKIP !== null)(
+  it(
     "a failed rewrite of the kept marker (the marker made read-only) is a verify that names the entries it still lists, exit 3, and the marker is unchanged",
-    () => {
+    (ctx) => {
       const w = installed("ro-marker");
       const before = ledgerOf(readMarkerObject(w.t));
       const adapters = before.filter((e) => e.kind === "file" && e.path.startsWith(".claude/agents/")).map((e) => e.path).sort();
@@ -244,6 +265,7 @@ describe("WR-02: an uninstall that could not finish keeps the marker, and a re-r
       const markerBytes = readFileSync(m);
       chmodSync(m, 0o444); // mode-census: row-315
       try {
+        if (stillWritable(m)) ctx.skip(`W50-T084: a file at mode 0444 still takes a write here (${process.platform}), so the marker rewrite does not fail`);
         const r = uninstall(w);
         expect(r.status, r.stdout).toBe(3);
         const v = lines(r.stdout, "verify").filter((l) => l.startsWith(MARKER_REL));
@@ -349,7 +371,7 @@ describe("WR-03: a Gemini settings file install created is reversed whole (plan 
     expect(lines(r.stdout, "removed").some((l) => l.startsWith(`${GEM} (install created it and it is unchanged`)), r.stdout).toBe(true);
   }, 300_000);
 
-  it.skipIf(CHMOD_SKIP !== null)(
+  it.skipIf(MODE_BITS_SKIP !== null)(
     "the file install created, only chmod'ed by the user: what install wrote is taken out and the file is kept with the user's mode (red-team L1 of plan 33.1-34)",
     () => {
       const w = installedWithLegacyGemini("gem-chmod");

@@ -25,7 +25,7 @@
 
 import { describe, it, expect, afterAll } from "vitest";
 import { createHash } from "node:crypto";
-import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { accessSync, chmodSync, constants as fsConstants, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import {
@@ -50,6 +50,7 @@ import {
   userModeEdit,
   makeRepoMarker,
   printedTarget,
+  insideCheckout,
 } from "./installer-paths.test-support.js";
 import { agentCommand } from "./host-tools.js";
 import { BOARD_REL, LEGACY_HANDOFFS_REL, STATE_ROOTS, STATE_ROOT_REL } from "./state-layout.js";
@@ -57,7 +58,7 @@ import { ledgerOf, readMarkerObject, withLedger, type RawEntry } from "./ledger.
 import { modeText, treeRecord } from "./user-file.js";
 // (Plan 43-15, D-11, D-27) The shipped docs roots, the kit-home entries beside the kit.
 import { SHIPPED_DOCS_ROOTS } from "./kit-source.js";
-import { hostCapabilityOrSkip, skipLine } from "../scripts/check-platform-shapes.js";
+import { formatSkipEntry, hostCapabilityOrSkip, skipLine } from "../scripts/check-platform-shapes.js";
 
 // 2026-11-28, plan 46-03 (D-14): the scratch root is a repository (makeRepoMarker), so install and --migrate do not refuse the targets below it.
 const SCRATCH = makeRepoMarker(realpathSync(mkdtempSync(join(tmpdir(), "grugops-prune-"))));
@@ -220,11 +221,12 @@ describe("every backup install makes in the target is recorded (plan 33.1-40 Tas
   // replaces the edited file, and a read-only file changes what that replacement does.
   for (const mode of [0o600, 0o664]) {
     const text = mode.toString(8).padStart(4, "0");
-    it(`IN-03: an edited kit file with mode ${text} is backed up with mode ${text}, holding the edit`, () => {
+    // W50-T204: a reported skip, never a pass, where the measured capability is absent (Windows keeps only the read-only
+    // attribute); it printed its row and returned before Phase 50.
+    it(`IN-03: an edited kit file with mode ${text} is backed up with mode ${text}, holding the edit`, (ctx) => {
       const absent = hostCapabilityOrSkip("POSIX permission bits beyond read-only", `install/installer-prune.test.ts: IN-03 ${text}`);
       if (absent !== null) {
-        console.log(skipLine(absent, `this IN-03 ${text} case on a host that stores POSIX permission bits (a POSIX CI leg); on this host the backup mode bits are unobserved (WINDOWS.md row 318)`));
-        return;
+        ctx.skip(`W50-T204: ${skipLine(absent, `this IN-03 ${text} case on a host that stores POSIX permission bits (a POSIX CI leg); on this host the backup mode bits are unobserved (WINDOWS.md row 318)`)}`);
       }
       const w = world(`in03-${text}`);
       oldLayout(w);
@@ -292,12 +294,30 @@ function editLedger(t: string, edit: (entries: RawEntry[]) => unknown[] | void):
   const p = at(t, ".grugops/install.json");
   writeFileSync(p, JSON.stringify(withLedger(readMarkerObject(t), edit), null, 2) + "\n");
 }
-const CHMOD_SKIP: string | null =
-  process.platform === "win32"
-    ? "win32: a file mode does not stop a read or a write"
-    : typeof process.getuid === "function" && process.getuid() === 0
-      ? "running as root: a file mode does not stop root"
-      : null;
+/**
+ * W50-T205: why a mode-000 file is still read here, or null when it is not: measured once by the platform-shape corpus's
+ * `chmod 000 enforcement` capability, not read off the platform name (as root, and on Windows, where chmod sets only a
+ * read-only attribute; windows-latest, plan 50-07 probes 50919900829 and 50926333732, W50-T196).
+ */
+const MODE_000_SKIP: string | null = (() => {
+  const s = hostCapabilityOrSkip("chmod 000 enforcement", "install/installer-prune.test.ts: a backup install could not read in full");
+  return s === null ? null : `W50-T205: ${formatSkipEntry(s)}`;
+})();
+
+/**
+ * Whether this process may still write `path` after the case set its mode: the PREMISE of the failed-rewrite cases,
+ * asked after their own chmod (Phase 50, as install.test.ts stillWritable). W50-T086 and W50-T087: a mode-0444 file
+ * refuses a write on Windows too (its read-only attribute, plan 50-07 W50-T200), so these cases run there; as root it
+ * still takes one, and the case is a reported skip.
+ */
+function stillWritable(path: string): boolean {
+  try {
+    accessSync(path, fsConstants.W_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 /**
  * A world whose kit home is NOT the default `<home>/.grugops` (plan 34.1-49, D-38, DI-17): `<root>/kit`, beside the
@@ -468,8 +488,9 @@ describe("prune removes only recorded, unchanged, prunable backups (plan 33.1-40
     expect(r.status, r.stdout).toBe(0);
     expect(existsSync(at(w.t, kitBak.path)), "a backup with a null record was removed").toBe(true);
     expect(linesOf(r, "left").filter((l) => l.includes(`target: ${kitBak.path} (`) && l.includes("holds no content record")).length, r.stdout).toBe(1);
-    if (CHMOD_SKIP !== null) {
-      console.log(`SKIP the unreadable-at-record-time half — ${CHMOD_SKIP}`);
+    // W50-T205: partial where a mode-000 file is still read (as root, and on Windows): the hand-made null half above ran.
+    if (MODE_000_SKIP !== null) {
+      console.log(`SKIP the unreadable-at-record-time half — ${MODE_000_SKIP}`);
       return;
     }
     // Install itself records null for a backup it cannot read in full.
@@ -559,8 +580,7 @@ describe("prune removes only recorded, unchanged, prunable backups (plan 33.1-40
     expect(snapshotTree(at(w.t, rel))).toBe(before);
   });
 
-  if (CHMOD_SKIP !== null) console.log(`SKIP the failed-rewrite case of installer-prune.test.ts — ${CHMOD_SKIP}`);
-  it.skipIf(CHMOD_SKIP !== null)("a record that cannot be rewritten after the removals is a verify naming the entries it still lists, exit 3", () => {
+  it("a record that cannot be rewritten after the removals is a verify naming the entries it still lists, exit 3", (ctx) => {
     const w = migrated("rewrite-fails");
     const markerPath = at(w.t, ".grugops/install.json");
     const homeRecord = join(w.kitHome, ".grugops-kit.json");
@@ -572,6 +592,7 @@ describe("prune removes only recorded, unchanged, prunable backups (plan 33.1-40
     const homeBytes = readFileSync(homeRecord);
     let again = "";
     try {
+      if (stillWritable(markerPath) || stillWritable(homeRecord)) ctx.skip(`W50-T086: a file at mode 0444 still takes a write here (${process.platform}), so the record rewrite does not fail`);
       const r = prune(w);
       expect(r.status, r.stdout).toBe(3);
       expect(r.stdout).toContain("== prune INCOMPLETE");
@@ -589,7 +610,7 @@ describe("prune removes only recorded, unchanged, prunable backups (plan 33.1-40
         statedWords("install.js", { kitHome: w.kitHome, home: w.home }),
       );
       expect(words[0], "the command starts with node after its assignments").toBe("node");
-      expect(words[1], "the script word is this checkout's absolute install.js").toBe(join(REPO_ROOT, "install", "install.js"));
+      expect(words[1], "the script word is this checkout's absolute install.js").toBe(pathText(join(REPO_ROOT, "install", "install.js")));
       expect(words.slice(2).join(" "), "the arguments: the target, then --prune-old-kit").toBe(`--target ${printedTarget(w.t)} --prune-old-kit`);
       const verifies = linesOf(r, "verify");
       for (const p of removable) {
@@ -617,8 +638,7 @@ describe("prune removes only recorded, unchanged, prunable backups (plan 33.1-40
   // checkout, in a child environment that holds a conflicting GRUGOPS_HOME, INSTALL_MODE, GRUGOPS_SRC and TARGET. It
   // asserts which kit home the command acts on, not that the entries leave the record: a re-run keeps the entry of a
   // backup that is gone (DI-13, deferred by D-39).
-  if (CHMOD_SKIP !== null) console.log(`SKIP the DI-17 prune follow-as-printed case of installer-prune.test.ts — ${CHMOD_SKIP}`);
-  it.skipIf(CHMOD_SKIP !== null)("DI-17 (D-38): --prune-old-kit's printed command, followed under a conflicting kit home: under a non-default kit home K the INCOMPLETE banner's command states GRUGOPS_HOME=<K>, INSTALL_MODE and GRUGOPS_SRC, and run as printed once the cause is fixed it exits 0 against K and creates neither the conflicting kit home nor <HOME>/.grugops", () => {
+  it("DI-17 (D-38): --prune-old-kit's printed command, followed under a conflicting kit home: under a non-default kit home K the INCOMPLETE banner's command states GRUGOPS_HOME=<K>, INSTALL_MODE and GRUGOPS_SRC, and run as printed once the cause is fixed it exits 0 against K and creates neither the conflicting kit home nor <HOME>/.grugops", (ctx) => {
     const w = migrate(worldWithOtherKitHome("di17-prune"));
     const defaultKit = join(w.home, ".grugops");
     expect(resolve(w.kitHome), "premise: the kit home K is not the default <HOME>/.grugops").not.toBe(resolve(defaultKit));
@@ -632,6 +652,7 @@ describe("prune removes only recorded, unchanged, prunable backups (plan 33.1-40
     chmodSync(homeRecord, 0o444); // mode-census: row-315
     let again = "";
     try {
+      if (stillWritable(markerPath) || stillWritable(homeRecord)) ctx.skip(`W50-T087: a file at mode 0444 still takes a write here (${process.platform}), so the record rewrite does not fail`);
       const r = prune(w);
       expect(r.status, r.stdout).toBe(3);
       expect(r.stdout).toContain("== prune INCOMPLETE");
@@ -651,11 +672,11 @@ describe("prune removes only recorded, unchanged, prunable backups (plan 33.1-40
     expect(assigned.INSTALL_MODE, `the printed command does not state copy: ${again}`).toBe("copy");
     expect(resolve(assigned.GRUGOPS_SRC ?? ""), `the printed GRUGOPS_SRC is not this checkout: ${again}`).toBe(REPO_ROOT);
     expect(words[0], again).toBe("node");
-    expect(words[1], `the script is not this checkout's install.js: ${again}`).toBe(join(REPO_ROOT, "install", "install.js"));
+    expect(words[1], `the script is not this checkout's install.js: ${again}`).toBe(pathText(join(REPO_ROOT, "install", "install.js")));
     expect(words.slice(2), `the arguments are not --target <target> --prune-old-kit: ${again}`).toEqual(["--target", printedTarget(w.t), "--prune-old-kit"]);
 
     const ran = runPrintedCommand(again, { home: w.home, timeoutMs: 120_000 });
-    expect(ran.premise.cwd.startsWith(REPO_ROOT + "/"), `premise: the printed command ran from ${ran.premise.cwd}, inside the checkout`).toBe(false);
+    expect(insideCheckout(ran.premise.cwd), `premise: the printed command ran from ${ran.premise.cwd}, inside the checkout`).toBe(false);
     expect(ran.premise.kitHomeBeforePrinted, "premise: the child's environment did not hold the conflicting GRUGOPS_HOME before the printed assignments").toBe(ran.premise.conflictingKitHome);
     expect(resolve(ran.premise.conflictingKitHome), "premise: the conflicting kit home is K").not.toBe(resolve(w.kitHome));
     expect(resolve(ran.premise.grugopsHome), "premise: the child's GRUGOPS_HOME is not the printed K").toBe(resolve(w.kitHome));

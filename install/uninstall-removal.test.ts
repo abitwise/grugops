@@ -265,19 +265,33 @@ function outsideProblems(outside: string, shape: LinkShape): string[] {
   return p;
 }
 
-const canSymlink = process.platform !== "win32";
+// Phase 50 (W50-T106, W50-T107, W50-T108): the link describes run on every OS. They were skipped on win32 for a
+// symbolic-link privilege the run might lack; windows-latest makes the links (plan 50-07 probes 50919900829 and
+// 50926333732, and this file's plan 50-08 probe). A shape the host cannot make is a reported skip with its W50 id.
 
-describe.skipIf(!canSymlink)("B1/B2: a link install did not make, at every path uninstall removes by name (red-team of plan 33.1-27)", () => {
+/** W50-T207: whether `p` is a character device (the target of the `/dev/zero` and `/dev/tty` link shapes), measured. */
+function isCharacterDevice(p: string): boolean {
+  try {
+    return statSync(p).isCharacterDevice();
+  } catch {
+    return false;
+  }
+}
+
+describe("B1/B2: a link install did not make, at every path uninstall removes by name (red-team of plan 33.1-27)", () => {
   for (const shape of LINK_SHAPES) {
-    it(`${shape}: no throw, every link left as it was and reported, never 'removed', and the preview decides as the real run does`, () => {
+    it(`${shape}: no throw, every link left as it was and reported, never 'removed', and the preview decides as the real run does`, (ctx) => {
+      // W50-T207: a link to a device is that shape only where the device exists (no character device at /dev/zero or
+      // /dev/tty on Windows, where the link would be a dangling one, a different shape that runs above).
+      const device = shape === "link to /dev/zero" ? "/dev/zero" : shape === "link to /dev/tty" ? "/dev/tty" : null;
+      if (device !== null && !isCharacterDevice(device)) ctx.skip(`W50-T207: no character device at ${device} on this host (${process.platform}), so a link to one cannot be made`);
       const decisions = new Map<string, Map<string, string>>();
       for (const dry of [true, false]) {
         const t = installedTree(`links-${dry ? "dry" : "real"}`);
         const { planted, outside, skip } = plantLinks(t.target, shape);
-        if (skip !== null) {
-          console.log(skip);
-          return;
-        }
+        // W50-T206: the outside FIFO is staged through the platform-shape corpus; where none can sit at a path (Windows),
+        // the case is a reported skip, never a pass.
+        if (skip !== null) ctx.skip(`W50-T206: ${skip}`);
         const r = runUninstall(t.target, t.grugopsHome, { home: t.home, dryRun: dry, timeoutMs: 60_000 });
         const what = `${dry ? "DRY_RUN " : ""}uninstall, ${shape}`;
         expectFinished(r, what);
@@ -314,7 +328,7 @@ describe.skipIf(!canSymlink)("B1/B2: a link install did not make, at every path 
     });
   }
 
-  it("the own-shape link put at every kit path, AGENTS.md and runnable of a copy install is left and counted (the record is the copy's bytes, plans 33.1-30 and 33.1-38)", () => {
+  it("the own-shape link put at every kit path, AGENTS.md and runnable of a copy install is left and counted (the record is the copy's bytes, plans 33.1-30 and 33.1-38)", (ctx) => {
     const decisions = new Map<string, Map<string, string>>();
     for (const dry of [true, false]) {
       const t = installedTree(`own-${dry ? "dry" : "real"}`);
@@ -322,10 +336,8 @@ describe.skipIf(!canSymlink)("B1/B2: a link install did not make, at every path 
         const at = join(t.target, ...rel.split("/"));
         rmSync(at, { force: true });
         const s = stageSymlinkOrSkip(ownLinkTarget(rel), at, "the link install makes", `${POSITION} ${rel}`);
-        if (s !== null) {
-          console.log(skipLine(s, "the link shapes above"));
-          return;
-        }
+        // W50-T208: a host that refuses symbolic-link creation makes this a reported skip, never a pass.
+        if (s !== null) ctx.skip(`W50-T208: ${skipLine(s, "the link shapes above")}`);
       }
       const r = runUninstall(t.target, t.grugopsHome, { home: t.home, dryRun: dry, timeoutMs: 60_000 });
       const what = `${dry ? "DRY_RUN " : ""}uninstall, own links`;
@@ -357,16 +369,14 @@ describe.skipIf(!canSymlink)("B1/B2: a link install did not make, at every path 
     expect(differ, `the preview and the real run decided differently:\n${differ.join("\n")}`).toEqual([]);
   });
 
-  it("the links a --symlink install made (recorded as link:<target> in their file entries) are removed and gone, real and DRY_RUN decide alike", () => {
+  it("the links a --symlink install made (recorded as link:<target> in their file entries) are removed and gone, real and DRY_RUN decide alike", (ctx) => {
     const decisions = new Map<string, Map<string, string>>();
     let linked: string[] = [];
     for (const dry of [true, false]) {
       const t = installedTree(`symlink-${dry ? "dry" : "real"}`, ["--symlink"]);
       linked = REMOVED_BY_NAME.filter((rel) => lstatSync(join(t.target, ...rel.split("/")), { throwIfNoEntry: false })?.isSymbolicLink() === true);
-      if (linked.length === 0) {
-        console.log(`SKIP: ${POSITION} the --symlink install made no link here (symlink creation refused); the copy cases above still ran`);
-        return;
-      }
+      // W50-T208: a host that refuses symbolic-link creation makes this a reported skip, never a pass.
+      if (linked.length === 0) ctx.skip(`W50-T208: ${POSITION} the --symlink install made no link here (symlink creation refused); the copy cases above still ran`);
       const r = runUninstall(t.target, t.grugopsHome, { home: t.home, dryRun: dry, timeoutMs: 60_000 });
       const what = `${dry ? "DRY_RUN " : ""}uninstall after a --symlink install`;
       expectFinished(r, what);
@@ -389,7 +399,7 @@ describe.skipIf(!canSymlink)("B1/B2: a link install did not make, at every path 
 });
 
 // ── B3: the marker is never read through a link ─────────────────────────────────────────────────
-describe.skipIf(!canSymlink)("B3: a link at the marker, or on the way to it, makes it unreadable (red-team of plan 33.1-27)", () => {
+describe("B3: a link at the marker, or on the way to it, makes it unreadable (red-team of plan 33.1-27)", () => {
   for (const where of [".grugops", MARKER_REL] as const) {
     it(`a never-installed repository whose ${where} is a link into an installed one changes by zero bytes (real and DRY_RUN), and --check says the marker is unreadable`, () => {
       const a = installedTree("marker-a");
@@ -534,7 +544,7 @@ describe("B5: an unparseable .gemini/settings.json is a counted verify on uninst
 });
 
 // ── siblings in install.js: the --migrate symlink-adapter unlink and --prune-old-kit ────────────
-describe.skipIf(!canSymlink)("install.js removals of a link (siblings of B1/B2, red-team of plan 33.1-27)", () => {
+describe("install.js removals of a link (siblings of B1/B2, red-team of plan 33.1-27)", () => {
   it("--migrate over an old layout with a link to a directory and a dangling link at adapter paths: no throw, and 'unlinked' only for a path that is gone", () => {
     const root = fresh("migrate");
     const target = makeOldLayoutFixture(join(root, "target"));

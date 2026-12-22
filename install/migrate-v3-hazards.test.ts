@@ -34,7 +34,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, truncateSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { skipLine, stageShapeOrSkip } from "../scripts/check-platform-shapes.js";
+import { CONTROL_BYTE_NAME_CAPABILITY, formatSkipEntry, hostCapabilityOrSkip, skipLine, stageShapeOrSkip } from "../scripts/check-platform-shapes.js";
 import {
   CONTEXT_REL,
   LAYOUT_MARKER_REL,
@@ -95,12 +95,21 @@ function expectRefusal(w: World, before: string, timeoutMs = 180_000): string {
   return verifies[0] as string;
 }
 
-/** A symbolic link cannot be made here (win32 without the privilege), or null when it can. */
-const LINK_SKIP: string | null = process.platform === "win32" ? "win32: a symbolic link needs a privilege the run may lack" : null;
-if (LINK_SKIP !== null) console.log(`SKIP 4 link cases (H1, H2, H2b, H2c) of migrate-v3-hazards.test.ts — ${LINK_SKIP}`);
+// Phase 50 (W50-T092 to W50-T095): the four link cases (H1, H2, H2b, H2c) run on every OS. They were skipped on win32
+// for a symbolic-link privilege the run might lack; windows-latest makes the links (plan 50-07 probes 50919900829 and
+// 50926333732, and this file's plan 50-08 probe).
+
+// W50-T091: a file name holding a byte below 0x20 cannot be made where the platform-shape corpus measures the
+// `control byte in a path component` capability absent (Windows refuses such a name, Win32 file naming rules); null
+// when it can be made.
+const CONTROL_NAME_SKIP: string | null = (() => {
+  const s = hostCapabilityOrSkip(CONTROL_BYTE_NAME_CAPABILITY, "install/migrate-v3-hazards.test.ts: a pre-v3 file whose name holds a control character");
+  return s === null ? null : `W50-T091: ${formatSkipEntry(s)}`;
+})();
+if (CONTROL_NAME_SKIP !== null) console.log(`SKIP the control-character case of migrate-v3-hazards.test.ts — ${CONTROL_NAME_SKIP}`);
 
 describe("hazards of a real repository refuse --migrate before any write (plan 38-08, MIGRATE-04)", () => {
-  it.skipIf(process.platform === "win32")("a pre-v3 file whose name holds a control character is a pre-check refusal, printed without it", () => {
+  it.skipIf(CONTROL_NAME_SKIP !== null)("a pre-v3 file whose name holds a control character is a pre-check refusal, printed without it", () => {
     const w = preV3World();
     const name = "ABC-997-a\u001b[31mred\tname.md";
     writeFileSync(at(w.target, `${PRE_V3_TICKETS_DIR_REL}/${name}`), "# a ticket with a control character in its name\n");
@@ -112,7 +121,7 @@ describe("hazards of a real repository refuse --migrate before any write (plan 3
     expect(existsSync(at(w.target, MIGRATE_STAGING_REL)), "nothing was staged").toBe(false);
   });
 
-  it.skipIf(LINK_SKIP !== null)("(H1) a link under the pre-v3 tickets directory, to a file outside the target, is a pre-check refusal naming the link", () => {
+  it("(H1) a link under the pre-v3 tickets directory, to a file outside the target, is a pre-check refusal naming the link", () => {
     const w = preV3World();
     const outside = join(w.root, "outside.md");
     writeFileSync(outside, "a file outside the target the link points at\n");
@@ -125,7 +134,7 @@ describe("hazards of a real repository refuse --migrate before any write (plan 3
     expect(readFileSync(outside).equals(outsideBefore), "the file outside the target is unchanged").toBe(true);
   });
 
-  it.skipIf(LINK_SKIP !== null)("(H2) the pre-v3 root a link to a directory holding the fixture is a pre-check refusal naming it, nothing written", () => {
+  it("(H2) the pre-v3 root a link to a directory holding the fixture is a pre-check refusal naming it, nothing written", () => {
     const w = preV3World();
     const legacyRoot = at(w.target, LEGACY_STATE_ROOT_REL);
     const elsewhere = join(w.root, "elsewhere-state");
@@ -139,7 +148,7 @@ describe("hazards of a real repository refuse --migrate before any write (plan 3
     expect(snapshotTree(elsewhere), "nothing was written through the link").toBe(elsewhereBefore);
   });
 
-  it.skipIf(LINK_SKIP !== null)("(H2b) the progress file a link to a file outside the target is a pre-check refusal naming it, never read through", () => {
+  it("(H2b) the progress file a link to a file outside the target is a pre-check refusal naming it, never read through", () => {
     const w = preV3World();
     const progress = at(w.target, PROGRESS_REL);
     const outside = join(w.root, "outside-progress.md");
@@ -152,7 +161,7 @@ describe("hazards of a real repository refuse --migrate before any write (plan 3
     expect(readFileSync(outside).equals(outsideBefore), "the file outside the target is unchanged").toBe(true);
   });
 
-  it.skipIf(LINK_SKIP !== null)("(H2c) the context root a link to a directory outside the target is a pre-check refusal naming it", () => {
+  it("(H2c) the context root a link to a directory outside the target is a pre-check refusal naming it", () => {
     const w = preV3World();
     const context = at(w.target, CONTEXT_REL);
     const outside = join(w.root, "outside-context");
@@ -165,14 +174,13 @@ describe("hazards of a real repository refuse --migrate before any write (plan 3
     expect(snapshotTree(outside), "nothing was written through the link").toBe(outsideBefore);
   });
 
-  it.skipIf(process.platform === "win32")("(H3) a FIFO under the pre-v3 root is a pre-check refusal naming it, and the run does not hang", () => {
+  // W50-T096: the FIFO is staged through the platform-shape corpus, which measures it; where no FIFO can sit at a path
+  // (Windows: a named pipe lives in the \\.\pipe\ namespace), the case is a reported skip, never a pass.
+  it("(H3) a FIFO under the pre-v3 root is a pre-check refusal naming it, and the run does not hang", (ctx) => {
     const w = preV3World();
     const fifo = at(w.target, `${LEGACY_STATE_ROOT_REL}/notes.fifo`);
     const skip = stageShapeOrSkip("FIFO", fifo, "migrate-v3-hazards (H3)");
-    if (skip !== null) {
-      console.log(skipLine(skip, "the special-file kind check of readMigrateInputs, read by review"));
-      return;
-    }
+    if (skip !== null) ctx.skip(`W50-T096: ${skipLine(skip, "the special-file kind check of readMigrateInputs, read by review")}`);
     // A run that opened the FIFO for reading would block until the 60 s timeout, and r.error would be set.
     const v = expectRefusal(w, snapshotTree(w.target), 60_000);
     expect(lineNamesPath(v, fifo), v).toBe(true);
@@ -259,7 +267,8 @@ describe("hazards of a real repository refuse --migrate before any write (plan 3
     expect(existsSync(at(w.target, `${STATE_ROOT_REL}`)), "uninstall kept the migrated state").toBe(true);
   });
 
-  it.skipIf(process.platform === "win32")("(H9) a moved path past this platform's path limit is a pre-check refusal naming it and the limit", () => {
+  // W50-T097: runs on every OS; on win32 PATH_MAX_BYTES is the conservative 1024 (user-file.ts).
+  it("(H9) a moved path past this platform's path limit is a pre-check refusal naming it and the limit", () => {
     const w = preV3World();
     // A file under the pre-v3 root whose own path is under the limit, but whose path after the root is renamed to
     // STATE_ROOT_REL is at or over it: the moved path is longer by the length difference of the two roots.

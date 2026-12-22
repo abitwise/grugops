@@ -28,8 +28,27 @@ const ROOT = mkdtempSync(join(tmpdir(), "grugops-claude-version-"));
 const README = readFileSync(resolve(import.meta.dirname, "README.md"), "utf8");
 afterAll(() => rmSync(ROOT, { recursive: true, force: true }));
 
-/** A fake `claude` is a POSIX shell script; Node does not spawn one without a shell on Windows. */
-const NO_SCRIPT_BINARIES = process.platform === "win32";
+/**
+ * A fake `claude` is a POSIX shell script; Node does not spawn one without a shell on Windows.
+ *
+ * W50-T054 to W50-T063 (the ten cases below that plant a fake `claude`) and W50-T203 (the baseline half of the absent
+ * case): a platform skip, measured here, not read off the platform name. The fake is run once, as the product runs a
+ * `claude` (no shell); where it does not print, no fake can stand in for Claude Code. On Windows the product's lookup
+ * also takes only a `claude.com` or `claude.exe` as a program (findClaudeOnPath, PATHEXT), and a test cannot write a
+ * Windows program that prints a chosen line.
+ */
+const NO_SCRIPT_BINARIES: boolean = (() => {
+  const dir = mkdtempSync(join(tmpdir(), "grugops-claude-script-probe-"));
+  try {
+    const script = join(dir, "probe");
+    writeFileSync(script, "#!/bin/sh\nprintf ok\n", { mode: 0o755 });
+    const r = spawnSync(script, [], { encoding: "utf8", timeout: 10_000 });
+    return r.error !== undefined || r.stdout !== "ok";
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+})();
+if (NO_SCRIPT_BINARIES) console.log(`SKIP W50-T054 to W50-T063: a POSIX shell script is not a program on ${process.platform}, so no fake claude can be run`);
 
 let n = 0;
 interface Row {
@@ -227,6 +246,7 @@ describe("--check: version comparison and the cases the probe cannot read (plan 
     expect(line.trim().replace(/^advisory\s+/, ""), out).toBe(notChecked("`claude` was not found on PATH"));
     const absent = outcome(row);
     expect(absent.status[0], out).toBe(absent.status[1]);
+    // W50-T203: partial where NO_SCRIPT_BINARIES holds (Windows): the baseline needs a fake claude, so only this half runs.
     if (!NO_SCRIPT_BINARIES) expect(absent, out).toEqual(okBaseline());
   });
 

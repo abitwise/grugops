@@ -35,6 +35,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSyn
 import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
+import { formatSkipEntry, hostCapabilityOrSkip } from "../scripts/check-platform-shapes.js";
 import {
   BOARD_REL,
   BUILD_REQUESTS_REL,
@@ -115,17 +116,19 @@ function expectRefusal(w: World, before: string, extra: readonly string[] = [], 
   return verifies[0] as string;
 }
 
-/** Why a directory mode cannot make lstat fail here, or null when the mode 000 case can run. */
-const CHMOD_SKIP: string | null =
-  process.platform === "win32"
-    ? "win32: a directory mode does not stop a read"
-    : typeof process.getuid === "function" && process.getuid() === 0
-      ? "running as root: a directory mode does not stop root"
-      : null;
+/**
+ * Why a directory mode cannot make lstat fail here, or null when the mode 000 case can run. W50-T099: measured once by
+ * the platform-shape corpus's `chmod 000 enforcement` capability, not read off the platform name: as root, and on
+ * Windows, where chmod sets only a read-only attribute, a mode-000 directory is still read (windows-latest, plan 50-07
+ * probes 50919900829 and 50926333732, W50-T196).
+ */
+const CHMOD_SKIP: string | null = (() => {
+  const s = hostCapabilityOrSkip("chmod 000 enforcement", "install/migrate-v3-states.test.ts: (S6) an unreadable pre-v3 root");
+  return s === null ? null : `W50-T099: ${formatSkipEntry(s)}`;
+})();
 if (CHMOD_SKIP !== null) console.log(`SKIP the unreadable case of migrate-v3-states.test.ts — ${CHMOD_SKIP}`);
 
-/** A symbolic link cannot be made here (win32 without the privilege), or null when it can. */
-const LINK_SKIP: string | null = process.platform === "win32" ? "win32: a symbolic link needs a privilege the run may lack" : null;
+// Phase 50 (W50-T098): the link case (S4) runs on every OS; windows-latest makes the link.
 
 describe("the --migrate state machine (plan 38-07, MIGRATE-04)", () => {
   it("(S1) a both layout is a pre-check refusal: exit 3, one verify naming both boards, nothing written", () => {
@@ -179,7 +182,7 @@ describe("the --migrate state machine (plan 38-07, MIGRATE-04)", () => {
     expect(readFileSync(at(w.target, `${QUEUE_CLAIMED_REL}/.gitkeep`), "utf8"), "the keeper is untouched").toBe("");
   });
 
-  it.skipIf(LINK_SKIP !== null)("(S4) a link at the claimed directory is a pre-check refusal naming it, nothing written", () => {
+  it("(S4) a link at the claimed directory is a pre-check refusal naming it, nothing written", () => {
     const w = emptyWorld();
     makePreV3ChessFixture(w.target);
     const elsewhere = join(w.target, "..", "elsewhere");
