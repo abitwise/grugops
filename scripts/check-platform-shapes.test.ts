@@ -1011,3 +1011,257 @@ describe("31-43 IN-20 — the printed label is derived from the outcome that hap
     expect(undriven, `these published mirror kinds no case drives:\n${undriven.join("\n")}`).toEqual([]);
   });
 });
+
+// ─────────────────────────────────────────────────────────────────────────────────────────────
+// 50-13 WIN-01 — THE SILENT-SKIP CENSUS (plan 50-13, T-50-33, T-50-36).
+//
+// WHY. On windows-latest a whole test case could print a SKIPPED row and `return`, so the vitest
+// JSON report counted it passed, with no W50 id and no 50-TRIAGE row. The green ci run 51058299991
+// (job 157647743100) held 58 such printed rows without a W50 id; install/record-truth.test.ts's
+// three L1 pointer cases were the confirmed one (WINDOWS.md row 321). A case that ends this way is a
+// hidden pass: the report says passed, and nothing asserted the case's own behaviour. The fix is a
+// real `ctx.skip` with the observed reason and a W50 id, which the report counts as skipped (D-04,
+// D-05). This census reads the source of every tracked test file, so a new print-and-return turns
+// the suite red on both CI legs, not only in a Windows job log nobody reads.
+//
+// THE RULES (TypeScript AST, not a text grep; comment text never counts).
+//   print-and-return  in any block, a `return` with no expression that follows, in the same block, a
+//                     statement holding a call to console.log / warn / error / info or
+//                     process.stdout.write / process.stderr.write whose argument text matches
+//                     /skip/i, with no call to a `.skip(` member between them.
+//   platform-return   an `if` whose condition text matches
+//                     /process\.platform|win32|WINDOWS|isWindows|IS_WIN/i and whose then-branch is a
+//                     bare `return`, or a block ending in a bare `return`, with no `.skip(` member
+//                     call in the branch (the 50-07 one-line grep, widened to every spelling).
+//   A finding is reported at its return statement's line; a return that is both is counted once,
+//   as print-and-return.
+//
+// THE TAG KINDS. A trailing line comment `skip-census: <kind>` after `//` on the return's own line
+// says why a site is not a hidden pass. The set is closed (SKIP_CENSUS_TAG_KINDS):
+//   partial-arm   the case asserted part of its own behaviour before this return, and the printed
+//                 row names the arm it does not run, with its W50 id where Windows reaches it.
+//   asserted-arm  a platform branch that asserts the platform's outcome and then returns.
+// Setup premises, such as a baseline install exiting 0, are not the case's own behaviour. A tag of
+// any other kind is a finding. The tagged sites are pinned per file and kind in SKIP_CENSUS_TAGGED,
+// so a tag cannot pass without a reviewed edit of that constant.
+//
+// LIMITS (stated, not hidden). A bare return with no printed row and no platform condition is not
+// caught. A print through an alias (`const say = console.log`) is not caught. A return with a value
+// is not a finding (a helper hands the skip to its caller). A tag on any line other than the
+// return's own is not read, so it suppresses nothing. The second nets are 50-probe-report.mjs
+// `--log` over a CI job log (a printed skip row with no W50 id) and `--skipped-not-in` with
+// `--triage` over the vitest reports (a Windows-only skip with no TRIAGE line).
+// ─────────────────────────────────────────────────────────────────────────────────────────────
+
+/** The closed set of skip-census tag kinds (see the block header above). */
+const SKIP_CENSUS_TAG_KINDS = ["partial-arm", "asserted-arm"] as const;
+type SkipCensusTagKind = (typeof SKIP_CENSUS_TAG_KINDS)[number];
+
+/**
+ * The tagged sites, per file and kind. Empty at plan 50-13 (2026-12-22): no site is tagged yet.
+ * Plans 50-14 and 50-15 add the tags they justify, each with a dated comment here.
+ */
+const SKIP_CENSUS_TAGGED: Readonly<Record<string, Readonly<Partial<Record<SkipCensusTagKind, number>>>>> = {};
+
+/**
+ * The scanned set's floor. 178 files measured at 7b42e75f on 2026-12-22 (plan 50-13): every tracked
+ * `*.test.ts` and `*.test-support.ts` outside scripts/e2e/. A floor, not a pin, so a later test file
+ * moves nothing; a scan that came back short (a wrong pathspec, a git that answered nothing) is red.
+ */
+const SKIP_CENSUS_SCANNED_FLOOR = 170;
+
+/**
+ * THE OPEN LIST: untagged silent-skip findings per file, both rules, measured by this census's own
+ * detector on 2026-12-22 (plan 50-13, after its Task 1 turned install/record-truth.test.ts's three L1
+ * pointer cases into ctx.skip with W50-T246). These are the open sites of 50-SECURITY threats T-50-33
+ * and T-50-36. A file may go below its count (the list tightens as sites are fixed); it may not go
+ * above it, and an unlisted file may hold none. Plan 50-14 lowers the counts to what it measures; plan
+ * 50-15 deletes this constant and turns the open-list case into "every scanned test file is free of an
+ * untagged silent-skip site".
+ */
+const OPEN_SILENT_SKIPS: Readonly<Record<string, number>> = {
+  "install/host-entries.test.ts": 1,
+  "install/install.test.ts": 1,
+  "install/installer-kit-home.test.ts": 1,
+  "install/installer-prune.test.ts": 1,
+  "install/installer-special-files.test.ts": 6,
+  "install/ledger.test.ts": 2,
+  "install/target-rules.test.ts": 1,
+  "scripts/adapters-freshness.test.ts": 1,
+  "scripts/check-nul-bytes.test.ts": 2,
+  "scripts/check-platform-shapes.test.ts": 1,
+  "scripts/claim.test.ts": 2,
+  "scripts/frontmatter.test.ts": 14,
+  "scripts/nonblocking-reader-parity.test.ts": 1,
+  "scripts/runnable-ref/run-bounded.test.ts": 1,
+  "scripts/runnable-ref/state-check.test.ts": 2,
+};
+
+interface SilentSkipFinding {
+  readonly file: string;
+  readonly line: number;
+  readonly rule: "print-and-return" | "platform-return";
+  /** The kind text of a `skip-census:` tag on the return's own line, or null. */
+  readonly tag: string | null;
+}
+
+/** The silent-skip findings of one source text, in line order. RED stub (plan 50-13 Task 2): no detector yet. */
+function silentSkipFindings(_file: string, _text: string): SilentSkipFinding[] {
+  return [];
+}
+
+/** A finding no known tag accounts for: untagged, or tagged with a kind outside the closed set. */
+const isUntaggedFinding = (f: SilentSkipFinding): boolean =>
+  f.tag === null || !(SKIP_CENSUS_TAG_KINDS as readonly string[]).includes(f.tag);
+
+const findingText = (f: SilentSkipFinding): string =>
+  `${f.file}:${String(f.line)} ${f.rule}${f.tag === null ? "" : ` (tag ${f.tag})`}`;
+
+/** Every tracked `*.test.ts` and `*.test-support.ts` outside scripts/e2e/, from git ls-files. */
+function skipCensusScannedFiles(): string[] {
+  const r = spawnSync("git", ["ls-files", "-z", "--", "*.test.ts", "*.test-support.ts"], {
+    cwd: ROOT,
+    encoding: "utf8",
+    maxBuffer: 16 * 1024 * 1024,
+  });
+  if (r.status !== 0) throw new Error(`git ls-files failed (status ${String(r.status)}): ${r.stderr}`);
+  return r.stdout
+    .split("\0")
+    .filter((f) => f !== "" && !f.startsWith("scripts/e2e/"))
+    .sort();
+}
+
+let skipCensusMemo: { files: string[]; findings: SilentSkipFinding[] } | null = null;
+/** The scanned set and its findings, read once for the cases below (source text only). */
+function skipCensus(): { files: string[]; findings: SilentSkipFinding[] } {
+  if (skipCensusMemo === null) {
+    const files = skipCensusScannedFiles();
+    const findings = files.flatMap((f) => silentSkipFindings(f, readFileSync(join(ROOT, f), "utf8")));
+    skipCensusMemo = { files, findings };
+  }
+  return skipCensusMemo;
+}
+
+const SKIP_CENSUS_TIMEOUT_MS = 120_000;
+
+describe("50-13 WIN-01 — the silent-skip census: a printed skip row ends its case through ctx.skip, never a bare return", () => {
+  const synth = (body: string): SilentSkipFinding[] => silentSkipFindings("synthetic.test.ts", body);
+  const DETECTOR = "the detector finds print-and-return and platform-return sites in synthetic sources";
+
+  it(`${DETECTOR}: B1 a printed skip row then a bare return is one print-and-return finding at the return line`, () => {
+    const src = [
+      'it("x", () => {',
+      '  const absent = probe();',
+      "  if (absent !== null) {",
+      '    console.warn(skipLine(absent, "the direct case"));',
+      "    return;",
+      "  }",
+      "  expect(run()).toBe(0);",
+      "});",
+    ].join("\n");
+    expect(synth(src)).toEqual([{ file: "synthetic.test.ts", line: 5, rule: "print-and-return", tag: null }]);
+  });
+
+  it(`${DETECTOR}: B2 a ctx.skip call before the return ends the case, so it is no finding`, () => {
+    const printed = ['it("x", (ctx) => {', "  if (absent()) {", '    console.log("SKIPPED no fixture");', "    return;", "  }", "});"];
+    const skipped = ['it("x", (ctx) => {', "  if (absent()) {", '    console.log("SKIPPED no fixture");', '    ctx.skip("W50-T000: SKIPPED no fixture");', "    return;", "  }", "});"];
+    expect(synth(printed.join("\n")).map((f) => f.rule)).toEqual(["print-and-return"]);
+    expect(synth(skipped.join("\n"))).toEqual([]);
+  });
+
+  it(`${DETECTOR}: B3 a printed row followed by continue, or by more statements and no return, is a partial arm that goes on`, () => {
+    const returned = ["for (const x of xs) {", '  console.log(`SKIPPED ${x}`);', "  return;", "}"];
+    const continued = ["for (const x of xs) {", '  console.log(`SKIPPED ${x}`);', "  continue;", "}"];
+    const goesOn = ['it("x", () => {', '  console.warn("SKIPPED the FIFO arm");', "  expect(run()).toBe(0);", "});"];
+    expect(synth(returned.join("\n")).map((f) => f.rule)).toEqual(["print-and-return"]);
+    expect(synth(continued.join("\n"))).toEqual([]);
+    expect(synth(goesOn.join("\n"))).toEqual([]);
+  });
+
+  it(`${DETECTOR}: B4 a platform test whose branch is a bare return is a platform-return finding; with ctx.skip it is none`, () => {
+    expect(synth('it("x", () => {\n  if (process.platform === "win32") return;\n  expect(1).toBe(1);\n});')).toEqual([
+      { file: "synthetic.test.ts", line: 2, rule: "platform-return", tag: null },
+    ]);
+    expect(synth('if (IS_WINDOWS) {\n  cleanup();\n  return;\n}').map((f) => f.rule)).toEqual(["platform-return"]);
+    expect(synth('it("x", (ctx) => {\n  if (process.platform === "win32") {\n    ctx.skip("W50-T000: no FIFO");\n    return;\n  }\n});')).toEqual([]);
+  });
+
+  it(`${DETECTOR}: B5 a partial-arm or asserted-arm tag on the return's own line is a tagged finding of that kind`, () => {
+    const partial = ['it("x", () => {', "  expect(a()).toBe(1);", "  if (absent()) {", '    console.log("W50-T000: SKIPPED the FIFO arm");', "    return; // skip-census: partial-arm", "  }", "});"];
+    const asserted = ['it("x", () => {', '  if (process.platform === "win32") {', "    expect(run()).toBe(2);", "    return; // skip-census: asserted-arm", "  }", "});"];
+    const p = synth(partial.join("\n"));
+    const a = synth(asserted.join("\n"));
+    expect(p).toEqual([{ file: "synthetic.test.ts", line: 5, rule: "print-and-return", tag: "partial-arm" }]);
+    expect(a).toEqual([{ file: "synthetic.test.ts", line: 4, rule: "platform-return", tag: "asserted-arm" }]);
+    expect([...p, ...a].filter(isUntaggedFinding)).toEqual([]);
+  });
+
+  it(`${DETECTOR}: B6 a tag naming any other kind is still an untagged finding`, () => {
+    const src = ['it("x", () => {', "  if (absent()) {", '    console.log("SKIPPED x");', "    return; // skip-census: fine", "  }", "});"];
+    const found = synth(src.join("\n"));
+    expect(found).toEqual([{ file: "synthetic.test.ts", line: 4, rule: "print-and-return", tag: "fine" }]);
+    expect(found.filter(isUntaggedFinding)).toHaveLength(1);
+  });
+
+  it(`${DETECTOR}: B7 a return with a value after a print hands the skip to the caller, so it is no finding`, () => {
+    const bare = ["function stage() {", '  console.log("SKIPPED x");', "  return;", "}"];
+    const withNull = ["function stage() {", '  console.log("SKIPPED x");', "  return null;", "}"];
+    const withValue = ["function stage() {", '  console.log("SKIPPED x");', "  return entry;", "}"];
+    expect(synth(bare.join("\n")).map((f) => f.rule)).toEqual(["print-and-return"]);
+    expect(synth(withNull.join("\n"))).toEqual([]);
+    expect(synth(withValue.join("\n"))).toEqual([]);
+  });
+
+  it(`${DETECTOR}: B8 process.stdout.write of a SKIP row then a bare return is a print-and-return finding`, () => {
+    const src = ['it("x", () => {', "  if (absent()) {", '    process.stdout.write("SKIP no fixture on this host\\n");', "    return;", "  }", "});"];
+    expect(synth(src.join("\n"))).toEqual([{ file: "synthetic.test.ts", line: 4, rule: "print-and-return", tag: null }]);
+  });
+
+  it("the scanned set is derived from git ls-files, not listed, and holds at least the measured floor", () => {
+    const { files } = skipCensus();
+    expect(files.length, `the scanned set has ${String(files.length)} files, under the floor ${String(SKIP_CENSUS_SCANNED_FLOOR)}`).toBeGreaterThanOrEqual(
+      SKIP_CENSUS_SCANNED_FLOOR,
+    );
+    expect(files).toContain("install/install.test.ts");
+    expect(files).toContain("scripts/claim.test.ts");
+    expect(files.filter((f) => f.startsWith("scripts/e2e/")), "the e2e lane is not scanned").toEqual([]);
+    expect(files.filter((f) => !/\.test(-support)?\.ts$/.test(f)), "only test and test-support files are scanned").toEqual([]);
+  }, SKIP_CENSUS_TIMEOUT_MS);
+
+  it("each skip-census tag names a known kind, and the tagged sites are the counted ones", () => {
+    const { findings } = skipCensus();
+    const tagged = findings.filter((f) => f.tag !== null);
+    const unknown = tagged.filter(isUntaggedFinding);
+    expect(
+      unknown.map(findingText),
+      `a skip-census tag names a kind outside ${SKIP_CENSUS_TAG_KINDS.join(", ")}`,
+    ).toEqual([]);
+    const counts: Record<string, Partial<Record<SkipCensusTagKind, number>>> = {};
+    for (const f of tagged) {
+      const kind = f.tag as SkipCensusTagKind;
+      const entry = (counts[f.file] ??= {});
+      entry[kind] = (entry[kind] ?? 0) + 1;
+    }
+    expect(
+      counts,
+      `the tagged sites differ from SKIP_CENSUS_TAGGED; a tag needs a reviewed edit of that constant:\n${tagged.map(findingText).join("\n")}`,
+    ).toEqual(SKIP_CENSUS_TAGGED);
+  }, SKIP_CENSUS_TIMEOUT_MS);
+
+  it("every untagged silent-skip site is within the measured open list, file by file", () => {
+    const { findings } = skipCensus();
+    const byFile = new Map<string, SilentSkipFinding[]>();
+    for (const f of findings.filter(isUntaggedFinding)) byFile.set(f.file, [...(byFile.get(f.file) ?? []), f]);
+    const over: string[] = [];
+    for (const [file, list] of [...byFile.entries()].sort(([a], [b]) => a.localeCompare(b))) {
+      const open = OPEN_SILENT_SKIPS[file] ?? 0;
+      if (list.length > open) {
+        over.push(`${file}: ${String(list.length)} untagged, ${String(open)} open`, ...list.map((f) => `  ${findingText(f)}`));
+      }
+    }
+    expect(
+      over,
+      "a print-and-return or platform-return site beyond the open list: end the case with ctx.skip and a W50 id (D-05)",
+    ).toEqual([]);
+  }, SKIP_CENSUS_TIMEOUT_MS);
+});
