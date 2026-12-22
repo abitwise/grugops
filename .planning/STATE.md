@@ -4,17 +4,17 @@ milestone: v3.2
 milestone_name: Branching, safe runs and roadmap
 current_phase: 50
 current_phase_name: Windows CI green
-status: executing
-stopped_at: Completed 50-11-PLAN.md
-last_updated: "2026-12-22T08:50:40.674Z"
+status: verifying
+stopped_at: Completed 50-12-PLAN.md
+last_updated: "2026-12-22T15:48:24.046Z"
 last_activity: 2026-12-21
 last_activity_desc: Phase 50 execution started
-state_head: 05501e0dbba42cf406d3ab798f3ff6cf665c26c0
+state_head: 883810fc27b107be89d8f04aeb164367d4e118d4
 progress:
   total_phases: 5
   completed_phases: 1
   total_plans: 36
-  completed_plans: 35
+  completed_plans: 36
   percent: 20
 ---
 
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-12-19 after Phase 49)
 
 Phase: 50 (Windows CI green) — EXECUTING
 Plan: 12 of 12
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-12-21 — Phase 50 execution started
 
 
@@ -1078,6 +1078,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 50 P09 | 26 min | 2 tasks | 8 files |
 | Phase 50 P10 | 417 min | 3 tasks | 18 files |
 | Phase 50 P11 | 22 min | 2 tasks | 9 files |
+| Phase 50 P12 | 13 min | 3 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -3121,6 +3122,8 @@ Recent decisions affecting current work:
 - [Phase 50]: Plan 50-10: the path-spelling census rule (t6) accepts a measured .isCharacterDevice() read as the guard before a /dev/zero link
 - [Phase 50]: 50-11: the release gate requires test (windows-latest) beside test (ubuntu-latest) (REQUIRED_CI_JOBS, judged per job; WIN-02, D-01)
 - [Phase 50]: 50-11: gate wait 250 min, largest honored 260, ci-passed timeout 270, from the slowest measured Windows leg 196m58s (run 50977787082) plus 50 (D-02)
+- [Phase 50]: 50-12: the green ci push run on main is 51058299991 at a0718dc7 (both test legs success); 45-UAT test 5 records it as CI evidence, not a named human's acceptance (WIN-04, D-14)
+- [Phase 50]: 50-12: WINDOWS.md reconciled from run 51058299991 through gsd-tools: 41 scan candidates, 26 fixed, 2 waived (193, 336), 8 open with a reason, 5 out of scope (WIN-05, D-10)
 
 ### Pending Todos
 
@@ -3576,8 +3579,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-22T08:50:40.196Z
-Stopped at: Completed 50-11-PLAN.md
+Last session: 2026-12-22T15:48:23.491Z
+Stopped at: Completed 50-12-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
