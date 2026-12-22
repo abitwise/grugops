@@ -5,11 +5,11 @@ milestone_name: Branching, safe runs and roadmap
 current_phase: 50
 current_phase_name: Windows CI green
 status: executing
-stopped_at: Completed 50-12-PLAN.md
-last_updated: "2026-12-22T17:07:21.911Z"
-last_activity: 2026-12-21
+stopped_at: "Paused at 50-13 Task 2/2: commit the uncommitted census GREEN, run the claim.test.ts throwaway probe, write 50-13-SUMMARY.md"
+last_updated: "2026-12-22T21:49:17.513Z"
+last_activity: 2026-12-22
 last_activity_desc: Phase 50 execution started
-state_head: 2aecae0ad2b1b89982b697fc3adf2615cbc627d7
+state_head: 59dc7398585334456835fc221bcdf6c336d2d68a
 progress:
   total_phases: 5
   completed_phases: 1
@@ -29,10 +29,10 @@ See: .planning/PROJECT.md (updated 2026-12-19 after Phase 49)
 
 ## Current Position
 
-Phase: 50 (Windows CI green) — READY TO EXECUTE
-Plan: 13 of 16 (gap closure 50-13 to 50-16 planned)
-Status: Ready to execute
-Last activity: 2026-12-21 — Phase 50 execution started
+Phase: 50 (Windows CI green) — EXECUTING
+Plan: 13 of 16
+Status: Executing Phase 50
+Last activity: 2026-12-22 — Phase 50 execution started
 
 
 ## Gap-closure round 7 — PLANNED 2026-08-06, ready to execute
@@ -3579,8 +3579,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-22T15:48:23.491Z
-Stopped at: Completed 50-12-PLAN.md
+Last session: 2026-12-22T21:49:16.766Z
+Stopped at: Paused at 50-13 Task 2/2: commit the uncommitted census GREEN, run the claim.test.ts throwaway probe, write 50-13-SUMMARY.md
 Resume file: None
 
 ## Operator Next Steps

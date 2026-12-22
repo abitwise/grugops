@@ -1,0 +1,39 @@
+{
+  "version": "1.0",
+  "timestamp": "2026-12-22T21:48:29.425Z",
+  "session_id": "297212d6-bf62-418d-b392-3a5da7a6171f",
+  "role": null,
+  "role_id": null,
+  "phase": "50",
+  "phase_name": "Windows CI green",
+  "phase_dir": ".planning/phases/50-windows-ci-green",
+  "plan": 13,
+  "task": 2,
+  "total_tasks": 2,
+  "status": "paused",
+  "completed_tasks": [
+    {"id": 1, "name": "Tracer: record-truth L1 pointer cases reported skipped on windows-latest (W50-T246), log check (--log/--log-not-in) in 50-probe-report.mjs", "status": "done", "commit": "e5d692be + 59dc7398 (probe 51145796352, success, head e5d692be)"},
+    {"id": 2, "name": "The silent-skip census over every tracked test file, with a measured open list", "status": "in_progress", "progress": "RED committed (5dfe70d0, synthetic cases B1-B8). GREEN detector written in scripts/check-platform-shapes.test.ts but UNCOMMITTED; its census run at 20:58 passed 53/53 (check-platform-shapes 38 + mode-census 15, .tmp-build/w50/hidden/census.out). Not yet done: the throwaway probe (plant a print-and-return in scripts/claim.test.ts, confirm the census reds naming it, revert), the GREEN commit, 50-13-SUMMARY.md, ROADMAP/STATE update."}
+  ],
+  "remaining_tasks": [
+    {"id": "50-14", "name": "scripts test print-and-return sites become reported skips (T-50-36)", "status": "not_started"},
+    {"id": "50-15", "name": "install sites (T-50-33), census open list ends empty", "status": "not_started"},
+    {"id": "50-16", "name": "WIN-01 closed on a real ci push run on main (autonomous: false, checkpoint)", "status": "not_started"}
+  ],
+  "blockers": [
+    {"description": "The executor's run-when-free.sh waits until `pgrep -f '[v]itest'` matches nothing machine-wide. Vitest processes of another Claude session (a capdesk clone under scratchpad 799345756364) and a long-lived `vitest-watchdog` process kept it waiting for hours.", "type": "technical", "workaround": "Wait only for vitest processes whose cwd is this repo (for example check /proc/<pid>/cwd), or ask the human whether the other session's runs may share the machine."}
+  ],
+  "async_jobs": [],
+  "human_actions_pending": [],
+  "decisions": [
+    {"decision": "Executor prompt told the executor to Read execute-plan.md, summary template, checkpoints.md, tdd.md, worktree-path-safety.md and executor-examples.md instead of inlining 150 KB verbatim", "rationale": "Same content reaches the executor; inlining every dispatch was too costly", "phase": "50"},
+    {"decision": "Sequential dispatch on main (workflow.use_worktrees=false, ISOLATION=none), root pin bound to /home/olger/projects/public/grugops", "rationale": "Project config", "phase": "50"}
+  ],
+  "uncommitted_files": [
+    " M .planning/STATE.md",
+    " M scripts/check-platform-shapes.test.ts",
+    "?? grugops-roadmap-proposal.md"
+  ],
+  "next_action": "Re-run /gsd-execute-phase 50 --gaps-only. The safe-resume gate will see 50-13 commits with no SUMMARY: choose 'close out manually' style continuation — dispatch an executor told that Task 1 and Task 2 RED are committed and Task 2 GREEN is uncommitted in scripts/check-platform-shapes.test.ts; it runs the throwaway claim.test.ts probe, commits GREEN, writes 50-13-SUMMARY.md.",
+  "context_notes": "grugops-roadmap-proposal.md is untracked and not part of phase 50; leave it alone. STATE.md diff is only the begin-phase update (EXECUTING, plan 13 of 16). win/50-hidden on origin points at e5d692be."
+}
