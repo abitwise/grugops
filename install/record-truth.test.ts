@@ -447,14 +447,16 @@ describe("L1: a mode change or a whitespace edit is a user edit, and the file is
   // the file (its mode kept), the file is blank after it, and removeOwnedEmptyFile compares the record with the
   // bytes and mode read before the removal: the mode differs, so the file is the user's and is left, blank, with
   // the user's mode. The change must keep the owner write bit, so it is a POSIX permission bit beyond read-only
-  // (the other-read bit is toggled); a host that cannot store one asks the measured capability and prints its
-  // skip (WINDOWS.md, the plan 34-22 row). No mode is a literal: both are read back and rendered with modeText.
+  // (the other-read bit is toggled); a host that cannot store one asks the measured capability and the case is
+  // reported skipped with W50-T246 (plan 50-13, D-05): ctx.skip with the remainder row. windows-latest showed the
+  // capability absent in ci 51058299991 (job 157647743100), where each case printed the row and returned, so the
+  // JSON report counted it passed (WINDOWS.md row 321). No mode is a literal: both are read back and rendered with
+  // modeText.
   for (const rel of CREATED_POINTERS) {
-    it(`${rel} (a pointer file install created): a writable chmod-only edit reaches the recorded-mode comparison; the file stays blank with the user's mode, exit 0`, () => {
+    it(`${rel} (a pointer file install created): a writable chmod-only edit reaches the recorded-mode comparison; the file stays blank with the user's mode, exit 0`, (ctx) => {
       const absent = hostCapabilityOrSkip("POSIX permission bits beyond read-only", `install/record-truth.test.ts: L1 pointer ${rel}`);
       if (absent !== null) {
-        console.log(skipLine(absent, `this L1 pointer ${rel} case on a host that stores POSIX permission bits (a POSIX CI leg); the direct modeMatches / recordMatches case still runs here`));
-        return;
+        ctx.skip(`W50-T246: ${skipLine(absent, `this L1 pointer ${rel} case on a host that stores POSIX permission bits (a POSIX CI leg); the direct modeMatches / recordMatches case still runs here`)}`);
       }
       const t = installedCopy("l1-pointer-mode");
       const p = at(t, rel);

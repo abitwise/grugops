@@ -26,11 +26,39 @@
 //                            print the tests skipped in the given reports that are not skipped in
 //                            the other report (for example the Windows-only skips)
 //   --triage <50-TRIAGE.md>  with --skipped-not-in: exit 1 when a printed skip has no line in the
-//                            triage file naming both its file and its fullName
+//                            triage file naming both its file and its fullName. With --log: exit 1
+//                            when a W50 id on a Windows-only printed skip row names no table row
+//                            of the triage file (a line starting `|` that holds `| W50-T<nnn> |`),
+//                            printed as `UNKNOWN-ID <id> <file> > <test path>`
+//   --log <file>             (plan 50-13, T-50-33, T-50-36) a CI job log saved with
+//                            `gh run view --job <id> --log` or `gh run view <run-id> --log`, or a
+//                            plain local vitest output. A line with three or more tab-separated
+//                            fields is `<job>`, `<step>`, `<ISO timestamp> <text>`; it is read only
+//                            when its step starts with `Vitest` or is `UNKNOWN STEP`, and its text
+//                            is the third field onward with the leading timestamp removed. A line
+//                            with fewer fields is read whole. Colour codes are removed in both
+//                            spellings (the ESC byte, and gh's caret form `^[[` ... `m`), then the
+//                            text is trimmed. A text `stdout | <file>` or `stderr | <file>`,
+//                            optionally followed by ` > <test path>`, names the test the following
+//                            lines belong to, until a blank text. A printed skip row is a text
+//                            matching `^(W50-T\d{3}(, ?W50-T\d{3})*: ?)?SKIP(PED)?\b`; it is labeled
+//                            when it holds `W50-T\d{3}`. Each Windows-only row without a label is
+//                            printed, in log order, as `UNLABELED <file> > <test path> :: <first
+//                            160 characters of the row>` (`UNLABELED (no test) :: ...` outside any
+//                            test's block) and sets exit 1. The last line is `<n> printed skip
+//                            row(s) in <log>; <w> Windows-only; <u> without a W50 id`. A case that
+//                            prints a SKIPPED row and returns is counted passed in the JSON report,
+//                            so this is the check that finds such a hidden pass in a CI run.
+//   --log-not-in <file>      with --log: a log read by the same rules (for example the Ubuntu leg of
+//                            the same run). A row whose text is also a row there is not Windows-only
+//                            and needs no W50 id. Rows are compared as a set of texts, so the
+//                            verdict does not depend on line order
 //
 // Exit codes: 0 when every check holds; 1 on a failed test (unless --allow-failed), a forbidden
-// failure text, an unmet --require-pass or an untriaged skip; 2 on a usage error, an unreadable
-// report, or a --files entry absent from every report. Exit 2 wins over exit 1.
+// failure text, an unmet --require-pass, an untriaged skip, an UNLABELED row or an UNKNOWN-ID; 2 on
+// a usage error, an unreadable report, a --files entry absent from every report, a --log or
+// --log-not-in file that cannot be read, or a --log file of which no line was read (no vitest step
+// line), so a wrong or empty log never passes. Exit 2 wins over exit 1.
 
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -43,7 +71,7 @@ function usage(message) {
 }
 
 function parseArgs(argv) {
-  const opts = { files: null, allowFailed: false, forbid: [], requirePass: [], skips: false, skippedNotIn: null, triage: null, reports: [] };
+  const opts = { files: null, allowFailed: false, forbid: [], requirePass: [], skips: false, skippedNotIn: null, triage: null, log: null, logNotIn: null, reports: [] };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     const value = () => {
@@ -62,12 +90,119 @@ function parseArgs(argv) {
     } else if (arg === "--skips") opts.skips = true;
     else if (arg === "--skipped-not-in") opts.skippedNotIn = value();
     else if (arg === "--triage") opts.triage = value();
+    else if (arg === "--log") opts.log = value();
+    else if (arg === "--log-not-in") opts.logNotIn = value();
     else if (arg.startsWith("--")) usage(`unknown option ${arg}`);
     else opts.reports.push(arg);
   }
   if (opts.reports.length === 0) usage("no report given");
-  if (opts.triage !== null && opts.skippedNotIn === null) usage("--triage needs --skipped-not-in");
+  if (opts.triage !== null && opts.skippedNotIn === null && opts.log === null) usage("--triage needs --skipped-not-in or --log");
+  if (opts.logNotIn !== null && opts.log === null) usage("--log-not-in needs --log");
   return opts;
+}
+
+// ── The log check (plan 50-13) ──────────────────────────────────────────────────────────────────
+const ESC_COLOUR = /\u001b\[[0-9;]*m/g;
+const CARET_COLOUR = /\^\[\[[0-9;]*m/g;
+const LEADING_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z ?/;
+const BLOCK_HEAD = /^(stdout|stderr) \| (\S+)(?: > (.*))?$/;
+const SKIP_ROW = /^(W50-T\d{3}(, ?W50-T\d{3})*: ?)?SKIP(PED)?\b/;
+const W50_ID = /W50-T\d{3}/g;
+
+/** A step this check reads: a vitest step, or a log gh could not split into steps. */
+const vitestStep = (step) => step.startsWith("Vitest") || step === "UNKNOWN STEP";
+
+/**
+ * One log's printed skip rows as {text, file, test}, in log order, and the count of lines read.
+ * Exits 2 when the file cannot be read.
+ */
+function readLog(path, flag) {
+  let raw;
+  try {
+    raw = readFileSync(path, "utf8");
+  } catch (error) {
+    usage(`cannot read ${flag} file ${path}: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  const rows = [];
+  let read = 0;
+  let block = null;
+  for (const rawLine of raw.split("\n")) {
+    const line = rawLine.endsWith("\r") ? rawLine.slice(0, -1) : rawLine;
+    const fields = line.split("\t");
+    let text;
+    if (fields.length >= 3) {
+      if (!vitestStep(fields[1])) continue;
+      text = fields.slice(2).join("\t").replace(/^\uFEFF/, "").replace(LEADING_TIMESTAMP, "");
+    } else {
+      text = line.replace(/^\uFEFF/, "");
+    }
+    text = text.replace(ESC_COLOUR, "").replace(CARET_COLOUR, "").trim();
+    if (text === "") {
+      block = null;
+      continue;
+    }
+    read += 1;
+    const head = BLOCK_HEAD.exec(text);
+    if (head !== null) {
+      block = { file: head[2], test: head[3] ?? null };
+      continue;
+    }
+    if (SKIP_ROW.test(text)) rows.push({ text, file: block?.file ?? null, test: block?.test ?? null });
+  }
+  return { rows, read };
+}
+
+/** Where a row was printed, as `<file> > <test path>`, `<file>`, or `(no test)`. */
+function rowPlace(row) {
+  if (row.file === null) return "(no test)";
+  return row.test === null ? row.file : `${row.file} > ${row.test}`;
+}
+
+/** The W50 ids the triage file's table rows carry. Exits 2 when the file cannot be read. */
+function triageTableIds(path) {
+  let lines;
+  try {
+    lines = readFileSync(path, "utf8").split("\n");
+  } catch (error) {
+    usage(`cannot read triage file ${path}: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  const ids = new Set();
+  for (const line of lines) {
+    if (!line.startsWith("|")) continue;
+    for (const m of line.matchAll(/\| (W50-T\d{3}) \|/g)) ids.add(m[1]);
+  }
+  return ids;
+}
+
+/** The log check. Returns true when a row is UNLABELED or carries an UNKNOWN-ID. */
+function checkLog(opts) {
+  const log = readLog(opts.log, "--log");
+  if (log.read === 0) usage(`no line of --log file ${opts.log} was read (no vitest step line); is it a vitest job log?`);
+  const otherTexts = opts.logNotIn === null ? new Set() : new Set(readLog(opts.logNotIn, "--log-not-in").rows.map((r) => r.text));
+  const ids = opts.triage === null ? null : triageTableIds(opts.triage);
+  let windowsOnly = 0;
+  let unlabeled = 0;
+  let failed = false;
+  for (const row of log.rows) {
+    if (otherTexts.has(row.text)) continue;
+    windowsOnly += 1;
+    const rowIds = [...new Set(row.text.match(W50_ID) ?? [])];
+    if (rowIds.length === 0) {
+      unlabeled += 1;
+      failed = true;
+      process.stdout.write(`UNLABELED ${rowPlace(row)} :: ${row.text.slice(0, 160)}\n`);
+      continue;
+    }
+    if (ids === null) continue;
+    for (const id of rowIds) {
+      if (!ids.has(id)) {
+        failed = true;
+        process.stdout.write(`UNKNOWN-ID ${id} ${rowPlace(row)}\n`);
+      }
+    }
+  }
+  process.stdout.write(`${log.rows.length} printed skip row(s) in ${opts.log}; ${windowsOnly} Windows-only; ${unlabeled} without a W50 id\n`);
+  return failed;
 }
 
 /** Tracked test files, read once from the repository the cwd is in. Empty when git cannot answer. */
@@ -208,6 +343,9 @@ function main() {
   }
 
   if (!opts.allowFailed && tests.some((t) => t.status === "failed")) failExit = true;
+
+  // --log: the printed skip rows of a CI job log that carry no W50 id (plan 50-13).
+  if (opts.log !== null && checkLog(opts)) failExit = true;
 
   for (const text of opts.forbid) {
     const hits = tests.filter((t) => t.status === "failed" && t.allMessages.some((m) => m.includes(text)));
