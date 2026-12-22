@@ -10477,7 +10477,9 @@ describe("frontmatter — the loader differential over a GENERATED corpus (D-52 
           maxBuffer: 256 * 1024 * 1024,
         }),
       );
-      execFileSync("tar", ["-xf", tarball, "-C", dir]);
+      // A relative name with cwd: GNU tar, which Git for Windows puts first on a bash PATH, reads the `C:` of an
+      // absolute archive path as a remote host (W50-T254). Same form in the three other mirror cases.
+      execFileSync("tar", ["-xf", "pre.tar"], { cwd: dir });
       const preBuild = join(dir, "scripts", "frontmatter.js");
       const pre = (await import(preBuild)) as {
         hasSpawnGrant: (t: string) => { ok: true; value: boolean } | { ok: false; reason: string };
@@ -11633,7 +11635,7 @@ describe("frontmatter — the loader differential over a GENERATED corpus (D-52 
           maxBuffer: 256 * 1024 * 1024,
         }),
       );
-      execFileSync("tar", ["-xf", tarball, "-C", dir]);
+      execFileSync("tar", ["-xf", "pre.tar"], { cwd: dir });
       const preBuild = join(dir, "scripts", "frontmatter.js");
       // THE MIRROR REALLY IS THE PRE-FIX BUILD, ASSERTED. If it already carries the production this
       // plan added, `D60_PRE_FIX_COMMIT` is wrong and everything below is decoration.
@@ -12050,7 +12052,7 @@ describe("frontmatter — the loader differential over a GENERATED corpus (D-52 
           maxBuffer: 256 * 1024 * 1024,
         }),
       );
-      execFileSync("tar", ["-xf", tarball, "-C", dir]);
+      execFileSync("tar", ["-xf", "pre.tar"], { cwd: dir });
       const preBuild = join(dir, "scripts", "frontmatter.js");
       // THE MIRROR REALLY IS THE PRE-FIX BUILD, ASSERTED. If it already carries the introduction set
       // this plan added, `D61_PRE_FIX_COMMIT` is wrong and everything below is decoration.
@@ -15280,7 +15282,7 @@ describe("frontmatter — D-59: the region-kind x escape-kind x spelling union (
           maxBuffer: 256 * 1024 * 1024,
         }),
       );
-      execFileSync("tar", ["-xf", tarball, "-C", dir]);
+      execFileSync("tar", ["-xf", "pre.tar"], { cwd: dir });
       const preBuild = join(dir, "scripts", "frontmatter.js");
       const pre = (await import(preBuild)) as {
         hasSpawnGrant: (t: string) => { ok: true; value: boolean } | { ok: false; reason: string };
