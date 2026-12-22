@@ -18,7 +18,7 @@ import { describe, it, expect, afterAll } from "vitest";
 import { spawn, spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
   builtTogetherRemedy,
@@ -126,6 +126,33 @@ function upstream(cwd: string, env: NodeJS.ProcessEnv, ...args: string[]): Ran {
 function scratch(): { readonly base: string; readonly env: NodeJS.ProcessEnv } {
   const base = mkTmp("grugops-upstream-");
   return { base, env: fixtureEnv(join(base, "home")) };
+}
+
+/**
+ * Phase 50 (W50-T156 to W50-T162, W50-T166, and the no-git-call halves of W50-T163 and W50-T165): the recording,
+ * versioned and failing gits of upstream-fixture.test-support.ts are POSIX shell scripts named `git`, put first on
+ * PATH. Measured here, as scripts/upstream-git.test.ts does: a script named git first on PATH must be what
+ * spawnSync("git") runs. On windows-latest it is not (git --version answers the real Git for Windows, plan 50-09),
+ * so no wrapper can count or answer a call there. null where the script ran.
+ */
+const NO_SCRIPT_GIT: string | null = (() => {
+  const dir = mkdtempSync(join(tmpdir(), "grugops-upstream-script-probe-"));
+  try {
+    writeFileSync(join(dir, "git"), "#!/bin/sh\nprintf 'script git\\n'\n", { mode: 0o755 });
+    const r = spawnSync("git", ["--version"], {
+      encoding: "utf8",
+      env: { ...process.env, PATH: `${dir}${delimiter}${process.env.PATH ?? ""}` },
+      timeout: 10_000,
+    });
+    if (r.error === undefined && r.stdout === "script git\n") return null;
+    const answered = r.error !== undefined ? String(r.error) : JSON.stringify((r.stdout ?? "").trim());
+    return `a POSIX shell script named git, first on PATH, is not the git a program runs on ${process.platform} (git --version answered ${answered}), so no wrapper git can count or answer the calls`;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+})();
+if (NO_SCRIPT_GIT !== null) {
+  console.log(`SKIP W50-T156 to W50-T162, W50-T166 and the no-git-call halves of W50-T163 and W50-T165: ${NO_SCRIPT_GIT}`);
 }
 
 describe("upstream.js — check states (plan 44-01, D-13)", () => {
@@ -702,7 +729,8 @@ describe("upstream.js — adversarial git: replace refs, environment redirection
 });
 
 describe("upstream.js — subcommands: the only git subcommands check spawns (plan 44-05, D-20, T-44-10)", () => {
-  it.skipIf(process.platform === "win32")(
+  // W50-T156: platform, the case counts git calls through a POSIX shell `git` wrapper first on PATH; measured by NO_SCRIPT_GIT.
+  it.skipIf(NO_SCRIPT_GIT !== null)(
     "subcommands: a recording git first on PATH shows only rev-parse, ls-tree, cat-file, config and version after `-C <dir>`",
     () => {
       const { base, env } = scratch();
@@ -712,7 +740,7 @@ describe("upstream.js — subcommands: the only git subcommands check spawns (pl
       const product = productDeclaring(base, sourceOf("design", "../design", design, 0), sourceOf("part", "../partial", origin, 1));
       const log = join(base, "git-calls.log");
       const bin = recordingGitDir(log);
-      const r = checkUnchanged(product, { ...env, PATH: `${bin}:${env.PATH ?? ""}` }, [design.dir, partial]);
+      const r = checkUnchanged(product, { ...env, PATH: `${bin}${delimiter}${env.PATH ?? ""}` }, [design.dir, partial]);
       expect(r.stdout).toBe(`match design ${design.commit}\nmatch part ${origin.commit}\n`);
       expect(r.status).toBe(0);
       const calls = readFileSync(log, "utf8")
@@ -1308,13 +1336,14 @@ describe("upstream.js — unknown: read cannot run is exit 2 with one `Error: ` 
 });
 
 describe("upstream.js — subcommands: read spawns only the git subcommands check uses (plan 44-06, D-20, T-44-10)", () => {
-  it.skipIf(process.platform === "win32")("subcommands: a recording git first on PATH shows read using only rev-parse, ls-tree, cat-file and config after `-C <dir>`", () => {
+  // W50-T157: platform, the case counts git calls through a POSIX shell `git` wrapper first on PATH; measured by NO_SCRIPT_GIT.
+  it.skipIf(NO_SCRIPT_GIT !== null)("subcommands: a recording git first on PATH shows read using only rev-parse, ls-tree, cat-file and config after `-C <dir>`", () => {
     const { base, env } = scratch();
     const design = makeUpstream(join(base, "design"), { files: syntheticFiles(), objectFormat: "sha1", env });
     const product = productDeclaring(base, sourceOf("design", "../design", design));
     const log = join(base, "git-calls.log");
     const bin = recordingGitDir(log);
-    const r = readUnchanged(product, { ...env, PATH: `${bin}:${env.PATH ?? ""}` }, [design.dir], "design", "DEC-1");
+    const r = readUnchanged(product, { ...env, PATH: `${bin}${delimiter}${env.PATH ?? ""}` }, [design.dir], "design", "DEC-1");
     expect(r.status).toBe(0);
     const calls = readFileSync(log, "utf8")
       .split("\n")
@@ -1649,14 +1678,15 @@ describe("upstream.js — version skew: a sibling program from another build is 
     );
   });
 
-  it("version skew: a FIFO named note.js beside upstream.js is one skew line, in bounded time (POSIX mkfifo)", () => {
+  // W50-T219: where no FIFO can be staged (Windows has none at a path) the case is reported skipped with its row;
+  // before Phase 50 it printed the row and returned, a pass.
+  it("version skew: a FIFO named note.js beside upstream.js is one skew line, in bounded time (POSIX mkfifo)", (ctx) => {
     const { product, env, commit } = matchingProduct();
     const js = hostWith({});
     const at = join(js, "..", "note.js");
     const skipped = stageShapeOrSkip("FIFO", at, "scripts/runnable-ref/upstream.test.ts: a FIFO at a sibling path (plan 44-11)");
     if (skipped !== null) {
-      console.warn(skipLine(skipped, "the directory-sibling case beside this one (the same non-blocking reader)"));
-      return;
+      ctx.skip(`W50-T219: ${skipLine(skipped, "the directory-sibling case beside this one (the same non-blocking reader)")}`);
     }
     expect(lstatSync(at).isFIFO(), "PREMISE: the planted path is a FIFO").toBe(true);
     const r = spawnSync(process.execPath, [js, "check"], { encoding: "utf8", cwd: product, env, timeout: 15_000 });
@@ -1668,7 +1698,9 @@ describe("upstream.js — version skew: a sibling program from another build is 
     );
   });
 
-  it("version skew: a dangling link named state-roll.js beside upstream.js is one skew line, never a crash", () => {
+  // W50-T220: where a symbolic link is refused the case is reported skipped with its row (before Phase 50 it printed
+  // the row and returned, a pass); windows-latest makes links, so it runs there.
+  it("version skew: a dangling link named state-roll.js beside upstream.js is one skew line, never a crash", (ctx) => {
     const { product, env, commit } = matchingProduct();
     const js = hostWith({});
     const host = join(js, "..");
@@ -1679,8 +1711,7 @@ describe("upstream.js — version skew: a sibling program from another build is 
       "scripts/runnable-ref/upstream.test.ts: a dangling link at a sibling path (plan 44-11)",
     );
     if (skipped !== null) {
-      console.warn(skipLine(skipped, "the directory-sibling case beside this one (the same presence owner)"));
-      return;
+      ctx.skip(`W50-T220: ${skipLine(skipped, "the directory-sibling case beside this one (the same presence owner)")}`);
     }
     expectMatchThen(
       runAt(js, product, env, "check"),
@@ -1760,13 +1791,11 @@ function recordedCalls(log: string): string[][] {
     .map((l) => l.split("\x1f"));
 }
 
-/** Why a case that puts a POSIX shell `git` wrapper first on PATH does not run on Windows. */
-const POSIX_WRAPPER_ONLY = "the git wrapper is a POSIX shell script, which Windows cannot run as `git` from PATH";
-
 describe("upstream.js — partial clone guard: detection runs before any object read, on either key (plan 44-12, WR-01, T-44-11)", () => {
-  if (process.platform === "win32") console.warn(`SKIPPED partial clone guard on win32: ${POSIX_WRAPPER_ONLY}`);
+  if (NO_SCRIPT_GIT !== null) console.warn(`SKIPPED W50-T158 to W50-T160, the partial clone guard: ${NO_SCRIPT_GIT}`);
 
-  it.skipIf(process.platform === "win32")(
+  // W50-T158: platform, the case counts git calls through a POSIX shell `git` wrapper first on PATH; measured by NO_SCRIPT_GIT.
+  it.skipIf(NO_SCRIPT_GIT !== null)(
     "partial clone guard: under a git that reports 2.44, a partial clone is refused before `^{commit}` is peeled, no ls-tree or cat-file runs, and nothing is fetched",
     () => {
       const { base, env } = scratch();
@@ -1778,7 +1807,7 @@ describe("upstream.js — partial clone guard: detection runs before any object 
       expect(plainGit(clone, ["cat-file", "-e", pinnedBlob], noLazy).status, "PREMISE: the pinned blob is not in the clone").not.toBe(0);
       const log = join(base, "git-calls.log");
       const bin = versionedGitDir(log, "2.44.0");
-      const wrapped = { ...env, PATH: `${bin}:${env.PATH ?? ""}` };
+      const wrapped = { ...env, PATH: `${bin}${delimiter}${env.PATH ?? ""}` };
       expect(plainGit(clone, ["version"], wrapped).stdout, "PREMISE: the wrapper reports git 2.44").toBe("git version 2.44.0\n");
       writeFileSync(log, "");
       const product = productDeclaring(base, sourceOf("design", "../design", origin));
@@ -1798,7 +1827,8 @@ describe("upstream.js — partial clone guard: detection runs before any object 
     },
   );
 
-  it.skipIf(process.platform === "win32")(
+  // W50-T159: platform, the case counts git calls through a POSIX shell `git` wrapper first on PATH; measured by NO_SCRIPT_GIT.
+  it.skipIf(NO_SCRIPT_GIT !== null)(
     "partial clone guard: a full repository marked only by `extensions.partialClone` is refused under a git that reports 2.44, and matches under the host git",
     () => {
       const { base, env } = scratch();
@@ -1811,7 +1841,7 @@ describe("upstream.js — partial clone guard: detection runs before any object 
       const product = productDeclaring(base, sourceOf("design", "../design", design));
       const log = join(base, "git-calls.log");
       const bin = versionedGitDir(log, "2.44.0");
-      expectUnknown(checkUnchanged(product, { ...env, PATH: `${bin}:${env.PATH ?? ""}` }, [design.dir]), OLDER_GIT_REASON);
+      expectUnknown(checkUnchanged(product, { ...env, PATH: `${bin}${delimiter}${env.PATH ?? ""}` }, [design.dir]), OLDER_GIT_REASON);
       const peel = recordedCalls(log).findIndex((c) => c.some((a) => a.endsWith("^{commit}")));
       expect(peel, "no ^{commit} peel ran before the refusal").toBe(-1);
       const host = checkUnchanged(product, env, [design.dir]);
@@ -1825,7 +1855,8 @@ describe("upstream.js — partial clone guard: detection runs before any object 
     },
   );
 
-  it.skipIf(process.platform === "win32")(
+  // W50-T160: platform, the case counts git calls through a POSIX shell `git` wrapper first on PATH; measured by NO_SCRIPT_GIT.
+  it.skipIf(NO_SCRIPT_GIT !== null)(
     "partial clone guard: a promisor key set to `false` is not a partial clone: under a git that reports 2.44 the source matches and the version is never asked",
     () => {
       const { base, env } = scratch();
@@ -1835,7 +1866,7 @@ describe("upstream.js — partial clone guard: detection runs before any object 
       const product = productDeclaring(base, sourceOf("design", "../design", design));
       const log = join(base, "git-calls.log");
       const bin = versionedGitDir(log, "2.44.0");
-      const r = checkUnchanged(product, { ...env, PATH: `${bin}:${env.PATH ?? ""}` }, [design.dir]);
+      const r = checkUnchanged(product, { ...env, PATH: `${bin}${delimiter}${env.PATH ?? ""}` }, [design.dir]);
       expect(r.stderr).toBe("");
       expect(r.stdout).toBe(`match design ${design.commit}\n`);
       expect(r.status).toBe(0);
@@ -1889,7 +1920,7 @@ describe("upstream.js — source stat: a stat that fails is that source's own `U
 // carries the path and echoes all of its arguments.
 
 describe("upstream.js — git message: a git error never echoes a listed path (plan 44-12, T-44-38, UP-05)", () => {
-  if (process.platform === "win32") console.warn(`SKIPPED git message on win32: ${POSIX_WRAPPER_ONLY}`);
+  if (NO_SCRIPT_GIT !== null) console.warn(`SKIPPED W50-T161 and W50-T162, the git message cases: ${NO_SCRIPT_GIT}`);
 
   /** The token the wrapper fails on: a word of the prose-like listed path. */
   const TOKEN = "SYSTEM-NOTE";
@@ -1908,14 +1939,15 @@ describe("upstream.js — git message: a git error never echoes a listed path (p
   /** The environment with failingGitDir first on PATH, after checking that the wrapper does echo the listed path. */
   function failingEnv(base: string, env: NodeJS.ProcessEnv, dir: string): NodeJS.ProcessEnv {
     const bin = failingGitDir(join(base, "git-calls.log"), TOKEN);
-    const failing = { ...env, PATH: `${bin}:${env.PATH ?? ""}` };
+    const failing = { ...env, PATH: `${bin}${delimiter}${env.PATH ?? ""}` };
     const echoed = plainGit(dir, ["ls-tree", "HEAD", "--", CELL_SENTINEL_PATH], failing);
     expect(echoed.status, "PREMISE: the wrapper fails a call carrying the token").toBe(128);
     expect(echoed.stderr, "PREMISE: the wrapper echoes the listed path on stderr").toContain(CELL_SENTINEL_PATH);
     return failing;
   }
 
-  it.skipIf(process.platform === "win32")(
+  // W50-T161: platform, the case counts git calls through a POSIX shell `git` wrapper first on PATH; measured by NO_SCRIPT_GIT.
+  it.skipIf(NO_SCRIPT_GIT !== null)(
     "git message: `check` prints one `git ls-tree failed` line naming `<listed path>` at exit 2, and the path reaches neither stream",
     () => {
       const { base, env } = scratch();
@@ -1926,7 +1958,8 @@ describe("upstream.js — git message: a git error never echoes a listed path (p
     },
   );
 
-  it.skipIf(process.platform === "win32")(
+  // W50-T162: platform, the case counts git calls through a POSIX shell `git` wrapper first on PATH; measured by NO_SCRIPT_GIT.
+  it.skipIf(NO_SCRIPT_GIT !== null)(
     "git message: `read design DEC-9` exits 2 with one `Error:` line naming `<listed path>`, and the path reaches neither stream",
     () => {
       const { base, env } = scratch();
@@ -2151,7 +2184,9 @@ describe("upstream.js — requests: the carry list (plan 45-01, BR-04, D-12)", (
     expect(r.status).toBe(2);
   });
 
-  it.skipIf(process.platform === "win32")(
+  // W50-T163: a partial case. The output and the unchanged digest are asserted on every OS; only the zero-call half
+  // needs the recording git, a POSIX shell script (NO_SCRIPT_GIT), and where it cannot run that half is printed.
+  it(
     "(f) requests spawns no git and writes nothing: a recording git sees zero calls and the product digest is unchanged",
     () => {
       const { base, env } = scratch();
@@ -2160,17 +2195,19 @@ describe("upstream.js — requests: the carry list (plan 45-01, BR-04, D-12)", (
         "BR-2.md": buildRequestText({ id: "BR-2", status: "answered" }),
       });
       const log = join(base, "git-calls.log");
-      const bin = recordingGitDir(log);
+      const bin = NO_SCRIPT_GIT === null ? recordingGitDir(log) : null;
       const before = treeDigest(product);
-      const r = upstream(product, { ...env, PATH: `${bin}:${env.PATH ?? ""}` }, "requests");
+      const r = upstream(product, bin === null ? env : { ...env, PATH: `${bin}${delimiter}${env.PATH ?? ""}` }, "requests");
       expect(r.stdout).toBe("carry BR-1 design: open since 2026-12-01\n");
       expect(r.status).toBe(1);
-      expect(readFileSync(log, "utf8"), "requests spawned no git process").toBe("");
+      if (bin === null) console.warn(`SKIPPED W50-T163, the zero-git-call half: ${NO_SCRIPT_GIT}`);
+      else expect(readFileSync(log, "utf8"), "requests spawned no git process").toBe("");
       expect(treeDigest(product)).toBe(before);
     },
   );
 
-  it.skipIf(process.platform === "win32")(
+  // W50-T164: runs on every OS; windows-latest makes symbolic links (plan 50-07), so the old win32 guard is gone.
+  it(
     "a folder that is a symbolic link exits 2 with nothing on stdout and one `Error: ` line, and a linked record is refused",
     () => {
       const { base, env } = scratch();
@@ -2565,7 +2602,9 @@ describe("upstream.js — requests: the answer proposal after a pin move (plan 4
     expect(r.stdout, outcome(r)).toBe(`pin-moved BR-1 design: no listed ID changed (raised at ${a}, pin now ${b})\n`);
   });
 
-  it.skipIf(process.platform === "win32")(
+  // W50-T165: a partial case, as W50-T163. The output is asserted on every OS; only the no-git half needs the
+  // recording git (NO_SCRIPT_GIT), and where it cannot run that half is printed.
+  it(
     "[EDGE BR-05/adjacency] a carried request raised at the pin now prints neither line, and requests spawns no git",
     () => {
       const { base, env } = scratch();
@@ -2573,11 +2612,12 @@ describe("upstream.js — requests: the answer proposal after a pin move (plan 4
       const b = commits[1] as string;
       const product = productWithRequests(base, carriedAt("BR-1", b, ["DEC-1"]), pinnedDesign(dir, "../design", b, env));
       const log = join(base, "git-calls.log");
-      const bin = recordingGitDir(log);
-      const r = upstream(product, { ...env, PATH: `${bin}:${env.PATH ?? ""}` }, "requests");
+      const bin = NO_SCRIPT_GIT === null ? recordingGitDir(log) : null;
+      const r = upstream(product, bin === null ? env : { ...env, PATH: `${bin}${delimiter}${env.PATH ?? ""}` }, "requests");
       expect(r.stdout, outcome(r)).toBe("no build request needs a human (1 on file)\n");
       expect(r.status, outcome(r)).toBe(0);
-      expect(readFileSync(log, "utf8"), "the pin has not moved, so no git runs").toBe("");
+      if (bin === null) console.warn(`SKIPPED W50-T165, the no-git half: ${NO_SCRIPT_GIT}`);
+      else expect(readFileSync(log, "utf8"), "the pin has not moved, so no git runs").toBe("");
     },
   );
 
@@ -2625,7 +2665,8 @@ describe("upstream.js — requests: the answer proposal after a pin move (plan 4
     expect(r.status, outcome(r)).toBe(2);
   });
 
-  it.skipIf(process.platform === "win32")(
+  // W50-T166: platform, the case counts git calls through a POSIX shell `git` wrapper first on PATH; measured by NO_SCRIPT_GIT.
+  it.skipIf(NO_SCRIPT_GIT !== null)(
     "subcommands: a recording git shows only rev-parse, ls-tree, cat-file, config, version and merge-base after `-C <dir>` for requests",
     () => {
       const { base, env } = scratch();
@@ -2634,7 +2675,7 @@ describe("upstream.js — requests: the answer proposal after a pin move (plan 4
       const product = productWithRequests(base, carriedAt("BR-1", a, ["DEC-1"]), pinnedDesign(dir, "../design", b, env));
       const log = join(base, "git-calls.log");
       const bin = recordingGitDir(log);
-      const r = upstream(product, { ...env, PATH: `${bin}:${env.PATH ?? ""}` }, "requests");
+      const r = upstream(product, { ...env, PATH: `${bin}${delimiter}${env.PATH ?? ""}` }, "requests");
       expect(r.stdout, outcome(r)).toBe(`answer-candidate BR-1 design: changed DEC-1 (raised at ${a}, pin now ${b})\n`);
       const calls = recordedCalls(log);
       expect(calls.length, "CONTROL: the recorder saw the git calls").toBeGreaterThan(0);

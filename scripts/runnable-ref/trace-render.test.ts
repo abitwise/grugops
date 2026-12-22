@@ -250,7 +250,7 @@ describe("trace-render.js — skipped notes and unreadable tasks are counted and
 
   // Plan 37-21 (CR-01): rewritten, not deleted. It asserted exit 0 with the refused task named on stdout and the
   // rest rendered; a refused task is now a read failure that stops the render, named on stderr.
-  it("a task whose name the reader refuses stops the render: exit 2, named on stderr with control characters removed, the earlier render unchanged", () => {
+  it("a task whose name the reader refuses stops the render: exit 2, named on stderr with control characters removed, the earlier render unchanged", (ctx) => {
     const root = renderedRepo();
     const earlier = readFileSync(join(root, TRACE_DIR_REL, "ABC-001.md"), "utf8");
     const before = treeDigest(root);
@@ -260,8 +260,7 @@ describe("trace-render.js — skipped notes and unreadable tasks are counted and
       "scripts/runnable-ref/trace-render.test.ts: a task named with control characters (plan 37-06)",
     );
     if (skipped !== null) {
-      console.warn(skipLine(skipped, "scripts/trace-model.test.ts's failing-task case (the same catch)"));
-      return;
+      ctx.skip(`W50-T221: ${skipLine(skipped, "scripts/trace-model.test.ts's failing-task case (the same catch)")}`);
     }
     const planted = treeDigest(root);
     const r = run(root);
@@ -309,20 +308,19 @@ describe("trace-render.js — could not run: exit 2, nothing on stdout, nothing 
     expect(existsSync(join(root, TRACEABILITY_REL))).toBe(false);
   });
 
-  it("a FIFO at the index path is refused by its lstat and never opened", () => {
+  it("a FIFO at the index path is refused by its lstat and never opened", (ctx) => {
     const root = twoRootRepo();
     const at = join(root, TRACEABILITY_REL);
     const skipped = stageShapeOrSkip("FIFO", at, "scripts/runnable-ref/trace-render.test.ts: a FIFO at the index (plan 37-06)");
     if (skipped !== null) {
-      console.warn(skipLine(skipped, "the directory-at-a-planned-path case (the same lstat-before-write rule)"));
-      return;
+      ctx.skip(`W50-T222: ${skipLine(skipped, "the directory-at-a-planned-path case (the same lstat-before-write rule)")}`);
     }
     expectRefused(root, [root], `${TRACEABILITY_REL} is present and is not a regular file`);
   });
 
   // Plan 37-33 (D-20): rewritten, not deleted. It expected "resolves outside the repository root"; a link at the
   // trace directory is now refused from its lstat, whatever it points to, with the root-chain reason.
-  it("a symlinked trace directory pointing outside the repository root is refused by name", () => {
+  it("a symlinked trace directory pointing outside the repository root is refused by name", (ctx) => {
     const root = twoRootRepo();
     const outside = mkTmp("grugops-trace-render-outside-");
     const skipped = stageSymlinkOrSkip(
@@ -332,8 +330,7 @@ describe("trace-render.js — could not run: exit 2, nothing on stdout, nothing 
       "scripts/runnable-ref/trace-render.test.ts: the trace directory (plan 37-06)",
     );
     if (skipped !== null) {
-      console.warn(skipLine(skipped, "scripts/runnable-ref/state-check.test.ts's outside-root cases (the same locate rule)"));
-      return;
+      ctx.skip(`W50-T223: ${skipLine(skipped, "scripts/runnable-ref/state-check.test.ts's outside-root cases (the same locate rule)")}`);
     }
     expectRefused(null, [root], `the trace directory ${TRACE_DIR_REL} cannot be used: ${TRACE_DIR_REL} ${ctxio.ROOT_CHAIN_LINK_REFUSAL}`);
     expect(readdirSync(outside)).toEqual([]);
@@ -342,7 +339,7 @@ describe("trace-render.js — could not run: exit 2, nothing on stdout, nothing 
 
   // Plan 37-33 (D-20): rewritten, not deleted. It expected "resolves outside the repository root"; a link at the
   // context root is now refused from its lstat, whatever it points to, with the root-chain reason.
-  it("a symlinked context root pointing outside the repository root is refused by name", () => {
+  it("a symlinked context root pointing outside the repository root is refused by name", (ctx) => {
     const root = repo();
     const outside = mkTmp("grugops-trace-render-outside-ctx-");
     mkdirSync(join(root, dirname(CONTEXT_REL)), { recursive: true });
@@ -353,8 +350,7 @@ describe("trace-render.js — could not run: exit 2, nothing on stdout, nothing 
       "scripts/runnable-ref/trace-render.test.ts: the live context root (plan 37-06)",
     );
     if (skipped !== null) {
-      console.warn(skipLine(skipped, "the trace-directory case beside this one (the same locate rule)"));
-      return;
+      ctx.skip(`W50-T223: ${skipLine(skipped, "the trace-directory case beside this one (the same locate rule)")}`);
     }
     expectRefused(root, [root], `the context root ${CONTEXT_REL} cannot be used: ${CONTEXT_REL} ${ctxio.ROOT_CHAIN_LINK_REFUSAL}`);
   });
@@ -450,7 +446,7 @@ describe("trace-render.js --check — read-only: 0 fresh, 1 naming each differen
   // Plan 37-21 (CR-01): rewritten and retitled, not deleted. It asserted --check exit 0 with the refused task
   // named on stdout; a compare over a partial read is not a compare (D-12), so --check now exits 2, named on
   // stderr. The unsealed note stays a trust skip, counted on stdout by the render before the bad task exists.
-  it("an unsealed note and a refused task name are counted and named, and --check exits 2", () => {
+  it("an unsealed note and a refused task name are counted and named, and --check exits 2", (ctx) => {
     const root = twoRootRepo();
     plant(root, CONTEXT_REL, "taskC", "hand", noteText("hand", ["ABC-003"], false));
     const rendered = run(root);
@@ -465,8 +461,7 @@ describe("trace-render.js --check — read-only: 0 fresh, 1 naming each differen
     if (skipped !== null) {
       expect(r.status, r.stdout + r.stderr).toBe(0);
       expect(r.stdout).toContain("unsealed 1");
-      console.warn(skipLine(skipped, "the write-mode refused-task case above (the same catch)"));
-      return;
+      ctx.skip(`W50-T221: ${skipLine(skipped, "the write-mode refused-task case above (the same catch)")}`);
     }
     expect(r.status, r.stdout + r.stderr).toBe(2);
     expect(r.stdout).toBe("");
@@ -475,14 +470,13 @@ describe("trace-render.js --check — read-only: 0 fresh, 1 naming each differen
     expect(r.stderr).not.toContain("UNREADABLE NOTE");
   });
 
-  it("a FIFO at a planned trace file path makes --check exit 2 naming it, and it is never opened", () => {
+  it("a FIFO at a planned trace file path makes --check exit 2 naming it, and it is never opened", (ctx) => {
     const root = renderedRepo();
     const at = join(root, TRACE_DIR_REL, "ABC-001.md");
     rmSync(at);
     const skipped = stageShapeOrSkip("FIFO", at, "scripts/runnable-ref/trace-render.test.ts: a FIFO at a trace file under --check (plan 37-07)");
     if (skipped !== null) {
-      console.warn(skipLine(skipped, "the write-mode FIFO-at-the-index case (the same lstat-before-open rule)"));
-      return;
+      ctx.skip(`W50-T222: ${skipLine(skipped, "the write-mode FIFO-at-the-index case (the same lstat-before-open rule)")}`);
     }
     const r = run(root, "--check");
     expect(r.status, r.stdout + r.stderr).toBe(2);
@@ -490,13 +484,12 @@ describe("trace-render.js --check — read-only: 0 fresh, 1 naming each differen
     expect(r.stderr).toContain(`${TRACE_DIR_REL}/ABC-001.md is present and is not a regular file`);
   });
 
-  it("a FIFO at an unplanned name in the trace directory makes --check exit 2 naming it, and it is never opened", () => {
+  it("a FIFO at an unplanned name in the trace directory makes --check exit 2 naming it, and it is never opened", (ctx) => {
     const root = renderedRepo();
     const at = join(root, TRACE_DIR_REL, "ABC-077.md");
     const skipped = stageShapeOrSkip("FIFO", at, "scripts/runnable-ref/trace-render.test.ts: a FIFO extra under --check (plan 37-07)");
     if (skipped !== null) {
-      console.warn(skipLine(skipped, "the FIFO-at-a-planned-path case beside this one"));
-      return;
+      ctx.skip(`W50-T222: ${skipLine(skipped, "the FIFO-at-a-planned-path case beside this one")}`);
     }
     const r = run(root, "--check");
     expect(r.status, r.stdout + r.stderr).toBe(2);
@@ -585,15 +578,30 @@ describe("trace-render.js — never destroys hand-written content, never folds t
 /** A V8 stack frame line: an uncaught throw printed by Node. A could-not-run line never holds one. */
 const V8_FRAME = /^\s+at .+:\d+:\d+\)?$/m;
 
-/** chmod 000 cannot deny root, and Windows has no POSIX mode bits: the CR-02 cases need neither. */
-const CR02_SKIP =
-  process.platform === "win32"
-    ? "Windows has no POSIX mode bits"
-    : process.getuid?.() === 0
-      ? "running as root, which chmod 000 cannot deny"
-      : null;
+/**
+ * W50-T151 to W50-T155: platform. The CR-02, CR-01 and IN-11 mode cases need a directory at mode 000 (or 0444, no
+ * search bit) to deny this process a listing or an lstat. Measured with the corpus capability `chmod 000 enforcement`:
+ * root is not denied, and Windows maps chmod onto a read-only attribute, so a mode-000 directory is still listed there
+ * (plan 50-07). Before Phase 50 the condition read the platform name or root.
+ */
+const CR02_SKIP = hostCapabilityOrSkip(
+  "chmod 000 enforcement",
+  "scripts/runnable-ref/trace-render.test.ts: the CR-02, CR-01 and IN-11 mode-000 and mode-0444 cases",
+);
 if (CR02_SKIP !== null) {
-  console.warn(`SKIP scripts/runnable-ref/trace-render.test.ts CR-02 cases: ${CR02_SKIP}.`);
+  console.warn(`W50-T151 to W50-T155: ${skipLine(CR02_SKIP, "scripts/runnable-ref/state-check.test.ts's CR-01 mode-000 rows (the same failed-task rule)")}`);
+}
+
+/**
+ * The W50 id of a skip a case of this file reports (Phase 50, D-05): a control byte in a name W50-T221, a FIFO or a
+ * device W50-T222, a symbolic link W50-T223, and chmod 000 W50-T236. Before Phase 50 these cases printed the row and
+ * returned, a pass.
+ */
+function w50Id(s: SkipEntry): string {
+  if (s.shape === "chmod 000 enforcement") return "W50-T236";
+  if (s.shape === "control byte in a path component") return "W50-T221";
+  if (/symlink|link/.test(s.shape) && !/character device/.test(s.shape)) return "W50-T223";
+  return "W50-T222";
 }
 
 describe("CR-02: an unreadable context root is could-not-run (exit 2), in both modes", () => {
@@ -827,14 +835,13 @@ describe("READ-1: every I/O arm of the note reader stops the render and the comp
   });
 
   for (const row of ARM_ROWS) {
-    it(`${row.rootRel}: a note under the ${row.arm} arm makes write exit 2 with the digest unchanged, --check exit 2, state-check trace-not-compared`, () => {
+    it(`${row.rootRel}: a note under the ${row.arm} arm makes write exit 2 with the digest unchanged, --check exit 2, state-check trace-not-compared`, (ctx) => {
       ioRowsRun += 1;
       expect(row.build, `no fixture builder for the I/O arm ${row.arm}`).toBeDefined();
       const { root, notesDir } = armRepo(row.rootRel);
       const shape = (row.build as ShapeBuilder)(notesDir, `${POSITION} (${row.arm}, ${row.rootRel})`);
       if (shape.skip !== null) {
-        console.warn(skipLine(shape.skip, "the other I/O arm rows of this table (the same read-failure rule)"));
-        return;
+        ctx.skip(`${w50Id(shape.skip)}: ${skipLine(shape.skip, "the other I/O arm rows of this table (the same read-failure rule)")}`);
       }
       const before = treeDigest(root);
       const indexBefore = readFileSync(join(root, TRACEABILITY_REL), "utf8");
@@ -1097,7 +1104,7 @@ function expectRefusedTask(
 
 describe("CR-03: a dangling notes link is a failed task, never a task with no notes", () => {
   for (const rootRel of CONTEXT_ROOT_RELS) {
-    it(`${rootRel}: render, rename the link's target, render again: exit 2 naming the task and the link, nothing removed, never fresh`, () => {
+    it(`${rootRel}: render, rename the link's target, render again: exit 2 naming the task and the link, nothing removed, never fresh`, (ctx) => {
       const root = stateBaseRepo(true);
       const taskDir = join(root, ...rootRel.split("/"), "taskA");
       mkdirSync(join(taskDir, "real-notes"), { recursive: true });
@@ -1109,8 +1116,7 @@ describe("CR-03: a dangling notes link is a failed task, never a task with no no
         `${CR03_POSITION} (${rootRel})`,
       );
       if (skip !== null) {
-        console.warn(skipLine(skip, "the CR-01 rows of this file (the same failed-task rule)"));
-        return;
+        ctx.skip(`W50-T223: ${skipLine(skip, "the CR-01 rows of this file (the same failed-task rule)")}`);
       }
       const first = run(root);
       expect(first.status, `PREMISE: the linked notes render: ${first.stdout}${first.stderr}`).toBe(0);
@@ -1215,7 +1221,7 @@ let taskShapeRowsRun = 0;
 
 describe("CR-04: a context-root entry that is not a task directory is a failed task, never dropped", () => {
   for (const rootRel of CONTEXT_ROOT_RELS) {
-    it(`${rootRel}: taskA replaced by a link to an in-root directory holding the same note: exit 2 naming the link, nothing removed, never fresh`, () => {
+    it(`${rootRel}: taskA replaced by a link to an in-root directory holding the same note: exit 2 naming the link, nothing removed, never fresh`, (ctx) => {
       const { root, rootDir } = renderedTaskRepo(rootRel);
       renameSync(join(rootDir, "taskA"), join(root, "moved-task"));
       const skip = stageSymlinkOrSkip(
@@ -1225,8 +1231,7 @@ describe("CR-04: a context-root entry that is not a task directory is a failed t
         `${CR04_POSITION} (${rootRel})`,
       );
       if (skip !== null) {
-        console.warn(skipLine(skip, "the task-position rows of this describe"));
-        return;
+        ctx.skip(`W50-T223: ${skipLine(skip, "the task-position rows of this describe")}`);
       }
       expect(lstatSync(join(rootDir, "taskA")).isSymbolicLink(), "PREMISE: taskA is a link").toBe(true);
       expect(lstatSync(join(rootDir, "taskA", "notes", "n1.md")).isFile(), "PREMISE: the link reaches the same note").toBe(true);
@@ -1244,13 +1249,12 @@ describe("CR-04: a context-root entry that is not a task directory is a failed t
     });
 
     for (const shape of TASK_SHAPES) {
-      it(`${rootRel}: ${shape.label} beside a rendered taskA is a failed task named on stderr and in trace-not-compared`, () => {
+      it(`${rootRel}: ${shape.label} beside a rendered taskA is a failed task named on stderr and in trace-not-compared`, (ctx) => {
         taskShapeRowsRun += 1;
         const { root, rootDir } = renderedTaskRepo(rootRel);
         const skip = shape.stage(root, join(rootDir, shape.name), `${CR04_POSITION} (${shape.label}, ${rootRel})`);
         if (skip !== null) {
-          console.warn(skipLine(skip, "the other task-position rows of this describe (the same failed-task rule)"));
-          return;
+          ctx.skip(`${w50Id(skip)}: ${skipLine(skip, "the other task-position rows of this describe (the same failed-task rule)")}`);
         }
         const before = treeDigest(root);
         const indexBefore = readFileSync(join(root, TRACEABILITY_REL), "utf8");
@@ -1401,7 +1405,7 @@ function reLiteral(rel: string): string {
 // root to be followed (render 0, fresh); under D-20 it is the same refusal.
 describe("IN-10: a dangling context root or ancestor is never an absent root", () => {
   for (const row of IN10_ROWS) {
-    it(`${row.link} made a dangling link after a render: write and --check exit 2 naming ${row.refused}, nothing removed; state-check trace-not-compared, never fresh`, () => {
+    it(`${row.link} made a dangling link after a render: write and --check exit 2 naming ${row.refused}, nothing removed; state-check trace-not-compared, never fresh`, (ctx) => {
       const root = stateBaseRepo(true);
       plant(root, row.noteRoot, "taskA", "n1", noteText("n1", ["ABC-1", "src/a.ts"]));
       const first = run(root);
@@ -1419,8 +1423,7 @@ describe("IN-10: a dangling context root or ancestor is never an absent root", (
         `${IN10_POSITION} (${row.link})`,
       );
       if (skip !== null) {
-        console.warn(skipLine(skip, "the CR-03 rows of this file (the same absence owner)"));
-        return;
+        ctx.skip(`W50-T223: ${skipLine(skip, "the CR-03 rows of this file (the same absence owner)")}`);
       }
       expect(lstatSync(at).isSymbolicLink(), "PREMISE: the position is a link").toBe(true);
       expect(existsSync(at), "PREMISE: the link dangles").toBe(false);
@@ -1456,7 +1459,7 @@ describe("IN-10: a dangling context root or ancestor is never an absent root", (
     });
   }
 
-  it(`${CONTEXT_ARCHIVE_REL}: a live link to a directory inside the root is refused like a dangling one (D-20): write and --check exit 2, nothing written; state-check trace-not-compared, never fresh`, () => {
+  it(`${CONTEXT_ARCHIVE_REL}: a live link to a directory inside the root is refused like a dangling one (D-20): write and --check exit 2, nothing written; state-check trace-not-compared, never fresh`, (ctx) => {
     const root = stateBaseRepo(true);
     plant(root, "archive-context-real", "taskA", "n1", noteText("n1", ["ABC-1", "src/a.ts"]));
     mkdirSync(join(root, ...GRUGOPS_ARCHIVE_REL.split("/")), { recursive: true });
@@ -1467,8 +1470,7 @@ describe("IN-10: a dangling context root or ancestor is never an absent root", (
       `${IN10_POSITION} (the live in-root link, plan 37-33)`,
     );
     if (skip !== null) {
-      console.warn(skipLine(skip, "the dangling rows of this describe"));
-      return;
+      ctx.skip(`W50-T223: ${skipLine(skip, "the dangling rows of this describe")}`);
     }
     const before = treeDigest(root);
     const { write, check, json, text } = sequenceRuns(root);
@@ -1569,7 +1571,7 @@ const CR05_TARGETS: readonly { readonly label: string; readonly shape: string; r
 describe("CR-05: a context root beneath a symbolic link below the repository root is refused, never an absent root", () => {
   for (const seq of CR05_SEQUENCES) {
     for (const target of CR05_TARGETS) {
-      it(`${seq.name}: ${seq.link} made a link to ${target.label} after a render: exit 2 naming ${seq.refused}, every trace file kept; state-check trace-not-compared, never fresh`, () => {
+      it(`${seq.name}: ${seq.link} made a link to ${target.label} after a render: exit 2 naming ${seq.refused}, every trace file kept; state-check trace-not-compared, never fresh`, (ctx) => {
         const root = stateBaseRepo(true);
         for (const n of seq.notes) plant(root, n.rootRel, n.task, "n1", noteText("n1", [n.id, "src/a.ts"]));
         const first = run(root);
@@ -1582,8 +1584,7 @@ describe("CR-05: a context root beneath a symbolic link below the repository roo
         const linkTarget = target.stage(root, at);
         const skip = stageSymlinkOrSkip(linkTarget, at, target.shape, `${CR05_POSITION} (${seq.name}, ${target.label})`);
         if (skip !== null) {
-          console.warn(skipLine(skip, "the IN-10 rows of this file (the same root-chain owner)"));
-          return;
+          ctx.skip(`W50-T223: ${skipLine(skip, "the IN-10 rows of this file (the same root-chain owner)")}`);
         }
         expect(lstatSync(at).isSymbolicLink(), "PREMISE: the position is a link").toBe(true);
         const before = treeDigest(root);
@@ -1663,7 +1664,7 @@ const TRACE_POSITION_ROWS = [`${TRACE_DIR_REL}/ABC-1.md`, TRACEABILITY_REL] as c
 
 describe("READ-1 round 2: a dangling link at a planned trace file or at the index is refused by name", () => {
   for (const rel of TRACE_POSITION_ROWS) {
-    it(`${rel} a dangling link after a render: write and --check exit 2 naming it, nothing written or removed`, () => {
+    it(`${rel} a dangling link after a render: write and --check exit 2 naming it, nothing written or removed`, (ctx) => {
       const root = stateBaseRepo(true);
       plant(root, CONTEXT_REL, "taskA", "n1", noteText("n1", ["ABC-1", "src/a.ts"]));
       const first = run(root);
@@ -1672,8 +1673,7 @@ describe("READ-1 round 2: a dangling link at a planned trace file or at the inde
       rmSync(at);
       const skip = stageSymlinkOrSkip(join(root, "gone"), at, "dangling symlink (its target does not exist)", `${IN10_POSITION} (${rel})`);
       if (skip !== null) {
-        console.warn(skipLine(skip, "the FIFO rows of this file (the same not-a-regular-file refusal)"));
-        return;
+        ctx.skip(`W50-T223: ${skipLine(skip, "the FIFO rows of this file (the same not-a-regular-file refusal)")}`);
       }
       const before = treeDigest(root);
       const write = run(root);
@@ -1700,7 +1700,7 @@ describe("READ-1 round 2: a dangling link at a planned trace file or at the inde
 const TRACER_REL = `${TRACE_DIR_REL}/ABC-1.md`;
 
 describe("READ-1 round 2: the tracer row on the root-chain owner (plan 37-34, D-20)", () => {
-  it(`${TRACER_REL} a dangling link after a render: write and --check exit 2, stdout empty, stderr names it with the owner's reason, nothing written or removed`, () => {
+  it(`${TRACER_REL} a dangling link after a render: write and --check exit 2, stdout empty, stderr names it with the owner's reason, nothing written or removed`, (ctx) => {
     const root = stateBaseRepo(true);
     plant(root, CONTEXT_REL, "taskA", "n1", noteText("n1", ["ABC-1", "src/a.ts"]));
     const first = run(root);
@@ -1709,8 +1709,7 @@ describe("READ-1 round 2: the tracer row on the root-chain owner (plan 37-34, D-
     rmSync(at);
     const skip = stageSymlinkOrSkip(join(root, "gone"), at, "dangling symlink (its target does not exist)", `${CR05_POSITION} (tracer, ${TRACER_REL})`);
     if (skip !== null) {
-      console.warn(skipLine(skip, "the FIFO rows of this file (the same not-a-regular-file refusal)"));
-      return;
+      ctx.skip(`W50-T223: ${skipLine(skip, "the FIFO rows of this file (the same not-a-regular-file refusal)")}`);
     }
     const before = treeDigest(root);
     const write = run(root);
@@ -1733,11 +1732,9 @@ describe("READ-1 round 2: a listed trace-directory name the state layout cannot 
   // relOfPath hands readText's repository-relative path to the root-chain owner, whose rootChainOf refuses a backslash
   // (the state-layout ENCODING rule). Before this case the throw reached the unexpected-throw backstop; now relOfPath
   // refuses it by name first, on the owner's own rule.
-  it("an extra generated trace file named `a\\b.md`: write and --check exit 2 naming it, never the unexpected-throw backstop, nothing written or removed", () => {
-    if (process.platform === "win32") {
-      console.warn("SKIP: a backslash is a path separator on win32 (Windows is out of scope)");
-      return;
-    }
+  // W50-T237: platform. On win32 a backslash is a path separator (path.win32), so no file name can hold one. Before
+  // Phase 50 the case printed a line and returned on win32, a pass.
+  it.skipIf(process.platform === "win32")("an extra generated trace file named `a\\b.md`: write and --check exit 2 naming it, never the unexpected-throw backstop, nothing written or removed", () => {
     const root = stateBaseRepo(true);
     plant(root, CONTEXT_REL, "taskA", "n1", noteText("n1", ["ABC-1", "src/a.ts"]));
     const first = run(root);
@@ -1832,13 +1829,12 @@ function aboveRootRepo(): { scratch: string; realRoot: string } {
 }
 
 describe("D-20: a root path through a link above the repository root still renders", () => {
-  it("trace-render given <scratch>/alias/repo (alias a link to <scratch>/real) renders 0, --check 0 fresh, state-check 0 fresh, each output equal to the run given the real path", () => {
+  it("trace-render given <scratch>/alias/repo (alias a link to <scratch>/real) renders 0, --check 0 fresh, state-check 0 fresh, each output equal to the run given the real path", (ctx) => {
     const { scratch, realRoot } = aboveRootRepo();
     const alias = join(scratch, "alias");
     const skip = stageSymlinkOrSkip(join(scratch, "real"), alias, "symlink to a directory outside the repository root", ABOVE_ROOT_POSITION);
     if (skip !== null) {
-      console.warn(skipLine(skip, "the trace-render cases given a real root path (every other case of this file)"));
-      return;
+      ctx.skip(`W50-T223: ${skipLine(skip, "the trace-render cases given a real root path (every other case of this file)")}`);
     }
     const aliasRoot = join(alias, "repo");
     expect(lstatSync(alias).isSymbolicLink(), "PREMISE: the alias is a link above the root").toBe(true);
@@ -2065,14 +2061,13 @@ function expectNoRemedy(runs: SequenceRuns): void {
 describe("IN-11: a stray context-root entry is named with its own remedy", () => {
   for (const rootRel of CONTEXT_ROOT_RELS) {
     for (const shape of STRAY_SHAPES) {
-      it(`${rootRel}: ${shape.label} beside a rendered taskA is refused with the stray-entry remedy, in both programs`, () => {
+      it(`${rootRel}: ${shape.label} beside a rendered taskA is refused with the stray-entry remedy, in both programs`, (ctx) => {
         strayRowsRun += 1;
         const { root, rootDir } = renderedTaskRepo(rootRel);
         const skip = shape.stage(root, join(rootDir, shape.name), `${IN11_POSITION} (${shape.label}, ${rootRel})`);
         if (skip !== null) {
           strayRowsSkipped += 1;
-          console.warn(skipLine(skip, "the other stray-shape rows of this describe (the same remedy rule)"));
-          return;
+          ctx.skip(`${w50Id(skip)}: ${skipLine(skip, "the other stray-shape rows of this describe (the same remedy rule)")}`);
         }
         const before = treeDigest(root);
         const indexBefore = readFileSync(join(root, TRACEABILITY_REL), "utf8");

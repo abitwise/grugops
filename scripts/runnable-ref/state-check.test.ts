@@ -11,7 +11,7 @@
 //   exit 1 → the marker is valid and at least one finding exists
 //   exit 2 → could not run, with no pass line on stdout
 
-import { describe, it, expect, afterAll } from "vitest";
+import { describe, it, expect, afterAll, type TestContext } from "vitest";
 import { spawnSync } from "node:child_process";
 import {
   chmodSync,
@@ -33,7 +33,7 @@ import { hostname, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
-import { skipLine, stageNameOrSkip, stageShapeOrSkip, stageSymlinkOrSkip, type SkipEntry } from "../check-platform-shapes.js";
+import { hostCapabilityOrSkip, skipLine, stageNameOrSkip, stageShapeOrSkip, stageSymlinkOrSkip, type SkipEntry } from "../check-platform-shapes.js";
 import {
   ARCHIVE_REL,
   BOARD_REL,
@@ -78,6 +78,17 @@ const ZERO_ROW_INDEX = renderTraceIndex([]);
 
 const CHECK_JS = join(import.meta.dirname, "state-check.js");
 const CHECK_TS = join(import.meta.dirname, "state-check.ts");
+
+/**
+ * W50-T148, W50-T149 and W50-T238: platform. A board, a notes or task directory, or a sibling program at mode 000 must
+ * deny this process a read or a listing. Measured with the corpus capability `chmod 000 enforcement`: root is not
+ * denied, and Windows maps chmod onto a read-only attribute, so a mode-000 file is still read there (plan 50-07).
+ * Before Phase 50 these conditions read the platform name or root.
+ */
+const MODE_000_SKIP = hostCapabilityOrSkip("chmod 000 enforcement", "scripts/runnable-ref/state-check.test.ts: a file or a directory at mode 000");
+if (MODE_000_SKIP !== null) {
+  console.warn(`W50-T148, W50-T149, W50-T238: ${skipLine(MODE_000_SKIP, "scripts/runnable-ref/trace-render.test.ts's CR-01 rows on a POSIX host")}`);
+}
 
 const tmpRoots: string[] = [];
 afterAll(() => {
@@ -246,9 +257,9 @@ describe("state-check.js — exit 2 is could-not-run, never paired with a pass l
     expect(r.stderr).toContain(BOARD_REL);
   });
 
-  // Skipped on win32, which keeps only a read-only attribute and still reads a mode-000 file, and as root, which
-  // reads it anyway: on both there is no unreadable file to build.
-  it.skipIf(process.platform === "win32" || process.getuid?.() === 0)("a board that is present and unreadable exits 2 naming it", () => {
+  // W50-T148: skipped where chmod 000 denies nothing (MODE_000_SKIP): on win32, which keeps only a read-only attribute
+  // and still reads a mode-000 file, and as root, which reads it anyway, there is no unreadable file to build.
+  it.skipIf(MODE_000_SKIP !== null)("a board that is present and unreadable exits 2 naming it", () => {
     const root = repo({ board: boardOfBytes(100) });
     chmodSync(join(root, BOARD_REL), 0o000);
     const r = run(root);
@@ -549,7 +560,7 @@ describe("state-check.js — every printed value is sanitized (T-37-07)", () => 
 
   // A host that refuses a control character in a file name (windows-latest) is a printed, counted skip through
   // the platform-shape corpus (plan 33-05, D-16), never a pass.
-  it("a ticket file named with ESC, BEL, DEL and a C1 character prints with them removed, in the text and the JSON", () => {
+  it("a ticket file named with ESC, BEL, DEL and a C1 character prints with them removed, in the text and the JSON", (ctx) => {
       const root = cleanRepo(LAYOUT_MARKER_CONTENT);
       const name = `ABC-0${ESC}[31m${CSI}0${BEL}${DEL}2.md`;
       const clean = "ABC-0[31m02.md";
@@ -558,8 +569,7 @@ describe("state-check.js — every printed value is sanitized (T-37-07)", () => 
         "scripts/runnable-ref/state-check.test.ts: a ticket named with control characters (plan 37-04)",
       );
       if (skipped !== null) {
-        console.warn(skipLine(skipped, "the root-argument case beside this one (the same sanitizer)"));
-        return;
+        ctx.skip(`W50-T224: ${skipLine(skipped, "the root-argument case beside this one (the same sanitizer)")}`);
       }
       const text = run(root);
       expect(text.status, text.stderr).toBe(1);
@@ -580,26 +590,28 @@ describe("state-check.js — every printed value is sanitized (T-37-07)", () => 
 });
 
 describe("state-check.js — a path that resolves outside the root is refused by name, never measured", () => {
-  /** Stage a link through the platform-shape corpus; a host without the privilege is a printed, counted skip. */
-  function linkOrSkip(target: string, at: string, position: string): boolean {
+  /**
+   * Stage a link through the platform-shape corpus; a host without the privilege reports the case skipped with the
+   * row (W50-T226; before Phase 50 the caller printed the row and returned, a pass).
+   */
+  function linkOrSkip(ctx: TestContext, target: string, at: string, position: string): void {
     const skipped = stageSymlinkOrSkip(
       target,
       at,
       "symlink leaving the repository root",
       `scripts/runnable-ref/state-check.test.ts: ${position} (plan 37-04)`,
     );
-    if (skipped !== null) console.warn(skipLine(skipped, "scripts/validate.test.ts's lstat cases (the same entry rule)"));
-    return skipped === null;
+    if (skipped !== null) ctx.skip(`W50-T226: ${skipLine(skipped, "scripts/validate.test.ts's lstat cases (the same entry rule)")}`);
   }
 
   // Plan 37-35 (D-20, flagged folder rule): rewritten, not deleted. Plan 37-04 expected "outside the repository root":
   // a link AT a listed folder is now refused from its lstat as a link on the root chain, whatever it points to.
-  it("a symlinked ticket directory pointing outside the repository root is refused as a root-chain link and never listed (plan 37-35)", () => {
+  it("a symlinked ticket directory pointing outside the repository root is refused as a root-chain link and never listed (plan 37-35)", (ctx) => {
     const root = cleanRepo(LAYOUT_MARKER_CONTENT);
     const outside = mkTmp("grugops-state-check-outside-");
     writeFileSync(join(outside, "ABC-009.md"), paddedTo("# ABC-009\n", BUDGETS.ticketBytes + 1));
     rmSync(join(root, ...TICKETS_REL.split("/")), { recursive: true, force: true });
-    if (!linkOrSkip(outside, join(root, ...TICKETS_REL.split("/")), "a ticket directory linked outside the root")) return;
+    linkOrSkip(ctx, outside, join(root, ...TICKETS_REL.split("/")), "a ticket directory linked outside the root");
     const r = run(root);
     expect(r.status, r.stderr).toBe(1);
     expect(r.stdout).toContain(`FINDING  ${TICKETS_REL}: not measured`);
@@ -608,12 +620,12 @@ describe("state-check.js — a path that resolves outside the root is refused by
     expect(r.stdout).not.toContain("65,537");
   });
 
-  it("a ticket entry linked to a file outside the root is reported as outside the root and not measured", () => {
+  it("a ticket entry linked to a file outside the root is reported as outside the root and not measured", (ctx) => {
     const root = cleanRepo(LAYOUT_MARKER_CONTENT);
     const outside = mkTmp("grugops-state-check-outside-");
     writeFileSync(join(outside, "big.md"), paddedTo("# big\n", BUDGETS.ticketBytes + 1));
     const at = join(root, ...TICKETS_REL.split("/"), "ABC-010.md");
-    if (!linkOrSkip(join(outside, "big.md"), at, "a ticket entry linked outside the root")) return;
+    linkOrSkip(ctx, join(outside, "big.md"), at, "a ticket entry linked outside the root");
     const r = run(root);
     expect(r.status, r.stderr).toBe(1);
     expect(r.stdout).toContain(`FINDING  ${TICKETS_REL}/ABC-010.md: not measured`);
@@ -621,12 +633,12 @@ describe("state-check.js — a path that resolves outside the root is refused by
     expect(r.stdout).not.toContain("65,537");
   });
 
-  it("a board linked outside the root is a finding by name and is not read", () => {
+  it("a board linked outside the root is a finding by name and is not read", (ctx) => {
     const root = cleanRepo(LAYOUT_MARKER_CONTENT);
     const outside = mkTmp("grugops-state-check-outside-");
     writeFileSync(join(outside, "board.md"), paddedTo(CLEAN_BOARD, BUDGETS.boardBytes + 1));
     rmSync(join(root, ...BOARD_REL.split("/")));
-    if (!linkOrSkip(join(outside, "board.md"), join(root, ...BOARD_REL.split("/")), "a board linked outside the root")) return;
+    linkOrSkip(ctx, join(outside, "board.md"), join(root, ...BOARD_REL.split("/")), "a board linked outside the root");
     const r = run(root);
     expect(r.status, r.stderr).toBe(1);
     expect(r.stdout).toContain(`FINDING  ${BOARD_REL}: not measured`);
@@ -634,11 +646,11 @@ describe("state-check.js — a path that resolves outside the root is refused by
     expect(r.stdout).not.toContain("24,577");
   });
 
-  it("CONTROL: a ticket entry linked inside the root is not outside the root, and is still not measured (lstat)", () => {
+  it("CONTROL: a ticket entry linked inside the root is not outside the root, and is still not measured (lstat)", (ctx) => {
     const root = cleanRepo(LAYOUT_MARKER_CONTENT);
     const target = join(root, ...TICKETS_REL.split("/"), "ABC-001.md");
     const at = join(root, ...TICKETS_REL.split("/"), "ABC-011.md");
-    if (!linkOrSkip(target, at, "a ticket entry linked inside the root")) return;
+    linkOrSkip(ctx, target, at, "a ticket entry linked inside the root");
     const r = run(root);
     expect(r.status, r.stderr).toBe(1);
     expect(r.stdout).toContain(`FINDING  ${TICKETS_REL}/ABC-011.md: not measured`);
@@ -649,16 +661,15 @@ describe("state-check.js — a path that resolves outside the root is refused by
 
 /**
  * Stage a FIFO through the platform-shape corpus (plan 33-05, D-16): `mkfifo` followed by `isFIFO()`, so a
- * host that cannot make one prints a counted skip line instead of passing a case that measured nothing.
+ * host that cannot make one reports the case skipped with the row (W50-T225; before Phase 50 the caller printed
+ * the row and returned, a pass) instead of passing a case that measured nothing.
  */
-function fifoAtOrSkip(at: string, position: string): boolean {
+function fifoAtOrSkip(ctx: TestContext, at: string, position: string): void {
   const skipped = stageShapeOrSkip("FIFO", at, `scripts/runnable-ref/state-check.test.ts: ${position} (plan 37-04)`);
   if (skipped !== null) {
-    console.warn(skipLine(skipped, "the directory-at-the-board-path case (the same stat-before-open rule)"));
-    return false;
+    ctx.skip(`W50-T225: ${skipLine(skipped, "the directory-at-the-board-path case (the same stat-before-open rule)")}`);
   }
   expect(statSync(at).isFIFO(), "PREMISE: the planted path is not a FIFO").toBe(true);
-  return true;
 }
 
 describe("state-check.js — the build-request byte budget (plan 45-04, BR-07, T-45-11, T-45-12)", () => {
@@ -700,10 +711,10 @@ describe("state-check.js — the build-request byte budget (plan 45-04, BR-07, T
     expect(lines[0]).toContain("(BUDGETS.buildRequestBytes)");
   });
 
-  it("a FIFO named BR-2.md is reported as not a regular file in bounded time, never opened", () => {
+  it("a FIFO named BR-2.md is reported as not a regular file in bounded time, never opened", (ctx) => {
     const root = cleanRepo(LAYOUT_MARKER_CONTENT);
     mkdirSync(join(root, ...BUILD_REQUESTS_REL.split("/")), { recursive: true });
-    if (!fifoAtOrSkip(join(root, ...`${BUILD_REQUESTS_REL}/BR-2.md`.split("/")), "a FIFO in the build-request folder")) return;
+    fifoAtOrSkip(ctx, join(root, ...`${BUILD_REQUESTS_REL}/BR-2.md`.split("/")), "a FIFO in the build-request folder");
     const r = spawnSync(process.execPath, [HOST_JS, root], { encoding: "utf8", timeout: 15_000 });
     expect(r.error, "the check did not finish in bounded time: it opened the FIFO").toBeUndefined();
     expect(r.status, r.stdout).toBe(1);
@@ -847,7 +858,7 @@ describe("state-check.js — a `risk` pin in consult.lenses.pin is a consult-ris
     }
   });
 
-  it("a config that is a symbolic link to a risk-pin file is not followed and gives no consult-risk-pin finding", () => {
+  it("a config that is a symbolic link to a risk-pin file is not followed and gives no consult-risk-pin finding", (ctx) => {
     const root = cleanRepo(LAYOUT_MARKER_CONTENT);
     plant(root, `${STATE_ROOT_REL}/elsewhere/factory.config.json`, consultConfig(["risk"]));
     mkdirSync(join(root, GRUGOPS_DIR_REL), { recursive: true });
@@ -858,8 +869,7 @@ describe("state-check.js — a `risk` pin in consult.lenses.pin is a consult-ris
       "scripts/runnable-ref/state-check.test.ts: a link at the factory config (plan 47-24)",
     );
     if (skipped !== null) {
-      console.warn(skipLine(skipped, "the not-JSON and directory case beside this one (the same read rule)"));
-      return;
+      ctx.skip(`W50-T226: ${skipLine(skipped, "the not-JSON and directory case beside this one (the same read rule)")}`);
     }
     const r = run(root);
     expect(r.status, `${r.stdout}${r.stderr}`).toBe(0);
@@ -936,10 +946,10 @@ describe("state-check.js — every build-request file passes through the one gra
     expect(j.report.findings.filter((f) => f.key === "build-request-refused").map((f) => f.rel)).toEqual([`${BUILD_REQUESTS_REL}/BR-1.md`]);
   });
 
-  it("a FIFO named `pipe` is refused by its name in bounded time, never opened", () => {
+  it("a FIFO named `pipe` is refused by its name in bounded time, never opened", (ctx) => {
     const root = cleanRepo(LAYOUT_MARKER_CONTENT);
     mkdirSync(join(root, ...BUILD_REQUESTS_REL.split("/")), { recursive: true });
-    if (!fifoAtOrSkip(join(root, ...`${BUILD_REQUESTS_REL}/pipe`.split("/")), "a FIFO named pipe in the build-request folder")) return;
+    fifoAtOrSkip(ctx, join(root, ...`${BUILD_REQUESTS_REL}/pipe`.split("/")), "a FIFO named pipe in the build-request folder");
     const r = spawnSync(process.execPath, [HOST_JS, root], { encoding: "utf8", timeout: 15_000 });
     expect(r.error, "the check did not finish in bounded time: it opened the FIFO").toBeUndefined();
     expect(r.status, r.stdout).toBe(1);
@@ -947,7 +957,7 @@ describe("state-check.js — every build-request file passes through the one gra
     expect(lines, r.stdout).toEqual([`FINDING  ${BUILD_REQUESTS_REL}/pipe: refused by the build-request grammar (bad-file-name) (build-request-refused)`]);
   });
 
-  it("a symbolic link named BR-3.md is the budget's not-a-regular-file finding and is never parsed", () => {
+  it("a symbolic link named BR-3.md is the budget's not-a-regular-file finding and is never parsed", (ctx) => {
     const root = cleanRepo(LAYOUT_MARKER_CONTENT);
     plant(root, `${STATE_ROOT_REL}/elsewhere/BR-3.md`, buildRequestDoc({ id: "BR-3" }));
     mkdirSync(join(root, ...BUILD_REQUESTS_REL.split("/")), { recursive: true });
@@ -958,8 +968,7 @@ describe("state-check.js — every build-request file passes through the one gra
       "scripts/runnable-ref/state-check.test.ts: a link in the build-request folder (plan 45-04)",
     );
     if (skipped !== null) {
-      console.warn(skipLine(skipped, "the FIFO case beside this one (the same lstat rule)"));
-      return;
+      ctx.skip(`W50-T226: ${skipLine(skipped, "the FIFO case beside this one (the same lstat rule)")}`);
     }
     const r = run(root);
     expect(r.status, r.stdout).toBe(1);
@@ -1011,10 +1020,10 @@ describe("state-check.js — every build-request file passes through the one gra
 });
 
 describe("state-check.js — a FIFO at a state path never hangs the check (T-37-31)", () => {
-  it("a FIFO at the board path exits 2 naming the board, in bounded time", () => {
+  it("a FIFO at the board path exits 2 naming the board, in bounded time", (ctx) => {
     const root = cleanRepo(LAYOUT_MARKER_CONTENT);
     rmSync(join(root, ...BOARD_REL.split("/")));
-    if (!fifoAtOrSkip(join(root, ...BOARD_REL.split("/")), "a FIFO at the board path")) return;
+    fifoAtOrSkip(ctx, join(root, ...BOARD_REL.split("/")), "a FIFO at the board path");
     const r = spawnSync(process.execPath, [HOST_JS, root], { encoding: "utf8", timeout: 15_000 });
     expect(r.error, "the check did not finish in bounded time").toBeUndefined();
     expect(r.status).toBe(2);
@@ -1022,9 +1031,9 @@ describe("state-check.js — a FIFO at a state path never hangs the check (T-37-
     expect(r.stderr).toContain(BOARD_REL);
   });
 
-  it("a FIFO ending .md in the ticket directory is a finding by name, never opened", () => {
+  it("a FIFO ending .md in the ticket directory is a finding by name, never opened", (ctx) => {
     const root = cleanRepo(LAYOUT_MARKER_CONTENT);
-    if (!fifoAtOrSkip(join(root, ...TICKETS_REL.split("/"), "ABC-077.md"), "a FIFO in the ticket directory")) return;
+    fifoAtOrSkip(ctx, join(root, ...TICKETS_REL.split("/"), "ABC-077.md"), "a FIFO in the ticket directory");
     const r = spawnSync(process.execPath, [HOST_JS, root], { encoding: "utf8", timeout: 15_000 });
     expect(r.error, "the check did not finish in bounded time").toBeUndefined();
     expect(r.status).toBe(1);
@@ -1364,7 +1373,7 @@ describe("state-check.js — MOVE-ONLY: a move leaves one copy (plan 37-05, SPLI
     ]);
   });
 
-  it("a live folder linked outside the root is a finding by name and is never listed", () => {
+  it("a live folder linked outside the root is a finding by name and is never listed", (ctx) => {
     const root = cleanRepo(LAYOUT_MARKER_CONTENT);
     const outside = mkTmp("grugops-state-check-outside-");
     plant(outside, "ADR-001.md", "# ADR-001\n");
@@ -1376,8 +1385,7 @@ describe("state-check.js — MOVE-ONLY: a move leaves one copy (plan 37-05, SPLI
       "scripts/runnable-ref/state-check.test.ts: a decisions folder linked outside the root (plan 37-05)",
     );
     if (skipped !== null) {
-      console.warn(skipLine(skipped, "the outside-root cases of plan 37-04 (the same locate rule)"));
-      return;
+      ctx.skip(`W50-T226: ${skipLine(skipped, "the outside-root cases of plan 37-04 (the same locate rule)")}`);
     }
     const r = runJson(root);
     expect(r.status, r.stderr).toBe(1);
@@ -1611,7 +1619,7 @@ describe("state-check.js — a host's rendered trace is fresh, checked with the 
     expect(j.report.trace).toEqual({ compared: true, findings: [] });
   });
 
-  it("a context root linked outside the repository root is not compared: a finding by name and trace.compared false", () => {
+  it("a context root linked outside the repository root is not compared: a finding by name and trace.compared false", (ctx) => {
     const root = cleanRepo(LAYOUT_MARKER_CONTENT);
     const outside = mkTmp("grugops-state-check-outside-context-");
     plantNote(outside, "ctx", "taskA", "n1", ["ABC-001"]);
@@ -1623,8 +1631,7 @@ describe("state-check.js — a host's rendered trace is fresh, checked with the 
       "scripts/runnable-ref/state-check.test.ts: a context root linked outside the root (plan 37-09)",
     );
     if (skipped !== null) {
-      console.warn(skipLine(skipped, "the outside-root cases of plan 37-04 (the same locate rule)"));
-      return;
+      ctx.skip(`W50-T226: ${skipLine(skipped, "the outside-root cases of plan 37-04 (the same locate rule)")}`);
     }
     const j = runJson(root);
     expect(j.status).toBe(1);
@@ -1632,11 +1639,11 @@ describe("state-check.js — a host's rendered trace is fresh, checked with the 
     expect(j.report.trace.findings.map((f) => `${f.key}|${f.rel}`)).toEqual([`trace-not-compared|${CONTEXT_REL}`]);
   });
 
-  it("a FIFO at a planned trace file is exit 2 naming it, in bounded time, with nothing on stdout (T-37-32)", () => {
+  it("a FIFO at a planned trace file is exit 2 naming it, in bounded time, with nothing on stdout (T-37-32)", (ctx) => {
     const root = tracedRepo(LAYOUT_MARKER_CONTENT);
     const at = join(root, ...`${TRACE_DIR_REL}/ABC-001.md`.split("/"));
     rmSync(at);
-    if (!fifoAtOrSkip(at, "a FIFO at a planned trace file")) return;
+    fifoAtOrSkip(ctx, at, "a FIFO at a planned trace file");
     for (const extra of [[], ["--json"]]) {
       const r = spawnSync(process.execPath, [HOST_JS, root, ...extra], { encoding: "utf8", timeout: 15_000 });
       expect(r.error, "the check did not finish in bounded time").toBeUndefined();
@@ -1654,7 +1661,8 @@ describe("state-check.js — a host's rendered trace is fresh, checked with the 
     { name: "the notes directory", rel: `${CONTEXT_REL}/taskA/notes` },
     { name: "the task directory", rel: `${CONTEXT_REL}/taskA` },
   ] as const) {
-    it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+    // W50-T149: skipped where chmod 000 denies nothing (MODE_000_SKIP).
+    it.skipIf(MODE_000_SKIP !== null)(
       `CR-01: ${shape.name} at mode 000 is trace-not-compared naming the task, with and without the D-14 marker, never fresh`,
       () => {
         for (const marker of [LAYOUT_MARKER_CONTENT, undefined]) {
@@ -1694,7 +1702,7 @@ describe("state-check.js — a host's rendered trace is fresh, checked with the 
   // embedded entryPresence), so the task is one trace-not-compared finding by name, with and without the marker,
   // in both context roots (D-03), and no TRACE line says fresh.
   for (const contextRel of [CONTEXT_REL, CONTEXT_ARCHIVE_REL] as const) {
-    it(`CR-03: ${contextRel}: a dangling notes link is trace-not-compared naming the task, with and without the D-14 marker, never fresh`, () => {
+    it(`CR-03: ${contextRel}: a dangling notes link is trace-not-compared naming the task, with and without the D-14 marker, never fresh`, (ctx) => {
       for (const marker of [LAYOUT_MARKER_CONTENT, undefined]) {
         const root = cleanRepo(marker);
         const taskDir = join(root, ...contextRel.split("/"), "taskA");
@@ -1706,8 +1714,7 @@ describe("state-check.js — a host's rendered trace is fresh, checked with the 
           `scripts/runnable-ref/state-check.test.ts: the CR-03 dangling notes link (plan 37-28, ${contextRel})`,
         );
         if (skipped !== null) {
-          console.warn(skipLine(skipped, "the CR-01 rows of this describe (the same failed-task rule)"));
-          return;
+          ctx.skip(`W50-T226: ${skipLine(skipped, "the CR-01 rows of this describe (the same failed-task rule)")}`);
         }
         renderOk(root);
         expect(lstatSync(join(root, ...TRACE_DIR_REL.split("/"), "ABC-001.md")).isFile(), "PREMISE: ABC-001.md was rendered").toBe(true);
@@ -1807,7 +1814,7 @@ describe("state-check.js — a host's rendered trace is fresh, checked with the 
   let cr04RowsSkipped = 0;
   for (const contextRel of [CONTEXT_REL, CONTEXT_ARCHIVE_REL] as const) {
     for (const shape of CR04_SHAPES) {
-      it(`CR-04: ${contextRel}: ${shape.label} is trace-not-compared naming the entry, with and without the D-14 marker, never fresh`, () => {
+      it(`CR-04: ${contextRel}: ${shape.label} is trace-not-compared naming the entry, with and without the D-14 marker, never fresh`, (ctx) => {
         cr04RowsRun += 1;
         for (const marker of [LAYOUT_MARKER_CONTENT, undefined]) {
           const root = cleanRepo(marker);
@@ -1822,8 +1829,7 @@ describe("state-check.js — a host's rendered trace is fresh, checked with the 
           );
           if (skipped !== null) {
             cr04RowsSkipped += 1;
-            console.warn(skipLine(skipped, "the other CR-04 rows of this describe (the same failed-task rule)"));
-            return;
+            ctx.skip(`${skipped.shape === "FIFO" ? "W50-T225" : "W50-T226"}: ${skipLine(skipped, "the other CR-04 rows of this describe (the same failed-task rule)")}`);
           }
           const text = run(root);
           const j = runJson(root);
@@ -2066,16 +2072,12 @@ describe("state-check.js — a sibling built from other authorities is runnable-
   });
 
   // READ-1 (DC-3): a sibling that is present and cannot be read is a named finding, in bounded time, never a pass.
-  it("a sibling at mode 000 is runnable-version-skew naming `unopenable`, never a pass", () => {
+  // W50-T238: skipped where chmod 000 denies nothing (MODE_000_SKIP). Before Phase 50 the case printed a line and
+  // returned on win32 or as root, a pass.
+  it.skipIf(MODE_000_SKIP !== null)("a sibling at mode 000 is runnable-version-skew naming `unopenable`, never a pass", () => {
     const dir = siblingHost();
     const at = join(dir, "trace-render.js");
     expect(lstatSync(at).isFile(), "PREMISE: the sibling is a regular file").toBe(true);
-    if (process.platform === "win32" || process.getuid?.() === 0) {
-      console.warn(
-        `skipped: a mode-000 sibling (plan 37-24): ${process.platform === "win32" ? "chmod 000 does not deny a read on win32" : "root reads a mode-000 file"}`,
-      );
-      return;
-    }
     chmodSync(at, 0o000);
     let r: { status: number | null; stdout: string; stderr: string };
     let j: { status: number | null; stdout: string; stderr: string };
@@ -2102,14 +2104,13 @@ describe("state-check.js — a sibling built from other authorities is runnable-
     expect(skew).toHaveLength(1);
   });
 
-  it("a FIFO at a sibling path is runnable-version-skew naming `not-a-regular-file`, in bounded time", () => {
+  it("a FIFO at a sibling path is runnable-version-skew naming `not-a-regular-file`, in bounded time", (ctx) => {
     const dir = siblingHost();
     const at = join(dir, "state-roll.js");
     rmSync(at);
     const skipped = stageShapeOrSkip("FIFO", at, "scripts/runnable-ref/state-check.test.ts: a FIFO at a sibling path (plan 37-24)");
     if (skipped !== null) {
-      console.warn(skipLine(skipped, "the mode-000 sibling case beside this one (the same reader)"));
-      return;
+      ctx.skip(`W50-T225: ${skipLine(skipped, "the mode-000 sibling case beside this one (the same reader)")}`);
     }
     expect(lstatSync(at).isFIFO(), "PREMISE: the planted path is a FIFO").toBe(true);
     const r = runSiblings(dir, cleanRepo(LAYOUT_MARKER_CONTENT));
@@ -2249,7 +2250,7 @@ describe("READ-1 round 2: a dangling link at a state path is never absent (plan 
         : row.outcome === "trace-not-compared"
           ? "exit 1 with a trace-not-compared FINDING naming it with the root-chain reason"
           : `exit 1 with a FINDING naming it ${row.key ?? ""}${row.reason === "root-chain" ? " with the root-chain reason" : ""}`;
-    it(`${row.rel} a dangling link: ${title}`, () => {
+    it(`${row.rel} a dangling link: ${title}`, (ctx) => {
       danglingRowsRun += 1;
       const root = tracedRepo(LAYOUT_MARKER_CONTENT);
       row.setup?.(root);
@@ -2261,8 +2262,7 @@ describe("READ-1 round 2: a dangling link at a state path is never absent (plan 
       mkdirSync(dirname(at), { recursive: true });
       const skip = stageSymlinkOrSkip(join(root, "gone"), at, "dangling symlink (its target does not exist)", `${DANGLING_POSITION} (${row.rel})`);
       if (skip !== null) {
-        console.warn(skipLine(skip, "the CR-03 rows of trace-render.test.ts (the same absence owner)"));
-        return;
+        ctx.skip(`W50-T226: ${skipLine(skip, "the CR-03 rows of trace-render.test.ts (the same absence owner)")}`);
       }
       expect(lstatSync(at).isSymbolicLink(), "PREMISE: the position is a link").toBe(true);
       const r = run(root);
@@ -2291,7 +2291,7 @@ describe("READ-1 round 2: a dangling link at a state path is never absent (plan 
     });
   }
 
-  it("a sibling program (state-roll.js beside the state-check copy) made a dangling link: exit 1 with a runnable-version-skew FINDING naming it", () => {
+  it("a sibling program (state-roll.js beside the state-check copy) made a dangling link: exit 1 with a runnable-version-skew FINDING naming it", (ctx) => {
     const dir = siblingHost();
     const root = cleanRepo(LAYOUT_MARKER_CONTENT);
     const premise = runSiblings(dir, root);
@@ -2300,8 +2300,7 @@ describe("READ-1 round 2: a dangling link at a state path is never absent (plan 
     rmSync(at);
     const skip = stageSymlinkOrSkip(join(dir, "gone.js"), at, "dangling symlink (its target does not exist)", `${DANGLING_POSITION} (a sibling program)`);
     if (skip !== null) {
-      console.warn(skipLine(skip, "the plan 37-24 sibling rows of this file"));
-      return;
+      ctx.skip(`W50-T226: ${skipLine(skip, "the plan 37-24 sibling rows of this file")}`);
     }
     const r = runSiblings(dir, root);
     const all = `status ${r.status}\nstdout:\n${r.stdout}\nstderr:\n${r.stderr}`;
@@ -2335,9 +2334,9 @@ type ChainLinkShape = (typeof CHAIN_LINK_SHAPES)[number];
 /**
  * Replace the directory at `rel` with a symbolic link of `shape`: the original moves to a sibling scratch directory
  * outside the root (and the link names an empty outside directory, the moved content, or nothing), or to an in-root
- * sibling the checker never reads. Returns false, with a printed skip line, when the host cannot make a link.
+ * sibling the checker never reads. Returns the skip line when the host cannot make a link, null when it made one.
  */
-function linkChainPosition(root: string, rel: string, shape: ChainLinkShape, position: string): boolean {
+function linkChainPosition(root: string, rel: string, shape: ChainLinkShape, position: string): string | null {
   const at = join(root, ...rel.split("/"));
   expect(lstatSync(at).isDirectory(), `PREMISE: ${rel} is a real directory before the link`).toBe(true);
   const outside = mkTmp("grugops-state-check-chain-outside-");
@@ -2362,12 +2361,9 @@ function linkChainPosition(root: string, rel: string, shape: ChainLinkShape, pos
     described = "dangling symlink (its target does not exist)";
   }
   const skipped = stageSymlinkOrSkip(target, at, described, `scripts/runnable-ref/state-check.test.ts: ${position} (plan 37-35)`);
-  if (skipped !== null) {
-    console.warn(skipLine(skipped, "the CR-05 rows of trace-render.test.ts (the same root-chain owner)"));
-    return false;
-  }
+  if (skipped !== null) return skipLine(skipped, "the CR-05 rows of trace-render.test.ts (the same root-chain owner)");
   expect(lstatSync(at).isSymbolicLink(), `PREMISE: ${rel} is a link`).toBe(true);
-  return true;
+  return null;
 }
 
 /** The two root-chain positions above the layout marker (memory-bank/plans/.layout), derived from the owner's chain. */
@@ -2383,15 +2379,16 @@ describe("D-20: the layout marker behind a root-chain link is never read and nev
 
   for (const position of MARKER_CHAIN) {
     for (const shape of CHAIN_LINK_SHAPES) {
-      it(`${position} a link to ${shape}: exit 2 naming the layout marker and ${position} with the root-chain reason, never WARN mode`, () => {
+      it(`${position} a link to ${shape}: exit 2 naming the layout marker and ${position} with the root-chain reason, never WARN mode`, (ctx) => {
         markerCellsRun += 1;
         const root = tracedRepo(LAYOUT_MARKER_CONTENT);
         const premise = run(root);
         expect(premise.status, `PREMISE: the repository is clean\n${premise.stdout}${premise.stderr}`).toBe(0);
         expect(premise.stdout).toContain("No findings.");
-        if (!linkChainPosition(root, position, shape, `the layout marker behind a link at ${position} (${shape})`)) {
+        const refused = linkChainPosition(root, position, shape, `the layout marker behind a link at ${position} (${shape})`);
+        if (refused !== null) {
           markerCellsSkipped += 1;
-          return;
+          ctx.skip(`W50-T226: ${refused}`);
         }
         const r = run(root);
         const j = run(root, "--json");
@@ -2441,7 +2438,8 @@ describe("D-20: the layout marker behind a root-chain link is never read and nev
 // rootChainOf refuses a name holding a backslash (the state-layout ENCODING rule). Such a name is refused by name,
 // never through the unexpected-throw backstop: a record in a listed folder is an unmeasured finding naming it, and a
 // file in the trace directory is exit 2 naming it, the answer trace-render gives the same file since plan 37-34.
-// Skipped on win32, where a backslash is a path separator (Windows is out of scope).
+// W50-T150: platform. Skipped on win32, where a backslash is a path separator (path.win32), so no file name can hold
+// one; every case of this describe plants such a name.
 describe.skipIf(process.platform === "win32")("a state path name the state layout cannot hold is refused by name (plan 37-35)", () => {
   const BACKSLASH_NAME = "a\\b.md";
 
@@ -2539,15 +2537,16 @@ describe("D-20: every root-chain position as state-check sees it (plan 37-35)", 
 
   for (const position of D20_POSITIONS) {
     for (const shape of CHAIN_LINK_SHAPES) {
-      it(`${position} a link to ${shape}: named findings with the root-chain reason, exit 1 with the marker and WARN with exit 0 without it`, () => {
+      it(`${position} a link to ${shape}: named findings with the root-chain reason, exit 1 with the marker and WARN with exit 0 without it`, (ctx) => {
         positionCellsRun += 1;
         const root = positionRepo();
         const premise = run(root);
         expect(premise.status, `PREMISE: the repository is clean\n${premise.stdout}${premise.stderr}`).toBe(0);
         expect(premise.stdout).toContain("No findings.");
-        if (!linkChainPosition(root, position, shape, `the D-20 position ${position} (${shape})`)) {
+        const refused = linkChainPosition(root, position, shape, `the D-20 position ${position} (${shape})`);
+        if (refused !== null) {
           positionCellsSkipped += 1;
-          return;
+          ctx.skip(`W50-T226: ${refused}`);
         }
         const expected = D20_EXPECTED[position] ?? [];
         const compared = TRACE_COMPARED_POSITIONS.has(position);
@@ -2585,15 +2584,14 @@ describe("D-20: every root-chain position as state-check sees it (plan 37-35)", 
     }
   }
 
-  it("CONTROL, file leaf rule kept: an in-root link to a regular file holding the marker is read through, and the marker is valid", () => {
+  it("CONTROL, file leaf rule kept: an in-root link to a regular file holding the marker is read through, and the marker is valid", (ctx) => {
     const root = positionRepo();
     const at = join(root, ...LAYOUT_MARKER_REL.split("/"));
     const target = join(root, "marker-target");
     renameSync(at, target);
     const skipped = stageSymlinkOrSkip(target, at, "symlink to a regular file", "scripts/runnable-ref/state-check.test.ts: the marker as an in-root link (plan 37-35)");
     if (skipped !== null) {
-      console.warn(skipLine(skipped, "the file-follow shape cells of read-sites.test.ts"));
-      return;
+      ctx.skip(`W50-T226: ${skipLine(skipped, "the file-follow shape cells of read-sites.test.ts")}`);
     }
     const j = runJson(root);
     expect(j.status, j.stdout + j.stderr).toBe(0);
@@ -2601,7 +2599,7 @@ describe("D-20: every root-chain position as state-check sees it (plan 37-35)", 
     expect(j.report.trace).toEqual({ compared: true, findings: [] });
   });
 
-  it("CONTROL, file leaf rule kept: a link at a ticket file is still an unmeasured finding naming it, not a root-chain refusal", () => {
+  it("CONTROL, file leaf rule kept: a link at a ticket file is still an unmeasured finding naming it, not a root-chain refusal", (ctx) => {
     const root = positionRepo();
     const at = join(root, ...TICKETS_REL.split("/"), "ABC-011.md");
     const skipped = stageSymlinkOrSkip(
@@ -2611,8 +2609,7 @@ describe("D-20: every root-chain position as state-check sees it (plan 37-35)", 
       "scripts/runnable-ref/state-check.test.ts: a ticket file as an in-root link (plan 37-35)",
     );
     if (skipped !== null) {
-      console.warn(skipLine(skipped, "the plan 37-04 in-root ticket-entry control"));
-      return;
+      ctx.skip(`W50-T226: ${skipLine(skipped, "the plan 37-04 in-root ticket-entry control")}`);
     }
     const j = runJson(root);
     expect(j.status, j.stdout + j.stderr).toBe(1);
@@ -2778,12 +2775,13 @@ describe("flagged: a link at a listed folder is the folder's one finding, and no
   });
 
   for (const row of FOLDER_ROWS) {
-    it(`${row.folder} a link to ${row.shape}: exactly the folder's one finding with the root-chain reason, nothing beneath it, the trace fresh`, () => {
+    it(`${row.folder} a link to ${row.shape}: exactly the folder's one finding with the root-chain reason, nothing beneath it, the trace fresh`, (ctx) => {
       folderRowsRun += 1;
       const root = folderRepo();
-      if (!linkChainPosition(root, row.folder, row.shape, `a link at the listed folder ${row.folder} (${row.shape})`)) {
+      const refused = linkChainPosition(root, row.folder, row.shape, `a link at the listed folder ${row.folder} (${row.shape})`);
+      if (refused !== null) {
         folderRowsSkipped += 1;
-        return;
+        ctx.skip(`W50-T226: ${refused}`);
       }
       const j = runJson(root);
       const all = `status ${j.status}\n${j.stdout}\n${j.stderr}`;
@@ -2827,7 +2825,7 @@ describe("flagged: a link at .grugops/queue (plan 37-35)", () => {
   // claimed folder beneath the link, and that folder is an unqueued-not-checked finding for the same reason.
   // 2026-12-18, plan 49-12 (WR-10): two findings -> three. state-check reads the pending folder too, for a returned
   // subtask, and that folder is an unqueued-not-checked finding for the same reason.
-  it("an in-root link at .grugops/queue is one move-only-unlisted finding naming .grugops/queue/done and one unqueued-not-checked finding each naming .grugops/queue/claimed and .grugops/queue/pending, exit 1, the trace fresh", () => {
+  it("an in-root link at .grugops/queue is one move-only-unlisted finding naming .grugops/queue/done and one unqueued-not-checked finding each naming .grugops/queue/claimed and .grugops/queue/pending, exit 1, the trace fresh", (ctx) => {
     expect(dirname(QUEUE_DONE_REL), "PREMISE: .grugops/queue is the parent of the queue-done folder").toBe(QUEUE_REL);
     expect(D20_POSITIONS.includes(QUEUE_REL), "PREMISE: .grugops/queue is not a D-20 position").toBe(false);
     const root = tracedRepo(LAYOUT_MARKER_CONTENT);
@@ -2835,7 +2833,8 @@ describe("flagged: a link at .grugops/queue (plan 37-35)", () => {
     const premise = runJson(root);
     expect(premise.status, premise.stdout + premise.stderr).toBe(0);
     expect(premise.report.moveOnly[0]?.liveCount).toBe(1);
-    if (!linkChainPosition(root, QUEUE_REL, "the moved content in-root", "a link at .grugops/queue")) return;
+    const refused = linkChainPosition(root, QUEUE_REL, "the moved content in-root", "a link at .grugops/queue");
+    if (refused !== null) ctx.skip(`W50-T226: ${refused}`);
     const j = runJson(root);
     const r = run(root);
     const all = `json: status ${j.status}\n${j.stdout}\n${j.stderr}\ntext: status ${r.status}\n${r.stdout}\n${r.stderr}`;
@@ -2948,19 +2947,21 @@ function in14Repo(): string {
 let in14LinksStaged = 0;
 let in14LinksSkipped = 0;
 
-/** Move the file at `rel` to an in-root target beside the state tree and put a link to it in its place; false on a skip. */
-function in14Link(root: string, rel: string): boolean {
+/**
+ * Move the file at `rel` to an in-root target beside the state tree and put a link to it in its place; the skip line
+ * when the link was refused, null when it was staged.
+ */
+function in14Link(root: string, rel: string): string | null {
   const at = join(root, ...rel.split("/"));
   const target = join(root, `in14-target-${rel.split("/").join("-")}`);
   renameSync(at, target);
   const skipped = stageSymlinkOrSkip(target, at, "symlink to a regular file", `${IN14_POSITION} (${rel})`);
   if (skipped !== null) {
     in14LinksSkipped += 1;
-    console.warn(skipLine(skipped, "the IN-14 cells of scripts/runnable-ref/read-sites.test.ts (the same leaf rule)"));
-    return false;
+    return skipLine(skipped, "the IN-14 cells of scripts/runnable-ref/read-sites.test.ts (the same leaf rule)");
   }
   in14LinksStaged += 1;
-  return true;
+  return null;
 }
 
 /** state-check's could-not-run for a leaf link: exit 2 in text and --json, an empty stdout, stderr naming `rel`. */
@@ -2987,9 +2988,10 @@ describe("IN-14 (plan 37-41, D-21): state-check refuses a leaf link at the board
     expect(j.report.rollable).toEqual(["done", "progress"]);
   });
 
-  it("IN-14: the board as an in-root link to a regular file holding it: state-check exit 2 naming it and no ROLLABLE line; state-roll exit 2 naming it", () => {
+  it("IN-14: the board as an in-root link to a regular file holding it: state-check exit 2 naming it and no ROLLABLE line; state-roll exit 2 naming it", (ctx) => {
     const root = in14Repo();
-    if (!in14Link(root, BOARD_REL)) return;
+    const refused = in14Link(root, BOARD_REL);
+    if (refused !== null) ctx.skip(`W50-T226: ${refused}`);
     const before = in14Digest(root);
     expectLeafLinkRefused(root, BOARD_REL);
     const roll = in14Run(IN14_ROLL_JS, root);
@@ -2998,11 +3000,12 @@ describe("IN-14 (plan 37-41, D-21): state-check refuses a leaf link at the board
     expect(in14Digest(root)).toEqual(before);
   });
 
-  it("IN-14: the trace index as an in-root link: state-check exit 2 naming it; trace-render --check and write exit 2; every trace file and the index target kept", () => {
+  it("IN-14: the trace index as an in-root link: state-check exit 2 naming it; trace-render --check and write exit 2; every trace file and the index target kept", (ctx) => {
     const root = in14Repo();
     plantNote(root, CONTEXT_REL, "taskA", "n1", ["ABC-001", "src/a.ts"]);
     renderOk(root);
-    if (!in14Link(root, TRACEABILITY_REL)) return;
+    const refused = in14Link(root, TRACEABILITY_REL);
+    if (refused !== null) ctx.skip(`W50-T226: ${refused}`);
     const before = in14Digest(root);
     expect(before.get(join(...TRACE_DIR_REL.split("/"), "ABC-001.md")), "PREMISE: a rendered trace file").toMatch(/^file /);
     expectLeafLinkRefused(root, TRACEABILITY_REL);
@@ -3014,17 +3017,19 @@ describe("IN-14 (plan 37-41, D-21): state-check refuses a leaf link at the board
     expect(in14Digest(root)).toEqual(before);
   });
 
-  it("IN-14: the NFR catalog as an in-root link: state-check exit 2 naming it", () => {
+  it("IN-14: the NFR catalog as an in-root link: state-check exit 2 naming it", (ctx) => {
     const root = in14Repo();
-    if (!in14Link(root, NFR_CATALOG_REL)) return;
+    const refused = in14Link(root, NFR_CATALOG_REL);
+    if (refused !== null) ctx.skip(`W50-T226: ${refused}`);
     const before = in14Digest(root);
     expectLeafLinkRefused(root, NFR_CATALOG_REL);
     expect(in14Digest(root)).toEqual(before);
   });
 
-  it("IN-14: the progress file as an in-root link: state-check exit 1 with one not-measured finding naming it and no ROLLABLE progress line; state-roll exit 2 naming it", () => {
+  it("IN-14: the progress file as an in-root link: state-check exit 1 with one not-measured finding naming it and no ROLLABLE progress line; state-roll exit 2 naming it", (ctx) => {
     const root = in14Repo();
-    if (!in14Link(root, PROGRESS_REL)) return;
+    const refused = in14Link(root, PROGRESS_REL);
+    if (refused !== null) ctx.skip(`W50-T226: ${refused}`);
     const before = in14Digest(root);
     const r = run(root);
     expect(r.status, `${r.stdout}${r.stderr}`).toBe(1);
@@ -3041,9 +3046,10 @@ describe("IN-14 (plan 37-41, D-21): state-check refuses a leaf link at the board
     expect(in14Digest(root)).toEqual(before);
   });
 
-  it("IN-14 CONTROL: the layout marker as an in-root link to a regular file holding it is still read through (marker valid, exit 0)", () => {
+  it("IN-14 CONTROL: the layout marker as an in-root link to a regular file holding it is still read through (marker valid, exit 0)", (ctx) => {
     const root = cleanRepo(LAYOUT_MARKER_CONTENT);
-    if (!in14Link(root, LAYOUT_MARKER_REL)) return;
+    const refused = in14Link(root, LAYOUT_MARKER_REL);
+    if (refused !== null) ctx.skip(`W50-T226: ${refused}`);
     const j = runJson(root);
     expect(j.status, j.stdout + j.stderr).toBe(0);
     expect(j.report).toMatchObject({ marker: "valid", enforced: true, findings: [] });
