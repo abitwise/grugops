@@ -31,7 +31,7 @@ const WIN = process.platform === "win32";
  */
 const PACKED_TEST_TIMEOUT_MS = 1_560_000;
 if (WIN) {
-  process.stdout.write("SKIP install/packed-install.test.ts: the windows-latest packed-install job runs this check (plan 46-06)\n");
+  process.stdout.write("W50-T100: SKIP install/packed-install.test.ts: the windows-latest packed-install job runs this check (plan 46-06)\n");
 }
 
 // W50-T100: the windows-latest packed-install job runs this check (see the header).

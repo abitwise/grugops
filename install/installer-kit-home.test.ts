@@ -502,14 +502,12 @@ describe("the kit-home record: copyKit replaces only a kit it recorded, and keep
   }
 
   for (const d of RECORD_DAMAGE) {
-    it(`.grugops-kit.json that is ${d.name} is read as no record: the kit at the kit root is kept as a backup, and the run finishes`, () => {
+    it(`.grugops-kit.json that is ${d.name} is read as no record: the kit at the kit root is kept as a backup, and the run finishes`, (ctx) => {
       const c = kitHomeCase(`damage-${d.name.replace(/\W+/g, "-")}`);
       expect(install(c).status).toBe(0);
       const skip = d.plant(c);
-      if (skip !== null) {
-        console.log(skip);
-        return;
-      }
+      // W50-T257: only the FIFO damage can be refused; the baseline install above is a premise, so the case is whole.
+      if (skip !== null) ctx.skip(`W50-T257: ${skip}`);
       const r = install(c);
       expect(r.error, `the run did not finish: ${String(r.error)}`).toBeUndefined();
       expect([0, 3], `${r.stdout}\n${r.stderr}`).toContain(r.status);

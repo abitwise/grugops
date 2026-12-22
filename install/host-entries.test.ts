@@ -829,16 +829,16 @@ describe("pi-subagents check (47-11)", () => {
     expectRefused(r, before, row.target);
   });
 
-  it("47-11: --claude alone never reads either Pi file (a FIFO at the home path reports no problem)", () => {
+  it("47-11: --claude alone never reads either Pi file (a FIFO at the home path reports no problem)", (ctx) => {
     const row = hostSetRow();
     mkdirSync(at(row.home, ".pi/agent"), { recursive: true });
-    // The FIFO is staged through the platform-shape corpus (scripts/check-platform-shapes.ts), which prints a named
+    // The FIFO is staged through the platform-shape corpus (scripts/check-platform-shapes.ts), which names a
     // skip where a FIFO cannot be made, instead of spawning mkfifo directly (scripts/uat-gate-exit-contract.test.ts).
+    // The case is then reported skipped (W50-T256).
     const fifoAt = at(row.home, ".pi/agent/settings.json");
     const skipped = stageShapeOrSkip("FIFO", fifoAt, `the Pi settings file under the scratch home ${fifoAt}`);
     if (skipped !== null) {
-      console.log(skipLine(skipped, "the other Pi declaration cases in this block"));
-      return;
+      ctx.skip(`W50-T256: ${skipLine(skipped, "the other Pi declaration cases in this block")}`);
     }
     const r = runInstall(row.target, row.kitHome, [agentFlag(rowOf("claude"))], {
       home: row.home,

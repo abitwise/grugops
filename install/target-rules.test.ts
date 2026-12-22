@@ -158,15 +158,14 @@ describe("D-14: install and --migrate refuse a folder outside every work tree, b
     expect(existsSync(r.kitHome)).toBe(false);
   });
 
-  it("a FIFO named .git does not hang the detector", () => {
+  it("a FIFO named .git does not hang the detector", (ctx) => {
     const r = row();
     const dir = scratch("fifo");
     // 2026-11-28, plan 46-03: the FIFO is staged through stageShapeOrSkip, as scripts/uat-gate-exit-contract.test.ts
-    // requires of every test-side FIFO, so a host that cannot make one (win32) prints a counted skip.
+    // requires of every test-side FIFO, so on a host that cannot make one (win32) the case is reported skipped (W50-T256).
     const skipped = stageShapeOrSkip("FIFO", join(dir, ".git"), "D-14 FIFO .git case");
     if (skipped !== null) {
-      console.log(skipLine(skipped, "the GIT_DIR case above"));
-      return;
+      ctx.skip(`W50-T256: ${skipLine(skipped, "the GIT_DIR case above")}`);
     }
     const run = spawnBin(INSTALL_JS, ["--claude", "--yes"], dir, r.kitHome, { home: r.home, env: hermeticEnv(r.home, r.bin), timeoutMs: 60_000 });
     expect(run.signal, "the installer was killed: the detector blocked on the FIFO").toBeNull();

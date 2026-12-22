@@ -10670,8 +10670,9 @@ describe("kit write all-or-nothing (plan 33.1-31, D-32)", () => {
 
   // B2, end to end. Two kit names that differ only by case name one file on a case-insensitive
   // target. The pure predicate is tested in install/kit-plan-limits.test.ts; this runs only where the
-  // local filesystem holds two such names (so the synthetic kit source can carry both).
-  it("B2: two kit skills whose names differ only by case refuse the whole kit (copy, --symlink and DRY_RUN)", () => {
+  // local filesystem holds two such names (so the synthetic kit source can carry both). Elsewhere the
+  // case is reported skipped (W50-T255, T-50-33).
+  it("B2: two kit skills whose names differ only by case refuse the whole kit (copy, --symlink and DRY_RUN)", (ctx) => {
     const probe = mkTmp();
     writeFileSync(join(probe, "a"), "a");
     let caseSensitive = false;
@@ -10682,12 +10683,11 @@ describe("kit write all-or-nothing (plan 33.1-31, D-32)", () => {
       caseSensitive = false;
     }
     if (!caseSensitive) {
-      console.warn(
-        `SKIPPED B2 end-to-end: the temporary filesystem at ${tmpdir()} is case-insensitive, so a synthetic kit ` +
+      ctx.skip(
+        `W50-T255: SKIPPED B2 end-to-end: the temporary filesystem at ${tmpdir()} is case-insensitive, so a synthetic kit ` +
           `source cannot hold two names that differ only by case. The collision predicate is covered by ` +
           `install/kit-plan-limits.test.ts.`,
       );
-      return;
     }
     const src = makeSyntheticSrc();
     mkdirSync(join(src, ".claude", "skills", "GRUGOPS-GATE"), { recursive: true });
