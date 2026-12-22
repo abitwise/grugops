@@ -34,7 +34,7 @@
 // one must not be born with the same defect.
 // ─────────────────────────────────────────────────────────────────────────────────────────────
 
-import { describe, it, expect, afterAll } from "vitest";
+import { describe, it, expect, afterAll, beforeAll } from "vitest";
 import ts from "typescript";
 import { spawnSync, execFileSync } from "node:child_process";
 import {
@@ -408,6 +408,11 @@ function seededThirdImplementation(spelling: RefusalSpelling): string {
 const drivenSpellings = new Set<string>();
 
 const tmpRoots: string[] = [];
+// `.temp/` is gitignored, so a fresh checkout has none, and mkdtemp does not make its parent. Until plan
+// 50-14 this file passed only when another test file had made it first (W50-T253).
+beforeAll(() => {
+  mkdirSync(join(ROOT, ".temp"), { recursive: true });
+});
 afterAll(() => {
   for (const d of tmpRoots) rmSync(d, { recursive: true, force: true });
 });
