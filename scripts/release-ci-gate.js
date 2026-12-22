@@ -2,12 +2,12 @@
 // 46-13; INST-07, review WR-03, D-04).
 //
 //   node scripts/release-ci-gate.js
-//     exit 0 — every `test (ubuntu-latest)` job of a `ci` workflow run (event push) on GITHUB_SHA
-//              has completed and concluded `success`, at least one such job exists, every listed
-//              ci push run on GITHUB_SHA has that job, and one of those runs is from the push of
-//              GITHUB_REF_NAME (the tag).
+//     exit 0 — every `test (ubuntu-latest)` and every `test (windows-latest)` job of a `ci` workflow
+//              run (event push) on GITHUB_SHA has completed and concluded `success`, each of the
+//              two jobs exists, every listed ci push run on GITHUB_SHA has both jobs, and one of
+//              those runs is from the push of GITHUB_REF_NAME (the tag).
 //     exit 1 — such a job concluded otherwise, or a listed ci push run on GITHUB_SHA completed
-//              without that job. Red CI is such a job that concluded `failure` or `timed_out` or has
+//              without one of those jobs. Red CI is such a job that concluded `failure` or `timed_out` or has
 //              no conclusion, or such a run that completed `failure` or `startup_failure` or with no
 //              conclusion; the gate fails too on a conclusion which is not red CI (`cancelled`,
 //              `stale`, `action_required`, `skipped` or any other conclusion that is not red CI).
@@ -18,7 +18,7 @@
 //
 // It reads GITHUB_SHA, GITHUB_REF_NAME, GITHUB_REPOSITORY and GITHUB_API_URL (GitHub sets all four
 // in every run step), GH_TOKEN (the job's read-only token, passed on an `env:` line) and an optional
-// CI_GATE_TIMEOUT_MINUTES (an integer from 1 to 110; anything else means the default of 90).
+// CI_GATE_TIMEOUT_MINUTES (an integer from 1 to 260; anything else means the default of 250).
 //
 // Node stdlib ONLY — the global fetch. Zero npm dependencies. CI-only: excluded from the package
 // (`!scripts/release-ci-gate.js` in package.json `files`).
@@ -33,20 +33,27 @@
 // tests must not stage, so the release now reads CI's result. D-04 is unchanged: the release does
 // not re-run the suite, it checks that ordinary CI ran it and that it passed.
 //
-// WHY THE UBUNTU JOB AND NOT THE RUN'S CONCLUSION. A `ci` run's own conclusion includes its
-// `test (windows-latest)` leg, which is outside phase 46's scope (46-CONTEXT: CAP-02, HOST-02)
-// and failed every run when this gate was written (review IN-30). A gate on the run's conclusion
-// would tie every release to that leg. The gate therefore requires the `test (ubuntu-latest)`
-// job, the one that runs the suite this project's release depends on, and ignores the windows leg.
+// WHY THE TWO TEST JOBS AND NOT THE RUN'S CONCLUSION. A `ci` run's own conclusion includes every
+// job of the run, such as packed-install, not only the suite. The gate therefore reads the test
+// jobs by name. When phase 46 wrote it, the `test (windows-latest)` leg was outside that phase's
+// scope (46-CONTEXT: CAP-02, HOST-02) and failed every run (review IN-30), so the gate required
+// `test (ubuntu-latest)` alone and ignored the windows leg.
 //
-// The gate finds the job by its exact name, REQUIRED_CI_JOB, which ci.yml builds from its test
+// PHASE 50 (2026-12-22; D-01, WIN-02). Phase 50 made the windows leg green: full ci run
+// 50977787082 on win/50-skips at f2fb4844 concluded success on both test legs. The gate now
+// requires both, REQUIRED_CI_JOBS, and judges each one by the same rules (WHAT COUNTS): a red,
+// cancelled, timed-out or missing `test (windows-latest)` job fails the gate, naming that job, and a
+// windows job still queued or running holds it. The windows leg takes far longer than the ubuntu
+// one, so the wait and the ci-passed timeout grew with it (WHY IT WAITS).
+//
+// The gate finds the jobs by their exact names, REQUIRED_CI_JOBS, which ci.yml builds from its test
 // job's name line and its os matrix list. scripts/release-workflow.test.ts fails when the two stop
-// agreeing (review WR-11). If a ci.yml change that the test did not catch renames the job anyway,
-// every ci run completes without it and the gate fails at once (WHAT COUNTS). The FAIL line then
-// asks to check that ci.yml still names the job, because the tests themselves may be green. It asks
-// only when the run listed other jobs (review IN-26). A run that listed none, such as one that
-// completed `startup_failure` or was cancelled while still queued, started no job, so its job names
-// say nothing about ci.yml.
+// agreeing in either direction (review WR-11). If a ci.yml change that the test did not catch renames
+// a job anyway, every ci run completes without it and the gate fails at once (WHAT COUNTS). The FAIL
+// line then asks to check that ci.yml still names the job, because the tests themselves may be green.
+// It asks only when the run listed other jobs (review IN-26). A run that listed none, such as one
+// that completed `startup_failure` or was cancelled while still queued, started no job, so its job
+// names say nothing about ci.yml.
 //
 // WHY THE ACTIONS API AND `actions: read`. The check-runs list for a commit mixes the jobs of the
 // release run with the jobs of the ci runs, and the two share job names (`packed-install / ...`).
@@ -66,12 +73,16 @@
 // commit with the same ci.yml, and the strict rule still needs every counted job green; the
 // maintainer chose this note and no code change (UAT test 9). GitHub does not promise when a run is
 // created after a push, so the deadline below is only the backstop for a tag-push run that never
-// appears. Under the strict rule (WHAT COUNTS) the gate also waits for that run's ubuntu job to
-// finish, even when the main-push run is already green. The ubuntu test job took
-// 36 to 48 minutes in the five ci runs of 2026-11-28 and 2026-11-29 (review WR-06), so the gate
-// polls every 30 seconds for up to 90 minutes by default, and the ci-passed job's timeout is 120.
-// CI_GATE_TIMEOUT_MINUTES can set the wait from 1 to 110 minutes, which still leaves the job time
-// to report before its own timeout.
+// appears. Under the strict rule (WHAT COUNTS) the gate also waits for that run's test jobs to
+// finish, even when the main-push run is already green. The ubuntu test job took 36 to 48 minutes
+// in the five ci runs of 2026-11-28 and 2026-11-29 (review WR-06). The windows test job is the
+// slow one: across the 18 full ci push runs on the win/50-* branches of phase 50 it took 108.8 to
+// 197.0 minutes, the slowest being the green run 50977787082 (50-TRIAGE.md, Decisions). The gate
+// therefore polls every 30 seconds for up to 250 minutes by default, the slowest leg plus 50 minutes
+// rounded up to ten, and the ci-passed job's timeout is 270. CI_GATE_TIMEOUT_MINUTES can set the
+// wait from 1 to 260 minutes, which still leaves the job time to report before its own timeout. A
+// GitHub-hosted job may run at most 360 minutes; a windows leg slow enough to push the timeout past
+// that needs a faster suite, not a longer wait.
 //
 // The budget is fixed and counted from the start of ci-passed, not from the ci run's
 // run_started_at. A deadline taken from run_started_at would depend on API data that is absent
@@ -96,17 +107,18 @@
 // repository.
 //
 // WHAT COUNTS. Only observations whose run is on this exact commit, whose event is `push` and
-// whose job is `test (ubuntu-latest)`. The gate passes only when every counted job has completed
+// whose job is one of REQUIRED_CI_JOBS. The gate passes only when every counted job has completed
 // with `success` (review WR-05, the strict rule the maintainer chose at UAT test 4). A queued or
 // running counted job holds the gate even next to a success, because that run can still go red:
 // in the normal flow the main-push run is green before the tag-push run on the same commit
 // finishes, and a pass on the first success would never read the second. A counted job that
-// completed with any other conclusion fails the gate at once, even next to a success. The windows
-// leg is not counted, so it never holds the gate and never fails it. A listed ci push run on this
-// commit that has no counted job yet holds the gate (review WR-07), so a green run next to a run
-// whose jobs are not listed yet does not pass. A listed ci push run on this commit that has
-// completed without a `test (ubuntu-latest)` job fails the gate at once, naming the run and its
-// conclusion (review WR-10). It is red CI when the run completed `failure` or `startup_failure` or
+// completed with any other conclusion fails the gate at once, even next to a success. Each rule is
+// applied to each required job: since phase 50 a windows leg that is red, cancelled or still running
+// fails or holds the gate exactly as the ubuntu job does. A listed ci push run on this commit that
+// lacks a required job and has not completed holds the gate (review WR-07), so a green run next to a
+// run whose jobs are not listed yet does not pass. A listed ci push run on this commit that has
+// completed without one of the required jobs fails the gate at once, naming the run, its conclusion
+// and the missing job (review WR-10). It is red CI when the run completed `failure` or `startup_failure` or
 // with no conclusion. The gate reads only the run's conclusion, which does not say why the run did
 // not start its jobs. So the rule treats such a run as red
 // to stay safe, even when another run on the same commit started (review IN-22; test V1 is that case).
@@ -115,15 +127,15 @@
 // 11). Any other conclusion takes the re-run step, for example a run cancelled while still queued.
 // A run that completed `timed_out` without that job takes the re-run step
 // while a counted job that concluded `timed_out` is red (review IN-24). That job ran the suite on
-// this commit past its time limit, which the gate reads as red. A run with no `test (ubuntu-latest)`
-// job did not run that suite, so the maintainer's rule (UAT test 9: red for `failure`,
+// this commit past its time limit, which the gate reads as red. A run without a required job did
+// not run that leg of the suite, so the maintainer's rule (UAT test 9: red for `failure`,
 // `startup_failure` or no conclusion, the re-run step otherwise) sends it to the re-run step, whose
 // remedy for that conclusion is the next version. Only a run that has not completed, or that
-// reports no status, keeps the wait. The run-level state is read only for a run with no counted
-// job: a run whose ubuntu job is green passes even when the run as a whole completed `failure`
-// because of its windows leg, as both ci runs on the 3.1.0-rc.1 commit did. In the one sample read,
-// run 46276278011 and its ubuntu job were both
-// created at 2026-11-29T15:04:03Z, which is why the wait for a missing job is usually short; the
+// reports no status, keeps the wait. The run-level state is read only for a run that lacks a
+// required job: a run whose two test jobs are green passes even when the run as a whole completed
+// `failure` because of another job. Both ci runs on the 3.1.0-rc.1 commit completed `failure`
+// because of their windows leg; they passed the phase 46 gate and would fail it now. In the one
+// sample read, run 46276278011 and its ubuntu job were both created at 2026-11-29T15:04:03Z, which is why the wait for a missing job is usually short; the
 // gate does not rely on it. A list longer than one page is refused rather than judged in part,
 // because the part not read could hold the failure.
 //
@@ -156,14 +168,24 @@
 import { isEntrypoint } from "./is-entry.js";
 /** The workflow file whose result the release requires. */
 export const CI_WORKFLOW_FILE = "ci.yml";
-/** The one job of that workflow that must have concluded `success` on the tagged commit. */
-export const REQUIRED_CI_JOB = "test (ubuntu-latest)";
-/** Seconds between polls while the required job has not finished. */
+/**
+ * The jobs of that workflow that must each have concluded `success` on the tagged commit, in every
+ * listed ci push run on it (phase 50, D-01, WIN-02). scripts/release-workflow.test.ts pins this list
+ * to the names ci.yml's test matrix produces, in both directions.
+ */
+export const REQUIRED_CI_JOBS = ["test (ubuntu-latest)", "test (windows-latest)"];
+/** Seconds between polls while a required job has not finished. */
 export const POLL_SECONDS = 30;
-/** Minutes the gate waits for the required jobs before it fails. The ci-passed job's timeout is 120. */
-export const DEFAULT_TIMEOUT_MINUTES = 90;
-/** The largest CI_GATE_TIMEOUT_MINUTES honored, so the gate always reports before its job times out. */
-export const MAX_TIMEOUT_MINUTES = 110;
+/**
+ * Minutes the gate waits for the required jobs before it fails: the slowest measured windows leg
+ * (197.0 minutes) plus 50, rounded up to ten (WHY IT WAITS). The ci-passed job's timeout is 270.
+ */
+export const DEFAULT_TIMEOUT_MINUTES = 250;
+/**
+ * The largest CI_GATE_TIMEOUT_MINUTES honored, so the gate always reports before its job times out:
+ * ten minutes under the ci-passed timeout of 270.
+ */
+export const MAX_TIMEOUT_MINUTES = 260;
 /** The pause after a rate limit that gives no usable hint, as GitHub's REST docs ask. */
 const RATE_LIMIT_DEFAULT_SECONDS = 60;
 /** The last log line when CI is red on the tagged commit (D-07). */
@@ -177,96 +199,122 @@ const REPOSITORY_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 /** The conclusions that are red CI; a completed job with no conclusion is red too. Any other non-success conclusion is not. */
 const RED_CONCLUSIONS = new Set(["failure", "timed_out"]);
 /**
- * The run-level conclusions that are red CI for a run with no counted job: a run that completed with
- * one of these, or with no conclusion, without the required job is red CI (review WR-10). Any other
+ * The run-level conclusions that are red CI for a run that lacks a required job: a run that completed
+ * with one of these, or with no conclusion, without a required job is red CI (review WR-10). Any other
  * conclusion of such a run takes the re-run step.
  */
 const RED_RUN_CONCLUSIONS = new Set(["failure", "startup_failure"]);
 const describeState = (o) => o.status === "completed" ? `completed/${o.conclusion ?? "no conclusion"}` : o.status;
+/** True when `name` is one of REQUIRED_CI_JOBS. */
+const isRequired = (name) => REQUIRED_CI_JOBS.includes(name);
+/** The required jobs, for a line that names them all: `test (ubuntu-latest) and test (windows-latest)`. */
+const REQUIRED_NAMES = REQUIRED_CI_JOBS.join(" and ");
 /**
  * The verdict for `sha` and `tag` over the listed `runs` and their job `observations`, under the
  * strict rule (review WR-05, chosen by the maintainer at UAT test 4) and the tag-push check (review
- * WR-07, chosen at UAT test 6). Counted: headSha equals sha, event is `push`, job is REQUIRED_CI_JOB.
- * The checks run in this order:
+ * WR-07, chosen at UAT test 6). Counted: headSha equals sha, event is `push`, job is one of
+ * REQUIRED_CI_JOBS. Every check is applied to each required job (phase 50, D-01), and every reason
+ * names the job it is about. The checks run in this order:
  *   1. any counted job completed with a conclusion other than `success`, or any listed push run on
- *      sha that completed without a counted job → fail, naming each; remedy red when any such job
- *      concluded `failure` or `timed_out` or has no conclusion, or any such run completed `failure`
- *      or `startup_failure` or with no conclusion (review WR-10), else remedy rerun; the item of a
- *      jobless run that listed other jobs asks to check that ci.yml still names the job (review
- *      WR-11, IN-26);
- *   2. any listed push run on sha with no counted job that has not completed (a null status
- *      included) → wait, naming those runs;
+ *      sha that completed without one of the required jobs → fail, naming each job and run; remedy
+ *      red when any such job concluded `failure` or `timed_out` or has no conclusion, or any such run
+ *      completed `failure` or `startup_failure` or with no conclusion (review WR-10), else remedy
+ *      rerun; the item of a run that lacks a job but listed other jobs asks to check that ci.yml
+ *      still names it (review WR-11, IN-26);
+ *   2. any listed push run on sha that lacks a required job and has not completed (a null status
+ *      included) → wait, naming those runs and the jobs they lack;
  *   3. no listed push run on sha has headBranch equal to tag → wait, naming the tag;
  *   4. any counted job not yet completed → wait, even next to a success, because that run can
  *      still go red;
  *   5. otherwise every counted job completed `success` → pass, naming every counted run and the
  *      run from the push of the tag.
- * Before the pass, an invariant: at least one counted job exists. Checks 1 to 3 make a breach
- * unreachable (review IN-17); a breach throws rather than passes.
+ * Before the pass, an invariant: each required job has at least one counted job. Checks 1 to 3 make
+ * a breach unreachable (review IN-17); a breach throws rather than passes.
  * `observations` holds every job of each listed run, as pollOnce records them, which is how the
  * verdict knows whether a run listed any job.
  */
 export function ciGateVerdict(sha, tag, runs, observations) {
-    const counted = observations.filter((o) => o.headSha === sha && o.event === "push" && o.jobName === REQUIRED_CI_JOB);
+    const counted = observations.filter((o) => o.headSha === sha && o.event === "push" && isRequired(o.jobName));
     const onSha = runs.filter((r) => r.headSha === sha && r.event === "push");
-    const countedRunIds = new Set(counted.map((o) => o.runId));
-    const missingJob = onSha.filter((r) => !countedRunIds.has(r.id));
+    /** The required jobs run `runId` has no counted job for, in REQUIRED_CI_JOBS order. */
+    const lacks = (runId) => REQUIRED_CI_JOBS.filter((job) => !counted.some((o) => o.runId === runId && o.jobName === job));
+    const missingJob = onSha.filter((r) => lacks(r.id).length > 0);
     const finishedWithoutJob = missingJob.filter((r) => r.status === "completed");
     const bad = counted.filter((o) => o.status === "completed" && o.conclusion !== "success");
     /** Whether the run listed any job at all; only then can its job names point at ci.yml (review IN-26). */
     const listedJobs = (runId) => observations.some((o) => o.runId === runId);
+    /** `items` grouped under the job each is about: `<job> on <sha>: <items>; <job> on <sha>: <items>`. */
+    const byJob = (items) => REQUIRED_CI_JOBS.filter((job) => items.some((i) => i.job === job))
+        .map((job) => `${job} on ${sha}: ${items.filter((i) => i.job === job).map((i) => i.text).join("; ")}`)
+        .join("; ");
     if (bad.length > 0 || finishedWithoutJob.length > 0) {
-        const named = [
-            ...bad.map((o) => `run ${o.runId} concluded ${o.conclusion ?? "with no conclusion"}`),
-            ...finishedWithoutJob.map((r) => `run ${r.id} completed ${r.conclusion ?? "with no conclusion"} without a ${REQUIRED_CI_JOB} job` +
-                (listedJobs(r.id) ? ` (it listed other jobs; check that ${CI_WORKFLOW_FILE} still names it)` : "")),
-        ].join("; ");
+        const badItems = bad.map((o) => ({ job: o.jobName, text: `run ${o.runId} concluded ${o.conclusion ?? "with no conclusion"}` }));
+        // A run that lacks both jobs is one item, under the first job it lacks, naming every job it lacks.
+        const missingItems = finishedWithoutJob.map((r) => {
+            const absent = lacks(r.id);
+            return {
+                job: absent[0],
+                text: `run ${r.id} completed ${r.conclusion ?? "with no conclusion"} without ${absent.map((job) => `a ${job} job`).join(" or ")}` +
+                    (listedJobs(r.id) ? ` (it listed other jobs; check that ${CI_WORKFLOW_FILE} still names it)` : ""),
+            };
+        });
+        const named = byJob([...badItems, ...missingItems]);
         const red = bad.some((o) => o.conclusion === null || RED_CONCLUSIONS.has(o.conclusion)) ||
             finishedWithoutJob.some((r) => r.conclusion === null || RED_RUN_CONCLUSIONS.has(r.conclusion));
         if (red)
-            return { verdict: "fail", reason: `${REQUIRED_CI_JOB} on ${sha}: ${named}`, remedy: "red" };
-        return {
-            verdict: "fail",
-            reason: `${REQUIRED_CI_JOB} on ${sha}: ${named}; not red CI by the gate's rule`,
-            remedy: "rerun",
-        };
+            return { verdict: "fail", reason: named, remedy: "red" };
+        return { verdict: "fail", reason: `${named}; not red CI by the gate's rule`, remedy: "rerun" };
     }
     const good = counted.filter((o) => o.status === "completed" && o.conclusion === "success");
     const goodRuns = [...new Set(good.map((o) => o.runId))];
+    /** The runs in which `job` succeeded, as `run 1, run 2`, or "" when it succeeded in none. */
+    const goodRunsOf = (job) => [...new Set(good.filter((o) => o.jobName === job).map((o) => o.runId))].map((id) => `run ${id}`).join(", ");
+    /** `<job> on <sha> <verb> run 1, run 2` for each of `jobs` with a success, joined by `; `. */
+    const succeeded = (verb, jobs = REQUIRED_CI_JOBS) => jobs
+        .filter((job) => goodRunsOf(job) !== "")
+        .map((job) => `${job} on ${sha} ${verb} ${goodRunsOf(job)}`)
+        .join("; ");
     // Every run left in missingJob has not completed (or reports no status): it keeps the wait.
     if (missingJob.length > 0) {
-        const ids = missingJob.map((r) => `run ${r.id}`).join(", ");
+        const ids = missingJob.map((r) => `run ${r.id} has no ${lacks(r.id).join(" or ")} job yet`).join(", ");
         return {
             verdict: "wait",
-            reason: `${CI_WORKFLOW_FILE} push runs on ${sha} are listed but not judged yet: ${ids}; each has no ${REQUIRED_CI_JOB} job yet`,
+            reason: `${CI_WORKFLOW_FILE} push runs on ${sha} are listed but not judged yet: ${ids}`,
         };
     }
     const tagRuns = onSha.filter((r) => r.headBranch === tag);
     if (tagRuns.length === 0) {
-        const already = goodRuns.length > 0 ? `; ${REQUIRED_CI_JOB} on ${sha} already succeeded in ${goodRuns.map((id) => `run ${id}`).join(", ")}` : "";
+        const already = goodRuns.length > 0 ? `; ${succeeded("already succeeded in")}` : "";
         return { verdict: "wait", reason: `no ${CI_WORKFLOW_FILE} run from the push of ${tag} is listed yet${already}` };
     }
     const pending = counted.filter((o) => o.status !== "completed");
     if (pending.length > 0) {
-        const states = pending.map((o) => `run ${o.runId} ${describeState(o)}`).join("; ");
-        if (good.length > 0) {
-            const runsDone = goodRuns.map((id) => `run ${id}`).join(", ");
-            return {
-                verdict: "wait",
-                reason: `${REQUIRED_CI_JOB} on ${sha} succeeded in ${runsDone}; waiting for the same job on the same commit in ${states}`,
-            };
-        }
-        return { verdict: "wait", reason: `${REQUIRED_CI_JOB} on ${sha} has not finished: ${states}` };
+        const waiting = REQUIRED_CI_JOBS.filter((job) => pending.some((o) => o.jobName === job)).map((job) => {
+            const states = pending
+                .filter((o) => o.jobName === job)
+                .map((o) => `run ${o.runId} ${describeState(o)}`)
+                .join("; ");
+            const runsDone = goodRunsOf(job);
+            if (runsDone !== "")
+                return `${job} on ${sha} succeeded in ${runsDone}; waiting for the same job on the same commit in ${states}`;
+            return `${job} on ${sha} has not finished: ${states}`;
+        });
+        // A required job with nothing pending is named too, so the line says what is already green.
+        const finished = succeeded("succeeded in", REQUIRED_CI_JOBS.filter((job) => !pending.some((o) => o.jobName === job)));
+        return { verdict: "wait", reason: finished === "" ? waiting.join("; ") : `${waiting.join("; ")}; ${finished}` };
     }
     // Unreachable: a tag-push run is listed (check 3) and every listed push run on sha has a counted job
-    // (checks 1 and 2). main()'s catch turns this throw into a FAIL line and RERUN_NEXT_STEP (review IN-17).
-    if (counted.length === 0) {
-        throw new Error(`ciGateVerdict invariant broken: no counted ${REQUIRED_CI_JOB} job on ${sha} at the pass`);
+    // for each required job (checks 1 and 2). main()'s catch turns this throw into a FAIL line and
+    // RERUN_NEXT_STEP (review IN-17).
+    for (const job of REQUIRED_CI_JOBS) {
+        if (!counted.some((o) => o.jobName === job)) {
+            throw new Error(`ciGateVerdict invariant broken: no counted ${job} job on ${sha} at the pass`);
+        }
     }
     const tagIds = tagRuns.map((r) => r.id).join(", ");
     return {
         verdict: "pass",
-        reason: `${REQUIRED_CI_JOB} on ${sha} concluded success in every counted run: ${goodRuns.join(", ")}; run ${tagIds} is from the push of ${tag}`,
+        reason: `${REQUIRED_NAMES} on ${sha} concluded success in every counted run: ${goodRuns.join(", ")}; run ${tagIds} is from the push of ${tag}`,
     };
 }
 /** The deadline in minutes: CI_GATE_TIMEOUT_MINUTES when it is an integer from 1 to MAX_TIMEOUT_MINUTES, else the default. */
@@ -386,9 +434,17 @@ function seen(runs, observations) {
     if (runs.length === 0)
         return "seen: no runs";
     const parts = runs.map((run) => {
-        const required = observations.filter((o) => o.runId === run.id && o.jobName === REQUIRED_CI_JOB);
         const runState = run.status === "completed" ? `completed/${run.conclusion ?? "no conclusion"}` : (run.status ?? "no status");
-        const state = required.length === 0 ? `no ${REQUIRED_CI_JOB} job, run ${runState}` : required.map(describeState).join(", ");
+        let anyMissing = false;
+        const states = REQUIRED_CI_JOBS.map((job) => {
+            const found = observations.filter((o) => o.runId === run.id && o.jobName === job);
+            if (found.length === 0) {
+                anyMissing = true;
+                return `no ${job} job`;
+            }
+            return `${job} ${found.map(describeState).join(", ")}`;
+        });
+        const state = states.join(", ") + (anyMissing ? `, run ${runState}` : "");
         return `run ${run.id} (${run.event} ${run.headBranch ?? "no head branch"}, ${run.headSha.slice(0, 12)}) ${state}`;
     });
     return `seen: ${parts.join("; ")}`;
@@ -424,7 +480,7 @@ export async function runCiGate(deps) {
     const api = apiRaw.replace(/\/+$/, "");
     const minutes = timeoutMinutes(env.CI_GATE_TIMEOUT_MINUTES, log);
     const deadline = deps.now() + minutes * 60_000;
-    log(`ci-passed: waiting up to ${minutes} minutes for every ${REQUIRED_CI_JOB} job of a ${CI_WORKFLOW_FILE} push run on ${sha}, ` +
+    log(`ci-passed: waiting up to ${minutes} minutes for every ${REQUIRED_NAMES} job of a ${CI_WORKFLOW_FILE} push run on ${sha}, ` +
         `including a run from the push of ${tag}`);
     let lastWait = `no ${CI_WORKFLOW_FILE} push run on ${sha} has been read yet`;
     for (let poll = 1;; poll += 1) {

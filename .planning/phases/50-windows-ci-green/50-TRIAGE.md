@@ -1271,3 +1271,29 @@ Planner decisions for this phase (Claude's discretion, 50-CONTEXT.md), recorded 
   (ubuntu-latest)` success), and its 777 Windows-only skips are listed by name with their ids; no Windows-only skip
   lacked a row, so no new skip site was decided. `git ls-remote --heads origin 'win/50-*'` lists only win/50-
   branches, and nothing was pushed to main.
+- Plan 50-11 (2026-12-22), D-01 and D-02: the release gate requires `test (windows-latest)` beside `test (ubuntu-latest)`
+  (`REQUIRED_CI_JOBS` in scripts/release-ci-gate.ts), and its wait and the ci-passed timeout come from the measured
+  Windows leg. Measured with `gh run view <id> --json jobs` (startedAt to completedAt of the `test (windows-latest)`
+  job). The rule's set is every full `ci` push run on `win/50-*` started at or after plan 50-05 began
+  (2026-12-21T19:27:40Z), ten runs:
+
+  | Run | Branch | Head | Windows leg | Conclusion |
+  |-----|--------|------|-------------|------------|
+  | 50884388324 | win/50-runnables | 37ff566c | 184m53s | failure |
+  | 50896857852 | win/50-scripts-diag | 266b70a7 | 185m54s | failure |
+  | 50899743548 | win/50-scripts | 6c656d17 | 128m44s | failure |
+  | 50919902748 | win/50-skips | 048e187c | 126m19s | failure |
+  | 50926335867 | win/50-skips | 9af32542 | 183m49s | failure |
+  | 50935511396 | win/50-skips | c50b3e6e | 169m29s | failure |
+  | 50936617004 | win/50-skips | 4c763717 | 180m51s | failure |
+  | 50942475321 | win/50-skips | 678df225 | 166m49s | failure |
+  | 50948194116 | win/50-skips | 30291fa4 | 186m01s | failure |
+  | 50977787082 | win/50-skips | f2fb4844 | 196m58s | success |
+
+  The slowest, S, is 196m58s (197.0 minutes), the green run 50977787082. The eight earlier full runs on win/50-paths,
+  win/50-bounded and win/50-install (plans 50-02 to 50-04) took 108m47s to 177m42s, so counting them would not change
+  S. S is above 190, so the rule's second branch applies: DEFAULT_TIMEOUT_MINUTES = S + 50 rounded up to a multiple of
+  10 = 250; MAX_TIMEOUT_MINUTES = DEFAULT + 10 = 260; the ci-passed `timeout-minutes` = MAX + 10 = 270. 270 is under
+  the 360-minute limit of a GitHub-hosted job, so no stop for a named human was needed. The Ubuntu leg of the same
+  ten runs took 46 to 72 minutes. Interpretation recorded: a cancelled `test (windows-latest)` job fails the gate with
+  the re-run step, as a cancelled ubuntu job does; failure and timed_out are red CI for either job.
