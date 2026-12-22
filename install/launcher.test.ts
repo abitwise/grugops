@@ -17,8 +17,17 @@ import { spawnSync } from "node:child_process";
 import { REPO_ROOT, pathText, snapshotTree } from "./installer-paths.test-support.js";
 import { jsImportClosure } from "../scripts/js-import-closure.js";
 import { NPX_VERSION_ENV } from "./npx-marker.js";
+import { formatSkipEntry, hostCapabilityOrSkip } from "../scripts/check-platform-shapes.js";
 
-const WIN = process.platform === "win32";
+/**
+ * W50-T090: why a child cannot end by a signal here, or null when it can; measured once by the platform-shape corpus's
+ * `signal-terminated child` capability, not read off the platform name (Windows has no POSIX signal delivery: a child
+ * that signals itself ends with an exit status and no signal).
+ */
+const SIGNAL_SKIP: string | null = (() => {
+  const s = hostCapabilityOrSkip("signal-terminated child", "install/launcher.test.ts: a child killed by SIGTERM");
+  return s === null ? null : `W50-T090: ${formatSkipEntry(s)}`;
+})();
 const LAUNCHER_REL = "install/grugops.js";
 const VERSION = "9.9.9-test";
 const STUB = `import { appendFileSync } from "node:fs";
@@ -139,10 +148,10 @@ describe("the launcher's exit (D-08)", () => {
     expect(r.status).toBe(3);
   });
 
-  if (WIN) {
-    process.stdout.write("SKIP launcher SIGTERM case: Windows has no POSIX signal for a child to die by\n");
+  if (SIGNAL_SKIP !== null) {
+    process.stdout.write(`SKIP launcher SIGTERM case: ${SIGNAL_SKIP}\n`);
   }
-  it.skipIf(WIN)("a child killed by SIGTERM makes the launcher end by SIGTERM", () => {
+  it.skipIf(SIGNAL_SKIP !== null)("a child killed by SIGTERM makes the launcher end by SIGTERM", () => {
     const r = runLauncher(makePackage(), ["--claude"], { STUB_SIGNAL: "SIGTERM" });
     expect(r.records).toHaveLength(1);
     expect(r.status).toBeNull();

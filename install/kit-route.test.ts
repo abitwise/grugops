@@ -19,7 +19,7 @@
 
 import { describe, it, expect, afterAll } from "vitest";
 import { createHash } from "node:crypto";
-import { chmodSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, renameSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import { accessSync, chmodSync, constants as fsConstants, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, renameSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative } from "node:path";
 import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
@@ -3753,14 +3753,20 @@ describe("--check and the closing line ask one launch-ownership rule (quick task
 // and a real re-install over that edited copy. The clause now prints launchOwned's reason, and `--check` prints the same
 // bracketed cause for the same state.
 
-/** Why a directory mode cannot block a write here, or null when the chmod case can run (installer-marker-retention.test.ts's shape). */
-const CHMOD_SKIP: string | null =
-  process.platform === "win32"
-    ? "win32: a directory mode does not stop a write"
-    : typeof process.getuid === "function" && process.getuid() === 0
-      ? "running as root: a directory mode does not stop root's write"
-      : null;
-if (CHMOD_SKIP !== null) console.log(`SKIP the chmod case of kit-route.test.ts (review WR-09) — ${CHMOD_SKIP}`);
+/**
+ * Whether this process may still write into `dir` after the case set its mode: the PREMISE of case 1, asked after its
+ * own chmod (Phase 50, as install.test.ts stillWritable). W50-T089: as root, and on Windows, whose access check never
+ * reads a directory's read-only attribute, a mode-0555 directory still takes a write (plan 50-07 W50-T199), and the
+ * case is a reported skip.
+ */
+function stillWritable(dir: string): boolean {
+  try {
+    accessSync(dir, fsConstants.W_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 /** After install: append a line to every launch file, keeping the route (install's copy, now edited by the user). */
 function editLaunchCopies(target: string): void {
@@ -3773,13 +3779,14 @@ function editLaunchCopies(target: string): void {
 }
 
 describe("the closing line's reason is the cause launchOwned found (quick task 261019-i3g, review WR-09)", () => {
-  it.skipIf(CHMOD_SKIP !== null)("case 1: a real run whose install record cannot be written: every launch file is created, and each closing line gives the no-ledger cause", () => {
+  it("case 1: a real run whose install record cannot be written: every launch file is created, and each closing line gives the no-ledger cause", (ctx) => {
     const row = scratchRow();
     const dotGrugops = join(row.target, ".grugops");
     mkdirSync(dotGrugops);
     chmodSync(dotGrugops, 0o555); // mode-census: access-denial
     let r: Run;
     try {
+      if (stillWritable(dotGrugops)) ctx.skip(`W50-T089: case 1: a directory at mode 0555 still takes a write here (${process.platform}), so the install record is written`);
       r = runInstall(row.target, row.kitHome, LAUNCH_HOSTS.map(agentFlag));
     } finally {
       chmodSync(dotGrugops, 0o755); // mode-census: restore

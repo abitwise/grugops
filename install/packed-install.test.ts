@@ -9,7 +9,11 @@
 // lives once, in that script, so this wrapper and the CI packed-install job (plan 46-06) run the same
 // check.
 //
-// Skipped on win32: the windows-latest packed-install job runs this check (plan 46-06).
+// Skipped on win32: the windows-latest packed-install job runs this check (plan 46-06). W50-T100 (Phase 50): this file is
+// one wrapper over scripts/packed-install-check.js, and ci.yml's `packed-install / install (windows-latest)` job runs
+// that same script on the tarball users get on every push (for example job 157117321942 of ci run 50899743548, success).
+// Running it here too would run the same round trip a second time on Windows; the wrapper spawns `npm` by name, which on
+// Windows is npm.cmd and needs a shell. Not a capability skip: the check runs on windows-latest, in its own job.
 
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -30,6 +34,7 @@ if (WIN) {
   process.stdout.write("SKIP install/packed-install.test.ts: the windows-latest packed-install job runs this check (plan 46-06)\n");
 }
 
+// W50-T100: the windows-latest packed-install job runs this check (see the header).
 describe.skipIf(WIN)("packed install (npm pack, then npx through the grugops bin)", () => {
   let scratch = "";
   let tarball = "";

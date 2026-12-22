@@ -98,7 +98,7 @@
 import { describe, it, expect, afterAll } from "vitest";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { chmodSync, existsSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, realpathSync, renameSync, rmSync, symlinkSync, truncateSync, writeFileSync } from "node:fs";
+import { accessSync, chmodSync, constants as fsConstants, existsSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, realpathSync, renameSync, rmSync, symlinkSync, truncateSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import ts from "typescript";
@@ -175,7 +175,7 @@ import {
 } from "./state-layout.js";
 import { movedRel } from "./state-migrate.js";
 import { memberNamed, readJsonText } from "./json-text.js";
-import { skipLine, stageShapeOrSkip, type SkipEntry } from "../scripts/check-platform-shapes.js";
+import { formatSkipEntry, hostCapabilityOrSkip, skipLine, stageShapeOrSkip, type SkipEntry } from "../scripts/check-platform-shapes.js";
 
 const REPO_ROOT = resolve(import.meta.dirname, "..");
 // 2026-11-28, plan 46-03 (D-14): the scratch root is a repository (makeRepoMarker), so install and --migrate do not refuse the targets below it.
@@ -1139,29 +1139,52 @@ describe("D-31 (IN-26): install's derivation reads the ledger it writes", () => 
 
 // ── the MSG-1 remedy rows: each runs the command a line printed ─────────────────────────────────────────────────
 
-/** Why a directory mode cannot block a removal here, or null when the chmod row can run (the marker-rule tests' gate). */
-const CHMOD_SKIP: string | null =
-  process.platform === "win32"
-    ? "win32: a directory mode does not stop a removal"
-    : typeof process.getuid === "function" && process.getuid() === 0
-      ? "running as root: a directory mode does not stop root's removal"
-      : null;
-if (CHMOD_SKIP !== null) console.log(`SKIP R12 of agents-record.test.ts — ${CHMOD_SKIP}`);
+// MODE FIXTURES ON A HOST THAT IGNORES THEM (Phase 50, D-04, D-05, D-06). A row whose fixture is a POSIX mode is a real
+// skip with its W50 id where this process can still do what the mode forbids (as root, and on Windows, where chmod sets
+// only a read-only attribute), and runs where it cannot. Each answer is measured, not read off the platform name.
+
+/**
+ * W50-T050 (R47) and W50-T209 (the matrix's mode 000 shape): why a mode-000 marker is still read here, or null when it
+ * is not; measured once by the platform-shape corpus's `chmod 000 enforcement` capability (windows-latest still reads
+ * one, plan 50-07 probes 50919900829 and 50926333732, W50-T196).
+ */
+const MODE_000_SKIP: string | null = (() => {
+  const s = hostCapabilityOrSkip("chmod 000 enforcement", "install/agents-record.test.ts: a mode 000 marker");
+  return s === null ? null : formatSkipEntry(s);
+})();
+if (MODE_000_SKIP !== null) console.log(`SKIP R47 (W50-T050) and the matrix's mode 000 shape (W50-T209) of agents-record.test.ts — ${MODE_000_SKIP}`);
+
+/**
+ * Whether this process may still write `path` after the row set its mode: the PREMISE of a chmod row, asked after its
+ * own chmod (as install.test.ts stillWritable). accessSync answers for the account (root may write) and for Windows,
+ * whose access check reads only a file's read-only attribute, never a directory's: a mode-0555 directory still takes a
+ * write there (R12 W50-T049, R22 W50-T051, R23 W50-T053; plan 50-07 W50-T199), and a mode-0444 file refuses one (R32
+ * W50-T052; plan 50-07 W50-T200).
+ */
+function stillWritable(path: string): boolean {
+  try {
+    accessSync(path, fsConstants.W_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 const linesWith = (stdout: string, label: string): string[] => stdout.split("\n").filter((l) => new RegExp(`^ {2}${label}\\s`).test(l));
 /** A bare re-run remedy: "re-run uninstall" or "re-run the uninstaller" with no printed command on the same line. */
 const BARE_RERUN = /re-?run (the )?uninstall(er)?\b/i;
 
 describe("MSG-1: every kept arm and every re-run remedy prints a command that, run, finishes the job", () => {
-  it.skipIf(CHMOD_SKIP !== null)(
+  it(
     "R12: a recorded verify on a flag-less run (read-only .claude/agents) exits 3, keeps the marker, and the INCOMPLETE banner prints the flag-less command; undo the cause and run it: exit 0, the marker removed",
-    () => {
+    (ctx) => {
       const w = world("r12");
       install(w, [flag("claude"), flag("codex")]);
       const agentsDir = at(w.target, ".claude/agents");
       chmodSync(agentsDir, 0o555); // mode-census: access-denial
       let r: Run;
       try {
+        if (stillWritable(agentsDir)) ctx.skip(`W50-T049: R12: a directory at mode 0555 still takes a write here (${process.platform}), so no removal fails`);
         r = uninstall(w, []);
       } finally {
         chmodSync(agentsDir, 0o755); // mode-census: restore
@@ -2573,7 +2596,8 @@ function remedyShapes() {
     const skip = s.plant?.(target);
     if (skip !== undefined && skip !== null) {
       platformSkips.push(skip);
-      console.log(skipLine(skip, "the directory-at-the-marker-path row of the reader-state matrix (the same not-a-regular-file refusal)"));
+      // W50-T210: partial where no FIFO can sit at a path (Windows): the row is printed and counted, the rest run.
+      console.log(`W50-T210: ${skipLine(skip, "the directory-at-the-marker-path row of the reader-state matrix (the same not-a-regular-file refusal)")}`);
       return null;
     }
     const read = readInstallMarker(target);
@@ -3875,8 +3899,9 @@ describe("D-37 (34.1 review CR-05): no printed text offers deleting the marker, 
   // R47 (plan 34.1-46, 2026-10-13, D-37): the blocked read D-37 names, a mode 000 marker, followed as printed. The reader
   // answers `blocked` with the cause EACCES; the uninstaller removes nothing, names the cause, says fix the file by hand
   // and never delete the marker, and offers no removal; with read permission restored by hand (the fix the line names),
-  // the printed command finishes the reversal. Gated like R12: a mode does not stop a read on win32 or as root.
-  it.skipIf(CHMOD_SKIP !== null)(
+  // the printed command finishes the reversal. W50-T050: gated on the measured MODE_000_SKIP (a mode-000 file is still
+  // read as root and on Windows).
+  it.skipIf(MODE_000_SKIP !== null)(
     "R47 (D-37, a mode 000 marker followed as printed): install --claude --codex, the marker made unreadable; a flag-less uninstall exits 3, removes nothing, names the cause (EACCES), says fix by hand and never delete the marker, and offers no removal; with read permission restored by hand, the printed command run as printed removes the marker and both agents' skills, with no recorded path left",
     () => {
       const w = world("r47");
@@ -4342,9 +4367,10 @@ function matrixRows(defect: MarkerDefect): MatrixResult {
   const platformSkips: SkipEntry[] = [];
   let cells = 0;
   shapes: for (const shape of READER_STATES[defect]) {
-    if (shape.chmodGated === true && CHMOD_SKIP !== null) {
-      skipped.push(`${defect} / ${shape.name}: ${CHMOD_SKIP}`);
-      console.log(`SKIP the matrix shape ${defect} / ${shape.name} — ${CHMOD_SKIP}`);
+    // W50-T209: partial where a mode-000 marker is still read (MODE_000_SKIP): the shape is printed and counted, the rest run.
+    if (shape.chmodGated === true && MODE_000_SKIP !== null) {
+      skipped.push(`${defect} / ${shape.name}: ${MODE_000_SKIP}`);
+      console.log(`SKIP W50-T209: the matrix shape ${defect} / ${shape.name} — ${MODE_000_SKIP}`);
       continue;
     }
     for (const run of PRINTING_RUNS) {
@@ -4363,7 +4389,8 @@ function matrixRows(defect: MarkerDefect): MatrixResult {
       const staged = shape.apply(w);
       if (staged !== undefined && staged !== null) {
         platformSkips.push(staged);
-        console.log(skipLine(staged, "the directory-at-the-marker-path row of this matrix (the same not-a-regular-file refusal)"));
+        // W50-T210: partial where no FIFO can sit at a path (Windows): the shape is printed and counted, the rest run.
+        console.log(`W50-T210: ${skipLine(staged, "the directory-at-the-marker-path row of this matrix (the same not-a-regular-file refusal)")}`);
         continue shapes;
       }
       try {
@@ -4523,7 +4550,7 @@ describe("D-37 (brief §6): the reader-state matrix, every MarkerDefect x every 
       () => {
         const { findings, cells, skipped, platformSkips, installCells, refusedCells, notRefusedSkips } = matrixRows(defect);
         const gated = READER_STATES[defect].filter((s) => s.chmodGated === true).length;
-        expect(skipped.length, "only the gated mode 000 shape is ever skipped").toBe(CHMOD_SKIP === null ? 0 : gated);
+        expect(skipped.length, "only the gated mode 000 shape is ever skipped").toBe(MODE_000_SKIP === null ? 0 : gated);
         // DI-21: a shape this host could not construct is a counted, printed skip, and only the FIFO shape ever is one.
         expect(platformSkips.map((k) => k.shape), "only the FIFO shape is ever a platform skip").toEqual(platformSkips.map(() => "FIFO"));
         expect(platformSkips.length, "at most the one FIFO shape is a platform skip").toBeLessThanOrEqual(1);
@@ -6795,16 +6822,15 @@ describe("the uninstall re-run census (MSG-1)", () => {
 // rows). R32 forces the empty-UNFINISHED state with a marker that cannot be rewritten and runs the printed command; R23
 // is the held-entry verify (UNFINISHED not empty); the parser row holds the order and the guards.
 
-if (CHMOD_SKIP !== null) console.log(`SKIP R22, R23 and R32 of agents-record.test.ts — ${CHMOD_SKIP}`);
 
 /** The `left` line rmdirIfEmpty prints for recorded directory `rel` it could not remove. */
 const failedRmdirLines = (w: World, stdout: string, rel: string): string[] =>
   linesWith(stdout, "left").filter((l) => lineNamesPath(l, at(w.target, rel)) && l.includes(" (install created this directory and it is empty, but it could not be removed"));
 
 describe("D-31 (DI-07): a directory that cannot be removed, and the finishing command of a partial run", () => {
-  it.skipIf(CHMOD_SKIP !== null)(
+  it(
     "R22: a recorded directory uninstall cannot remove (a read-only .agents) is named on a `left` line with its error and the by-hand remedy, on a partial (--codex) and a flag-less run",
-    () => {
+    (ctx) => {
       const SKILLS = ".agents/skills";
       const words: string[] = [];
       for (const args of [[flag("codex")], []] as const) {
@@ -6814,6 +6840,7 @@ describe("D-31 (DI-07): a directory that cannot be removed, and the finishing co
         chmodSync(parent, 0o555); // mode-census: access-denial
         let r: Run;
         try {
+          if (stillWritable(parent)) ctx.skip(`W50-T051: R22: a directory at mode 0555 still takes a write here (${process.platform}), so no removal fails`);
           r = uninstall(w, args);
         } finally {
           chmodSync(parent, 0o755); // mode-census: restore
@@ -6884,9 +6911,9 @@ const within = (n: ts.Node, outer: ts.Node): boolean => {
 };
 
 describe("D-31 (MSG-1, D-05): the finishing command of a partial run is never the flag-less one", () => {
-  it.skipIf(CHMOD_SKIP !== null)(
+  it(
     "R32: a marker that cannot be rewritten on uninstall --codex (UNFINISHED empty): exit 3, the marker still records [claude, codex], the INCOMPLETE banner prints a command whose agent flags are exactly --codex; fixed and run, it removes Codex CLI's record and leaves Claude Code",
-    () => {
+    (ctx) => {
       const w = world("r32");
       install(w, [flag("claude"), flag("codex")]);
       const markerPath = at(w.target, MARKER_REL);
@@ -6894,6 +6921,7 @@ describe("D-31 (MSG-1, D-05): the finishing command of a partial run is never th
       chmodSync(markerPath, 0o444); // mode-census: access-denial
       let r: Run;
       try {
+        if (stillWritable(markerPath)) ctx.skip(`W50-T052: R32: a file at mode 0444 still takes a write here (${process.platform}), so the marker rewrite does not fail`);
         r = uninstall(w, [flag("codex")]);
       } finally {
         chmodSync(markerPath, 0o644); // mode-census: restore
@@ -6929,15 +6957,16 @@ describe("D-31 (MSG-1, D-05): the finishing command of a partial run is never th
     300_000,
   );
 
-  it.skipIf(CHMOD_SKIP !== null)(
+  it(
     "R23: a held-entry verify on uninstall --codex (a read-only .agents/skills/grugops): exit 3, `agents` [claude, codex]; the kept line names SKILL.md, and it and the INCOMPLETE banner print a command whose agent flags are exactly --codex; fixed and run: SKILL.md gone, `agents` [claude]",
-    () => {
+    (ctx) => {
       const w = world("r23");
       install(w, [flag("claude"), flag("codex")]);
       const dir = at(w.target, ".agents/skills/grugops");
       chmodSync(dir, 0o555); // mode-census: access-denial
       let r: Run;
       try {
+        if (stillWritable(dir)) ctx.skip(`W50-T053: R23: a directory at mode 0555 still takes a write here (${process.platform}), so no removal fails`);
         r = uninstall(w, [flag("codex")]);
       } finally {
         chmodSync(dir, 0o755); // mode-census: restore

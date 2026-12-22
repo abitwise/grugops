@@ -28,9 +28,17 @@ import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
 import { INSTALL_JS, REPO_ROOT, hermeticEnv, runInstall, snapshotTree, spawnBin, type Run } from "./installer-paths.test-support.js";
 import { readRoleSkills } from "../scripts/role-skills-reader.js";
+import { CONTROL_BYTE_NAME_CAPABILITY, formatSkipEntry, hostCapabilityOrSkip } from "../scripts/check-platform-shapes.js";
 
 const ROOT = mkdtempSync(join(tmpdir(), "grugops-skills-doctor-"));
 afterAll(() => rmSync(ROOT, { recursive: true, force: true }));
+
+/** W50-T105: why a file name holding ESC or BEL cannot be made here (measured), or null when it can. */
+const CONTROL_NAME_SKIP: string | null = (() => {
+  const s = hostCapabilityOrSkip(CONTROL_BYTE_NAME_CAPABILITY, "install/skills-doctor.test.ts: a role file whose name holds ESC and BEL");
+  return s === null ? null : `W50-T105: ${formatSkipEntry(s)}`;
+})();
+if (CONTROL_NAME_SKIP !== null) console.log(`SKIP the ESC and BEL role-file case of skills-doctor.test.ts — ${CONTROL_NAME_SKIP}`);
 
 let n = 0;
 interface Row {
@@ -306,9 +314,9 @@ describe("--check: a skill a Claude Code plugin installs is found through instal
     expect(only(c.stdout, MISSING_CLAUDE), c.stdout).toEqual([]);
   });
 
-  // Review WR-02 of phase 42: the containment test follows links, as the stat that reads the skill does. A link on
-  // Windows needs a privilege, so these cases run on POSIX.
-  it.skipIf(process.platform === "win32")("a manifest `skills` path that is a link out of the plugin is refused: `not checked`, never `found`", () => {
+  // Review WR-02 of phase 42: the containment test follows links, as the stat that reads the skill does. Phase 50
+  // (W50-T103, W50-T104): both cases run on every OS; windows-latest makes the links.
+  it("a manifest `skills` path that is a link out of the plugin is refused: `not checked`, never `found`", () => {
     const row = installedWithPlantedSkill();
     const installPath = plantClaudePlugin(homePlugins(row), { manifest: { skills: "lnk" } });
     const outside = join(row.home, "outside");
@@ -322,7 +330,7 @@ describe("--check: a skill a Claude Code plugin installs is found through instal
     expect(only(c.stdout, FOUND_CLAUDE), c.stdout).toEqual([]);
   });
 
-  it.skipIf(process.platform === "win32")("a manifest `skills` path through a link that stays inside the plugin is followed and found", () => {
+  it("a manifest `skills` path through a link that stays inside the plugin is followed and found", () => {
     const row = installedWithPlantedSkill();
     const installPath = plantClaudePlugin(homePlugins(row), { manifest: { skills: "lnk" }, skillRel: "real" });
     symlinkSync(join(installPath, "real"), join(installPath, "lnk"));
@@ -602,8 +610,9 @@ describe("--check prints no control or bidi character that a role file or the re
     expect(nc[0], c.stdout).toContain("plugin evil]0;pwned@m has an installPath that is not an absolute path");
   });
 
-  // A file name with an ESC byte cannot exist on Windows, and a link there needs a privilege.
-  it.skipIf(process.platform === "win32")("the reader's stderr, naming a role file whose name holds ESC and BEL, is printed without them", () => {
+  // W50-T105: a file name with an ESC byte cannot exist where the platform-shape corpus measures the `control byte in a
+  // path component` capability absent (Windows, Win32 file naming rules), so the case is a reported skip there.
+  it.skipIf(CONTROL_NAME_SKIP !== null)("the reader's stderr, naming a role file whose name holds ESC and BEL, is printed without them", () => {
     const row = installedWithPlantedSkill();
     // A dangling link: the reader lists it, its read fails, and the error it prints names the file.
     symlinkSync(join(row.kitHome, "nowhere"), join(row.kitHome, "agent-factory", "roles", "bad\u001b]0;pwned\u0007.md"));
