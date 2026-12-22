@@ -993,7 +993,7 @@ describe("state-check.js — every build-request file passes through the one gra
         "SKIPPED (plan 45-04): tag v3.0.0 is absent from this clone, so the v3.0.0 state-check was not run; " +
           "only this state-check's half of the comparison ran",
       );
-      return;
+      return; // skip-census: partial-arm
     }
     const old = spawnSync("git", ["show", "v3.0.0:scripts/runnable-ref/state-check.js"], {
       cwd: REPO_ROOT,
@@ -1012,7 +1012,7 @@ describe("state-check.js — every build-request file passes through the one gra
       expect(then.status, `${then.stdout}${then.stderr}`).toBe(2);
       expect(then.stdout, `${then.stdout}${then.stderr}`).toBe("");
       expect(then.stderr).toContain("is not below the repository root, so it was not read.");
-      return;
+      return; // skip-census: asserted-arm
     }
     expect(then.status, `${then.stdout}${then.stderr}`).toBe(0);
     expect(withoutCounts(then.stdout)).toBe("No findings.\n");

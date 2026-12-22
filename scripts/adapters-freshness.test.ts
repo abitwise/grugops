@@ -1109,7 +1109,7 @@ describe("host sets (47-07)", () => {
     expect(r.stdout).not.toContain("my-own");
   });
 
-  it("fail-closed: a committed host directory that cannot be read fails by path, never as empty", () => {
+  it("fail-closed: a committed host directory that cannot be read fails by path, never as empty", (ctx) => {
     const m = mirror();
     const dir = join(m, ".codex", "agents");
     chmodSync(dir, 0o000);
@@ -1122,9 +1122,9 @@ describe("host sets (47-07)", () => {
     }
     try {
       if (readable) {
-        // Running as a user the mode does not stop (root): the unreadable state cannot be made here.
-        console.log("host sets (47-07): skipped the unreadable-directory assertion — chmod 000 did not stop this user reading");
-        return;
+        // The unreadable state cannot be made here: a user the mode does not stop (root), or Windows, where the
+        // mode maps to the read-only attribute and the directory is still listed.
+        ctx.skip("W50-T251: SKIPPED host sets (47-07): the unreadable-directory assertion — chmod 000 did not stop this user reading");
       }
       const r = runGate(m);
       expect(r.status, r.stdout + r.stderr).toBe(1);

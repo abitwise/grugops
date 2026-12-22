@@ -1059,8 +1059,21 @@ type SkipCensusTagKind = (typeof SKIP_CENSUS_TAG_KINDS)[number];
 /**
  * The tagged sites, per file and kind. Empty at plan 50-13 (2026-12-22): no site is tagged yet.
  * Plans 50-14 and 50-15 add the tags they justify, each with a dated comment here.
+ *
+ * 2026-12-22, plan 50-14:
+ *   scripts/frontmatter.test.ts, partial-arm: the positive probe arm of "D-52 the no-loader skip path
+ *     is EXERCISED ..." (near line 11220). The case drove the absent-interpreter branch and asserted
+ *     its verdict and its reason, which is the behaviour in its title, before this return.
+ *   scripts/runnable-ref/state-check.test.ts, partial-arm: the absent-tag arm of "an oversized
+ *     BR-1.md: ..." (near line 996). The case asserted this state-check's exit and budget line first;
+ *     only the comparison with the v3.0.0 runnable is left out.
+ *   scripts/runnable-ref/state-check.test.ts, asserted-arm: the win32 arm of the same case (near line
+ *     1015, W50-T176). It asserts the released v3.0.0 runnable's exit 2 and its could-not-run line.
  */
-const SKIP_CENSUS_TAGGED: Readonly<Record<string, Readonly<Partial<Record<SkipCensusTagKind, number>>>>> = {};
+const SKIP_CENSUS_TAGGED: Readonly<Record<string, Readonly<Partial<Record<SkipCensusTagKind, number>>>>> = {
+  "scripts/frontmatter.test.ts": { "partial-arm": 1 },
+  "scripts/runnable-ref/state-check.test.ts": { "partial-arm": 1, "asserted-arm": 1 },
+};
 
 /**
  * The scanned set's floor. 178 files measured at 7b42e75f on 2026-12-22 (plan 50-13): every tracked

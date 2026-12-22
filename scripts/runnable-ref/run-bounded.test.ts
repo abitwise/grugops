@@ -391,7 +391,11 @@ const MEMORY_SKIP =
       : `the systemd-run --user --scope probe did not exit 0 (status ${String(SCOPE_PROBE?.status)}, ` +
         `${SCOPE_PROBE?.error?.message ?? "no spawn error"}), so this machine has no systemd user scope`;
 if (MEMORY_SKIP !== null) {
-  console.warn(`SKIP scripts/runnable-ref/run-bounded.test.ts memory-cap cases: ${MEMORY_SKIP}.`);
+  // The ids of the skipIf(MEMORY_SKIP !== null) cases below, each at its own site too.
+  console.warn(
+    "W50-T127, W50-T128, W50-T129, W50-T137, W50-T138, W50-T139, W50-T140, W50-T141: " +
+      `SKIP scripts/runnable-ref/run-bounded.test.ts memory-cap cases: ${MEMORY_SKIP}.`,
+  );
 }
 
 /**
@@ -712,14 +716,13 @@ describe("left running off the scope route: reported with a handle, never stoppe
   });
 
   // W50-T135: platform: no /proc start times or process groups off Linux; on Windows --check-left/--stop-left are refused
-  it.skipIf(LINUX_SKIP !== null)("a child whose name holds a control character is printed without it", async () => {
+  it.skipIf(LINUX_SKIP !== null)("a child whose name holds a control character is printed without it", async (ctx) => {
     const cwd = mkTmp("grugops-run-bounded-left-name-");
     const fifo = join(cwd, "ff");
     // 2026-12-18, plan 49-17: the FIFO is staged through the corpus constructor, as every test-side FIFO is (plan 33-05).
     const skipped = stageShapeOrSkip("FIFO", fifo, "scripts/runnable-ref/run-bounded.test.ts: a FIFO the leftover child reads (plan 49-15)");
     if (skipped !== null) {
-      console.warn(skipLine(skipped, "the other left-running cases of this block, whose children need no FIFO"));
-      return;
+      ctx.skip(`W50-T135: ${skipLine(skipped, "the other left-running cases of this block, whose children need no FIFO")}`);
     }
     const script = join(cwd, "sl\u0001eep");
     writeFileSync(script, `#!/bin/sh\nread x < ${JSON.stringify(fifo)}\n`, { mode: 0o755 });

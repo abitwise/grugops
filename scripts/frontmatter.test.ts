@@ -120,9 +120,11 @@ type LoaderProbe =
   | { readonly ok: false; readonly reason: string };
 
 /**
- * Probe the loader ONCE per case, before any batch is handed to it. A failed probe is a PRINTED
- * skip at the call site (`SKIPPED …`), never a silent pass and never a spawn error — the sweep and
- * the module-side pins in the same `describe` still run and still report their own green.
+ * Probe the loader ONCE per case, before any batch is handed to it. A failed probe is a REPORTED
+ * skip at the call site (`ctx.skip("W50-T252: SKIPPED …")`, plan 50-14), never a pass and never a
+ * spawn error — the sweep and the module-side pins in the same `describe` still run and still
+ * report their own green. Not Windows-only: both CI runners have Ruby. The one partial arm is the
+ * D-52 case that exercises the skip path itself.
  */
 const probeLoader = (rubyPath: string): LoaderProbe => {
   try {
@@ -7948,17 +7950,16 @@ describe("frontmatter — the multi-line scalar sweep (D-49 / SPAWN-04 + KIT-03)
 
   // ── PIN THREE: THE LOADER CROSS-CHECK, AS A SEPARATE AND EXPLICITLY-SKIPPABLE CASE ─────────────
 
-  it("D-49 loader cross-check — six named cells spanning all six scalar styles agree with a real YAML 1.2 loader on TOKEN PRESENCE", () => {
+  it("D-49 loader cross-check — six named cells spanning all six scalar styles agree with a real YAML 1.2 loader on TOKEN PRESENCE", (ctx) => {
     // WHY THIS IS NOT FOLDED INTO THE SWEEP. The sweep must run everywhere; this needs a Ruby on the
     // box. Folding them would either make the sweep skip wholesale on a machine without Ruby, or make
     // this silently never run — and a silent skip is exactly the degradation these plans warn about.
-    // So it probes first and PRINTS its reason when it skips, following the chmod-fixture precedent.
+    // So it probes first and is REPORTED skipped with its reason (W50-T252, plan 50-14).
     const probe = probeLoader(RUBY);
     if (!probe.ok) {
-      console.warn(
-        `SKIPPED D-49 loader cross-check: ${probe.reason}. This is a PRINTED skip, never a silent one — the sweep and both pins above still ran.`,
+      return ctx.skip(
+        `W50-T252: SKIPPED D-49 loader cross-check: ${probe.reason}. This is a REPORTED skip, never a silent one — the sweep and both pins above still ran.`,
       );
-      return;
     }
     expect(probe.version.length).toBeGreaterThan(0);
 
@@ -9799,7 +9800,7 @@ describe("frontmatter — the loader differential over a GENERATED corpus (D-52 
 
   // ── THE DIFFERENTIAL ──────────────────────────────────────────────────────────────────────────
 
-  it("D-52 loader differential — every loader-accepted cell of a GENERATED corpus agrees with a real YAML 1.2 loader on token presence, except the named safe-direction exemptions", () => {
+  it("D-52 loader differential — every loader-accepted cell of a GENERATED corpus agrees with a real YAML 1.2 loader on token presence, except the named safe-direction exemptions", (ctx) => {
     // FLOORS AGAINST SHRINKING, AND EXPLICITLY NOT THE COMPLETENESS CLAIM. An axis emptied by a later
     // edit shrinks this harness LOUDLY. What makes the corpus's coverage checkable is not these three
     // numbers — it is that the answer for every cell comes from the loader below.
@@ -10004,10 +10005,9 @@ describe("frontmatter — the loader differential over a GENERATED corpus (D-52 
 
     const probe = probeLoader(RUBY);
     if (!probe.ok) {
-      console.warn(
-        `SKIPPED D-52 loader differential: ${probe.reason}. This is a PRINTED skip, never a silent one — the ${CELLS}-cell corpus was enumerated and no expectation was invented in the loader's absence.`,
+      return ctx.skip(
+        `W50-T252: SKIPPED D-52 loader differential: ${probe.reason}. This is a REPORTED skip, never a silent one — the ${CELLS}-cell corpus was enumerated and no expectation was invented in the loader's absence.`,
       );
-      return;
     }
 
     // THE CORPUS DIGEST, PRINTED. The RED transcript that makes this harness a pin rather than
@@ -10349,7 +10349,7 @@ describe("frontmatter — the loader differential over a GENERATED corpus (D-52 
 
   // ── (27-51, WR-01 / D-56 item 1) THE NON-CIRCULARITY FLOOR FOR THE TWO NEW AXES ────────────────
 
-  it("WR-01 the quote-style and in-scalar-escape axes are EXERCISED — collapsing them to their first member strictly REDUCES the loader-accepted cell count, measured in this run", () => {
+  it("WR-01 the quote-style and in-scalar-escape axes are EXERCISED — collapsing them to their first member strictly REDUCES the loader-accepted cell count, measured in this run", (ctx) => {
     // WHY A FLOOR AND NOT A COMMENT. An axis that is declared but produces nothing new is a coverage
     // claim wearing an array. The only honest way to say "these axes moved the corpus" is to build
     // the corpus BOTH ways in ONE run and let the loader count. Neither number below is written down;
@@ -10357,10 +10357,9 @@ describe("frontmatter — the loader differential over a GENERATED corpus (D-52 
     // that grows next round does not need this case edited.
     const probe = probeLoader(RUBY);
     if (!probe.ok) {
-      console.warn(
-        `SKIPPED the WR-01 non-vacuity floor: ${probe.reason}. PRINTED, never silent — no expectation is invented in the loader's absence.`,
+      return ctx.skip(
+        `W50-T252: SKIPPED the WR-01 non-vacuity floor: ${probe.reason}. REPORTED, never silent — no expectation is invented in the loader's absence.`,
       );
-      return;
     }
 
     // COLLAPSED = both new axes at their FIRST member, which by the identity rule in `deriveKeyLines`
@@ -10454,7 +10453,7 @@ describe("frontmatter — the loader differential over a GENERATED corpus (D-52 
   // the one all four of this round's source edits were made on top of.
   const PRE_ROUND_11_COMMIT = "3c7930b";
 
-  it("WR-01 (27-59) the WIDENED corpus reports a NON-EMPTY never-exemptible partition against a hermetic mirror of the pre-round-11 commit, broken down by family", async () => {
+  it("WR-01 (27-59) the WIDENED corpus reports a NON-EMPTY never-exemptible partition against a hermetic mirror of the pre-round-11 commit, broken down by family", async (ctx) => {
     // WHY THIS CASE IS THE POINT OF THE WHOLE WIDENING. A corpus that cannot fail on the defects the
     // round fixed proves nothing about them, and this phase has now shipped three live bypasses past a
     // green differential for exactly that reason: not because the module agreed with the loader, but
@@ -10463,10 +10462,9 @@ describe("frontmatter — the loader differential over a GENERATED corpus (D-52 
     // no reason exempts are asserted NON-EMPTY there.
     const probe = probeLoader(RUBY);
     if (!probe.ok) {
-      console.warn(
-        `SKIPPED the 27-59 pre-round-11 mirror: ${probe.reason}. PRINTED, never silent.`,
+      return ctx.skip(
+        `W50-T252: SKIPPED the 27-59 pre-round-11 mirror: ${probe.reason}. REPORTED, never silent.`,
       );
-      return;
     }
     const dir = mkdtempSync(join(tmpdir(), "grugops-27-59-preround-"));
     try {
@@ -10562,7 +10560,7 @@ describe("frontmatter — the loader differential over a GENERATED corpus (D-52 
 
   // ── (27-59) THE PROPERTY AT THE OTHER TWO INTRODUCTIONS: GENERATED, ADJUDICATED, AND REPORTED ──
 
-  it("WR-01 (27-59) a node property at the BARE-HEADER and BLOCK-SEQUENCE-ITEM introductions — both never-exemptible partitions EMPTY, and the LOUD refusal arm is reported with its count", () => {
+  it("WR-01 (27-59) a node property at the BARE-HEADER and BLOCK-SEQUENCE-ITEM introductions — both never-exemptible partitions EMPTY, and the LOUD refusal arm is reported with its count", (ctx) => {
     // WHY THIS IS A CASE AND NOT AN OMISSION. The header product above scopes its property crossing to
     // the MAPPING-SEPARATOR introduction, because at the other two the property sits at offset 0 of
     // the node and D-30's standing anchor/alias refusal reaches it first — 1,440 cells on which this
@@ -10577,10 +10575,9 @@ describe("frontmatter — the loader differential over a GENERATED corpus (D-52 
     // refusal arm REPORTED with its count rather than exempted or hidden.
     const probe = probeLoader(RUBY);
     if (!probe.ok) {
-      console.warn(
-        `SKIPPED the 27-59 loud-arm adjudication: ${probe.reason}. PRINTED, never silent.`,
+      return ctx.skip(
+        `W50-T252: SKIPPED the 27-59 loud-arm adjudication: ${probe.reason}. REPORTED, never silent.`,
       );
-      return;
     }
     const complement = deriveHeaderShapes(
       [AXIS_HEADER_KEY_SPELLING[0]],
@@ -10830,7 +10827,7 @@ describe("frontmatter — the loader differential over a GENERATED corpus (D-52 
 
   // ── (27-49, WR-02 / D-56 item 2) THE DERIVED SWEEP'S PREMISE, ASSERTED WHERE THE LOADER LIVES ──
 
-  it("WR-02 the derived flow node-start corpus is LOADABLE and every cell's loaded value GRANTS — the premise the universal sweep rests on", () => {
+  it("WR-02 the derived flow node-start corpus is LOADABLE and every cell's loaded value GRANTS — the premise the universal sweep rests on", (ctx) => {
     // WHY THIS CASE IS HERE AND NOT BESIDE THE SWEEP. The sweep asserts that no derived context
     // returns the silent no-grant arm, and its expectation is stated from YAML: inside a quoted
     // scalar every character is content, so the token survives. That reasoning has a PREMISE — that
@@ -10842,10 +10839,9 @@ describe("frontmatter — the loader differential over a GENERATED corpus (D-52 
     // this module has now found to be false nine times.
     const probe = probeLoader(RUBY);
     if (!probe.ok) {
-      console.warn(
-        `SKIPPED WR-02 loadability premise: ${probe.reason}. PRINTED, never silent — ${FLOW_NODE_START_CONTEXTS.length} contexts were derived and no expectation was invented in the loader's absence.`,
+      return ctx.skip(
+        `W50-T252: SKIPPED WR-02 loadability premise: ${probe.reason}. REPORTED, never silent — ${FLOW_NODE_START_CONTEXTS.length} contexts were derived and no expectation was invented in the loader's absence.`,
       );
-      return;
     }
     const QUOTES: readonly (readonly [string, string])[] = [
       ["double", '"'],
@@ -11230,9 +11226,9 @@ describe("frontmatter — the loader differential over a GENERATED corpus (D-52 
     const real = probeLoader(RUBY);
     if (!real.ok) {
       console.warn(
-        `SKIPPED the D-52 positive probe arm: ${real.reason}. PRINTED, never silent.`,
+        `W50-T252: SKIPPED the D-52 positive probe arm: ${real.reason}. PRINTED, never silent.`,
       );
-      return;
+      return; // skip-census: partial-arm
     }
     expect(real.version).toContain("ruby=");
     expect(real.version).toContain("libyaml=");
@@ -11379,7 +11375,7 @@ describe("frontmatter — the loader differential over a GENERATED corpus (D-52 
     return out;
   })();
 
-  it("D-60 the derived key-spelling x indicator x position axis — every loader-accepted cell agrees with a real YAML 1.2 loader, and the two never-exemptible directions are EMPTY", () => {
+  it("D-60 the derived key-spelling x indicator x position axis — every loader-accepted cell agrees with a real YAML 1.2 loader, and the two never-exemptible directions are EMPTY", (ctx) => {
     // TWO-SIDED CARDINALITY ON EVERY AXIS, so an axis emptied or quietly grown by a later edit fails
     // HERE first rather than shrinking the differential in silence.
     expect(AXIS_NESTED_KEY_SPELLING.length).toBe(8);
@@ -11464,10 +11460,9 @@ describe("frontmatter — the loader differential over a GENERATED corpus (D-52 
 
     const probe = probeLoader(RUBY);
     if (!probe.ok) {
-      console.warn(
-        `SKIPPED the D-60 axis differential: ${probe.reason}. This is a PRINTED skip, never a silent one — the ${BATCH}-cell corpus was enumerated and no expectation was invented in the loader's absence.`,
+      return ctx.skip(
+        `W50-T252: SKIPPED the D-60 axis differential: ${probe.reason}. This is a REPORTED skip, never a silent one — the ${BATCH}-cell corpus was enumerated and no expectation was invented in the loader's absence.`,
       );
-      return;
     }
 
     // THE CORPUS DIGEST, PRINTED, so the out-of-suite pre-fix-mirror run and the mutation control can
@@ -11622,7 +11617,7 @@ describe("frontmatter — the loader differential over a GENERATED corpus (D-52 
   // trusted, so a stale value fails by name instead of quietly proving nothing.
   const D60_PRE_FIX_COMMIT = "ac6653c";
 
-  it("D-60 the identical axis reports a NON-EMPTY never-exemptible partition against a hermetic mirror of the pre-27-56 commit", async () => {
+  it("D-60 the identical axis reports a NON-EMPTY never-exemptible partition against a hermetic mirror of the pre-27-56 commit", async (ctx) => {
     // A CORPUS THAT CANNOT GENERATE THE INPUT ITS FIX NEEDED PROVES NOTHING — this phase's own WR-01
     // lesson, applied for the third time. The green line above is a statement about the FIX only if
     // the same enumeration, the same loader batch and the same partition RED against the build that
@@ -11662,10 +11657,9 @@ describe("frontmatter — the loader differential over a GENERATED corpus (D-52 
 
       const probe = probeLoader(RUBY);
       if (!probe.ok) {
-        console.warn(
-          `SKIPPED the D-60 non-circularity mirror: ${probe.reason}. PRINTED, never silent.`,
+        return ctx.skip(
+          `W50-T252: SKIPPED the D-60 non-circularity mirror: ${probe.reason}. REPORTED, never silent.`,
         );
-        return;
       }
       const verdicts = JSON.parse(
         execFileSync(RUBY, ["-e", LOADER_PROGRAM], {
@@ -11821,7 +11815,7 @@ describe("frontmatter — the loader differential over a GENERATED corpus (D-52 
   const buildD61Region = (property: string, introduction: string): string =>
     D61_INTRODUCTION_BUILDERS[introduction](property === "" ? "" : `${property} `);
 
-  it("D-61 the derived property-form x introduction axis — every loader-accepted cell agrees with a real YAML 1.2 loader, and the two never-exemptible directions are EMPTY", () => {
+  it("D-61 the derived property-form x introduction axis — every loader-accepted cell agrees with a real YAML 1.2 loader, and the two never-exemptible directions are EMPTY", (ctx) => {
     // TWO-SIDED CARDINALITY ON BOTH NEW AXES.
     expect(AXIS_NODE_PROPERTY_FORM.length).toBe(7);
     expect(AXIS_NODE_PROPERTY_FORM.length).toBeGreaterThan(0);
@@ -11899,10 +11893,9 @@ describe("frontmatter — the loader differential over a GENERATED corpus (D-52 
 
     const probe = probeLoader(RUBY);
     if (!probe.ok) {
-      console.warn(
-        `SKIPPED the D-61 axis differential: ${probe.reason}. This is a PRINTED skip, never a silent one — the ${BATCH}-cell corpus was enumerated and no expectation was invented in the loader's absence.`,
+      return ctx.skip(
+        `W50-T252: SKIPPED the D-61 axis differential: ${probe.reason}. This is a REPORTED skip, never a silent one — the ${BATCH}-cell corpus was enumerated and no expectation was invented in the loader's absence.`,
       );
-      return;
     }
 
     const digest = createHash("sha256")
@@ -12041,7 +12034,7 @@ describe("frontmatter — the loader differential over a GENERATED corpus (D-52 
   // The commit this plan's fix landed on top of. Asserted below rather than trusted.
   const D61_PRE_FIX_COMMIT = "6189744";
 
-  it("D-61 the identical axis reports a NON-EMPTY never-exemptible partition against a hermetic mirror of the pre-27-57 commit", async () => {
+  it("D-61 the identical axis reports a NON-EMPTY never-exemptible partition against a hermetic mirror of the pre-27-57 commit", async (ctx) => {
     // A CORPUS THAT CANNOT GENERATE THE INPUT ITS FIX NEEDED PROVES NOTHING — this phase's WR-01
     // lesson, applied for the fourth time. The green line above is a statement about the FIX only if
     // the same enumeration, the same loader batch and the same partition go RED against the build
@@ -12079,10 +12072,9 @@ describe("frontmatter — the loader differential over a GENERATED corpus (D-52 
 
       const probe = probeLoader(RUBY);
       if (!probe.ok) {
-        console.warn(
-          `SKIPPED the D-61 non-circularity mirror: ${probe.reason}. PRINTED, never silent.`,
+        return ctx.skip(
+          `W50-T252: SKIPPED the D-61 non-circularity mirror: ${probe.reason}. REPORTED, never silent.`,
         );
-        return;
       }
       const verdicts = JSON.parse(
         execFileSync(RUBY, ["-e", LOADER_PROGRAM], {
@@ -13341,7 +13333,7 @@ describe("frontmatter — D-54: the node start is a structural position (CR-01, 
 
   // ── THE TWO-DIRECTIONAL ADJUDICATION: THE WIDENING IS MEASURED, NOT ARGUED ────────────────────
 
-  it("D-54 loader adjudication — over a GENERATED corpus, no cell exists where the module grants and the loader does not, nor where the module is silent and the loader grants", () => {
+  it("D-54 loader adjudication — over a GENERATED corpus, no cell exists where the module grants and the loader does not, nor where the module is silent and the loader grants", (ctx) => {
     // WHY THIS EXISTS AND WHY IT IS NOT THE D-52 HARNESS. D-52's axes are scalar STYLE x sigil x
     // placement; every position D-54 touches — a block mapping separator, a compact nested sequence,
     // a block explicit key, a JSON-adjacent flow separator — is outside them, which is precisely why
@@ -13428,10 +13420,9 @@ describe("frontmatter — D-54: the node start is a structural position (CR-01, 
 
     const probe = probeLoader(RUBY);
     if (!probe.ok) {
-      console.warn(
-        `SKIPPED D-54 loader adjudication: ${probe.reason}. This is a PRINTED skip, never a silent one — the ${CELLS}-cell corpus was enumerated and no expectation was invented in the loader's absence.`,
+      return ctx.skip(
+        `W50-T252: SKIPPED D-54 loader adjudication: ${probe.reason}. This is a REPORTED skip, never a silent one — the ${CELLS}-cell corpus was enumerated and no expectation was invented in the loader's absence.`,
       );
-      return;
     }
     const loaderVersion = probe.version;
 
@@ -15225,16 +15216,15 @@ describe("frontmatter — D-59: the region-kind x escape-kind x spelling union (
 
   // ── THE DIFFERENTIAL ──────────────────────────────────────────────────────────────────────────
 
-  it("D-59 the union differential — both never-exemptible directions are EMPTY against the post-fix build", () => {
+  it("D-59 the union differential — both never-exemptible directions are EMPTY against the post-fix build", (ctx) => {
     // THE PROBE COMES FIRST (plan 33-05). This case and the mirror case below were the two
     // `spawnSync /usr/bin/ruby ENOENT` reds on windows-latest: `runLoader` handed a batch to an
     // interpreter nobody had probed, so an absent loader was a spawn error rather than a skip.
     const probe = probeLoader(RUBY);
     if (!probe.ok) {
-      console.warn(
-        `SKIPPED the D-59 union differential: ${probe.reason}. This is a PRINTED skip, never a silent one — the axes are enumerated and pinned above, and no expectation was invented in the loader's absence.`,
+      return ctx.skip(
+        `W50-T252: SKIPPED the D-59 union differential: ${probe.reason}. This is a REPORTED skip, never a silent one — the axes are enumerated and pinned above, and no expectation was invented in the loader's absence.`,
       );
-      return;
     }
     const cells = enumerateCells();
     const loader = runLoader(cells);
@@ -15268,17 +15258,16 @@ describe("frontmatter — D-59: the region-kind x escape-kind x spelling union (
 
   // ── NON-CIRCULARITY, MEASURED AGAINST A PRE-FIX MIRROR ────────────────────────────────────────
 
-  it("D-59 the identical axis reports a NON-EMPTY never-exemptible partition against a hermetic mirror of the pre-27-55 commit", async () => {
+  it("D-59 the identical axis reports a NON-EMPTY never-exemptible partition against a hermetic mirror of the pre-27-55 commit", async (ctx) => {
     // A corpus that cannot fail on the defect it was written for proves nothing. This runs the SAME
     // enumeration, the SAME loader batch and the SAME partition function against the build that
     // shipped the regression — so the green line above is a statement about the fix and not about
     // the corpus.
     const probe = probeLoader(RUBY);
     if (!probe.ok) {
-      console.warn(
-        `SKIPPED the D-59 non-circularity mirror: ${probe.reason}. PRINTED, never silent — no mirror was built and no verdict was invented in the loader's absence.`,
+      return ctx.skip(
+        `W50-T252: SKIPPED the D-59 non-circularity mirror: ${probe.reason}. REPORTED, never silent — no mirror was built and no verdict was invented in the loader's absence.`,
       );
-      return;
     }
     const dir = mkdtempSync(join(tmpdir(), "grugops-d59-prefix-"));
     try {
