@@ -178,3 +178,9 @@ None.
 
 - Plan 50-11 can make the release gate require the Windows leg. The leg's measured time is in run 50977787082.
 - Plan 50-12 needs a ci push run on main with both legs green. The scratch branches win/50-bounded, install, paths, runnables, scripts, scripts-diag and skips are still on origin, for plan 50-12 to clean up.
+
+## Self-Check: PASSED
+
+- The SUMMARY, 50-TRIAGE.md and the modified test files exist.
+- The commits 2a296282, 30291fa4, b6bb381b, f2fb4844 and 5724e390 are ancestors of HEAD.
+- The four run ids, with their heads and conclusions, match `gh run view`: probes 50948201131 and 50949907111 success at 30291fa4, ci 50948194116 failure at 30291fa4, and ci 50977787082 success at f2fb4844.

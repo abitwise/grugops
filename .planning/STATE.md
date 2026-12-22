@@ -5,16 +5,16 @@ milestone_name: Branching, safe runs and roadmap
 current_phase: 50
 current_phase_name: Windows CI green
 status: executing
-stopped_at: Completed 50-09-PLAN.md
-last_updated: "2026-12-22T01:25:51.549Z"
+stopped_at: Completed 50-10-PLAN.md
+last_updated: "2026-12-22T08:25:35.582Z"
 last_activity: 2026-12-21
 last_activity_desc: Phase 50 execution started
-state_head: c93692b2f0eefd1249fcd1c6fa67d7f7be254803
+state_head: 145f95c9c3620b5aff7cd589cbbe35cff5afcd30
 progress:
   total_phases: 5
   completed_phases: 1
   total_plans: 36
-  completed_plans: 33
+  completed_plans: 34
   percent: 20
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-19 after Phase 49)
 ## Current Position
 
 Phase: 50 (Windows CI green) — EXECUTING
-Plan: 10 of 12
+Plan: 11 of 12
 Status: Ready to execute
 Last activity: 2026-12-21 — Phase 50 execution started
 
@@ -1076,6 +1076,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 50 P07 | 114min | 3 tasks | 5 files |
 | Phase 50 P08 | 39min | 3 tasks | 16 files |
 | Phase 50 P09 | 26 min | 2 tasks | 8 files |
+| Phase 50 P10 | 417 min | 3 tasks | 18 files |
 
 ## Accumulated Context
 
@@ -3114,6 +3115,9 @@ Recent decisions affecting current work:
 - [Phase 50]: W50-T169 runs on every OS: windows-latest makes links and Git for Windows commits one (50-09, probe 50942473720)
 - [Phase 50]: W50-T172 is a partial case: grammar answers asserted on every OS, only the no-git-call half needs the recording git (50-09)
 - [Phase 50]: hooks/admission-guard.test.ts silent FIFO print-and-return triaged as W50-T218 and probed (50-09)
+- [Phase 50]: Plan 50-10: W50-T123 and W50-T124 run on Windows; their condition is a measured NO_SH and windows-latest has sh
+- [Phase 50]: Plan 50-10: the five reds of full run 50948194116 were harness faults fixed at their cause (W50-T242 to W50-T245, W50-T118); full run 50977787082 at f2fb4844 is green on both test legs
+- [Phase 50]: Plan 50-10: the path-spelling census rule (t6) accepts a measured .isCharacterDevice() read as the guard before a /dev/zero link
 
 ### Pending Todos
 
@@ -3569,8 +3573,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-22T01:25:51.091Z
-Stopped at: Completed 50-09-PLAN.md
+Last session: 2026-12-22T08:25:35.118Z
+Stopped at: Completed 50-10-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
