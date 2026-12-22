@@ -1105,9 +1105,85 @@ interface SilentSkipFinding {
   readonly tag: string | null;
 }
 
-/** The silent-skip findings of one source text, in line order. RED stub (plan 50-13 Task 2): no detector yet. */
-function silentSkipFindings(_file: string, _text: string): SilentSkipFinding[] {
-  return [];
+const SKIP_PRINTERS = new Set([
+  "console.log",
+  "console.warn",
+  "console.error",
+  "console.info",
+  "process.stdout.write",
+  "process.stderr.write",
+]);
+const PLATFORM_CONDITION = /process\.platform|win32|WINDOWS|isWindows|IS_WIN/i;
+
+function someNodeUnder(node: ts.Node, pred: (n: ts.Node) => boolean): boolean {
+  let hit = false;
+  const walk = (n: ts.Node): void => {
+    if (hit) return;
+    if (pred(n)) {
+      hit = true;
+      return;
+    }
+    ts.forEachChild(n, walk);
+  };
+  walk(node);
+  return hit;
+}
+
+/** A call to a `.skip(` member: `ctx.skip(...)`, `it.skip(...)`, `context.skip(...)`. */
+const isSkipMemberCall = (n: ts.Node): boolean =>
+  ts.isCallExpression(n) && ts.isPropertyAccessExpression(n.expression) && n.expression.name.text === "skip";
+
+/** A print of a skip row: a printer call whose argument text matches /skip/i. */
+const isSkipPrint = (n: ts.Node): boolean =>
+  ts.isCallExpression(n) &&
+  (ts.isPropertyAccessExpression(n.expression) || ts.isIdentifier(n.expression)) &&
+  SKIP_PRINTERS.has(n.expression.getText()) &&
+  n.arguments.some((a) => /skip/i.test(a.getText()));
+
+const isBareReturn = (s: ts.Node): s is ts.ReturnStatement => ts.isReturnStatement(s) && s.expression === undefined;
+
+/** The kind of a `skip-census:` line comment that trails `node` on its own line, or null. */
+function trailingSkipCensusTag(text: string, node: ts.Node): string | null {
+  const end = node.getEnd();
+  const eol = text.indexOf("\n", end);
+  const m = /^[ \t]*\/\/[ \t]*skip-census:[ \t]*(\S+)/.exec(text.slice(end, eol === -1 ? text.length : eol));
+  return m === null ? null : (m[1] as string);
+}
+
+/** The silent-skip findings of one source text, in line order (the rules are in the block header). */
+function silentSkipFindings(file: string, text: string): SilentSkipFinding[] {
+  const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+  const findings: SilentSkipFinding[] = [];
+  const counted = new Set<ts.Node>();
+  const lineOf = (n: ts.Node): number => sf.getLineAndCharacterOfPosition(n.getStart()).line + 1;
+  const scanBlock = (statements: ts.NodeArray<ts.Statement>): void => {
+    let armed = false;
+    for (const s of statements) {
+      if (someNodeUnder(s, isSkipMemberCall)) armed = false;
+      else if (someNodeUnder(s, isSkipPrint)) armed = true;
+      if (armed && isBareReturn(s)) {
+        counted.add(s);
+        findings.push({ file, line: lineOf(s), rule: "print-and-return", tag: trailingSkipCensusTag(text, s) });
+        armed = false;
+      }
+    }
+  };
+  const walk = (n: ts.Node): void => {
+    if (ts.isBlock(n) || ts.isSourceFile(n) || ts.isModuleBlock(n) || ts.isCaseClause(n) || ts.isDefaultClause(n)) {
+      scanBlock(n.statements);
+    }
+    if (ts.isIfStatement(n) && PLATFORM_CONDITION.test(n.expression.getText())) {
+      const then = n.thenStatement;
+      const last = ts.isBlock(then) ? then.statements[then.statements.length - 1] : then;
+      if (last !== undefined && isBareReturn(last) && !counted.has(last) && !someNodeUnder(then, isSkipMemberCall)) {
+        counted.add(last);
+        findings.push({ file, line: lineOf(last), rule: "platform-return", tag: trailingSkipCensusTag(text, last) });
+      }
+    }
+    ts.forEachChild(n, walk);
+  };
+  walk(sf);
+  return findings.sort((a, b) => a.line - b.line);
 }
 
 /** A finding no known tag accounts for: untagged, or tagged with a kind outside the closed set. */
