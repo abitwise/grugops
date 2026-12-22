@@ -5,16 +5,16 @@ milestone_name: Branching, safe runs and roadmap
 current_phase: 50
 current_phase_name: Windows CI green
 status: executing
-stopped_at: Completed 50-14-PLAN.md
-last_updated: "2026-12-22T22:38:38.501Z"
+stopped_at: Completed 50-15-PLAN.md
+last_updated: "2026-12-22T23:14:14.078Z"
 last_activity: 2026-12-22
 last_activity_desc: Phase 50 execution resumed (wave continue)
-state_head: f77ec5bc44de2c3eb551f41b6eb30611c0d4097c
+state_head: de94a617790325d45f38ee0550f6933d75f6e378
 progress:
   total_phases: 5
   completed_phases: 1
   total_plans: 40
-  completed_plans: 38
+  completed_plans: 39
   percent: 20
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-19 after Phase 49)
 ## Current Position
 
 Phase: 50 (Windows CI green) — EXECUTING
-Plan: 15 of 16
+Plan: 16 of 16
 Status: Ready to execute
 Last activity: 2026-12-22 — Phase 50 execution resumed (wave continue)
 
@@ -1081,6 +1081,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 50 P12 | 13 min | 3 tasks | 8 files |
 | Phase 50 P13 | UNKNOWN - verify | 2 tasks | 4 files |
 | Phase 50 P14 | 42 min | 3 tasks | 9 files |
+| Phase 50 P15 | 31 min | 3 tasks | 11 files |
 
 ## Accumulated Context
 
@@ -3130,6 +3131,8 @@ Recent decisions affecting current work:
 - [Phase 50]: 50-13: the silent-skip census holds 37 open sites in 15 files as an upper bound per file; plans 50-14 and 50-15 lower it and 50-15 deletes it; WIN-01 stays open
 - [Phase 50]: 50-14: 13 of the 14 frontmatter Ruby-loader sites are whole cases and call ctx.skip with W50-T252; three scripts/ sites are tagged instead because the case had asserted its own behaviour first
 - [Phase 50]: 50-14: the silent-skip open list holds only the 13 install/ sites; the eight scripts files are proven on windows-latest in probes 51186856596 and 51185974395 at 547ef9fa; WIN-01 stays open for 50-15 and 50-16
+- [Phase 50]: 50-15: of the 13 open install/ sites, 10 are whole cases and call ctx.skip (W50-T255 to W50-T258) and three are partial arms tagged in SKIP_CENSUS_TAGGED; the nine files are proven on windows-latest in probes 51191052973 and 51193442606 at c229cc09
+- [Phase 50]: 50-15: the silent-skip census has no open list; any untagged site in any tracked test file outside scripts/e2e/ is red; WIN-01 stays open until the ci run on main in plan 50-16
 
 ### Pending Todos
 
@@ -3585,8 +3588,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-22T22:38:37.995Z
-Stopped at: Completed 50-14-PLAN.md
+Last session: 2026-12-22T23:14:13.593Z
+Stopped at: Completed 50-15-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
