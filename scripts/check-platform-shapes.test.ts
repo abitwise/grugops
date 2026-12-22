@@ -1093,28 +1093,11 @@ const SKIP_CENSUS_TAGGED: Readonly<Record<string, Readonly<Partial<Record<SkipCe
  */
 const SKIP_CENSUS_SCANNED_FLOOR = 170;
 
-/**
- * THE OPEN LIST: untagged silent-skip findings per file, both rules, measured by this census's own
- * detector on 2026-12-22 (plan 50-13, after its Task 1 turned install/record-truth.test.ts's three L1
- * pointer cases into ctx.skip with W50-T246). These are the open sites of 50-SECURITY threats T-50-33
- * and T-50-36. A file may go below its count (the list tightens as sites are fixed); it may not go
- * above it, and an unlisted file may hold none. Plan 50-14 lowers the counts to what it measures; plan
- * 50-15 deletes this constant and turns the open-list case into "every scanned test file is free of an
- * untagged silent-skip site".
- *
- * 2026-12-22, plan 50-14: 37 untagged findings in 15 files before, 13 in 7 files after. All 24 under
- * scripts/ are gone: 21 end through ctx.skip, and 3 are tagged and pinned in SKIP_CENSUS_TAGGED.
- * hooks/ had none. The 13 left are the install/ sites of plan 50-15.
- */
-const OPEN_SILENT_SKIPS: Readonly<Record<string, number>> = {
-  "install/host-entries.test.ts": 1,
-  "install/install.test.ts": 1,
-  "install/installer-kit-home.test.ts": 1,
-  "install/installer-prune.test.ts": 1,
-  "install/installer-special-files.test.ts": 6,
-  "install/ledger.test.ts": 2,
-  "install/target-rules.test.ts": 1,
-};
+// 2026-12-22, plan 50-15: THERE IS NO OPEN LIST ANY MORE. Plan 50-13 measured 37 untagged findings in
+// 15 files with this detector (the open sites of 50-SECURITY threats T-50-33 and T-50-36) and held them
+// in a per-file list; plan 50-14 closed the 24 under scripts/ and plan 50-15 the 13 under install/, so
+// the list is empty and is deleted. Any untagged finding in any scanned file is now red. A new site ends
+// its case with ctx.skip and a W50 id; it is not tagged to pass.
 
 interface SilentSkipFinding {
   readonly file: string;
@@ -1343,20 +1326,11 @@ describe("50-13 WIN-01 — the silent-skip census: a printed skip row ends its c
     ).toEqual(SKIP_CENSUS_TAGGED);
   }, SKIP_CENSUS_TIMEOUT_MS);
 
-  it("every untagged silent-skip site is within the measured open list, file by file", () => {
+  it("every scanned test file is free of an untagged silent-skip site", () => {
     const { findings } = skipCensus();
-    const byFile = new Map<string, SilentSkipFinding[]>();
-    for (const f of findings.filter(isUntaggedFinding)) byFile.set(f.file, [...(byFile.get(f.file) ?? []), f]);
-    const over: string[] = [];
-    for (const [file, list] of [...byFile.entries()].sort(([a], [b]) => a.localeCompare(b))) {
-      const open = OPEN_SILENT_SKIPS[file] ?? 0;
-      if (list.length > open) {
-        over.push(`${file}: ${String(list.length)} untagged, ${String(open)} open`, ...list.map((f) => `  ${findingText(f)}`));
-      }
-    }
     expect(
-      over,
-      "a print-and-return or platform-return site beyond the open list: end the case with ctx.skip and a W50 id (D-05)",
+      findings.filter(isUntaggedFinding).map(findingText),
+      "an untagged print-and-return or platform-return site: end the case with ctx.skip and a W50 id (D-05)",
     ).toEqual([]);
   }, SKIP_CENSUS_TIMEOUT_MS);
 });
