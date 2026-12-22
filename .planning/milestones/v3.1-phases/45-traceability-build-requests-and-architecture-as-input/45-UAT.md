@@ -43,10 +43,12 @@ note: 'accepted by Olger: "3 accept, 4 accept, 6 accept, 7 accept, 5 blocked, 9 
 ### 5. Windows ancestry graft protection (45-06 A6)
 
 expected: On a Windows host with git, a local graft file (or replace ref) cannot make `upstream.js requests` treat a non-descendant pin as a descendant (`GIT_GRAFT_FILE` set to the null device). Cannot be exercised on the Linux dev host.
-result: skipped
-reason: "Deferred follow-up: 5 skip: currently skipping windows support, i will add it later."
-note: "Olger, 2026-11-27. A deferral, not a named risk acceptance."
-earlier: "5 blocked" (no Windows host with git available; Olger, 2026-11-26)
+result: pass
+evidence: "ci push run 51058299991 on main, head a0718dc7d3b3371f3b73c1b73c060d1fe6583c52, job test (windows-latest) 157647743100 (conclusion success; test (ubuntu-latest) 157647742662 also success). In that run's vitest-report-windows-latest artifact the case scripts/upstream-git.test.ts > upstreamGitDescends: ancestry through the one launcher (D-11, research Pattern 5) descends: a .git/info/grafts file cutting the parent still gives descendant; plain git is fooled has status passed. Checked with 50-probe-report.mjs --require-pass, exit 0."
+recorded: "2026-12-22. CI evidence recorded by the Phase 50 executor; not a named human's acceptance."
+earlier_skip_reason: "Deferred follow-up: 5 skip: currently skipping windows support, i will add it later."
+earlier_skip_note: "Olger, 2026-11-27. A deferral, not a named risk acceptance."
+earlier_blocked: "5 blocked" (no Windows host with git available; Olger, 2026-11-26)
 retest_when: "Windows support is added: on Windows with git and Node 22+, run npx vitest run scripts/upstream-git.test.ts -t \"grafts file\" (the case is not skipped on win32); tracked in .planning/todos/pending/windows-graft-check-45-06.md"
 
 ### 6. Undeclared source exits 2 (45-07)

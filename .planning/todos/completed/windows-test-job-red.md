@@ -8,6 +8,8 @@ audit_acknowledged:
   milestone: v3.1
   at: 2026-12-15
 resolves_phase: 50
+completed: 2026-12-22
+status: completed
 ---
 
 ## What
@@ -22,3 +24,7 @@ Context: in phase 45 UAT test 5 the maintainer said "currently skipping windows 
 
 - Fix the path assumptions in the failing suites so the job goes green, or
 - record why the job stays red (and consider marking it non-blocking or removing it) so a red `main` stops hiding new failures.
+
+## Closed
+
+Closed by Phase 50 (decided in 50-CONTEXT.md D-01 and D-14: made green and blocking, not dropped). ci push run 51058299991 on `main` (head a0718dc7) concluded success with `test (windows-latest)` (job 157647743100) and `test (ubuntu-latest)` (job 157647742662) both success; Windows 15867 passed, 0 failed, 778 skipped, each Windows-only skip named with its triage id in `.planning/phases/50-windows-ci-green/50-TRIAGE.md`. The release gate requires the Windows leg since plan 50-11.

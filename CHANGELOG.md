@@ -42,6 +42,30 @@ and this project aims to follow [Semantic Versioning 2.0.0](https://semver.org/s
   waits up to 250 minutes, inside a `ci-passed` job timeout of 270 minutes; it waited up to 90
   minutes inside 120 before.
 
+### Fixed
+
+- Windows: `tools/grugops/state-check.js` and `tools/grugops/trace-render.js` no longer stop on
+  every path with `is not below the repository root`. A path joined with `/` now counts as below the
+  repository root on Windows too.
+- Windows: `tools/grugops/upstream.js` now opens a source checkout that sits under a short-named
+  folder, such as the `RUNNER~1` spelling of a temporary folder. Before, it said the checkout `is not
+  the top of a git checkout`, because it compared the short name with git's long name. It now
+  compares native real paths on every side.
+- Windows: `tools/grugops/run-bounded.js` starts `taskkill` by its absolute path under the Windows
+  system folder, never by a PATH lookup. Before, with `taskkill` not on PATH, the time-limit stop did
+  not find it and the command outlived the stop.
+- Windows: `tools/grugops/recover.js` compares worktrees by their native real path, so a short and a
+  long spelling of one folder are the same worktree. It also refuses, by name, a worktree whose folder
+  was replaced by a file.
+- Windows: the installer reads a path below a file as a problem, not as absent; it splits Windows
+  paths correctly when it checks path length limits; it copies the kit to a folder with a non-ASCII
+  name; and uninstall and the doctor print each target in the one spelling install prints.
+- The `test (windows-latest)` CI job now passes. Some tests still skip on Windows, each with its
+  reason, where Windows cannot give what the test needs, such as a FIFO or POSIX mode bits. One
+  known limit remains on Windows: stopping `run-bounded.js` from outside leaves its command running,
+  because Windows has no stop signal a program can catch. The time limit and the process-tree kill
+  still work there.
+
 ## [3.1.2] - 2026-12-20
 
 ### Fixed
