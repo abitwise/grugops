@@ -1220,7 +1220,115 @@ red on both legs (W50-T242 to W50-T245 and W50-T118, fixed at f2fb4844). The 130
 
 ## Ledger reconciliation (WIN-05)
 
-Empty until plan 50-12.
+Done by plan 50-12 against the green run **51058299991** (D-10). `.planning/WINDOWS.md` is the project's open-items ledger, not a
+Windows-only file, so the scan's word match also finds rows that say "windows" in the ledger sense; each candidate is
+classified by hand below. The ledger was backed up to `.tmp-build/w50/WINDOWS.md.bak` first, and after every gsd-tools call
+its JSON fence, table rows, frontmatter and the text around them were compared with the backup: only the intended entries'
+`status`, `reason` and `resolved_at`, their table rows and the frontmatter counts changed, and no entry or row vanished.
+No gsd-tools call made a commit. `windows status --pick ok` reads `true` after the last call.
+
+Classes: (a) a Windows-OS question the green run answers, marked `windows fixed`; (b) a Windows-OS question no CI run
+answers, left open with its reason; (c) a question that no longer applies, `windows waive` with the reason; (d) a match on
+the ledger's own sense of "windows" or not about the OS, out of scope and not touched.
+
+Scan: pattern `windows|win32|windows-latest|RUNNER~1|8\.3|USERPROFILE|taskkill` (case-insensitive) over each open entry's
+description, file and phase, run before any ledger call:
+
+```text
+$ node .planning/phases/50-windows-ci-green/50-ledger-scan.mjs
+89	unrun-verify	29.1	WR-01 (round 4): the packaging-template literal entered ghLegal raw and walk()'s FILE branch pushed its scan entry raw, while both were compared against join()-
+100	unrun-verify	29.1	29.1-25: the four prose gates this plan ran (check-public-docs, check-banned-claims, check-claim-anchors, check-audit-register) plus check-kit-refs do NOT reach
+108	unrun-verify	29.2	UNKNOWN - verify (Windows): the install-time adapter render spawns the mirrored generator with process.execPath and cleans the mkdtemp mirror with rmSync({recur
+109	unrun-verify	29.2	The --check doctor now opens a SECOND temp-mirror lifecycle (process.execPath spawn + rmSync maxRetries cleanup) on a path plan 01 never exercised. POSIX-observ
+115	unrun-verify	29.2	UNKNOWN - verify (Windows): the plan-29.2-04 destination-hazard guard adapterDestHazard() is proven on the POSIX legs only. Five of its seven cases in install/i
+158	unrun-verify	31	14 of 15 mkfifo call sites in test modules carry no platform guard, so the windows-latest vitest step is unreachable-green; measured from SOURCE on darwin, the 
+160	unrun-verify	31	R-03/R-31-19-03: the two new Windows-scoped shape steps are ENCODED but not observed — every measurement in 31-30 was taken on darwin and the Windows reading is
+163	unrun-verify	31	R-01, R-02 and R-03 remain UNKNOWN - verify: the attended Chrome lane under real interactive auth, the auth predicate under alternative credential configuration
+186	unrun-verify	32	32-22: Windows fs.watch timing stays UNKNOWN - verify (Phase 33 / CAP-02). CI runs this file on windows-latest and three of its five cases depend on the platfor
+193	deviation	32	32-35 (WR-07): the CI-topology half is NOT taken — the three platform-dependent live cases stay in the shared 'Vitest (e2e lane excluded)' step of the test (mat
+211	unmet-truth	32.1	Live lane A1 (D-31, plugin-cache pointer resolution) FAILED on the one authorized run of 2026-09-18 after 606161 ms with an EMPTY capture: neither /grugops:plan
+213	unmet-truth	32.1	Live lane A3-live (DOG-02, D-05 dual-path convergence) FAILED on the one authorized run of 2026-09-18 after 370297 ms: the frozen gate verdict READY_FOR_HUMAN_R
+226	unrun-verify	33	33-09: ten windows reds NOT ADDRESSED by any Phase 33 plan — trustedRepoRoot vs the POSIX literal /tmp/some-project (:4005, :4237) and two drive() cases with no
+227	unrun-verify	33	33-09: two windows reds NOT ADDRESSED — parseFaults keyed by the compiler host fileName (:1359) but looked up with join(repoRoot, rel) (:3237), so GREEN 1 print
+228	unrun-verify	33	33-09: one windows red NOT ADDRESSED — the o-prefix case expects the host-spelled sibling path in the refusal section, but the guard echoes models.preset as a J
+229	unrun-verify	33	33-09 run 35499800942 windows: publicDocsCorpus's examples part is a readdirSync walk joined with the host separator, so the corpus publishes examples\NN-*.md w
+230	unrun-verify	33	33-09 run 35499800942 UBUNTU (the leg expected green): GREEN 1b (expected +0 to be 2 — a pathological spec beside a clean one exits 0) and ORDERING (nested.uat.
+231	unrun-verify	33	33-09 run 35499800942 windows: 2 survived reds NOT ADDRESSED (identical texts to baseline) — scannedDocuments() joins readdir entries with the host separator, t
+232	unrun-verify	33	33-09 run 35499800942 windows: 2 NEW reds created by phase-33 changes — (1) 'the watched corpus is not narrowed … 40' timed out at its OWN explicit 60_000 ms ar
+233	unrun-verify	33	33-09 run 35499800942 windows: COVERAGE case survived with identical text — 33-05 gated the MIRROR on the measured signal-terminated-child capability, so on win
+234	unrun-verify	33	33-09 run 35499800942 windows: 2 context-io reds beyond row 226's ten, both in 33-05's class — CR-24 'every planted condition reports its OWN arm' moved from th
+235	unrun-verify	33	33-09 run 35499800942 windows: DISCRIMINATION PAIR survived (7 of 8 freshness reds closed by 33-06) — the pair's PRE-FIX arm clones the pre-fix tree 020905f9 an
+236	unrun-verify	33	33-20 run 35579263776 windows: 35 reds in ONE file (scripts/context-io.test.ts :6456-:8605, the 31-15 WR-15 block), ONE class — 33-16's canonicalWorkingDirector
+237	deviation	33	33-REVIEW WR-01 accepted open (human scope decision 2026-09-20: round 2 = Criticals + CAP gaps only; line as reviewed): the per-spawn approval-key assertion doe
+253	deviation	33	33-REVIEW IN-06 accepted open (human scope decision 2026-09-20: round 2 = Criticals + CAP gaps only; line as reviewed): manifestDir is split on / only and the s
+260	unrun-verify	33	33-31 run 35760655144 (head 1af7e3f1) windows: ONE red, ONE class, NEW this round - scripts/capture-live.test.ts Test C7 (:1235, assertion :1246) reads 'with th
+270	unrun-verify	33	33-34 round-3 residual (the half of WINDOWS.md row 255 no offline test settles; handed by plans 33-28, 33-29 and 33-30 to the live go, which 33-32 held as no-go
+274	unrun-verify	33	33-40 run 36035067112 (head e45202a1) windows: ONE red, ONE class, the only red of round 4's measurement - scripts/board-watch-live.test.ts, the DEBOUNCE descri
+315	unrun-verify	33.1	33.1-39 and 33.1-40 (gap round 3): four chmod-based cases skip on win32 (and as root), where a mode does not stop a removal, read or write, and the skip reason 
+316	unmet-truth	34	HOST-02 not met: CI run 37521787426 (head dc2c7581) windows-latest red with 5 tests this phase added or changed - uninstall-removal never-installed blocks/setti
+317	unmet-truth	33.1	windows-latest red on the 33.1 installer suites, never recorded: run 36716255097 (head 3fd78e60, 2026-09-30) windows red 67 tests/9 files; run 37521787426 (head
+318	unrun-verify	34	34-13 (WIN-2, D-19): the two IN-03 cases (an edited kit file at 0600 / 0664 is backed up keeping those bits) are gated on the measured host capability 'POSIX pe
+319	unmet-truth	34	New cause in CI run 37733716975 (head 9de784e8, gap round 1 of phase 34): windows-latest red in two tests that 34-13 changed - ledger.test.ts 'treeRecord gives 
+320	skipped-test	34	Plan 34-21 isOwnLink host cases (true for the own link, true under path.win32 in backslash spelling, false for another directory and for a relative target) skip
+321	unrun-verify	34	34-22 (WR-10, D-23): the two L1 pointer-file writable-mode rows of install/record-truth.test.ts (CLAUDE.md, .github/copilot-instructions.md; the other-read bit 
+322	skipped-test	34.1	34.1-12 (D-02): the six 'agent picker at a terminal' cases need script(1) for a pseudo-terminal (BSD or util-linux form, probed); where neither runs (expected o
+333	unmet-truth	43.1	`--migrate: on a pre-v3 layout the held old-name runnable is removed and the next ledger drops its record`: windows-latest is red in CI run 44537330283 (head 79
+334	unmet-truth	43.1	`pathNodes on a real scratch directory: every existing component carries its dev:ino, the missing tail its name only`: windows-latest is red in CI run 445373302
+335	unmet-truth	43.1	`tools/grugops/package.json: on a host whose package.json has no type field, no program prints MODULE_TYPELESS_PACKAGE_JSON while the file is there, and the mea
+336	unmet-truth	43.1	`an unsafe name shows through cell(), and nothing under it is read`: windows-latest is red in CI run 44537330283 (head 793d0371, job 135606116888, step `Vitest 
+337	unmet-truth	43.1	`end to end on a shared clone: the merge-ban deletion turns check-diff-disposition red through the stand-in`: windows-latest is red in CI run 44537330283 (head 
+```
+
+41 candidates: 26 in class (a), 8 in (b), 2 in (c), 5 in (d). Ledger counts before: open 260, waived 28, fixed 50, total
+338; after: open 232, waived 30, fixed 76, total 338. The scan after the calls lists the 13 rows of classes (b) and (d)
+(100, 115, 163, 211, 213, 230, 237, 253, 270, 315, 318, 321, 322).
+
+Flagged assumption (WIN-05, not probed): a row that states a Windows-OS question without any of the pattern's words is
+missed. Widen the pattern in `50-ledger-scan.mjs` and re-run to find such a row.
+
+| ledger id | class | gsd-tools call | green run | evidence or reason |
+|---|---|---|---|---|
+| 89 | a | `windows fixed 89` | 51058299991 | scripts/check-kit-refs.test.ts ran on windows-latest: 35 passed, 0 failed, 0 skipped. The row's platform half ("nothing here has run on Windows") is answered. |
+| 100 | d | none | n/a | Not about the Windows OS: the scan matched the file `.planning/WINDOWS.md` (the ledger itself). Out of scope (D-10). |
+| 108 | a | `windows fixed 108` | 51058299991 | The row's remedy is "read the windows-latest leg". install/install.test.ts ran on windows-latest, 470 passed, 0 failed, 63 skipped (each skip named with its id), so the install-time adapter render ran there. The write-bound link cases now run on Windows too (plan 50-07). |
+| 109 | a | `windows fixed 109` | 51058299991 | The `--check` doctor ran on windows-latest: `write bound: --check names a symlinked target adapter instead of reading through it (D-09)` passed by name, and install/skills-doctor.test.ts had 44 passed, 0 failed, 1 skipped. |
+| 115 | b | none | n/a | Left open. The symlink half is answered: the five write-bound cases now run on win32 and passed by name in the green run (leaf, ancestor, dangling, union and the --check case). The directory-junction half (`mklink /J`, which `lstat` does not see as a link) is not exercised by any test, so no CI run answers it. Waits for a test that plants a junction on windows-latest. |
+| 158 | a | `windows fixed 158` | 51058299991 | Every mkfifo site now skips on win32 with its W50 id (plans 50-07 to 50-10), and the vitest step reached `success` on windows-latest; the 777 Windows-only skips are named in `## Windows-only skips by name`. |
+| 160 | a | `windows fixed 160` | 51058299991 | Both Windows-scoped shape steps ran in job 157647743100 and concluded success: step 9 `Platform shape corpus, exit-code contract and directory identity (every leg)` and step 10 `Windows shape remainder is recorded, not silent (windows only)` (`gh run view 51058299991 --json jobs`). |
+| 163 | b | none | n/a | Left open. The row's R-03 half (every Windows leg) is answered by this run, but R-01 (the attended Chrome lane under real interactive auth) and R-02 (the auth predicate under other credential setups) are not Windows-OS questions and no CI run answers them. Waits for the live lane work that owns R-01 and R-02. |
+| 186 | a | `windows fixed 186` | 51058299991 | scripts/board-watch-live.test.ts ran on windows-latest: 6 passed, 0 failed, 0 skipped, with no platform conditional in the file. |
+| 193 | c | `windows waive 193 "<reason>"` | 51058299991 | No longer applies: the split of the live cases out of the shared step was wanted only so a Windows red there would not take the step with it. The cases pass on windows-latest in this run, and since plan 50-11 the release gate requires the Windows leg. Reason recorded in the ledger. |
+| 211 | d | none | n/a | Not about the Windows OS: the match is "WINDOWS.md row 183", the ledger sense. Out of scope (D-10). |
+| 213 | d | none | n/a | Not about the Windows OS: the match is "WINDOWS.md row 183", the ledger sense. Out of scope (D-10). |
+| 226 | a | `windows fixed 226` | 51058299991 | scripts/context-io.test.ts on windows-latest: 744 passed, 0 failed, 23 skipped; every skip is named with its W50 id. |
+| 227 | a | `windows fixed 227` | 51058299991 | scripts/runnable-ref/uat-spec-integrity.test.ts on windows-latest: 389 passed, 0 failed, 0 skipped; GREEN 1 and POINT 2 passed by name. |
+| 228 | a | `windows fixed 228` | 51058299991 | scripts/check-foundation-guards.test.ts on windows-latest: 383 passed, 0 failed, 0 skipped; the `(o-prefix)` case passed by name. |
+| 229 | a | `windows fixed 229` | 51058299991 | scripts/check-banned-claims.test.ts (141 passed) and scripts/check-flip-manifest.test.ts (37 passed) on windows-latest, 0 failed, 0 skipped in each. |
+| 230 | d | none | n/a | Not a Windows-OS question: the row is two Ubuntu-leg reds in uat-spec-integrity ("green on both windows runs"). Out of scope for WIN-05 (D-10). The Ubuntu leg of this run had 0 failed tests, so a later pass may close it. |
+| 231 | a | `windows fixed 231` | 51058299991 | scripts/uat-gate-exit-contract.test.ts on windows-latest: 36 passed, 0 failed, 0 skipped. |
+| 232 | a | `windows fixed 232` | 51058299991 | scripts/uat-gate-exit-contract.test.ts on windows-latest: 36 passed, 0 failed; `the watched corpus is not narrowed` and `NON-EMPTY on a platform lacking a shape` passed by name. |
+| 233 | a | `windows fixed 233` | 51058299991 | scripts/check-platform-shapes.test.ts on windows-latest: 27 passed, 0 failed, 0 skipped; both COVERAGE cases passed by name. |
+| 234 | a | `windows fixed 234` | 51058299991 | scripts/context-io.test.ts on windows-latest: 744 passed, 0 failed, 23 skipped (each named with its id); no red is left in the file. |
+| 235 | a | `windows fixed 235` | 51058299991 | scripts/freshness.test.ts on windows-latest: 13 passed, 0 failed; the DISCRIMINATION PAIR case passed by name. |
+| 236 | a | `windows fixed 236` | 51058299991 | scripts/context-io.test.ts on windows-latest: 744 passed, 0 failed, 23 skipped; the 8.3 short-name class is closed by the native real path (plan 50-02). |
+| 237 | b | none | n/a | Left open. The row is a review finding about case-insensitive environment names on win32; no CI run exercises it and no fix was made in Phase 50. The spelling `GRUGOPS_PROD_DEPLOY_APPROVED` no longer appears in scripts/capture-live.ts, so whether the assertion still exists is `UNKNOWN - verify`. Waits for a later review of capture-live (or a waive once that is confirmed). |
+| 253 | b | none | n/a | Left open. A `--manifest` spelled with backslashes by a Windows operator is not exercised by any test, and scripts/check-flip-manifest.ts still reads `const manifestRel = cli.manifest;` without the `toPosix` the row names. Waits for that fix. |
+| 260 | a | `windows fixed 260` | 51058299991 | scripts/capture-live.test.ts on windows-latest: 77 passed, 0 failed, 0 skipped; Test C7 and Test C7b passed by name. The live-session spelling of the grant is row 270's, not this row's. |
+| 270 | d | none | n/a | Not a Windows-OS question: the row is the live-session UNKNOWN - verify items; it matched only by pointing at row 260 for the win32 spelling. Out of scope (D-10). |
+| 274 | a | `windows fixed 274` | 51058299991 | The DEBOUNCE case `coalesces 5 atomic-rename writes into FEWER documents, and at least one` passed by name on windows-latest, unconditionally (no platform conditional in scripts/board-watch-live.test.ts). Which handle held board.md in the two red runs was not identified; a recurrence would be a new row. |
+| 315 | b | none | n/a | Left open. The four chmod-based cases still skip on windows-latest in this run (installer-marker-retention 2 skipped, installer-prune 2 skipped, each by name with its id), so the marker-kept and failed-rewrite paths are still unobserved there. Waits for a Windows-native failure (an open handle or an ACL deny), as the row's remedy says. |
+| 316 | a | `windows fixed 316` | 51058299991 | HOST-02's Windows reds: install/uninstall-removal.test.ts (46 passed, 0 failed, 3 skipped), install/installer-user-edit.test.ts (305 passed), install/record-truth.test.ts (242 passed), install/installer-dry-run.test.ts and install/ledger.test.ts (61 passed) on windows-latest, 0 failed in each; the never-installed and ledger link-record cases passed by name. |
+| 317 | a | `windows fixed 317` | 51058299991 | The 33.1 installer suites on windows-latest: 0 failed in every install/*.test.ts file of this run (see the CI run column of rows W50-T002 to W50-T027). |
+| 318 | b | none | n/a | Left open. The two IN-03 cases (an edited kit file at 0600 or 0664 backed up with those bits) are skipped by name on windows-latest in this run, and the read-only bit of a backup is not covered by a Windows case. Waits for a Windows case on the read-only attribute, as the row's remedy says. |
+| 319 | a | `windows fixed 319` | 51058299991 | install/ledger.test.ts on windows-latest: 61 passed, 0 failed, 0 skipped; `treeRecord gives a file its file record, a link its link record` and `backupContentRecord: a file's bytes and mode, a tree, a link` passed by name. The product link readback ran too: uninstall-removal's link cases (`the link install makes at each path is exactly the kit source path`, outside directory, dangling, loop) passed by name. |
+| 320 | a | `windows fixed 320` | 51058299991 | install/canonical-path.test.ts on windows-latest: 88 passed, 0 failed, 0 skipped, and the job log has no SKIPPED line from that file, so the isOwnLink host cases ran there. |
+| 321 | b | none | n/a | Left open. The two L1 pointer-file writable-mode rows are reported `passed` in the JSON report, but on Windows they print a SKIPPED line and return (`hostCapabilityOrSkip` at install/record-truth.test.ts:453-457; the job log has `SKIPPED shape="POSIX permission bits beyond read-only" position="install/record-truth.test.ts: L1 pointer ..."` for CLAUDE.md, .gitignore and .github/copilot-instructions.md). So the mode comparison is still not reached on Windows. Waits for a Windows case on a mode Windows stores; recorded in deferred-items.md. |
+| 322 | b | none | n/a | Left open. The seven `agent picker at a terminal` cases are skipped by name on windows-latest in this run (no script(1)); raw-mode behaviour on Windows is not exercised. Waits for a Windows pseudo-terminal harness. |
+| 333 | a | `windows fixed 333` | 51058299991 | `--migrate: on a pre-v3 layout the held old-name runnable is removed and the next ledger drops its record` passed by name on windows-latest (the C1 cause, fixed in plan 50-02). |
+| 334 | a | `windows fixed 334` | 51058299991 | `pathNodes on a real scratch directory: every existing component carries its dev:ino, the missing tail its name only` passed by name on windows-latest; install/installer-kit-home.test.ts 65 passed, 0 failed. |
+| 335 | a | `windows fixed 335` | 51058299991 | The `tools/grugops/package.json ... MODULE_TYPELESS_PACKAGE_JSON` case passed by name on windows-latest (the C1 cause, fixed in plan 50-02). |
+| 336 | c | `windows waive 336 "<reason>"` | 51058299991 | No longer an open cause: diagnosed as W50-T031 and W50-T192 (platform), Windows refuses `\|` in a file name. The case skips on win32 with W50-T192 and is reported skipped by name in this run. Reason recorded in the ledger. |
+| 337 | a | `windows fixed 337` | 51058299991 | `end to end on a shared clone: the merge-ban deletion turns check-diff-disposition red through the stand-in` passed by name on windows-latest (the bound fix of W50-T030); scripts/check-role-rules.test.ts 100 passed, 0 failed. |
 
 ## Decisions
 

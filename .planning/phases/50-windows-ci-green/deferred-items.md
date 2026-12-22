@@ -34,3 +34,19 @@
   closing-claims, installer-cross-version, installer-prune and context-io.) Many matches may be ordinary output and not
   a skip; none was read here. `UNKNOWN - verify` which of them are silent skips on Windows. A later pass would read
   each and give the silent ones a W50 id and `ctx.skip`, as plans 50-07 to 50-10 did.
+
+## Plan 50-12
+
+- **Printed skips without a W50 id in the green run (out of scope for 50-12; extends the plan 50-10 entry above).** The
+  `test (windows-latest)` job log of ci run 51058299991 (job 157647743100, read with `gh run view --job 157647743100
+  --log`) has 116 printed `SKIPPED` lines; 65 carry a W50 id and 51 do not. The ones without an id come from files the
+  plan 50-10 entry names: install/installer-special-files.test.ts (`special-files ...` positions), install/ledger.test.ts
+  (treeRecord, readKitHomeRecord and backupContentRecord FIFO arms), scripts/claim.test.ts (three FIFO positions),
+  install/record-truth.test.ts (three L1 pointer rows), install/host-entries.test.ts (a FIFO Pi settings file),
+  install/installer-kit-home.test.ts (a FIFO kit-home record), scripts/nonblocking-reader-parity.test.ts (FIFO and unix
+  socket), scripts/check-platform-shapes.test.ts (MIRROR signals-itself), scripts/check-nul-bytes.test.ts (a control
+  byte in a name), scripts/frontmatter.test.ts (`loader rejects` cells), and install/install.test.ts:10686 (B2 end-to-end on a case-insensitive temporary filesystem).
+  One is confirmed a silent pass: the three L1 pointer cases at install/record-truth.test.ts:453-457 print the skip and
+  return, so the JSON report counts them `passed` (WINDOWS.md row 321 stays open for this). Which of the others are a
+  whole case returning (a silent pass) and which are one arm of a case that still asserts is `UNKNOWN - verify`. A later
+  pass would read each and give a silent one a W50 id and `ctx.skip`, as plans 50-07 to 50-10 did.
