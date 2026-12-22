@@ -222,12 +222,16 @@ function treeFor(run: RunKind): { target: string; home: string; grugopsHome: str
   return { target, home, grugopsHome };
 }
 
+/**
+ * Plant `shape` at `rel`, or return the note its case passes to ctx.skip where this host cannot make the shape
+ * (W50-T258: win32 has no FIFO at a path). Neither CI leg refuses the directory.
+ */
 function plant(target: string, rel: string, shape: Shape): string | null {
   const at = join(target, ...rel.split("/"));
   rmSync(at, { recursive: true, force: true });
   mkdirSync(dirname(at), { recursive: true });
   const s = stageShapeOrSkip(shape, at, `special-files ${rel}`);
-  return s === null ? null : skipLine(s, "pass D (a directory at every read path)");
+  return s === null ? null : `W50-T258: ${skipLine(s, "pass D (a directory at every read path)")}`;
 }
 
 // Where a planted path is after the run: in place, or (for the in-repo agent-factory/) inside the
@@ -314,15 +318,12 @@ for (const shape of ["FIFO", "directory"] as const) {
   describe(`pass ${shape === "FIFO" ? "F" : "D"}: a ${shape} at every read path (DC-3, plan 33.1-27)`, () => {
     for (const group of ["M1", "M2"] as const satisfies readonly Group[]) {
       for (const kind of RUN_KINDS) {
-        it(`${shape} ${group}: ${kind} finishes and leaves every planted ${shape} as it was`, () => {
+        it(`${shape} ${group}: ${kind} finishes and leaves every planted ${shape} as it was`, (ctx) => {
           const t = treeFor(kind);
           const targets = group === "M1" ? PLANTABLE.filter((p) => p !== MARKER_REL) : [MARKER_REL];
           for (const rel of targets) {
             const skip = plant(t.target, rel, shape);
-            if (skip !== null) {
-              console.log(skip);
-              return;
-            }
+            if (skip !== null) ctx.skip(skip);
           }
           const r = runOf(kind, t);
           const verifyLines = r.stdout.split("\n").filter((l) => /^ {2}verify\s/.test(l)).length;
@@ -396,13 +397,10 @@ for (const shape of ["FIFO", "directory"] as const) {
   describe(`pass ${shape === "FIFO" ? "F" : "D"}: a ${shape} at every kit-home read path (DC-3, plan 33.1-37)`, () => {
     for (const rel of KIT_HOME_READ_PATHS) {
       for (const kind of KIT_HOME_RUNS) {
-        it(`${shape} at <GRUGOPS_HOME>/${rel}: ${kind} finishes and leaves it a ${shape}, never opened`, () => {
+        it(`${shape} at <GRUGOPS_HOME>/${rel}: ${kind} finishes and leaves it a ${shape}, never opened`, (ctx) => {
           const t = installedKitHome();
           const skip = plant(t.grugopsHome, rel, shape);
-          if (skip !== null) {
-            console.log(skip);
-            return;
-          }
+          if (skip !== null) ctx.skip(skip);
           const r = kitHomeRun(kind, t);
           console.log(`${shape} at ${rel}, ${kind}: exit ${r.status}`);
           expect(r.error, `${kind} did not finish within 60 s (${r.error?.message})`).toBeUndefined();
@@ -424,7 +422,7 @@ for (const shape of ["FIFO", "directory"] as const) {
 
 describe("site case (plan 33.1-37): a FIFO inside an unrecorded kit tree", () => {
   for (const kind of KIT_HOME_RUNS.filter((k) => k !== "install --yes --prune-old-kit")) {
-    it(`${kind}: the unrecorded kit root, with a FIFO at its VERSION, is kept as a backup; the FIFO is never opened`, () => {
+    it(`${kind}: the unrecorded kit root, with a FIFO at its VERSION, is kept as a backup; the FIFO is never opened`, (ctx) => {
       const root = fresh("kit-fifo-inside");
       const target = join(root, "target");
       const home = join(root, "home");
@@ -433,10 +431,7 @@ describe("site case (plan 33.1-37): a FIFO inside an unrecorded kit tree", () =>
       const grugopsHome = join(home, ".grugops");
       mkdirSync(join(grugopsHome, KIT_ENTRY_PATH), { recursive: true });
       const skip = plant(grugopsHome, `${KIT_ENTRY_PATH}/VERSION`, "FIFO");
-      if (skip !== null) {
-        console.log(skip);
-        return;
-      }
+      if (skip !== null) ctx.skip(skip);
       const r = runInstall(target, grugopsHome, kind === "install --yes" ? [] : ["--update"], { home, timeoutMs: 60_000 });
       expect(r.error, `${kind} did not finish within 60 s (${r.error?.message})`).toBeUndefined();
       expect([0, 2, 3], `${kind}: exit ${r.status}\n${r.stdout.slice(-3000)}`).toContain(r.status);
@@ -476,12 +471,9 @@ describe("site cases (plan 33.1-40): prune and a FIFO", () => {
   const pruneRun = (t: { target: string; home: string; grugopsHome: string }): Run =>
     runInstall(t.target, t.grugopsHome, ["--prune-old-kit"], { home: t.home, timeoutMs: 60_000 });
 
-  it("a FIFO inside a recorded backup tree, there when install recorded it: the record holds, and prune removes the tree without opening the FIFO", () => {
+  it("a FIFO inside a recorded backup tree, there when install recorded it: the record holds, and prune removes the tree without opening the FIFO", (ctx) => {
     const t = migratedWith("prune-fifo-recorded", (target) => plant(target, "agent-factory/roles/pipe", "FIFO"));
-    if (t.skip !== null) {
-      console.log(t.skip);
-      return;
-    }
+    if (t.skip !== null) ctx.skip(t.skip);
     const bak = kitBackupOf(t.target);
     expect(lstatSync(join(bak, "roles", "pipe")).isFIFO(), "the FIFO did not travel inside the backup").toBe(true);
     const r = pruneRun(t);
@@ -491,21 +483,18 @@ describe("site cases (plan 33.1-40): prune and a FIFO", () => {
     expect(existsSync(bak), `the recorded tree was not removed\n${r.stdout}`).toBe(false);
   });
 
-  it("a FIFO added to a recorded backup tree after install recorded it: the record does not hold, and prune leaves the tree and the FIFO", () => {
+  it("a FIFO added to a recorded backup tree after install recorded it: the record does not hold, and prune leaves the tree and the FIFO", (ctx) => {
     const t = migratedWith("prune-fifo-added", () => null);
     const bak = kitBackupOf(t.target);
     const skip = plant(bak, "roles/pipe", "FIFO");
-    if (skip !== null) {
-      console.log(skip);
-      return;
-    }
+    if (skip !== null) ctx.skip(skip);
     const r = pruneRun(t);
     expect(r.error, `prune did not finish within 60 s (${r.error?.message})`).toBeUndefined();
     expect(r.status, r.stdout).toBe(0);
     expect(lstatSync(join(bak, "roles", "pipe")).isFIFO(), "the FIFO is gone or no longer a FIFO").toBe(true);
   });
 
-  it("a FIFO named like a backup at the target root and in the kit home: named, never opened, never removed", () => {
+  it("a FIFO named like a backup at the target root and in the kit home: named, never opened, never removed", (ctx) => {
     const root = fresh("prune-fifo-named");
     const target = join(root, "target");
     const home = join(root, "home");
@@ -516,10 +505,7 @@ describe("site cases (plan 33.1-40): prune and a FIFO", () => {
     const name = "agent-factory.bak.2026-01-02T03-04-05.678Z";
     for (const r0 of [target, grugopsHome]) {
       const skip = plant(r0, name, "FIFO");
-      if (skip !== null) {
-        console.log(skip);
-        return;
-      }
+      if (skip !== null) ctx.skip(skip);
     }
     const r = runInstall(target, grugopsHome, ["--prune-old-kit"], { home, timeoutMs: 60_000 });
     expect(r.error, `prune did not finish within 60 s (${r.error?.message})`).toBeUndefined();

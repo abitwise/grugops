@@ -1266,7 +1266,7 @@ export function backupShapes(set: WritePathSet): BackupShape[] {
 /**
  * Plant every shape at `root` (which must exist): a directory with `ch1.md` in it, a file, a link to
  * `<root>/linked-to/` (a directory of the user's, made here), a FIFO. Returns the names planted and, for a
- * FIFO that could not be made (win32, no mkfifo), the skip line.
+ * FIFO that could not be made (win32, no mkfifo), the skip line, which starts with its triage id (W50-T260).
  */
 export function plantBackupShapes(root: string, shapes: readonly BackupShape[]): { planted: string[]; skipped: string[] } {
   const planted: string[] = [];
@@ -1285,7 +1285,7 @@ export function plantBackupShapes(root: string, shapes: readonly BackupShape[]):
     } else {
       const r = spawnSync("mkfifo", [at], { encoding: "utf8" });
       if (process.platform === "win32" || r.error !== undefined || r.status !== 0) {
-        skipped.push(`SKIP the FIFO shape ${s.name} at ${root}: mkfifo is not available here`);
+        skipped.push(`W50-T260: SKIP the FIFO shape ${s.name} at ${root}: mkfifo is not available here`);
         continue;
       }
     }

@@ -1069,8 +1069,19 @@ type SkipCensusTagKind = (typeof SKIP_CENSUS_TAG_KINDS)[number];
  *     only the comparison with the v3.0.0 runnable is left out.
  *   scripts/runnable-ref/state-check.test.ts, asserted-arm: the win32 arm of the same case (near line
  *     1015, W50-T176). It asserts the released v3.0.0 runnable's exit 2 and its could-not-run line.
+ *
+ * 2026-12-22, plan 50-15:
+ *   install/ledger.test.ts, partial-arm, twice (W50-T259): the FIFO arm of "readKitHomeRecord: absent,
+ *     ok, unbound ..." (near line 646), after the absent, ok, unbound, malformed, link and directory
+ *     records are asserted; and the FIFO arm of "backupContentRecord: a file's bytes and mode, ..."
+ *     (near line 760), after the file, tree, link, hard-link, absent and behind-a-link records are.
+ *   install/installer-prune.test.ts, partial-arm (W50-T205): the unreadable-at-record-time half of "a
+ *     recorded backup whose content record is null is left, ..." (near line 494). The hand-made null
+ *     half is asserted before this return.
  */
 const SKIP_CENSUS_TAGGED: Readonly<Record<string, Readonly<Partial<Record<SkipCensusTagKind, number>>>>> = {
+  "install/installer-prune.test.ts": { "partial-arm": 1 },
+  "install/ledger.test.ts": { "partial-arm": 2 },
   "scripts/frontmatter.test.ts": { "partial-arm": 1 },
   "scripts/runnable-ref/state-check.test.ts": { "partial-arm": 1, "asserted-arm": 1 },
 };

@@ -301,7 +301,7 @@ function editLedger(t: string, edit: (entries: RawEntry[]) => unknown[] | void):
  */
 const MODE_000_SKIP: string | null = (() => {
   const s = hostCapabilityOrSkip("chmod 000 enforcement", "install/installer-prune.test.ts: a backup install could not read in full");
-  return s === null ? null : `W50-T205: ${formatSkipEntry(s)}`;
+  return s === null ? null : formatSkipEntry(s);
 })();
 
 /**
@@ -490,8 +490,8 @@ describe("prune removes only recorded, unchanged, prunable backups (plan 33.1-40
     expect(linesOf(r, "left").filter((l) => l.includes(`target: ${kitBak.path} (`) && l.includes("holds no content record")).length, r.stdout).toBe(1);
     // W50-T205: partial where a mode-000 file is still read (as root, and on Windows): the hand-made null half above ran.
     if (MODE_000_SKIP !== null) {
-      console.log(`SKIP the unreadable-at-record-time half — ${MODE_000_SKIP}`);
-      return;
+      console.log(`W50-T205: SKIP the unreadable-at-record-time half — ${MODE_000_SKIP}`);
+      return; // skip-census: partial-arm
     }
     // Install itself records null for a backup it cannot read in full.
     const w2 = world("null-natural");

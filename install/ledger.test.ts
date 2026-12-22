@@ -528,11 +528,12 @@ describe("plan 33.1-37: treeRecord, owns for kit and backup, and readKitHomeReco
     // path-spelling-census.test.ts rule (t6) keeps every installer test free of rooted literal targets.
     symlinkSync(join(root, "nowhere", "target"), join(dir, "sub", "link"));
     const s = stageShapeOrSkip("FIFO", join(dir, "sub", "fifo"), "treeRecord FIFO inside a tree");
-    return { root, rel, dir, fifoSkip: s === null ? null : skipLine(s, "the tree cases without the FIFO") };
+    return { root, rel, dir, fifoSkip: s === null ? null : `W50-T259: ${skipLine(s, "the tree cases without the FIFO")}` };
   }
 
   it("treeRecord walks with lstat: a FIFO inside is recorded `other` and never opened, a link is never followed, and any change moves the record", () => {
     const t = tree("tree");
+    // A partial arm (W50-T259): without the FIFO the case still asserts every record change below.
     if (t.fifoSkip !== null) console.log(t.fifoSkip);
     const first = treeRecordOf(t.root, t.rel);
     expect(String(first)).toMatch(/^tree:sha256:[0-9a-f]{64}$/);
@@ -563,7 +564,7 @@ describe("plan 33.1-37: treeRecord, owns for kit and backup, and readKitHomeReco
     expect(treeRecordOf(root, "absent")).toBeNull();
     const s = stageShapeOrSkip("FIFO", join(root, "p"), "treeRecord of a FIFO");
     if (s === null) expect(treeRecordOf(root, "p")).toBeNull();
-    else console.log(skipLine(s, "the other shapes in this case"));
+    else console.log(`W50-T259: ${skipLine(s, "the other shapes in this case")}`);
     const big = join(root, "big");
     mkdirSync(big);
     for (let i = 0; i <= TREE_MAX_ENTRIES; i += 1) writeFileSync(join(big, String(i)), "");
@@ -641,8 +642,8 @@ describe("plan 33.1-37: treeRecord, owns for kit and backup, and readKitHomeReco
     rmSync(at, { recursive: true });
     const s = stageShapeOrSkip("FIFO", at, "readKitHomeRecord FIFO");
     if (s !== null) {
-      console.log(skipLine(s, "the other record shapes in this case"));
-      return;
+      console.log(`W50-T259: ${skipLine(s, "the other record shapes in this case")}`);
+      return; // skip-census: partial-arm
     }
     expect(read(home).state, "a FIFO").toBe("unreadable");
     expect(lstatSync(at).isFIFO()).toBe(true);
@@ -755,8 +756,8 @@ describe("plan 33.1-40: backupContentRecord, outermostBackups and carriedBackups
     expect(backupContentRecord(root, "via/in.bak"), "a link on the way").toBeNull();
     const s = stageShapeOrSkip("FIFO", join(root, "p.bak"), "backupContentRecord FIFO");
     if (s !== null) {
-      console.log(skipLine(s, "the FIFO case of backupContentRecord"));
-      return;
+      console.log(`W50-T259: ${skipLine(s, "the other shapes in this case")}`);
+      return; // skip-census: partial-arm
     }
     const r = inChild(MARKER_JS, "backupContentRecord", [root, "p.bak"]);
     expect(r.timedOut, `backupContentRecord did not finish on a FIFO\n${r.stderr}`).toBe(false);
