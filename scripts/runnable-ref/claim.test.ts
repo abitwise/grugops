@@ -28,7 +28,7 @@ import {
 } from "node:fs";
 import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
-import { skipLine, stageNameOrSkip, stageShapeOrSkip, stageSymlinkOrSkip } from "../check-platform-shapes.js";
+import { hostCapabilityOrSkip, skipLine, stageNameOrSkip, stageShapeOrSkip, stageSymlinkOrSkip } from "../check-platform-shapes.js";
 import { hostId } from "../claim.js";
 import * as ctxio from "../context-io.js";
 import { treeDigest } from "../fault-inject.test-support.js";
@@ -338,7 +338,7 @@ describe("the root is a boundary (T-41-08, T-41-09)", () => {
     expectRefused(run(root, "now-running"), GRUGOPS_DIR_REL);
   });
 
-  it("refuses a symlinked .grugops/queue by name, and writes nothing through it", () => {
+  it("refuses a symlinked .grugops/queue by name, and writes nothing through it", (ctx) => {
     const root = bareRepo();
     const outside = mkTmp("grugops-claim-outside-");
     const skipped = stageSymlinkOrSkip(
@@ -348,8 +348,7 @@ describe("the root is a boundary (T-41-08, T-41-09)", () => {
       "scripts/runnable-ref/claim.test.ts: the queue directory (plan 41-03)",
     );
     if (skipped !== null) {
-      console.warn(skipLine(skipped, "scripts/runnable-ref/state-roll.test.ts's archive link case (the same rule)"));
-      return;
+      ctx.skip(`W50-T229: ${skipLine(skipped, "scripts/runnable-ref/state-roll.test.ts's archive link case (the same rule)")}`);
     }
     for (const args of [["claim", "t1", "--by", "x"], ["now-running"]]) {
       expectRefused(run(root, ...args), `${QUEUE_REL} is a symbolic link`);
@@ -594,7 +593,7 @@ describe("done TASK finishes a task on a sealed note (RUN-01, D-05, D-07)", () =
     expect(run(root, "done", "t1").status).toBe(0);
   });
 
-  it("removes a control character from a note name it prints (V7)", () => {
+  it("removes a control character from a note name it prints (V7)", (ctx) => {
     const root = claimedRepo("t1");
     mkdirSync(notesDir(root, "t1"), { recursive: true });
     const at = join(notesDir(root, "t1"), "ha\u0007nd.md");
@@ -603,8 +602,7 @@ describe("done TASK finishes a task on a sealed note (RUN-01, D-05, D-07)", () =
       "scripts/runnable-ref/claim.test.ts: a note name holding a control byte (plan 41-03)",
     );
     if (skipped !== null) {
-      console.warn(skipLine(skipped, "the task-name control-character case above"));
-      return;
+      ctx.skip(`W50-T227: ${skipLine(skipped, "the task-name control-character case above")}`);
     }
     const r = run(root, "done", "t1");
     expect(r.status, r.stdout + r.stderr).toBe(1);
@@ -710,19 +708,18 @@ describe("done refuses what it cannot read (T-41-16)", () => {
     expect(existsSync(join(root, QUEUE_CLAIMED_REL, "t1", "t1.md"))).toBe(true);
   });
 
-  it("a FIFO at the claim record exits 2 and is never opened", () => {
+  it("a FIFO at the claim record exits 2 and is never opened", (ctx) => {
     const root = claimedRepo("t1");
     rmSync(claimPath(root, "t1"));
     const skipped = stageShapeOrSkip("FIFO", claimPath(root, "t1"), "scripts/runnable-ref/claim.test.ts: the claim record (plan 41-03)");
     if (skipped !== null) {
-      console.warn(skipLine(skipped, "the directory at the claim record case above"));
-      return;
+      ctx.skip(`W50-T228: ${skipLine(skipped, "the directory at the claim record case above")}`);
     }
     expectRefused(run(root, "done", "t1"), "claim.md", "is not a regular file");
     expect(existsSync(join(root, QUEUE_CLAIMED_REL, "t1", "t1.md"))).toBe(true);
   });
 
-  it("a symlinked claim record exits 2, and the file it points to is not read", () => {
+  it("a symlinked claim record exits 2, and the file it points to is not read", (ctx) => {
     const root = claimedRepo("t1");
     const elsewhere = join(root, "elsewhere.md");
     writeFileSync(elsewhere, readFileSync(claimPath(root, "t1")));
@@ -734,8 +731,7 @@ describe("done refuses what it cannot read (T-41-16)", () => {
       "scripts/runnable-ref/claim.test.ts: the claim record (plan 41-03)",
     );
     if (skipped !== null) {
-      console.warn(skipLine(skipped, "the symlinked queue directory case above"));
-      return;
+      ctx.skip(`W50-T229: ${skipLine(skipped, "the symlinked queue directory case above")}`);
     }
     expectRefused(run(root, "done", "t1"), "claim.md", "symbolic link");
     expect(lstatSync(claimPath(root, "t1")).isSymbolicLink()).toBe(true);
@@ -774,7 +770,7 @@ describe("done refuses what it cannot read (T-41-16)", () => {
     expectRefused(run(repo(), "done"), "Usage: node claim.js");
   });
 
-  it("a symlinked context folder exits 2 and the task stays claimed", () => {
+  it("a symlinked context folder exits 2 and the task stays claimed", (ctx) => {
     const root = claimedRepo("t1");
     const outside = mkTmp("grugops-claim-context-outside-");
     mkdirSync(join(outside, "notes"));
@@ -787,8 +783,7 @@ describe("done refuses what it cannot read (T-41-16)", () => {
       "scripts/runnable-ref/claim.test.ts: the context folder (plan 41-03)",
     );
     if (skipped !== null) {
-      console.warn(skipLine(skipped, "the symlinked queue directory case above"));
-      return;
+      ctx.skip(`W50-T229: ${skipLine(skipped, "the symlinked queue directory case above")}`);
     }
     const before = claimTree(root, "t1");
     expectRefused(run(root, "done", "t1"), `${CONTEXT_REL}/t1 is a symbolic link`);
@@ -982,12 +977,11 @@ describe("free (RUN-02, D-01, D-08)", () => {
     expect(treeDigest(root)).toEqual(before);
   });
 
-  it("a FIFO at the config path exits 2 and never hangs (T-41-19)", () => {
+  it("a FIFO at the config path exits 2 and never hangs (T-41-19)", (ctx) => {
     const root = repo();
     const skipped = stageShapeOrSkip("FIFO", join(root, CONFIG_REL), "scripts/runnable-ref/claim.test.ts: the config path (plan 41-05)");
     if (skipped !== null) {
-      console.warn(skipLine(skipped, "the directory at the config path case below"));
-      return;
+      ctx.skip(`W50-T228: ${skipLine(skipped, "the directory at the config path case below")}`);
     }
     expectRefused(run(root, "free"), "factory.config.json", "is not a regular file");
   });
@@ -998,7 +992,7 @@ describe("free (RUN-02, D-01, D-08)", () => {
     expectRefused(run(root, "free"), "factory.config.json", "is not a regular file");
   });
 
-  it("a symlink at the config path exits 2, and the file it points to is not read", () => {
+  it("a symlink at the config path exits 2, and the file it points to is not read", (ctx) => {
     const root = repo();
     const elsewhere = join(root, "elsewhere.json");
     writeFileSync(elsewhere, '{"queue":{"wip_limit":9}}\n');
@@ -1009,8 +1003,7 @@ describe("free (RUN-02, D-01, D-08)", () => {
       "scripts/runnable-ref/claim.test.ts: the config path (plan 41-05)",
     );
     if (skipped !== null) {
-      console.warn(skipLine(skipped, "the directory at the config path case above"));
-      return;
+      ctx.skip(`W50-T229: ${skipLine(skipped, "the directory at the config path case above")}`);
     }
     expectRefused(run(root, "free"), "factory.config.json", "symbolic link");
   });
@@ -1028,7 +1021,7 @@ describe("free (RUN-02, D-01, D-08)", () => {
     expectRefused(run(root, "free"), QUEUE_CLAIMED_REL, "not a directory");
   });
 
-  it("a symlinked claimed/ exits 2 and never counts what it points at", () => {
+  it("a symlinked claimed/ exits 2 and never counts what it points at", (ctx) => {
     const root = repo();
     configure(root, { wip_limit: 3 });
     const elsewhere = mkTmp("grugops-claim-elsewhere-");
@@ -1039,8 +1032,7 @@ describe("free (RUN-02, D-01, D-08)", () => {
       "scripts/runnable-ref/claim.test.ts: the claimed directory (plan 41-05)",
     );
     if (skipped !== null) {
-      console.warn(skipLine(skipped, "the file at claimed/ case above"));
-      return;
+      ctx.skip(`W50-T229: ${skipLine(skipped, "the file at claimed/ case above")}`);
     }
     expectRefused(run(root, "free"), QUEUE_CLAIMED_REL, "symbolic link");
   });
@@ -1076,7 +1068,12 @@ describe("sweep (RUN-02, D-02, D-08, D-11)", () => {
 
   // 2026-12-18, plan 49-12 (WR-10, T-49-51): the mark is written before the move, so a subtask the sweep cannot read
   // stops it before anything moves, and the adoption lock it took goes with the stop.
-  it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+  // W50-T120: platform. A subtask at mode 000 must deny this process a read. Measured with the corpus capability
+  // `chmod 000 enforcement`: root is not denied, and Windows maps chmod onto a read-only attribute (plan 50-07).
+  // Before Phase 50 the condition read the platform name or root.
+  const unreadableSkip = hostCapabilityOrSkip("chmod 000 enforcement", "scripts/runnable-ref/claim.test.ts: a stale subtask at mode 000 (plan 49-12)");
+  if (unreadableSkip !== null) console.log(`W50-T120: ${skipLine(unreadableSkip, "the unreadable subtask cases of scripts/claim.test.ts")}`);
+  it.skipIf(unreadableSkip !== null)(
     "a stale subtask that cannot be read stops the sweep before anything moves, and leaves no lock",
     () => {
       const root = repoClaiming("t1");
@@ -1168,7 +1165,7 @@ describe("sweep (RUN-02, D-02, D-08, D-11)", () => {
     expect(treeDigest(root)).toEqual(before);
   });
 
-  it("a symlinked claimed/ exits 2 with nothing written", () => {
+  it("a symlinked claimed/ exits 2 with nothing written", (ctx) => {
     const root = repo();
     configure(root, { stale_ttl_minutes: 30 });
     const elsewhere = mkTmp("grugops-claim-elsewhere-");
@@ -1179,14 +1176,13 @@ describe("sweep (RUN-02, D-02, D-08, D-11)", () => {
       "scripts/runnable-ref/claim.test.ts: the claimed directory (plan 41-05)",
     );
     if (skipped !== null) {
-      console.warn(skipLine(skipped, "the symlinked claimed/ case of free above"));
-      return;
+      ctx.skip(`W50-T229: ${skipLine(skipped, "the symlinked claimed/ case of free above")}`);
     }
     expectRefused(run(root, "sweep"), QUEUE_CLAIMED_REL, "symbolic link");
     expect(existsSync(join(root, NOW_RUNNING_REL))).toBe(false);
   });
 
-  it("a symbolic link under claimed/ stops it before anything moves, and nothing outside the root is touched (T-41-08)", () => {
+  it("a symbolic link under claimed/ stops it before anything moves, and nothing outside the root is touched (T-41-08)", (ctx) => {
     const root = repoClaiming("t1");
     age(root, "t1", 31 * MINUTE_MS);
     const elsewhere = mkTmp("grugops-claim-elsewhere-");
@@ -1199,8 +1195,7 @@ describe("sweep (RUN-02, D-02, D-08, D-11)", () => {
       "scripts/runnable-ref/claim.test.ts: an entry of claimed/ (plan 41-05)",
     );
     if (skipped !== null) {
-      console.warn(skipLine(skipped, "the symlinked claimed/ case above"));
-      return;
+      ctx.skip(`W50-T229: ${skipLine(skipped, "the symlinked claimed/ case above")}`);
     }
     const before = treeDigest(root);
     const outside = treeDigest(elsewhere);
@@ -1485,13 +1480,13 @@ describe("a claim directory with no usable record shows in the log and goes to a
       "symlink leaving the repository root",
       "scripts/runnable-ref/claim.test.ts: a link at the claim record (plan 41-10)",
     );
-    if (linkSkipped !== null) console.warn(skipLine(linkSkipped, "the link case of scripts/claim.test.ts"));
+    if (linkSkipped !== null) console.warn(`W50-T229: ${skipLine(linkSkipped, "the link case of scripts/claim.test.ts")}`);
     const fifoSkipped = stageShapeOrSkip(
       "FIFO",
       join(claimed, "fifo-record", "claim.md"),
       "scripts/runnable-ref/claim.test.ts: a FIFO at the claim record (plan 41-10)",
     );
-    if (fifoSkipped !== null) console.warn(skipLine(fifoSkipped, "the FIFO case of scripts/claim.test.ts"));
+    if (fifoSkipped !== null) console.warn(`W50-T228: ${skipLine(fifoSkipped, "the FIFO case of scripts/claim.test.ts")}`);
     writeFileSync(join(claimed, "stray.txt"), "");
     plant("unsafe name", null);
     plant(".dot-dir", null);
@@ -1734,7 +1729,7 @@ describe("lens thread completion (47-04)", () => {
     expectDone(root);
   });
 
-  it("a symbolic link at threads/ is exit 2 by name and the task stays claimed", () => {
+  it("a symbolic link at threads/ is exit 2 by name and the task stays claimed", (ctx) => {
     const { root } = lensClaimed("grugops-consultant-risk");
     mkdirSync(join(root, CONTEXT_REL, "c-1"), { recursive: true });
     const outside = mkTmp("grugops-claim-threads-outside-");
@@ -1746,8 +1741,7 @@ describe("lens thread completion (47-04)", () => {
       `scripts/runnable-ref/claim.test.ts: ${rel} (plan 47-04)`,
     );
     if (skipped !== null) {
-      console.warn(skipLine(skipped, "scripts/runnable-ref/note.test.ts's thread verb link cases (the same owner)"));
-      return;
+      ctx.skip(`W50-T229: ${skipLine(skipped, "scripts/runnable-ref/note.test.ts's thread verb link cases (the same owner)")}`);
     }
     const before = claimTree(root, "t-1");
     expectRefused(run(root, "done", "t-1"), rel, "symbolic link");
@@ -2201,7 +2195,7 @@ describe("release (plan 49-03, D-12)", () => {
     expect(elsewhere.stdout).toBe("released t1\n");
   });
 
-  it("a link at claimed/<task> exits 2 and is not followed", () => {
+  it("a link at claimed/<task> exits 2 and is not followed", (ctx) => {
     const root = repo("t1");
     const target = mkTmp("grugops-release-link-");
     writeFileSync(join(target, "t1.md"), "# outside\n");
@@ -2213,8 +2207,7 @@ describe("release (plan 49-03, D-12)", () => {
       "scripts/runnable-ref/claim.test.ts: a claim directory release meets (plan 49-03)",
     );
     if (skipped !== null) {
-      console.warn(skipLine(skipped, "the claimed/ link case of done in this file (the same rule)"));
-      return;
+      ctx.skip(`W50-T229: ${skipLine(skipped, "the claimed/ link case of done in this file (the same rule)")}`);
     }
     const r = run(root, "release", "t1");
     expect(r.status).toBe(2);
@@ -2533,7 +2526,7 @@ describe("adopt: what it refuses (plan 49-11, D-11, D-12, T-49-44)", () => {
     expectRefused(runEnv(ALIVE_ENV, root, "adopt", "t1", "t2"), "Usage: node claim.js");
   });
 
-  it("a link at claimed/<task> exits 2 and is not followed", () => {
+  it("a link at claimed/<task> exits 2 and is not followed", (ctx) => {
     const root = repo("t1");
     const target = mkTmp("grugops-adopt-link-");
     writeFileSync(join(target, "claim.md"), "---\nby: grugops-qe-e2e\nat: 2000-01-01T00:00:00.000Z\ntask: t1\n---\n");
@@ -2546,8 +2539,7 @@ describe("adopt: what it refuses (plan 49-11, D-11, D-12, T-49-44)", () => {
       "scripts/runnable-ref/claim.test.ts: a claim directory adopt meets (plan 49-11)",
     );
     if (skipped !== null) {
-      console.warn(skipLine(skipped, "the claimed/ link case of release in this file (the same rule)"));
-      return;
+      ctx.skip(`W50-T229: ${skipLine(skipped, "the claimed/ link case of release in this file (the same rule)")}`);
     }
     const before = treeDigest(target);
     const r = runEnv(ALIVE_ENV, root, "adopt", "t1");

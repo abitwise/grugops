@@ -23,7 +23,7 @@
 // state-roll's write mode on a repository without the archive directory: the only fixture that reaches the read
 // after the roll creates that directory.
 
-import { describe, it, expect, afterAll } from "vitest";
+import { describe, it, expect, afterAll, type TestContext } from "vitest";
 import { spawnSync } from "node:child_process";
 import {
   copyFileSync,
@@ -701,13 +701,12 @@ function runPair(
 // ── The tracer row (Task 1) ─────────────────────────────────────────────────────────────────────────────
 
 describe("READ-1 tracer: a derived read site of a runnable, failed end to end (plan 37-25, D-17)", () => {
-  it("trace-render write mode, EIO at the note walk's readdirSync: exit 2 naming the task, nothing written", () => {
+  it("trace-render write mode, EIO at the note walk's readdirSync: exit 2 naming the task, nothing written", (ctx: TestContext) => {
     const pair = DERIVED["trace-render"].find((p) => p.site.key === "readRawNotesWithSkips:readdirSync#0");
     expect(pair, "PREMISE: the walk's readdirSync is a derived site").toBeDefined();
     const run = runPair("trace-render", pair as DerivedPair, "write");
     if ("skip" in run) {
-      console.warn(run.skip);
-      return;
+      ctx.skip(`W50-T234: ${run.skip}`);
     }
     const { r, before, after, all } = run;
     expect(before.has(TRACEABILITY_REL) || [...before.keys()].some((k) => k.endsWith("traceability.md")), "PREMISE: rendered").toBe(true);
@@ -940,12 +939,11 @@ function assertReadRule(runnable: Runnable, base: string, run: { r: FaultedRun; 
 describe("READ-1 table: every derived read site fails as could-not-run or a named finding, never a pass or a write", () => {
   for (const row of READ_SITE_ROWS) {
     for (const mode of row.modes) {
-      it(`${row.runnable} ${mode}: ${pairId(row.key, row.via)}`, () => {
+      it(`${row.runnable} ${mode}: ${pairId(row.key, row.via)}`, (ctx: TestContext) => {
         const base = baselineStdout(row.runnable, mode);
         const run = runPair(row.runnable, pairOf(row), mode);
         if (typeof base !== "string" || "skip" in run) {
-          console.warn(typeof base !== "string" ? base.skip : (run as { skip: string }).skip);
-          return;
+          ctx.skip(`W50-T234: ${typeof base !== "string" ? base.skip : (run as { skip: string }).skip}`);
         }
         assertReadRule(row.runnable, base, run);
       });
@@ -956,11 +954,10 @@ describe("READ-1 table: every derived read site fails as could-not-run or a name
 describe("READ-1 table: a mode a row does not list reaches no fault there", () => {
   for (const row of READ_SITE_ROWS) {
     for (const mode of MODES[row.runnable].filter((m) => !row.modes.includes(m))) {
-      it(`${row.runnable} ${mode}: ${pairId(row.key, row.via)} is not reached`, () => {
+      it(`${row.runnable} ${mode}: ${pairId(row.key, row.via)} is not reached`, (ctx: TestContext) => {
         const run = runPair(row.runnable, pairOf(row), mode);
         if ("skip" in run) {
-          console.warn(run.skip);
-          return;
+          ctx.skip(`W50-T234: ${run.skip}`);
         }
         expect(run.r.fired, `this mode reaches the site: list it in the row\n${run.all}`).toBe(0);
       });
@@ -990,13 +987,12 @@ describe("READ-1 table: the roll's re-reads under the root-chain owner (plan 37-
   });
 
   for (const mode of SR) {
-    it(`state-roll ${mode}: rootChainPresence:lstatSync#0 under io.read ${mode === "dry-run" ? "is not reached" : "fails as could-not-run or a rollback, nothing changed"}`, () => {
+    it(`state-roll ${mode}: rootChainPresence:lstatSync#0 under io.read ${mode === "dry-run" ? "is not reached" : "fails as could-not-run or a rollback, nothing changed"}`, (ctx: TestContext) => {
       if (site === undefined || reread === undefined) throw new Error("PREMISE: see the premise row");
       const pair: DerivedPair = { site, via: { id: "io.read#0", line: reread.line, kind: reread.kind } };
       const run = runPair("state-roll", pair, mode);
       if ("skip" in run) {
-        console.warn(run.skip);
-        return;
+        ctx.skip(`W50-T234: ${run.skip}`);
       }
       const { r, before, after, all } = run;
       if (mode === "dry-run") {
@@ -1271,12 +1267,11 @@ describe("READ-1 ENOENT (plan 37-31, D-18): every derived read site, faulted wit
   for (const row of READ_SITE_ROWS) {
     for (const mode of row.modes) {
       const exempt = ENOENT_EXEMPT.get(rowId(row));
-      it(`${row.runnable} ${mode}: ${pairId(row.key, row.via)}, ENOENT${exempt === undefined ? "" : " (exempt, compared with a really absent fixture)"}`, () => {
+      it(`${row.runnable} ${mode}: ${pairId(row.key, row.via)}, ENOENT${exempt === undefined ? "" : " (exempt, compared with a really absent fixture)"}`, (ctx: TestContext) => {
         const base = baselineStdout(row.runnable, mode);
         const run = runPair(row.runnable, pairOf(row), mode, "ENOENT");
         if (typeof base !== "string" || "skip" in run) {
-          console.warn(typeof base !== "string" ? base.skip : (run as { skip: string }).skip);
-          return;
+          ctx.skip(`W50-T234: ${typeof base !== "string" ? base.skip : (run as { skip: string }).skip}`);
         }
         if (exempt === undefined) {
           assertReadRule(row.runnable, base, run);
@@ -1292,8 +1287,7 @@ describe("READ-1 ENOENT (plan 37-31, D-18): every derived read site, faulted wit
         // faulted run read files the really absent run never sees, so its counts line differs).
         const real = reallyAbsentRun(row, mode, exempt);
         if ("skip" in real) {
-          console.warn(real.skip);
-          return;
+          ctx.skip(`W50-T234: ${real.skip}`);
         }
         const faultedWrites = writesOutside(run.before, run.after, exempt.in === "host" ? [] : exempt.absent);
         console.log(
@@ -1313,14 +1307,13 @@ describe("READ-1 ENOENT (plan 37-31, D-18): every derived read site, faulted wit
   const site = DERIVED["state-roll"].find((p) => p.site.key === "rootChainPresence:lstatSync#0")?.site;
   const reread = callingSites(js, "readTextOrThrow").find((c) => c.scope === "io.read");
   for (const mode of ["write", "write-new-archive"] as const) {
-    it(`state-roll ${mode}: rootChainPresence:lstatSync#0 under io.read, ENOENT: a file that vanished during the roll is refused, nothing changed`, () => {
+    it(`state-roll ${mode}: rootChainPresence:lstatSync#0 under io.read, ENOENT: a file that vanished during the roll is refused, nothing changed`, (ctx: TestContext) => {
       if (site === undefined || reread === undefined) throw new Error("PREMISE: the roll's re-read row's premise row");
       const base = baselineStdout("state-roll", mode);
       const pair: DerivedPair = { site, via: { id: "io.read#0", line: reread.line, kind: reread.kind } };
       const run = runPair("state-roll", pair, mode, "ENOENT");
       if (typeof base !== "string" || "skip" in run) {
-        console.warn(typeof base !== "string" ? base.skip : (run as { skip: string }).skip);
-        return;
+        ctx.skip(`W50-T234: ${typeof base !== "string" ? base.skip : (run as { skip: string }).skip}`);
       }
       assertReadRule("state-roll", base, run);
     });
@@ -2134,14 +2127,15 @@ let shapeCellsSkipped = 0;
  * Run one cell in every mode its position lists, on one planted tree, and assert its kind's outcome. A refused
  * cell's runs never write, so the modes share the tree; a follow or keeper cell's runs equal the unplanted runs.
  */
-function runShapeCell(c: ShapeCell): void {
+function runShapeCell(c: ShapeCell, ctx: TestContext): void {
   const { root, js } = shapeFixture(c);
   const writtenBefore = writtenBytes(root, c.pos.runnable);
   const skip = plantShape(c, root, js);
   if (skip !== null) {
     shapeCellsSkipped += 1;
-    console.warn(skip);
-    return;
+    // W50-T239 (a FIFO cell) or W50-T234 (a link cell): reported skipped with the row; before Phase 50 the cell printed
+    // the row and returned, a pass.
+    ctx.skip(`${skip.includes('shape="FIFO"') ? "W50-T239" : "W50-T234"}: ${skip}`);
   }
   // IN-12 (plan 37-38): a cell counts as run only once its shape was planted; until then it was counted before the
   // platform-skip test, so "every cell ran" held even if every link and FIFO cell had been skipped.
@@ -2240,7 +2234,7 @@ function runShapeCell(c: ShapeCell): void {
 }
 
 describe("READ-1 shapes (plan 37-31, D-18; plan 37-38, D-20): every read position, derived from the callers of entryPresence and rootChainPresence, refuses a non-error shape by name or reads through", () => {
-  it(`tracer (plan 37-38, D-20): trace-render, a rendered two-root repository whose ${GRUGOPS_ARCHIVE_REL} is then a link to an empty directory outside the root: --check and write exit 2 naming ${CONTEXT_ARCHIVE_REL} with the root-chain reason, nothing written`, () => {
+  it(`tracer (plan 37-38, D-20): trace-render, a rendered two-root repository whose ${GRUGOPS_ARCHIVE_REL} is then a link to an empty directory outside the root: --check and write exit 2 naming ${CONTEXT_ARCHIVE_REL} with the root-chain reason, nothing written`, (ctx) => {
     const root = shapeTraceRepo(false);
     const at = join(root, ...GRUGOPS_ARCHIVE_REL.split("/"));
     moveAside(root, at, GRUGOPS_ARCHIVE_REL);
@@ -2251,8 +2245,7 @@ describe("READ-1 shapes (plan 37-31, D-18; plan 37-38, D-20): every read positio
       "scripts/runnable-ref/read-sites.test.ts: the D-20 root-chain tracer (plan 37-38)",
     );
     if (skipped !== null) {
-      console.warn(skipLine(skipped, "the CR-05 rows of trace-render.test.ts"));
-      return;
+      ctx.skip(`W50-T234: ${skipLine(skipped, "the CR-05 rows of trace-render.test.ts")}`);
     }
     const before = treeDigest(root);
     expect([...before.keys()], "PREMISE: the render wrote ABC-002.md, the archive root's ticket").toContain(`${TRACE_DIR_REL}/ABC-002.md`);
@@ -2286,7 +2279,7 @@ describe("READ-1 shapes (plan 37-31, D-18; plan 37-38, D-20): every read positio
     expect(STATE_CHECK_MARKER_POSITIONS.every((p) => chainPositions("state-check").includes(p)), "each is a state-check chain position").toBe(true);
   });
 
-  it("tracer: trace-render write mode, a rendered repository whose taskA notes directory is then a dangling link: exit 2 naming the task, nothing written", () => {
+  it("tracer: trace-render write mode, a rendered repository whose taskA notes directory is then a dangling link: exit 2 naming the task, nothing written", (ctx) => {
     const root = shapeTraceRepo(false);
     const notes = join(root, ...`${TASK_A_REL}/notes`.split("/"));
     moveAside(root, notes, `${TASK_A_REL}/notes`);
@@ -2297,8 +2290,7 @@ describe("READ-1 shapes (plan 37-31, D-18; plan 37-38, D-20): every read positio
       "scripts/runnable-ref/read-sites.test.ts: the READ-1 shapes tracer (plan 37-31)",
     );
     if (skipped !== null) {
-      console.warn(skipLine(skipped, "the CR-03 rows of trace-render.test.ts"));
-      return;
+      ctx.skip(`W50-T234: ${skipLine(skipped, "the CR-03 rows of trace-render.test.ts")}`);
     }
     const before = treeDigest(root);
     expect([...before.keys()], "PREMISE: the render wrote ABC-001.md").toContain(ABC_001_TRACE);
@@ -2339,8 +2331,8 @@ describe("READ-1 shapes (plan 37-31, D-18; plan 37-38, D-20): every read positio
   });
 
   for (const c of SHAPE_ROWS) {
-    it(`${cellId(c)} -> ${c.expect}, ${c.pos.modes.join(" and ")}`, () => {
-      runShapeCell(c);
+    it(`${cellId(c)} -> ${c.expect}, ${c.pos.modes.join(" and ")}`, (ctx) => {
+      runShapeCell(c, ctx);
     });
   }
 

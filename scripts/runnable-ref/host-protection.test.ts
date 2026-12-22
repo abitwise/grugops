@@ -2698,7 +2698,7 @@ const SPECIAL_SHAPES: SpecialShape[] = [
     name: "a FIFO",
     kind: "fifo",
     // Through the platform-shape corpus's own constructor (plan 33-05): `mkfifo` followed by
-    // `isFIFO()`, so a host that cannot make one (win32, no mkfifo) prints a counted skip.
+    // `isFIFO()`, so a host that cannot make one (win32, no mkfifo) reports the case skipped (W50-T121).
     make: (at) => {
       const skipped = stageShapeOrSkip("FIFO", at, `scripts/runnable-ref/host-protection.test.ts: ${at}`);
       return skipped === null ? undefined : skipLine(skipped, "the directory and character-device cases at the same path");
@@ -2709,7 +2709,8 @@ const SPECIAL_SHAPES: SpecialShape[] = [
     name: "a symlink to a character device (/dev/zero)",
     kind: "symlink",
     make: (at) => {
-      if (process.platform === "win32" || !existsSync("/dev/zero")) return "/dev/zero is not present on this platform";
+      // Measured, not read off the platform name (Phase 50, W50-T121): a character device must be at /dev/zero.
+      if (statSync("/dev/zero", { throwIfNoEntry: false })?.isCharacterDevice() !== true) return "/dev/zero is not a character device on this platform";
       symlinkSync("/dev/zero", at);
       return undefined;
     },
@@ -2741,11 +2742,7 @@ describe("host-protection.js — brief DC-3: a config candidate that is not a re
       const cwd = stage(i);
       const at = join(cwd, rel);
       const skip = shape.make(at);
-      if (skip !== undefined) {
-        console.log(`SKIP ${shape.name} at ${rel}: ${skip}`);
-        ctx.skip();
-        return;
-      }
+      if (skip !== undefined) ctx.skip(`W50-T121: SKIP ${shape.name} at ${rel}: ${skip}`);
       const r = runBounded(cwd);
       expect(r.error, `the check did not finish: ${r.error?.message}`).toBeUndefined();
       expect(r.signal).toBeNull();
@@ -3130,11 +3127,7 @@ describe("host-protection.js — red-team 33.1-25 B2: a writer blocked on a FIFO
       const at = join(cwd, rel);
       mkdirSync(dirname(at), { recursive: true });
       const skipped = stageShapeOrSkip("FIFO", at, `scripts/runnable-ref/host-protection.test.ts: ${at} (blocked writer)`);
-      if (skipped !== null) {
-        console.log(skipLine(skipped, "the DC-3 FIFO, directory and device cases at the same path"));
-        ctx.skip();
-        return;
-      }
+      if (skipped !== null) ctx.skip(`W50-T122: ${skipLine(skipped, "the DC-3 FIFO, directory and device cases at the same path")}`);
       const writer = spawn(process.execPath, ["-e", BLOCKED_WRITER, at], { stdio: ["ignore", "ignore", "pipe"] });
       const exited = new Promise<void>((resolve) => writer.once("exit", () => resolve()));
       try {
@@ -3169,6 +3162,14 @@ const SLOW_PIPE_BRANCHES = 30;
 const SLOW_PIPE_DELAY_S = 2;
 const SLOW_PIPE_RUNS = 3;
 const shQuote = (s: string): string => `'${s.replace(/'/g, "'\\''")}'`;
+/**
+ * W50-T123, W50-T124: the two slow-pipe cases run the check through `sh`. Measured, not read off the platform name:
+ * null where `sh -c` runs and answers, else the reason. Before Phase 50 both cases were skipped on win32 as "no sh".
+ */
+const NO_SH: string | null = (() => {
+  const r = spawnSync("sh", ["-c", "printf ok"], { encoding: "utf8", timeout: 10_000 });
+  return r.error === undefined && r.stdout === "ok" ? null : `no sh runs on ${process.platform} (${r.error !== undefined ? String(r.error) : `status ${r.status}`})`;
+})();
 // The same command through sh, once into a file and once through a reader that waits before it reads.
 function slowPipeBytes(extraEnv: Record<string, string> = {}): { file: number; piped: number[] } {
   const scratch = mkTmp();
@@ -3189,8 +3190,9 @@ function slowPipeBytes(extraEnv: Record<string, string> = {}): { file: number; p
 }
 
 describe("host-protection.js — WR-04: the D-12 output reaches a slow reader whole (plan 33.1-41)", () => {
-  it.skipIf(process.platform === "win32")(
-    `--json with ${SLOW_PIPE_BRANCHES} --branch flags through a reader that waits ${SLOW_PIPE_DELAY_S} s: every run delivers the byte count the same run writes to a file (skipped on win32: no sh)`,
+  // W50-T123: skipped only where no sh runs (NO_SH).
+  it.skipIf(NO_SH !== null)(
+    `--json with ${SLOW_PIPE_BRANCHES} --branch flags through a reader that waits ${SLOW_PIPE_DELAY_S} s: every run delivers the byte count the same run writes to a file (through sh)`,
     { timeout: 120_000 },
     () => {
       const { file, piped } = slowPipeBytes();
@@ -3200,8 +3202,9 @@ describe("host-protection.js — WR-04: the D-12 output reaches a slow reader wh
     },
   );
 
-  it.skipIf(process.platform === "win32")(
-    "an exception during the run prints its one could-not-run line in full through a slow pipe and exits 2 (skipped on win32: no sh)",
+  // W50-T124: skipped only where no sh runs (NO_SH).
+  it.skipIf(NO_SH !== null)(
+    "an exception during the run prints its one could-not-run line in full through a slow pipe and exits 2 (through sh)",
     { timeout: 60_000 },
     () => {
       const scratch = mkTmp();

@@ -60,7 +60,7 @@ import { describe, it, expect, afterAll } from "vitest";
 import { spawn, spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { delimiter, dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
   BOARD_DONE_ARCHIVE_REL,
@@ -122,6 +122,29 @@ function mkTmp(prefix: string): string {
   tmpRoots.push(d);
   return d;
 }
+
+/**
+ * W50-T146: platform. The recover worktree-list case puts a POSIX shell script named `git` first on PATH. Measured, as
+ * scripts/upstream-git.test.ts does: such a script must be what spawnSync("git") runs. On windows-latest it is not
+ * (git --version answers the real Git for Windows, plan 50-09). null where the script ran.
+ */
+const NO_SCRIPT_GIT: string | null = (() => {
+  const dir = mkdtempSync(join(tmpdir(), "grugops-exit-contract-script-probe-"));
+  try {
+    writeFileSync(join(dir, "git"), "#!/bin/sh\nprintf 'script git\\n'\n", { mode: 0o755 });
+    const r = spawnSync("git", ["--version"], {
+      encoding: "utf8",
+      env: { ...process.env, PATH: `${dir}${delimiter}${process.env.PATH ?? ""}` },
+      timeout: 10_000,
+    });
+    if (r.error === undefined && r.stdout === "script git\n") return null;
+    const answered = r.error !== undefined ? String(r.error) : JSON.stringify((r.stdout ?? "").trim());
+    return `a POSIX shell script named git, first on PATH, is not the git a program runs on ${process.platform} (git --version answered ${answered})`;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+})();
+if (NO_SCRIPT_GIT !== null) console.log(`SKIP W50-T146: ${NO_SCRIPT_GIT}`);
 
 /** The committed .js of `name`, copied alone into an empty scratch directory. */
 function hostCopy(name: Runnable): string {
@@ -750,14 +773,15 @@ describe("EXIT-1: recover.js, an unexpected throw past every inner catch is exit
   // exit 1. A worktree list git cannot give stays could-not-run, because it comes before anything is written. git
   // gives such a list only on damage no fixture makes portably, so a `git` first on PATH fails that one verb and runs
   // the real git for every other call.
-  it.skipIf(process.platform === "win32")("salvage, worktrees and worktrees remove: a worktree list git cannot give is exit 2 with one Error line and nothing on stdout", () => {
+  // W50-T146: skipped where a script named git first on PATH is not the git that runs (NO_SCRIPT_GIT).
+  it.skipIf(NO_SCRIPT_GIT !== null)("salvage, worktrees and worktrees remove: a worktree list git cannot give is exit 2 with one Error line and nothing on stdout", () => {
     const base = mkTmp("grugops-exit-contract-recover-list-");
     const home = join(base, "home");
     const env = fixtureEnv(home);
     const repo = makeSalvageRepo(join(base, "repo"), env, { edits: { untracked: { "draft.md": "d\n" } } });
     addAgentWorktree(repo, "w1", env);
     const realGit = (process.env.PATH ?? "")
-      .split(":")
+      .split(delimiter)
       .map((d) => join(d, "git"))
       .find((p) => lstatSync(p, { throwIfNoEntry: false }) !== undefined);
     expect(realGit, "PREMISE: git is on PATH").toBeDefined();
@@ -768,7 +792,7 @@ describe("EXIT-1: recover.js, an unexpected throw past every inner catch is exit
       `#!/bin/sh\nfor a in "$@"; do [ "$a" = worktree ] && { echo "fatal: injected worktree list failure" >&2; exit 128; }; done\nexec '${realGit as string}' "$@"\n`,
       { mode: 0o755 },
     );
-    const extra = { HOME: home, USERPROFILE: home, XDG_CONFIG_HOME: home, PATH: `${bin}:${process.env.PATH ?? ""}` };
+    const extra = { HOME: home, USERPROFILE: home, XDG_CONFIG_HOME: home, PATH: `${bin}${delimiter}${process.env.PATH ?? ""}` };
     for (const args of [["salvage", "t1"], ["worktrees"], ["worktrees", "remove", "none", "--list", "e3b0c44298fc"]]) {
       const r = runPlainEnv(extra, "recover", ...args, "--root", repo);
       const all = `${args.join(" ")}: status ${r.status}\nstdout:\n${r.stdout}\nstderr:\n${r.stderr}`;
@@ -923,6 +947,8 @@ describe("run-bounded.js: an escaped throw is exit 125, and the limit codes matc
     expect(contractEntry(RUN_BOUNDED_EXIT.couldNotRun)).toContain("a handle");
   });
 
+  // W50-T147: platform, as W50-T130 in run-bounded.test.ts: the group handles need /proc start times and process
+  // groups, which only Linux gives; on Windows run-bounded refuses --check-left and --stop-left.
   it.skipIf(process.platform !== "linux")("the modes through the committed run-bounded.js: 125 for a malformed handle, 0 for an empty group, 1 for a refused one", async () => {
     const cwd = mkTmp("grugops-exit-contract-run-bounded-modes-");
     const malformed = spawnSync(process.execPath, [host, "--check-left", "group-1-2.3"], { cwd, encoding: "utf8", timeout: 30_000 });

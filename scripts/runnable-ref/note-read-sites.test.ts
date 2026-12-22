@@ -638,12 +638,11 @@ describe("READ-1 on note.js: the reads that have a named consequence (plan 41-12
   }
 
   // Plan 41-21 (WR-09, D-42): exit 1 → exit 2. The refusal is an admission that cannot be recorded.
-  it("a failed stat of a FIFO at the ledger is answered by the open: no wait, exit 2, and no note is written", () => {
+  it("a failed stat of a FIFO at the ledger is answered by the open: no wait, exit 2, and no note is written", (ctx) => {
     const probe = mkTmp("grugops-note-read-fifo-");
     const skipped = stageShapeOrSkip("FIFO", join(probe, "fifo"), "scripts/runnable-ref/note-read-sites.test.ts: the audit ledger (plan 41-12)");
     if (skipped !== null) {
-      console.warn(skipLine(skipped, "the ledger-directory mode of the row above"));
-      return;
+      ctx.skip(`W50-T235: ${skipLine(skipped, "the ledger-directory mode of the row above")}`);
     }
     const stage = (root: string): void => {
       mkdirSync(dirname(ledgerPath(root)));

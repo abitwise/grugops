@@ -393,13 +393,12 @@ describe("the body", () => {
     });
   });
 
-  it("a FIFO at --body-file refuses in bounded time (T-41-35)", () => {
+  it("a FIFO at --body-file refuses in bounded time (T-41-35)", (ctx) => {
     const root = repo();
     const fifo = join(root, "body.fifo");
     const skipped = stageShapeOrSkip("FIFO", fifo, "scripts/runnable-ref/note.test.ts: --body-file (plan 41-07)");
     if (skipped !== null) {
-      console.warn(skipLine(skipped, "the missing and oversized --body-file cases beside this one"));
-      return;
+      ctx.skip(`W50-T230: ${skipLine(skipped, "the missing and oversized --body-file cases beside this one")}`);
     }
     const head = ["add", "t1", "--kind", "observation", "--by", "qe-e2e", "--confidence", "high"];
     expectNothingWritten(root, () => expectCouldNotRun(note(root, ...head, "--body-file", fifo), "--body-file"));
@@ -553,7 +552,7 @@ describe("the root and the path to notes/ (T-41-33)", () => {
     expectNothingWritten(root, () => expectCouldNotRun(note(sub, "add", "t1", ...OBSERVATION), GRUGOPS_DIR_REL));
   });
 
-  it("a .grugops that is a regular file or a symbolic link is exit 2", () => {
+  it("a .grugops that is a regular file or a symbolic link is exit 2", (ctx) => {
     const file = mkTmp("grugops-note-file-state-");
     writeFileSync(join(file, GRUGOPS_DIR_REL), "");
     expectCouldNotRun(note(file, "add", "t1", ...OBSERVATION), GRUGOPS_DIR_REL);
@@ -567,8 +566,7 @@ describe("the root and the path to notes/ (T-41-33)", () => {
       "scripts/runnable-ref/note.test.ts: the state directory (plan 41-07)",
     );
     if (skipped !== null) {
-      console.warn(skipLine(skipped, "scripts/runnable-ref/claim.test.ts's state directory cases (the same rule)"));
-      return;
+      ctx.skip(`W50-T231: ${skipLine(skipped, "scripts/runnable-ref/claim.test.ts's state directory cases (the same rule)")}`);
     }
     expectCouldNotRun(note(linked, "add", "t1", ...OBSERVATION), GRUGOPS_DIR_REL, "symbolic link");
     expect(readdirSync(outside)).toEqual([]);
@@ -580,7 +578,7 @@ describe("the root and the path to notes/ (T-41-33)", () => {
     [`${CONTEXT_REL}/t1/notes`, (root) => mkdirSync(join(root, CONTEXT_REL, "t1"), { recursive: true })],
   ];
   for (const [rel, stage] of LINK_POSITIONS) {
-    it(`a symbolic link at ${rel} is exit 2 by name, with the link target unchanged`, () => {
+    it(`a symbolic link at ${rel} is exit 2 by name, with the link target unchanged`, (ctx) => {
       const root = repo();
       stage(root);
       const outside = mkTmp("grugops-note-outside-");
@@ -591,8 +589,7 @@ describe("the root and the path to notes/ (T-41-33)", () => {
         `scripts/runnable-ref/note.test.ts: ${rel} (plan 41-07)`,
       );
       if (skipped !== null) {
-        console.warn(skipLine(skipped, "scripts/runnable-ref/claim.test.ts's queue link cases (the same owner)"));
-        return;
+        ctx.skip(`W50-T231: ${skipLine(skipped, "scripts/runnable-ref/claim.test.ts's queue link cases (the same owner)")}`);
       }
       expectCouldNotRun(note(root, "add", "t1", ...OBSERVATION), rel, "symbolic link");
       expect(lstatSync(join(root, ...rel.split("/"))).isSymbolicLink()).toBe(true);
@@ -601,7 +598,7 @@ describe("the root and the path to notes/ (T-41-33)", () => {
     });
   }
 
-  it("a dangling link at the folder is refused as a link, never read as absent", () => {
+  it("a dangling link at the folder is refused as a link, never read as absent", (ctx) => {
     const root = repo();
     mkdirSync(join(root, CONTEXT_REL));
     const gone = join(mkTmp("grugops-note-gone-"), "gone");
@@ -612,8 +609,7 @@ describe("the root and the path to notes/ (T-41-33)", () => {
       "scripts/runnable-ref/note.test.ts: the folder (plan 41-07)",
     );
     if (skipped !== null) {
-      console.warn(skipLine(skipped, "the live link cases above"));
-      return;
+      ctx.skip(`W50-T231: ${skipLine(skipped, "the live link cases above")}`);
     }
     expectCouldNotRun(note(root, "add", "t1", ...OBSERVATION), `${CONTEXT_REL}/t1`, "symbolic link");
     expect(existsSync(gone)).toBe(false);
@@ -633,7 +629,7 @@ describe("the root and the path to notes/ (T-41-33)", () => {
 
   // WR-10, D-42 (41-UAT.md test 7, Olger, 2026-11-11): the GOV-02 ledger is asked of the root-chain owner too, so a
   // link cannot send an admission record out of the repository.
-  it("a link at .grugops/audit is refused: exit 2, no note, and the target gains no ledger line (WR-10)", () => {
+  it("a link at .grugops/audit is refused: exit 2, no note, and the target gains no ledger line (WR-10)", (ctx) => {
     const root = governed({ audit_retention: "retained" });
     const outside = mkTmp("grugops-note-audit-outside-");
     const skipped = stageSymlinkOrSkip(
@@ -643,15 +639,14 @@ describe("the root and the path to notes/ (T-41-33)", () => {
       "scripts/runnable-ref/note.test.ts: .grugops/audit (plan 41-21)",
     );
     if (skipped !== null) {
-      console.warn(skipLine(skipped, "the link cases at the path to notes/ above (the same owner)"));
-      return;
+      ctx.skip(`W50-T231: ${skipLine(skipped, "the link cases at the path to notes/ above (the same owner)")}`);
     }
     expectCouldNotRun(note(root, "add", "t1", ...OBSERVATION), `${GRUGOPS_DIR_REL}/audit`, "symbolic link");
     expect(noteFiles(root, "t1"), "no note was written").toEqual([]);
     expect(readdirSync(outside), "the link target gained no ledger").toEqual([]);
   });
 
-  it("a link at .grugops/audit/admissions.jsonl is refused the same way (WR-10)", () => {
+  it("a link at .grugops/audit/admissions.jsonl is refused the same way (WR-10)", (ctx) => {
     const root = governed({ audit_retention: "retained" });
     mkdirSync(join(root, GRUGOPS_DIR_REL, "audit"));
     const outside = mkTmp("grugops-note-ledger-outside-");
@@ -664,8 +659,7 @@ describe("the root and the path to notes/ (T-41-33)", () => {
       "scripts/runnable-ref/note.test.ts: the ledger file (plan 41-21)",
     );
     if (skipped !== null) {
-      console.warn(skipLine(skipped, "the link cases at the path to notes/ above (the same owner)"));
-      return;
+      ctx.skip(`W50-T231: ${skipLine(skipped, "the link cases at the path to notes/ above (the same owner)")}`);
     }
     expectCouldNotRun(note(root, "add", "t1", ...OBSERVATION), LEDGER_REL);
     expect(noteFiles(root, "t1"), "no note was written").toEqual([]);
@@ -765,13 +759,12 @@ describe("the writer's refusals (WF16 step 4, D-28, D-35)", () => {
 
   // WR-09, D-42 (41-UAT.md test 7, Olger, 2026-11-11): exit 1 tells a role to change its note, so only a decision the
   // writer made about the note may print `refused`. An admission that cannot be recorded says nothing about the note.
-  it("an admission that cannot be recorded is exit 2, never refused (WR-09)", () => {
+  it("an admission that cannot be recorded is exit 2, never refused (WR-09)", (ctx) => {
     const root = governed({ audit_retention: "retained" });
     mkdirSync(join(root, GRUGOPS_DIR_REL, "audit"));
     const skipped = stageShapeOrSkip("FIFO", join(root, LEDGER_REL), "scripts/runnable-ref/note.test.ts: the audit ledger (plan 41-21)");
     if (skipped !== null) {
-      console.warn(skipLine(skipped, "scripts/runnable-ref/note-read-sites.test.ts's ledger-directory control (the same exit)"));
-      return;
+      ctx.skip(`W50-T230: ${skipLine(skipped, "scripts/runnable-ref/note-read-sites.test.ts's ledger-directory control (the same exit)")}`);
     }
     expectCouldNotRun(note(root, "add", "t1", ...OBSERVATION), "could not be recorded");
     expect(noteFiles(root, "t1"), "no note was written").toEqual([]);
@@ -923,11 +916,12 @@ describe("--supersedes never retires a verdict or a governed finding (CR-02)", (
 
   // A `chmod 000` case passes on an account that can read the file only if it is never run there. So the account is
   // probed once, the case is skipped by name where `chmod 000` is a no-op, and when it runs it asserts its premise.
+  // W50-T125: platform; Windows maps chmod onto a read-only attribute, so a mode-000 file is still read there.
   const CHMOD_POSITION = "scripts/runnable-ref/note.test.ts: a supersedes target at mode 000 (T-41-64)";
   const chmodSkip = hostCapabilityOrSkip("chmod 000 enforcement", CHMOD_POSITION);
   if (chmodSkip !== null) {
     console.log(
-      skipLine(chmodSkip, "the READ-1 supersede case in scripts/runnable-ref/note-read-sites.test.ts and the unreadable shapes in this describe"),
+      `W50-T125: ${skipLine(chmodSkip, "the READ-1 supersede case in scripts/runnable-ref/note-read-sites.test.ts and the unreadable shapes in this describe")}`,
     );
   }
 
@@ -983,26 +977,24 @@ describe("--supersedes never retires a verdict or a governed finding (CR-02)", (
   const SHAPE_POSITION = "scripts/runnable-ref/note.test.ts: a supersedes target in the store that cannot be read (T-41-64)";
   const SHAPES_PINNED_BY = "the shapes table in this describe and the READ-1 supersede case in scripts/runnable-ref/note-read-sites.test.ts";
 
-  it("a target that is a FIFO is refused, and never waited on (T-41-64, D-39)", () => {
+  it("a target that is a FIFO is refused, and never waited on (T-41-64, D-39)", (ctx) => {
     const { root, id } = disposedFinding("security-nfr", "all");
     const file = fileOf(root, id);
     rmSync(file);
     const skipped = stageShapeOrSkip("FIFO", file, SHAPE_POSITION);
     if (skipped !== null) {
-      console.log(skipLine(skipped, SHAPES_PINNED_BY));
-      return;
+      ctx.skip(`W50-T230: ${skipLine(skipped, SHAPES_PINNED_BY)}`);
     }
     expectUnreadableRefused(root, id);
   });
 
-  it("a target that is a dangling link is refused (T-41-64, D-39)", () => {
+  it("a target that is a dangling link is refused (T-41-64, D-39)", (ctx) => {
     const { root, id } = disposedFinding("security-nfr", "all");
     const file = fileOf(root, id);
     rmSync(file);
     const skipped = stageSymlinkOrSkip(join(notesDir(root, "t1"), "nowhere.md"), file, "dangling symlink", SHAPE_POSITION);
     if (skipped !== null) {
-      console.log(skipLine(skipped, SHAPES_PINNED_BY));
-      return;
+      ctx.skip(`W50-T231: ${skipLine(skipped, SHAPES_PINNED_BY)}`);
     }
     expectUnreadableRefused(root, id);
   });
@@ -1166,25 +1158,23 @@ describe("read (WR-12)", () => {
     expect(lines.join("\n")).not.toContain("PLAIN TEXT");
   });
 
-  it("a FIFO in notes/ ends exit 2 in bounded time, naming it, with nothing on stdout (T-41-98)", () => {
+  it("a FIFO in notes/ ends exit 2 in bounded time, naming it, with nothing on stdout (T-41-98)", (ctx) => {
     const root = repo();
     notedId(note(root, "add", "t1", ...OBSERVATION), "t1");
     const skipped = stageShapeOrSkip("FIFO", join(notesDir(root, "t1"), "fifo.md"), READ_POSITION);
     if (skipped !== null) {
-      console.warn(skipLine(skipped, READ_PINNED_BY));
-      return;
+      ctx.skip(`W50-T230: ${skipLine(skipped, READ_PINNED_BY)}`);
     }
     expectCouldNotRun(read(root, "t1"), "fifo.md", "not-a-regular-file");
   });
 
-  it("a dangling link in notes/ ends exit 2, naming it, with nothing on stdout (T-41-98)", () => {
+  it("a dangling link in notes/ ends exit 2, naming it, with nothing on stdout (T-41-98)", (ctx) => {
     const root = repo();
     notedId(note(root, "add", "t1", ...OBSERVATION), "t1");
     const at = join(notesDir(root, "t1"), "dangling.md");
     const skipped = stageSymlinkOrSkip(join(notesDir(root, "t1"), "nowhere.md"), at, "dangling symlink", READ_POSITION);
     if (skipped !== null) {
-      console.warn(skipLine(skipped, READ_PINNED_BY));
-      return;
+      ctx.skip(`W50-T231: ${skipLine(skipped, READ_PINNED_BY)}`);
     }
     expectCouldNotRun(read(root, "t1"), "dangling.md", "vanished");
   });
@@ -1196,14 +1186,13 @@ describe("read (WR-12)", () => {
     expectCouldNotRun(read(root, "t1"), "huge.md", "above-ceiling");
   });
 
-  it("a symbolic link on the path to notes/ ends exit 2 by name", () => {
+  it("a symbolic link on the path to notes/ ends exit 2 by name", (ctx) => {
     const root = repo();
     mkdirSync(join(root, CONTEXT_REL, "t1"), { recursive: true });
     const outside = mkTmp("grugops-note-outside-");
     const skipped = stageSymlinkOrSkip(outside, notesDir(root, "t1"), "symlink leaving the repository root", READ_POSITION);
     if (skipped !== null) {
-      console.warn(skipLine(skipped, "the add cases of the root and the path to notes/ (the same owner)"));
-      return;
+      ctx.skip(`W50-T231: ${skipLine(skipped, "the add cases of the root and the path to notes/ (the same owner)")}`);
     }
     expectCouldNotRun(read(root, "t1"), `${CONTEXT_REL}/t1/notes`, "symbolic link");
   });
@@ -1331,7 +1320,7 @@ describe("thread verb (47-04)", () => {
     );
   });
 
-  it("a symbolic link there has a thread file that cannot be read, and nothing is written through it", () => {
+  it("a symbolic link there has a thread file that cannot be read, and nothing is written through it", (ctx) => {
     const root = repo();
     mkdirSync(threadsDir(root, "c-1"), { recursive: true });
     const outside = mkTmp("grugops-note-thread-file-outside-");
@@ -1342,8 +1331,7 @@ describe("thread verb (47-04)", () => {
       `scripts/runnable-ref/note.test.ts: ${FINANCE_REL} (plan 47-21)`,
     );
     if (skipped !== null) {
-      console.warn(skipLine(skipped, "the link cases at the path to threads/ above (the same owner)"));
-      return;
+      ctx.skip(`W50-T231: ${skipLine(skipped, "the link cases at the path to threads/ above (the same owner)")}`);
     }
     expectCannotBeRead(root, "is a symbolic link");
     expect(readdirSync(outside)).toEqual([]);
@@ -1412,7 +1400,7 @@ describe("thread verb (47-04)", () => {
     [`${CONTEXT_REL}/c-1/threads`, (root) => mkdirSync(join(root, CONTEXT_REL, "c-1"), { recursive: true })],
   ];
   for (const [rel, stage] of LINK_POSITIONS) {
-    it(`a symbolic link at ${rel} is exit 2 by name, and nothing is written through it`, () => {
+    it(`a symbolic link at ${rel} is exit 2 by name, and nothing is written through it`, (ctx) => {
       const root = repo();
       stage(root);
       const outside = mkTmp("grugops-note-thread-outside-");
@@ -1423,8 +1411,7 @@ describe("thread verb (47-04)", () => {
         `scripts/runnable-ref/note.test.ts: ${rel} (plan 47-04)`,
       );
       if (skipped !== null) {
-        console.warn(skipLine(skipped, "the link cases at the path to notes/ above (the same owner)"));
-        return;
+        ctx.skip(`W50-T231: ${skipLine(skipped, "the link cases at the path to notes/ above (the same owner)")}`);
       }
       expectCouldNotRun(note(root, "thread", "c-1", ...RISK), rel, "symbolic link");
       expect(readdirSync(outside)).toEqual([]);
@@ -1563,6 +1550,8 @@ describe("a left-running report is an ordinary observation (49-16, D-25)", () =>
     return { status: r.status, stdout: r.stdout ?? "", stderr: r.stderr ?? "" };
   }
 
+  // W50-T126: platform, as W50-T130 in run-bounded.test.ts: the `left running:` line and --stop-left need /proc start
+  // times and process groups, which only Linux gives; on Windows run-bounded refuses --check-left and --stop-left.
   it.skipIf(process.platform !== "linux")(
     "the `left running:` line goes into an observation through note.js, reads back, and its handle stops the child through --stop-left",
     async () => {

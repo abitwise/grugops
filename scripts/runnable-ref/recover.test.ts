@@ -733,7 +733,7 @@ describe("salvage with `.claude/worktrees` ignored (CR-01; plan 49-09)", () => {
  * made there (W50-T188, W50-T189: platform, no POSIX mode bits).
  */
 const CHMOD_SKIP = hostCapabilityOrSkip("chmod 000 enforcement", "scripts/runnable-ref/recover.test.ts: a file and a folder at mode 000 (plan 49-09)");
-if (CHMOD_SKIP !== null) console.log(skipLine(CHMOD_SKIP, "the two mode-0 salvage cases of scripts/runnable-ref/recover.test.ts"));
+if (CHMOD_SKIP !== null) console.log(`W50-T188, W50-T189: ${skipLine(CHMOD_SKIP, "the two mode-0 salvage cases of scripts/runnable-ref/recover.test.ts")}`);
 
 /**
  * A salvage of the main checkout of a fresh fixture after `plant` changed it, with the checkout's state taken after the

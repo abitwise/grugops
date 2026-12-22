@@ -12,7 +12,7 @@
 //            directory that refuses writes; the failed-proof branch is driven through executeRoll's unit cases)
 //   exit 2 → could not run or refused, with nothing on stdout and nothing written
 
-import { describe, it, expect, afterAll } from "vitest";
+import { describe, it, expect, afterAll, type TestContext } from "vitest";
 import { spawnSync } from "node:child_process";
 import {
   chmodSync,
@@ -274,7 +274,7 @@ describe("state-roll.js — refusals: exit 2, nothing on stdout, nothing written
     expect(rawAt(root, BOARD_REL).equals(raw)).toBe(true);
   });
 
-  it("a symlinked archive directory pointing outside the repository root is refused as a root-chain link before any write (T-37-18; plan 37-36, D-20)", () => {
+  it("a symlinked archive directory pointing outside the repository root is refused as a root-chain link before any write (T-37-18; plan 37-36, D-20)", (ctx) => {
     const before = boardText(KEEP + 1);
     const root = repo(before);
     const outside = mkTmp("grugops-state-roll-outside-");
@@ -285,15 +285,14 @@ describe("state-roll.js — refusals: exit 2, nothing on stdout, nothing written
       "scripts/runnable-ref/state-roll.test.ts: the archive directory (plan 37-10)",
     );
     if (skipped !== null) {
-      console.warn(skipLine(skipped, "scripts/runnable-ref/trace-render.test.ts's outside-root cases (the same rule)"));
-      return;
+      ctx.skip(`W50-T233: ${skipLine(skipped, "scripts/runnable-ref/trace-render.test.ts's outside-root cases (the same rule)")}`);
     }
     // Plan 37-36 (D-20): was "resolves outside the repository root"; the link is refused from its lstat, wherever it points.
     expectRefused(root, before, `the archive directory ${ARCHIVE_REL} cannot be used: ${ARCHIVE_REL} ${ROOT_CHAIN_LINK_REFUSAL}`);
     expect(readdirSync(outside)).toEqual([]);
   });
 
-  it("a symlinked board is refused: a roll would replace the link with a file", () => {
+  it("a symlinked board is refused: a roll would replace the link with a file", (ctx) => {
     const before = boardText(KEEP + 1);
     const root = repo(before);
     const elsewhere = join(root, "board-elsewhere.md");
@@ -306,8 +305,7 @@ describe("state-roll.js — refusals: exit 2, nothing on stdout, nothing written
       "scripts/runnable-ref/state-roll.test.ts: the board (plan 37-10)",
     );
     if (skipped !== null) {
-      console.warn(skipLine(skipped, "the symlinked-archive-directory case beside this one"));
-      return;
+      ctx.skip(`W50-T233: ${skipLine(skipped, "the symlinked-archive-directory case beside this one")}`);
     }
     const r = run(root);
     expect(r.status).toBe(2);
@@ -317,7 +315,7 @@ describe("state-roll.js — refusals: exit 2, nothing on stdout, nothing written
     expect(bytesAt(root, "board-elsewhere.md")).toBe(before);
   });
 
-  it("a FIFO at the Done archive is exit 2 naming it, and it is never opened", () => {
+  it("a FIFO at the Done archive is exit 2 naming it, and it is never opened", (ctx) => {
     const before = boardText(KEEP + 1);
     const root = repo(before);
     mkdirSync(join(root, ARCHIVE_REL));
@@ -327,8 +325,7 @@ describe("state-roll.js — refusals: exit 2, nothing on stdout, nothing written
       "scripts/runnable-ref/state-roll.test.ts: a FIFO at the Done archive (plan 37-10)",
     );
     if (skipped !== null) {
-      console.warn(skipLine(skipped, "the symlinked-board case (the same lstat-before-open rule)"));
-      return;
+      ctx.skip(`W50-T232: ${skipLine(skipped, "the symlinked-board case (the same lstat-before-open rule)")}`);
     }
     expectRefused(root, before, `${BOARD_DONE_ARCHIVE_REL} is present and is not a regular file`);
   });
@@ -582,10 +579,12 @@ describe("state-roll.js — the move-only surfaces are never touched (v3.0 D-7)"
 });
 
 /**
- * Make the directory at `dir` refuse writes for the duration of `body`, or return a skip entry when this host
+ * Make the directory at `dir` refuse writes for the duration of `body`, or report the case skipped when this host
  * does not enforce it (root, or a platform that ignores directory modes): a probe write decides, never a guess.
+ * W50-T240: windows-latest lets the process write a mode-0555 directory (plan 50-07); before Phase 50 the case
+ * printed the row and returned, a pass.
  */
-function withReadOnlyDir(dir: string, position: string, body: () => void): void {
+function withReadOnlyDir(ctx: TestContext, dir: string, position: string, body: () => void): void {
   chmodSync(dir, 0o555);
   try {
     const probe = join(dir, ".write-probe");
@@ -597,8 +596,9 @@ function withReadOnlyDir(dir: string, position: string, body: () => void): void 
       enforced = true;
     }
     if (!enforced) {
-      console.warn(skipLine(skipEntry("read-only directory", position, "this host lets the process write a 0555 directory"), "the executeRoll faulty-io cases in scripts/state-rules.test.ts"));
-      return;
+      ctx.skip(
+        `W50-T240: ${skipLine(skipEntry("read-only directory", position, "this host lets the process write a 0555 directory"), "the executeRoll faulty-io cases in scripts/state-rules.test.ts")}`,
+      );
     }
     body();
   } finally {
@@ -607,13 +607,13 @@ function withReadOnlyDir(dir: string, position: string, body: () => void): void 
 }
 
 describe("state-roll.js — exit 1 on a host: a write that fails part way is rolled back (plan 37-11)", () => {
-  it("a Done roll whose board write fails after the archive write is exit 1: both files hold their old bytes", () => {
+  it("a Done roll whose board write fails after the archive write is exit 1: both files hold their old bytes", (ctx) => {
     const before = boardText(KEEP + 2);
     const root = repo(before);
     mkdirSync(join(root, ARCHIVE_REL));
     const archive = `${DONE_ARCHIVE_HEADING}\n${row(90)}\n`;
     writeFileSync(join(root, BOARD_DONE_ARCHIVE_REL), archive);
-    withReadOnlyDir(join(root, dirname(BOARD_REL)), "scripts/runnable-ref/state-roll.test.ts: the board directory (plan 37-11)", () => {
+    withReadOnlyDir(ctx, join(root, dirname(BOARD_REL)), "scripts/runnable-ref/state-roll.test.ts: the board directory (plan 37-11)", () => {
       const r = run(root);
       expect(r.status, r.stdout + r.stderr).toBe(1);
       expect(r.stdout).toContain("ROLLED BACK (Done)");
@@ -622,10 +622,10 @@ describe("state-roll.js — exit 1 on a host: a write that fails part way is rol
     });
   });
 
-  it("a progress roll that fails after a proven Done roll is exit 1: the Done roll stays, the progress files hold their old bytes", () => {
+  it("a progress roll that fails after a proven Done roll is exit 1: the Done roll stays, the progress files hold their old bytes", (ctx) => {
     const board = boardText(KEEP + 2);
     const root = repoWith(board, PROGRESS_17K);
-    withReadOnlyDir(join(root, dirname(PROGRESS_REL)), "scripts/runnable-ref/state-roll.test.ts: the memory bank directory (plan 37-11)", () => {
+    withReadOnlyDir(ctx, join(root, dirname(PROGRESS_REL)), "scripts/runnable-ref/state-roll.test.ts: the memory bank directory (plan 37-11)", () => {
       const r = run(root);
       expect(r.status, r.stdout + r.stderr).toBe(1);
       expect(r.stdout).toContain(`MOVED   ${idOf(KEEP + 1)}`);
@@ -718,11 +718,10 @@ describe("state-roll.js — a dangling link at an archive or progress position i
   for (const row of DANGLING_ROWS) {
     for (const mode of DANGLING_MODES) {
       const label = mode.length === 0 ? "write mode" : "--dry-run";
-      it(`${row.label} (${row.rel}), ${label}: exit 2 naming the path, nothing written`, () => {
+      it(`${row.label} (${row.rel}), ${label}: exit 2 naming the path, nothing written`, (ctx: TestContext) => {
         const root = danglingRepo(row.rel, row.archiveDir);
         if (typeof root !== "string") {
-          console.warn(root.skip);
-          return;
+          ctx.skip(`W50-T233: ${root.skip}`);
         }
         const before = treeDigest(root);
         const r = run(root, ...mode);
@@ -733,11 +732,10 @@ describe("state-roll.js — a dangling link at an archive or progress position i
         expect(treeDigest(root)).toEqual(before);
       });
 
-      it(`${row.label} (${row.rel}), ${label}: the refusal carries ${row.reason === "root-chain" ? "the root-chain reason (plan 37-36, D-20)" : "the owner's reason"}`, () => {
+      it(`${row.label} (${row.rel}), ${label}: the refusal carries ${row.reason === "root-chain" ? "the root-chain reason (plan 37-36, D-20)" : "the owner's reason"}`, (ctx: TestContext) => {
         const root = danglingRepo(row.rel, row.archiveDir);
         if (typeof root !== "string") {
-          console.warn(root.skip);
-          return;
+          ctx.skip(`W50-T233: ${root.skip}`);
         }
         const r = run(root, ...mode);
         expect(r.status, r.stdout + r.stderr).toBe(2);
@@ -750,11 +748,10 @@ describe("state-roll.js — a dangling link at an archive or progress position i
 
   for (const mode of DANGLING_MODES) {
     const label = mode.length === 0 ? "write mode" : "--dry-run";
-    it(`a dangling ${MEMORY_BANK_REL} (an ancestor of every state path), ${label}: exit 2 by the link with the root-chain reason, never "does not exist"`, () => {
+    it(`a dangling ${MEMORY_BANK_REL} (an ancestor of every state path), ${label}: exit 2 by the link with the root-chain reason, never "does not exist"`, (ctx: TestContext) => {
       const root = danglingRepo(MEMORY_BANK_REL, false);
       if (typeof root !== "string") {
-        console.warn(root.skip);
-        return;
+        ctx.skip(`W50-T233: ${root.skip}`);
       }
       const before = treeDigest(root);
       const r = run(root, ...mode);
@@ -852,13 +849,12 @@ describe("D-20: a state-roll directory beneath a root-chain link is refused, not
     for (const shape of ROLL_LINK_SHAPES) {
       for (const mode of ROLL_LINK_MODES) {
         const label = mode.length === 0 ? "write mode" : "--dry-run";
-        it(`${position} as ${shape}, ${label}: exit 2 naming ${position} with the root-chain reason, nothing written`, () => {
+        it(`${position} as ${shape}, ${label}: exit 2 naming ${position} with the root-chain reason, nothing written`, (ctx: TestContext) => {
           rollLinkCellsRun += 1;
           const fixture = rootChainLinkRepo(position, shape);
           if ("skip" in fixture) {
             rollLinkCellsSkipped += 1;
-            console.warn(fixture.skip);
-            return;
+            ctx.skip(`W50-T233: ${fixture.skip}`);
           }
           const { root, outside } = fixture;
           const before = treeDigest(root);
@@ -933,12 +929,11 @@ function aliasOf(scratch: string): string | { readonly skip: string } {
 }
 
 describe("D-20: a root path through a link above the repository root still rolls (plan 37-36)", () => {
-  it("--dry-run given <scratch>/alias/repo plans as the run given <scratch>/real/repo: the same exit code and stdout, nothing written", () => {
+  it("--dry-run given <scratch>/alias/repo plans as the run given <scratch>/real/repo: the same exit code and stdout, nothing written", (ctx: TestContext) => {
     const { scratch, realRoot } = aboveRootRoll();
     const aliasRoot = aliasOf(scratch);
     if (typeof aliasRoot !== "string") {
-      console.warn(aliasRoot.skip);
-      return;
+      ctx.skip(`W50-T233: ${aliasRoot.skip}`);
     }
     const before = treeDigest(realRoot);
     const viaAlias = run(aliasRoot, "--dry-run");
@@ -950,12 +945,11 @@ describe("D-20: a root path through a link above the repository root still rolls
     expect(treeDigest(realRoot), "a dry run writes nothing").toEqual(before);
   });
 
-  it("write mode given <scratch>/alias/repo rolls as the run given <scratch>/real/repo on a fresh copy: the same exit code, stdout and written bytes", () => {
+  it("write mode given <scratch>/alias/repo rolls as the run given <scratch>/real/repo on a fresh copy: the same exit code, stdout and written bytes", (ctx: TestContext) => {
     const aliased = aboveRootRoll();
     const aliasRoot = aliasOf(aliased.scratch);
     if (typeof aliasRoot !== "string") {
-      console.warn(aliasRoot.skip);
-      return;
+      ctx.skip(`W50-T233: ${aliasRoot.skip}`);
     }
     const plain = aboveRootRoll();
     expect(treeDigest(aliased.realRoot), "PREMISE: the two copies start equal").toEqual(treeDigest(plain.realRoot));
