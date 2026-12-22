@@ -19,7 +19,7 @@
 // Spawn-the-compiled-.js + import-the-compiled-.js idiom; vitest globals:false → import explicitly.
 // Ships RED until the committed context-io.js lands (correct Wave-0 test-first sequencing).
 
-import { describe, it, expect, afterAll } from "vitest";
+import { describe, it, expect, afterAll, type TestContext } from "vitest";
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createRequire, syncBuiltinESMExports } from "node:module";
@@ -57,6 +57,8 @@ import { LEGACY_STATE_ROOT_REL, STATE_ROOT_REL } from "../install/state-layout.j
 import { makeRepoMarker, piSubagentsEnv } from "../install/installer-paths.test-support.js";
 import {
   capabilitySkipEntry,
+  formatSkipEntry,
+  hostCapabilityOrSkip,
   isForcedAbsent,
   skipEntry,
   skipLine,
@@ -64,6 +66,18 @@ import {
   stageSymlinkOrSkip,
   type SkipEntry,
 } from "./check-platform-shapes.js";
+
+/**
+ * Phase 50 (D-05): the triage id of a fixture this host refused, read off its platform-shape row. A case that cannot
+ * run without the fixture calls `ctx.skip` with the id and the row; a case with other arms prints the refused arm with
+ * its id and runs the rest. W50-T215: a FIFO or a character device, which cannot sit at a path on Windows. W50-T216: a
+ * symbolic link the host refused (windows-latest makes them). W50-T217: chmod 000, which Windows does not enforce.
+ */
+function w50Id(s: SkipEntry): string {
+  if (s.shape === "chmod 000 enforcement") return "W50-T217";
+  if (/symlink|link/.test(s.shape) && !/character device/.test(s.shape)) return "W50-T216";
+  return "W50-T215";
+}
 
 const ROOT = join(import.meta.dirname, "..");
 const CONTEXT_IO_JS = join(ROOT, "scripts", "context-io.js");
@@ -440,17 +454,18 @@ describe("context-io.js — provenance-forgery defense (CR-01)", () => {
  * built. The assertions below are unchanged; only the way the root is supplied is.
  */
 function admitViaCli(
+  testCtx: TestContext,
   task: string,
   noteFile: string,
   contextRoot: string,
   extraEnv: Record<string, string> = {},
-): { status: number | null; stdout: string; stderr: string } | null {
+): { status: number | null; stdout: string; stderr: string } {
   const repoRoot = mkdtempSync(join(tmpdir(), "admit-repo-"));
   tmpDirs.push(repoRoot);
   mkdirSync(join(repoRoot, ".grugops"), { recursive: true });
   // The link is a DIRECTORY SYMLINK, which needs a privilege some hosts lack (D-16, plan 33-16):
-  // staged through the corpus helper, and a refusal is one printed, counted row handed back to the
-  // caller as `null` — the caller returns, never `it.skip`, never a platform conditional.
+  // staged through the corpus helper, and a refusal is the case's reported skip with its row (Phase 50,
+  // W50-T216: before, the row was printed and the caller returned, a pass), never a platform conditional.
   const skipped = stageSymlinkOrSkip(
     contextRoot,
     join(repoRoot, ".grugops", "context"),
@@ -458,10 +473,7 @@ function admitViaCli(
     `scripts/context-io.test.ts: admitViaCli (${task})`,
   );
   if (skipped !== null) {
-    console.warn(
-      skipLine(skipped, "the in-process appendNote/admit cases over the same rules, which link nothing"),
-    );
-    return null;
+    testCtx.skip(`W50-T216: ${skipLine(skipped, "the in-process appendNote/admit cases over the same rules, which link nothing")}`);
   }
   const env: Record<string, string> = {};
   for (const [k, v] of Object.entries(process.env)) {
@@ -596,18 +608,17 @@ describe("context-io.js — verify-before-write admission (VFY-01/VFY-02)", () =
 
   // ── D-01 admission cross-check (context-aware) ──────────────────────────────────────────────────
 
-  it("D-01 admission FAIL: a §14-gate#<id> finding with NO matching verdict is refused naming the id", () => {
+  it("D-01 admission FAIL: a §14-gate#<id> finding with NO matching verdict is refused naming the id", (testCtx) => {
     const contextRoot = freshTmp("ctx-io-vfy-noverdict-");
     const task = "task-admit-none";
     const f = join(contextRoot, "finding.md");
     writeFileSync(f, goodNoteText({ kind: "finding", verified_by: "§14-gate#NOPE-001" }));
-    const r = runAdmit(task, f, contextRoot);
-    if (r === null) return;
+    const r = runAdmit(testCtx, task, f, contextRoot);
     expect(r.status).not.toBe(0);
     expect(`${r.stdout}${r.stderr}`).toContain("NOPE-001");
   });
 
-  it("D-01 workhorse GREEN: a §14-gate#<id> finding WITH a matching live green verdict is admitted (exit 0)", () => {
+  it("D-01 workhorse GREEN: a §14-gate#<id> finding WITH a matching live green verdict is admitted (exit 0)", (testCtx) => {
     const contextRoot = freshTmp("ctx-io-vfy-green-");
     const task = "task-admit-green";
     // Plant a real green verdict via the dedicated gate emission carve-out (D-03/D-04). The verdict
@@ -617,19 +628,17 @@ describe("context-io.js — verify-before-write admission (VFY-01/VFY-02)", () =
     // The finding stamps that exact per-run id.
     const f = join(contextRoot, "finding.md");
     writeFileSync(f, goodNoteText({ kind: "finding", verified_by: `§14-gate#${id}` }));
-    const r = runAdmit(task, f, contextRoot);
-    if (r === null) return;
+    const r = runAdmit(testCtx, task, f, contextRoot);
     expect(r.status).toBe(0);
   });
 
-  it("D-01 admission FAIL on id mismatch: a finding stamping a different id than the planted verdict is refused", () => {
+  it("D-01 admission FAIL on id mismatch: a finding stamping a different id than the planted verdict is refused", (testCtx) => {
     const contextRoot = freshTmp("ctx-io-vfy-mismatch-");
     const task = "task-admit-mismatch";
     mod.emitVerdict(task, "RUN-AAAA", "clean", FIXTURE_GATE_SHA, contextRoot);
     const f = join(contextRoot, "finding.md");
     writeFileSync(f, goodNoteText({ kind: "finding", verified_by: "§14-gate#RUN-BBBB" }));
-    const r = runAdmit(task, f, contextRoot);
-    if (r === null) return;
+    const r = runAdmit(testCtx, task, f, contextRoot);
     expect(r.status).not.toBe(0);
     expect(`${r.stdout}${r.stderr}`).toContain("RUN-BBBB");
   });
@@ -689,7 +698,7 @@ describe("context-io.js — CRLF round-trip admission (CR-01)", () => {
     }
   }
 
-  it("CR-01 workhorse: a CRLF-encoded green §14-gate verdict admits a matching CRLF-stamped finding (exit 0)", () => {
+  it("CR-01 workhorse: a CRLF-encoded green §14-gate verdict admits a matching CRLF-stamped finding (exit 0)", (testCtx) => {
     const contextRoot = freshTmp("ctx-io-crlf-green-");
     const task = "crlf-task-green";
     const id = "RUN-CRLF-7A3F";
@@ -703,8 +712,7 @@ describe("context-io.js — CRLF round-trip admission (CR-01)", () => {
       f,
       goodNoteText({ kind: "finding", verified_by: `§14-gate#${id}` }).replace(/\n/g, "\r\n"),
     );
-    const r = runAdmit(task, f, contextRoot);
-    if (r === null) return;
+    const r = runAdmit(testCtx, task, f, contextRoot);
     // RED before the Task-2 fix: "no live green §14-gate verdict found" because the CRLF verdict
     // is dropped by readContext. GREEN after: the CRLF verdict is parsed identically to its LF form.
     expect(r.status).toBe(0);
@@ -723,7 +731,7 @@ describe("context-io.js — CRLF round-trip admission (CR-01)", () => {
     expect(verdict!.refs).toContain(`§14-gate#${id}`);
   });
 
-  it("LF no-regression: the SAME green-verdict scenario with LF-encoded notes still admits (exit 0)", () => {
+  it("LF no-regression: the SAME green-verdict scenario with LF-encoded notes still admits (exit 0)", (testCtx) => {
     // Sibling parity assertion — proves the fix adds CRLF support WITHOUT changing LF behavior.
     const contextRoot = freshTmp("ctx-io-crlf-lf-");
     const task = "crlf-task-lf";
@@ -731,8 +739,7 @@ describe("context-io.js — CRLF round-trip admission (CR-01)", () => {
     mod.emitVerdict(task, id, "clean", FIXTURE_GATE_SHA, contextRoot); // LF bytes, NOT rewritten to CRLF
     const f = join(contextRoot, "finding.md");
     writeFileSync(f, goodNoteText({ kind: "finding", verified_by: `§14-gate#${id}` })); // LF finding
-    const r = runAdmit(task, f, contextRoot);
-    if (r === null) return;
+    const r = runAdmit(testCtx, task, f, contextRoot);
     expect(r.status).toBe(0);
   });
 });
@@ -3754,7 +3761,7 @@ describe("context-io CLI: the dispatched verbs and the usage line are one set (p
     expect(existsSync(join(contextRoot, "cli-task", "notes"))).toBe(false);
   });
 
-  it("CONTROL — the new verb with `clean` emits exactly one verdict the admit path accepts", () => {
+  it("CONTROL — the new verb with `clean` emits exactly one verdict the admit path accepts", (testCtx) => {
     const contextRoot = freshTmp("cli-ev-clean-");
     const r = spawnSync(
       "node",
@@ -3781,8 +3788,7 @@ describe("context-io CLI: the dispatched verbs and the usage line are one set (p
     // The two surfaces agree: a finding stamping that per-run id is admitted.
     const f = join(contextRoot, "finding.md");
     writeFileSync(f, goodNoteText({ kind: "finding", verified_by: "§14-gate#RUN-CLI-3" }));
-    const admitted = admitViaCli("cli-task", f, contextRoot);
-    if (admitted === null) return;
+    const admitted = admitViaCli(testCtx, "cli-task", f, contextRoot);
     expect(admitted.status, `${admitted.stdout}${admitted.stderr}`).toBe(0);
   });
 });
@@ -4078,26 +4084,23 @@ describe("30-11 A-7 — the admit CLI's success line asserts only checks that RA
     );
   }
 
-  function admitVia(f: Parameters<typeof noteText>[0]): { status: number | null; msg: string } | null {
+  function admitVia(testCtx: TestContext, f: Parameters<typeof noteText>[0]): { status: number | null; msg: string } {
     const root = freshTmp("ctx-admit-");
     const file = join(root, "candidate.md");
     writeFileSync(file, noteText(f));
-    const r = admitViaCli("t", file, join(root, "ctx"));
-    if (r === null) return null; // the helper printed the counted skip row
+    const r = admitViaCli(testCtx, "t", file, join(root, "ctx"));
     return { status: r.status, msg: (r.stdout + r.stderr).trim() };
   }
 
-  it("a human-stamped finding admits WITHOUT claiming a gate cross-check matched", () => {
-    const r = admitVia({ kind: "finding", by: "software-engineer", verified_by: "human:alice" });
-    if (r === null) return;
+  it("a human-stamped finding admits WITHOUT claiming a gate cross-check matched", (testCtx) => {
+    const r = admitVia(testCtx, { kind: "finding", by: "software-engineer", verified_by: "human:alice" });
     expect(r.status).toBe(0);
     expect(r.msg).not.toContain("the §14-gate stamp matches a live green verdict");
     expect(r.msg).toContain("every admission check that applies to it");
   });
 
-  it("a soft claim admits WITHOUT claiming a gate cross-check matched", () => {
-    const r = admitVia({ kind: "claim", by: "software-engineer" });
-    if (r === null) return;
+  it("a soft claim admits WITHOUT claiming a gate cross-check matched", (testCtx) => {
+    const r = admitVia(testCtx, { kind: "claim", by: "software-engineer" });
     expect(r.status).toBe(0);
     expect(r.msg).not.toContain("the §14-gate stamp matches a live green verdict");
   });
@@ -4133,7 +4136,7 @@ describe("30-11 — the green-verdict RECOGNIZER and the impersonation refusal d
   }
 
   for (const [label, by] of VARIANTS) {
-    it(`${label}: refused as impersonation on WRITE ⇔ recognized as a verdict on READ`, () => {
+    it(`${label}: refused as impersonation on WRITE ⇔ recognized as a verdict on READ`, (testCtx) => {
       // SIDE 1 — the write path. A valid human stamp is carried so `by` is the ONLY axis under
       // test; the first version of this probe was a FALSE CONTROL, refused for a missing
       // verified_by while the impersonation rule was never reached.
@@ -4141,8 +4144,7 @@ describe("30-11 — the green-verdict RECOGNIZER and the impersonation refusal d
       const wf = join(w, "c.md");
       writeFileSync(wf, note({ kind: "finding", by, verified_by: "human:alice" }));
       mkdirSync(join(w, "ctx"), { recursive: true });
-      const a = admitViaCli("t", wf, join(w, "ctx"));
-      if (a === null) return;
+      const a = admitViaCli(testCtx, "t", wf, join(w, "ctx"));
       const refusedAsImpersonation =
         a.status !== 0 && (a.stderr + a.stdout).includes("reserved author identity");
 
@@ -4171,8 +4173,7 @@ describe("30-11 — the green-verdict RECOGNIZER and the impersonation refusal d
         ff,
         note({ kind: "finding", by: "software-engineer", verified_by: "§14-gate#RUN-9" }),
       );
-      const b = admitViaCli("t", ff, ctx);
-      if (b === null) return;
+      const b = admitViaCli(testCtx, "t", ff, ctx);
       const recognized = b.status === 0;
 
       expect(
@@ -4315,7 +4316,7 @@ describe("30-11 RA2-1 — the admit verb does not take the governance root from 
 });
 
 describe("30-11 RA1-2 (reader half) — a governance config that is not a regular file is refused", () => {
-  it("a FIFO at the config path is unreadable, not read — and unreadable is the strictest matrix", () => {
+  it("a FIFO at the config path is unreadable, not read — and unreadable is the strictest matrix", (testCtx) => {
     const base = freshTmp("nonfile-");
     mkdirSync(join(base, ".grugops"), { recursive: true });
     // STAGED THROUGH THE PLATFORM-SHAPE CORPUS (plan 33-05, D-16): `mkfifo` then `isFIFO()`. A host
@@ -4326,10 +4327,7 @@ describe("30-11 RA1-2 (reader half) — a governance config that is not a regula
       join(base, ".grugops", "factory.config.json"),
       "scripts/context-io.test.ts: a FIFO at the config path (RA1-2 reader half)",
     );
-    if (skipped !== null) {
-      console.warn(skipLine(skipped, "the DIRECTORY-at-the-config-path case beside this one"));
-      return;
-    }
+    if (skipped !== null) testCtx.skip(`W50-T215: ${skipLine(skipped, "the DIRECTORY-at-the-config-path case beside this one")}`);
     const res = mod.readGovernanceConfig(base);
     expect(res.source).toBe("unreadable");
     // Every checkpoint at `block`: an unknown declaration is enforced at the strictest value.
@@ -4354,7 +4352,7 @@ describe("30-11 RA1-2 (reader half) — a governance config that is not a regula
     expect(res.config.checkpoints.protected_branch_merge).toBe("off");
   });
 
-  it("a SYMLINK to a regular file still reads (stat through the link, never lstat)", () => {
+  it("a SYMLINK to a regular file still reads (stat through the link, never lstat)", (testCtx) => {
     const base = freshTmp("nonfile-link-");
     mkdirSync(join(base, ".grugops"), { recursive: true });
     const real = join(base, "real.json");
@@ -4365,10 +4363,7 @@ describe("30-11 RA1-2 (reader half) — a governance config that is not a regula
       "symlink to a factory config file",
       "scripts/context-io.test.ts: a SYMLINK to a regular file still reads (30-11 RA1-2)",
     );
-    if (skipped !== null) {
-      console.warn(skipLine(skipped, "the NON-VACUITY regular-file case beside this one (the same `ok` read)"));
-      return;
-    }
+    if (skipped !== null) testCtx.skip(`W50-T216: ${skipLine(skipped, "the NON-VACUITY regular-file case beside this one (the same `ok` read)")}`);
     const res = mod.readGovernanceConfig(base);
     expect(res.source).toBe("ok");
     expect(res.config.checkpoints.protected_branch_merge).toBe("notify");
@@ -8341,7 +8336,7 @@ describe("31-15 — WR-15: the target repository's dial is read on every host", 
       }
     });
 
-    it("INVARIANCE 4 (31-27): the ONE flip the canonicaliser admits is MEASURED, and reads the same dial", () => {
+    it("INVARIANCE 4 (31-27): the ONE flip the canonicaliser admits is MEASURED, and reads the same dial", (testCtx) => {
       // THE OBJECTION, DRIVEN RATHER THAN ANSWERED IN PROSE. Admitting `canonicalDirectoryPath` into
       // the home rule's closure admits a filesystem call, and D-26 banned filesystem calls here
       // because the retracted design's probe was a one-operation flip with a DIFFERENT governance
@@ -8362,10 +8357,7 @@ describe("31-15 — WR-15: the target repository's dial is read on every host", 
         "directory symlink to a kit home",
         "scripts/context-io.test.ts: INVARIANCE 4, $HOME/.grugops linked into the kit (31-27)",
       );
-      if (skipped !== null) {
-        console.warn(skipLine(skipped, "INVARIANCE 1-3 beside this case, and the R-31-19-07 CASE cell (31-23)"));
-        return;
-      }
+      if (skipped !== null) testCtx.skip(`W50-T216: ${skipLine(skipped, "INVARIANCE 1-3 beside this case, and the R-31-19-07 CASE cell (31-23)")}`);
 
       const flipped = drive("appendNote", { cwd: home, env: asHome(home), kit });
 
@@ -8512,7 +8504,7 @@ describe("31-15 — WR-15: the target repository's dial is read on every host", 
           skipped = row.stage(at);
         });
         if (skipped !== null) {
-          console.warn(skipLine(skipped, "the regular-file row of this case, which stages no link"));
+          console.warn(`${w50Id(skipped)}: ${skipLine(skipped, "the regular-file row of this case, which stages no link")}`);
           continue;
         }
         if (row.refuses) {
@@ -8670,7 +8662,7 @@ describe("31-15 — WR-15: the target repository's dial is read on every host", 
       ).toBe(configured);
     });
 
-    it("ADJACENCY: a SYMLINKED spelling of home is still recognised as home by the identity set", () => {
+    it("ADJACENCY: a SYMLINKED spelling of home is still recognised as home by the identity set", (testCtx) => {
       const base = tmp15("p31-23-symlink-");
       const real = join(base, "real-home");
       writeConfig(real, [".grugops", "factory.config.json"], { human_admission: "all" });
@@ -8683,10 +8675,7 @@ describe("31-15 — WR-15: the target repository's dial is read on every host", 
         "directory symlink to a home directory",
         "scripts/context-io.test.ts: ADJACENCY, a SYMLINKED spelling of home (31-23)",
       );
-      if (skipped !== null) {
-        console.warn(skipLine(skipped, "the STRICT-ancestor and HOME-itself cases beside this one (the identity set's spelling-free half)"));
-        return;
-      }
+      if (skipped !== null) testCtx.skip(`W50-T216: ${skipLine(skipped, "the STRICT-ancestor and HOME-itself cases beside this one (the identity set's spelling-free half)")}`);
       // HOME spelled through the link: the same directory under a different string. A text-only
       // comparison would miss it, and a missed stop is the unsafe direction.
       expect(drive("trustedRepoRoot", { cwd: deep, env: asHome(link) }).root).toBe(KIT);
@@ -9073,12 +9062,13 @@ describe("31-15 — WR-15: the target repository's dial is read on every host", 
         "scripts/context-io.test.ts: R-31-19-07 CELL 2, the SYMLINK axis (31-23)",
       );
       if (linkSkipped !== null) {
-        // The CASE cell below is still measured: only the SYMLINK cell needs the privilege.
+        // The CASE cell below is still measured: only the SYMLINK cell needs the privilege. A partial case: the
+        // skipped cell is printed with its Phase 50 id (W50-T216), and the case passes on the CASE cell.
         console.warn(
-          skipLine(
+          `W50-T216: ${skipLine(
             linkSkipped,
             "the W-21 case in the 31-27 tier block (the authority driven on a link spelling in-child)",
-          ),
+          )}`,
         );
       } else {
         const viaLink = drive("trustedRepoRoot", { cwd: join(link, "proj"), env: asHome(link), kit: link });
@@ -10247,14 +10237,11 @@ describe("31-21 — CR-12: a non-regular file at a read position is refused in b
     expect(r.notes).toEqual(["20260909T050000Z-qe-observation-deadbeef.md"]);
   });
 
-  it("GREEN 1: a FIFO at a note path is a NAMED refusal in bounded time, not a hang", () => {
+  it("GREEN 1: a FIFO at a note path is a NAMED refusal in bounded time, not a hang", (testCtx) => {
     const base = freshTmp("p31-21-fifo-note-");
     const path = stagedNotePath(base, FIFO_ID);
     const skipped = fifoAtOrSkip(path, "GREEN 1, a FIFO at a note path");
-    if (skipped !== null) {
-      console.warn(skipLine(skipped, "GREEN 1b beside this case (a DIRECTORY at a note path, the same refusal)"));
-      return;
-    }
+    if (skipped !== null) testCtx.skip(`W50-T215: ${skipLine(skipped, "GREEN 1b beside this case (a DIRECTORY at a note path, the same refusal)")}`);
     const r = drive("note", base, FIFO_ID);
     expect(
       r.timedOut,
@@ -10282,7 +10269,7 @@ describe("31-21 — CR-12: a non-regular file at a read position is refused in b
     expect(statSync(path).isDirectory()).toBe(true);
   });
 
-  it("GREEN 1c: a symlink to a CHARACTER DEVICE at a note path is the same refusal", () => {
+  it("GREEN 1c: a symlink to a CHARACTER DEVICE at a note path is the same refusal", (testCtx) => {
     const base = freshTmp("p31-21-dev-note-");
     const id = "20260909T050000Z-qe-observation-cafe0003";
     const path = stagedNotePath(base, id);
@@ -10302,10 +10289,7 @@ describe("31-21 — CR-12: a non-regular file at a read position is refused in b
           "scripts/context-io.test.ts: GREEN 1c",
           "this host has no character device at /dev/zero, so a link to one cannot be staged",
         );
-    if (skipped !== null) {
-      console.warn(skipLine(skipped, "GREEN 1b beside this case (a DIRECTORY at a note path, the same refusal)"));
-      return;
-    }
+    if (skipped !== null) testCtx.skip(`W50-T215: ${skipLine(skipped, "GREEN 1b beside this case (a DIRECTORY at a note path, the same refusal)")}`);
     const r = drive("note", base, id);
     expect(r.timedOut, "the character-device case did not answer").toBe(false);
     expect(r.ms).toBeLessThan(BOUNDED_MS);
@@ -10313,16 +10297,13 @@ describe("31-21 — CR-12: a non-regular file at a read position is refused in b
     expect(r.message).toContain(mod.NOTE_PATH_NOT_REGULAR_FILE_CLAUSE);
   });
 
-  it("GREEN 2: a FIFO at the GOV-02 ledger path DECLINES the promotion, and NO note is written", () => {
+  it("GREEN 2: a FIFO at the GOV-02 ledger path DECLINES the promotion, and NO note is written", (testCtx) => {
     const base = freshTmp("p31-21-fifo-ledger-");
     // AT THE DESTINATION'S OWN ROOT (31-29, CR-20 / D-31) — the ledger the derived root names.
     const audit = join(base, "destproj", ".grugops", "audit");
     mkdirSync(audit, { recursive: true });
     const skipped = fifoAtOrSkip(join(audit, "admissions.jsonl"), "GREEN 2, a FIFO at the GOV-02 ledger path");
-    if (skipped !== null) {
-      console.warn(skipLine(skipped, "the 31-29 CR-19 CONTROL that a DIRECTORY at the ledger path reaches the fstat SHAPE branch"));
-      return;
-    }
+    if (skipped !== null) testCtx.skip(`W50-T215: ${skipLine(skipped, "the 31-29 CR-19 CONTROL that a DIRECTORY at the ledger path reaches the fstat SHAPE branch")}`);
     const r = drive("promote", base);
     expect(
       r.timedOut,
@@ -10457,7 +10438,7 @@ describe("31-21 CONTROL 4 — the governance-config reader answers identically a
     expect(g.config.audit_retention).toBe("retained");
   });
 
-  it("a SYMLINK to a regular file still reads — fstat stats THROUGH the descriptor, deliberately", () => {
+  it("a SYMLINK to a regular file still reads — fstat stats THROUGH the descriptor, deliberately", (testCtx) => {
     const root = projectRoot("p31-21-cfg-symlink-");
     const real = join(freshTmp("p31-21-cfg-target-"), "real.json");
     writeFileSync(real, JSON.stringify({ context: { human_admission: "all" } }));
@@ -10467,16 +10448,13 @@ describe("31-21 CONTROL 4 — the governance-config reader answers identically a
       "symlink to a factory config file",
       "scripts/context-io.test.ts: a SYMLINK to a regular file still reads (31-21 CONTROL 4)",
     );
-    if (skipped !== null) {
-      console.warn(skipLine(skipped, "the regular-file case beside this one (the same `ok` read through the descriptor)"));
-      return;
-    }
+    if (skipped !== null) testCtx.skip(`W50-T216: ${skipLine(skipped, "the regular-file case beside this one (the same `ok` read through the descriptor)")}`);
     const g = mod.readGovernanceConfig(root);
     expect(g.source, "a config legitimately delivered through a symlink was refused").toBe("ok");
     expect(g.config.human_admission).toBe("all");
   });
 
-  it("EACCES: a present-but-unopenable config is `unreadable` (fail closed), never absent", () => {
+  it("EACCES: a present-but-unopenable config is `unreadable` (fail closed), never absent", (testCtx) => {
     const root = projectRoot("p31-21-cfg-eacces-");
     writeFileSync(configPath(root), JSON.stringify({ context: { human_admission: "off" } }));
     chmodSync(configPath(root), 0o000);
@@ -10491,15 +10469,15 @@ describe("31-21 CONTROL 4 — the governance-config reader answers identically a
       }
       if (openable) {
         // Taken ON THE MEASUREMENT (plan 33-05, D-16): root, or a host whose chmod maps onto a
-        // read-only attribute (windows-latest, where this premise was red as "not root"). Printed
-        // in the platform-shape remainder's format and counted by the gate's own probe.
-        console.warn(
-          skipLine(
+        // read-only attribute (windows-latest, where this premise was red as "not root"). Reported as
+        // a skip with the platform-shape remainder row (Phase 50, W50-T217; before, the row was printed
+        // and the case returned, a pass); the mode is restored by the finally below.
+        testCtx.skip(
+          `W50-T217: ${skipLine(
             capabilitySkipEntry("chmod 000 enforcement", "scripts/context-io.test.ts: EACCES config (31-21 CONTROL 4)"),
             "the FIFO and DIRECTORY cases beside this one, which reach the same `unreadable` verdict",
-          ),
+          )}`,
         );
-        return;
       }
       const g = mod.readGovernanceConfig(root);
       expect(g.source).toBe("unreadable");
@@ -10509,17 +10487,14 @@ describe("31-21 CONTROL 4 — the governance-config reader answers identically a
     }
   });
 
-  it("a FIFO at the config position is REFUSED (RA1-2) — `unreadable`, in bounded time", () => {
+  it("a FIFO at the config position is REFUSED (RA1-2) — `unreadable`, in bounded time", (testCtx) => {
     const root = projectRoot("p31-21-cfg-fifo-");
     const skipped = stageShapeOrSkip(
       "FIFO",
       configPath(root),
       "scripts/context-io.test.ts: a FIFO at the config position (31-21 CONTROL 4)",
     );
-    if (skipped !== null) {
-      console.warn(skipLine(skipped, "the DIRECTORY-at-the-config-path case in the 30-11 RA1-2 (reader half) describe"));
-      return;
-    }
+    if (skipped !== null) testCtx.skip(`W50-T215: ${skipLine(skipped, "the DIRECTORY-at-the-config-path case in the 30-11 RA1-2 (reader half) describe")}`);
     const started = Date.now();
     const g = mod.readGovernanceConfig(root);
     expect(Date.now() - started, "the config read was not bounded").toBeLessThan(5000);
@@ -10610,7 +10585,7 @@ describe("31-21 — a non-regular file inside a notes/ directory is skipped, nev
     return { timedOut, ms, verdict: parsed.verdict ?? "", ids: parsed.ids ?? [], raw };
   }
 
-  it("a FIFO named like a note does NOT wedge the walk; the real notes beside it still read", () => {
+  it("a FIFO named like a note does NOT wedge the walk; the real notes beside it still read", (testCtx) => {
     const ctx = join(freshTmp("p31-21-walk-"), ".grugops", "context");
     const lean = freshTmp("p31-21-walk-lean-");
     mkdirSync(join(lean, ".grugops"), { recursive: true });
@@ -10633,10 +10608,7 @@ describe("31-21 — a non-regular file inside a notes/ directory is skipped, nev
     );
     const planted = join(ctx, T, "notes", "20260909T070000Z-qe-observation-feedface.md");
     const skipped = stageShapeOrSkip("FIFO", planted, "scripts/context-io.test.ts: a FIFO in notes/ during the walk");
-    if (skipped !== null) {
-      console.warn(skipLine(skipped, "the DIRECTORY-named-like-a-note case beside this one (skipped by the same rule)"));
-      return;
-    }
+    if (skipped !== null) testCtx.skip(`W50-T215: ${skipLine(skipped, "the DIRECTORY-named-like-a-note case beside this one (skipped by the same rule)")}`);
 
     const r = walk(ctx);
     expect(
@@ -10677,7 +10649,7 @@ describe("31-21 — a non-regular file inside a notes/ directory is skipped, nev
     expect(r.ids).toEqual([real]);
   });
 
-  it("the destination-liveness clause cannot be wedged: a FIFO in the destination notes/ still refuses BY NAME", () => {
+  it("the destination-liveness clause cannot be wedged: a FIFO in the destination notes/ still refuses BY NAME", (testCtx) => {
     // The write side stays LOUD where the read side went quiet. A planted FIFO at exactly the id
     // being promoted is invisible to the walk (it is not a note) and is refused at the chokepoint.
     const ctx = join(freshTmp("p31-21-walkpromote-"), ".grugops", "context");
@@ -10690,10 +10662,7 @@ describe("31-21 — a non-regular file inside a notes/ directory is skipped, nev
       join(ctx, T, "notes", `${id}.md`),
       "scripts/context-io.test.ts: a FIFO in the destination notes/ at the promoted id",
     );
-    if (skipped !== null) {
-      console.warn(skipLine(skipped, "the 31-29 CR-19 three-shapes case, whose DIRECTORY plant at a note destination draws the same NOTE_PATH_NOT_REGULAR_FILE_CLAUSE"));
-      return;
-    }
+    if (skipped !== null) testCtx.skip(`W50-T215: ${skipLine(skipped, "the 31-29 CR-19 three-shapes case, whose DIRECTORY plant at a note destination draws the same NOTE_PATH_NOT_REGULAR_FILE_CLAUSE")}`);
     expect(() =>
       mod.appendNote(
         T,
@@ -10893,12 +10862,9 @@ describe("31-21 — a non-regular GOV-02 ledger position refuses the ADMISSION, 
   });
 
   for (const route of ["appendNote", "admitAndAppend"] as const) {
-    it(`${route}: a FIFO at the ledger REFUSES in bounded time and writes no note`, () => {
+    it(`${route}: a FIFO at the ledger REFUSES in bounded time and writes no note`, (testCtx) => {
       const { base, skipped } = stageFifoLedger(`p31-21-appendfifo-${route}-`);
-      if (skipped !== null) {
-        console.warn(skipLine(skipped, LEDGER_FIFO_PINNED_BY));
-        return;
-      }
+      if (skipped !== null) testCtx.skip(`W50-T215: ${skipLine(skipped, LEDGER_FIFO_PINNED_BY)}`);
       const r = driveLedger(base, route);
       expect(
         r.timedOut,
@@ -10915,12 +10881,9 @@ describe("31-21 — a non-regular GOV-02 ledger position refuses the ADMISSION, 
     });
   }
 
-  it("the AUTHORITY itself is bounded: raw admit() throws rather than wedging", () => {
+  it("the AUTHORITY itself is bounded: raw admit() throws rather than wedging", (testCtx) => {
     const { base, skipped } = stageFifoLedger("p31-21-appendfifo-authority-");
-    if (skipped !== null) {
-      console.warn(skipLine(skipped, LEDGER_FIFO_PINNED_BY));
-      return;
-    }
+    if (skipped !== null) testCtx.skip(`W50-T215: ${skipLine(skipped, LEDGER_FIFO_PINNED_BY)}`);
     const r = driveLedger(base, "admit");
     expect(r.timedOut, `raw admit() blocks on a FIFO ledger. ${r.raw}`).toBe(false);
     expect(r.ms).toBeLessThan(5000);
@@ -11430,7 +11393,7 @@ describe("31-22 — CR-16: the origin is recognised by SHAPE conjoined with ROOT
     }
   });
 
-  it("ADJACENCY: a SYMLINK whose target is a real store is accepted; a shaped path whose realpath is not, is not", () => {
+  it("ADJACENCY: a SYMLINK whose target is a real store is accepted; a shaped path whose realpath is not, is not", (testCtx) => {
     // `resolve()` is LEXICAL, so both answers are stated rather than assumed, and both are recorded
     // as decisions in D-25 rather than left as a silence.
     const host = governanceRoot("p31-22-symlink-host-");
@@ -11449,10 +11412,7 @@ describe("31-22 — CR-16: the origin is recognised by SHAPE conjoined with ROOT
       "directory symlink to a context store",
       "scripts/context-io.test.ts: ADJACENCY (a), a link to a real anchored store (31-22)",
     );
-    if (skipA !== null) {
-      console.warn(skipLine(skipA, "the R-31-22-02 destination-shape case beside this one, and the origin-refusal cases above it (the lexical rule without a link)"));
-      return;
-    }
+    if (skipA !== null) testCtx.skip(`W50-T216: ${skipLine(skipA, "the R-31-22-02 destination-shape case beside this one, and the origin-refusal cases above it (the lexical rule without a link)")}`);
     const viaLink = join(linkHost, ".grugops", "context");
     const repoRoot = governanceRoot("p31-22-symlink-repo-");
     expect(promote(viaLink, destStore("p31-22-symlink-dest-"), id, repoRoot).threw).toBeNull();
@@ -11466,10 +11426,7 @@ describe("31-22 — CR-16: the origin is recognised by SHAPE conjoined with ROOT
       "directory symlink to a context store",
       "scripts/context-io.test.ts: ADJACENCY (b), a shaped link under an unanchored directory (31-22)",
     );
-    if (skipB !== null) {
-      console.warn(skipLine(skipB, "the R-31-22-02 destination-shape case beside this one, and the origin-refusal cases above it (the lexical rule without a link)"));
-      return;
-    }
+    if (skipB !== null) testCtx.skip(`W50-T216: ${skipLine(skipB, "the R-31-22-02 destination-shape case beside this one, and the origin-refusal cases above it (the lexical rule without a link)")}`);
     expect(
       promote(join(loose, ".grugops", "context"), destStore("p31-22-symlink-dest2-"), id, repoRoot).threw,
     ).toContain("DECLINED (origin-outside-trusted-store)");
@@ -11493,10 +11450,7 @@ describe("31-22 — CR-16: the origin is recognised by SHAPE conjoined with ROOT
       "directory symlink to a context store",
       "scripts/context-io.test.ts: ADJACENCY (c), an anchored link whose realpath is ordinary (31-22)",
     );
-    if (skipC !== null) {
-      console.warn(skipLine(skipC, "the R-31-22-02 destination-shape case beside this one, and the origin-refusal cases above it (the lexical rule without a link)"));
-      return;
-    }
+    if (skipC !== null) testCtx.skip(`W50-T216: ${skipLine(skipC, "the R-31-22-02 destination-shape case beside this one, and the origin-refusal cases above it (the lexical rule without a link)")}`);
     expect(
       promote(join(anchoredHost, ".grugops", "context"), destStore("p31-22-symlink-dest3-"), id, repoRoot).threw,
       "R-31-22-03 states this shape is ACCEPTED; if it now refuses, the residual is what to correct",
@@ -12128,7 +12082,7 @@ describe("31-27 S1 — tier 0 admits strictly fewer roots than the tier it prece
     }
   });
 
-  it("W-21 (33-16, Test W): the walk STARTS from the canonical working directory — a cwd spelled through a directory symlink is the link target's own spelling", () => {
+  it("W-21 (33-16, Test W): the walk STARTS from the canonical working directory — a cwd spelled through a directory symlink is the link target's own spelling", (testCtx) => {
     // WHAT THE WINDOWS LEG MEASURED (run 35499800942, row W-21): the R-31-19-07 SYMLINK cell's
     // verdict moved — `expected '…\link\proj' to be '…\kit\proj'` — because on win32
     // `process.cwd()` KEEPS the spelling the child was started with, while on darwin the kernel
@@ -12162,7 +12116,8 @@ describe("31-27 S1 — tier 0 admits strictly fewer roots than the tier it prece
     expect(canonicalWorkingDirectory(proj)).toBe(realpathSync.native(proj));
     expect(canonicalWorkingDirectory(realpathSync.native(proj))).toBe(realpathSync.native(proj));
     // A directory symlink needs a privilege some hosts lack (D-16): staged through the corpus helper,
-    // and a refusal is a printed, counted row — never a red, never a platform conditional.
+    // and a refusal is the case's reported skip with its row (Phase 50, W50-T216) — never a red, never a
+    // platform conditional.
     const link = join(tree, "link");
     const skipped = stageSymlinkOrSkip(
       real,
@@ -12171,13 +12126,12 @@ describe("31-27 S1 — tier 0 admits strictly fewer roots than the tier it prece
       "scripts/context-io.test.ts: W-21 the walk starts from the canonical working directory (33-16)",
     );
     if (skipped !== null) {
-      console.warn(
-        skipLine(
+      testCtx.skip(
+        `W50-T216: ${skipLine(
           skipped,
           "the fixed-point half of this same case above, and CELL 2 of the R-31-19-07 case (31-23)",
-        ),
+        )}`,
       );
-      return;
     }
     // Through the link, the authority answers the TARGET's canonical spelling.
     expect(canonicalWorkingDirectory(join(link, "proj"))).toBe(realpathSync.native(proj));
@@ -12207,7 +12161,7 @@ describe("31-27 S1 — tier 0 admits strictly fewer roots than the tier it prece
     expect(viaCanonicalCwd).toBe(viaLinkSpelledCwd);
   });
 
-  it("W-ENV (33-24, WR-05 (b)): the env tier spells CLAUDE_PROJECT_DIR through the ONE ladder — a project addressed through a directory symlink answers the target's canonical spelling", () => {
+  it("W-ENV (33-24, WR-05 (b)): the env tier spells CLAUDE_PROJECT_DIR through the ONE ladder — a project addressed through a directory symlink answers the target's canonical spelling", (testCtx) => {
     // WHAT 33-REVIEW WR-05 (b) NAMED, drivable on darwin today. The env tier returned
     // `resolve(fromEnv.trim())` — a bare LEXICAL spelling — so `CLAUDE_PROJECT_DIR=<link>/proj`
     // answered the link spelling while the same directory reached as the cwd answered `<real>/proj`
@@ -12246,12 +12200,7 @@ describe("31-27 S1 — tier 0 admits strictly fewer roots than the tier it prece
       "directory symlink to a project's parent",
       "scripts/context-io.test.ts: W-ENV the env tier spells through the one ladder (33-24)",
     );
-    if (skipped !== null) {
-      console.warn(
-        skipLine(skipped, "the fixed-point half of W-21 above, and the cwd-tier arm of Test W (33-16)"),
-      );
-      return;
-    }
+    if (skipped !== null) testCtx.skip(`W50-T216: ${skipLine(skipped, "the fixed-point half of W-21 above, and the cwd-tier arm of Test W (33-16)")}`);
     const expected = mod.canonicalWorkingDirectory(proj);
     // PREMISE: the authority resolves the link spelling to the target. Otherwise the assertions
     // below would compare a link to itself and this case would be empty.
@@ -12280,7 +12229,7 @@ describe("31-27 S1 — tier 0 admits strictly fewer roots than the tier it prece
     expect(viaCwd).toBe(expected);
   });
 
-  it("W-HOME (33-24, WR-05 (a)): the home stop fires at the home's CANONICAL spelling — a home addressed through a directory symlink still bounds the walk, and a project directly under it resolves to itself", () => {
+  it("W-HOME (33-24, WR-05 (a)): the home stop fires at the home's CANONICAL spelling — a home addressed through a directory symlink still bounds the walk, and a project directly under it resolves to itself", (testCtx) => {
     // WHAT 33-REVIEW WR-05 (a) NAMED. `homeBoundary()` added the home's second spelling through
     // rung 2 `realpathSync`, the authority that disagreed with rung 1 on windows-latest run
     // 35579263776 (WINDOWS.md row 236). The walk climbs rung-1 spellings (33-16), so a home whose
@@ -12335,10 +12284,7 @@ describe("31-27 S1 — tier 0 admits strictly fewer roots than the tier it prece
       "directory symlink to the home directory",
       "scripts/context-io.test.ts: W-HOME the home stop fires at the canonical spelling (33-24)",
     );
-    if (skipped !== null) {
-      console.warn(skipLine(skipped, "the non-vacuity premise of this same case above"));
-      return;
-    }
+    if (skipped !== null) testCtx.skip(`W50-T216: ${skipLine(skipped, "the non-vacuity premise of this same case above")}`);
     // (a) a project DIRECTLY under the link-spelled home resolves to ITSELF, in the one spelling.
     expect(
       inChild(`(process.cwd = () => ${JSON.stringify(proj)}, m.trustedRepoRoot())`, {
@@ -12593,7 +12539,7 @@ describe("31-37 WR-36 — one shared candidate corpus, the wrapper's accept set 
         `scripts/context-io.test.ts: 31-37 delivered-root corpus, ${label}`,
       );
       if (skipped !== null) {
-        console.warn(skipLine(skipped, "the un-linked twin of the same shape in this corpus (the dir WITH .git, the dir with NO marker)"));
+        console.warn(`${w50Id(skipped)}: ${skipLine(skipped, "the un-linked twin of the same shape in this corpus (the dir WITH .git, the dir with NO marker)")}`);
         continue;
       }
       linked.push([label, at]);
@@ -13045,7 +12991,7 @@ describe("31-29 — CR-19: the note ceiling is enforced on the side that ADMITS"
       const p = join(notesDir, `${id}.md`);
       const skipped = plant(p);
       if (skipped !== null) {
-        console.warn(skipLine(skipped, "the `a directory` plant in this same loop (same clause)"));
+        console.warn(`${w50Id(skipped)}: ${skipLine(skipped, "the `a directory` plant in this same loop (same clause)")}`);
         continue;
       }
       driven += 1;
@@ -13178,7 +13124,7 @@ describe("31-29 — CR-19: the GOV-02 ledger's two sides agree at the boundary t
     ).toThrow(/above the \d+-byte ceiling/);
   });
 
-  it("CONTROL: a FIFO at the ledger path still refuses by SHAPE, not by ceiling (31-21)", () => {
+  it("CONTROL: a FIFO at the ledger path still refuses by SHAPE, not by ceiling (31-21)", (testCtx) => {
     // MEASURED CORRECTION to this case's own first spelling, recorded rather than quietly amended.
     // It expected the fstat SHAPE branch ("is not a regular file"). A FIFO with no reader never
     // reached that branch: `O_WRONLY | O_NONBLOCK` failed at open(2) with ENXIO, which is exactly
@@ -13193,10 +13139,7 @@ describe("31-29 — CR-19: the GOV-02 ledger's two sides agree at the boundary t
     // bounded, still a bounded refusal by its own words, and is NOT the new ceiling clause.
     const { root, ctx, ledger } = retainedRepo("p31-29-ledger-fifo-");
     const skipped = stageShapeOrSkip("FIFO", ledger, "scripts/context-io.test.ts: a FIFO at the ledger path (31-29 CR-19 CONTROL)");
-    if (skipped !== null) {
-      console.warn(skipLine(skipped, "the DIRECTORY-at-the-ledger-path CONTROL beside this one (the same TYPE arm)"));
-      return;
-    }
+    if (skipped !== null) testCtx.skip(`W50-T215: ${skipLine(skipped, "the DIRECTORY-at-the-ledger-path CONTROL beside this one (the same TYPE arm)")}`);
     let message = "";
     try {
       mod.appendNote(T, observation, "a body", ctx, undefined, root);
@@ -13293,7 +13236,7 @@ describe("31-29 — CR-19: the GOV-02 ledger's two sides agree at the boundary t
     expect(statSync(ledger).isDirectory()).toBe(true);
   });
 
-  it("33-16 Test Z (W-28): a FIFO still answers the type arm, and a regular file the process may not open still answers `unopenable` — both worded as bounded refusals", () => {
+  it("33-16 Test Z (W-28): a FIFO still answers the type arm, and a regular file the process may not open still answers `unopenable` — both worded as bounded refusals", (testCtx) => {
     // ARM 1 — the FIFO, through the corpus (a host that cannot stage one prints the counted row).
     const fifo = retainedRepo("p33-16-ledger-fifo-");
     const skipped = stageShapeOrSkip(
@@ -13302,7 +13245,7 @@ describe("31-29 — CR-19: the GOV-02 ledger's two sides agree at the boundary t
       "scripts/context-io.test.ts: a FIFO at the ledger position (33-16 Test Z)",
     );
     if (skipped !== null) {
-      console.warn(skipLine(skipped, "33-16 Test Y beside this case (a DIRECTORY, the same TYPE arm)"));
+      console.warn(`${w50Id(skipped)}: ${skipLine(skipped, "33-16 Test Y beside this case (a DIRECTORY, the same TYPE arm)")}`);
     } else {
       let message = "";
       try {
@@ -13332,13 +13275,14 @@ describe("31-29 — CR-19: the GOV-02 ledger's two sides agree at the boundary t
         // denied — unless the seam says otherwise
       }
       if (openable) {
-        console.warn(
-          skipLine(
+        // Phase 50 (W50-T217): a reported skip, never the pass a printed row and a return counted as before; on a host
+        // that refused ARM 1's FIFO too (Windows) the case asserted nothing.
+        testCtx.skip(
+          `W50-T217: ${skipLine(
             capabilitySkipEntry("chmod 000 enforcement", "scripts/context-io.test.ts: the `unopenable` ledger (33-16 Test Z)"),
             "the CR-19 FIFO CONTROL's own pre-33-16 record (ENXIO at open) and the CR-24 `unopenable` plant one register over",
-          ),
+          )}`,
         );
-        return;
       }
       let message2 = "";
       try {
@@ -13931,7 +13875,7 @@ describe("31-29 — CR-20: a promotion's note and its GOV-02 event name ONE repo
     expect(ledgerLines(destRoot)).toBe(1);
   });
 
-  it("CONTROL 2e (33-38, 31-21 CR-12 bound): a FIFO at the destination note path is a NAMED refusal before the ledger, never a wedge", () => {
+  it("CONTROL 2e (33-38, 31-21 CR-12 bound): a FIFO at the destination note path is a NAMED refusal before the ledger, never a wedge", (testCtx) => {
     const origin = govRoot("p31-29-c2e-origin-");
     const originStore = storeUnder(origin);
     const id = seedOrigin(originStore);
@@ -13944,10 +13888,7 @@ describe("31-29 — CR-20: a promotion's note and its GOV-02 event name ONE repo
       notePath,
       "scripts/context-io.test.ts: a FIFO at the promoteAdmitted destination note path (33-38 CONTROL 2e)",
     );
-    if (skipped !== null) {
-      console.warn(skipLine(skipped, "CONTROL 2b and CONTROL 2c, which reach the same pre-ledger occupancy decision with a regular file"));
-      return;
-    }
+    if (skipped !== null) testCtx.skip(`W50-T215: ${skipLine(skipped, "CONTROL 2b and CONTROL 2c, which reach the same pre-ledger occupancy decision with a regular file")}`);
     let threw: string | null = null;
     try {
       mod.promoteAdmitted(TASK, id, disposed(), BODY, originStore, dest, destRoot);
@@ -13972,7 +13913,7 @@ describe("31-29 — CR-20: a promotion's note and its GOV-02 event name ONE repo
     expect(mod.governanceRootOf(dest)).toBe(resolve(destRoot));
   });
 
-  it("CONTROL 4 (WR-22 fail-closed unmoved): an UNREADABLE destination ledger declines, nothing written", () => {
+  it("CONTROL 4 (WR-22 fail-closed unmoved): an UNREADABLE destination ledger declines, nothing written", (testCtx) => {
     const origin = govRoot("p31-29-c4-origin-");
     const originStore = storeUnder(origin);
     const id = seedOrigin(originStore);
@@ -13985,10 +13926,7 @@ describe("31-29 — CR-20: a promotion's note and its GOV-02 event name ONE repo
       join(destRoot, ".grugops", "audit", "admissions.jsonl"),
       "scripts/context-io.test.ts: a FIFO at the destination ledger (31-29 CR-20 CONTROL 4)",
     );
-    if (skipped !== null) {
-      console.warn(skipLine(skipped, "GREEN 2 of the 31-21 CR-12 describe and the 31-29 CR-19 DIRECTORY-at-the-ledger CONTROL, which reach the same unreadable-ledger decline"));
-      return;
-    }
+    if (skipped !== null) testCtx.skip(`W50-T215: ${skipLine(skipped, "GREEN 2 of the 31-21 CR-12 describe and the 31-29 CR-19 DIRECTORY-at-the-ledger CONTROL, which reach the same unreadable-ledger decline")}`);
     expect(() =>
       mod.promoteAdmitted(TASK, id, disposed(), BODY, originStore, dest, destRoot),
     ).toThrow(/unreadable-audit-ledger/);
@@ -14092,7 +14030,7 @@ describe("33-38 — admitAndAppend's gated branch decides occupancy before its G
     expect(readFileSync(join(store, TASK, "notes", `${id}.md`), "utf8")).toBe(occupant);
   });
 
-  it("a FIFO at the minted id's path is a named refusal BEFORE the ledger, never a wedge (31-21 CR-12)", () => {
+  it("a FIFO at the minted id's path is a named refusal BEFORE the ledger, never a wedge (31-21 CR-12)", (testCtx) => {
     const { root, store } = gatedRoot("p33-38-fifo-");
     const id = withPinnedNonce(() => mod.noteId(gatedNote()));
     mkdirSync(join(store, TASK, "notes"), { recursive: true });
@@ -14102,10 +14040,7 @@ describe("33-38 — admitAndAppend's gated branch decides occupancy before its G
       notePath,
       "scripts/context-io.test.ts: a FIFO at admitAndAppend's gated destination (33-38)",
     );
-    if (skipped !== null) {
-      console.warn(skipLine(skipped, "the differing-occupant case above, which reaches the same pre-ledger decision with a regular file"));
-      return;
-    }
+    if (skipped !== null) testCtx.skip(`W50-T215: ${skipLine(skipped, "the differing-occupant case above, which reaches the same pre-ledger decision with a regular file")}`);
     let result: { id: string | null; findings: string[] } | null = null;
     let threw: string | null = null;
     try {
@@ -14930,7 +14865,7 @@ describe("31-29 — IN-14: a skipped entry is named by its arm, counted, and rep
       const ctx = store(`p31-29-skip-${label.replace(/[^a-z]/gi, "")}-`);
       const skipped = plant(join(ctx, T, "notes"));
       if (skipped !== null) {
-        console.warn(skipLine(skipped, "the 31-33 CR-24 cross product, whose remaining arms are still compared pairwise"));
+        console.warn(`${w50Id(skipped)}: ${skipLine(skipped, "the 31-33 CR-24 cross product, whose remaining arms are still compared pairwise")}`);
         continue;
       }
       expect(mod.readContext(T, ctx), `${label} was returned as a note`).toEqual([]);
@@ -14961,7 +14896,7 @@ describe("31-29 — IN-14: a skipped entry is named by its arm, counted, and rep
     // substitution is printed as the remainder row rather than made silently (plan 33-05).
     const fifoSkipped = stageShapeOrSkip("FIFO", join(notes, "three.md"), "scripts/context-io.test.ts: the third skipped entry (31-29 IN-14 count)");
     if (fifoSkipped !== null) {
-      console.warn(skipLine(fifoSkipped, "a DIRECTORY at the same entry, staged in its place below"));
+      console.warn(`${w50Id(fifoSkipped)}: ${skipLine(fifoSkipped, "a DIRECTORY at the same entry, staged in its place below")}`);
       mkdirSync(join(notes, "three.md"), { recursive: true });
     }
     // …and ONE real note, so the report is not the whole output.
@@ -15898,7 +15833,7 @@ describe("31-33 — CR-24: a skipped entry is named by the condition that is TRU
     for (const [arm, file, plant] of PLANTS) {
       const skipped = plant(join(notes, file));
       if (skipped !== null) {
-        console.warn(skipLine(skipped, CR24_PINNED_BY));
+        console.warn(`${w50Id(skipped)}: ${skipLine(skipped, CR24_PINNED_BY)}`);
         continue;
       }
       staged.push([arm, file]);
@@ -15922,7 +15857,7 @@ describe("31-33 — CR-24: a skipped entry is named by the condition that is TRU
     }
   }
 
-  it("PREMISE: `chmod 000` denies a read to this process, so the unopenable arm is measurable here", () => {
+  it("PREMISE: `chmod 000` denies a read to this process, so the unopenable arm is measurable here", (testCtx) => {
     const probe = join(freshTmp("p31-33-eacces-premise-"), "denied");
     writeFileSync(probe, "x");
     chmodSync(probe, 0o000);
@@ -15933,13 +15868,12 @@ describe("31-33 — CR-24: a skipped entry is named by the condition that is TRU
     // platform-shape remainder's format and counted, and the `unopenable` plant above returns the
     // same row so every case below leaves that arm out rather than proving nothing about it.
     if (!denied) {
-      console.warn(
-        skipLine(
+      testCtx.skip(
+        `W50-T217: ${skipLine(
           capabilitySkipEntry("chmod 000 enforcement", "scripts/context-io.test.ts: the EACCES premise (31-33 CR-24)"),
           CR24_PINNED_BY,
-        ),
+        )}`,
       );
-      return;
     }
     expect(denied).toBe(true);
   });
@@ -15952,7 +15886,7 @@ describe("31-33 — CR-24: a skipped entry is named by the condition that is TRU
       const path = join(notes, file);
       const skipped = plant(path);
       if (skipped !== null) {
-        console.warn(skipLine(skipped, CR24_PINNED_BY));
+        console.warn(`${w50Id(skipped)}: ${skipLine(skipped, CR24_PINNED_BY)}`);
         continue;
       }
       driven += 1;
@@ -16009,7 +15943,7 @@ describe("31-33 — CR-24: a skipped entry is named by the condition that is TRU
       const path = join(ctx, T, "notes", file);
       const skipped = plant(path);
       if (skipped !== null) {
-        console.warn(skipLine(skipped, CR24_PINNED_BY));
+        console.warn(`${w50Id(skipped)}: ${skipLine(skipped, CR24_PINNED_BY)}`);
         continue;
       }
       mod.render(T, ctx);
@@ -16214,7 +16148,7 @@ describe("31-33 — CR-24: a skipped entry is named by the condition that is TRU
     // PRINTED as the remainder row, never made silently (plan 33-05).
     const fifoSkipped = stageShapeOrSkip("FIFO", join(ctx, T, "notes", "zz-fifo.md"), "scripts/context-io.test.ts: one planted FIFO (31-33 CONTROL 3)");
     if (fifoSkipped !== null) {
-      console.warn(skipLine(fifoSkipped, "a DIRECTORY at the same entry, staged in its place below"));
+      console.warn(`${w50Id(fifoSkipped)}: ${skipLine(fifoSkipped, "a DIRECTORY at the same entry, staged in its place below")}`);
       mkdirSync(join(ctx, T, "notes", "zz-fifo.md"), { recursive: true });
     }
     expect(mod.readContext(T, ctx).map((n) => n.id)).toEqual([id]);
@@ -18668,12 +18602,10 @@ describe("33-26 — KIT § 3: an absent scalar is refused by name, never seriali
 // well as for ENOENT, so a task whose directory could not be searched read as a task with no notes. Now only
 // a missing directory is absent; any other failure throws and reaches the trace model as a failed task.
 describe("readContext: an unreadable task directory throws, a missing task reads as no notes (plan 37-21, READ-1)", () => {
-  const skipReason =
-    process.platform === "win32"
-      ? "Windows has no POSIX mode bits"
-      : process.getuid?.() === 0
-        ? "running as root, which chmod 000 cannot deny"
-        : null;
+  // W50-T110: the case needs chmod 000 to deny a search, measured by the platform-shape corpus (absent as root, and on
+  // Windows, which maps chmod onto a read-only attribute), never read off the platform name.
+  const absent = hostCapabilityOrSkip("chmod 000 enforcement", "scripts/context-io.test.ts: plan 37-21 walk case");
+  const skipReason = absent === null ? null : `W50-T110: ${formatSkipEntry(absent)}`;
   if (skipReason !== null) console.warn(`SKIP scripts/context-io.test.ts plan 37-21 walk case: ${skipReason}.`);
   it.skipIf(skipReason !== null)("a task directory at mode 000 throws; a task that does not exist returns []", () => {
     const ctx = freshTmp("grugops-ctxio-walk-enoent-");
@@ -18722,14 +18654,11 @@ describe("readContext: a link or a non-directory at the task or notes position i
     expect(mod.readContext("taskA", join(ctx, "no-such-root"))).toEqual([]);
   });
 
-  it("a dangling notes link throws, naming the link", () => {
+  it("a dangling notes link throws, naming the link", (testCtx) => {
     const ctx = freshTmp("grugops-ctxio-3728-dangling-");
     mkdirSync(join(ctx, "taskA"), { recursive: true });
     const skipped = stageSymlinkOrSkip(join(ctx, "taskA", "gone"), join(ctx, "taskA", "notes"), "dangling symlink", P3728);
-    if (skipped !== null) {
-      console.warn(skipLine(skipped, "the CR-03 rows of scripts/runnable-ref/trace-render.test.ts"));
-      return;
-    }
+    if (skipped !== null) testCtx.skip(`W50-T216: ${skipLine(skipped, "the CR-03 rows of scripts/runnable-ref/trace-render.test.ts")}`);
     const thrown = thrownBy(() => mod.readContext("taskA", ctx));
     expect(thrown, "readContext read a dangling notes link as a task with no notes").toBeInstanceOf(Error);
     expect((thrown as NodeJS.ErrnoException).code).toBe("ENOENT");
@@ -18753,7 +18682,7 @@ describe("readContext: a link or a non-directory at the task or notes position i
     expect((thrown as NodeJS.ErrnoException).code).toBe("ENOTDIR");
   });
 
-  it("a notes link to a readable directory returns that directory's notes", () => {
+  it("a notes link to a readable directory returns that directory's notes", (testCtx) => {
     const ctx = freshTmp("grugops-ctxio-3728-livelink-");
     mkdirSync(join(ctx, "taskA", "real-notes"), { recursive: true });
     writeFileSync(join(ctx, "taskA", "real-notes", "n1.md"), sealed(goodNoteText()));
@@ -18763,10 +18692,7 @@ describe("readContext: a link or a non-directory at the task or notes position i
       "symlink to a directory inside the repository root",
       P3728,
     );
-    if (skipped !== null) {
-      console.warn(skipLine(skipped, "the walk's plain-directory cases"));
-      return;
-    }
+    if (skipped !== null) testCtx.skip(`W50-T216: ${skipLine(skipped, "the walk's plain-directory cases")}`);
     const notes = mod.readContext("taskA", ctx);
     expect(notes.map((n) => n.id)).toEqual(["n1"]);
     expect(notes[0]?.refs).toEqual(["AUTH-01"]);
@@ -18780,13 +18706,10 @@ describe("entryPresence: the one absence owner (plan 37-28, D-18)", () => {
     expect(mod.entryPresence(join(d, "nothing", "under", "it"))).toEqual({ kind: "absent" });
   });
 
-  it("a dangling link is unreadable with code ENOENT; a path under a dangling ancestor link is unreadable", () => {
+  it("a dangling link is unreadable with code ENOENT; a path under a dangling ancestor link is unreadable", (testCtx) => {
     const d = freshTmp("grugops-ctxio-3728-presence-dangling-");
     const skipped = stageSymlinkOrSkip(join(d, "gone"), join(d, "link"), "dangling symlink", P3728);
-    if (skipped !== null) {
-      console.warn(skipLine(skipped, "the CR-03 rows of scripts/runnable-ref/trace-render.test.ts"));
-      return;
-    }
+    if (skipped !== null) testCtx.skip(`W50-T216: ${skipLine(skipped, "the CR-03 rows of scripts/runnable-ref/trace-render.test.ts")}`);
     const self = mod.entryPresence(join(d, "link"));
     expect(self.kind).toBe("unreadable");
     expect(self.kind === "unreadable" ? self.code : "").toBe("ENOENT");
@@ -18805,14 +18728,11 @@ describe("entryPresence: the one absence owner (plan 37-28, D-18)", () => {
     expect(r.kind === "unreadable" ? r.code : "").toBe("ENOTDIR");
   });
 
-  it("a live link to a directory is present: entry is the link, target the directory, real the target's realpath", () => {
+  it("a live link to a directory is present: entry is the link, target the directory, real the target's realpath", (testCtx) => {
     const d = freshTmp("grugops-ctxio-3728-presence-live-");
     mkdirSync(join(d, "dir"));
     const skipped = stageSymlinkOrSkip(join(d, "dir"), join(d, "link"), "symlink to a directory inside the repository root", P3728);
-    if (skipped !== null) {
-      console.warn(skipLine(skipped, "the plain-file presence case"));
-      return;
-    }
+    if (skipped !== null) testCtx.skip(`W50-T216: ${skipLine(skipped, "the plain-file presence case")}`);
     const r = mod.entryPresence(join(d, "link"));
     expect(r.kind).toBe("present");
     if (r.kind !== "present") return;
@@ -18851,10 +18771,10 @@ describe("listContextTasks and readTaskNoteRefs: every entry is a task, a keeper
     const expected = [".hidden-task", "taskA", "taskB"];
     const linkSkip = stageSymlinkOrSkip(join(ctx, "taskA"), join(ctx, ".linked-keeper"), "symlink to a directory inside the repository root", P3728);
     if (linkSkip === null) expected.push(".linked-keeper");
-    else console.warn(skipLine(linkSkip, "the regular-file keeper rows of this case"));
+    else console.warn(`${w50Id(linkSkip)}: ${skipLine(linkSkip, "the regular-file keeper rows of this case")}`);
     const fifoSkip = stageShapeOrSkip("FIFO", join(ctx, ".fifo"), P3728);
     if (fifoSkip === null) expected.push(".fifo");
-    else console.warn(skipLine(fifoSkip, "the regular-file keeper rows of this case"));
+    else console.warn(`${w50Id(fifoSkip)}: ${skipLine(fifoSkip, "the regular-file keeper rows of this case")}`);
     expect(mod.listContextTasks(ctx).sort()).toEqual(expected.sort());
   });
 
@@ -18881,13 +18801,13 @@ describe("listContextTasks and readTaskNoteRefs: every entry is a task, a keeper
     const linkSkip = stageSymlinkOrSkip(join(ctx, "real"), join(ctx, "taskLink"), "symlink to a directory inside the repository root", P3728);
     if (linkSkip === null) {
       expect(() => mod.readTaskNoteRefs("taskLink", ctx, boundary)).toThrow("it is a symbolic link, and a symbolic link is never read as a task");
-    } else console.warn(skipLine(linkSkip, "the regular-file and vanished rows of this case"));
+    } else console.warn(`${w50Id(linkSkip)}: ${skipLine(linkSkip, "the regular-file and vanished rows of this case")}`);
     writeFileSync(join(ctx, "taskFile"), "x");
     expect(() => mod.readTaskNoteRefs("taskFile", ctx, boundary)).toThrow("it is not a directory, so it is not a task");
     const fifoSkip = stageShapeOrSkip("FIFO", join(ctx, "taskFifo"), P3728);
     if (fifoSkip === null) {
       expect(() => mod.readTaskNoteRefs("taskFifo", ctx, boundary)).toThrow("it is not a directory, so it is not a task");
-    } else console.warn(skipLine(fifoSkip, "the regular-file and vanished rows of this case"));
+    } else console.warn(`${w50Id(fifoSkip)}: ${skipLine(fifoSkip, "the regular-file and vanished rows of this case")}`);
     expect(() => mod.readTaskNoteRefs("taskGone", ctx, boundary)).toThrow("it was listed and is no longer there");
     // 2026-10-27, plan 37-41 (D-21, WR-14): the entry's own lstat now decides before the name rule, so an
     // out-of-grammar name with nothing on disk reads as vanished; the name refusal is asked of a planted directory
@@ -18897,16 +18817,13 @@ describe("listContextTasks and readTaskNoteRefs: every entry is a task, a keeper
     expect(() => mod.readTaskNoteRefs("gone name", ctx, boundary)).toThrow("it was listed and is no longer there");
   });
 
-  it("readTaskNoteRefs refuses a notes directory that resolves outside the boundary", () => {
+  it("readTaskNoteRefs refuses a notes directory that resolves outside the boundary", (testCtx) => {
     const repo = freshTmp("grugops-ctxio-3728-boundary-repo-");
     const outside = freshTmp("grugops-ctxio-3728-boundary-outside-");
     mkdirSync(join(repo, "ctx", "taskA"), { recursive: true });
     mkdirSync(join(outside, "notes"));
     const skip = stageSymlinkOrSkip(join(outside, "notes"), join(repo, "ctx", "taskA", "notes"), "symlink to a directory outside the repository root", P3728);
-    if (skip !== null) {
-      console.warn(skipLine(skip, "the in-root rows of this describe"));
-      return;
-    }
+    if (skip !== null) testCtx.skip(`W50-T216: ${skipLine(skip, "the in-root rows of this describe")}`);
     // Plan 37-38 (D-20): the refusal names the notes directory (it said only "its notes directory" until then).
     expect(() => mod.readTaskNoteRefs("taskA", join(repo, "ctx"), realpathSync(repo))).toThrow(
       `context-io: the notes directory "${join(repo, "ctx", "taskA", "notes")}" resolves outside the repository root, so it was not read`,
@@ -18931,13 +18848,12 @@ function realTmpRoot(prefix: string): string {
   return realpathSync(freshTmp(prefix));
 }
 
-/** Stage a link, or print the platform reason and count the skip; true when staged. */
-function rootChainLink(target: string, at: string, shape: string): boolean {
+/** Stage a link, or count the refusal and report the case skipped with the platform reason (Phase 50, W50-T216). */
+function rootChainLink(testCtx: TestContext, target: string, at: string, shape: string): void {
   const skipped = stageSymlinkOrSkip(target, at, shape, P3733);
-  if (skipped === null) return true;
+  if (skipped === null) return;
   rootChainSkips += 1;
-  console.warn(skipLine(skipped, "the CR-05 rows of scripts/runnable-ref/trace-render.test.ts"));
-  return false;
+  testCtx.skip(`W50-T216: ${skipLine(skipped, "the CR-05 rows of scripts/runnable-ref/trace-render.test.ts")}`);
 }
 
 describe("rootChainPresence: the root-chain owner (plan 37-33, D-20)", () => {
@@ -19006,10 +18922,10 @@ describe("rootChainPresence: the root-chain owner (plan 37-33, D-20)", () => {
   ];
 
   for (const link of MIDDLE_LINKS) {
-    it(`a middle component that is ${link.label} is \`link\` naming that component, for either leaf`, () => {
+    it(`a middle component that is ${link.label} is \`link\` naming that component, for either leaf`, (testCtx) => {
       const root = realTmpRoot("grugops-ctxio-3733-middle-");
       mkdirSync(join(root, "a"));
-      if (!rootChainLink(link.target(root), join(root, "a", "b"), link.shape)) return;
+      rootChainLink(testCtx, link.target(root), join(root, "a", "b"), link.shape);
       for (const leaf of LEAVES) {
         expect(mod.rootChainPresence(root, "a/b/c", leaf), leaf).toEqual({
           kind: "link",
@@ -19021,10 +18937,10 @@ describe("rootChainPresence: the root-chain owner (plan 37-33, D-20)", () => {
   }
 
   for (const link of MIDDLE_LINKS) {
-    it(`a last component that is ${link.label} is \`link\` for a directory query`, () => {
+    it(`a last component that is ${link.label} is \`link\` for a directory query`, (testCtx) => {
       const root = realTmpRoot("grugops-ctxio-3733-last-dir-");
       mkdirSync(join(root, "a", "b"), { recursive: true });
-      if (!rootChainLink(link.target(root), join(root, "a", "b", "c"), link.shape)) return;
+      rootChainLink(testCtx, link.target(root), join(root, "a", "b", "c"), link.shape);
       expect(mod.rootChainPresence(root, "a/b/c", "directory")).toEqual({
         kind: "link",
         rel: "a/b/c",
@@ -19033,11 +18949,11 @@ describe("rootChainPresence: the root-chain owner (plan 37-33, D-20)", () => {
     });
   }
 
-  it("an entry query: a live in-root link at the last component is present, entry the link, real the target", () => {
+  it("an entry query: a live in-root link at the last component is present, entry the link, real the target", (testCtx) => {
     const root = realTmpRoot("grugops-ctxio-3733-entry-live-");
     mkdirSync(join(root, "a"));
     writeFileSync(join(root, "target.md"), "x\n");
-    if (!rootChainLink(join(root, "target.md"), join(root, "a", "c"), "symlink to a regular file")) return;
+    rootChainLink(testCtx, join(root, "target.md"), join(root, "a", "c"), "symlink to a regular file");
     const r = mod.rootChainPresence(root, "a/c", "entry");
     expect(r.kind).toBe("present");
     if (r.kind !== "present") return;
@@ -19046,10 +18962,10 @@ describe("rootChainPresence: the root-chain owner (plan 37-33, D-20)", () => {
     expect(r.real).toBe(join(root, "target.md"));
   });
 
-  it("an entry query: a dangling link at the last component is unreadable, its target cannot be reached (ENOENT)", () => {
+  it("an entry query: a dangling link at the last component is unreadable, its target cannot be reached (ENOENT)", (testCtx) => {
     const root = realTmpRoot("grugops-ctxio-3733-entry-dangling-");
     mkdirSync(join(root, "a"));
-    if (!rootChainLink(join(root, "gone"), join(root, "a", "c"), "dangling symlink (its target does not exist)")) return;
+    rootChainLink(testCtx, join(root, "gone"), join(root, "a", "c"), "dangling symlink (its target does not exist)");
     expect(mod.rootChainPresence(root, "a/c", "entry")).toEqual({
       kind: "unreadable",
       code: "ENOENT",
@@ -19057,12 +18973,12 @@ describe("rootChainPresence: the root-chain owner (plan 37-33, D-20)", () => {
     });
   });
 
-  it("an entry query: a link at the last component to a target outside the root is outside", () => {
+  it("an entry query: a link at the last component to a target outside the root is outside", (testCtx) => {
     const root = realTmpRoot("grugops-ctxio-3733-entry-outside-");
     const outside = realTmpRoot("grugops-ctxio-3733-entry-outside-target-");
     writeFileSync(join(outside, "elsewhere.md"), "x\n");
     mkdirSync(join(root, "a"));
-    if (!rootChainLink(join(outside, "elsewhere.md"), join(root, "a", "c"), "symlink to a regular file outside the repository root")) return;
+    rootChainLink(testCtx, join(outside, "elsewhere.md"), join(root, "a", "c"), "symlink to a regular file outside the repository root");
     expect(mod.rootChainPresence(root, "a/c", "entry")).toEqual({ kind: "outside", real: join(outside, "elsewhere.md") });
   });
 
@@ -19153,13 +19069,15 @@ describe("rootChainPresence: the root-chain owner (plan 37-33, D-20)", () => {
 const P3737 = "scripts/context-io.test.ts: plan 37-37 stray-entry case";
 const P3741 = "scripts/context-io.test.ts: plan 37-41 out-of-grammar stray-entry case";
 
-/** chmod cannot deny root, and Windows has no POSIX mode bits: the mode cases need neither. */
-const IN11_MODE_SKIP =
-  process.platform === "win32"
-    ? "Windows has no POSIX mode bits"
-    : process.getuid?.() === 0
-      ? "running as root, which chmod cannot deny"
-      : null;
+/**
+ * W50-T111 to W50-T114: the mode cases need chmod to deny a search or a listing (a mode-000 directory, a mode-0444
+ * directory), measured by the platform-shape corpus's `chmod 000 enforcement` (absent as root, and on Windows, which
+ * maps chmod onto a read-only attribute), never read off the platform name.
+ */
+const IN11_MODE_SKIP: string | null = (() => {
+  const absent = hostCapabilityOrSkip("chmod 000 enforcement", "scripts/context-io.test.ts: plan 37-37 mode cases");
+  return absent === null ? null : `W50-T111 to W50-T114: ${formatSkipEntry(absent)}`;
+})();
 if (IN11_MODE_SKIP !== null) console.warn(`SKIP scripts/context-io.test.ts plan 37-37 mode cases: ${IN11_MODE_SKIP}.`);
 
 /** The value `fn` throws; a test fails if it returns. */
@@ -19177,18 +19095,23 @@ function remedyOf(e: unknown): unknown {
   return typeof e === "object" && e !== null && Object.hasOwn(e, "remedy") ? (e as { remedy: unknown }).remedy : undefined;
 }
 
-/** Stage a link, or print the platform reason; true when staged. */
-function in11Link(target: string, at: string, shape: string): boolean {
+/**
+ * Stage a link; true when staged. A refusal (Phase 50, W50-T216) is the case's reported skip when `testCtx` is given
+ * (the case needs the link), or a printed row with the id when it is not (the case runs its other rows).
+ */
+function in11Link(target: string, at: string, shape: string, testCtx?: TestContext): boolean {
   const skipped = stageSymlinkOrSkip(target, at, shape, P3737);
   if (skipped === null) return true;
-  console.warn(skipLine(skipped, "the IN-11 rows of scripts/runnable-ref/trace-render.test.ts"));
+  const row = `W50-T216: ${skipLine(skipped, "the IN-11 rows of scripts/runnable-ref/trace-render.test.ts")}`;
+  if (testCtx !== undefined) testCtx.skip(row);
+  console.warn(row);
   return false;
 }
 
 describe("entryPresence `link`: what the path's own lstat showed (plan 37-37, IN-11)", () => {
-  it("a dangling link at the last component is unreadable with link true (ENOENT)", () => {
+  it("a dangling link at the last component is unreadable with link true (ENOENT)", (testCtx) => {
     const d = freshTmp("grugops-ctxio-3737-dangling-");
-    if (!in11Link(join(d, "gone"), join(d, "link"), "dangling symlink")) return;
+    if (!in11Link(join(d, "gone"), join(d, "link"), "dangling symlink", testCtx)) return;
     expect(mod.entryPresence(join(d, "link"))).toEqual({
       kind: "unreadable",
       code: "ENOENT",
@@ -19197,9 +19120,9 @@ describe("entryPresence `link`: what the path's own lstat showed (plan 37-37, IN
     });
   });
 
-  it("a link to itself at the last component is unreadable with link true (ELOOP)", () => {
+  it("a link to itself at the last component is unreadable with link true (ELOOP)", (testCtx) => {
     const d = freshTmp("grugops-ctxio-3737-loop-");
-    if (!in11Link(join(d, "self"), join(d, "self"), "symlink to itself")) return;
+    if (!in11Link(join(d, "self"), join(d, "self"), "symlink to itself", testCtx)) return;
     expect(mod.entryPresence(join(d, "self"))).toEqual({
       kind: "unreadable",
       code: "ELOOP",
@@ -19208,11 +19131,11 @@ describe("entryPresence `link`: what the path's own lstat showed (plan 37-37, IN
     });
   });
 
-  it.skipIf(IN11_MODE_SKIP !== null)("a link whose target sits in a mode-000 directory is unreadable with link true (EACCES)", () => {
+  it.skipIf(IN11_MODE_SKIP !== null)("a link whose target sits in a mode-000 directory is unreadable with link true (EACCES)", (testCtx) => {
     const d = freshTmp("grugops-ctxio-3737-locked-target-");
     mkdirSync(join(d, "locked"));
     writeFileSync(join(d, "locked", "target"), "x");
-    if (!in11Link(join(d, "locked", "target"), join(d, "link"), "symlink to a regular file")) return;
+    if (!in11Link(join(d, "locked", "target"), join(d, "link"), "symlink to a regular file", testCtx)) return;
     chmodSync(join(d, "locked"), 0o000);
     let r: ReturnType<typeof mod.entryPresence>;
     try {
@@ -19228,9 +19151,9 @@ describe("entryPresence `link`: what the path's own lstat showed (plan 37-37, IN
     });
   });
 
-  it("a path beneath a dangling ancestor link is unreadable with link false: the path's own lstat was never reached", () => {
+  it("a path beneath a dangling ancestor link is unreadable with link false: the path's own lstat was never reached", (testCtx) => {
     const d = freshTmp("grugops-ctxio-3737-under-dangling-");
-    if (!in11Link(join(d, "gone"), join(d, "link"), "dangling symlink")) return;
+    if (!in11Link(join(d, "gone"), join(d, "link"), "dangling symlink", testCtx)) return;
     const r = mod.entryPresence(join(d, "link", "notes"));
     expect(r.kind).toBe("unreadable");
     expect(r.kind === "unreadable" ? [r.code, r.link] : []).toEqual(["ENOENT", false]);
@@ -19284,7 +19207,7 @@ describe("readTaskNoteRefs: STRAY_CONTEXT_ENTRY_REMEDY on exactly the non-task r
     }
   });
 
-  it("a regular file and a live link throw their reasons with the remedy", () => {
+  it("a regular file and a live link throw their reasons with the remedy", (testCtx) => {
     const ctx = freshTmp("grugops-ctxio-3737-stray-present-");
     const boundary = realpathSync(ctx);
     writeFileSync(join(ctx, "README.md"), "stray\n");
@@ -19292,7 +19215,7 @@ describe("readTaskNoteRefs: STRAY_CONTEXT_ENTRY_REMEDY on exactly the non-task r
     expect((file as Error).message).toBe("it is not a directory, so it is not a task");
     expect(remedyOf(file)).toBe(mod.STRAY_CONTEXT_ENTRY_REMEDY);
     mkdirSync(join(ctx, "real", "notes"), { recursive: true });
-    if (!in11Link(join(ctx, "real"), join(ctx, "taskL"), "symlink to a directory inside the repository root")) return;
+    if (!in11Link(join(ctx, "real"), join(ctx, "taskL"), "symlink to a directory inside the repository root", testCtx)) return;
     const link = strayThrow(() => mod.readTaskNoteRefs("taskL", ctx, boundary));
     expect((link as Error).message).toBe("it is a symbolic link, and a symbolic link is never read as a task");
     expect(remedyOf(link)).toBe(mod.STRAY_CONTEXT_ENTRY_REMEDY);
@@ -19323,7 +19246,7 @@ describe("readTaskNoteRefs: STRAY_CONTEXT_ENTRY_REMEDY on exactly the non-task r
     cases.push(["foo bar.txt", "it is not a directory, so it is not a task", undefined]);
     const fifoSkip = stageShapeOrSkip("FIFO", join(ctx, "notes (1).md"), P3741);
     if (fifoSkip === null) cases.push(["notes (1).md", "it is not a directory, so it is not a task", undefined]);
-    else console.warn(skipLine(fifoSkip, "the other WR-14 rows of this case"));
+    else console.warn(`${w50Id(fifoSkip)}: ${skipLine(fifoSkip, "the other WR-14 rows of this case")}`);
     mkdirSync(join(ctx, "real", "notes"), { recursive: true });
     if (in11Link(join(ctx, "real"), join(ctx, "my link"), "symlink to a directory inside the repository root")) {
       cases.push(["my link", "it is a symbolic link, and a symbolic link is never read as a task", undefined]);

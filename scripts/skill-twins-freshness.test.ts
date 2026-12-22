@@ -114,6 +114,8 @@ const FRESH_MARKER = "Skill twins fresh:";
 
 // Can this host actually deny a read? A 0o000 file is readable by root, and CI containers frequently
 // run as root — in which case the unreadable case must SKIP rather than silently prove nothing.
+// W50-T167: measured, never read off the platform name; Windows maps chmod onto a read-only attribute, so a mode-000
+// file is still read there and Case 5 is a reported skip.
 const CAN_DENY_READS = ((): boolean => {
   const d = mkdtempSync(join(tmpdir(), "grugops-skill-twins-chmod-"));
   tmpDirs.push(d);

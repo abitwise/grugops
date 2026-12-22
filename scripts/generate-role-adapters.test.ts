@@ -233,6 +233,7 @@ function grantNames(text: string): string[] {
 
 // Is the filesystem backing tmpdir() case-sensitive? macOS APFS and Windows NTFS are not, so the
 // case-collision fixture cannot even be BUILT there — the two role files collapse into one.
+// W50-T115: measured, never read off the platform name; on Windows the case-collision case is a reported skip.
 function tmpIsCaseSensitive(): boolean {
   const probe = mkdtempSync(join(tmpdir(), "grugops-case-"));
   tmpDirs.push(probe);

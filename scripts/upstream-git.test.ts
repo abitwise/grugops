@@ -23,7 +23,7 @@ import { describe, it, expect, afterAll } from "vitest";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
   upstreamGitDescends,
@@ -125,8 +125,35 @@ function recordedCalls(log: string): string[][] {
 /** The refusal for a partial clone under a git that ignores GIT_NO_LAZY_FETCH (plan 44-12). */
 const OLDER_GIT_REASON = "partial clone and git older than 2.45; make a full clone or upgrade git";
 
-/** The cases that put a POSIX shell `git` wrapper first on PATH, or commit a symbolic link, do not run on Windows. */
+/** Whether this process runs on Windows: only the directory-link type below depends on it. */
 const ON_WINDOWS = process.platform === "win32";
+
+/**
+ * W50-T170 to W50-T172 (Phase 50, D-05): the three cases that count git calls put a POSIX shell script named `git`
+ * first on PATH (recordingGitDir, versionedGitDir). Whether that script is the git a program here runs is MEASURED at
+ * module load, never read off the platform name: a script that answers `script git` is put first on PATH and
+ * `git --version` is spawned the way scripts/upstream-git.ts spawns git (no shell). Windows runs no shell script as a
+ * program and looks up only `git.com` or `git.exe` (PATHEXT), so the real git answers there: W50-T170 and W50-T171 are
+ * reported skipped with this reason, and W50-T172 runs its answers and prints its call-count half. null where the
+ * script ran.
+ */
+const NO_SCRIPT_GIT: string | null = (() => {
+  const dir = mkdtempSync(join(tmpdir(), "grugops-upstream-git-script-probe-"));
+  try {
+    writeFileSync(join(dir, "git"), "#!/bin/sh\nprintf 'script git\\n'\n", { mode: 0o755 });
+    const r = spawnSync("git", ["--version"], {
+      encoding: "utf8",
+      env: { ...process.env, PATH: `${dir}${delimiter}${process.env.PATH ?? ""}` },
+      timeout: 10_000,
+    });
+    if (r.error === undefined && r.stdout === "script git\n") return null;
+    const answered = r.error !== undefined ? String(r.error) : JSON.stringify((r.stdout ?? "").trim());
+    return `a POSIX shell script named git, first on PATH, is not the git a program runs on ${process.platform} (git --version answered ${answered}), so no recording git can count the calls`;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+})();
+if (NO_SCRIPT_GIT !== null) console.log(`SKIP W50-T170, W50-T171 and the no-git-call half of W50-T172: ${NO_SCRIPT_GIT}`);
 
 /** A directory link that needs no privilege: a junction on win32, a symbolic link elsewhere (plan 50-02). */
 const LINK_TYPE = ON_WINDOWS ? "junction" : undefined;
@@ -219,7 +246,8 @@ describe("upstreamGitManifestAt: the manifest at any commit (TRC-03, D-02, resea
     expect(answer).toEqual({ kind: "unknown", reason: `entry ${SYNTHETIC_ENTRY} is not in commit ${up.commit}` });
   });
 
-  it.skipIf(ON_WINDOWS)("manifest at: an entry that is not a regular file at that commit is UNKNOWN, named", () => {
+  // W50-T169 (Phase 50): the case commits a symbolic link; it runs on every OS, since windows-latest makes links.
+  it("manifest at: an entry that is not a regular file at that commit is UNKNOWN, named", () => {
     const { base, product, env } = scratch();
     const up = makeUpstream(join(base, "design"), { files: syntheticFiles(), objectFormat: "sha1", env });
     const linked = commitMore(up.dir, {}, env, { [SYNTHETIC_ENTRY]: "../decisions/dec-1.md" });
@@ -346,7 +374,7 @@ describe("upstreamGitDescends: ancestry through the one launcher (D-11, research
 });
 
 describe("upstream-git reads: the partial-clone guard, the subcommand set and the argument grammar (D-02, T-44-11, T-45-17)", () => {
-  it.skipIf(ON_WINDOWS)(
+  it.skipIf(NO_SCRIPT_GIT !== null)(
     "partial clone: under a git that reports 2.44, every new read is UNKNOWN and no cat-file, ls-tree or merge-base runs",
     () => {
       const { base, product, env } = scratch();
@@ -354,7 +382,7 @@ describe("upstream-git reads: the partial-clone guard, the subcommand set and th
       const clone = clonePartial(origin.dir, join(base, "design"), env);
       const log = join(base, "git-calls.log");
       const bin = versionedGitDir(log, "2.44.0");
-      const over = { ...homeOf(env), PATH: `${bin}:${process.env.PATH ?? ""}` };
+      const over = { ...homeOf(env), PATH: `${bin}${delimiter}${process.env.PATH ?? ""}` };
       const source = origin.source;
       expect(clone).toBe(join(base, "design"));
       const answers = withProcessEnv(over, () => [
@@ -371,14 +399,14 @@ describe("upstream-git reads: the partial-clone guard, the subcommand set and th
     },
   );
 
-  it.skipIf(ON_WINDOWS)(
+  it.skipIf(NO_SCRIPT_GIT !== null)(
     "subcommands: the manifest and blob reads use only rev-parse, ls-tree, cat-file, config and version; only the ancestry read adds merge-base",
     () => {
       const { base, product, env } = scratch();
       const { dir, older, pin, source } = twoCommits(base, env);
       const log = join(base, "git-calls.log");
       const bin = recordingGitDir(log);
-      const over = { ...homeOf(env), PATH: `${bin}:${process.env.PATH ?? ""}` };
+      const over = { ...homeOf(env), PATH: `${bin}${delimiter}${process.env.PATH ?? ""}` };
       withProcessEnv(over, () => {
         expect(upstreamGitManifestAt(product, source, 0, older).kind).toBe("ok");
         expect(upstreamGitManifestAt(product, source, 0, pin).kind).toBe("ok");
@@ -398,12 +426,16 @@ describe("upstream-git reads: the partial-clone guard, the subcommand set and th
     },
   );
 
-  it.skipIf(ON_WINDOWS)("grammar: a commit or path outside its grammar is UNKNOWN and never reaches git", () => {
+  // W50-T172: a partial case where NO_SCRIPT_GIT holds (Windows): the answers are asserted, and the half that counts git
+  // calls through the recording git is printed with its id, never a silent pass.
+  it("grammar: a commit or path outside its grammar is UNKNOWN and never reaches git", () => {
     const { base, product, env } = scratch();
     const { pin, source } = twoCommits(base, env);
     const log = join(base, "git-calls.log");
-    const bin = recordingGitDir(log);
-    const over = { ...homeOf(env), PATH: `${bin}:${process.env.PATH ?? ""}` };
+    const over =
+      NO_SCRIPT_GIT === null
+        ? { ...homeOf(env), PATH: `${recordingGitDir(log)}${delimiter}${process.env.PATH ?? ""}` }
+        : homeOf(env);
     const answers = withProcessEnv(over, () => [
       upstreamGitManifestAt(product, source, 0, "--output=planted"),
       upstreamGitManifestAt(product, source, 0, "HEAD"),
@@ -417,6 +449,7 @@ describe("upstream-git reads: the partial-clone guard, the subcommand set and th
       expect(a.kind).toBe("unknown");
       if (a.kind === "unknown") expect(a.reason).not.toContain("planted");
     }
-    expect(recordedCalls(log), "no git call was made").toEqual([]);
+    if (NO_SCRIPT_GIT === null) expect(recordedCalls(log), "no git call was made").toEqual([]);
+    else console.log(`W50-T172: SKIPPED the no-git-call half of the grammar case: ${NO_SCRIPT_GIT}`);
   });
 });

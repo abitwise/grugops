@@ -487,7 +487,7 @@ describe("30-11 A-1 — this hook's approval name is IMPORTED from scripts/check
 });
 
 describe("30-11 RA1-2 (round 2) — the admission guard has no exit that decides nothing", () => {
-  it("a FIFO at the config path DENIES a gated admission rather than blocking forever", () => {
+  it("a FIFO at the config path DENIES a gated admission rather than blocking forever", (ctx) => {
     // Measured on the round-1 artifact: control answered in 43 ms; with a FIFO at
     // `<project>/.grugops/factory.config.json` there was NO answer at 20 seconds, on either stream.
     // A hook that never answers produces no decision, which the host treats as an allow.
@@ -498,7 +498,8 @@ describe("30-11 RA1-2 (round 2) — the admission guard has no exit that decides
     // `isFIFO()`. On windows-latest the bare `execFileSync("mkfifo")` this case used to call EXITED
     // 0 (MSYS ships one) and left nothing Node could open, so the guard answered about an absent
     // config and this case asserted over a fixture that was never there. A host that cannot stage
-    // the shape now prints the remainder row and returns; the predicate — a non-regular config path
+    // the shape reports the case skipped with the remainder row (Phase 50, W50-T218: before, the row was
+    // printed and the case returned, a pass; no FIFO can sit at a path on Windows); the predicate — a non-regular config path
     // is unreadable, and unreadable fails closed here — is still pinned at the shared reader by the
     // DIRECTORY case in `scripts/context-io.test.ts` ("a DIRECTORY at the config path is unreadable too").
     const skipped = stageShapeOrSkip(
@@ -507,8 +508,7 @@ describe("30-11 RA1-2 (round 2) — the admission guard has no exit that decides
       "hooks/admission-guard.test.ts: a FIFO at the config path",
     );
     if (skipped !== null) {
-      console.warn(skipLine(skipped, "the DIRECTORY-at-the-config-path case in scripts/context-io.test.ts (same fstat rule)"));
-      return;
+      ctx.skip(`W50-T218: ${skipLine(skipped, "the DIRECTORY-at-the-config-path case in scripts/context-io.test.ts (same fstat rule)")}`);
     }
     const { status, stdout } = runGuard(
       payload({ by: "security-nfr", kind: "finding", verified_by: "" }),

@@ -26,6 +26,7 @@ import { pathToFileURL } from "node:url";
 import { CONTEXT_REL, TRACE_DIR_REL, TRACEABILITY_REL } from "../install/state-layout.js";
 import { TRACE_GENERATED_HEADER, traceFileName } from "./trace-model.js";
 import { ciWorkflow, ubuntuBlockCommands } from "./ci-workflow.testkit.js";
+import { formatSkipEntry, hostCapabilityOrSkip } from "./check-platform-shapes.js";
 
 const ROOT = join(import.meta.dirname, "..");
 const GATE_JS = join(ROOT, "scripts", "trace-freshness.js");
@@ -206,12 +207,10 @@ describe("trace-freshness — a render that could not run is never fresh", () =>
 
   // Plan 37-20 (D-17 Gap 2, CR-02, D-12): the runnable maps an unlistable context root to exit 2, so the gate
   // reports could-not-run and never the STALE remedy that tells a user to re-render a tree the render could not read.
-  const unlistableSkip =
-    process.platform === "win32"
-      ? "Windows has no POSIX mode bits"
-      : process.getuid?.() === 0
-        ? "running as root, which chmod 000 cannot deny"
-        : null;
+  // W50-T168: the case needs chmod 000 to deny a listing, measured by the platform-shape corpus (absent as root, and on
+  // Windows, which maps chmod onto a read-only attribute), never read off the platform name.
+  const unlistable = hostCapabilityOrSkip("chmod 000 enforcement", "scripts/trace-freshness.test.ts: unlistable-context-root case");
+  const unlistableSkip = unlistable === null ? null : `W50-T168: ${formatSkipEntry(unlistable)}`;
   if (unlistableSkip !== null) {
     console.warn(`SKIP scripts/trace-freshness.test.ts unlistable-context-root case: ${unlistableSkip}.`);
   }

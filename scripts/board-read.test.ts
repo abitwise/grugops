@@ -21,7 +21,7 @@
 //
 // Vitest `globals: false` (the repo default) → the test functions are imported explicitly.
 
-import { beforeAll, describe, it, expect } from "vitest";
+import { beforeAll, describe, it, expect, type TestContext } from "vitest";
 import ts from "typescript";
 import { spawnSync } from "node:child_process";
 import {
@@ -117,7 +117,8 @@ const IS_ROOT = typeof process.getuid === "function" && process.getuid() === 0;
  * in place for the case, which restores it. Not denied — a privileged account, or a host whose
  * `chmod` maps onto a read-only attribute (windows-latest, where three of these premises were red
  * on run 35394268365) — restores `restoreTo` and returns the platform-shape remainder row, which the
- * case prints and then returns. The branch is taken on the measurement, never on the platform name,
+ * case reports as a skip with `ctx.skip` (Phase 50, W50-T213: a skip, never the pass a printed row
+ * and a return counted as before). The branch is taken on the measurement, never on the platform name,
  * and the reason is the corpus's own (`HOST_CAPABILITIES`, "chmod 000 enforcement"), so the same
  * absence the gate counts on its own run is what this file prints.
  */
@@ -245,15 +246,12 @@ describe("readVerifyReread — stat, read, stat (D-11, DASH-05)", () => {
     });
   });
 
-  it.skipIf(IS_ROOT)("reports `eacces` for a file whose mode denies the open", () => {
+  it.skipIf(IS_ROOT)("reports `eacces` for a file whose mode denies the open", (ctx) => {
     withTempTree((dir) => {
       const path = plantBoard(dir, ONE_COLUMN);
       // PREMISE, MEASURED: a mode-0 file this process still reads is a printed, counted skip.
       const skipped = denyModeOrSkip(path, 0o000, 0o644, () => readFileSync(path, "utf8"), "readVerifyReread eacces");
-      if (skipped !== null) {
-        console.warn(skipLine(skipped, MODE_PINNED_BY));
-        return;
-      }
+      if (skipped !== null) ctx.skip(`W50-T213: ${skipLine(skipped, MODE_PINNED_BY)}`);
 
       const read = readVerifyReread(path);
       expect(read.ok).toBe(false);
@@ -461,17 +459,14 @@ describe("readSnapshot — the carry-forward is threaded, not module state (D-11
     });
   });
 
-  it.skipIf(IS_ROOT)("keeps the previous board and marks it `eacces` when the mode denies the open", () => {
+  it.skipIf(IS_ROOT)("keeps the previous board and marks it `eacces` when the mode denies the open", (ctx) => {
     withTempTree((dir) => {
       const path = plantBoard(dir, TWO_COLUMNS);
       const first = readSnapshot(dir);
       expect(first.snapshot.sources.board.source, "PREMISE: the first read was not `ok`").toBe("ok");
 
       const skipped = denyModeOrSkip(path, 0o000, 0o644, () => readFileSync(path, "utf8"), "readSnapshot keeps the previous board on eacces");
-      if (skipped !== null) {
-        console.warn(skipLine(skipped, MODE_PINNED_BY));
-        return;
-      }
+      if (skipped !== null) ctx.skip(`W50-T213: ${skipLine(skipped, MODE_PINNED_BY)}`);
 
       const second = readSnapshot(dir, first);
       const board = second.snapshot.sources.board;
@@ -904,7 +899,7 @@ describe("board-read — the tickets walk is a TOTAL partition over its own list
     });
   });
 
-  it("carries an entry refused by the PATH authority into the same half, still degrading", () => {
+  it("carries an entry refused by the PATH authority into the same half, still degrading", (ctx) => {
     if (IS_ROOT) return;
     withTempTree((dir) => {
       plantBoard(dir, ONE_COLUMN);
@@ -912,10 +907,7 @@ describe("board-read — the tickets walk is a TOTAL partition over its own list
       // A mode-0 file: the bytes cannot be obtained, which is exit two and DOES degrade the source.
       const denied = plantTicket(dir, "ABC-500.md", ADMITTED_TICKET);
       const skipped = denyModeOrSkip(denied, 0o000, 0o644, () => readFileSync(denied, "utf8"), "a PATH-authority refusal carried into the unadmitted half");
-      if (skipped !== null) {
-        console.warn(skipLine(skipped, MODE_PINNED_BY));
-        return;
-      }
+      if (skipped !== null) ctx.skip(`W50-T213: ${skipLine(skipped, MODE_PINNED_BY)}`);
       try {
         const settled = readTicketsSource(dir, AT, undefined, {});
         expect(settled.unadmitted.map((u) => u.id)).toEqual(["ABC-500"]);
@@ -1798,20 +1790,17 @@ function plantTicketDoc(dir: string, id: string, column: string, status: string)
 /**
  * Build a tree whose board rows all have ticket files, then run `run` with the ticket tree at 000.
  * The mode is MEASURED first (plan 33-05, D-16): where this host does not deny the listing, the
- * remainder row is printed and `run` is not called — every case in the block below would otherwise
+ * case is reported skipped with the remainder row (W50-T213) and `run` is not called — every case in the block below would otherwise
  * measure a directory that read cleanly.
  */
-function withDeniedTicketsDir(run: (dir: string, ticketsDir: string) => void): void {
+function withDeniedTicketsDir(ctx: TestContext, run: (dir: string, ticketsDir: string) => void): void {
   withTempTree((dir) => {
     plantBoard(dir, TICKETED_BOARD);
     plantTicketDoc(dir, "ABC-101", "Backlog", "backlog");
     plantTicketDoc(dir, "ABC-102", "Done", "done");
     const ticketsDir = join(dir, FIXED_SUBPATHS.tickets);
     const skipped = denyModeOrSkip(ticketsDir, 0o000, 0o755, () => readdirSync(ticketsDir), `a denied ${FIXED_SUBPATHS.tickets}/ listing (32-09 CR-02)`);
-    if (skipped !== null) {
-      console.warn(skipLine(skipped, MODE_PINNED_BY));
-      return;
-    }
+    if (skipped !== null) ctx.skip(`W50-T213: ${skipLine(skipped, MODE_PINNED_BY)}`);
     try {
       run(dir, ticketsDir);
     } finally {
@@ -1822,11 +1811,11 @@ function withDeniedTicketsDir(run: (dir: string, ticketsDir: string) => void): v
 }
 
 describe(`board-read — a denied \`${FIXED_SUBPATHS.tickets}/\` is stale, not absent (plan 32-09, CR-02)`, () => {
-  it.skipIf(IS_ROOT)("PREMISE: the mode actually denies the listing", () => {
-    // `withDeniedTicketsDir` measures the mode and prints the skip where it is not honoured; where
+  it.skipIf(IS_ROOT)("PREMISE: the mode actually denies the listing", (ctx) => {
+    // `withDeniedTicketsDir` measures the mode and reports the skip where it is not honoured; where
     // it IS, the listing is denied by construction, re-measured here so the block's premise is a
     // statement about this run and not about the helper.
-    withDeniedTicketsDir((_dir, ticketsDir) => {
+    withDeniedTicketsDir(ctx, (_dir, ticketsDir) => {
       let denied = false;
       try {
         readdirSync(ticketsDir);
@@ -1841,8 +1830,8 @@ describe(`board-read — a denied \`${FIXED_SUBPATHS.tickets}/\` is stale, not a
     });
   });
 
-  it.skipIf(IS_ROOT)("reports the tickets source as anything but `ok`", () => {
-    withDeniedTicketsDir((dir) => {
+  it.skipIf(IS_ROOT)("reports the tickets source as anything but `ok`", (ctx) => {
+    withDeniedTicketsDir(ctx, (dir) => {
       const result = readSnapshot(dir);
       expect(
         result.snapshot.sources.tickets.source,
@@ -1856,8 +1845,8 @@ describe(`board-read — a denied \`${FIXED_SUBPATHS.tickets}/\` is stale, not a
     });
   });
 
-  it.skipIf(IS_ROOT)("carries exactly one `readErrors` entry for tickets, and it names the errno", () => {
-    withDeniedTicketsDir((dir, ticketsDir) => {
+  it.skipIf(IS_ROOT)("carries exactly one `readErrors` entry for tickets, and it names the errno", (ctx) => {
+    withDeniedTicketsDir(ctx, (dir, ticketsDir) => {
       const result = readSnapshot(dir);
       const ticketErrors = result.readErrors.filter((e) => e.source === "tickets");
       expect(ticketErrors.length, "the permission failure must be reported exactly once").toBe(1);
@@ -1869,8 +1858,8 @@ describe(`board-read — a denied \`${FIXED_SUBPATHS.tickets}/\` is stale, not a
     });
   });
 
-  it.skipIf(IS_ROOT)("derives ZERO presence-dependent conflicts about files it could not list", () => {
-    withDeniedTicketsDir((dir) => {
+  it.skipIf(IS_ROOT)("derives ZERO presence-dependent conflicts about files it could not list", (ctx) => {
+    withDeniedTicketsDir(ctx, (dir) => {
       const result = readSnapshot(dir);
       const fabricated = result.conflicts.filter((c) =>
         (PRESENCE_DEPENDENT_CONFLICT_KINDS as readonly string[]).includes(c.kind),
@@ -2034,15 +2023,12 @@ function plantClaimedStage(dir: string, task: string, body: string): string {
 const CLAIM_BODY = "by: software-engineer\nat: 2026-09-14T09:00:00.000Z\n";
 
 describe("board-read — an unreadable claimed stage is stale, not 'nothing claimed' (plan 32-09)", () => {
-  it.skipIf(IS_ROOT)("badges the queue source and names the errno once", () => {
+  it.skipIf(IS_ROOT)("badges the queue source and names the errno once", (ctx) => {
     withTempTree((dir) => {
       plantBoard(dir, ONE_COLUMN);
       const claimedDir = plantClaimedStage(dir, "abc-104-implement", CLAIM_BODY);
       const skipped = denyModeOrSkip(claimedDir, 0o000, 0o755, () => readdirSync(claimedDir), "an unreadable claimed stage (32-09)");
-      if (skipped !== null) {
-        console.warn(skipLine(skipped, MODE_PINNED_BY));
-        return;
-      }
+      if (skipped !== null) ctx.skip(`W50-T213: ${skipLine(skipped, MODE_PINNED_BY)}`);
       try {
         const result = readSnapshot(dir);
         expect(
@@ -2076,16 +2062,13 @@ describe("board-read — an unreadable claimed stage is stale, not 'nothing clai
 });
 
 describe("board-read — an unreadable context directory is stale, not empty (plan 32-09)", () => {
-  it.skipIf(IS_ROOT)("badges the context source when `.grugops/context` itself denies the listing", () => {
+  it.skipIf(IS_ROOT)("badges the context source when `.grugops/context` itself denies the listing", (ctx) => {
     withTempTree((dir) => {
       plantBoard(dir, ONE_COLUMN);
       const contextDir = join(dir, ".grugops", "context");
       mkdirSync(join(contextDir, "abc-104-implement"), { recursive: true });
       const skipped = denyModeOrSkip(contextDir, 0o000, 0o755, () => readdirSync(contextDir), "an unreadable .grugops/context listing (32-09)");
-      if (skipped !== null) {
-        console.warn(skipLine(skipped, MODE_PINNED_BY));
-        return;
-      }
+      if (skipped !== null) ctx.skip(`W50-T213: ${skipLine(skipped, MODE_PINNED_BY)}`);
       try {
         const result = readSnapshot(dir);
         expect(result.snapshot.sources.context.source).not.toBe("ok");
@@ -2098,7 +2081,7 @@ describe("board-read — an unreadable context directory is stale, not empty (pl
     });
   });
 
-  it.skipIf(IS_ROOT)("names a task directory whose own mode denies the stat, rather than skipping it", () => {
+  it.skipIf(IS_ROOT)("names a task directory whose own mode denies the stat, rather than skipping it", (ctx) => {
     withTempTree((dir) => {
       plantBoard(dir, ONE_COLUMN);
       const contextDir = join(dir, ".grugops", "context");
@@ -2107,10 +2090,7 @@ describe("board-read — an unreadable context directory is stale, not empty (pl
       // Denying the PARENT is what makes the stat of the child fail with EACCES while the listing
       // of the parent still succeeds — the exact shape the bare `catch` at the stat swallowed.
       const skipped = denyModeOrSkip(contextDir, 0o444, 0o755, () => statSync(taskDir), "a task directory whose parent mode denies the stat (32-09)");
-      if (skipped !== null) {
-        console.warn(skipLine(skipped, MODE_PINNED_BY));
-        return;
-      }
+      if (skipped !== null) ctx.skip(`W50-T213: ${skipLine(skipped, MODE_PINNED_BY)}`);
       try {
         const result = readSnapshot(dir);
         const contextErrors = result.readErrors.filter((e) => e.source === "context");
@@ -2482,16 +2462,13 @@ describe("board-read — every valid encoding round-trips byte for byte (plan 32
 // ═════════════════════════════════════════════════════════════════════════════════════════════════
 
 describe("board-read — a per-ENTRY read failure degrades the whole source (plan 32-09)", () => {
-  it.skipIf(IS_ROOT)("marks tickets stale and derives NO row-without-file when ONE ticket file is denied", () => {
+  it.skipIf(IS_ROOT)("marks tickets stale and derives NO row-without-file when ONE ticket file is denied", (ctx) => {
     withTempTree((dir) => {
       plantBoard(dir, TICKETED_BOARD);
       const denied = plantTicketDoc(dir, "ABC-101", "Backlog", "backlog");
       plantTicketDoc(dir, "ABC-102", "Done", "done");
       const skipped = denyModeOrSkip(denied, 0o000, 0o644, () => readFileSync(denied, "utf8"), "ONE denied ticket file (32-09 per-entry)");
-      if (skipped !== null) {
-        console.warn(skipLine(skipped, MODE_PINNED_BY));
-        return;
-      }
+      if (skipped !== null) ctx.skip(`W50-T213: ${skipLine(skipped, MODE_PINNED_BY)}`);
       try {
         const result = readSnapshot(dir);
         // PREMISE: the DIRECTORY still lists cleanly, so this case is about the file and not about
@@ -2552,16 +2529,13 @@ describe("board-read — a per-ENTRY read failure degrades the whole source (pla
     });
   });
 
-  it.skipIf(IS_ROOT)("marks the queue stale when ONE claim record is denied", () => {
+  it.skipIf(IS_ROOT)("marks the queue stale when ONE claim record is denied", (ctx) => {
     withTempTree((dir) => {
       plantBoard(dir, ONE_COLUMN);
       const claimPath = plantClaim(dir, "abc-104-implement", CLAIM_BODY);
       plantClaim(dir, "abc-106-implement", CLAIM_BODY);
       const skipped = denyModeOrSkip(claimPath, 0o000, 0o644, () => readFileSync(claimPath, "utf8"), "ONE denied claim record (32-09 per-entry)");
-      if (skipped !== null) {
-        console.warn(skipLine(skipped, MODE_PINNED_BY));
-        return;
-      }
+      if (skipped !== null) ctx.skip(`W50-T213: ${skipLine(skipped, MODE_PINNED_BY)}`);
       try {
         const result = readSnapshot(dir);
         expect(
@@ -4811,6 +4785,7 @@ type PublishedDoc32112 = { readonly readErrors: readonly { source: string; code:
  * produces a finding about nothing — this repository has recorded that false premise six times.
  */
 function measureClaimSentence32112(
+  ctx: TestContext,
   point: string,
   kind: "no-at" | "tampered",
   run: (measured: ClaimSentence32112) => void,
@@ -4823,15 +4798,13 @@ function measureClaimSentence32112(
     // construction is attempted through the corpus helper: windows-latest refused `repo\u0001x`
     // with ENOENT on run 35394268365 while it accepted the C1 points, so each point is measured on
     // its own. A refusal prints the platform-shape remainder row — the gate's own probe of the same
-    // capability is where a reader sees the absence counted — and the case returns.
+    // capability is where a reader sees the absence counted — and the case is reported skipped (Phase 50,
+    // W50-T214: a skip, never the pass a printed row and a return counted as before).
     const refused = stageNameOrSkip(
       () => mkdirSync(join(root, STATE_DIR_REL), { recursive: true }),
       `scripts/board-read.test.ts: 32.1-12 planted entry repo<U+${point.codePointAt(0)?.toString(16).toUpperCase().padStart(4, "0") ?? "?"}>x`,
     );
-    if (refused !== null) {
-      console.warn(skipLine(refused, "the C1 points of this same block, which every host stages, and the renderer's own spelling cases"));
-      return;
-    }
+    if (refused !== null) ctx.skip(`W50-T214: ${skipLine(refused, "the C1 points of this same block, which every host stages, and the renderer's own spelling cases")}`);
     writeFileSync(join(root, FIXED_SUBPATHS.board), ONE_COLUMN, "utf8");
 
     const task = kind === "no-at" ? "task-no-at" : "task-tampered";
@@ -4932,20 +4905,20 @@ function assertSpelledAtThreePoints32112(m: ClaimSentence32112, point: string): 
 }
 
 describe("32.1-12 — a composed claim-record path SPELLS a directory entry's deleted code point (D-07, D-19)", () => {
-  it("the `no-at` sentence spells U+0085 at the model, the stderr frame and the document", () => {
-    measureClaimSentence32112("\u0085", "no-at", (m) => {
+  it("the `no-at` sentence spells U+0085 at the model, the stderr frame and the document", (ctx) => {
+    measureClaimSentence32112(ctx, "\u0085", "no-at", (m) => {
       assertSpelledAtThreePoints32112(m, "\u0085");
     });
   });
 
-  it("the `tampered` sentence spells U+009F at the model, the stderr frame and the document", () => {
-    measureClaimSentence32112("\u009F", "tampered", (m) => {
+  it("the `tampered` sentence spells U+009F at the model, the stderr frame and the document", (ctx) => {
+    measureClaimSentence32112(ctx, "\u009F", "tampered", (m) => {
       assertSpelledAtThreePoints32112(m, "\u009F");
     });
   });
 
-  it("a C0 point behaves identically — the class is what the renderer deletes, not one code point", () => {
-    measureClaimSentence32112("\u0001", "no-at", (m) => {
+  it("a C0 point behaves identically — the class is what the renderer deletes, not one code point", (ctx) => {
+    measureClaimSentence32112(ctx, "\u0001", "no-at", (m) => {
       assertSpelledAtThreePoints32112(m, "\u0001");
     });
   });
@@ -5002,6 +4975,7 @@ describe("32.1-12 — a composed claim-record path SPELLS a directory entry's de
  * that never reached its state produces a finding about nothing.
  */
 function measureComposedSentence32113(
+  ctx: TestContext,
   point: string,
   arm: string,
   plant: (root: string) => void,
@@ -5012,15 +4986,12 @@ function measureComposedSentence32113(
   try {
     const plantedEntry = `repo${point}x`;
     const root = join(parent, plantedEntry);
-    // As in 32.1-12 above: a refused name is a printed, counted platform shape (plan 33-05).
+    // As in 32.1-12 above: a refused name is a reported skip with its platform-shape row (plan 33-05, W50-T214).
     const refused = stageNameOrSkip(
       () => mkdirSync(join(root, STATE_DIR_REL), { recursive: true }),
       `scripts/board-read.test.ts: 32.1-13 planted entry repo<U+${point.codePointAt(0)?.toString(16).toUpperCase().padStart(4, "0") ?? "?"}>x (${arm})`,
     );
-    if (refused !== null) {
-      console.warn(skipLine(refused, "the C1 points of this same block, which every host stages"));
-      return;
-    }
+    if (refused !== null) ctx.skip(`W50-T214: ${skipLine(refused, "the C1 points of this same block, which every host stages")}`);
     writeFileSync(join(root, FIXED_SUBPATHS.board), ONE_COLUMN, "utf8");
     plant(root);
 
@@ -5074,8 +5045,9 @@ function measureComposedSentence32113(
 }
 
 describe("32.1-13 — every composed path a published sentence quotes SPELLS a deleted code point", () => {
-  it("the context reader's shape refusal spells U+0085 at the model, the frame and the document", () => {
+  it("the context reader's shape refusal spells U+0085 at the model, the frame and the document", (ctx) => {
     measureComposedSentence32113(
+      ctx,
       "\u0085",
       "context/not-a-directory",
       (root) => {
@@ -5089,8 +5061,9 @@ describe("32.1-13 — every composed path a published sentence quotes SPELLS a d
     );
   });
 
-  it("the context reader's event-index parse refusal spells U+009F at all three channels", () => {
+  it("the context reader's event-index parse refusal spells U+009F at all three channels", (ctx) => {
     measureComposedSentence32113(
+      ctx,
       "\u009F",
       "context/PARSE",
       (root) => {
@@ -5105,8 +5078,9 @@ describe("32.1-13 — every composed path a published sentence quotes SPELLS a d
     );
   });
 
-  it("the ticket reader's decode refusal spells U+0001 at all three channels", () => {
+  it("the ticket reader's decode refusal spells U+0001 at all three channels", (ctx) => {
     measureComposedSentence32113(
+      ctx,
       "\u0001",
       "tickets/ENCODING",
       (root) => {
