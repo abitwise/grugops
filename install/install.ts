@@ -3323,7 +3323,9 @@ function doctor(): number {
   console.log(`target: ${TARGET}`);
   console.log("");
 
-  const markerFile = join(TARGET, ".grugops", "install.json");
+  // Phase 50 (W50-T211): the marker path every doctor line names is in the product's one spelling, as TARGET on the
+  // `target:` line above is; join alone spelled it with `\` on Windows beside that line's `/`.
+  const markerFile = canonicalPathSpelling(join(TARGET, ".grugops", "install.json"));
 
   // --- not-installed fold-into-FAIL (RESEARCH Discretion §5) --------------------------------
   // Absent marker = a dev/uninstalled checkout; a marker that is there but unreadable is named as

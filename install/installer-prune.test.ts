@@ -644,7 +644,8 @@ describe("prune removes only recorded, unchanged, prunable backups (plan 33.1-40
     expect(resolve(w.kitHome), "premise: the kit home K is not the default <HOME>/.grugops").not.toBe(resolve(defaultKit));
     expect(existsSync(join(w.kitHome, ".grugops-kit.json")), "premise: the migrate wrote the kit-home record at K").toBe(true);
     expect(existsSync(defaultKit), "premise: nothing wrote the default kit home").toBe(false);
-    expect(String(readMarkerObject(w.t).grugopsHome), "premise: the marker records K").toBe(w.kitHome);
+    // W50-T212: the marker records the kit home in the installer's spelling (canonicalPathSpelling, through pathText).
+    expect(String(readMarkerObject(w.t).grugopsHome), "premise: the marker records K").toBe(pathText(w.kitHome));
     const markerPath = at(w.t, ".grugops/install.json");
     const homeRecord = join(w.kitHome, ".grugops-kit.json");
     const homeBak = kitHomeBackups(w.kitHome)[0].path;
@@ -694,7 +695,7 @@ describe("prune removes only recorded, unchanged, prunable backups (plan 33.1-40
     expect(ran.premise.conflictingKitHomeCreated, "the conflicting kit home was created: the printed command took its kit home from the environment").toBe(false);
     expect(existsSync(defaultKit), "the printed command wrote the default kit home <HOME>/.grugops").toBe(false);
     expect(ran.premise.conflictingTargetEmpty, "the printed command wrote into the conflicting TARGET").toBe(true);
-    expect(String(readMarkerObject(w.t).grugopsHome), "the printed command moved the marker's kit home").toBe(w.kitHome);
+    expect(String(readMarkerObject(w.t).grugopsHome), "the printed command moved the marker's kit home").toBe(pathText(w.kitHome));
   });
 });
 
