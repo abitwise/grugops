@@ -3557,6 +3557,15 @@ const DISPOSITION_DIR_REL = "docs/audit/29-style-dispositions";
  * inventory scripts copied over the clone's, so the case exercises uncommitted code during TDD.
  * Argv arrays only, never a shell. The clone shares REPO's object store and never writes into it.
  */
+/**
+ * The bound of each shared-clone case below (Phase 50, W50-T242): the slowest run measured on windows-latest plus a
+ * half. The five cases took 161 s to 167 s in ci 50936617004, 143 s to 156 s in ci 50942475321 and 144 s to 155 s in
+ * ci 50948194116, and each ran to its end and was red at its 120 s bound. A sync spawn cannot be stopped by the
+ * vitest timer, so a bound below the real work only turns a finished pass into a red (as W50-T030 in
+ * scripts/check-role-rules.test.ts).
+ */
+const TIMEOUT_CLONE_CASE_MS = 251_000;
+
 function sharedCloneOfHead(prefix: string): string {
   const tmp = freshTmp(prefix);
   execFileSync("git", ["clone", "--shared", "--no-checkout", "-q", REPO, tmp], { encoding: "utf8" });
@@ -3614,7 +3623,7 @@ describe("CR-01 round 2: a reworded safety sentence owes a row (human decision 2
       expect(r.stdout).toContain("admitted by the role-rule inventory stand-in (D-30)");
       expect(r.stdout).toContain(SAFETY_COUNT_LINE);
     },
-    120_000,
+    TIMEOUT_CLONE_CASE_MS,
   );
 
   it(
@@ -3632,7 +3641,7 @@ describe("CR-01 round 2: a reworded safety sentence owes a row (human decision 2
       const inv = runInClone(c, "scripts/check-role-rules.js");
       expect(inv.status, inv.stdout).toBe(0);
     },
-    120_000,
+    TIMEOUT_CLONE_CASE_MS,
   );
 
   it(
@@ -3644,7 +3653,7 @@ describe("CR-01 round 2: a reworded safety sentence owes a row (human decision 2
       expect(r.status, r.stdout).toBe(0);
       expect(r.stdout).not.toContain(SAFETY_NOTE);
     },
-    120_000,
+    TIMEOUT_CLONE_CASE_MS,
   );
 });
 
@@ -3679,7 +3688,7 @@ describe("CR-04 (plan 40-24): a disposition row matches one side, and only while
       const inv = runInClone(c, "scripts/check-role-rules.js");
       expect(inv.status, inv.stdout).toBe(0);
     },
-    120_000,
+    TIMEOUT_CLONE_CASE_MS,
   );
 });
 
@@ -3702,7 +3711,7 @@ describe("CR-03 (plan 40-24): a role clause in `## Hard limits` or `## Stop when
       const inv = runInClone(c, "scripts/check-role-rules.js");
       expect(inv.status, inv.stdout).toBe(0);
     },
-    120_000,
+    TIMEOUT_CLONE_CASE_MS,
   );
 });
 

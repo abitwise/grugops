@@ -25,7 +25,7 @@ import { spawnSync } from "node:child_process";
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { hostname, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { hostId } from "../claim.js";
+import { hostId, pidLiveness } from "../claim.js";
 import * as ctxio from "../context-io.js";
 import {
   FS_OTHER_FNS,
@@ -220,14 +220,23 @@ function subtask(task: string): string {
 /**
  * The origin lines of a dead claim of this machine (plan 49-03, D-08): this machine's host id and a pid that names no
  * process now, a child started and awaited. The sweep acts only on such a claim, so the reclaim reads stay reachable.
+ * 2026-12-22, plan 50-10: a fresh pid for each plant, checked gone with the program's own pidLiveness. One pid taken
+ * at module load was reused by a live process on windows-latest minutes later (ci 50948194116: adopt printed
+ * `not-adopted t1: its process is still running`), and claim.js reads a reused pid as alive by design.
  */
-const DEAD_HERE = `host: ${hostId(hostname())}\nsession: s-gone\npid: ${String(spawnSync(process.execPath, ["-e", ""]).pid)}\n`;
+function deadHere(): string {
+  for (let i = 0; i < 20; i += 1) {
+    const pid = String(spawnSync(process.execPath, ["-e", ""]).pid);
+    if (pidLiveness(pid) === "gone") return `host: ${hostId(hostname())}\nsession: s-gone\npid: ${pid}\n`;
+  }
+  throw new Error("PREMISE: no exited child's pid read as gone in 20 tries");
+}
 
 /** A claim of `task` taken at `at`, written as the program writes it, with its subtask unless `held` is false. */
 function plantClaim(root: string, task: string, at: string, held = true, agent = "x"): void {
   const dir = join(root, QUEUE_CLAIMED_REL, task);
   mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, "claim.md"), `---\nby: ${agent}\nagent: ${agent}\nat: ${at}\n${DEAD_HERE}task: ${task}\n---\n`);
+  writeFileSync(join(dir, "claim.md"), `---\nby: ${agent}\nagent: ${agent}\nat: ${at}\n${deadHere()}task: ${task}\n---\n`);
   if (held) writeFileSync(join(dir, `${task}.md`), subtask(task));
 }
 

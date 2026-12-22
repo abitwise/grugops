@@ -707,9 +707,12 @@ describe("kit-model listAgentAdapters (KIT-02 adapter derivation authority)", ()
     expect(() => listAgentAdapters(root)).not.toThrow(/symlink cycle/);
     // Pre-fix this fixture enumerated 32,767 members in 12.2s and grew by a factor of two per added
     // directory. The wall-clock assertion is deliberately generous — it pins BOUNDEDNESS, not a
-    // performance number that would go flaky on a loaded runner.
-    expect(Date.now() - t0).toBeLessThan(30_000);
-  }, 60_000);
+    // performance number that would go flaky on a loaded runner. Phase 50, W50-T118 (plan 50-10): the two walks took
+    // 26 s, 33 s and 43 s on windows-latest in the full ci runs 50936617004, 50942475321 and 50948194116, where the
+    // first bound of 30 s turned the last two red; the bound is the slowest plus a half. The walk is still bounded by
+    // the MAX_WALK_ENTRIES overflow asserted above, which no wall clock decides.
+    expect(Date.now() - t0).toBeLessThan(65_000);
+  }, 130_000);
 
   it("the live tree derives one adapter per derived adapter name, all top-level and sorted", () => {
     // Read-only over the real tree. Deliberately NOT asserted against a separate adapter-count

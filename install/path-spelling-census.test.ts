@@ -619,15 +619,15 @@ const isSeparatorReplacement = (arg: ts.Expression | undefined): boolean =>
 const CLASSIFIED_ROOTED_LINKS = new Map<string, string>([
   [
     "install.test.ts:<top-level>:/dev/zero",
-    "readUserFile character-device case: /dev/zero is a POSIX device path by definition; the case prints `SKIPPED readUserFile character-device case` and returns on win32 before the link is made (pre-existing; found by this rule through stageSymlinkOrSkip, which the plan's symlinkSync text search did not match)",
+    "readUserFile character-device case: /dev/zero is a POSIX device path by definition; the case measures a character device at /dev/null and /dev/zero and calls ctx.skip (W50-T197) where there is none, before the link is made (plan 50-07, D-06: measured, not read off the platform name; pre-existing; found by this rule through stageSymlinkOrSkip, which the plan's symlinkSync text search did not match)",
   ],
   [
     "installer-write-set.test.ts:installedWithVersion:/dev/zero",
-    "kit VERSION /dev/zero case: a POSIX device path by definition; installedWithVersion returns `SKIPPED /dev/zero VERSION case on win32`, which the caller prints, before the link is made (pre-existing; found by this rule through stageSymlinkOrSkip, which the plan's symlinkSync text search did not match)",
+    "kit VERSION /dev/zero case: a POSIX device path by definition; installedWithVersion returns the W50-T088 skip where DEV_ZERO_ABSENT, a measured character device at /dev/zero, is not null, before the link is made (plan 50-07, D-06; pre-existing; found by this rule through stageSymlinkOrSkip, which the plan's symlinkSync text search did not match)",
   ],
   [
     "installer-write-set.test.ts:plantAt:/dev/zero",
-    "write-set /dev/zero shape: a POSIX device path by definition; the case returns a printed `SKIPPED /dev/zero shape` on win32 before the link is made through the local `link` wrapper (pre-existing, plan 34-23 fixture search row F6)",
+    "write-set /dev/zero shape: a POSIX device path by definition; the case returns the W50-T088 skip where DEV_ZERO_ABSENT, a measured character device at /dev/zero, is not null, before the link is made through the local `link` wrapper (plan 50-07, D-06; pre-existing, plan 34-23 fixture search row F6)",
   ],
 ]);
 
@@ -802,19 +802,32 @@ describe("WIN-1 path-spelling census — tests (install/*.test.ts and *.test-sup
     };
     const BASE_LINK_MAKERS = ["symlinkSync", "symlink", "stageSymlinkOrSkip"];
     const sites: (Site & { readonly target: string; readonly win32SkipFirst: boolean })[] = [];
-    // Whether the innermost function around `n` tests `process.platform === "win32"` before `n`: a
-    // classified site must skip win32 (with its printed reason) before the link is made, not merely say so.
+    // Whether the innermost function around `n` guards the link before `n`: a classified site must skip a host
+    // without the device (with its printed reason) before the link is made, not merely say so. Two guards count:
+    // a `process.platform === "win32"` test, and (plan 50-10, for the plan 50-07 conversions, D-06) a measured
+    // `.isCharacterDevice()` read, written in the function or in the initializer of a variable the function reads
+    // (installer-write-set.test.ts DEV_ZERO_ABSENT).
     const win32SkipFirst = (n: ts.Node, sf: ts.SourceFile): boolean => {
       let fn: ts.Node | undefined = n.parent;
       while (fn !== undefined && !ts.isFunctionLike(fn)) fn = fn.parent;
       if (fn === undefined) return false;
-      return nodesUnder(fn, ts.isBinaryExpression).some(
+      const before = (x: ts.Node): boolean => x.end <= n.getStart(sf);
+      const platformTest = nodesUnder(fn, ts.isBinaryExpression).some(
         (b) =>
           b.operatorToken.kind === ts.SyntaxKind.EqualsEqualsEqualsToken &&
-          b.end <= n.getStart(sf) &&
+          before(b) &&
           [b.left, b.right].some((x) => ts.isPropertyAccessExpression(x) && x.name.text === "platform" && ts.isIdentifier(x.expression) && x.expression.text === "process") &&
           [b.left, b.right].some((x) => ts.isStringLiteralLike(x) && x.text === "win32"),
       );
+      if (platformTest) return true;
+      const measuresDevice = (root: ts.Node): boolean =>
+        nodesUnder(root, ts.isCallExpression).some((c) => ts.isPropertyAccessExpression(c.expression) && c.expression.name.text === "isCharacterDevice");
+      if (nodesUnder(fn, ts.isCallExpression).some((c) => before(c) && measuresDevice(c))) return true;
+      return nodesUnder(fn, ts.isIdentifier).some((id) => {
+        if (!before(id)) return false;
+        const decl = checker.getSymbolAtLocation(id)?.declarations?.[0];
+        return decl !== undefined && ts.isVariableDeclaration(decl) && decl.initializer !== undefined && measuresDevice(decl.initializer);
+      });
     };
     const wrappers: string[] = [];
     let makerCalls = 0;

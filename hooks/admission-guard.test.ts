@@ -90,7 +90,9 @@ const HOME_PROBE = "process.stdout.write(JSON.stringify({ homedir: require('node
 function childHome(env: Record<string, string>): { homedir: string; userprofile: string | null } {
   const baseEnv: Record<string, string> = {};
   for (const [k, v] of Object.entries(process.env)) if (k !== APPROVAL && v !== undefined) baseEnv[k] = v;
-  const r = spawnSync("node", ["-e", HOME_PROBE], { encoding: "utf8", env: { ...baseEnv, ...env } });
+  // Bounded like every spawn in this file (scripts/floor-invariance.test.ts, 30-11 round 3): a hung probe reddens the case.
+  const r = spawnSync("node", ["-e", HOME_PROBE], { encoding: "utf8", env: { ...baseEnv, ...env }, timeout: 20_000 });
+  if (r.status !== 0 || r.error !== undefined) throw new Error(`the home probe child did not finish: status ${r.status}, signal ${r.signal}, ${r.error?.message ?? ""} ${r.stderr}`);
   return JSON.parse(r.stdout) as { homedir: string; userprofile: string | null };
 }
 
