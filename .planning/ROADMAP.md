@@ -265,7 +265,7 @@ Plans:
   4. The 45-06 graft-protection test ("a .git/info/grafts file cutting the parent still gives descendant") runs unskipped and passes on Windows, recorded against 45-UAT test 5 (WIN-04)
   5. `.planning/WINDOWS.md` matches the green CI run, reconciled from that run and not by hand (WIN-05)
 
-**Plans:** 8/12 plans executed
+**Plans:** 9/12 plans executed
 
 Plans:
 **Wave 1**
@@ -293,7 +293,7 @@ Plans:
 - [x] 50-08-PLAN.md — skip triage, part 2: every skip site in the other 14 install test files, proven by probe (WIN-01)
 
 **Wave 9** *(blocked on Wave 8 completion)*
-- [ ] 50-09-PLAN.md — skip triage, part 3: every top-level scripts and hooks skip site, the graft case kept unskipped, proven by probe (WIN-01, WIN-04)
+- [x] 50-09-PLAN.md — skip triage, part 3: every top-level scripts and hooks skip site, the graft case kept unskipped, proven by probe (WIN-01, WIN-04)
 
 **Wave 10** *(blocked on Wave 9 completion)*
 - [ ] 50-10-PLAN.md — skip triage, part 4: every scripts/runnable-ref skip site, then a full scratch ci run green on both legs with every Windows-only skip named (WIN-01)
@@ -365,7 +365,7 @@ Plans:
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
 | 49. Safe runs, recovery and claim check | v3.2 | 24/24 | Closed by human decision D-35 (verification gaps_found 27/29, no override; round-5 review rows to backlog 999.19) | 2026-12-19 |
-| 50. Windows CI green | v3.2 | 8/12 | In Progress | - |
+| 50. Windows CI green | v3.2 | 9/12 | In Progress | - |
 | 51. Branching model | v3.2 | 0/0 | Not started | - |
 | 52. Host roadmap | v3.2 | 0/0 | Not started | - |
 | 53. Dynamic role, multi-host red-team and release 3.2.0 | v3.2 | 0/0 | Not started | - |

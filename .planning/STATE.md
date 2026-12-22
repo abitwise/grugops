@@ -5,16 +5,16 @@ milestone_name: Branching, safe runs and roadmap
 current_phase: 50
 current_phase_name: Windows CI green
 status: executing
-stopped_at: Completed 50-08-PLAN.md
-last_updated: "2026-12-22T00:56:48.973Z"
+stopped_at: Completed 50-09-PLAN.md
+last_updated: "2026-12-22T01:25:51.549Z"
 last_activity: 2026-12-21
 last_activity_desc: Phase 50 execution started
-state_head: da80ecbe356c7b18ab1f8c020b906a6e82f60875
+state_head: c93692b2f0eefd1249fcd1c6fa67d7f7be254803
 progress:
   total_phases: 5
   completed_phases: 1
   total_plans: 36
-  completed_plans: 32
+  completed_plans: 33
   percent: 20
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-19 after Phase 49)
 ## Current Position
 
 Phase: 50 (Windows CI green) — EXECUTING
-Plan: 9 of 12
+Plan: 10 of 12
 Status: Ready to execute
 Last activity: 2026-12-21 — Phase 50 execution started
 
@@ -1075,6 +1075,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 50 P06 | 32min | 2 tasks | 13 files |
 | Phase 50 P07 | 114min | 3 tasks | 5 files |
 | Phase 50 P08 | 39min | 3 tasks | 16 files |
+| Phase 50 P09 | 26 min | 2 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -3109,6 +3110,10 @@ Recent decisions affecting current work:
 - [Phase 50]: Plan 50-08: a mode-0444 row runs on Windows (the read-only attribute refuses the write); 0555-directory and mode-000 rows stay measured skips with their W50 ids
 - [Phase 50]: Plan 50-08: packed-install keeps its win32 skip (W50-T100) because ci.yml's windows-latest packed-install job runs the same check
 - [Phase 50]: Plan 50-08: the doctor spells the marker path with canonicalPathSpelling (W50-T211), found by windows-probe 50935508390
+- [Phase 50]: W50-T109 (no Ruby) is not Windows-only: windows-latest has Ruby and the case ran there; the site stays (50-09)
+- [Phase 50]: W50-T169 runs on every OS: windows-latest makes links and Git for Windows commits one (50-09, probe 50942473720)
+- [Phase 50]: W50-T172 is a partial case: grammar answers asserted on every OS, only the no-git-call half needs the recording git (50-09)
+- [Phase 50]: hooks/admission-guard.test.ts silent FIFO print-and-return triaged as W50-T218 and probed (50-09)
 
 ### Pending Todos
 
@@ -3564,8 +3569,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-22T00:56:48.505Z
-Stopped at: Completed 50-08-PLAN.md
+Last session: 2026-12-22T01:25:51.091Z
+Stopped at: Completed 50-09-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
