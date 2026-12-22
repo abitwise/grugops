@@ -158,20 +158,22 @@ deployment", "Creating rulesets for a repository" and "Available rules for rules
 1. Bump every version text together, then check that they agree:
    `node scripts/version-agreement.js v<version>` must print `PASS`.
 2. Push `main`. The release run's `ci-passed` job passes only when every `test (ubuntu-latest)`
-   job of a `ci` run (event push) on the tagged commit has finished and each concluded `success`.
-   While one is queued or running it waits, even when another already succeeded, and it fails as
-   soon as one concluded anything else. The `test (windows-latest)` leg is not required. The tag
-   push starts its own `ci` run, and the gate also checks that a `ci` run from the push of this
-   tag is listed: it compares each listed run's head branch with the tag name (`GITHUB_REF_NAME`),
-   waits until one matches, and waits while a listed `ci` push run on the commit that has not
-   completed has no `test (ubuntu-latest)` job yet. It does not rely on timing (review WR-07). A
-   listed `ci` push run that completed without a `test (ubuntu-latest)` job fails the gate at once
-   (review WR-10): that is red CI when it completed `failure` or `startup_failure` or with no
-   conclusion, and the re-run step otherwise. The release still
-   takes about as long as the ubuntu job: 36 to 48 minutes in the five `ci` runs of 2026-11-28 and
-   2026-11-29. The gate waits up to 90 minutes, within the job's 120-minute timeout, and that wait
-   also ends a release whose tag-push `ci` run never appears. A GitHub rate limit is waited out as
-   GitHub asks. The release can start without waiting for the `main` push run to finish.
+   job and every `test (windows-latest)` job of a `ci` run (event push) on the tagged commit has
+   finished and each concluded `success`. While one is queued or running it waits, even when
+   another already succeeded, and it fails as soon as one concluded anything else. The
+   `test (windows-latest)` leg is required since Phase 50 (WIN-02): a red, cancelled, timed-out or
+   missing Windows job fails the gate, as an ubuntu one does. The tag push starts its own `ci` run,
+   and the gate also checks that a `ci` run from the push of this tag is listed: it compares each
+   listed run's head branch with the tag name (`GITHUB_REF_NAME`), waits until one matches, and
+   waits while a listed `ci` push run on the commit that has not completed lacks one of the two test
+   jobs. It does not rely on timing (review WR-07). A listed `ci` push run that has completed
+   without one of the required jobs fails the gate at once (review WR-10): that is red CI when it
+   completed `failure` or `startup_failure` or with no conclusion, and the re-run step otherwise.
+   The release takes about as long as the Windows test job, the slower leg: the slowest of the
+   Phase 50 runs took 196 minutes 58 seconds. The gate waits up to 250 minutes, within the job's
+   270-minute timeout, and that wait also ends a release whose tag-push `ci` run never appears. A
+   GitHub rate limit is waited out as GitHub asks. The release can start without waiting for the
+   `main` push run to finish.
    Do not cancel a `ci` run on the tagged commit; a cancelled run fails the gate.
 
    Tag only a commit on GitHub's `main`; the `gates` job fails any other, and the version is
@@ -188,15 +190,15 @@ deployment", "Creating rulesets for a repository" and "Available rules for rules
 
    Every `ci` push run on the commit counts, branch runs included: a run of a feature branch that
    was later fast-forwarded to `main` counts too (review IN-21). A run's own conclusion
-   includes the `test (windows-latest)` leg, which the gate ignores, so it does not show whether
-   the ubuntu job passed (review IN-28). Before you tag, check the `test (ubuntu-latest)` job of
-   each run (review WR-12). The check prints each run's own status and conclusion, then its ubuntu
-   job's (review WR-13):
+   includes every job of the run, such as `packed-install`, so it does not show whether both test
+   jobs passed (review IN-28). Before you tag, check the `test (ubuntu-latest)` and
+   `test (windows-latest)` jobs of each run (review WR-12). The check prints each run's own status
+   and conclusion, then each test job's (review WR-13):
 
    ```sh
    sha=$(git rev-parse HEAD)
    for id in $(gh run list --workflow ci.yml --commit "$sha" --event push --limit 100 --json databaseId --jq '.[].databaseId'); do
-     gh run view "$id" --json databaseId,headBranch,status,conclusion,jobs --jq '"run \(.databaseId) (\(.headBranch)) \(.status)/\(.conclusion): test (ubuntu-latest) " + ([.jobs[] | select(.name == "test (ubuntu-latest)") | "\(.status)/\(.conclusion)"] | if length == 0 then "missing" else join(", ") end)'
+     gh run view "$id" --json databaseId,headBranch,status,conclusion,jobs --jq '"run \(.databaseId) (\(.headBranch)) \(.status)/\(.conclusion): " + ([("test (ubuntu-latest)", "test (windows-latest)") as $n | $n + " " + ([.jobs[] | select(.name == $n) | "\(.status)/\(.conclusion)"] | if length == 0 then "missing" else join(", ") end)] | join("; "))'
    done
    ```
 
@@ -204,19 +206,19 @@ deployment", "Creating rulesets for a repository" and "Available rules for rules
    check above printed `on main`, wait until its run is listed and run the check again. If no run
    is listed a few minutes after the push, open the Actions tab for that push and find out why
    before you tag; whatever stopped that run would also stop the run the tag push starts, which
-   `ci-passed` waits for until its 90-minute deadline (review IN-33, IN-35).
+   `ci-passed` waits for until its 250-minute deadline (review IN-33, IN-35).
 
-   Each run must end with `completed/success` for its ubuntu job. What each line means:
+   Each run must end with `completed/success` for both its test jobs. What each line means:
 
-   - The ubuntu job shows `completed/success`: that run is ready, whatever its own conclusion.
-   - The run is not yet `completed` and its ubuntu job has not completed or shows `missing`: the
+   - Both test jobs show `completed/success`: that run is ready, whatever its own conclusion.
+   - The run is not yet `completed` and a test job has not completed or shows `missing`: the
      gate would wait for that run. Check again before you tag if you can.
-   - The ubuntu job shows `completed` with any other conclusion: the gate would fail at once on
+   - A test job shows `completed` with any other conclusion: the gate would fail at once on
      that run. Once the run is `completed`, re-run it.
-   - The run is `completed` and its ubuntu job shows `missing`: the gate would fail at once on that
+   - The run is `completed` and a test job shows `missing`: the gate would fail at once on that
      run. Re-run it.
 
-   If its ubuntu job fails again, or still shows `missing`, fix the cause in a new commit before
+   If a test job fails again, or still shows `missing`, fix the cause in a new commit before
    tagging. GitHub re-runs a run only up to 30 days after it first ran. A run that cannot be
    re-run keeps the gate from passing on this commit, so make a new commit before tagging.
    Nothing is tagged yet, so no version is spent.
@@ -232,7 +234,8 @@ deployment", "Creating rulesets for a repository" and "Available rules for rules
    A `vX.Y.Z-rc.N` tag stages the version under the dist-tag `next`. A plain `vX.Y.Z` tag stages
    it under `latest`. Other tags, such as the milestone tags `v3.0` and `v3.1`, start no release.
 5. Watch the release run. Its jobs are `gates` (version agreement, the tagged commit is on `main`,
-   build freshness), `ci-passed` (CI's `test (ubuntu-latest)` job passed on the tagged commit),
+   build freshness), `ci-passed` (CI's `test (ubuntu-latest)` and `test (windows-latest)` jobs
+   passed on the tagged commit),
    `packed-install` (the packed tarball installs on ubuntu and Windows) and `publish` (stages that
    same tarball, in the environment `npm-release`). When `ci-passed` fails, nothing is staged, and
    its last log line says which of two cases it is:
@@ -242,10 +245,10 @@ deployment", "Creating rulesets for a repository" and "Available rules for rules
    next step: nothing was staged and CI is not known to be red; if the FAIL line names a ci run or job that was cancelled or stale, re-run that ci run first, and if it names action_required, approve that ci run first; if it names a skipped job or run, a re-run will not change it, and no re-run is known to change any other conclusion, so for those the fix ships as the next version; otherwise the maintainer may re-run this ci-passed job alone, only when it is the only failed job of this release run, else the fix ships as the next version (CONTRIBUTING.md, Each release, step 5).
    ```
 
-   - **Red CI** (the first line): a `test (ubuntu-latest)` job on the tagged commit concluded
-     `failure` or `timed_out`, or completed with no conclusion; or a `ci` push run on the tagged
-     commit completed `failure` or `startup_failure` or with no conclusion without a
-     `test (ubuntu-latest)` job (review WR-10). Fix it and ship the fix as the next version, as
+   - **Red CI** (the first line): a `test (ubuntu-latest)` or `test (windows-latest)` job on the
+     tagged commit concluded `failure` or `timed_out`, or completed with no conclusion; or a `ci`
+     push run on the tagged commit completed `failure` or `startup_failure` or with no conclusion
+     without one of those jobs (review WR-10). Fix it and ship the fix as the next version, as
      "Never re-tag, never reuse a version" says (D-07).
    - **Re-run** (the second line): nothing was staged. The causes are a `ci` job or run on the
      tagged commit that concluded `cancelled`, `stale`, `action_required`, `skipped` or any other
@@ -253,8 +256,8 @@ deployment", "Creating rulesets for a repository" and "Available rules for rules
      API refusal, a rate limit past the deadline, an invalid environment, or a response it could
      not read. The first step depends on the conclusion the FAIL line names:
      - `cancelled` or `stale`: re-run that ci run first; the gate reads each run's latest attempt.
-       This covers a run cancelled while still queued, which completes without a
-       `test (ubuntu-latest)` job (review WR-10).
+       This covers a run cancelled while still queued, which completes without its test jobs
+       (review WR-10).
      - `action_required`: approve that ci run first.
      - `skipped` (a skipped job or run): a re-run will not change it; fix the cause and ship the
        fix as the next version.

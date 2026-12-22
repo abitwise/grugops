@@ -33,6 +33,15 @@ and this project aims to follow [Semantic Versioning 2.0.0](https://semver.org/s
 
 ## [Unreleased]
 
+### Changed
+
+- A release now also requires the `test (windows-latest)` job to pass on the tagged commit, beside
+  `test (ubuntu-latest)`. Before, the release gate read only the ubuntu job, so a version could ship
+  with a red Windows leg. A Windows job that failed, was cancelled, timed out or is missing fails the
+  gate, and one still running holds it. The Windows leg is the slower one, so the release gate now
+  waits up to 250 minutes, inside a `ci-passed` job timeout of 270 minutes; it waited up to 90
+  minutes inside 120 before.
+
 ## [3.1.2] - 2026-12-20
 
 ### Fixed

@@ -21,15 +21,15 @@
 #   3. the packed tarball installs on ubuntu-latest and windows-latest (the reusable
 #      packed-install workflow, the same definition ci.yml calls on every push);
 # and, beside gate 3, the CI gate (review WR-03): ordinary CI passed on the tagged commit, meaning
-# every `test (ubuntu-latest)` job of a `ci` run (event push) on GITHUB_SHA has finished with
-# `success` (review WR-05). A queued or running one holds the gate, even next to a success; the
-# windows leg is not counted. The tag push starts a ci run of its own, and the gate checks that a
-# ci run from the push of this tag is listed (its head_branch equals GITHUB_REF_NAME) and waits
-# until it is; it also waits while a listed ci push run on the commit that has not completed has
-# no `test (ubuntu-latest)` job yet (review WR-07), and a listed ci push run that has completed
-# without a `test (ubuntu-latest)` job fails the gate at once (review WR-10). The `ci-passed` job
-# runs the gate script, which
-# waits up to 90 minutes for those jobs, within the job's timeout of 120, and waits out a GitHub
+# every `test (ubuntu-latest)` and every `test (windows-latest)` job of a `ci` run (event push) on
+# GITHUB_SHA has finished with `success` (review WR-05). The windows leg is required since Phase 50
+# (D-01, WIN-02). A queued or running one holds the gate, even next to a success. The tag
+# push starts a ci run of its own, and the gate checks that a ci run from the push of this tag is
+# listed (its head_branch equals GITHUB_REF_NAME) and waits until it is; it also waits while a
+# listed ci push run on the commit that has not completed lacks one of those jobs (review WR-07),
+# and a listed ci push run that has completed without one of the required jobs fails the gate at
+# once (review WR-10). The `ci-passed` job runs the gate script, which
+# waits up to 250 minutes for those jobs, within the job's timeout of 270, and waits out a GitHub
 # rate limit as GitHub asks (review WR-06). The publish job needs both.
 # The full vitest suite is still not re-run here (D-04): the CI gate reads the result of the run
 # ordinary CI already makes on every push, tags included.
@@ -139,21 +139,24 @@ jobs:
 
   # ── The CI gate: ordinary CI passed on the tagged commit (review WR-03; D-04 unchanged) ────────
   # Reads CI's result instead of re-running the suite. It passes only when every
-  # `test (ubuntu-latest)` job of a `ci` run (event push) on this commit has finished with
-  # `success`; a queued or running one holds the gate, even next to a success (review WR-05).
-  # It ignores the windows leg: a run's own conclusion includes that leg, which is outside phase 46
-  # (CAP-02, HOST-02) and failed every run when this gate was written, so a gate on the run's
-  # conclusion would tie every release to that leg (review IN-30).
+  # `test (ubuntu-latest)` and every `test (windows-latest)` job of a `ci` run (event push) on this
+  # commit has finished with `success`; a queued or running one holds the gate, even next to a
+  # success (review WR-05). It reads the test jobs, not the run's own conclusion, which includes
+  # every job of the run. In Phase 46 it ignored the windows leg: that leg was outside phase 46
+  # (CAP-02, HOST-02) and failed every run when this gate was written, so a gate on it would have
+  # tied every release to a leg no phase had made green (review IN-30). Phase 50 made it green, so
+  # the windows leg is required since Phase 50 (D-01, WIN-02).
   # The tag push starts a ci run alongside this one. The gate checks for it: it waits until a
   # listed ci push run on this commit has a head_branch equal to GITHUB_REF_NAME, and while a
-  # listed ci push run that has not completed has no `test (ubuntu-latest)` job yet (review WR-07).
-  # A listed ci push run that has completed without a `test (ubuntu-latest)` job fails the gate at
+  # listed ci push run that has not completed lacks one of the required jobs (review WR-07).
+  # A listed ci push run that has completed without one of the required jobs fails the gate at
   # once (review WR-10). The script polls
-  # every 30 seconds for up to 90 minutes, the backstop for a tag-push run that never appears; the
-  # job's timeout is 120. A GitHub rate limit is waited out as GitHub asks (review WR-06). Its last
-  # log line names the next step. Red CI is a `test (ubuntu-latest)` job that concluded `failure`
-  # or `timed_out` or has no conclusion, or a ci run that completed `failure`, `startup_failure` or
-  # with no conclusion without that job (review WR-10); it ships the fix as the next version.
+  # every 30 seconds for up to 250 minutes, the backstop for a tag-push run that never appears and
+  # room for the slowest measured windows leg (196m58s) plus 50 minutes; the job's timeout is 270
+  # (D-02). A GitHub rate limit is waited out as GitHub asks (review WR-06). Its last log line names
+  # the next step. Red CI is a required test job that concluded `failure` or `timed_out` or has no
+  # conclusion, or a ci run that completed `failure`, `startup_failure` or with no conclusion
+  # without one of those jobs (review WR-10); it ships the fix as the next version.
   # Any other failure staged nothing.
   # A cancelled ci job is not red CI; it takes the re-run step (review WR-08, IN-23), and
   # `ci-passed` alone may be re-run when it is the run's only failed job (review WR-09).
@@ -166,7 +169,7 @@ jobs:
     name: ci-passed
     needs: gates
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 270
     permissions:
       contents: read
       actions: read

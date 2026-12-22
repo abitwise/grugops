@@ -23,7 +23,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { DEFAULT_TIMEOUT_MINUTES, MAX_TIMEOUT_MINUTES, RED_CI_NEXT_STEP, REQUIRED_CI_JOB, RERUN_NEXT_STEP } from "./release-ci-gate.js";
+import { DEFAULT_TIMEOUT_MINUTES, MAX_TIMEOUT_MINUTES, RED_CI_NEXT_STEP, REQUIRED_CI_JOBS, RERUN_NEXT_STEP } from "./release-ci-gate.js";
 
 /** The repository root, resolved from this module's own directory rather than from a caller's cwd. */
 const ROOT = join(import.meta.dirname, "..");
@@ -89,17 +89,17 @@ function jobNames(text: string): string[] {
 }
 
 /**
- * ubuntuTestJobName: the name ci.yml gives the ubuntu leg of its test job. It reads the job's one
- * four-space `name:` line, fills the os placeholder with ubuntu-latest, and requires exactly one
- * `os: [` line whose list holds ubuntu-latest as an element. It returns null when the job, that name
- * line or that os list is missing, or when the filled-in name still holds a workflow expression (for
- * example a second matrix dimension). Null fails the agreement test, so a shape it cannot read fails
- * rather than passes (review WR-11). It also returns null when the job's block has an `exclude:` or
- * `include:` line, because a matrix exclude or include can drop or change the ubuntu leg and this
- * helper does not read either (review IN-27); a step key with either name also gives null, which
- * fails closed.
+ * testJobNames: every name ci.yml gives its test job over the os matrix, in the list's order (phase
+ * 50, D-01: the release gate requires each of them). It reads the job's one four-space `name:` line,
+ * requires exactly one `os: [` line, and fills the os placeholder of the name with each element of
+ * that list. It returns null when the job, that name line or that os list is missing, when the list
+ * is empty, or when a filled-in name still holds a workflow expression (for example a second matrix
+ * dimension). Null fails the agreement test, so a shape it cannot read fails rather than passes
+ * (review WR-11). It also returns null when the job's block has an `exclude:` or `include:` line,
+ * because a matrix exclude or include can drop or change a leg and this helper does not read either
+ * (review IN-27); a step key with either name also gives null, which fails closed.
  */
-function ubuntuTestJobName(text: string): string | null {
+function testJobNames(text: string): string[] | null {
   const block = jobBlock(text, "test");
   if (block.some((line) => /^\s*(exclude|include):/.test(line))) return null;
   const nameLines = block.filter((line) => /^ {4}name:/.test(line));
@@ -107,10 +107,13 @@ function ubuntuTestJobName(text: string): string | null {
   const osLines = block.filter((line) => /^\s*os:\s*\[/.test(line));
   if (osLines.length !== 1) return null;
   const list = /\[([^\]]*)\]/.exec(osLines[0]);
-  if (list === null || !list[1].split(",").map((item) => item.trim()).includes("ubuntu-latest")) return null;
-  const name = nameLines[0].replace(/^ {4}name:/, "").trim().replace(/\$\{\{\s*matrix\.os\s*\}\}/g, "ubuntu-latest");
-  if (name === "" || name.includes("${{")) return null;
-  return name;
+  if (list === null) return null;
+  const oses = list[1].split(",").map((item) => item.trim()).filter((item) => item !== "");
+  if (oses.length === 0) return null;
+  const template = nameLines[0].replace(/^ {4}name:/, "").trim();
+  const names = oses.map((os) => template.replace(/\$\{\{\s*matrix\.os\s*\}\}/g, os));
+  if (names.some((name) => name === "" || name.includes("${{"))) return null;
+  return names;
 }
 
 /**
@@ -318,25 +321,33 @@ describe("the helpers read the shapes they claim to read (planted inputs)", () =
     ].join("\n");
   const REAL_OS = "        os: [ubuntu-latest, windows-latest]";
 
-  it("ubuntuTestJobName fills the os placeholder of the real shape and of a renamed job", () => {
-    expect(ubuntuTestJobName(ciShape("    name: test (${{ matrix.os }})", REAL_OS))).toBe("test (ubuntu-latest)");
-    expect(ubuntuTestJobName(ciShape("    name: unit (${{ matrix.os }})", REAL_OS))).toBe("unit (ubuntu-latest)");
+  it("testJobNames fills the os placeholder with every os of the real shape and of a renamed job", () => {
+    expect(testJobNames(ciShape("    name: test (${{ matrix.os }})", REAL_OS))).toEqual(["test (ubuntu-latest)", "test (windows-latest)"]);
+    expect(testJobNames(ciShape("    name: unit (${{ matrix.os }})", REAL_OS))).toEqual(["unit (ubuntu-latest)", "unit (windows-latest)"]);
   });
 
-  it("ubuntuTestJobName gives null for a second matrix dimension and for an os list without ubuntu-latest", () => {
-    expect(ubuntuTestJobName(ciShape("    name: test (${{ matrix.os }}, ${{ matrix.node }})", REAL_OS))).toBeNull();
-    expect(ubuntuTestJobName(ciShape("    name: test (${{ matrix.os }})", "        os: [windows-latest]"))).toBeNull();
+  it("testJobNames gives null for a second matrix dimension and for an empty os list, and one name for a one-os list", () => {
+    expect(testJobNames(ciShape("    name: test (${{ matrix.os }}, ${{ matrix.node }})", REAL_OS))).toBeNull();
+    expect(testJobNames(ciShape("    name: test (${{ matrix.os }})", "        os: []"))).toBeNull();
+    // A list that drops a leg gives fewer names, which the agreement test below then fails.
+    expect(testJobNames(ciShape("    name: test (${{ matrix.os }})", "        os: [windows-latest]"))).toEqual(["test (windows-latest)"]);
   });
 
-  it("ubuntuTestJobName gives null with no test job, or a test job with no four-space name line", () => {
-    expect(ubuntuTestJobName(planted)).toBeNull();
-    expect(ubuntuTestJobName(ciShape(null, REAL_OS))).toBeNull();
+  it("testJobNames gives a third name for a third os, so the agreement with REQUIRED_CI_JOBS fails until the gate lists it (D-01)", () => {
+    const names = testJobNames(ciShape("    name: test (${{ matrix.os }})", "        os: [ubuntu-latest, windows-latest, macos-latest]"));
+    expect(names).toEqual(["test (ubuntu-latest)", "test (windows-latest)", "test (macos-latest)"]);
+    expect(new Set(names)).not.toEqual(new Set(REQUIRED_CI_JOBS));
   });
 
-  it("ubuntuTestJobName gives null when the test job's matrix has an exclude or an include (review IN-27)", () => {
+  it("testJobNames gives null with no test job, or a test job with no four-space name line", () => {
+    expect(testJobNames(planted)).toBeNull();
+    expect(testJobNames(ciShape(null, REAL_OS))).toBeNull();
+  });
+
+  it("testJobNames gives null when the test job's matrix has an exclude or an include (review IN-27)", () => {
     const realName = "    name: test (${{ matrix.os }})";
-    expect(ubuntuTestJobName(ciShape(realName, REAL_OS, ["        exclude:", "          - os: ubuntu-latest"]))).toBeNull();
-    expect(ubuntuTestJobName(ciShape(realName, REAL_OS, ["        include:", "          - os: ubuntu-latest", "            node: 22"]))).toBeNull();
+    expect(testJobNames(ciShape(realName, REAL_OS, ["        exclude:", "          - os: ubuntu-latest"]))).toBeNull();
+    expect(testJobNames(ciShape(realName, REAL_OS, ["        include:", "          - os: ubuntu-latest", "            node: 22"]))).toBeNull();
   });
 });
 
@@ -628,11 +639,11 @@ describe(".github/workflows/release.yml: the packed-install gate and the staged 
 });
 
 describe(".github/workflows/release.yml: the ci-passed job reads CI's result on the tagged commit (plan 46-13, WR-03)", () => {
-  it("needs gates, times out at 120 minutes, and holds exactly contents: read and actions: read", () => {
+  it("needs gates, times out at 270 minutes, and holds exactly contents: read and actions: read (D-02)", () => {
     const job = jobBlock(RELEASE, "ci-passed");
     expect(job).toContain("    needs: gates");
     expect(job).toContain("    runs-on: ubuntu-latest");
-    expect(job).toContain("    timeout-minutes: 120");
+    expect(job).toContain("    timeout-minutes: 270");
     const at = job.indexOf("    permissions:");
     expect(at, "the job declares its own permissions").toBeGreaterThan(0);
     const perms: string[] = [];
@@ -674,9 +685,13 @@ describe(".github/workflows/release.yml: the ci-passed job reads CI's result on 
   });
 });
 
-describe("ci.yml still produces the job name the release gate requires (plan 46-20, WR-11)", () => {
-  it("the ubuntu leg of ci.yml's test job is named exactly REQUIRED_CI_JOB", () => {
-    expect(ubuntuTestJobName(CI)).toBe(REQUIRED_CI_JOB);
+describe("ci.yml's test matrix produces exactly the job names the release gate requires (plan 46-20, WR-11; phase 50, D-01)", () => {
+  it("the set of names ci.yml's test job gives over its os matrix equals REQUIRED_CI_JOBS, in both directions", () => {
+    const names = testJobNames(CI);
+    expect(names, "ci.yml's test job is in a shape testJobNames reads").not.toBeNull();
+    // No duplicate names, so the set comparison below sees every leg.
+    expect(new Set(names).size).toBe((names ?? []).length);
+    expect(new Set(names)).toEqual(new Set(REQUIRED_CI_JOBS));
   });
 });
 
@@ -890,7 +905,7 @@ describe("the gate script, release.yml and CONTRIBUTING.md state the same run-le
 
     it(`${label} names startup_failure and the at-once fail on a run that completed without the job (WR-10)`, () => {
       expect(flat).toContain("startup_failure");
-      expect(flat).toContain("completed without a test (ubuntu-latest) job fails the gate at once");
+      expect(flat).toContain("completed without one of the required jobs fails the gate at once");
     });
   }
 
@@ -925,41 +940,42 @@ describe("the gate script, release.yml and CONTRIBUTING.md state the per-run che
     expect(flatOf(GATE)).toContain("a run that completed timed_out without that job takes the re-run step");
   });
 
-  it("CONTRIBUTING.md step 2 checks the test (ubuntu-latest) job of each run before tagging (WR-12)", () => {
-    expect(CONTRIBUTING).toContain(`select(.name == "${REQUIRED_CI_JOB}")`);
+  it("CONTRIBUTING.md step 2 checks both required test jobs of each run before tagging (WR-12, D-01)", () => {
+    expect(CONTRIBUTING).toContain("select(.name == $n)");
+    expect(CONTRIBUTING).toContain(`(${REQUIRED_CI_JOBS.map((job) => `"${job}"`).join(", ")}) as $n`);
     // Plan 46-21 replaced the field-list and every-run assertions that stood here (review WR-13).
     expect(CONTRIBUTING).not.toContain("re-run any that was cancelled");
   });
 });
 
-describe("CONTRIBUTING.md step 2 prints each run's own state beside its ubuntu job's, says what each line means and gives the lasting reason (plan 46-21, WR-13, IN-28)", () => {
+describe("CONTRIBUTING.md step 2 prints each run's own state beside each test job's, says what each line means and gives the lasting reason (plan 46-21, WR-13, IN-28; phase 50, D-01)", () => {
   const viewLines = CONTRIBUTING.split("\n").filter((line) => line.includes('gh run view "$id"'));
   const occurrences = (text: string, part: string): number => text.split(part).length - 1;
 
   it("the check asks for each run's own status and conclusion and prints them before the job (WR-13)", () => {
     expect(viewLines).toHaveLength(1);
     expect(viewLines[0]).toContain("--json databaseId,headBranch,status,conclusion,jobs");
-    expect(viewLines[0]).toContain("\\(.status)/\\(.conclusion): " + REQUIRED_CI_JOB + ' "');
+    expect(viewLines[0]).toContain('\\(.status)/\\(.conclusion): " + ');
   });
 
-  it("every job name in the check is REQUIRED_CI_JOB (WR-13)", () => {
+  it("the job names in the check are exactly REQUIRED_CI_JOBS, each once (WR-13, D-01)", () => {
     expect(viewLines).toHaveLength(1);
-    expect(occurrences(viewLines[0], REQUIRED_CI_JOB)).toBe(2);
-    expect(occurrences(viewLines[0], "test (")).toBe(2);
+    for (const job of REQUIRED_CI_JOBS) expect(occurrences(viewLines[0], job), job).toBe(1);
+    expect(occurrences(viewLines[0], "test (")).toBe(REQUIRED_CI_JOBS.length);
   });
 
   it("step 2 says what each line means (WR-13)", () => {
     const flat = flatOf(CONTRIBUTING);
-    expect(flat).toContain("each run must end with completed/success for its ubuntu job");
+    expect(flat).toContain("each run must end with completed/success for both its test jobs");
     expect(flat).toContain("check again before you tag if you can");
-    expect(flat).toContain("the run is completed and its ubuntu job shows missing");
-    // Bullets 1 and 3: a green ubuntu job is ready whatever the run concludes; re-run only a completed run (review IN-31).
+    expect(flat).toContain("the run is completed and a test job shows missing");
+    // Bullets 1 and 3: green test jobs are ready whatever the run concludes; re-run only a completed run (review IN-31).
     expect(flat).toContain("that run is ready, whatever its own conclusion");
     expect(flat).toContain("once the run is completed, re-run it");
   });
 
   it("step 2 gives the lasting reason the run conclusion is not enough (IN-28)", () => {
-    expect(flatOf(CONTRIBUTING)).toContain("includes the test (windows-latest) leg, which the gate ignores");
+    expect(flatOf(CONTRIBUTING)).toContain("includes every job of the run, such as packed-install, so it does not show whether both test jobs passed");
   });
 
   it("the old step-2 wording is gone (WR-13, IN-28)", () => {
@@ -1004,22 +1020,45 @@ describe("CONTRIBUTING.md step 2 checks the commit is on GitHub's main before th
     expect(flat).toContain("if no run is listed a few minutes after the push, open the actions tab for that push and find out why before you tag");
     // The tag push starts the ci run the gate waits for, so a commit with no branch-push run can
     // still pass; the reason to look first is that the same cause would stop that run (review IN-35).
-    expect(flat).toContain("whatever stopped that run would also stop the run the tag push starts, which ci-passed waits for until its 90-minute deadline");
+    expect(flat).toContain("whatever stopped that run would also stop the run the tag push starts, which ci-passed waits for until its 250-minute deadline");
     expect(flat).not.toContain("a release run on a commit with no ci run cannot pass ci-passed");
     expect(flat).not.toContain("if the commit is not on main yet");
     expect(flat).not.toContain("and the gate would wait: push it");
   });
 });
 
-describe("the gate header, release.yml and CONTRIBUTING.md give the lasting reason the gate ignores the windows leg (plan 46-22, IN-30)", () => {
+describe("the gate header, release.yml and CONTRIBUTING.md say the windows leg is required since phase 50 and give the new wait (plan 46-22, IN-30; phase 50, D-01, D-02)", () => {
   for (const [label, text] of [
     ["scripts/release-ci-gate.ts", GATE],
     [".github/workflows/release.yml", RELEASE],
     ["CONTRIBUTING.md", CONTRIBUTING],
   ] as const) {
+    const flat = flatOf(text);
+
     it(`${label} does not rest on a claim that holds only today (IN-30)`, () => {
-      expect(flatOf(text)).not.toContain("every run today");
-      expect(flatOf(text)).not.toContain("failure today");
+      expect(flat).not.toContain("every run today");
+      expect(flat).not.toContain("failure today");
+    });
+
+    it(`${label} says the windows leg is required since phase 50 (D-01)`, () => {
+      expect(flat).toContain("is required since phase 50");
+    });
+
+    it(`${label} no longer says the windows leg is not required or names the old wait (D-01, D-02)`, () => {
+      for (const old of [
+        "leg is not required",
+        "windows leg is not counted",
+        "it ignores the windows leg",
+        "which the gate ignores",
+        "never holds the gate and never fails it",
+        "up to 90 minutes",
+        "90-minute",
+        "timeout of 120",
+        "120-minute",
+        "1 to 110",
+      ]) {
+        expect(flat, `${label} still says '${old}'`).not.toContain(old);
+      }
     });
   }
 
@@ -1027,9 +1066,8 @@ describe("the gate header, release.yml and CONTRIBUTING.md give the lasting reas
     ["scripts/release-ci-gate.ts", GATE],
     [".github/workflows/release.yml", RELEASE],
   ] as const) {
-    it(`${label} gives the lasting reason the gate ignores the windows leg (IN-30)`, () => {
+    it(`${label} keeps the phase 46 reason the windows leg was once left out (IN-30)`, () => {
       expect(flatOf(text)).toContain("failed every run when this gate was written");
-      expect(flatOf(text)).toContain("would tie every release to that leg");
     });
   }
 });

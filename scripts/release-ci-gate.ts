@@ -36,15 +36,16 @@
 // WHY THE TWO TEST JOBS AND NOT THE RUN'S CONCLUSION. A `ci` run's own conclusion includes every
 // job of the run, such as packed-install, not only the suite. The gate therefore reads the test
 // jobs by name. When phase 46 wrote it, the `test (windows-latest)` leg was outside that phase's
-// scope (46-CONTEXT: CAP-02, HOST-02) and failed every run (review IN-30), so the gate required
-// `test (ubuntu-latest)` alone and ignored the windows leg.
+// scope (46-CONTEXT: CAP-02, HOST-02) and failed every run when this gate was written (review
+// IN-30), so the gate required `test (ubuntu-latest)` alone and ignored the windows leg.
 //
 // PHASE 50 (2026-12-22; D-01, WIN-02). Phase 50 made the windows leg green: full ci run
-// 50977787082 on win/50-skips at f2fb4844 concluded success on both test legs. The gate now
-// requires both, REQUIRED_CI_JOBS, and judges each one by the same rules (WHAT COUNTS): a red,
-// cancelled, timed-out or missing `test (windows-latest)` job fails the gate, naming that job, and a
-// windows job still queued or running holds it. The windows leg takes far longer than the ubuntu
-// one, so the wait and the ci-passed timeout grew with it (WHY IT WAITS).
+// 50977787082 on win/50-skips at f2fb4844 concluded success on both test legs. The windows leg is
+// required since phase 50: the gate requires both jobs, REQUIRED_CI_JOBS, and judges each one by
+// the same rules (WHAT COUNTS). A red, cancelled, timed-out or missing `test (windows-latest)` job
+// fails the gate, naming that job, and a windows job still queued or running holds it. The windows
+// leg takes far longer than the ubuntu one, so the wait and the ci-passed timeout grew with it (WHY
+// IT WAITS).
 //
 // The gate finds the jobs by their exact names, REQUIRED_CI_JOBS, which ci.yml builds from its test
 // job's name line and its os matrix list. scripts/release-workflow.test.ts fails when the two stop

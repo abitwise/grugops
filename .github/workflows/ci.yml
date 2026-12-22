@@ -3,11 +3,16 @@
 # Created in Phase 20 plan 20-04 (SC-2 Windows proof). RESEARCH flagged a CI workflow as
 # [ASSUMED] to exist — it did NOT. This file is created honestly; it does not fake any result.
 #
-# The windows-latest leg exists for ONE specific reason: to EXECUTE the SC-2
+# The windows-latest leg was added in Phase 20 to EXECUTE the SC-2
 # `unlinkSync`-then-`renameSync` branch in scripts/context-io.ts on a real Windows runner
 # (Windows MoveFileEx is not atomic and rejects rename-onto-existing with EPERM/EEXIST/EACCES;
 # that branch only runs on Windows). The deterministic unit test in scripts/context-io.test.ts
 # carries the logic proof on every OS; this matrix makes the cross-platform claim real, not asserted.
+#
+# Since Phase 50 (D-01, WIN-02) the windows-latest leg runs the whole vitest suite and the release
+# requires it: scripts/release-ci-gate.ts counts the `test (windows-latest)` job beside
+# `test (ubuntu-latest)`, so a tag on a commit whose Windows leg is red does not stage. The
+# freshness, build-parity and repo gates stay ubuntu-only (D-03).
 #
 # HONESTY CARVE-OUT (no fabrication): a GREEN windows-latest run proves the Windows code branch
 # executes and the concurrent-writer/render tests pass on Windows. It does NOT prove atomicity over
@@ -77,7 +82,8 @@ jobs:
       # green. Pinning the order costs seconds and removes a whole class of future reordering risk.
       #
       # Ubuntu-scoped for the same reason as the later freshness block: path-separator and
-      # line-ending surface, with Windows kept to the SC-2 atomicity proof.
+      # line-ending surface. The Windows leg runs the whole suite, which the release requires
+      # since Phase 50 (D-01); this gate stays ubuntu-only (D-03).
       - name: Freshness gate before any build (ubuntu only)
         if: matrix.os == 'ubuntu-latest'
         run: npm run freshness
@@ -181,7 +187,8 @@ jobs:
 
       # Run the full vitest suite EXCLUDING the live claude-CLI e2e lane (scripts/e2e). That lane
       # spends tokens and can hang on an authed box; it is NOT a CI gate. On windows-latest this is
-      # the step that exercises the SC-2 unlink-then-rename branch (paths normalized via node:path).
+      # the step that exercises the SC-2 unlink-then-rename branch (paths normalized via node:path),
+      # and since Phase 50 the whole suite on Windows, which the release gate requires (D-01, WIN-02).
       - name: Vitest (e2e lane excluded)
         run: npx vitest run --exclude '**/scripts/e2e/**' --reporter=default --reporter=json --outputFile.json=.tmp-build/vitest-report.json
 
@@ -199,7 +206,8 @@ jobs:
           if-no-files-found: warn
 
       # ubuntu-only: the four freshness gates + the three repo gates. Scoped to one OS to avoid
-      # path-separator drift in the freshness diffs; Windows stays scoped to the atomicity proof.
+      # path-separator drift in the freshness diffs. The Windows leg runs the whole suite and the
+      # release requires it since Phase 50 (D-01); these gates stay ubuntu-only (D-03).
       - name: Freshness gates + repo gates (ubuntu only)
         if: matrix.os == 'ubuntu-latest'
         run: |
@@ -618,7 +626,8 @@ jobs:
   # windows-latest, the README's `npx.cmd` form under Windows PowerShell 5.1, and the Node floor on
   # real Node 20.
   #
-  # WHAT MUST BE GREEN FOR PHASE 46. Only the jobs this call runs. The windows-latest leg of the
-  # `test` job above stays out of scope for Phase 46 (CAP-02); its state is recorded, not required.
+  # WHAT MUST BE GREEN. The jobs this call runs, and since Phase 50 (D-01, WIN-02) both legs of the
+  # `test` job above: the release gate requires `test (windows-latest)` beside `test (ubuntu-latest)`.
+  # In Phase 46 the windows-latest leg of the `test` job was out of scope (CAP-02) and only recorded.
   packed-install:
     uses: ./.github/workflows/packed-install.yml
