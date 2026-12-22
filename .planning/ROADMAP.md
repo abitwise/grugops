@@ -265,7 +265,7 @@ Plans:
   4. The 45-06 graft-protection test ("a .git/info/grafts file cutting the parent still gives descendant") runs unskipped and passes on Windows, recorded against 45-UAT test 5 (WIN-04)
   5. `.planning/WINDOWS.md` matches the green CI run, reconciled from that run and not by hand (WIN-05)
 
-**Plans:** 12/16 plans executed
+**Plans:** 13/16 plans executed
 
 Plans:
 **Wave 1**
@@ -305,7 +305,7 @@ Plans:
 - [x] 50-12-PLAN.md — close on a ci run on main with both legs green: 45-UAT test 5, todos, WINDOWS.md reconciliation through gsd-tools, scratch branches deleted (WIN-01 to WIN-05)
 
 **Wave 13** *(blocked on Wave 12 completion; gap closure: hidden Windows passes, 50-SECURITY T-50-33 and T-50-36)*
-- [ ] 50-13-PLAN.md — tracer: the record-truth L1 pointer cases reported skipped on windows-latest (W50 id, ctx.skip, TRIAGE row), the report reader's `--log` check of a CI job log, and the silent-skip census over every tracked test file (WIN-01)
+- [x] 50-13-PLAN.md — tracer: the record-truth L1 pointer cases reported skipped on windows-latest (W50 id, ctx.skip, TRIAGE row), the report reader's `--log` check of a CI job log, and the silent-skip census over every tracked test file (WIN-01)
 
 **Wave 14** *(blocked on Wave 13 completion)*
 - [ ] 50-14-PLAN.md — the scripts sites: T-50-36's five sites, adapters-freshness, the frontmatter Ruby-loader cases and the runnable-ref sites, proven by probe with the log check (WIN-01, WIN-03)
@@ -377,7 +377,7 @@ Plans:
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
 | 49. Safe runs, recovery and claim check | v3.2 | 24/24 | Closed by human decision D-35 (verification gaps_found 27/29, no override; round-5 review rows to backlog 999.19) | 2026-12-19 |
-| 50. Windows CI green | v3.2 | 12/16 | In Progress | - |
+| 50. Windows CI green | v3.2 | 13/16 | In Progress | - |
 | 51. Branching model | v3.2 | 0/0 | Not started | - |
 | 52. Host roadmap | v3.2 | 0/0 | Not started | - |
 | 53. Dynamic role, multi-host red-team and release 3.2.0 | v3.2 | 0/0 | Not started | - |
