@@ -120,7 +120,7 @@ The check "No Windows case counts as passed without running" (WIN-01 "never hidd
 - [x] Feedback latency < 180s
 - [x] `nyquist_compliant: true` set in frontmatter (2026-12-23, plan 50-16: the WIN-01 "never hidden" gap is automated)
 
-**Approval:** validated 2026-12-23 by the execute-phase orchestrator against ci run 51307278980 on `main` (head 8a4681f5): 45 map rows green, no open gap. Not a named human's acceptance. Before that: validated 2026-12-22 by the execute-phase orchestrator against ci run 51058299991 on `main` (head a0718dc7): 34 map rows green, one WIN-01 gap recorded as manual-only (PARTIAL). Not a named human's acceptance.
+**Approval:** validated 2026-12-23 by the execute-phase orchestrator against ci run 51307278980 on `main` (head 8a4681f5): 44 map rows green, no open gap. Not a named human's acceptance. Before that: validated 2026-12-22 by the execute-phase orchestrator against ci run 51058299991 on `main` (head a0718dc7): 34 map rows green, one WIN-01 gap recorded as manual-only (PARTIAL). Not a named human's acceptance.
 
 ## Validation Audit 2026-12-22
 
