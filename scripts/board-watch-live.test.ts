@@ -60,7 +60,6 @@ import {
   mkdtempSync,
   readFileSync,
   realpathSync,
-  renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -73,6 +72,7 @@ import {
   INTERVAL_HARD_FLOOR_MS,
   WATCH_DIRS,
 } from "./board-dashboard.js";
+import { atomicWrite } from "./context-io.js";
 // The PUBLISHED version, read from the module rather than retyped here (plan 32-33).
 import { SCHEMA_VERSION } from "./board-model.js";
 // The board's subpath, read from the reader's own table rather than retyped here (D-13 step 2).
@@ -207,9 +207,6 @@ type Live = {
 function delay(ms: number): Promise<void> {
   return new Promise<void>((resolve) => setTimeout(resolve, ms));
 }
-
-/** Monotonically increasing, so two temp siblings in one millisecond cannot collide. */
-let tempSequence = 0;
 
 /**
  * Spawn the COMPILED dashboard against a throwaway copy of the fixture, following its stdout.
@@ -359,10 +356,8 @@ function startLive(forcedDirs: readonly string[] = []): Live {
 function atomicEdit(live: Live, marker: string): number {
   const board = join(live.dir, FIXED_SUBPATHS.board);
   const body = live.originalBoard.replace(BOARD_ANCHOR, `${BOARD_ANCHOR} ${marker}`);
-  const temp = `${board}.tmp-${process.pid}-${Date.now()}-${(tempSequence += 1)}`;
   const at = Date.now();
-  writeFileSync(temp, body, "utf8");
-  renameSync(temp, board);
+  atomicWrite(board, body);
   return at;
 }
 
