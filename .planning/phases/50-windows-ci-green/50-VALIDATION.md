@@ -86,6 +86,8 @@ created: "2026-12-20"
 | 50-16-02 | 16 | 16 | WIN-01 | T-50-46 | no Windows case counts as passed without running: every Windows-only skip and printed skip row has an id | tool | on that run's files: reader `--skipped-not-in --triage` (820 skips), `--log --log-not-in --triage` (0 rows without an id), `--require-pass` the census case on both legs (exit 0 each) | ✅ | ✅ green |
 | 50-16-03 | 16 | 16 | WIN-05 | T-50-47, T-50-48 | only ledger row 321 changes; only win/50-* branches are deleted | tool + human-check | `gsd-tools windows status` shows 321 waived with its W50 id; `git ls-remote --heads origin 'win/50-*'` prints nothing | ✅ | ✅ green |
 
+One fix was made between plans 50-15 and 50-16 and has no task id: W50-T261 (commit 53c338c1), the DEBOUNCE case of `scripts/board-watch-live.test.ts` (WIN-01, harness). Automated check: `npx vitest run scripts/board-watch-live.test.ts`; it passed on both legs of ci run 51307278980. The failure was intermittent, so the evidence is also the measured cause in windows-probe 51275851995.
+
 *Task IDs filled by the planner on 2026-12-20 and renumbered when plans 05 and 06 were split into 05 to 10 (revision 1, same day); the phase-tool paths are under `.planning/phases/50-windows-ci-green/`. Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
 ---
@@ -118,7 +120,7 @@ The check "No Windows case counts as passed without running" (WIN-01 "never hidd
 - [x] Feedback latency < 180s
 - [x] `nyquist_compliant: true` set in frontmatter (2026-12-23, plan 50-16: the WIN-01 "never hidden" gap is automated)
 
-**Approval:** validated 2026-12-22 by the execute-phase orchestrator against ci run 51058299991 on `main` (head a0718dc7): 34 map rows green, one WIN-01 gap recorded as manual-only (PARTIAL). Not a named human's acceptance.
+**Approval:** validated 2026-12-23 by the execute-phase orchestrator against ci run 51307278980 on `main` (head 8a4681f5): 45 map rows green, no open gap. Not a named human's acceptance. Before that: validated 2026-12-22 by the execute-phase orchestrator against ci run 51058299991 on `main` (head a0718dc7): 34 map rows green, one WIN-01 gap recorded as manual-only (PARTIAL). Not a named human's acceptance.
 
 ## Validation Audit 2026-12-22
 
@@ -138,4 +140,12 @@ The check "No Windows case counts as passed without running" (WIN-01 "never hidd
 
 The one gap is the WIN-01 "never hidden" gap that the 2026-12-22 audit escalated. Evidence: ci push run 51307278980 on `main` (head 8a4681f5), `test (windows-latest)` job 158497065200 and `test (ubuntu-latest)` job 158497065809, both `success`.
 
-Recorded as: Phase 50 executor close-out, CI evidence; not a named human's acceptance. The Approval line above is the 2026-12-22 statement and is unchanged.
+Recorded as: Phase 50 executor close-out, CI evidence; not a named human's acceptance. The Approval line above was brought up to date by the /gsd-validate-phase run of the same day, which found no further gap.
+
+## Validation Audit 2026-12-23
+
+| Metric | Count |
+|---|---|
+| Gaps found | 0 |
+| Resolved | 0 |
+| Escalated | 0 |
