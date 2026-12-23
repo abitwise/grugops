@@ -1,7 +1,7 @@
 ---
 phase: "50"
 slug: "windows-ci-green"
-status: draft
+status: verified
 # threats_open = count of OPEN threats at or above workflow.security_block_on severity (the blocking gate)
 threats_open: 0
 asvs_level: 1
@@ -142,6 +142,7 @@ This section is CI evidence recorded by the Phase 50 executor. It is not a secur
 |------------|---------------|--------|------|--------|
 | 2026-12-22 | 39 | 37 | 2 | gsd-security-auditor (opus), ASVS L1, block_on high; evidence ci run 51058299991 |
 | 2026-12-23 | 49 | 49 | 0 | Phase 50 executor close-out (plan 50-16), not a security audit; evidence ci run 51307278980 |
+| 2026-12-23 | 49 | 49 | 0 | /gsd-secure-phase by the execute-phase orchestrator: short-circuit (0 open, register written at plan time, ASVS L1), no auditor agent; the mitigations of T-50-39 to T-50-48 were looked up in the code and on GitHub |
 
 ---
 
@@ -150,6 +151,14 @@ This section is CI evidence recorded by the Phase 50 executor. It is not a secur
 - [x] All threats have a disposition (mitigate / accept / transfer)
 - [x] Accepted risks documented in Accepted Risks Log
 - [x] `threats_open: 0` confirmed (T-50-33 and T-50-36 closed on ci run 51307278980; executor close-out, plan 50-16)
-- [ ] `status: verified` set in frontmatter
+- [x] `status: verified` set in frontmatter (2026-12-23, /gsd-secure-phase)
 
-**Approval:** pending (blocked on T-50-33 and T-50-36)
+**Approval:** verified 2026-12-23 by the execute-phase orchestrator through /gsd-secure-phase, at ASVS L1 depth: 49 threats, 0 open. Not a named human's acceptance. AR-50-01 and AR-50-02 still have no named acceptance on record.
+
+## Security Audit 2026-12-23
+
+| Metric | Count |
+|---|---|
+| Threats found | 49 |
+| Closed | 49 |
+| Open | 0 |
