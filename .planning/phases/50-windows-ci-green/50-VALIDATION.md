@@ -4,7 +4,7 @@ slug: "windows-ci-green"
 # status lifecycle: draft (seeded by plan-phase) → validated (set by validate-phase §6)
 # audit-milestone §5.5 distinguishes NOT-VALIDATED (draft) from PARTIAL (validated + nyquist_compliant: false) (#2117)
 status: validated
-nyquist_compliant: false
+nyquist_compliant: true
 wave_0_complete: true
 created: "2026-12-20"
 ---
@@ -74,6 +74,17 @@ created: "2026-12-20"
 | 50-12-01 | 12 | 12 | WIN-01, WIN-02, WIN-03 | T-50-30 | human pushes main; executor reads the run | ci on main | both `test (` jobs of the ci push run on main concluded success | n/a (checkpoint) | ✅ green |
 | 50-12-02 | 12 | 12 | WIN-04, WIN-01 | T-50-28 | evidence from the one green run, CI evidence not an acceptance | tool | reader `--require-pass` the graft case and `--skipped-not-in --triage` on the main reports; D-16/D-18 `git diff --quiet f56198bc..HEAD` | ✅ | ✅ green |
 | 50-12-03 | 12 | 12 | WIN-05 | T-50-28, T-50-29, T-50-30 | ledger marks only with a green run id; backup and diff | tool + human-check | `node 50-ledger-scan.mjs`; `gsd-tools windows status --pick ok`; no win/50-* branch on origin | ✅ (created by the task) | ✅ green |
+| 50-13-01 | 13 | 13 | WIN-01 | T-50-40, T-50-41 | a printed skip row without a W50 id fails the log check, and an unreadable or empty log never passes; pushes only win/50-hidden | unit + Windows probe | `npx vitest run install/record-truth.test.ts`; reader `--log --triage` over probe 51145796352 (exit 0) and `--log --log-not-in` over run 51058299991 (exit 1, as required) | ✅ | ✅ green |
+| 50-13-02 | 13 | 13 | WIN-01 | T-50-39 | a new print-and-return or platform-return site in any tracked test file outside scripts/e2e/ turns the suite red | unit (tdd) | `npx vitest run scripts/check-platform-shapes.test.ts install/mode-census.test.ts`; reader `--require-pass` the census cases | ✅ (created by the task) | ✅ green |
+| 50-14-01 | 14 | 14 | WIN-01 | T-50-42 | the T-50-36 cases are reported skipped, not passed | unit | `npx vitest run scripts/claim.test.ts scripts/check-nul-bytes.test.ts scripts/nonblocking-reader-parity.test.ts scripts/check-platform-shapes.test.ts`; the forced-absent run lists the three named cases as skipped | ✅ | ✅ green |
+| 50-14-02 | 14 | 14 | WIN-01, WIN-03 | T-50-42 | a case without its loader or its FIFO is reported skipped; the time-limit and tree-kill cases are unchanged | unit | `npx vitest run scripts/frontmatter.test.ts`, then `scripts/adapters-freshness.test.ts scripts/runnable-ref/run-bounded.test.ts scripts/runnable-ref/state-check.test.ts scripts/check-platform-shapes.test.ts` | ✅ | ✅ green |
+| 50-14-03 | 14 | 14 | WIN-01, WIN-03 | T-50-42, T-50-43 | no scripts/ site is left in the census open list; pushes only win/50-hidden | unit + Windows probe | reader `--files ... --log --log-not-in --triage` over probes 51186856596 and 51185974395 (exit 0 each) | ✅ | ✅ green |
+| 50-15-01 | 15 | 15 | WIN-01 | T-50-44 | B2 (T-50-33) and three FIFO cases are reported skipped, not passed | unit | `npx vitest run install/install.test.ts`, then `install/host-entries.test.ts install/target-rules.test.ts install/installer-kit-home.test.ts install/packed-install.test.ts scripts/check-platform-shapes.test.ts` | ✅ | ✅ green |
+| 50-15-02 | 15 | 15 | WIN-01 | T-50-44 | the 29 special-file FIFO cases are reported skipped; partial arms print their id | unit | `npx vitest run install/ledger.test.ts install/installer-special-files.test.ts install/installer-prune.test.ts scripts/uat-gate-exit-contract.test.ts scripts/check-platform-shapes.test.ts` | ✅ | ✅ green |
+| 50-15-03 | 15 | 15 | WIN-01 | T-50-44, T-50-45 | the census has no open list; pushes only win/50-hidden | unit + Windows probe | reader `--require-pass` the census case; reader `--files ... --log --log-not-in --triage` over probes 51191052973 and 51193442606 (exit 0 each) | ✅ | ✅ green |
+| 50-16-01 | 16 | 16 | WIN-01, WIN-02, WIN-03 | T-50-48 | human pushes main; executor reads the run | ci on main | both `test (` jobs of ci push run 51307278980 on main concluded success | n/a (checkpoint) | ✅ green |
+| 50-16-02 | 16 | 16 | WIN-01 | T-50-46 | no Windows case counts as passed without running: every Windows-only skip and printed skip row has an id | tool | on that run's files: reader `--skipped-not-in --triage` (820 skips), `--log --log-not-in --triage` (0 rows without an id), `--require-pass` the census case on both legs (exit 0 each) | ✅ | ✅ green |
+| 50-16-03 | 16 | 16 | WIN-05 | T-50-47, T-50-48 | only ledger row 321 changes; only win/50-* branches are deleted | tool + human-check | `gsd-tools windows status` shows 321 waived with its W50 id; `git ls-remote --heads origin 'win/50-*'` prints nothing | ✅ | ✅ green |
 
 *Task IDs filled by the planner on 2026-12-20 and renumbered when plans 05 and 06 were split into 05 to 10 (revision 1, same day); the phase-tool paths are under `.planning/phases/50-windows-ci-green/`. Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
@@ -93,7 +104,8 @@ created: "2026-12-20"
 |----------|-------------|------------|-------------------|
 | `.planning/WINDOWS.md` reconciled from the green CI run | WIN-05 | the ledger is reconciled through the `gsd-tools windows` commands against a real CI run | run `gsd-tools windows status` against the green run, then `fixed`/`waive` each derived row |
 | A red Windows leg fails the CI run on `main` | WIN-02 | needs a real `ci` push run on GitHub | read the `ci` run on `main`; both test legs must be `success` and the gate must require both |
-| No Windows case counts as passed without running (WIN-01 "never hidden") | WIN-01 | PARTIAL, no automated guard. The silent-return grep (50-07) covers four files only. The `test (windows-latest)` log of ci run 51058299991 (job 157647743100) has 116 printed `SKIPPED` lines; 51 have no W50 id, from about 11 test files listed in `deferred-items.md` § Plan 50-12. At least the three L1 pointer cases at `install/record-truth.test.ts:453-457` print and return, so the report counts them `passed`. Closing this means changing those test files (a W50 id and `ctx.skip`), which is implementation work, so it goes to the verifier and not to the Nyquist auditor (choice made by the user on 2026-12-22). | `gh run view --job 157647743100 --log \| grep SKIPPED`; for each line without `W50-T`, read the case and confirm it calls `ctx.skip` rather than returning |
+
+The check "No Windows case counts as passed without running" (WIN-01 "never hidden") was a PARTIAL manual row here until 2026-12-23 and is now automated: map rows 50-13-01 to 50-16-03. The census case `every scanned test file is free of an untagged silent-skip site` in `scripts/check-platform-shapes.test.ts` runs in the suite on both legs. The by-name check and the log check of `50-probe-report.mjs` ran on ci run 51307278980 and are run by hand on a later run. The census does not catch a bare return with no printed row and no platform condition, or a print through an alias.
 
 ---
 
@@ -104,7 +116,7 @@ created: "2026-12-20"
 - [x] Wave 0 covers all MISSING references
 - [x] No watch-mode flags
 - [x] Feedback latency < 180s
-- [ ] `nyquist_compliant: true` set in frontmatter (left false: the WIN-01 "never hidden" gap in Manual-Only Verifications)
+- [x] `nyquist_compliant: true` set in frontmatter (2026-12-23, plan 50-16: the WIN-01 "never hidden" gap is automated)
 
 **Approval:** validated 2026-12-22 by the execute-phase orchestrator against ci run 51058299991 on `main` (head a0718dc7): 34 map rows green, one WIN-01 gap recorded as manual-only (PARTIAL). Not a named human's acceptance.
 
@@ -115,3 +127,15 @@ created: "2026-12-20"
 | Gaps found | 1 |
 | Resolved | 0 |
 | Escalated | 1 |
+
+## Validation Audit 2026-12-23
+
+| Metric | Count |
+|---|---|
+| Gaps found | 1 |
+| Resolved | 1 |
+| Escalated | 0 |
+
+The one gap is the WIN-01 "never hidden" gap that the 2026-12-22 audit escalated. Evidence: ci push run 51307278980 on `main` (head 8a4681f5), `test (windows-latest)` job 158497065200 and `test (ubuntu-latest)` job 158497065809, both `success`.
+
+Recorded as: Phase 50 executor close-out, CI evidence; not a named human's acceptance. The Approval line above is the 2026-12-22 statement and is unchanged.

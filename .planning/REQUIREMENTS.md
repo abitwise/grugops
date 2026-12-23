@@ -66,7 +66,7 @@ Design rule for the whole milestone (research): the role byte budget is 68,000 B
 
 ### Windows
 
-- [ ] **WIN-01**: `test (windows-latest)` passes on `main`; every file that failed in the 3.1.0 run is triaged as harness, product or platform, with no bulk skips and a recorded reason for any skip.
+- [x] **WIN-01**: `test (windows-latest)` passes on `main`; every file that failed in the 3.1.0 run is triaged as harness, product or platform, with no bulk skips and a recorded reason for any skip.
 - [x] **WIN-02**: The `windows-latest` test job is blocking once green.
 - [x] **WIN-03**: The `run-bounded.js` tests, including the process-tree kill, pass on `windows-latest`.
 - [x] **WIN-04**: The 45-06 graft-protection test ("a .git/info/grafts file cutting the parent still gives descendant") runs unskipped and passes on Windows, recorded against 45-UAT test 5.
@@ -121,7 +121,7 @@ Which phases cover which requirements. Filled during roadmap creation.
 | RECOV-05 | Phase 49 | Complete (phase closed by decision D-35; requirement met per 49-VERIFICATION.md) |
 | UNQ-01 | Phase 49 | Complete (phase closed by decision D-35; requirement met per 49-VERIFICATION.md) |
 | TIDY-01 | Phase 49 | Complete (phase closed by decision D-35; requirement met per 49-VERIFICATION.md) |
-| WIN-01 | Phase 50 | Pending (hidden Windows passes: 50-SECURITY T-50-33, T-50-36) |
+| WIN-01 | Phase 50 | Complete (ci 51307278980, plan 50-16) |
 | WIN-02 | Phase 50 | Complete |
 | WIN-03 | Phase 50 | Complete |
 | WIN-04 | Phase 50 | Complete |

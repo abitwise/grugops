@@ -35,6 +35,11 @@
   a skip; none was read here. `UNKNOWN - verify` which of them are silent skips on Windows. A later pass would read
   each and give the silent ones a W50 id and `ctx.skip`, as plans 50-07 to 50-10 did.
 
+- **Closed by plans 50-13 to 50-15, seen on ci run 51307278980 (main, 8a4681f5; plan 50-16, 2026-12-23).** The census in
+  scripts/check-platform-shapes.test.ts read every tracked test file outside scripts/e2e/ and found 37 such sites in 15
+  files. Each now ends through `ctx.skip` with a W50 id, or is a tagged and pinned arm of a case that had already
+  asserted. The census has no open list and passed on both legs of that run.
+
 ## Plan 50-12
 
 - **Printed skips without a W50 id in the green run (out of scope for 50-12; extends the plan 50-10 entry above).** The
@@ -50,3 +55,8 @@
   return, so the JSON report counts them `passed` (WINDOWS.md row 321 stays open for this). Which of the others are a
   whole case returning (a silent pass) and which are one arm of a case that still asserts is `UNKNOWN - verify`. A later
   pass would read each and give a silent one a W50 id and `ctx.skip`, as plans 50-07 to 50-10 did.
+
+- **Closed by plans 50-13 to 50-15, seen on ci run 51307278980 (main, 8a4681f5; plan 50-16, 2026-12-23).** The Windows job
+  log (job 158497065200), read with `50-probe-report.mjs --log` against the Ubuntu log, has 97 Windows-only printed
+  skip rows and none without a W50 id. The 43 cases that were silent passes in run 51058299991 are reported skipped by
+  name. The `loader rejects` lines are printed by both legs, so they are not Windows-only (W50-T252).

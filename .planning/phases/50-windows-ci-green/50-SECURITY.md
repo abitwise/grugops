@@ -3,7 +3,7 @@ phase: "50"
 slug: "windows-ci-green"
 status: draft
 # threats_open = count of OPEN threats at or above workflow.security_block_on severity (the blocking gate)
-threats_open: 2
+threats_open: 0
 asvs_level: 1
 created: "2026-12-22"
 ---
@@ -69,13 +69,23 @@ created: "2026-12-22"
 | T-50-30 | Elevation of privilege | branch deletion | high | mitigate | only names returned by `git ls-remote --heads origin 'win/50-*'` are deleted; main and tags are never touched (D-12) (50-12) | closed |
 | T-50-31 | Repudiation | Windows skips in scripts/runnable-ref tests | high | mitigate | each skip has a W50 id at its site and a TRIAGE row; an `EPERM rename` is called platform only after the open handle in the same process was looked for; a probe that s... (50-05) | closed |
 | T-50-32 | Elevation of privilege | scratch push | high | mitigate | pushes only to `win/50-runnables`, never main, never force; only windows-probe.yml is started (D-12) (50-05) | closed |
-| T-50-33 | Repudiation | other kept skips in the four files | high | mitigate | each kept win32 skip has a W50 id at its site or condition and a TRIAGE row; a capability reason stays only after the probe showed it missing (50-07) | open |
+| T-50-33 | Repudiation | other kept skips in the four files | high | mitigate | each kept win32 skip has a W50 id at its site or condition and a TRIAGE row; a capability reason stays only after the probe showed it missing (50-07); closed by plan 50-15: ci run 51307278980 (main, 8a4681f5), Windows job 158497065200: census `every scanned test file is free of an untagged silent-skip site` passed on both legs; the log check found no unlabeled row | closed |
 | T-50-34 | Repudiation | kept install skips | high | mitigate | every kept win32 skip in the 14 files has a W50 id at its site or condition and a TRIAGE row; a capability reason stays only after a probe showed the capability missin... (50-08) | closed |
 | T-50-35 | Elevation of privilege | scratch push | high | mitigate | pushes only to `win/50-skips`, never main, never force; only windows-probe.yml is started (D-12) (50-08) | closed |
-| T-50-36 | Repudiation | kept skips in top-level scripts and hooks tests | high | mitigate | every kept win32 skip has a W50 id at its site or condition and a TRIAGE row; a capability reason stays only after a probe showed it missing; the graft case is pinned ... (50-09) | open |
+| T-50-36 | Repudiation | kept skips in top-level scripts and hooks tests | high | mitigate | every kept win32 skip has a W50 id at its site or condition and a TRIAGE row; a capability reason stays only after a probe showed it missing; the graft case is pinned ... (50-09); closed by plan 50-14: ci run 51307278980 (main, 8a4681f5), Windows job 158497065200: census `every scanned test file is free of an untagged silent-skip site` passed on both legs; the log check found no unlabeled row | closed |
 | T-50-37 | Elevation of privilege | scratch push | high | mitigate | pushes only to `win/50-skips`, never main, never force; only windows-probe.yml is started (D-12) (50-09) | closed |
 | T-50-38 | Elevation of privilege | scratch push | high | mitigate | pushes only to `win/50-skips`, never main, never force; only windows-probe.yml is started (D-12) (50-10) | closed |
-| T-50-SC | Tampering | npm installs | low | accept | no package is added; `npm ci` installs only the committed lockfile, on the runner (all 12 plans) | closed |
+| T-50-39 | Repudiation | the silent-skip census | high | mitigate | AST rules over every tracked test file outside scripts/e2e/ (`git ls-files`, floor and two named members); tags are a closed set pinned per file in SKIP_CENSUS_TAGGED; synthetic cases B1 to B8 failed first; a throwaway site turned it red naming its file and line; no open list since 50-15; passed on both legs of ci run 51307278980 (50-13) | closed |
+| T-50-40 | Repudiation | the 50-probe-report.mjs log check | high | mitigate | exit 2 on an unreadable or empty log; exit 1 on run 51058299991, with 58 unlabeled rows; with `--triage` every W50 id must name a table row; exit 0 on ci run 51307278980, 97 Windows-only rows, 0 without an id (50-13) | closed |
+| T-50-41 | Elevation of privilege | scratch push | high | mitigate | pushes only to `win/50-hidden`, never main, never force; the one workflow started was windows-probe.yml, run 51145796352 (D-12) (50-13) | closed |
+| T-50-42 | Repudiation | silent passes in top-level scripts and runnable-ref tests | high | mitigate | 21 of the 24 sites end through ctx.skip with a W50 id and a TRIAGE row, 3 are tagged and pinned; probes 51186856596 and 51185974395 at 547ef9fa: 0 failed, no printed row without an id; confirmed on ci run 51307278980 (50-14) | closed |
+| T-50-43 | Elevation of privilege | scratch push | high | mitigate | pushes only to `win/50-hidden`, never main, never force; only windows-probe.yml was started (D-12) (50-14) | closed |
+| T-50-44 | Repudiation | silent passes in install tests | high | mitigate | 10 of the 13 sites end through ctx.skip with a W50 id and a TRIAGE row, 3 are tagged and pinned; the open list is deleted; probes 51191052973 and 51193442606 at c229cc09: 0 failed, no printed row without an id; confirmed on ci run 51307278980 (50-15) | closed |
+| T-50-45 | Elevation of privilege | scratch push | high | mitigate | pushes only to `win/50-hidden`, never main, never force; only windows-probe.yml was started (D-12) (50-15) | closed |
+| T-50-46 | Repudiation | 50-SECURITY, 50-VALIDATION and REQUIREMENTS updates | high | mitigate | the four evidence checks exited 0 on the files of ci run 51307278980 before any record changed; each record names the run and says it is CI evidence; `status` and Approval here are left to /gsd-secure-phase; no human acceptance is written (50-16) | closed |
+| T-50-47 | Tampering | the WINDOWS.md ledger writer | medium | mitigate | backup before the one `windows waive 321` call; the diff after it shows only row 321, the open and waived counts and `last_updated`; the reason names W50-T246 and ci run 51307278980 (50-16) | closed |
+| T-50-48 | Elevation of privilege | scratch-branch deletion | high | mitigate | one branch deleted, `win/50-hidden`, the only name `git ls-remote --heads origin 'win/50-*'` printed; origin/main unchanged at 8a4681f5 before and after; nothing was pushed to main (D-12) (50-16) | closed |
+| T-50-SC | Tampering | npm installs | low | accept | no package is added; `npm ci` installs only the committed lockfile, on the runner (all 16 plans) | closed |
 
 *Status: open · closed · open — below high threshold (non-blocking)*
 *Severity: critical > high > medium > low — only open threats at or above workflow.security_block_on count toward threats_open*
@@ -83,33 +93,34 @@ created: "2026-12-22"
 
 ### Open threats (blocking)
 
-Both have the same fault. On windows-latest, a whole test case prints a `SKIPPED` line and then `return`s, so the vitest report counts it `passed`. These cases have no W50 id and no 50-TRIAGE row. The evidence is ci run 51058299991 on `main` (head a0718dc7) and its Windows job 157647743100.
+None. T-50-33 and T-50-36 were open from 2026-12-22 to 2026-12-23 and are closed by plans 50-13 to 50-16.
 
-- **T-50-33** (the four 50-07 files): `install/install.test.ts:10674-10690` (B2). Line 10686 prints `SKIPPED B2 end-to-end ...` on the case-insensitive runner temp folder and line 10690 returns. The Windows report gives the case status `passed`. This also contradicts 50-07-SUMMARY's claim that no case in the four files returns early on win32.
-- **T-50-36** (top-level scripts and hooks tests): each case below prints a `platform=win32` SKIPPED line and returns:
-  - `scripts/claim.test.ts:301-311`
-  - `scripts/claim.test.ts:420-432`
-  - `scripts/check-platform-shapes.test.ts:807-820`
-  - `scripts/check-nul-bytes.test.ts:286-290`
-  - `scripts/nonblocking-reader-parity.test.ts:825-841`
+**What was open.** Both had the same fault. On windows-latest, a whole test case printed a `SKIPPED` line and then returned, so the vitest report counted it `passed`. These cases had no W50 id and no 50-TRIAGE row. The evidence was ci run 51058299991 on `main` (head a0718dc7), Windows job 157647743100. The named human chose block-and-fix on 2026-12-22, and the fix went to gap-closure plans.
 
-  hooks/ has no such site.
+- **T-50-33** (the four 50-07 files): `install/install.test.ts` B2. This contradicted 50-07-SUMMARY's claim that no case in the four files returns early on win32.
+- **T-50-36** (top-level scripts and hooks tests): two cases in `scripts/claim.test.ts`, one each in `scripts/check-platform-shapes.test.ts` and `scripts/check-nul-bytes.test.ts`, and two in `scripts/nonblocking-reader-parity.test.ts`. hooks/ had no such site.
 
-The fix 50-07 used applies here: give each site a W50 id, a `ctx.skip` with the observed reason and a 50-TRIAGE row.
+**What closed the sites.**
 
-**Outside every stated mitigation, read literally (no threat opened; the fix should still cover them):**
-- `install/record-truth.test.ts:453-457` (WINDOWS.md row 321)
-- `install/host-entries.test.ts:832-842`
-- `install/target-rules.test.ts:161-170`
-- two partial arms in `install/ledger.test.ts`
-- `install/installer-kit-home.test.ts`
-- `install/installer-special-files.test.ts`
+| Plan | Sites |
+|------|-------|
+| 50-13 | `install/record-truth.test.ts`, three L1 pointer cases (W50-T246; WINDOWS.md row 321); also the log check and the silent-skip census |
+| 50-14 | the 24 sites under `scripts/`, among them every T-50-36 site (W50-T247 to W50-T252, and W50-T135 for the run-bounded FIFO stage) |
+| 50-15 | the 13 sites under `install/`, among them B2 of T-50-33 (W50-T255 to W50-T259, and W50-T205); it also deleted the census open list |
 
-Whether the `scripts/frontmatter.test.ts` "loader rejects" lines are Windows-only is `UNKNOWN - verify`.
+The sites listed here before as outside every stated mitigation (record-truth, host-entries, target-rules, ledger, installer-kit-home, installer-special-files) are covered by the same plans. The `scripts/frontmatter.test.ts` "loader rejects" lines are printed by both legs, so they are not Windows-only (W50-T252).
 
-**Two threats closed on the narrower reading:** T-50-14 and T-50-19 were closed on their plans' own scope, which is the skips those plans added over reds. Read word for word ("Windows skips ... in install/", "Windows skips in scripts and hooks"), both would also be open, making threats_open 4.
+**Closing evidence.** ci push run **51307278980** on `main` (head 8a4681f5): `test (windows-latest)` job 158497065200 and `test (ubuntu-latest)` job 158497065809, both `success`. All checks below ran on that run's own reports and logs.
 
-The named human chose block-and-fix on 2026-12-22 (this session). The fix goes to a gap-closure plan.
+- By name: 820 Windows-only skips, each with a line in 50-TRIAGE.md. 43 of them were counted passed in run 51058299991.
+- Log: 97 Windows-only printed skip rows, 0 without a W50 id.
+- Census: `every scanned test file is free of an untagged silent-skip site` passed on both legs.
+
+The census has stated limits: it does not catch a bare return with no printed row and no platform condition, or a print through an alias.
+
+**T-50-14 and T-50-19.** These were closed on 2026-12-22 on their plans' own scope, the skips those plans added over reds. With this run they also hold when read word for word: every kept win32 skip has an id.
+
+This section is CI evidence recorded by the Phase 50 executor. It is not a security audit and not a named human's acceptance.
 
 ---
 
@@ -130,6 +141,7 @@ The named human chose block-and-fix on 2026-12-22 (this session). The fix goes t
 | Audit Date | Threats Total | Closed | Open | Run By |
 |------------|---------------|--------|------|--------|
 | 2026-12-22 | 39 | 37 | 2 | gsd-security-auditor (opus), ASVS L1, block_on high; evidence ci run 51058299991 |
+| 2026-12-23 | 49 | 49 | 0 | Phase 50 executor close-out (plan 50-16), not a security audit; evidence ci run 51307278980 |
 
 ---
 
@@ -137,7 +149,7 @@ The named human chose block-and-fix on 2026-12-22 (this session). The fix goes t
 
 - [x] All threats have a disposition (mitigate / accept / transfer)
 - [x] Accepted risks documented in Accepted Risks Log
-- [ ] `threats_open: 0` confirmed (2 open: T-50-33, T-50-36)
+- [x] `threats_open: 0` confirmed (T-50-33 and T-50-36 closed on ci run 51307278980; executor close-out, plan 50-16)
 - [ ] `status: verified` set in frontmatter
 
 **Approval:** pending (blocked on T-50-33 and T-50-36)
