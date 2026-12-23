@@ -4,7 +4,7 @@ slug: "windows-ci-green"
 # status lifecycle: draft (seeded by plan-phase) → validated (set by validate-phase §6)
 # audit-milestone §5.5 distinguishes NOT-VALIDATED (draft) from PARTIAL (validated + nyquist_compliant: false) (#2117)
 status: validated
-nyquist_compliant: true
+nyquist_compliant: false
 wave_0_complete: true
 created: "2026-12-20"
 ---
@@ -118,9 +118,9 @@ The check "No Windows case counts as passed without running" (WIN-01 "never hidd
 - [x] Wave 0 covers all MISSING references
 - [x] No watch-mode flags
 - [x] Feedback latency < 180s
-- [x] `nyquist_compliant: true` set in frontmatter (2026-12-23, plan 50-16: the WIN-01 "never hidden" gap is automated)
+- [ ] `nyquist_compliant: true` set; undone the same day after 50-VERIFICATION. Earlier entry: in frontmatter (2026-12-23, plan 50-16: the WIN-01 "never hidden" gap is automated)
 
-**Approval:** validated 2026-12-23 by the execute-phase orchestrator against ci run 51307278980 on `main` (head 8a4681f5): 44 map rows green, no open gap. Not a named human's acceptance. Before that: validated 2026-12-22 by the execute-phase orchestrator against ci run 51058299991 on `main` (head a0718dc7): 34 map rows green, one WIN-01 gap recorded as manual-only (PARTIAL). Not a named human's acceptance.
+**Approval:** withdrawn 2026-12-23 after 50-VERIFICATION: WIN-01 "never hidden" is PARTIAL again, because `scripts/check-foundation-guards.test.ts:16254` and `scripts/kit-model.test.ts:1648` pass on Windows without asserting and the census cannot see them. Earlier entry: validated 2026-12-23 by the execute-phase orchestrator against ci run 51307278980 on `main` (head 8a4681f5): 44 map rows green, no open gap. Not a named human's acceptance. Before that: validated 2026-12-22 by the execute-phase orchestrator against ci run 51058299991 on `main` (head a0718dc7): 34 map rows green, one WIN-01 gap recorded as manual-only (PARTIAL). Not a named human's acceptance.
 
 ## Validation Audit 2026-12-22
 
@@ -147,5 +147,13 @@ Recorded as: Phase 50 executor close-out, CI evidence; not a named human's accep
 | Metric | Count |
 |---|---|
 | Gaps found | 0 |
+| Resolved | 0 |
+| Escalated | 0 |
+
+## Validation Audit 2026-12-23
+
+| Metric | Count |
+|---|---|
+| Gaps found | 1 |
 | Resolved | 0 |
 | Escalated | 0 |

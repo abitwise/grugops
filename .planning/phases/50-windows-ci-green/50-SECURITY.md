@@ -1,9 +1,9 @@
 ---
 phase: "50"
 slug: "windows-ci-green"
-status: verified
+status: draft
 # threats_open = count of OPEN threats at or above workflow.security_block_on severity (the blocking gate)
-threats_open: 0
+threats_open: 1
 asvs_level: 1
 created: "2026-12-22"
 ---
@@ -72,7 +72,7 @@ created: "2026-12-22"
 | T-50-33 | Repudiation | other kept skips in the four files | high | mitigate | each kept win32 skip has a W50 id at its site or condition and a TRIAGE row; a capability reason stays only after the probe showed it missing (50-07); closed by plan 50-15: ci run 51307278980 (main, 8a4681f5), Windows job 158497065200: census `every scanned test file is free of an untagged silent-skip site` passed on both legs; the log check found no unlabeled row | closed |
 | T-50-34 | Repudiation | kept install skips | high | mitigate | every kept win32 skip in the 14 files has a W50 id at its site or condition and a TRIAGE row; a capability reason stays only after a probe showed the capability missin... (50-08) | closed |
 | T-50-35 | Elevation of privilege | scratch push | high | mitigate | pushes only to `win/50-skips`, never main, never force; only windows-probe.yml is started (D-12) (50-08) | closed |
-| T-50-36 | Repudiation | kept skips in top-level scripts and hooks tests | high | mitigate | every kept win32 skip has a W50 id at its site or condition and a TRIAGE row; a capability reason stays only after a probe showed it missing; the graft case is pinned ... (50-09); closed by plan 50-14: ci run 51307278980 (main, 8a4681f5), Windows job 158497065200: census `every scanned test file is free of an untagged silent-skip site` passed on both legs; the log check found no unlabeled row | closed |
+| T-50-36 | Repudiation | kept skips in top-level scripts and hooks tests | high | mitigate | every kept win32 skip has a W50 id at its site or condition and a TRIAGE row; a capability reason stays only after a probe showed it missing; the graft case is pinned ... (50-09); closed by plan 50-14: ci run 51307278980 (main, 8a4681f5), Windows job 158497065200: census `every scanned test file is free of an untagged silent-skip site` passed on both legs; the log check found no unlabeled row ; reopened 2026-12-23 by 50-VERIFICATION: `scripts/check-foundation-guards.test.ts:16254` and `scripts/kit-model.test.ts:1648` return after an unreadable-directory setup that Windows does not honour, counted passed with no W50 id | open |
 | T-50-37 | Elevation of privilege | scratch push | high | mitigate | pushes only to `win/50-skips`, never main, never force; only windows-probe.yml is started (D-12) (50-09) | closed |
 | T-50-38 | Elevation of privilege | scratch push | high | mitigate | pushes only to `win/50-skips`, never main, never force; only windows-probe.yml is started (D-12) (50-10) | closed |
 | T-50-39 | Repudiation | the silent-skip census | high | mitigate | AST rules over every tracked test file outside scripts/e2e/ (`git ls-files`, floor and two named members); tags are a closed set pinned per file in SKIP_CENSUS_TAGGED; synthetic cases B1 to B8 failed first; a throwaway site turned it red naming its file and line; no open list since 50-15; passed on both legs of ci run 51307278980 (50-13) | closed |
@@ -93,7 +93,7 @@ created: "2026-12-22"
 
 ### Open threats (blocking)
 
-None. T-50-33 and T-50-36 were open from 2026-12-22 to 2026-12-23 and are closed by plans 50-13 to 50-16.
+**T-50-36 is open again (2026-12-23, 50-VERIFICATION).** On windows-latest in ci run 51307278980, `scripts/check-foundation-guards.test.ts:16254` and `scripts/kit-model.test.ts:1648` were counted `passed` without running their assertions, with no W50 id and no 50-TRIAGE row. Both make a directory with mode 000 and return when it can still be read, which is the case on Windows. The census does not see them. The rest of this section is the record written before that finding; T-50-33 stays closed.
 
 **What was open.** Both had the same fault. On windows-latest, a whole test case printed a `SKIPPED` line and then returned, so the vitest report counted it `passed`. These cases had no W50 id and no 50-TRIAGE row. The evidence was ci run 51058299991 on `main` (head a0718dc7), Windows job 157647743100. The named human chose block-and-fix on 2026-12-22, and the fix went to gap-closure plans.
 
@@ -143,6 +143,7 @@ This section is CI evidence recorded by the Phase 50 executor. It is not a secur
 | 2026-12-22 | 39 | 37 | 2 | gsd-security-auditor (opus), ASVS L1, block_on high; evidence ci run 51058299991 |
 | 2026-12-23 | 49 | 49 | 0 | Phase 50 executor close-out (plan 50-16), not a security audit; evidence ci run 51307278980 |
 | 2026-12-23 | 49 | 49 | 0 | /gsd-secure-phase by the execute-phase orchestrator: short-circuit (0 open, register written at plan time, ASVS L1), no auditor agent; the mitigations of T-50-39 to T-50-48 were looked up in the code and on GitHub |
+| 2026-12-23 | 49 | 48 | 1 | execute-phase orchestrator after 50-VERIFICATION: T-50-36 reopened |
 
 ---
 
@@ -150,10 +151,10 @@ This section is CI evidence recorded by the Phase 50 executor. It is not a secur
 
 - [x] All threats have a disposition (mitigate / accept / transfer)
 - [x] Accepted risks documented in Accepted Risks Log
-- [x] `threats_open: 0` confirmed (T-50-33 and T-50-36 closed on ci run 51307278980; executor close-out, plan 50-16)
-- [x] `status: verified` set in frontmatter (2026-12-23, /gsd-secure-phase)
+- [ ] `threats_open: 0` confirmed; undone the same day, T-50-36 is open again. Earlier entry: (T-50-33 and T-50-36 closed on ci run 51307278980; executor close-out, plan 50-16)
+- [ ] `status: verified` set in frontmatter (set 2026-12-23 and undone the same day)
 
-**Approval:** verified 2026-12-23 by the execute-phase orchestrator through /gsd-secure-phase, at ASVS L1 depth: 49 threats, 0 open. Not a named human's acceptance. AR-50-01 and AR-50-02 still have no named acceptance on record.
+**Approval:** withdrawn 2026-12-23, blocked on T-50-36. Earlier entry: verified 2026-12-23 by the execute-phase orchestrator through /gsd-secure-phase, at ASVS L1 depth: 49 threats, 0 open. Not a named human's acceptance. AR-50-01 and AR-50-02 still have no named acceptance on record.
 
 ## Security Audit 2026-12-23
 
@@ -162,3 +163,11 @@ This section is CI evidence recorded by the Phase 50 executor. It is not a secur
 | Threats found | 49 |
 | Closed | 49 |
 | Open | 0 |
+
+## Security Audit 2026-12-23
+
+| Metric | Count |
+|---|---|
+| Threats found | 49 |
+| Closed | 48 |
+| Open | 1 |
