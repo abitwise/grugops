@@ -1383,6 +1383,10 @@ $ node .planning/phases/50-windows-ci-green/50-ledger-scan.mjs
 338; after: open 232, waived 30, fixed 76, total 338. The scan after the calls lists the 13 rows of classes (b) and (d)
 (100, 115, 163, 211, 213, 230, 237, 253, 270, 315, 318, 321, 322).
 
+Plan 50-16 (2026-12-23) moved row 321 from class (b) to class (c) on ci run 51307278980, so the classes are now 26, 7, 3
+and 5. Ledger counts after that call: open 231, waived 31, fixed 76, total 338. No other ledger row changed; the diff
+against `.tmp-build/w50/WINDOWS.md.bak16` shows row 321, the counts and `last_updated`.
+
 Flagged assumption (WIN-05, not probed): a row that states a Windows-OS question without any of the pattern's words is
 missed. Widen the pattern in `50-ledger-scan.mjs` and re-run to find such a row.
 
@@ -1422,7 +1426,7 @@ missed. Widen the pattern in `50-ledger-scan.mjs` and re-run to find such a row.
 | 318 | b | none | n/a | Left open. The two IN-03 cases (an edited kit file at 0600 or 0664 backed up with those bits) are skipped by name on windows-latest in this run, and the read-only bit of a backup is not covered by a Windows case. Waits for a Windows case on the read-only attribute, as the row's remedy says. |
 | 319 | a | `windows fixed 319` | 51058299991 | install/ledger.test.ts on windows-latest: 61 passed, 0 failed, 0 skipped; `treeRecord gives a file its file record, a link its link record` and `backupContentRecord: a file's bytes and mode, a tree, a link` passed by name. The product link readback ran too: uninstall-removal's link cases (`the link install makes at each path is exactly the kit source path`, outside directory, dangling, loop) passed by name. |
 | 320 | a | `windows fixed 320` | 51058299991 | install/canonical-path.test.ts on windows-latest: 88 passed, 0 failed, 0 skipped, and the job log has no SKIPPED line from that file, so the isOwnLink host cases ran there. |
-| 321 | b | none | n/a | Left open. The two L1 pointer-file writable-mode rows are reported `passed` in the JSON report, but on Windows they print a SKIPPED line and return (`hostCapabilityOrSkip` at install/record-truth.test.ts:453-457; the job log has `SKIPPED shape="POSIX permission bits beyond read-only" position="install/record-truth.test.ts: L1 pointer ..."` for CLAUDE.md, .gitignore and .github/copilot-instructions.md). So the mode comparison is still not reached on Windows. Waits for a Windows case on a mode Windows stores; recorded in deferred-items.md. |
+| 321 | c | `windows waive 321 "<reason>"` | 51307278980 | No longer an open cause: diagnosed as W50-T246 (platform). Windows keeps only the read-only attribute of a file, so no writable mode change can be stored there. The three L1 pointer cases (CLAUDE.md, .gitignore, .github/copilot-instructions.md) are reported skipped by name on windows-latest in this run (job 158497065200) and passed on ubuntu-latest. Plan 50-12 left the row open because the green run 51058299991 counted them passed after a printed skip; plan 50-13 fixed that and plan 50-16 waived the row. Reason recorded in the ledger. |
 | 322 | b | none | n/a | Left open. The seven `agent picker at a terminal` cases are skipped by name on windows-latest in this run (no script(1)); raw-mode behaviour on Windows is not exercised. Waits for a Windows pseudo-terminal harness. |
 | 333 | a | `windows fixed 333` | 51058299991 | `--migrate: on a pre-v3 layout the held old-name runnable is removed and the next ledger drops its record` passed by name on windows-latest (the C1 cause, fixed in plan 50-02). |
 | 334 | a | `windows fixed 334` | 51058299991 | `pathNodes on a real scratch directory: every existing component carries its dev:ino, the missing tail its name only` passed by name on windows-latest; install/installer-kit-home.test.ts 65 passed, 0 failed. |
