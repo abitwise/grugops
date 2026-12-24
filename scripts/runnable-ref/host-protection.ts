@@ -210,7 +210,7 @@
 // English. This is a safety surface.
 
 import { spawnSync } from "node:child_process";
-import { closeSync, constants as fsConstants, existsSync, fstatSync, openSync, readSync, statSync, writeSync, type Stats } from "node:fs";
+import { closeSync, constants as fsConstants, existsSync, fstatSync, openSync, readSync, statSync, writeSync, type BigIntStats } from "node:fs";
 import { join } from "node:path";
 
 // An unexpected failure must never surface as exit 1, which the contract reserves for "at least
@@ -1573,15 +1573,17 @@ function branchVerdict(name: string): Target {
 // and the same file (device and inode) the stat saw, which catches a path swapped between the two.
 // The text is read never past the size that fstat reported. Anything else (absent, not a regular
 // file, too large, swapped, or any error) is undefined: unreadable, and the caller falls through
-// exactly as for an unparseable file. This file may import only node builtins (it is copied alone
+// exactly as for an unparseable file. Both looks ask for bigint: a Windows file id has 64 bits and a
+// plain number is exact only to 2^53, so a swapped file whose id rounds to the first one's would
+// pass for it (Phase 50, W50-T269). This file may import only node builtins (it is copied alone
 // into tools/grugops/), so it restates scripts/context-io.ts readRegularFileOrNull's rule rather
 // than importing it. `O_NONBLOCK` and `O_NOCTTY` are absent on win32, where each flag is 0 (D-15
 // keeps Windows behaviour out of scope).
 const CONFIG_MAX_BYTES = 1024 * 1024;
 function readConfigText(path: string): string | undefined {
-  let before: Stats;
+  let before: BigIntStats;
   try {
-    before = statSync(path);
+    before = statSync(path, { bigint: true });
   } catch {
     return undefined;
   }
@@ -1593,9 +1595,9 @@ function readConfigText(path: string): string | undefined {
     return undefined;
   }
   try {
-    const st = fstatSync(fd);
+    const st = fstatSync(fd, { bigint: true });
     if (!st.isFile() || st.size > CONFIG_MAX_BYTES || st.dev !== before.dev || st.ino !== before.ino) return undefined;
-    const buf = Buffer.alloc(st.size);
+    const buf = Buffer.alloc(Number(st.size));
     let off = 0;
     while (off < buf.length) {
       const n = readSync(fd, buf, off, buf.length - off, off);

@@ -9,9 +9,10 @@
 
 import { describe, it, expect, afterEach } from "vitest";
 import { spawn, spawnSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync, existsSync, lstatSync, symlinkSync, statSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync, existsSync, lstatSync, realpathSync, symlinkSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
+import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import { skipLine, stageShapeOrSkip } from "../check-platform-shapes.js";
 
@@ -2656,13 +2657,15 @@ const DEFAULT_SOURCE = "the documented default";
 const sourceOf = (rel: string): string => `the last "environments" entry of ${rel}`;
 const CONFIG_BOUND = 1024 * 1024;
 
-// Like runCheck, with a 20 s bound: a hang is a finding, never a stalled suite.
-function runBounded(cwd: string): { error: Error | undefined; signal: NodeJS.Signals | null; status: number | null; stdout: string } {
+// Like runCheck, with a 20 s bound: a hang is a finding, never a stalled suite. `preload`, when given, is a module file node
+// loads before the check (plan 50-22).
+function runBounded(cwd: string, preload?: string): { error: Error | undefined; signal: NodeJS.Signals | null; status: number | null; stdout: string } {
   const scratch = mkTmp();
   const fixturePath = join(scratch, "fixture.json");
   const logPath = join(scratch, "calls.log");
   writeFileSync(fixturePath, JSON.stringify(base()));
-  const r = spawnSync("node", [CHECK_JS, "--gh-script", GH_STUB], {
+  const nodeArgs = preload === undefined ? [] : ["--import", pathToFileURL(preload).href];
+  const r = spawnSync("node", [...nodeArgs, CHECK_JS, "--gh-script", GH_STUB], {
     encoding: "utf8",
     cwd,
     timeout: 20_000,
@@ -2680,6 +2683,46 @@ function environmentLine(stdout: string): string {
 function writeConfig(cwd: string, rel: string, name: string): void {
   mkdirSync(dirname(join(cwd, rel)), { recursive: true });
   writeFileSync(join(cwd, rel), JSON.stringify({ environments: [name] }));
+}
+/**
+ * A preload that stages the file ids the config read sees (plan 50-22, W50-T269), in the form of stagedFileIds in
+ * install/install.test.ts: a stat of `at` answers `pathId`, and a stat of a descriptor opened for `at` answers `openedId`.
+ * The id is set on the real result, as a bigint when the caller asked for one, else as the plain number of the same id.
+ * Every other path and descriptor is left alone, so a later candidate is read as it is.
+ */
+function stagedFileIds(at: string, pathId: bigint, openedId: bigint): string {
+  const preload = join(mkTmp(), "staged-file-ids.mjs");
+  writeFileSync(
+    preload,
+    `import fs from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
+const at = ${JSON.stringify(realpathSync.native(at))};
+const { statSync, fstatSync, openSync, closeSync } = fs;
+const nativeRealPath = fs.realpathSync.native;
+const isAt = (path) => { try { return nativeRealPath(path) === at; } catch { return false; } };
+const opened = new Set();
+const withId = (st, id, options) => {
+  if (st !== undefined) st.ino = options?.bigint === true ? id : Number(id);
+  return st;
+};
+fs.statSync = (path, options) => {
+  const st = statSync(path, options);
+  return isAt(path) ? withId(st, ${pathId}n, options) : st;
+};
+fs.openSync = (path, ...rest) => {
+  const fd = openSync(path, ...rest);
+  if (isAt(path)) opened.add(fd);
+  return fd;
+};
+fs.closeSync = (fd) => { opened.delete(fd); closeSync(fd); };
+fs.fstatSync = (fd, options) => {
+  const st = fstatSync(fd, options);
+  return opened.has(fd) ? withId(st, ${openedId}n, options) : st;
+};
+syncBuiltinESMExports();
+`,
+  );
+  return preload;
 }
 // The kind of what sits at a path, without following a symlink.
 function kindAt(p: string): string {
@@ -2765,6 +2808,23 @@ describe("host-protection.js — brief DC-3: a config candidate that is not a re
     expect(environmentLine(r.stdout)).not.toMatch(/^environment big:/);
     expect(statSync(at).size).toBe(Buffer.byteLength(body));
   }, 30_000);
+
+  // Phase 50, plan 50-22 (W50-T269): a Windows file id has 64 bits and a plain number is exact only to 2^53, so ids read as
+  // plain numbers can make a swapped file look like the one the path named. Read, it would name the environment `swapped`.
+  it.each(CONFIG_CANDIDATES.map((rel, i) => [rel, i] as const))("%s swapped for a file whose id rounds to the same number is skipped (W50-T269)", (rel, i) => {
+    const [first, second] = [2n ** 60n, 2n ** 60n + 1n];
+    expect(Number(first), "PREMISE: one plain number").toBe(Number(second));
+    const cwd = stage(i);
+    const at = join(cwd, rel);
+    writeConfig(cwd, rel, "swapped");
+    const same = runBounded(cwd, stagedFileIds(at, first, first));
+    expect(environmentLine(same.stdout), "CONTROL: one id for both looks").toContain(`environment name from ${sourceOf(rel)}`);
+    const r = runBounded(cwd, stagedFileIds(at, first, second));
+    expect(r.error, `the check did not finish: ${r.error?.message}`).toBeUndefined();
+    expect(environmentLine(r.stdout)).toContain(`environment name from ${expectedSource(i)}`);
+    expect(environmentLine(r.stdout)).not.toMatch(/^environment swapped:/);
+    expect(r.status).toBe(0);
+  }, 45_000);
 
   // Controls: a regular file, and a symlink to one, within the bound ARE read, so the skips above
   // are about the file's kind and size and nothing else.

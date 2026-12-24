@@ -1168,14 +1168,15 @@ function runExitCodeContract() {
  * `R-31-19-03`, MEASURED rather than argued. The home-boundary builder discards the platform's
  * `dev:ino` identity set where the home directory and its own parent report the SAME identity,
  * because a degenerate identity would stop the walk at step one. Whether a platform reports
- * degenerate identities is a fact about the platform, so it is measured here and PRINTED.
+ * degenerate identities is a fact about the platform, so it is measured here and PRINTED. The ids
+ * are read as bigint, because a Windows file id is not exact as a plain number (Phase 50, W50-T269).
  */
 function measureDirectoryIdentity() {
     const home = homedir();
     const parent = dirname(home);
     const idOf = (d) => {
         try {
-            const s = statSync(d);
+            const s = statSync(d, { bigint: true });
             return `${String(s.dev)}:${String(s.ino)}`;
         }
         catch (cause) {
