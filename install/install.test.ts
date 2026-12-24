@@ -3738,6 +3738,17 @@ describe("install.js / uninstall.js — single-installer contract (folds install
     expect(installedAdapters(symTarget)).toEqual([]);
   });
 
+  // runWithEnv — one copy-mode install in a child process whose environment the case changes (the temporary folder).
+  // Shared by the two cases below.
+  const runWithEnv = (src: string, target: string, home: string, extra: NodeJS.ProcessEnv) => {
+    const r = spawnSync("node", [INSTALL_JS, "--yes", ...ALL_AGENT_FLAGS], {
+      encoding: "utf8",
+      maxBuffer: 64 * 1024 * 1024,
+      env: { ...process.env, ...piSubagentsEnv(), INSTALL_MODE: "copy", GRUGOPS_SRC: src, GRUGOPS_HOME: home, TARGET: target, ...extra },
+    });
+    return { status: r.status, stdout: r.stdout ?? "", stderr: r.stderr ?? "" };
+  };
+
   it("model delivery: a mirror the installer cannot BUILD is a named finding, never a crash (R-5)", () => {
     // FOUND BY AN INDEPENDENT REVIEW OF THIS PHASE'S DIFF (29.2-03 task 2). The render helper's
     // header promises a discriminated result that never throws, and its `finally` guarantees only
@@ -3751,15 +3762,6 @@ describe("install.js / uninstall.js — single-installer contract (folds install
     // still reach the mirror and crash it. And a crash here lands AFTER the kit and skills classes
     // have written and BEFORE the state seed and the marker — a half-installed target reported by
     // no banner at all.
-    const runWithEnv = (src: string, target: string, home: string, extra: NodeJS.ProcessEnv) => {
-      const r = spawnSync("node", [INSTALL_JS, "--yes", ...ALL_AGENT_FLAGS], {
-        encoding: "utf8",
-        maxBuffer: 64 * 1024 * 1024,
-        env: { ...process.env, ...piSubagentsEnv(), INSTALL_MODE: "copy", GRUGOPS_SRC: src, GRUGOPS_HOME: home, TARGET: target, ...extra },
-      });
-      return { status: r.status, stdout: r.stdout ?? "", stderr: r.stderr ?? "" };
-    };
-
     // ARM 1 — the temp root itself is unusable.
     {
       const src = makeSyntheticSrc();
@@ -3809,6 +3811,39 @@ describe("install.js / uninstall.js — single-installer contract (folds install
       // spelled here twice.
       expect(r.stdout).toContain("agent-factory/roles");
     }
+  });
+
+  it("model delivery: an install whose temporary folder has a non-English name renders every role adapter (Phase 50, review WR-01)", () => {
+    // The installer renders the role agent files in a copy of the kit sources below os.tmpdir(). On Windows that folder
+    // normally sits below the user's profile folder, so its path can hold a letter outside English. The copy fault this
+    // case looks for (see the W50-T005 comment at copyKit in install.ts) exists on Windows only: on Linux and macOS the
+    // case passes with or without the fix, so a green run there says nothing about it.
+    const parent = mkTmp();
+    const name = "tmp-é-ñ";
+    const temp = join(parent, name);
+    mkdirSync(temp);
+    const env = { TMPDIR: temp, TMP: temp, TEMP: temp };
+    // PREMISE, TWO PARTS: the folder is on disk under exactly this name, and a child given these variables uses it.
+    // Without them the case could pass over an ordinary temporary folder.
+    expect(readdirSync(parent), "PREMISE: the folder exists under exactly this name").toEqual([name]);
+    const seen = spawnSync("node", ["-p", "JSON.stringify(require('node:os').tmpdir())"], {
+      encoding: "utf8",
+      env: { ...process.env, ...env },
+    });
+    expect(JSON.parse(seen.stdout), "PREMISE: a child process takes the folder as its temporary folder").toBe(temp);
+
+    const src = makeSyntheticSrc();
+    const target = mkTmp();
+    const r = runWithEnv(src, target, mkTmp(), env);
+    expect(`${r.stdout}${r.stderr}`).not.toContain("the adapter render could not start");
+    expect(r.status, `${r.stdout}${r.stderr}`).toBe(0);
+
+    // The control: the same source installed with this run's own temporary folder.
+    const ordinary = mkTmp();
+    const control = runWithEnv(src, ordinary, mkTmp(), {});
+    expect(control.status, `${control.stdout}${control.stderr}`).toBe(0);
+    expect(installedAdapters(ordinary).length).toBeGreaterThan(0);
+    expect(installedAdapters(target)).toEqual(installedAdapters(ordinary));
   });
 
   it("model delivery: a target whose configuration path is NOT A READABLE FILE installs NOTHING, names the path, and lets every other class complete (R-5)", () => {
