@@ -5,27 +5,27 @@ titles: json
 findings:
   - id: WR-01
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "The installer's adapter render still has the non-ASCII Windows copy fault that the phase fixed for the kit copy"
   - id: WR-02
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "`run-bounded` prints \"process tree killed\" when the Windows kill failed"
   - id: WR-03
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "A failed artifact upload turns a release-blocking test leg red"
   - id: WR-04
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "The `test` job has no `timeout-minutes`, and a release now waits on its Windows leg"
   - id: WR-05
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "The Windows probe is green for a file or test name that does not exist"
   - id: IN-01
     severity: info
-    disposition: open
+    disposition: fixed
     title: "Five cases can still pass without asserting, and the census cannot see them"
   - id: IN-02
     severity: info
@@ -43,7 +43,7 @@ findings:
     severity: info
     disposition: open
     title: "Impossible-state guard: `realPathNative` falls back when `realpathSync.native` is missing"
-open: 10
+open: 4
 total: 10
 recorded: 2026-12-23T13:19:49.551Z
 ---
@@ -52,12 +52,12 @@ recorded: 2026-12-23T13:19:49.551Z
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
-| WR-01 | warning | open | - |
-| WR-02 | warning | open | - |
-| WR-03 | warning | open | - |
-| WR-04 | warning | open | - |
-| WR-05 | warning | open | - |
-| IN-01 | info | open | - |
+| WR-01 | warning | fixed | plan 50-19 (24734205, 9abdc97c); its tests are green in ci run 51636620020 (main, bf85c80e) |
+| WR-02 | warning | fixed | plan 50-18 (b3a86036, f959353b); its tests are green in ci run 51636620020 (main, bf85c80e) |
+| WR-03 | warning | fixed | plan 50-19 (301ccf02); its tests are green in ci run 51636620020 (main, bf85c80e) |
+| WR-04 | warning | fixed | plan 50-19 (301ccf02); its tests are green in ci run 51636620020 (main, bf85c80e) |
+| WR-05 | warning | fixed | plan 50-19 (301ccf02); its tests are green in ci run 51636620020 (main, bf85c80e) |
+| IN-01 | info | fixed | plan 50-17 (2c015249, a53ce361); its tests are green in ci run 51636620020 (main, bf85c80e) |
 | IN-02 | info | open | - |
 | IN-03 | info | open | - |
 | IN-04 | info | open | - |
