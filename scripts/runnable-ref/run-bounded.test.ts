@@ -1042,7 +1042,12 @@ describe("a forged or stale handle stops nothing (plan 49-15, D-25, T-49-69)", (
 // run-bounded itself has no test switch. A command that survives a stop keeps run-bounded's output open, so these cases
 // read that output from files, never through pipes, and end what they left running before they return.
 
-/** What every preload file starts with. `written` waits for a pid file, so no stop comes before its command has started. */
+/**
+ * What every preload file starts with. `written` waits for a pid file, so no stop comes before its command has started.
+ * As run-bounded exits, right after its last line, the pids that still run are written to ALIVE_FILE. That is the moment
+ * the line speaks of, and on Windows it is the last one: there Node ends a child that is not detached when its parent
+ * exits (a kill-on-close job object, libuv src/win/process.c; seen in windows-probe run 51623453604).
+ */
 const SEAM_HEAD = `
 import cp from "node:child_process";
 import fs from "node:fs";
@@ -1054,6 +1059,17 @@ const written = (name) => {
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
   }
 };
+process.on("exit", () => {
+  const alive = [];
+  for (const name of ["PID_FILE", "MEMBER_FILE"]) {
+    try {
+      const pid = Number(fs.readFileSync(process.env[name], "utf8"));
+      process.kill(pid, 0);
+      alive.push(pid);
+    } catch {}
+  }
+  fs.writeFileSync(process.env.ALIVE_FILE, JSON.stringify(alive));
+});
 `;
 
 /** The Windows route on every OS: taskkill is never started, and `answer` (a function body) stands for its result. */
@@ -1108,10 +1124,13 @@ const poll = setInterval(() => {
 
 const THROW_UNEXPECTEDLY = onceStarted('throw new Error("staged fault");');
 
-/** The command: it starts one member of its own group or tree, writes both pids, the member's first, and never ends. */
+/**
+ * The command: it starts one member of its own group or tree, writes both pids, the member's first, and never ends. On
+ * Windows the member is detached, or the job object above would end it with the command; it is still the command's child.
+ */
 const COMMAND_WITH_A_MEMBER =
   "const { spawn } = require('node:child_process'); const fs = require('node:fs');" +
-  `const m = spawn(process.execPath, ['-e', ${JSON.stringify(NEVER_ENDS)}], { stdio: 'ignore' });` +
+  `const m = spawn(process.execPath, ['-e', ${JSON.stringify(NEVER_ENDS)}], { stdio: 'ignore', windowsHide: true, detached: process.platform === 'win32' });` +
   "fs.writeFileSync(process.env.MEMBER_FILE, String(m.pid)); fs.writeFileSync(process.env.PID_FILE, String(process.pid));" +
   NEVER_ENDS;
 
@@ -1131,12 +1150,13 @@ async function endPid(pid: number): Promise<void> {
   expect(await goneWithin(pid, 5000), `process ${pid} of this case still runs after its cleanup`).toBe(true);
 }
 
-/** A stop that was staged: what run-bounded printed, its last line, and the pids of the command and its group member. */
+/** A stop that was staged: what run-bounded printed, its last line, the two pids, and which of them ran as it exited. */
 interface StagedStop {
   readonly r: Ran;
   readonly last: string;
   readonly pid: number;
   readonly member: number;
+  readonly aliveAtExit: readonly number[];
 }
 
 /**
@@ -1160,7 +1180,7 @@ async function withStagedStop(
       ["--import", pathToFileURL(file("seam.mjs")).href, HOST_JS, "--time", String(time), "--", process.execPath, "-e", COMMAND_WITH_A_MEMBER],
       {
         cwd,
-        env: { ...process.env, PATH: path, PID_FILE: file("command.pid"), MEMBER_FILE: file("member.pid") },
+        env: { ...process.env, PATH: path, PID_FILE: file("command.pid"), MEMBER_FILE: file("member.pid"), ALIVE_FILE: file("alive.json") },
         stdio: ["ignore", out, err],
         timeout: 30_000,
       },
@@ -1174,7 +1194,8 @@ async function withStagedStop(
     expect(r.error, `run-bounded did not finish in bounded time\n${ran.stderr}`).toBeUndefined();
     expect(pids, `PREMISE: the command and its member started and wrote their pids\n${ran.stderr}`).not.toContain(null);
     const [pid, member] = pids as [number, number];
-    await check({ r: ran, last: lines(ran).at(-1) ?? "", pid, member });
+    const aliveAtExit = JSON.parse(readFileSync(file("alive.json"), "utf8")) as number[];
+    await check({ r: ran, last: lines(ran).at(-1) ?? "", pid, member, aliveAtExit });
   } finally {
     for (const name of ["command.pid", "member.pid"]) {
       const pid = pidIn(file(name));
@@ -1189,18 +1210,18 @@ describe("the last line says killed only when that is known (review WR-02)", () 
 
   it("Windows route: taskkill cannot start: exit 124, and the line says the tree may still run", async () => {
     const seam = taskkillSeam('return { status: null, signal: null, error: Object.assign(new Error("spawnSync ENOENT"), { code: "ENOENT" }) };');
-    await withStagedStop(seam, ({ r, last, pid }) => {
+    await withStagedStop(seam, ({ r, last, pid, aliveAtExit }) => {
       expect(r.status, r.stderr).toBe(124);
       expect(last).toBe(`run-bounded: stopped at time limit 1 s (the process tree may still run, pid ${pid}; taskkill did not run (ENOENT))`);
-      expect(alive(pid), "PREMISE: the command outlived the stop").toBe(true);
+      expect(aliveAtExit, "PREMISE: the command outlived the stop").toContain(pid);
     });
   });
 
   it("Windows route: taskkill exits 0 but the command does not end: the line says the tree may still run", async () => {
-    await withStagedStop(taskkillSeam("return { status: 0, signal: null };"), ({ r, last, pid }) => {
+    await withStagedStop(taskkillSeam("return { status: 0, signal: null };"), ({ r, last, pid, aliveAtExit }) => {
       expect(r.status, r.stderr).toBe(124);
       expect(last).toBe(`run-bounded: stopped at time limit 1 s (the process tree may still run, pid ${pid})`);
-      expect(alive(pid), "PREMISE: the command outlived the stop").toBe(true);
+      expect(aliveAtExit, "PREMISE: the command outlived the stop").toContain(pid);
     });
   });
 
@@ -1213,10 +1234,10 @@ describe("the last line says killed only when that is known (review WR-02)", () 
     ],
   ] as const) {
     it(`Windows route: taskkill ${label}: the line says the rest of the tree may still run`, async () => {
-      await withStagedStop(taskkillSeam(`${KILL_THE_COMMAND} ${answer}`), ({ r, last, pid, member }) => {
+      await withStagedStop(taskkillSeam(`${KILL_THE_COMMAND} ${answer}`), ({ r, last, pid, member, aliveAtExit }) => {
         expect(r.status, r.stderr).toBe(124);
         expect(last).toBe(`run-bounded: stopped at time limit 1 s (pid ${pid} ended, but the rest of its process tree may still run; ${words})`);
-        expect(alive(member), "PREMISE: the rest of the tree outlived the stop").toBe(true);
+        expect(aliveAtExit, "PREMISE: only the rest of the tree outlived the stop").toEqual([member]);
       });
     });
   }
@@ -1230,19 +1251,19 @@ describe("the last line says killed only when that is known (review WR-02)", () 
 
   it("group route: the kill is refused (EPERM): the line says the tree may still run", async (ctx) => {
     ctx.skip(process.platform === "win32", NO_GROUPS);
-    await withStagedStop(groupKillSeam(REFUSE_THE_KILL), ({ r, last, pid }) => {
+    await withStagedStop(groupKillSeam(REFUSE_THE_KILL), ({ r, last, pid, aliveAtExit }) => {
       expect(r.status, r.stderr).toBe(124);
       expect(last).toBe(`run-bounded: stopped at time limit 1 s (the process tree may still run, pid ${pid})`);
-      expect(alive(pid), "PREMISE: the command outlived the stop").toBe(true);
+      expect(aliveAtExit, "PREMISE: the command outlived the stop").toContain(pid);
     });
   });
 
   it("group route: the command ended but a member of its group still runs: the line says the rest may still run", async (ctx) => {
     ctx.skip(process.platform === "win32", NO_GROUPS);
-    await withStagedStop(groupKillSeam(KILL_ONLY_THE_LEADER), ({ r, last, pid, member }) => {
+    await withStagedStop(groupKillSeam(KILL_ONLY_THE_LEADER), ({ r, last, pid, member, aliveAtExit }) => {
       expect(r.status, r.stderr).toBe(124);
       expect(last).toBe(`run-bounded: stopped at time limit 1 s (pid ${pid} ended, but the rest of its process tree may still run)`);
-      expect(alive(member), "PREMISE: the group member outlived the stop").toBe(true);
+      expect(aliveAtExit, "PREMISE: only the group member outlived the stop").toEqual([member]);
     });
   });
 
@@ -1273,13 +1294,13 @@ describe("the last line says killed only when that is known (review WR-02)", () 
 
   it("group route: an unexpected error whose kill is refused says so in the Error line, with exit 125", async (ctx) => {
     ctx.skip(process.platform === "win32", NO_GROUPS);
-    await withStagedStop(groupKillSeam(REFUSE_THE_KILL) + THROW_UNEXPECTEDLY, ({ r, last, pid }) => {
+    await withStagedStop(groupKillSeam(REFUSE_THE_KILL) + THROW_UNEXPECTEDLY, ({ r, last, pid, aliveAtExit }) => {
       expect(r.status, r.stderr).toBe(125);
       expect(last).toBe(
         "Error: run-bounded stopped unexpectedly (staged fault). " +
           `The command's process tree was not seen to end: the process tree may still run, pid ${pid}.`,
       );
-      expect(alive(pid), "PREMISE: the command outlived the stop").toBe(true);
+      expect(aliveAtExit, "PREMISE: the command outlived the stop").toContain(pid);
     }, { time: 20 });
   });
 
