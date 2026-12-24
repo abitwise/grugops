@@ -19097,7 +19097,8 @@ function remedyOf(e: unknown): unknown {
 
 /**
  * Stage a link; true when staged. A refusal (Phase 50, W50-T216) is the case's reported skip when `testCtx` is given
- * (the case needs the link), or a printed row with the id when it is not (the case runs its other rows).
+ * (the case needs the link), or a printed row with the id when it is not (the case runs its other rows). With
+ * `testCtx` it never returns false: `testCtx.skip` throws, so the caller needs no return of its own.
  */
 function in11Link(target: string, at: string, shape: string, testCtx?: TestContext): boolean {
   const skipped = stageSymlinkOrSkip(target, at, shape, P3737);
@@ -19111,7 +19112,7 @@ function in11Link(target: string, at: string, shape: string, testCtx?: TestConte
 describe("entryPresence `link`: what the path's own lstat showed (plan 37-37, IN-11)", () => {
   it("a dangling link at the last component is unreadable with link true (ENOENT)", (testCtx) => {
     const d = freshTmp("grugops-ctxio-3737-dangling-");
-    if (!in11Link(join(d, "gone"), join(d, "link"), "dangling symlink", testCtx)) return;
+    in11Link(join(d, "gone"), join(d, "link"), "dangling symlink", testCtx);
     expect(mod.entryPresence(join(d, "link"))).toEqual({
       kind: "unreadable",
       code: "ENOENT",
@@ -19122,7 +19123,7 @@ describe("entryPresence `link`: what the path's own lstat showed (plan 37-37, IN
 
   it("a link to itself at the last component is unreadable with link true (ELOOP)", (testCtx) => {
     const d = freshTmp("grugops-ctxio-3737-loop-");
-    if (!in11Link(join(d, "self"), join(d, "self"), "symlink to itself", testCtx)) return;
+    in11Link(join(d, "self"), join(d, "self"), "symlink to itself", testCtx);
     expect(mod.entryPresence(join(d, "self"))).toEqual({
       kind: "unreadable",
       code: "ELOOP",
@@ -19135,7 +19136,7 @@ describe("entryPresence `link`: what the path's own lstat showed (plan 37-37, IN
     const d = freshTmp("grugops-ctxio-3737-locked-target-");
     mkdirSync(join(d, "locked"));
     writeFileSync(join(d, "locked", "target"), "x");
-    if (!in11Link(join(d, "locked", "target"), join(d, "link"), "symlink to a regular file", testCtx)) return;
+    in11Link(join(d, "locked", "target"), join(d, "link"), "symlink to a regular file", testCtx);
     chmodSync(join(d, "locked"), 0o000);
     let r: ReturnType<typeof mod.entryPresence>;
     try {
@@ -19153,7 +19154,7 @@ describe("entryPresence `link`: what the path's own lstat showed (plan 37-37, IN
 
   it("a path beneath a dangling ancestor link is unreadable with link false: the path's own lstat was never reached", (testCtx) => {
     const d = freshTmp("grugops-ctxio-3737-under-dangling-");
-    if (!in11Link(join(d, "gone"), join(d, "link"), "dangling symlink", testCtx)) return;
+    in11Link(join(d, "gone"), join(d, "link"), "dangling symlink", testCtx);
     const r = mod.entryPresence(join(d, "link", "notes"));
     expect(r.kind).toBe("unreadable");
     expect(r.kind === "unreadable" ? [r.code, r.link] : []).toEqual(["ENOENT", false]);

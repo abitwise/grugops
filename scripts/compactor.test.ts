@@ -1275,7 +1275,12 @@ describe("compactor.js — CMP-02 round-4 oracle unification (CR-03 + CR-01, hel
   // it to a DIFFERENT valid-grammar stamp so the case isolates the byte-equal alteration.
   for (const field of ["by", "at", "verified_by", "supersedes"] as const) {
     for (const kind of SWEEP_KINDS) {
-      it(`GENERALIZED mutation sweep — ${kind} / ${field} perturbed — refuse, naming the field`, () => {
+      it(`GENERALIZED mutation sweep — ${kind} / ${field} perturbed — refuse, naming the field`, (ctx) => {
+        // The five no-op combinations: verified_by is already empty on every kind but `finding`, so there is no
+        // field to perturb. They stay registered and are reported skipped, never passed.
+        if (field === "verified_by" && kind !== "finding") {
+          ctx.skip(`W50-T266: not a perturbation: verified_by is already empty on a ${kind} note, so the promoted copy would be byte-equal`);
+        }
         const dir = freshTmp(`cmp-sweep-${kind}-${field}-`);
         const thread = join(dir, "thread");
         const promoted = join(dir, "promoted");
@@ -1300,12 +1305,8 @@ describe("compactor.js — CMP-02 round-4 oracle unification (CR-03 + CR-01, hel
         const perturbed: Partial<Record<string, string>> = { ...base };
         if (field === "by") perturbed.by = "attacker";
         else if (field === "at") perturbed.at = "2099-01-01T00:00:00Z";
-        else if (field === "verified_by")
-          perturbed.verified_by = isFinding ? "§14-gate#OTHER-9" : "";
+        else if (field === "verified_by") perturbed.verified_by = "§14-gate#OTHER-9";
         else if (field === "supersedes") perturbed.supersedes = "";
-        // Skip the no-op combination (perturbing verified_by on a soft kind whose base is already
-        // empty produces no byte change — not a meaningful perturbation).
-        if (field === "verified_by" && !isFinding) return;
 
         const builder = kind === "failed-attempt" ? faNoteText : idNoteText;
         mkdirSync(thread, { recursive: true });

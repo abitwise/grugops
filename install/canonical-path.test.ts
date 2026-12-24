@@ -19,8 +19,8 @@
 // Plan 34-21 (D-23, review WR-09) adds: isRecordedAbsolute, the one absoluteness rule for a recorded path,
 // as a table under both flavors; installMarkerProblems judging a marker path by that rule, per flavor; and
 // isOwnLink comparing a link's readback with the recorded source through sameRecordedPath, on this host,
-// with links staged through scripts/check-platform-shapes.js stageSymlinkOrSkip (a host that cannot make
-// a link prints the skip and the route that still pins the rule).
+// with links staged through scripts/check-platform-shapes.js stageSymlinkOrSkip (where a host cannot make
+// a link, the four cases that need one are reported skipped, W50-T264, naming the route that still pins the rule).
 //
 // Plan 34-12 adds the test-side helpers (install/installer-paths.test-support.ts pathText, lineNamesPath,
 // printedRel): the same spelling applied to a path the product PRINTS, proven here with the exact
@@ -28,7 +28,7 @@
 //
 // Vitest `globals: false` (the repo default) → the test functions are imported explicitly.
 
-import { describe, it, expect, afterAll } from "vitest";
+import { describe, it, expect, afterAll, type TestContext } from "vitest";
 import path from "node:path";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -254,42 +254,45 @@ describe("isOwnLink — a link's readback compared with the recorded source thro
   const elsewhere = path.join(scratch, "other", "AGENTS.md");
   const PINNED_BY = "the sameRecordedPath comparison table (both flavors, pure)";
 
-  // Stage `at` -> `to`; a host that cannot make a link prints the skip and answers false.
-  const staged = (to: string, name: string): string | null => {
+  // Stage `at` -> `to`. A host that cannot make a link prints the row and hands it to the cases that need the
+  // link; each of them ends through ctx.skip with it, so the report counts it skipped, never passed (W50-T264).
+  type Staged = { readonly at: string; readonly skip: null } | { readonly at: null; readonly skip: string };
+  const staged = (to: string, name: string): Staged => {
     const at = path.join(scratch, name);
     const s = stageSymlinkOrSkip(to, at, "isOwnLink link", `canonical-path isOwnLink ${name}`);
     if (s !== null) {
-      console.log(skipLine(s, PINNED_BY));
-      return null;
+      const skip = `W50-T264: ${skipLine(s, PINNED_BY)}`;
+      console.log(skip);
+      return { at: null, skip };
     }
-    return at;
+    return { at, skip: null };
   };
   const own = staged(source, "own-link");
   const rel = staged("kit/AGENTS.md", "relative-link");
 
-  it("true for the link to its recorded source (the host flavor)", () => {
-    if (own === null) return;
-    expect(isOwnLink(own, source)).toBe(true);
+  it("true for the link to its recorded source (the host flavor)", (ctx: TestContext) => {
+    if (own.skip !== null) ctx.skip(own.skip);
+    expect(isOwnLink(own.at, source)).toBe(true);
   });
 
-  it("true under path.win32 when the source is asked in backslash spelling (path.win32.normalize of it)", () => {
-    if (own === null) return;
+  it("true under path.win32 when the source is asked in backslash spelling (path.win32.normalize of it)", (ctx: TestContext) => {
+    if (own.skip !== null) ctx.skip(own.skip);
     const backslashed = win.normalize(source);
-    expect(isOwnLink(own, backslashed, win)).toBe(true);
+    expect(isOwnLink(own.at, backslashed, win)).toBe(true);
   });
 
-  it("false for another directory's path, under both flavors", () => {
-    if (own === null) return;
-    expect(isOwnLink(own, elsewhere, posix)).toBe(false);
-    expect(isOwnLink(own, elsewhere, win)).toBe(false);
-    expect(isOwnLink(own, win.normalize(elsewhere), win)).toBe(false);
+  it("false for another directory's path, under both flavors", (ctx: TestContext) => {
+    if (own.skip !== null) ctx.skip(own.skip);
+    expect(isOwnLink(own.at, elsewhere, posix)).toBe(false);
+    expect(isOwnLink(own.at, elsewhere, win)).toBe(false);
+    expect(isOwnLink(own.at, win.normalize(elsewhere), win)).toBe(false);
   });
 
-  it("false for a link whose target is relative, under both flavors", () => {
-    if (rel === null) return;
-    expect(isOwnLink(rel, source, posix)).toBe(false);
-    expect(isOwnLink(rel, source, win)).toBe(false);
-    expect(isOwnLink(rel, source)).toBe(false);
+  it("false for a link whose target is relative, under both flavors", (ctx: TestContext) => {
+    if (rel.skip !== null) ctx.skip(rel.skip);
+    expect(isOwnLink(rel.at, source, posix)).toBe(false);
+    expect(isOwnLink(rel.at, source, win)).toBe(false);
+    expect(isOwnLink(rel.at, source)).toBe(false);
   });
 
   it("false for a regular file and for an absent path", () => {

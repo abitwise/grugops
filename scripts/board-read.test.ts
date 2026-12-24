@@ -899,8 +899,8 @@ describe("board-read — the tickets walk is a TOTAL partition over its own list
     });
   });
 
-  it("carries an entry refused by the PATH authority into the same half, still degrading", (ctx) => {
-    if (IS_ROOT) return;
+  // W50-T265: root can read a mode-0 file, so for root the refusal cannot be made and the case is skipped.
+  it.skipIf(IS_ROOT)("carries an entry refused by the PATH authority into the same half, still degrading", (ctx) => {
     withTempTree((dir) => {
       plantBoard(dir, ONE_COLUMN);
       plantTicket(dir, "ABC-014.md", ADMITTED_TICKET);

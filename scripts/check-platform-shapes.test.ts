@@ -1023,7 +1023,12 @@ describe("31-43 IN-20 — the printed label is derived from the outcome that hap
 // D-05). This census reads the source of every tracked test file, so a new print-and-return turns
 // the suite red on both CI legs, not only in a Windows job log nobody reads.
 //
-// THE RULES (TypeScript AST, not a text grep; comment text never counts).
+// 2026-12-24, plan 50-17: that census did not see a case that returned with no printed row. In the green
+// ci run 51307278980 two such cases were counted passed on windows-latest (W50-T262, W50-T263), found by
+// 50-VERIFICATION. The last two rules below are for that kind. On the code of 9bf7e1af they reported 12
+// sites in 6 files; each was fixed at its site, and no file, case or helper is exempt from them.
+//
+// THE RULES (TypeScript AST, not a text grep; comment text never counts). There are four.
 //   print-and-return  in any block, a `return` with no expression that follows, in the same block, a
 //                     statement holding a call to console.log / warn / error / info or
 //                     process.stdout.write / process.stderr.write whose argument text matches
@@ -1032,24 +1037,46 @@ describe("31-43 IN-20 — the printed label is derived from the outcome that hap
 //                     /process\.platform|win32|WINDOWS|isWindows|IS_WIN/i and whose then-branch is a
 //                     bare `return`, or a block ending in a bare `return`, with no `.skip(` member
 //                     call in the branch (the 50-07 one-line grep, widened to every spelling).
-//   A finding is reported at its return statement's line; a return that is both is counted once,
-//   as print-and-return.
+//   vacuous-return    in the body of a function given to a call that starts at `it` or `test`
+//                     (`it.each(...)(...)` and `it.skipIf(...)(...)` too), a bare `return`, not inside a
+//                     nested function, that stands before the first `expect(` call and before the first
+//                     call to a `.skip(` member in that body. The case asserted nothing and is passed.
+//   literal-skip-assertion
+//                     in any block, a bare `return` that follows, in the same block, a statement holding
+//                     an `expect` call on a text written in the test itself (a string, a template, or a
+//                     `+` with one of those in it) that holds the word SKIP or SKIPPED, with no call to
+//                     a `.skip(` member between them. The assertion is about its own text.
+//   A finding is reported at its return statement's line, and all findings come out in line order. A
+//   return that two rules see is counted once, under the rule named first above.
 //
 // THE TAG KINDS. A trailing line comment `skip-census: <kind>` after `//` on the return's own line
-// says why a site is not a hidden pass. The set is closed (SKIP_CENSUS_TAG_KINDS):
+// says why a site of one of the first two rules is not a hidden pass. The set is closed
+// (SKIP_CENSUS_TAG_KINDS):
 //   partial-arm   the case asserted part of its own behaviour before this return, and the printed
 //                 row names the arm it does not run, with its W50 id where Windows reaches it.
 //   asserted-arm  a platform branch that asserts the platform's outcome and then returns.
 // Setup premises, such as a baseline install exiting 0, are not the case's own behaviour. A tag of
 // any other kind is a finding. The tagged sites are pinned per file and kind in SKIP_CENSUS_TAGGED,
-// so a tag cannot pass without a reviewed edit of that constant.
+// so a tag cannot pass without a reviewed edit of that constant. A tag does NOT excuse a finding of
+// vacuous-return or literal-skip-assertion: both kinds say that the case asserted something before the
+// return, and at such a site it did not.
 //
-// LIMITS (stated, not hidden). A bare return with no printed row and no platform condition is not
-// caught. A print through an alias (`const say = console.log`) is not caught. A return with a value
-// is not a finding (a helper hands the skip to its caller). A tag on any line other than the
-// return's own is not read, so it suppresses nothing. The second nets are 50-probe-report.mjs
-// `--log` over a CI job log (a printed skip row with no W50 id) and `--skipped-not-in` with
-// `--triage` over the vitest reports (a Windows-only skip with no TRIAGE line).
+// LIMITS (stated, not hidden). The census does not see:
+//   - a return after an `expect` that checks only a premise, such as a setup step that exited 0;
+//   - a return that a test reaches without passing the `expect` or `.skip(` call written above it: the
+//     position in the text decides, not the control flow, so an `expect` in another branch, or in a
+//     nested function that never ran, counts;
+//   - a return inside a nested function, a helper, a hook such as beforeEach, or a callback passed by name;
+//   - a loop whose every item was left out with `continue`, or a list that was empty;
+//   - `it` or `test` under another name or given its table as a tagged template, and a print through an
+//     alias (`const say = console.log`);
+//   - a return with a value (a helper hands the skip to its caller).
+// On the strict side, an assertion made only through a helper, or spelled `expect.soft(`, counts as no
+// assertion for vacuous-return, so a return after it is a finding. A tag on any line other than the
+// return's own is not read, so it suppresses nothing. The second nets are 50-probe-report.mjs `--log`
+// over a CI job log (a printed skip row with no W50 id) and `--skipped-not-in` with `--triage` over the
+// vitest reports (a Windows-only skip with no TRIAGE line). They see only skips that are printed or
+// reported, so neither sees a case that returned in silence.
 // ─────────────────────────────────────────────────────────────────────────────────────────────
 
 /** The closed set of skip-census tag kinds (see the block header above). */
@@ -1102,7 +1129,7 @@ const SKIP_CENSUS_SCANNED_FLOOR = 170;
 interface SilentSkipFinding {
   readonly file: string;
   readonly line: number;
-  readonly rule: "print-and-return" | "platform-return";
+  readonly rule: "print-and-return" | "platform-return" | "vacuous-return" | "literal-skip-assertion";
   /** The kind text of a `skip-census:` tag on the return's own line, or null. */
   readonly tag: string | null;
 }
@@ -1141,6 +1168,33 @@ const isSkipPrint = (n: ts.Node): boolean =>
   (ts.isPropertyAccessExpression(n.expression) || ts.isIdentifier(n.expression)) &&
   SKIP_PRINTERS.has(n.expression.getText()) &&
   n.arguments.some((a) => /skip/i.test(a.getText()));
+
+/** A call to `expect` itself: `expect(...)`. `expect.soft(...)` is not one (LIMITS in the block header). */
+const isExpectCall = (n: ts.Node): n is ts.CallExpression =>
+  ts.isCallExpression(n) && ts.isIdentifier(n.expression) && n.expression.text === "expect";
+
+/** A call that starts at `it` or `test`: `it(...)`, `it.each(...)(...)`, `test.skipIf(...)(...)`. */
+function isTestCall(n: ts.Node): n is ts.CallExpression {
+  if (!ts.isCallExpression(n)) return false;
+  let callee: ts.Expression = n.expression;
+  while (ts.isPropertyAccessExpression(callee) || ts.isCallExpression(callee)) callee = callee.expression;
+  return ts.isIdentifier(callee) && (callee.text === "it" || callee.text === "test");
+}
+
+/** The text written in the test itself of a string, a template or a `+` holding one; "" for a computed value. */
+function writtenText(e: ts.Expression): string {
+  if (ts.isStringLiteralLike(e)) return e.text;
+  if (ts.isTemplateExpression(e)) return [e.head.text, ...e.templateSpans.map((s) => s.literal.text)].join(" ");
+  if (ts.isParenthesizedExpression(e)) return writtenText(e.expression);
+  if (ts.isBinaryExpression(e) && e.operatorToken.kind === ts.SyntaxKind.PlusToken) {
+    return writtenText(e.left) + writtenText(e.right);
+  }
+  return "";
+}
+
+/** An `expect` on a text written in the test itself that holds the word SKIP or SKIPPED. */
+const isLiteralSkipExpect = (n: ts.Node): boolean =>
+  isExpectCall(n) && n.arguments[0] !== undefined && /\bSKIP(PED)?\b/.test(writtenText(n.arguments[0]));
 
 const isBareReturn = (s: ts.Node): s is ts.ReturnStatement => ts.isReturnStatement(s) && s.expression === undefined;
 
@@ -1185,12 +1239,62 @@ function silentSkipFindings(file: string, text: string): SilentSkipFinding[] {
     ts.forEachChild(n, walk);
   };
   walk(sf);
+
+  // The second pass (plan 50-17). It runs after the whole first one, so a return an older rule reports is
+  // in `counted` by now and keeps that rule.
+  const report = (r: ts.ReturnStatement, rule: SilentSkipFinding["rule"]): void => {
+    if (counted.has(r)) return;
+    counted.add(r);
+    findings.push({ file, line: lineOf(r), rule, tag: trailingSkipCensusTag(text, r) });
+  };
+  const scanTestBody = (body: ts.Block): void => {
+    const returns: ts.ReturnStatement[] = [];
+    let firstCheck = Number.POSITIVE_INFINITY;
+    const visit = (n: ts.Node, nested: boolean): void => {
+      if (isExpectCall(n) || isSkipMemberCall(n)) firstCheck = Math.min(firstCheck, n.getStart());
+      if (!nested && isBareReturn(n)) returns.push(n);
+      const inside = nested || ts.isFunctionLike(n);
+      ts.forEachChild(n, (c) => visit(c, inside));
+    };
+    visit(body, false);
+    for (const r of returns) if (r.getStart() < firstCheck) report(r, "vacuous-return");
+  };
+  const scanLiteralAssertions = (statements: ts.NodeArray<ts.Statement>): void => {
+    let armed = false;
+    for (const s of statements) {
+      if (someNodeUnder(s, isSkipMemberCall)) armed = false;
+      else if (someNodeUnder(s, isLiteralSkipExpect)) armed = true;
+      if (armed && isBareReturn(s)) {
+        report(s, "literal-skip-assertion");
+        armed = false;
+      }
+    }
+  };
+  const walkNewRules = (n: ts.Node): void => {
+    if (isTestCall(n)) {
+      for (const a of n.arguments) {
+        if ((ts.isArrowFunction(a) || ts.isFunctionExpression(a)) && ts.isBlock(a.body)) scanTestBody(a.body);
+      }
+    }
+    if (ts.isBlock(n) || ts.isSourceFile(n) || ts.isModuleBlock(n) || ts.isCaseClause(n) || ts.isDefaultClause(n)) {
+      scanLiteralAssertions(n.statements);
+    }
+    ts.forEachChild(n, walkNewRules);
+  };
+  walkNewRules(sf);
   return findings.sort((a, b) => a.line - b.line);
 }
 
-/** A finding no known tag accounts for: untagged, or tagged with a kind outside the closed set. */
+/**
+ * A finding no known tag accounts for: untagged, tagged with a kind outside the closed set, or of one of
+ * the two plan 50-17 rules, which no tag excuses (a tag says an assertion came before the return; there
+ * none did).
+ */
 const isUntaggedFinding = (f: SilentSkipFinding): boolean =>
-  f.tag === null || !(SKIP_CENSUS_TAG_KINDS as readonly string[]).includes(f.tag);
+  f.rule === "vacuous-return" ||
+  f.rule === "literal-skip-assertion" ||
+  f.tag === null ||
+  !(SKIP_CENSUS_TAG_KINDS as readonly string[]).includes(f.tag);
 
 const findingText = (f: SilentSkipFinding): string =>
   `${f.file}:${String(f.line)} ${f.rule}${f.tag === null ? "" : ` (tag ${f.tag})`}`;
@@ -1295,6 +1399,72 @@ describe("50-13 WIN-01 — the silent-skip census: a printed skip row ends its c
     expect(synth(src.join("\n"))).toEqual([{ file: "synthetic.test.ts", line: 4, rule: "print-and-return", tag: null }]);
   });
 
+  it(`${DETECTOR}: B9 a bare return before any expect or .skip call in an it or test body is one vacuous-return finding`, () => {
+    const body = ["  if (readable()) return;", "  expect(run()).toBe(0);", "});"];
+    const vacuous = [{ file: "synthetic.test.ts", line: 2, rule: "vacuous-return", tag: null }];
+    expect(synth(['it("x", () => {', ...body].join("\n"))).toEqual(vacuous);
+    expect(synth(['test("x", async function () {', ...body].join("\n"))).toEqual(vacuous);
+    expect(synth(['it.each([1, 2])("x %i", (n) => {', ...body].join("\n"))).toEqual(vacuous);
+    expect(synth(['it.skipIf(IS_ROOT)("x", (ctx) => {', ...body].join("\n"))).toEqual(vacuous);
+    // A body with no return, and a source with no it or test call, give nothing.
+    expect(synth('it("x", () => {\n  expect(run()).toBe(0);\n});')).toEqual([]);
+    expect(synth("const x = 1;")).toEqual([]);
+  });
+
+  it(`${DETECTOR}: B10 a bare return after an expect or a .skip call is no finding; one directly before the first expect is`, () => {
+    const before = ['it("x", (ctx) => {', "  if (a()) return;", "  expect(run()).toBe(0);", "  if (b()) return;", "});"];
+    const afterExpect = ['it("x", (ctx) => {', "  expect(run()).toBe(0);", "  return;", "});"];
+    const afterSkip = ['it("x", (ctx) => {', "  if (a()) {", '    ctx.skip("W50-T000: SKIPPED no fixture");', "    return;", "  }", "  expect(run()).toBe(0);", "});"];
+    expect(synth(before.join("\n"))).toEqual([{ file: "synthetic.test.ts", line: 2, rule: "vacuous-return", tag: null }]);
+    expect(synth(afterExpect.join("\n"))).toEqual([]);
+    expect(synth(afterSkip.join("\n"))).toEqual([]);
+  });
+
+  it(`${DETECTOR}: B11 a bare return in a nested function of the body, or outside any it or test call, is no vacuous-return finding`, () => {
+    const nested = ['it("x", () => {', "  const each = (n) => { if (n) return; };", "  function stop() { return; }", "  each(stop());", "  if (a()) return;", "  expect(run()).toBe(0);", "});"];
+    const outside = ["function stage() {", "  if (a()) return;", "}", "beforeEach(() => {", "  if (a()) return;", "});"];
+    expect(synth(nested.join("\n"))).toEqual([{ file: "synthetic.test.ts", line: 5, rule: "vacuous-return", tag: null }]);
+    expect(synth(outside.join("\n"))).toEqual([]);
+  });
+
+  it(`${DETECTOR}: B12 an expect on a literal SKIPPED text and then a bare return is one literal-skip-assertion finding`, () => {
+    const arm = (...inner: string[]): string => ['it("x", (ctx) => {', "  if (a()) {", ...inner, "    return;", "  }", "});"].join("\n");
+    const literal = (line: number) => [{ file: "synthetic.test.ts", line, rule: "literal-skip-assertion", tag: null }];
+    expect(synth(arm('    expect("SKIPPED: no fixture").toMatch(/^SKIPPED/);'))).toEqual(literal(4));
+    expect(synth(arm("    expect(`SKIP ${dir} is readable`).toContain(dir);"))).toEqual(literal(4));
+    expect(synth(arm('    expect("SKIPPED: " + `${dir} ` + "is readable").toMatch(/^SKIPPED/);'))).toEqual(literal(4));
+    expect(synth(arm('    expect("SKIPPED: " + reason).toMatch(/^SKIPPED/);'))).toEqual(literal(4));
+    // A .skip call between them, a literal without the word, and a computed value are none.
+    expect(synth(arm('    expect("SKIPPED: no fixture").toMatch(/^SKIPPED/);', '    ctx.skip("W50-T000: SKIPPED no fixture");'))).toEqual([]);
+    expect(synth(arm('    expect("ready").toBe("ready");'))).toEqual([]);
+    expect(synth(arm("    expect(r.stdout).toContain(\"SKIPPED\");"))).toEqual([]);
+  });
+
+  it(`${DETECTOR}: B13 a return an older rule reports is counted once under that rule, no tag excuses a new rule, and findings come out in line order`, () => {
+    const src = [
+      'it("x", (ctx) => {',
+      "  if (a()) return; // skip-census: partial-arm",
+      '  if (process.platform === "win32") return;',
+      "  if (b()) {",
+      '    console.log("SKIPPED no fixture");',
+      "    return;",
+      "  }",
+      "  if (c()) {",
+      '    expect("SKIPPED no fixture").toMatch(/^SKIPPED/);',
+      "    return; // skip-census: asserted-arm",
+      "  }",
+      "});",
+    ];
+    const found = synth(src.join("\n"));
+    expect(found).toEqual([
+      { file: "synthetic.test.ts", line: 2, rule: "vacuous-return", tag: "partial-arm" },
+      { file: "synthetic.test.ts", line: 3, rule: "platform-return", tag: null },
+      { file: "synthetic.test.ts", line: 6, rule: "print-and-return", tag: null },
+      { file: "synthetic.test.ts", line: 10, rule: "literal-skip-assertion", tag: "asserted-arm" },
+    ]);
+    expect(found.filter(isUntaggedFinding)).toEqual(found);
+  });
+
   it("the scanned set is derived from git ls-files, not listed, and holds at least the measured floor", () => {
     const { files } = skipCensus();
     expect(files.length, `the scanned set has ${String(files.length)} files, under the floor ${String(SKIP_CENSUS_SCANNED_FLOOR)}`).toBeGreaterThanOrEqual(
@@ -1312,7 +1482,7 @@ describe("50-13 WIN-01 — the silent-skip census: a printed skip row ends its c
     const unknown = tagged.filter(isUntaggedFinding);
     expect(
       unknown.map(findingText),
-      `a skip-census tag names a kind outside ${SKIP_CENSUS_TAG_KINDS.join(", ")}`,
+      `a skip-census tag names a kind outside ${SKIP_CENSUS_TAG_KINDS.join(", ")}, or sits on a finding no tag excuses`,
     ).toEqual([]);
     const counts: Record<string, Partial<Record<SkipCensusTagKind, number>>> = {};
     for (const f of tagged) {
@@ -1330,7 +1500,7 @@ describe("50-13 WIN-01 — the silent-skip census: a printed skip row ends its c
     const { findings } = skipCensus();
     expect(
       findings.filter(isUntaggedFinding).map(findingText),
-      "an untagged print-and-return or platform-return site: end the case with ctx.skip and a W50 id (D-05)",
+      "a silent-skip site (the four rules are in the block header): end the case with ctx.skip and a W50 id (D-05)",
     ).toEqual([]);
   }, SKIP_CENSUS_TIMEOUT_MS);
 });
