@@ -20,7 +20,9 @@
 //
 // Clear professional voice: this is a release gate.
 
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_TIMEOUT_MINUTES, MAX_TIMEOUT_MINUTES, RED_CI_NEXT_STEP, REQUIRED_CI_JOBS, RERUN_NEXT_STEP } from "./release-ci-gate.js";
@@ -796,6 +798,85 @@ describe(".github/workflows/windows-probe.yml: the Windows probe (Phase 50, D-11
     expect(script.some((line) => line.includes("--reporter=json --outputFile.json=vitest-report.json"))).toBe(true);
   });
 
+  it("the bash step refuses a file in the excluded e2e lane and a file that is not at this commit, before vitest starts (review WR-05)", () => {
+    const script = probeStep(PROBE_STEP_NAME).map((line) => line.trim());
+    const vitestAt = script.findIndex((line) => line.startsWith('npx vitest "${args[@]}"'));
+    const patternAt = script.indexOf('if ! [[ "$f" =~ ^[A-Za-z0-9_./-]+\\.test\\.ts$ ]]; then');
+    expect(patternAt, "the pattern check exists").toBeGreaterThan(0);
+    for (const [condition, message] of [
+      ['if [[ "$f" == scripts/e2e/* || "$f" == */scripts/e2e/* ]]; then', 'echo "refused: $f is in the e2e lane, which this probe excludes"'],
+      ['if [ ! -f "$f" ]; then', 'echo "refused: $f is not a file at this commit"'],
+    ]) {
+      const at = script.indexOf(condition);
+      expect(at, `${condition} comes after the pattern check`).toBeGreaterThan(patternAt);
+      expect(at, `${condition} comes before vitest starts`).toBeLessThan(vitestAt);
+      expect(script.slice(at, at + 4)).toEqual([condition, message, "exit 2", "fi"]);
+    }
+    // The lane the check names is the lane vitest is told to leave out.
+    expect(script.some((line) => line.startsWith("args=(run --exclude '**/scripts/e2e/**' "))).toBe(true);
+  });
+
+  // The report check is the text of a heredoc in the workflow. These cases take that text from the file and run it, so
+  // they test what the runner runs and not a copy of it.
+  const REPORT_CHECK_START = "          node --input-type=commonjs - <<'REPORT_CHECK'";
+  const REPORT_CHECK_END = "          REPORT_CHECK";
+  const reportCheckSource = (): string => {
+    const step = probeStep(PROBE_STEP_NAME);
+    const start = step.indexOf(REPORT_CHECK_START);
+    const end = step.indexOf(REPORT_CHECK_END);
+    expect(start, "the report check starts in the probe step").toBeGreaterThan(0);
+    expect(end, "the report check ends in the probe step").toBeGreaterThan(start + 1);
+    return step.slice(start + 1, end).map((line) => line.slice(10)).join("\n");
+  };
+
+  type FakeFile = { name: string; statuses: string[] };
+  const runReportCheck = (files: string, nameFilter: string, report: FakeFile[]): { status: number | null; stdout: string; stderr: string } => {
+    const dir = mkdtempSync(join(tmpdir(), "grugops-probe-check-"));
+    try {
+      const testResults = report.map((f) => ({ name: f.name, assertionResults: f.statuses.map((status, i) => ({ fullName: `case ${i}`, status })) }));
+      writeFileSync(join(dir, "vitest-report.json"), JSON.stringify({ testResults }));
+      const r = spawnSync(process.execPath, ["--input-type=commonjs", "-"], {
+        cwd: dir,
+        encoding: "utf8",
+        input: reportCheckSource(),
+        env: { ...process.env, FILES: files, NAME_FILTER: nameFilter },
+      });
+      return { status: r.status, stdout: r.stdout, stderr: r.stderr };
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  };
+
+  it("the report check runs after vitest, as the last command of the step, and reads the inputs from the environment only (review WR-05)", () => {
+    const step = probeStep(PROBE_STEP_NAME);
+    const vitestAt = step.findIndex((line) => line.trim().startsWith('npx vitest "${args[@]}"'));
+    expect(step.indexOf(REPORT_CHECK_START)).toBe(vitestAt + 1);
+    expect(step.slice(step.indexOf(REPORT_CHECK_END) + 1).filter((line) => line.trim() !== "" && !line.trim().startsWith("#"))).toEqual([]);
+    const source = reportCheckSource();
+    expect(source).toContain("process.env.FILES");
+    expect(source).toContain("process.env.NAME_FILTER");
+    expect(source).not.toContain("${{");
+  });
+
+  const WIN = "D:\\a\\grugops\\grugops\\";
+  for (const [label, files, filter, report, status, line] of [
+    ["a named file absent from the report", "scripts/a.test.ts install/b.test.ts", "", [{ name: "/w/scripts/a.test.ts", statuses: ["passed"] }], 2, "refused: install/b.test.ts is not in the vitest report, so it did not run"],
+    ["a file whose name only ends like a reported one", "scripts/a.test.ts", "", [{ name: "/w/scripts/extra-a.test.ts", statuses: ["passed"] }], 2, "refused: scripts/a.test.ts is not in the vitest report, so it did not run"],
+    ["a file on a second input line, which bash does not read", "scripts/a.test.ts\nscripts/c.test.ts", "", [{ name: "/w/scripts/a.test.ts", statuses: ["passed"] }], 2, "refused: scripts/c.test.ts is not in the vitest report, so it did not run"],
+    ["a name filter that ran no test", "scripts/a.test.ts", "no test has this name", [{ name: "/w/scripts/a.test.ts", statuses: ["skipped", "pending", "todo"] }], 2, "refused: the name filter ran 0 of 3 tests"],
+    ["a name filter with one passed test", "scripts/a.test.ts", "case", [{ name: "/w/scripts/a.test.ts", statuses: ["passed", "skipped"] }], 0, null],
+    ["a name filter with one failed test", "scripts/a.test.ts", "case", [{ name: "/w/scripts/a.test.ts", statuses: ["failed", "skipped"] }], 0, null],
+    ["no name filter and every file present", "scripts/a.test.ts  ./install/b.test.ts", "", [{ name: "/w/scripts/a.test.ts", statuses: ["passed"] }, { name: "/w/install/b.test.ts", statuses: ["skipped"] }], 0, null],
+    ["a report path with backslashes", "scripts/a.test.ts", "", [{ name: `${WIN}scripts\\a.test.ts`, statuses: ["passed"] }], 0, null],
+  ] as [string, string, string, FakeFile[], number, string | null][]) {
+    it(`the report check, over a fake report: ${label} gives exit ${status} (review WR-05)`, () => {
+      const r = runReportCheck(files, filter, report);
+      expect(r.stderr).toBe("");
+      expect(r.stdout.split(/\r?\n/).filter((l) => l.startsWith("refused:"))).toEqual(line === null ? [] : [line]);
+      expect(r.status).toBe(status);
+    });
+  }
+
   it("uploads vitest-report.json as the vitest-report artifact even when vitest fails", () => {
     const step = probeStep("      - name: Upload the vitest report");
     expect(step).toContain("        if: always()");
@@ -818,6 +899,20 @@ describe(".github/workflows/windows-probe.yml: the Windows probe (Phase 50, D-11
     expect(step).toContain("        if: always()");
     expect(step).toContain("          name: vitest-report-${{ matrix.os }}");
     expect(step).toContain("          path: .tmp-build/vitest-report.json");
+    // Review WR-03: a failed upload does not fail the leg. No other step of the job may be let off, and the job itself
+    // may not either, so a red test or gate still fails it.
+    expect(step).toContain("        continue-on-error: true");
+    expect(test.filter((line) => /^\s*(- )?["']?continue-on-error["']?\s*:/.test(line))).toEqual(["        continue-on-error: true"]);
+  });
+
+  it("the ci.yml test job has one job-level limit, above the slowest measured Windows leg and below the release gate's wait (review WR-04)", () => {
+    // 50-TRIAGE.md, Decisions: the slowest measured test (windows-latest) job took 197 minutes (196m58s).
+    const slowestWindowsLegMinutes = 197;
+    const limits = jobBlock(CI, "test").filter((line) => /^ {4}["']?timeout-minutes["']?\s*:/.test(line));
+    expect(limits).toHaveLength(1);
+    const minutes = Number(limits[0].split(":")[1]);
+    expect(minutes).toBeGreaterThan(slowestWindowsLegMinutes);
+    expect(minutes).toBeLessThan(DEFAULT_TIMEOUT_MINUTES);
   });
 });
 

@@ -38,6 +38,9 @@ jobs:
   test:
     name: test (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    # The slowest measured Windows leg took 197 minutes, and the release gate waits 250. Without a
+    # limit a hung leg runs to GitHub's own six hours (Phase 50, review WR-04).
+    timeout-minutes: 240
     strategy:
       fail-fast: false
       matrix:
@@ -196,9 +199,11 @@ jobs:
       # green log cannot show that one named test passed. The JSON report names every test with its
       # status, so by-name evidence for WIN-04 and WIN-05 comes from this artifact, one per leg.
       # .tmp-build/ is gitignored and skipped by the freshness walk, so no later gate sees the file.
-      # This step adds no check to either leg and moves none (D-03).
+      # This step adds no check to either leg and moves none (D-03): a failed upload does not fail the
+      # leg (review WR-03). The vitest step above still does.
       - name: Upload the vitest report (every leg)
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: vitest-report-${{ matrix.os }}

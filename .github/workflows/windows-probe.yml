@@ -11,6 +11,13 @@
 # Windows leg is green is the `ci` push run on `main`, and no gate reads this workflow's result
 # (D-11).
 #
+# WHAT IT REFUSES (review WR-05). The step prints a line that starts with `refused:` and exits 2 for
+# an empty file list; an entry that is not a plain `.test.ts` path; a file under scripts/e2e/, the
+# lane this workflow excludes; a file that is not at the commit; a named file that is missing from
+# the vitest report; and a name filter that ran no test. A filter that matches only cases skipped on
+# Windows runs no test either, so it is refused too: to read such a case, run its whole file without
+# a filter. A green run still says nothing about a skipped case: the report names each one.
+#
 # HOW TO START IT. GitHub dispatches a workflow_dispatch workflow only once its file is on the
 # default branch, so this file must be on `main` before the first run. Then, from a pushed
 # scratch branch:
@@ -25,8 +32,9 @@
 # Top-level permissions are read-only repository contents, and no job widens them. The checkout
 # keeps no credentials. The two inputs reach the script only through the step's environment, never
 # as a workflow expression inside a run script, and the script refuses an empty file list and any
-# entry that is not a plain `.test.ts` path before vitest starts. Only first-party actions/* steps
-# run, pinned by major tag (`@v4`). No package is added: `npm ci` installs the committed lockfile.
+# entry that is not a plain `.test.ts` path before vitest starts. The report check after vitest reads
+# them from the environment too. Only first-party actions/* steps run, pinned by major tag (`@v4`).
+# No package is added: `npm ci` installs the committed lockfile.
 
 name: windows-probe
 
@@ -89,12 +97,42 @@ jobs:
               echo "refused: $f is not a repository-relative .test.ts path"
               exit 2
             fi
+            if [[ "$f" == scripts/e2e/* || "$f" == */scripts/e2e/* ]]; then
+              echo "refused: $f is in the e2e lane, which this probe excludes"
+              exit 2
+            fi
+            if [ ! -f "$f" ]; then
+              echo "refused: $f is not a file at this commit"
+              exit 2
+            fi
           done
           args=(run --exclude '**/scripts/e2e/**' --reporter=default --reporter=json --outputFile.json=vitest-report.json)
           if [ -n "$NAME_FILTER" ]; then
             args+=(-t "$NAME_FILTER")
           fi
           npx vitest "${args[@]}" "${list[@]}"
+          node --input-type=commonjs - <<'REPORT_CHECK'
+          // Vitest drops a named file it does not collect, and exits 0 when a name filter matches nothing. So this
+          // check reads the report and refuses a run that did not run what was asked (review WR-05). It runs only
+          // when vitest exited 0: under set -e a red run has already ended the step with vitest's own code.
+          const fs = require("node:fs");
+          const plain = (path) => path.replaceAll("\\", "/").replace(/^\.\//, "");
+          const results = JSON.parse(fs.readFileSync("vitest-report.json", "utf8")).testResults;
+          const reported = results.map((file) => plain(file.name));
+          const tests = results.flatMap((file) => file.assertionResults);
+          const ran = tests.filter((test) => test.status === "passed" || test.status === "failed").length;
+          const refusals = [];
+          for (const file of process.env.FILES.split(/\s+/).filter((entry) => entry !== "").map(plain)) {
+            if (!reported.some((name) => name === file || name.endsWith("/" + file))) {
+              refusals.push(file + " is not in the vitest report, so it did not run");
+            }
+          }
+          if (process.env.NAME_FILTER && ran === 0) {
+            refusals.push("the name filter ran " + ran + " of " + tests.length + " tests");
+          }
+          for (const refusal of refusals) console.log("refused: " + refusal);
+          if (refusals.length > 0) process.exitCode = 2;
+          REPORT_CHECK
 
       - name: Upload the vitest report
         if: always()
