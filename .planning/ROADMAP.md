@@ -265,7 +265,7 @@ Plans:
   4. The 45-06 graft-protection test ("a .git/info/grafts file cutting the parent still gives descendant") runs unskipped and passes on Windows, recorded against 45-UAT test 5 (WIN-04)
   5. `.planning/WINDOWS.md` matches the green CI run, reconciled from that run and not by hand (WIN-05)
 
-**Plans:** 20/24 plans executed
+**Plans:** 21/24 plans executed
 
 Plans:
 **Wave 1**
@@ -329,7 +329,7 @@ Plans:
 - [x] 50-20-PLAN.md — a new ci run on main (human pushes) read by name on both legs, evidence only: WIN-01 and T-50-36 stay open until the verifier passes; WINDOWS.md row 274 corrected, review disposition, scratch branches deleted (WIN-01, WIN-02, WIN-03, WIN-05)
 
 **Wave 21** *(blocked on Wave 20 completion; gap closure round 3: the intermittent Windows red, 50-VERIFICATION, and review warnings WR-06 to WR-08)*
-- [ ] 50-21-PLAN.md — tracer: two folders whose file ids round to one number stay two folders, in note.js and context-io.js (W50-T269); the rounding measured on windows-latest with real folders; triage and ledger row (WIN-01, WIN-05)
+- [x] 50-21-PLAN.md — tracer: two folders whose file ids round to one number stay two folders, in note.js and context-io.js (W50-T269); the rounding measured on windows-latest with real folders; triage and ledger row (WIN-01, WIN-05)
 
 **Wave 22** *(blocked on Wave 21 completion)*
 - [ ] 50-22-PLAN.md — the other identity compares: exact file ids in the installer's file reader, the host-protection config read and the platform measurement, proven by probe (WIN-01)
@@ -401,7 +401,7 @@ Plans:
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
 | 49. Safe runs, recovery and claim check | v3.2 | 24/24 | Closed by human decision D-35 (verification gaps_found 27/29, no override; round-5 review rows to backlog 999.19) | 2026-12-19 |
-| 50. Windows CI green | v3.2 | 20/20 | In Progress | - |
+| 50. Windows CI green | v3.2 | 21/24 | In Progress | - |
 | 51. Branching model | v3.2 | 0/0 | Not started | - |
 | 52. Host roadmap | v3.2 | 0/0 | Not started | - |
 | 53. Dynamic role, multi-host red-team and release 3.2.0 | v3.2 | 0/0 | Not started | - |

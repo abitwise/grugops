@@ -5,16 +5,16 @@ milestone_name: Branching, safe runs and roadmap
 current_phase: 50
 current_phase_name: Windows CI green
 status: executing
-stopped_at: Completed 50-20-PLAN.md
-last_updated: "2026-12-24T22:40:07.004Z"
+stopped_at: Completed 50-21-PLAN.md
+last_updated: "2026-12-24T23:37:56.909Z"
 last_activity: 2026-12-24
 last_activity_desc: Phase 50 execution started
-state_head: e6a4cf06751f524d9373e99ed51506b8af4218fb
+state_head: d3fe96dce824471a1ec1584e4ee8aaf922ad336f
 progress:
   total_phases: 5
   completed_phases: 1
   total_plans: 48
-  completed_plans: 44
+  completed_plans: 45
   percent: 20
 ---
 
@@ -29,8 +29,8 @@ See: .planning/PROJECT.md (updated 2026-12-19 after Phase 49)
 
 ## Current Position
 
-Phase: 50 (Windows CI green) — READY TO EXECUTE
-Plan: 20 of 20
+Phase: 50 (Windows CI green) — EXECUTING
+Plan: 22 of 24
 Status: Ready to execute
 Last activity: 2026-12-24 — Phase 50 execution started
 
@@ -1087,6 +1087,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 50 P18 | 20 min | 2 tasks | 6 files |
 | Phase 50 P19 | 27 min | 2 tasks | 8 files |
 | Phase 50 P20 | 3h 20m | 3 tasks | 6 files |
+| Phase 50 P21 | 30 min | 3 tasks | 25 files |
 
 ## Accumulated Context
 
@@ -3149,6 +3150,8 @@ Recent decisions affecting current work:
 - [Phase 50]: 50-20: the closing ci run 51636620020 on main (bf85c80e) is green on both test legs, with the two gap cases skipped by name on windows-latest; WIN-01, T-50-36, threats_open and nyquist_compliant stay open until the phase verifier passes
 - [Phase 50]: 50-20: no typed name was given, so the six skip-census tags and the waiver of WINDOWS.md row 321 are still open
 - [Phase 50]: 50-20: an intermittent Windows red in note-read-sites (ci run 51609233501) is recorded as open, not fixed; likely cause, not measured: directoryIdentity compares a 64-bit file id read as a plain number (deferred-items.md)
+- [Phase 50]: Plan 50-21: the intermittent red is W50-T269, a product fault; directoryIdentity reads folder ids with bigint (ed1a2ae9), and the red was not skipped
+- [Phase 50]: Plan 50-21: the gate for plans 50-22 to 50-24 is go (measured pair), windows-probe 51684283503; that rounding caused ci run 51609233501 stays inferred
 
 ### Pending Todos
 
@@ -3604,8 +3607,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-24T21:02:52.592Z
-Stopped at: Completed 50-20-PLAN.md
+Last session: 2026-12-24T23:37:54.886Z
+Stopped at: Completed 50-21-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
