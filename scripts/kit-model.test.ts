@@ -1610,8 +1610,8 @@ describe("kit-model listPluginDefaultComponentFiles (the forbidden absence-or-co
     // Absence is the one answer this floor accepts, and a directory it cannot read is NOT evidence of
     // absence. The condition is produced by planting a FILE where the probe expects a directory —
     // deterministic on every host and in every privilege context, unlike chmod (a no-op for root and
-    // unreliable on Windows). The chmod route is exercised as a second case below, skipped with a
-    // recorded reason when the host will not honour it.
+    // unreliable on Windows). The chmod route is exercised as a second case below, which is reported
+    // skipped with its reason (W50-T263) when the host does not honour the mode.
     const root = defaultsRoot();
     writeFileSync(join(root, "commands"), "not a directory");
     expect(() => listPluginDefaultComponentFiles(root)).toThrow(
@@ -1622,7 +1622,7 @@ describe("kit-model listPluginDefaultComponentFiles (the forbidden absence-or-co
     );
   });
 
-  it("THROWS naming the directory when a present subpath is permission-denied", () => {
+  it("THROWS naming the directory when a present subpath is permission-denied", (ctx) => {
     const root = defaultsRoot();
     const dir = join(root, "outputStyles");
     mkdirSync(dir, { recursive: true });
@@ -1635,19 +1635,16 @@ describe("kit-model listPluginDefaultComponentFiles (the forbidden absence-or-co
     } catch {
       restricted = true;
     }
-    if (!restricted) {
-      // SKIPPED WITH ITS REASON, never silently passed: chmod does not restrict for a privileged
-      // user, and a case that cannot produce its own precondition must say so rather than assert
-      // over a state it failed to create.
-      chmodSync(dir, 0o755);
-      expect(
-        `SKIPPED: this host did not honour chmod 000 on ${dir} (privileged user?), so the ` +
-          `permission-denied precondition could not be produced; the deterministic route is pinned ` +
-          `by the file-where-a-directory-belongs case above`,
-      ).toMatch(/^SKIPPED:/);
-      return;
-    }
     try {
+      if (!restricted) {
+        // Reported skipped with its reason, never passed: the mode does not stop root on any OS, and on
+        // Windows it maps to the read-only attribute, with which a directory is still listed. A case that
+        // cannot produce its own precondition must not assert over a state it failed to create.
+        ctx.skip(
+          `W50-T263: SKIPPED the permission-denied subpath ${dir} — chmod 000 did not stop this user reading; ` +
+            `the deterministic route is pinned by the file-where-a-directory-belongs case above`,
+        );
+      }
       expect(() => listPluginDefaultComponentFiles(root)).toThrow(
         /cannot read kit directory/,
       );

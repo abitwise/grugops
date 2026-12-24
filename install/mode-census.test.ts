@@ -277,8 +277,13 @@ const USER_MODE_EDIT_CHMOD_COUNT = 1;
  * `.pi/agents/` at mode 000 so the host spawn guard's read fails closed, and its restore in a `finally`). Each pair is an
  * access denial and a restore, skipped with a printed reason when the mode does not stop the user (root); neither sets a
  * mode as evidence. Per file now: adapters-freshness 2, board-read 10, check-foundation-guards 2, context-io 22,
- * generate-skill-twins 2, kit-model 3, skill-twins-freshness 6, trace-freshness 2, validate 2. */
-const SCRIPTS_CHMOD_COUNT = 51;
+ * generate-skill-twins 2, kit-model 3, skill-twins-freshness 6, trace-freshness 2, validate 2.
+ * MOVED 51 -> 50 ON 2026-12-24 BY PLAN 50-17 (W50-T263), measured per file by this census's own failure message:
+ * kit-model.test.ts 3 -> 2. Its permission-denied case gave the mode back once in the branch for a host that does not
+ * honour chmod 000 and once in a `finally`. That branch now ends through ctx.skip inside the same `try`, so the one
+ * restore in the `finally` serves both. Per file now: adapters-freshness 2, board-read 10, check-foundation-guards 2,
+ * context-io 22, generate-skill-twins 2, kit-model 2, skill-twins-freshness 6, trace-freshness 2, validate 2. */
+const SCRIPTS_CHMOD_COUNT = 50;
 
 /** Rule (d): the expected-mode literals allowed on a `mode-census: row-315` line. */
 const ROW_315_LITERAL_EXPECTATION_COUNT = 2;

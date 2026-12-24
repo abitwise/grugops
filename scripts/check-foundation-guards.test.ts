@@ -16237,21 +16237,24 @@ describe("guard_host_spawn (47-10)", () => {
     expect(section).not.toContain(own);
   });
 
-  it("RED: a host role directory that cannot be read fails closed, naming the directory", () => {
+  it("RED: a host role directory that cannot be read fails closed, naming the directory", (ctx) => {
     const m = mirror();
     const dir = join(m, ".pi", "agents");
     mkdirSync(dir, { recursive: true });
     writeFileSync(join(dir, "grugops-qe-e2e.md"), renderSubagent("pi", ROLE_INPUT, null), "utf8");
     chmodSync(dir, 0o000);
     try {
-      // A process that can read the directory anyway (root) cannot see this refusal; say so rather than pass.
+      // A process that can read the directory anyway (root, or Windows, where the mode maps to the read-only
+      // attribute and the directory is still listed) cannot see this refusal; the case is reported skipped, not passed.
       let readable = true;
       try {
         readdirSync(dir);
       } catch {
         readable = false;
       }
-      if (readable) return;
+      if (readable) {
+        ctx.skip("W50-T262: SKIPPED the unreadable host role directory .pi/agents/ — chmod 000 did not stop this user reading");
+      }
       const r = runIn(m);
       expect(r.status).not.toBe(0);
       expect(spawnSection(out(r))).toContain("FAIL  host spawn: the Pi role sub-agent directory .pi/agents/ cannot be read");
