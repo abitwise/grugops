@@ -42,13 +42,15 @@
 
 // THE EXIT CONTRACT (D-07). run-bounded does not promise exit 2: a child's own exit 2 passes through.
 //   child's code → no limit fired: the command's own exit code, or 128 plus the signal number when a signal ended it.
-//   exit 124     → the time limit fired (as GNU `timeout`): the process tree was killed.
-//   exit 123     → the memory limit fired inside the systemd scope: the scope's process tree was killed.
+//   exit 124     → the time limit fired (as GNU `timeout`): the kill is sent, and the last line says if it is known.
+//   exit 123     → the memory limit fired inside the systemd scope: the kill is sent, and the last line says if it is
+//                  known.
 //   exit 125     → run-bounded could not run: a bad argument, a handle the grammar refuses or a mode beside anything
 //                  else, a limit above its ceiling, a config it cannot read, a damaged config (not valid JSON, a top
 //                  level or `bounded_run` that is not an object, or an unusable ceiling; the line names the file), a
-//                  bare `.cmd` or `.bat` command on Windows, or an unexpected error. Nothing starts, and an
-//                  unexpected error after the start kills the process tree first.
+//                  bare `.cmd` or `.bat` command on Windows, or an unexpected error. Nothing starts; when
+//                  an unexpected error comes after the start, the kill is sent first and the last line says if it is
+//                  known.
 //   exit 0       → for --check-left and --stop-left: `nothing left H` or `stopped H (N processes)` on stdout.
 //   exit 1       → for --check-left and --stop-left, two meanings: a `left running:` line or `refused H: REASON`.
 //                  The stdout line tells them apart: a `left running:` line means something still runs; a
@@ -58,11 +60,13 @@
 // apply, such as `run-bounded: time 600 s enforced; memory 7.4 GiB enforced (systemd scope)` or
 // `run-bounded: time 600 s enforced; memory: not enforced`. A config note follows as `run-bounded: note: <note>`. When
 // the command ended and left processes running, `run-bounded: left running: ...` comes just before the last line. The
-// last line is one of `run-bounded: finished with exit <code>`, `run-bounded: stopped at time limit <s> s (process
-// tree killed)`, `run-bounded: stopped at memory limit <x.y> GiB (process tree killed)`, `run-bounded: stopped by
-// <SIGNAL> (process tree killed)` or `run-bounded: refused: <reason>`, or, for an unexpected error, one line starting
-// `Error: `. Every printed value has each C0, C1 and DEL code point removed by the
-// embedded stripControlChars.
+// last line is one of `run-bounded: finished with exit <code>`, `run-bounded: stopped at time limit <s> s (<tree>)`,
+// `run-bounded: stopped at memory limit <x.y> GiB (<tree>)`, `run-bounded: stopped by <SIGNAL> (<tree>)` or
+// `run-bounded: refused: <reason>`, or, for an unexpected error, one line starting `Error: `. `<tree>` is `process tree
+// killed` only when that is known (THE KILL). Otherwise it is `the process tree may still run, pid <pid>`, or, when the
+// command itself was seen to end, `pid <pid> ended, but the rest of its process tree may still run`; on Windows either
+// may end with `; ` and what taskkill answered, such as `taskkill exited 128`. The `Error: ` line says the same in a
+// sentence. Every printed value has each C0, C1 and DEL code point removed by the embedded stripControlChars.
 //
 // THE KILL. On POSIX the command is spawned detached, so it leads its own process group, and a stop sends SIGKILL to
 // that whole group, only while run-bounded's own child has not been reaped, so the group id cannot have been reused
@@ -73,6 +77,12 @@
 // without a shell, so such a command is refused with a line telling the caller to pass `cmd.exe /d /c <file> ...`
 // explicitly. Nothing is ever stopped by its name or by matching a command line. run-bounded's own stops never signal
 // after the reap; the only signal after it is `--stop-left`, which proves the group first (LEFT RUNNING).
+//   After a stop run-bounded reads, for at most half a second (LEFTOVER_GRACE_MS), whether the tree is gone; it only
+// reads, and sends nothing (treeAfterStop, plan 50-18, review WR-02). `process tree killed` needs the command itself to
+// have ended and, by route: in a group, no member of the group left that is not a zombie, or, when the process list
+// cannot be read, signal 0 answering that no such group exists; in a scope, systemd showing it gone or with 0
+// processes; on Windows, taskkill having exited 0. What this check does not see: a process that called setsid off the
+// scope route, and a Windows grandchild whose parent had already ended (both are residuals below).
 //   On POSIX, SIGINT, SIGTERM and SIGHUP sent to run-bounded stop the command's tree (and the scope), then
 // run-bounded prints `stopped by <SIGNAL>` and exits 128 plus the signal number. It listens for them before it prints
 // its first line, so a signal sent as soon as that line appears is handled the same way.
@@ -404,8 +414,17 @@ let child: nodeChild.ChildProcess | null = null;
 /** True once the child has exited and been reaped: its pid and group id may then be reused, so nothing is sent. */
 let childReaped = false;
 
+/**
+ * What taskkill answered to the last stop on the Windows route: null when it exited 0, otherwise the words for the last
+ * line. An exit 0 is not enough to call the tree killed: treeAfterStop also needs the command to have ended.
+ */
+let taskkillAnswer: string | null = "taskkill was not started";
+
 /** How long every systemd and taskkill call may take, in milliseconds. */
 const CONTROL_TIMEOUT_MS = 10_000;
+
+/** The words for a process tree that is known to be gone after a stop; treeAfterStop decides. */
+const TREE_KILLED = "process tree killed";
 
 /**
  * The Windows stop program, by its absolute path under the Windows system folder (Phase 50, WIN-03). Started by bare
@@ -420,20 +439,24 @@ process.on("uncaughtException", (e) => stoppedUnexpectedly(e));
 
 /**
  * run-bounded stopped on an unexpected throw: the child's tree is stopped if one runs, then one sanitized `Error: `
- * line on stderr, nothing on stdout, exit 125. A bound that could not be kept never leaves its command running.
+ * line on stderr, nothing on stdout, exit 125. The line says whether the tree is known to be gone (treeAfterStop).
  */
 function stoppedUnexpectedly(e: unknown): never {
   const message = e instanceof Error ? e.message : String(e);
-  const running = child !== null && !childReaped;
+  const started = child?.pid !== undefined;
+  const running = started && !childReaped;
   if (running) stopTree();
   if (route?.kind === "scope") {
     if (running) endScope(route.unit);
     else resetFailed(route.unit);
   }
-  process.stderr.write(
-    `Error: run-bounded stopped unexpectedly (${printable(message)}).` +
-      `${running ? " The command's process tree was killed." : " No command was started."}\n`,
-  );
+  let outcome = "No command was started.";
+  if (started) {
+    const tree = treeAfterStop();
+    if (tree !== TREE_KILLED) outcome = `The command's process tree was not seen to end: ${tree}.`;
+    else outcome = `The command's process tree ${running ? "was killed" : "had already ended"}.`;
+  }
+  process.stderr.write(`Error: run-bounded stopped unexpectedly (${printable(message)}). ${outcome}\n`);
   process.exit(RUN_BOUNDED_EXIT.couldNotRun);
 }
 
@@ -653,18 +676,24 @@ function scopeResult(unit: string, settle: boolean): string | null {
   return null;
 }
 
-/** Stop the child's whole tree by the route's means, only while the child is unreaped (T-49-03); the scope always. */
+/**
+ * Stop the child's whole tree by the route's means, only while the child is unreaped (T-49-03); the scope always. A stop
+ * can fail, so this claims nothing: treeAfterStop reads what is left.
+ */
 function stopTree(): void {
   const pid = child?.pid;
   const unreaped = child !== null && !childReaped && pid !== undefined;
   if (route?.kind === "windows") {
     if (unreaped) {
-      nodeChild.spawnSync(TASKKILL_EXE, ["/PID", String(pid), "/T", "/F"], {
+      const r = nodeChild.spawnSync(TASKKILL_EXE, ["/PID", String(pid), "/T", "/F"], {
         stdio: "ignore",
         shell: false,
         windowsHide: true,
         timeout: CONTROL_TIMEOUT_MS,
       });
+      if (r.error === undefined) taskkillAnswer = r.status === 0 ? null : `taskkill exited ${r.status ?? r.signal}`;
+      else if (codeOf(r.error) === "ETIMEDOUT") taskkillAnswer = `taskkill did not finish in ${CONTROL_TIMEOUT_MS / 1000} s`;
+      else taskkillAnswer = `taskkill did not run (${codeOf(r.error)})`;
     }
     return;
   }
@@ -672,7 +701,7 @@ function stopTree(): void {
     try {
       process.kill(-(pid as number), "SIGKILL");
     } catch {
-      // ESRCH: the group is already gone.
+      // ESRCH: the group is already gone. Any other error: it was not signalled, and treeAfterStop sees it still runs.
     }
   }
   if (route?.kind === "scope") killScope(route.unit);
@@ -858,11 +887,12 @@ function groupMode(stop: boolean, raw: string, handle: { readonly pgid: number; 
 type ScopeState =
   | { readonly kind: "unreadable" }
   | { readonly kind: "gone" }
-  | { readonly kind: "running"; readonly members: readonly ProcStat[] | null; readonly count: number };
+  | { readonly kind: "running"; readonly members: readonly ProcStat[] | null; readonly count: number; readonly counted: boolean };
 
 /**
  * The state of `unit`'s scope. An active scope's members are the pids in `cgroup.procs` under its ControlGroup that
- * still run, named from /proc; when that file cannot be read, the count is TasksCurrent alone, with no names.
+ * still run, named from /proc; when that file cannot be read, the count is TasksCurrent alone, with no names. `counted`
+ * is false when neither could be read, and the count of 0 is then not a reading.
  */
 function scopeState(unit: string): ScopeState {
   const f = unitFields(unit, ["LoadState", "ActiveState", "ControlGroup", "TasksCurrent"]);
@@ -884,8 +914,50 @@ function scopeState(unit: string): ScopeState {
     }
   }
   const tasks = f.get("TasksCurrent") ?? "";
-  const count = members !== null ? members.length : PROC_PID_RE.test(tasks) ? Number(tasks) : 0;
-  return { kind: "running", members, count };
+  const counted = members !== null || PROC_PID_RE.test(tasks);
+  const count = members !== null ? members.length : counted ? Number(tasks) : 0;
+  return { kind: "running", members, count, counted };
+}
+
+/** True once the command itself, `pid`, is known to have ended: reaped, a zombie, or no longer there. */
+function commandEnded(pid: number): boolean {
+  if (childReaped) return true;
+  const p = route?.kind === "windows" ? null : procStatOf(pid);
+  return p === null ? !exists(pid) : p.state === "Z";
+}
+
+/** True when what the route can see of the command's tree is known to be gone. An unreadable state is not known. */
+function treeGone(pid: number): boolean {
+  if (route?.kind === "windows") return taskkillAnswer === null;
+  if (route?.kind === "scope") {
+    const s = scopeState(route.unit);
+    return s.kind === "gone" || (s.kind === "running" && s.counted && s.count === 0);
+  }
+  const members = groupMembers(pid);
+  return members === null ? !exists(-pid) : members.length === 0;
+}
+
+/**
+ * The words for the parentheses of a last line that reports a stop (plan 50-18, review WR-02): TREE_KILLED only when the
+ * command has ended and the route shows its tree gone, otherwise that it may still run, with the command's pid. It looks
+ * every LEFTOVER_POLL_MS for at most LEFTOVER_GRACE_MS and only reads: no signal but 0 is sent, so an id reused after the
+ * reap is never signalled (T-49-03). On the scope route it is called after endScope. With no command started there was
+ * nothing to kill.
+ */
+function treeAfterStop(): string {
+  const pid = child?.pid;
+  if (pid === undefined) return TREE_KILLED;
+  const until = Date.now() + LEFTOVER_GRACE_MS;
+  for (;;) {
+    const ended = commandEnded(pid);
+    if (ended && treeGone(pid)) return TREE_KILLED;
+    // Nothing more can be learned on the Windows route once the command ended: taskkill's answer does not change.
+    if (Date.now() >= until || (ended && route?.kind === "windows")) {
+      const words = ended ? `pid ${pid} ended, but the rest of its process tree may still run` : `the process tree may still run, pid ${pid}`;
+      return route?.kind === "windows" && taskkillAnswer !== null ? `${words}; ${taskkillAnswer}` : words;
+    }
+    pause(LEFTOVER_POLL_MS);
+  }
 }
 
 /** The `left running:` line for a scope that still runs: systemd ends its processes at the time limit. */
@@ -1059,15 +1131,21 @@ function finish(line: string, code: number, keepUnit = false): never {
   process.exit(code);
 }
 
+/** A stop ended the run: on the scope route the scope is ended first, then the last line says what is known of the tree. */
+function finishStopped(what: string, code: number): never {
+  if (route?.kind === "scope") endScope(route.unit);
+  return finish(`${what} (${treeAfterStop()})`, code, true);
+}
+
 /** The time limit fired: the last line, exit 124. */
 function finishTime(): never {
-  return finish(`stopped at time limit ${seconds} s (process tree killed)`, RUN_BOUNDED_EXIT.time);
+  return finishStopped(`stopped at time limit ${seconds} s`, RUN_BOUNDED_EXIT.time);
 }
 
 /** A forwarded signal: the last line, exit 128 plus its number. */
 function finishSignal(): never {
   const sig = forwarded ?? "SIGTERM";
-  return finish(`stopped by ${sig} (process tree killed)`, 128 + (nodeOs.constants.signals[sig] ?? 0));
+  return finishStopped(`stopped by ${sig}`, 128 + (nodeOs.constants.signals[sig] ?? 0));
 }
 
 for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"] as const) {
@@ -1120,7 +1198,7 @@ child.on("exit", (code, signal) => {
   if (route?.kind === "scope") {
     const result = scopeResult(route.unit, signal !== null || (code ?? 0) >= 128);
     if (result === "oom-kill" || result === "timeout") killScope(route.unit);
-    if (result === "oom-kill") finish(`stopped at memory limit ${formatGiB(memoryBytes)} (process tree killed)`, RUN_BOUNDED_EXIT.memory);
+    if (result === "oom-kill") finishStopped(`stopped at memory limit ${formatGiB(memoryBytes)}`, RUN_BOUNDED_EXIT.memory);
     if (result === "timeout") finishTime();
   }
   // What the command left running is reported, never stopped (D-25); the line comes before the last line, and a scope

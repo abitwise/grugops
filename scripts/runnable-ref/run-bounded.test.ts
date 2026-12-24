@@ -25,6 +25,7 @@ import {
 } from "node:fs";
 import { tmpdir, totalmem } from "node:os";
 import { delimiter, join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { formatGiB, memoryBytesFromPercent } from "../bounded-run-model.js";
 import { skipLine, stageShapeOrSkip } from "../check-platform-shapes.js";
 
@@ -393,7 +394,7 @@ const MEMORY_SKIP =
 if (MEMORY_SKIP !== null) {
   // The ids of the skipIf(MEMORY_SKIP !== null) cases below, each at its own site too.
   console.warn(
-    "W50-T127, W50-T128, W50-T129, W50-T137, W50-T138, W50-T139, W50-T140, W50-T141: " +
+    "W50-T127, W50-T128, W50-T129, W50-T137, W50-T138, W50-T139, W50-T140, W50-T141, W50-T268: " +
       `SKIP scripts/runnable-ref/run-bounded.test.ts memory-cap cases: ${MEMORY_SKIP}.`,
   );
 }
@@ -1033,4 +1034,300 @@ describe("a forged or stale handle stops nothing (plan 49-15, D-25, T-49-69)", (
       expect(r.stderr).toMatch(/^run-bounded: refused: /);
     });
   }
+});
+
+// ── plan 50-18 (review WR-02, WIN-03): the last line says `process tree killed` only when that is known ───────────────
+// A stop can fail: taskkill can be missing, refused or too slow, a group kill can be refused, and a scope can be
+// unreadable. Each case stages one such stop with a preload file (`node --import <file URL> run-bounded.js ...`), so
+// run-bounded itself has no test switch. A command that survives a stop keeps run-bounded's output open, so these cases
+// read that output from files, never through pipes, and end what they left running before they return.
+
+/** What every preload file starts with. `written` waits for a pid file, so no stop comes before its command has started. */
+const SEAM_HEAD = `
+import cp from "node:child_process";
+import fs from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
+const written = (name) => {
+  const until = Date.now() + 10_000;
+  while (Date.now() < until) {
+    try { if (fs.readFileSync(process.env[name], "utf8") !== "") return; } catch {}
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
+  }
+};
+`;
+
+/** The Windows route on every OS: taskkill is never started, and `answer` (a function body) stands for its result. */
+function taskkillSeam(answer: string): string {
+  return `${SEAM_HEAD}
+const spawnSync = cp.spawnSync;
+cp.spawnSync = (file, args, options) => {
+  if (!String(file).endsWith("taskkill.exe")) return spawnSync(file, args, options);
+  written("PID_FILE");
+  ${answer}
+};
+syncBuiltinESMExports();
+if (process.platform !== "win32") Object.defineProperty(process, "platform", { value: "win32" });
+`;
+}
+
+/** `process.kill` of a group with a signal other than 0 does `body` instead; signal 0 only asks, and passes through. */
+function groupKillSeam(body: string): string {
+  return `${SEAM_HEAD}
+const kill = process.kill.bind(process);
+process.kill = (pid, signal) => {
+  if (pid >= 0 || signal === 0) return kill(pid, signal);
+  written("PID_FILE");
+  ${body}
+};
+`;
+}
+
+const REFUSE_THE_KILL = 'throw Object.assign(new Error("kill EPERM"), { code: "EPERM" });';
+const KILL_ONLY_THE_LEADER = 'return kill(-pid, "SIGKILL");';
+
+/** Added to a seam: the process list cannot be read. An empty PATH already hides `ps`, which run-bounded uses off Linux. */
+const NO_PROCESS_LIST = `
+const readdirSync = fs.readdirSync;
+fs.readdirSync = (dir, ...rest) => {
+  if (dir === "/proc") throw Object.assign(new Error("EACCES"), { code: "EACCES" });
+  return readdirSync(dir, ...rest);
+};
+syncBuiltinESMExports();
+`;
+
+/** Added to a seam: `statement` runs in run-bounded as soon as the command has written its pid. */
+function onceStarted(statement: string): string {
+  return `
+const poll = setInterval(() => {
+  try { if (fs.readFileSync(process.env.PID_FILE, "utf8") === "") return; } catch { return; }
+  clearInterval(poll);
+  ${statement}
+}, 20);
+`;
+}
+
+const THROW_UNEXPECTEDLY = onceStarted('throw new Error("staged fault");');
+
+/** The command: it starts one member of its own group or tree, writes both pids, the member's first, and never ends. */
+const COMMAND_WITH_A_MEMBER =
+  "const { spawn } = require('node:child_process'); const fs = require('node:fs');" +
+  `const m = spawn(process.execPath, ['-e', ${JSON.stringify(NEVER_ENDS)}], { stdio: 'ignore' });` +
+  "fs.writeFileSync(process.env.MEMBER_FILE, String(m.pid)); fs.writeFileSync(process.env.PID_FILE, String(process.pid));" +
+  NEVER_ENDS;
+
+/** The pid written to `file`, or null when there is none. */
+function pidIn(file: string): number | null {
+  const pid = existsSync(file) ? Number(readFileSync(file, "utf8")) : 0;
+  return Number.isSafeInteger(pid) && pid > 1 ? pid : null;
+}
+
+/** End `pid`, by its pid only, and wait until it is gone. */
+async function endPid(pid: number): Promise<void> {
+  try {
+    process.kill(pid, "SIGKILL");
+  } catch {
+    // already gone
+  }
+  expect(await goneWithin(pid, 5000), `process ${pid} of this case still runs after its cleanup`).toBe(true);
+}
+
+/** A stop that was staged: what run-bounded printed, its last line, and the pids of the command and its group member. */
+interface StagedStop {
+  readonly r: Ran;
+  readonly last: string;
+  readonly pid: number;
+  readonly member: number;
+}
+
+/**
+ * run-bounded with the preload `seam` around COMMAND_WITH_A_MEMBER, its output captured in two files, then `check`.
+ * Both processes are ended before this returns, also when an assertion fails.
+ */
+async function withStagedStop(
+  seam: string,
+  check: (s: StagedStop) => void | Promise<void>,
+  { time = 1, path = emptyPath() as string | undefined } = {},
+): Promise<void> {
+  const cwd = mkTmp("grugops-run-bounded-staged-");
+  const file = (name: string): string => join(cwd, name);
+  writeFileSync(file("seam.mjs"), seam);
+  try {
+    const out = openSync(file("out"), "w");
+    const err = openSync(file("err"), "w");
+    const start = Date.now();
+    const r = spawnSync(
+      process.execPath,
+      ["--import", pathToFileURL(file("seam.mjs")).href, HOST_JS, "--time", String(time), "--", process.execPath, "-e", COMMAND_WITH_A_MEMBER],
+      {
+        cwd,
+        env: { ...process.env, PATH: path, PID_FILE: file("command.pid"), MEMBER_FILE: file("member.pid") },
+        stdio: ["ignore", out, err],
+        timeout: 30_000,
+      },
+    );
+    const ms = Date.now() - start;
+    closeSync(out);
+    closeSync(err);
+    const ran: Ran = { pid: r.pid, status: r.status, stdout: readFileSync(file("out"), "utf8"), stderr: readFileSync(file("err"), "utf8"), ms };
+    const pids = [pidIn(file("command.pid")), pidIn(file("member.pid"))];
+    for (const pid of pids) if (pid !== null) track(pid);
+    expect(r.error, `run-bounded did not finish in bounded time\n${ran.stderr}`).toBeUndefined();
+    expect(pids, `PREMISE: the command and its member started and wrote their pids\n${ran.stderr}`).not.toContain(null);
+    const [pid, member] = pids as [number, number];
+    await check({ r: ran, last: lines(ran).at(-1) ?? "", pid, member });
+  } finally {
+    for (const name of ["command.pid", "member.pid"]) {
+      const pid = pidIn(file(name));
+      if (pid !== null) await endPid(pid);
+    }
+  }
+}
+
+describe("the last line says killed only when that is known (review WR-02)", () => {
+  const KILL_THE_COMMAND = 'process.kill(Number(args[1]), "SIGKILL");';
+  const NO_GROUPS = "W50-T267: Windows has no process groups, so run-bounded takes the taskkill route there";
+
+  it("Windows route: taskkill cannot start: exit 124, and the line says the tree may still run", async () => {
+    const seam = taskkillSeam('return { status: null, signal: null, error: Object.assign(new Error("spawnSync ENOENT"), { code: "ENOENT" }) };');
+    await withStagedStop(seam, ({ r, last, pid }) => {
+      expect(r.status, r.stderr).toBe(124);
+      expect(last).toBe(`run-bounded: stopped at time limit 1 s (the process tree may still run, pid ${pid}; taskkill did not run (ENOENT))`);
+      expect(alive(pid), "PREMISE: the command outlived the stop").toBe(true);
+    });
+  });
+
+  it("Windows route: taskkill exits 0 but the command does not end: the line says the tree may still run", async () => {
+    await withStagedStop(taskkillSeam("return { status: 0, signal: null };"), ({ r, last, pid }) => {
+      expect(r.status, r.stderr).toBe(124);
+      expect(last).toBe(`run-bounded: stopped at time limit 1 s (the process tree may still run, pid ${pid})`);
+      expect(alive(pid), "PREMISE: the command outlived the stop").toBe(true);
+    });
+  });
+
+  for (const [label, answer, words] of [
+    ["exits 128 because the command had just ended", "return { status: 128, signal: null };", "taskkill exited 128"],
+    [
+      "does not finish in its 10 s",
+      'return { status: null, signal: "SIGTERM", error: Object.assign(new Error("spawnSync ETIMEDOUT"), { code: "ETIMEDOUT" }) };',
+      "taskkill did not finish in 10 s",
+    ],
+  ] as const) {
+    it(`Windows route: taskkill ${label}: the line says the rest of the tree may still run`, async () => {
+      await withStagedStop(taskkillSeam(`${KILL_THE_COMMAND} ${answer}`), ({ r, last, pid, member }) => {
+        expect(r.status, r.stderr).toBe(124);
+        expect(last).toBe(`run-bounded: stopped at time limit 1 s (pid ${pid} ended, but the rest of its process tree may still run; ${words})`);
+        expect(alive(member), "PREMISE: the rest of the tree outlived the stop").toBe(true);
+      });
+    });
+  }
+
+  it("Windows route: taskkill exits 0 and the command ended: the line says killed", async () => {
+    await withStagedStop(taskkillSeam(`${KILL_THE_COMMAND} return { status: 0, signal: null };`), ({ r, last }) => {
+      expect(r.status, r.stderr).toBe(124);
+      expect(last).toBe("run-bounded: stopped at time limit 1 s (process tree killed)");
+    });
+  });
+
+  it("group route: the kill is refused (EPERM): the line says the tree may still run", async (ctx) => {
+    ctx.skip(process.platform === "win32", NO_GROUPS);
+    await withStagedStop(groupKillSeam(REFUSE_THE_KILL), ({ r, last, pid }) => {
+      expect(r.status, r.stderr).toBe(124);
+      expect(last).toBe(`run-bounded: stopped at time limit 1 s (the process tree may still run, pid ${pid})`);
+      expect(alive(pid), "PREMISE: the command outlived the stop").toBe(true);
+    });
+  });
+
+  it("group route: the command ended but a member of its group still runs: the line says the rest may still run", async (ctx) => {
+    ctx.skip(process.platform === "win32", NO_GROUPS);
+    await withStagedStop(groupKillSeam(KILL_ONLY_THE_LEADER), ({ r, last, pid, member }) => {
+      expect(r.status, r.stderr).toBe(124);
+      expect(last).toBe(`run-bounded: stopped at time limit 1 s (pid ${pid} ended, but the rest of its process tree may still run)`);
+      expect(alive(member), "PREMISE: the group member outlived the stop").toBe(true);
+    });
+  });
+
+  it("group route: a forwarded SIGTERM is worded the same way, with exit 143", async (ctx) => {
+    ctx.skip(process.platform === "win32", NO_GROUPS);
+    const seam = groupKillSeam(KILL_ONLY_THE_LEADER) + onceStarted('kill(process.pid, "SIGTERM");');
+    await withStagedStop(seam, ({ r, last, pid }) => {
+      expect(r.status, r.stderr).toBe(143);
+      expect(last).toBe(`run-bounded: stopped by SIGTERM (pid ${pid} ended, but the rest of its process tree may still run)`);
+    }, { time: 20 });
+  });
+
+  it("group route: with no process list, a member that still runs is seen by signal 0", async (ctx) => {
+    ctx.skip(process.platform === "win32", NO_GROUPS);
+    await withStagedStop(groupKillSeam(KILL_ONLY_THE_LEADER) + NO_PROCESS_LIST, ({ r, last, pid }) => {
+      expect(r.status, r.stderr).toBe(124);
+      expect(last).toBe(`run-bounded: stopped at time limit 1 s (pid ${pid} ended, but the rest of its process tree may still run)`);
+    });
+  });
+
+  it("group route: with no process list, a group that is gone is known killed by signal 0", async (ctx) => {
+    ctx.skip(process.platform === "win32", NO_GROUPS);
+    await withStagedStop(groupKillSeam("return kill(pid, signal);") + NO_PROCESS_LIST, ({ r, last }) => {
+      expect(r.status, r.stderr).toBe(124);
+      expect(last).toBe("run-bounded: stopped at time limit 1 s (process tree killed)");
+    });
+  });
+
+  it("group route: an unexpected error whose kill is refused says so in the Error line, with exit 125", async (ctx) => {
+    ctx.skip(process.platform === "win32", NO_GROUPS);
+    await withStagedStop(groupKillSeam(REFUSE_THE_KILL) + THROW_UNEXPECTEDLY, ({ r, last, pid }) => {
+      expect(r.status, r.stderr).toBe(125);
+      expect(last).toBe(
+        "Error: run-bounded stopped unexpectedly (staged fault). " +
+          `The command's process tree was not seen to end: the process tree may still run, pid ${pid}.`,
+      );
+      expect(alive(pid), "PREMISE: the command outlived the stop").toBe(true);
+    }, { time: 20 });
+  });
+
+  it("group route: an unexpected error after the command had ended names what may still run, never `No command was started`", async (ctx) => {
+    ctx.skip(process.platform === "win32", NO_GROUPS);
+    const throwOnTheLastLine = `
+const write = process.stderr.write.bind(process.stderr);
+let thrown = false;
+process.stderr.write = (text, ...rest) => {
+  if (!thrown && String(text).includes("stopped at time limit")) { thrown = true; throw new Error("staged fault"); }
+  return write(text, ...rest);
+};
+`;
+    await withStagedStop(groupKillSeam(KILL_ONLY_THE_LEADER) + throwOnTheLastLine, ({ r, last, pid }) => {
+      expect(r.status, r.stderr).toBe(125);
+      expect(last).toBe(
+        "Error: run-bounded stopped unexpectedly (staged fault). " +
+          `The command's process tree was not seen to end: pid ${pid} ended, but the rest of its process tree may still run.`,
+      );
+    });
+  });
+
+  it("every OS: an unexpected error whose stop works says the tree was killed, and it is gone", async () => {
+    await withStagedStop(SEAM_HEAD + THROW_UNEXPECTEDLY, async ({ r, last, pid, member }) => {
+      expect(r.status, r.stderr).toBe(125);
+      expect(last).toBe("Error: run-bounded stopped unexpectedly (staged fault). The command's process tree was killed.");
+      expect(await goneWithin(pid, 3000), `command ${pid} still runs`).toBe(true);
+      expect(await goneWithin(member, 3000), `its member ${member} still runs`).toBe(true);
+    }, { time: 20 });
+  });
+
+  // W50-T268: platform: no systemd user scope off Linux, so the scope route cannot run
+  it.skipIf(MEMORY_SKIP !== null)("scope route: the scope cannot be read after the stop: the line does not say killed", async () => {
+    const seam = `${SEAM_HEAD}
+const spawnSync = cp.spawnSync;
+let killed = false;
+cp.spawnSync = (file, args, options) => {
+  if (file === "systemctl" && args.includes("show") && killed) return { status: 1, signal: null, stdout: "", stderr: "" };
+  if (file === "systemctl" && args.includes("kill")) { written("PID_FILE"); killed = true; }
+  return spawnSync(file, args, options);
+};
+syncBuiltinESMExports();
+`;
+    await withStagedStop(seam, ({ r, last, pid }) => {
+      scopeRuns.push(r.pid);
+      expect(r.status, r.stderr).toBe(124);
+      expect(lines(r)[0]).toContain("(systemd scope)");
+      expect(last).toBe(`run-bounded: stopped at time limit 1 s (pid ${pid} ended, but the rest of its process tree may still run)`);
+    }, { path: process.env.PATH });
+  });
 });
