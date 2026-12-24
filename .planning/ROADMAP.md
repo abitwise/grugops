@@ -265,7 +265,7 @@ Plans:
   4. The 45-06 graft-protection test ("a .git/info/grafts file cutting the parent still gives descendant") runs unskipped and passes on Windows, recorded against 45-UAT test 5 (WIN-04)
   5. `.planning/WINDOWS.md` matches the green CI run, reconciled from that run and not by hand (WIN-05)
 
-**Plans:** 20/20 plans executed
+**Plans:** 20/24 plans executed
 
 Plans:
 **Wave 1**
@@ -327,6 +327,18 @@ Plans:
 
 **Wave 20** *(blocked on Wave 19 completion)*
 - [x] 50-20-PLAN.md — a new ci run on main (human pushes) read by name on both legs, evidence only: WIN-01 and T-50-36 stay open until the verifier passes; WINDOWS.md row 274 corrected, review disposition, scratch branches deleted (WIN-01, WIN-02, WIN-03, WIN-05)
+
+**Wave 21** *(blocked on Wave 20 completion; gap closure round 3: the intermittent Windows red, 50-VERIFICATION, and review warnings WR-06 to WR-08)*
+- [ ] 50-21-PLAN.md — tracer: two folders whose file ids round to one number stay two folders, in note.js and context-io.js (W50-T269); the rounding measured on windows-latest with real folders; triage and ledger row (WIN-01, WIN-05)
+
+**Wave 22** *(blocked on Wave 21 completion)*
+- [ ] 50-22-PLAN.md — the other identity compares: exact file ids in the installer's file reader, the host-protection config read and the platform measurement, proven by probe (WIN-01)
+
+**Wave 23** *(blocked on Wave 22 completion)*
+- [ ] 50-23-PLAN.md — review warnings: run-bounded names the process group where only the group was checked (WR-06), its tests never signal a pid seen gone (WR-07), the outside stop on Windows measured and three texts corrected (WR-08) (WIN-01, WIN-03)
+
+**Wave 24** *(blocked on Wave 23 completion)*
+- [ ] 50-24-PLAN.md — a new ci run on main (human pushes) read by name on both legs, evidence only: WIN-01 and T-50-36 stay open until the verifier passes; ledger row closed, review disposition, scratch branches deleted (WIN-01 to WIN-05)
 
 **Cross-cutting constraints:** <!-- gsd:generated -->
 - A skip kept for a missing Windows capability (for example symbolic-link creation) is kept only after a windows-latest run showed the capability missing; where the runner had it, the skip was removed (D-06)
