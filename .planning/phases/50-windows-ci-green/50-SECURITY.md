@@ -72,7 +72,7 @@ created: "2026-12-22"
 | T-50-33 | Repudiation | other kept skips in the four files | high | mitigate | each kept win32 skip has a W50 id at its site or condition and a TRIAGE row; a capability reason stays only after the probe showed it missing (50-07); closed by plan 50-15: ci run 51307278980 (main, 8a4681f5), Windows job 158497065200: census `every scanned test file is free of an untagged silent-skip site` passed on both legs; the log check found no unlabeled row | closed |
 | T-50-34 | Repudiation | kept install skips | high | mitigate | every kept win32 skip in the 14 files has a W50 id at its site or condition and a TRIAGE row; a capability reason stays only after a probe showed the capability missin... (50-08) | closed |
 | T-50-35 | Elevation of privilege | scratch push | high | mitigate | pushes only to `win/50-skips`, never main, never force; only windows-probe.yml is started (D-12) (50-08) | closed |
-| T-50-36 | Repudiation | kept skips in top-level scripts and hooks tests | high | mitigate | every kept win32 skip has a W50 id at its site or condition and a TRIAGE row; a capability reason stays only after a probe showed it missing; the graft case is pinned ... (50-09); closed by plan 50-14: ci run 51307278980 (main, 8a4681f5), Windows job 158497065200: census `every scanned test file is free of an untagged silent-skip site` passed on both legs; the log check found no unlabeled row ; reopened 2026-12-23 by 50-VERIFICATION: `scripts/check-foundation-guards.test.ts:16254` and `scripts/kit-model.test.ts:1648` return after an unreadable-directory setup that Windows does not honour, counted passed with no W50 id | open |
+| T-50-36 | Repudiation | kept skips in top-level scripts and hooks tests | high | mitigate | every kept win32 skip has a W50 id at its site or condition and a TRIAGE row; a capability reason stays only after a probe showed it missing; the graft case is pinned ... (50-09); closed by plan 50-14: ci run 51307278980 (main, 8a4681f5), Windows job 158497065200: census `every scanned test file is free of an untagged silent-skip site` passed on both legs; the log check found no unlabeled row ; reopened 2026-12-23 by 50-VERIFICATION: `scripts/check-foundation-guards.test.ts:16254` and `scripts/kit-model.test.ts:1648` return after an unreadable-directory setup that Windows does not honour, counted passed with no W50 id; evidence of plan 50-20: ci run 51636620020 (main, bf85c80e), Windows job 159608792870, Ubuntu job 159608792457: both cases are reported skipped by name on windows-latest (W50-T262, W50-T263) and passed on ubuntu-latest, and the census with four rules passed on both legs; stays open until the phase verifier returns passed | open |
 | T-50-37 | Elevation of privilege | scratch push | high | mitigate | pushes only to `win/50-skips`, never main, never force; only windows-probe.yml is started (D-12) (50-09) | closed |
 | T-50-38 | Elevation of privilege | scratch push | high | mitigate | pushes only to `win/50-skips`, never main, never force; only windows-probe.yml is started (D-12) (50-10) | closed |
 | T-50-39 | Repudiation | the silent-skip census | high | mitigate | AST rules over every tracked test file outside scripts/e2e/ (`git ls-files`, floor and two named members); tags are a closed set pinned per file in SKIP_CENSUS_TAGGED; synthetic cases B1 to B8 failed first; a throwaway site turned it red naming its file and line; no open list since 50-15; passed on both legs of ci run 51307278980 (50-13) | closed |
@@ -121,6 +121,28 @@ The census has stated limits: it does not catch a bare return with no printed ro
 **T-50-14 and T-50-19.** These were closed on 2026-12-22 on their plans' own scope, the skips those plans added over reds. With this run they also hold when read word for word: every kept win32 skip has an id.
 
 This section is CI evidence recorded by the Phase 50 executor. It is not a security audit and not a named human's acceptance.
+
+#### Evidence for /gsd-secure-phase (plan 50-20), 2026-12-24
+
+Phase 50 executor, CI evidence; not a named human's acceptance. No status is set here. /gsd-secure-phase adds these threats to the register. "The run" is ci push run
+**51636620020** on `main` (head bf85c80e): `test (windows-latest)` job 159608792870 and `test (ubuntu-latest)` job
+159608792457, both `success`.
+
+| Threat ID | Plan | Evidence |
+|-----------|------|----------|
+| T-50-49 | 50-17 | the run: both gap cases skipped by name on windows-latest and passed on ubuntu-latest; rows W50-T262 and W50-T263 and their by-name lines in 50-TRIAGE.md. T-50-36 itself stays open |
+| T-50-50 | 50-17 | the run: the census case and B9 to B13 passed on both legs; 50-17-SUMMARY quotes the 12 sites the two rules reported on the code of 9bf7e1af; the LIMITS text is in the block header in scripts/check-platform-shapes.test.ts |
+| T-50-51 | 50-17 | `gh run list` shows windows-probe.yml dispatches and push-started ci runs on `win/50-gaps` only; no ci run on `main` between 51307278980 and the human's push |
+| T-50-52 | 50-18 | the run: the five Windows-route cases, the every-OS case and the time-limit and tree-kill cases passed on windows-latest; the seven group-route cases and the scope-route case passed on ubuntu-latest and are skipped on windows-latest (W50-T267, W50-T268) |
+| T-50-53 | 50-18 | the same cases; the bound is `LEFTOVER_GRACE_MS` and the 10 s limit on each control call in scripts/runnable-ref/run-bounded.ts; the longest of these cases took 6.7 s in the run |
+| T-50-54 | 50-19 | the run: `an install whose temporary folder has a non-English name renders every role adapter` passed on both legs; the same case failed on windows-latest without the fix (probe 51625829022 and ci run 51625830619, head 24734205) |
+| T-50-55 | 50-19 | three dispatches ended red with a `refused:` line (51629151317, 51629331460, 51629504150); the report-check cases over a fake report passed on both legs of the run |
+| T-50-56 | 50-19 | the run: the job-limit case and the report-upload case in scripts/release-workflow.test.ts passed on both legs; its Windows leg took 194 minutes, under the limit of 240. That a hung leg is ended after 240 minutes is `UNKNOWN - verify` |
+| T-50-57 | 50-19 | the run: scripts/release-workflow.test.ts 141 passed, 0 failed on both legs, among them the case that the report check reads its inputs from the environment only |
+| T-50-58 | 50-20 | the plan's check that T-50-36, `threats_open`, `status`, `nyquist_compliant` and WIN-01 are unchanged; its result is in 50-20-SUMMARY.md |
+| T-50-59 | 50-20 | the ledger work is Task 3 of plan 50-20: the diff against the backup and the check of the table against the JSON block; results in 50-20-SUMMARY.md |
+| T-50-60 | 50-20 | the human pushed `main`; the branch deletion is Task 3 of plan 50-20, with its result in 50-20-SUMMARY.md |
+| T-50-61 | 50-20 | the reply to the push request held no typed name, so 50-TRIAGE.md (Decisions) records both items as still open |
 
 ---
 

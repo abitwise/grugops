@@ -50,6 +50,12 @@
   files. Each now ends through `ctx.skip` with a W50 id, or is a tagged and pinned arm of a case that had already
   asserted. The census has no open list and passed on both legs of that run.
 
+- **2026-12-24, plan 50-20: two more silent cases.** 50-VERIFICATION found them after the entry above was written
+  (`scripts/check-foundation-guards.test.ts` and `scripts/kit-model.test.ts`). Plan 50-17 fixed them (W50-T262, W50-T263)
+  and widened the census by two rules. Seen on ci run 51636620020 (main, bf85c80e): both cases are reported skipped on
+  windows-latest, and the census passed on both legs.
+  status: resolved
+
 ## Plan 50-12
 
 - **Printed skips without a W50 id in the green run (out of scope for 50-12; extends the plan 50-10 entry above).** The
@@ -71,6 +77,12 @@
   skip rows and none without a W50 id. The 43 cases that were silent passes in run 51058299991 are reported skipped by
   name. The `loader rejects` lines are printed by both legs, so they are not Windows-only (W50-T252).
 
+- **2026-12-24, plan 50-20: two more silent cases.** 50-VERIFICATION found them after the entry above was written
+  (`scripts/check-foundation-guards.test.ts` and `scripts/kit-model.test.ts`). Plan 50-17 fixed them (W50-T262, W50-T263)
+  and widened the census by two rules. Seen on ci run 51636620020 (main, bf85c80e): both cases are reported skipped on
+  windows-latest, and the census passed on both legs.
+  status: resolved
+
 ## Plan 50-18
 
 - **The recorded Windows residual "an outside stop of run-bounded leaves its command running" is doubtful (out of scope
@@ -83,4 +95,25 @@
   docs/usage.md, CHANGELOG.md, W50-T184, W50-T185 and
   .planning/todos/pending/windows-run-bounded-external-stop.md. A named human decided that residual, so this plan
   changed none of them.
+  status: open
+
+## Plan 50-20
+
+- **An intermittent Windows red, probably a product fault: two different folders can count as one (out of scope for 50-20,
+  which writes evidence only).** The case `CONTROL: with HOME naming a regular file the dial holds, as it does today` in
+  `scripts/runnable-ref/note-read-sites.test.ts` failed in the Windows leg of the scratch ci run 51609233501 (2c015249).
+  It passed in the other eight full Windows legs read since 53c338c1, the closing run 51636620020 included.
+  - **Seen:** note.js refused with exit 2 where the case expects 1, because "the working directory is above the home
+    directory". It was not: the two paths in the message are in sibling temporary folders.
+  - **Read in the code:** `isAboveHome` (scripts/context-io.ts, embedded in note.ts) answers that only on an equal path or
+    an equal `dev:ino`. The paths differ, so the `dev:ino` texts were equal. `directoryIdentity` makes that text from
+    `statSync(dir)`, which gives the file id as a plain number. A Windows file id has 64 bits and a plain number is exact
+    only to 2^53, so two folders made one after the other can round to the same id.
+  - **Not measured:** the ids of that run were not printed, so the rounding is inferred. `UNKNOWN - verify` on
+    windows-latest, for example by comparing `statSync(dir)` with `statSync(dir, { bigint: true })` over many new folders.
+  - **Why it matters:** the release gate now needs this leg, so the red can stop a release. In the failed run the kit
+    refused, which is the safe side. By the same code, an equal id further up the walk would end the search and could give
+    the kit's lean settings in place of the repository's own.
+  - **Candidate fix:** `{ bigint: true }` in `directoryIdentity`, and a look at the other places that compare `ino`
+    (install/user-file.ts, scripts/runnable-ref/host-protection.ts).
   status: open
