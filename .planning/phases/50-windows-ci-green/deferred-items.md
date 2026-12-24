@@ -13,6 +13,16 @@
     Windows host.
   - `scripts/adapters-freshness.ts` (dev and CI only, checkout paths).
 
+  **2026-12-24, plan 50-19: the installer half is closed.** The fault is real, and the temporary folder is enough to
+  meet it. On windows-latest, with a temporary folder named `tmp-é-ñ`, the install without the fix ended with exit 3,
+  `kit-model: cannot read kit directory ...\agent-factory\roles`, and no role agent file (windows-probe run
+  51625829022, head 24734205). With the filter on that copy the same case passed (run 51626155862, head 9abdc97c).
+
+  **Still open, by choice.** These other recursive folder copies have no filter and were left as they are. They are
+  developer and CI tools, the user approved the installer only, and the gates that use them run on the Ubuntu leg
+  (D-03): `scripts/adapters-freshness.ts`, `scripts/skill-twins-freshness.ts`, `scripts/catalog-freshness.ts`,
+  `scripts/now-running-freshness.ts`, `scripts/context-freshness.ts` and `scripts/capture-live.ts`.
+
 ## Plan 50-08
 
 - The marker reader's reason text (install/user-file.ts componentState, through install-marker.ts markerUnusableText)
