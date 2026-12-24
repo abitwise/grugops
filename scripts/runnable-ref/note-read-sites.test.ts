@@ -31,6 +31,7 @@ import { spawnSync } from "node:child_process";
 import { copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { skipLine, stageShapeOrSkip } from "../check-platform-shapes.js";
 import * as ctxio from "../context-io.js";
 import {
@@ -737,19 +738,21 @@ describe("READ-1 on note.js: the dial holds with no fault (T-41-55)", () => {
 
   /**
    * `args` on the lone host copy, on a fresh copy of the fixture of `mode`, with no preload. `change` edits the
-   * environment the run gets, so a case can delete a name, which `{ ...process.env }` cannot express.
+   * environment the run gets, so a case can delete a name, which `{ ...process.env }` cannot express. `nodeArgs` go to
+   * node before the program (plan 50-21).
    */
   function noFault(
     mode: AnyMode,
     args: readonly string[],
     change: (env: NodeJS.ProcessEnv, root: string) => void,
     stage?: (root: string) => void,
+    nodeArgs: readonly string[] = [],
   ): NoFaultRun {
     const root = freshRoot(mode, stage);
     const env: NodeJS.ProcessEnv = { ...process.env, ...BLANK };
     change(env, root);
     const before = treeDigest(root);
-    const r = spawnSync(process.execPath, [HOST_JS, ...args], { encoding: "utf8", cwd: root, timeout: 30_000, env });
+    const r = spawnSync(process.execPath, [...nodeArgs, HOST_JS, ...args], { encoding: "utf8", cwd: root, timeout: 30_000, env });
     const after = treeDigest(root);
     const ledger = after.has(`${GRUGOPS_DIR_REL}/audit/admissions.jsonl`)
       ? readFileSync(ledgerPath(root), "utf8").split("\n").filter((line) => line !== "")
@@ -944,16 +947,21 @@ describe("READ-1 on note.js: the dial holds with no fault (T-41-55)", () => {
 
   /**
    * One run with the working directory at `<root>/docs`, which holds its own `.grugops` directory, on a fresh copy of
-   * the `governed` fixture. `noFault` runs at the fixture root, so this spawns the host copy itself.
+   * the `governed` fixture. `noFault` runs at the fixture root, so this spawns the host copy itself. `nodeArgs` go to
+   * node before the program (plan 50-21).
    */
-  function runInDocs(stage: (root: string, docs: string) => void, change: (env: NodeJS.ProcessEnv, root: string) => void) {
+  function runInDocs(
+    stage: (root: string, docs: string) => void,
+    change: (env: NodeJS.ProcessEnv, root: string) => void,
+    nodeArgs: readonly string[] = [],
+  ) {
     const root = freshRoot("governed");
     const docs = join(root, "docs");
     mkdirSync(join(docs, GRUGOPS_DIR_REL), { recursive: true });
     stage(root, docs);
     const env: NodeJS.ProcessEnv = { ...process.env, ...BLANK };
     change(env, root);
-    const r = spawnSync(process.execPath, [HOST_JS, ...DIAL_REFUSES], { encoding: "utf8", cwd: docs, timeout: 30_000, env });
+    const r = spawnSync(process.execPath, [...nodeArgs, HOST_JS, ...DIAL_REFUSES], { encoding: "utf8", cwd: docs, timeout: 30_000, env });
     const inDocs = noteKeys(treeDigest(docs)).length;
     const inRoot = noteKeys(treeDigest(root));
     rmSync(root, { recursive: true, force: true });
@@ -976,6 +984,126 @@ describe("READ-1 on note.js: the dial holds with no fault (T-41-55)", () => {
     expect(run.r.stdout, run.all).toMatch(SUCCESS_LINE);
     expect(run.inDocs, run.all).toBe(1);
     expect(run.inRoot, run.all).toEqual([]);
+  });
+
+  // ── Phase 50, plan 50-21 (W50-T269): two folders whose file ids round to one plain number are two folders ──────────
+  // A Windows file id has 64 bits and a plain number is exact only to 2^53. The search for the repository compares file
+  // ids, so ids that are read as plain numbers can take a folder for one above the home directory. The cases stage two
+  // such ids on every OS with a preload file (`node --import <file URL>`), so the product has no test switch and no case
+  // depends on the ids the machine hands out.
+
+  /** Two file ids that are one plain number and two bigints. */
+  const ROUNDED_IDS = [2n ** 60n, 2n ** 60n + 1n] as const;
+
+  /**
+   * The preload. A path whose native real path is a key of STAGED_IDS gets the id named there on its real stat, as a
+   * bigint when the caller asked for one, else as the plain number of the same id. Every other path, and every error,
+   * is left alone. Each staged id it hands out is added to STAGED_SEEN.
+   */
+  const STAGED_IDS_SEAM = `
+import fs from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
+const staged = new Map(Object.entries(JSON.parse(process.env.STAGED_IDS)));
+const statSync = fs.statSync;
+const nativeRealPath = fs.realpathSync.native;
+fs.statSync = (path, options) => {
+  const st = statSync(path, options);
+  let id;
+  try { id = staged.get(nativeRealPath(path)); } catch {}
+  if (st === undefined || id === undefined) return st;
+  fs.appendFileSync(process.env.STAGED_SEEN, id + "\\n");
+  st.ino = options?.bigint === true ? BigInt(id) : Number(id);
+  return st;
+};
+syncBuiltinESMExports();
+`;
+
+  /** One staging: the node arguments that load the preload, the environment it reads, and the premise it must meet. */
+  function stagedIds() {
+    const dir = mkTmp("grugops-note-read-ids-");
+    const seam = join(dir, "staged-ids.mjs");
+    const seen = join(dir, "seen.txt");
+    writeFileSync(seam, STAGED_IDS_SEAM);
+    writeFileSync(seen, "");
+    return {
+      nodeArgs: ["--import", pathToFileURL(seam).href],
+      /** Gives `first` and `second` the two ids of ROUNDED_IDS in the run that gets `env`. */
+      name(env: NodeJS.ProcessEnv, first: string, second: string): void {
+        env.STAGED_IDS = JSON.stringify({
+          [realpathSync.native(first)]: String(ROUNDED_IDS[0]),
+          [realpathSync.native(second)]: String(ROUNDED_IDS[1]),
+        });
+        env.STAGED_SEEN = seen;
+      },
+      /** PREMISE: the program asked for both folders, and their ids are one plain number and two bigints. */
+      assertPremise(all: string): void {
+        const handedOut = new Set(readFileSync(seen, "utf8").split("\n").filter((line) => line !== ""));
+        expect([...handedOut].sort(), `PREMISE: the preload saw both staged folders\n${all}`).toEqual(ROUNDED_IDS.map(String));
+        expect(Number(ROUNDED_IDS[0]), "PREMISE: one plain number").toBe(Number(ROUNDED_IDS[1]));
+        expect(ROUNDED_IDS[0] === ROUNDED_IDS[1], "PREMISE: two bigints").toBe(false);
+      },
+    };
+  }
+
+  /** A folder beside the repository, and a home directory in it: a regular file (siblings) or a folder (climb). */
+  function homeInSibling(kind: "file" | "folder"): { readonly sibling: string; readonly home: string } {
+    const sibling = emptyDir();
+    const home = join(sibling, "home");
+    if (kind === "file") writeFileSync(home, "not a home\n");
+    else mkdirSync(home);
+    return { sibling, home };
+  }
+
+  it("W50-T269: two sibling folders whose file ids round to one number are two folders", () => {
+    const ids = stagedIds();
+    const { sibling, home } = homeInSibling("file");
+    const run = noFault(
+      "governed",
+      DIAL_REFUSES,
+      (env, root) => { env.HOME = env.USERPROFILE = home; ids.name(env, root, sibling); },
+      undefined,
+      ids.nodeArgs,
+    );
+    ids.assertPremise(run.all);
+    assertDialRefused(run);
+  });
+
+  it("W50-T269: a repository whose file id rounds to that of a folder above the home directory is still found", () => {
+    const ids = stagedIds();
+    const { sibling, home } = homeInSibling("folder");
+    const run = runInDocs(
+      () => undefined,
+      (env, root) => { env.HOME = env.USERPROFILE = home; ids.name(env, root, sibling); },
+      ids.nodeArgs,
+    );
+    ids.assertPremise(run.all);
+    expect(run.r.status, run.all).toBe(1);
+    expect(run.r.stdout.startsWith("refused t1: "), run.all).toBe(true);
+    expect(run.r.stdout, run.all).not.toContain("refusing to name a governance root");
+    expect(run.inDocs, run.all).toBe(0);
+    expect(run.inRoot, run.all).toEqual([]);
+  });
+
+  it("W50-T269: trustedRepoRoot of context-io.js names the repository in both layouts", () => {
+    const ask = join(mkTmp("grugops-note-read-ask-"), "ask.mjs");
+    writeFileSync(ask, `import { trustedRepoRoot } from ${JSON.stringify(pathToFileURL(CONTEXT_IO_JS).href)}; process.stdout.write(trustedRepoRoot());\n`);
+    const answers = (["file", "folder"] as const).map((kind) => {
+      const ids = stagedIds();
+      const { sibling, home } = homeInSibling(kind);
+      const root = freshRoot("governed");
+      const cwd = kind === "file" ? root : join(root, "docs");
+      mkdirSync(cwd, { recursive: true });
+      const env: NodeJS.ProcessEnv = { ...process.env, ...BLANK, HOME: home, USERPROFILE: home };
+      ids.name(env, root, sibling);
+      const r = spawnSync(process.execPath, [...ids.nodeArgs, ask], { encoding: "utf8", cwd, timeout: 30_000, env });
+      ids.assertPremise(`status ${r.status}, stdout ${JSON.stringify(r.stdout)}, stderr ${JSON.stringify(r.stderr)}`);
+      const named = r.status === 0 ? realpathSync.native(r.stdout) : `exit ${r.status}: ${r.stderr}`;
+      const repository = realpathSync.native(root);
+      rmSync(root, { recursive: true, force: true });
+      return { kind, named, repository };
+    });
+    // Both layouts in one comparison, so a red names what each of them answered.
+    expect(answers.map(({ kind, named }) => ({ kind, named }))).toEqual(answers.map(({ kind, repository }) => ({ kind, named: repository })));
   });
 });
 

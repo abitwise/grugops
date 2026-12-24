@@ -5661,10 +5661,13 @@ function occupied(presence: EntryPresence, path: string): boolean {
 /**
  * A directory's FILESYSTEM IDENTITY, or `null` when nothing is there. A stat that fails any other way refuses, so an
  * unknown identity is never read as a directory the search may pass (plan 41-13).
+ *
+ * The stat is read with `bigint`, because a Windows file id has 64 bits and a plain number is exact only to 2^53. As
+ * plain numbers, two folders whose ids round to one value would count as one folder (W50-T269).
  */
 function directoryIdentity(dir: string): string | null {
   try {
-    const st = statSync(dir);
+    const st = statSync(dir, { bigint: true });
     return `${String(st.dev)}:${String(st.ino)}`;
   } catch (e) {
     refuseUnlessAbsent(dir, e);
