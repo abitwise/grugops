@@ -4,17 +4,17 @@ milestone: v3.2
 milestone_name: Branching, safe runs and roadmap
 current_phase: 50
 current_phase_name: Windows CI green
-status: executing
-stopped_at: Completed 50-19-PLAN.md
-last_updated: "2026-12-24T17:00:08.266Z"
+status: verifying
+stopped_at: Completed 50-20-PLAN.md
+last_updated: "2026-12-24T21:02:54.467Z"
 last_activity: 2026-12-24
 last_activity_desc: Phase 50 execution started
-state_head: af594470d636878dc598b320d02e51248af9c2df
+state_head: 4c9972b524d1f400adf356d74212bab55d5434a9
 progress:
   total_phases: 5
   completed_phases: 1
   total_plans: 44
-  completed_plans: 43
+  completed_plans: 44
   percent: 20
 ---
 
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-12-19 after Phase 49)
 
 Phase: 50 (Windows CI green) — EXECUTING
 Plan: 20 of 20
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-12-24 — Phase 50 execution started
 
 
@@ -1086,6 +1086,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 50 P17 | 2h 10m | 3 tasks | 9 files |
 | Phase 50 P18 | 20 min | 2 tasks | 6 files |
 | Phase 50 P19 | 27 min | 2 tasks | 8 files |
+| Phase 50 P20 | 3h 20m | 3 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -3145,6 +3146,9 @@ Recent decisions affecting current work:
 - [Phase 50]: 50-18: the recorded Windows residual that an outside stop of run-bounded leaves its command running is doubtful (Node ends a non-detached child with its parent); UNKNOWN - verify, left for a named human, see deferred-items.md
 - [Phase 50]: 50-19: WR-01 was a real fault, reproduced on windows-latest (probe 51625829022) with a temporary folder named tmp-é-ñ; the installer's render copy now has the copy-everything filter
 - [Phase 50]: 50-19: the ci test job stops after 240 minutes, a failed report upload cannot fail a leg, and the Windows probe refuses a missing, excluded or unread file and a filter that ran no test
+- [Phase 50]: 50-20: the closing ci run 51636620020 on main (bf85c80e) is green on both test legs, with the two gap cases skipped by name on windows-latest; WIN-01, T-50-36, threats_open and nyquist_compliant stay open until the phase verifier passes
+- [Phase 50]: 50-20: no typed name was given, so the six skip-census tags and the waiver of WINDOWS.md row 321 are still open
+- [Phase 50]: 50-20: an intermittent Windows red in note-read-sites (ci run 51609233501) is recorded as open, not fixed; likely cause, not measured: directoryIdentity compares a 64-bit file id read as a plain number (deferred-items.md)
 
 ### Pending Todos
 
@@ -3600,8 +3604,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-24T17:00:07.034Z
-Stopped at: Completed 50-19-PLAN.md
+Last session: 2026-12-24T21:02:52.592Z
+Stopped at: Completed 50-20-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
