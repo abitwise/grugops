@@ -65,6 +65,10 @@ and this project aims to follow [Semantic Versioning 2.0.0](https://semver.org/s
 - Windows: the installer reads a path below a file as a problem, not as absent; it splits Windows
   paths correctly when it checks path length limits; it copies the kit to a folder with a non-ASCII
   name; and uninstall and the doctor print each target in the one spelling install prints.
+- Windows: the installer now writes the role agent files when the path of the temporary folder has a
+  letter outside English, such as below a profile folder named `José`. Before, it could not read the
+  copy of the kit it renders those files in, so it wrote no skill and no role agent file, and it said
+  so and ended with exit code 3.
 - The `test (windows-latest)` CI job now passes. Some tests still skip on Windows, each with its
   reason, where Windows cannot give what the test needs, such as a FIFO or POSIX mode bits. One
   known limit remains on Windows: stopping `run-bounded.js` from outside leaves its command running,
