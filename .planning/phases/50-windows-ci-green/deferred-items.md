@@ -60,3 +60,17 @@
   log (job 158497065200), read with `50-probe-report.mjs --log` against the Ubuntu log, has 97 Windows-only printed
   skip rows and none without a W50 id. The 43 cases that were silent passes in run 51058299991 are reported skipped by
   name. The `loader rejects` lines are printed by both legs, so they are not Windows-only (W50-T252).
+
+## Plan 50-18
+
+- **The recorded Windows residual "an outside stop of run-bounded leaves its command running" is doubtful (out of scope
+  for 50-18).** In windows-probe run 51623453604 a command that had survived the stop was gone right after run-bounded
+  exited. The libuv source in Node v22.24.0 gives the reason (deps/uv/src/win/process.c, `uv__init_global_job_handle`):
+  a child that is not detached is put in a job object that ends it when its parent exits, however the parent ends;
+  processes that child starts are not in that job. So an outside stop would end the command itself and could leave
+  what it started. That case was never measured: the two SIGTERM cases failed in plan 50-03 on the missing exit code, before
+  their check on the child. `UNKNOWN - verify` on windows-latest. The claim stands in the run-bounded.ts header,
+  docs/usage.md, CHANGELOG.md, W50-T184, W50-T185 and
+  .planning/todos/pending/windows-run-bounded-external-stop.md. A named human decided that residual, so this plan
+  changed none of them.
+  status: open
