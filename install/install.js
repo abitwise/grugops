@@ -5488,8 +5488,13 @@ function renderAdaptersInMirror(use) {
                 cpSync(join(GRUGOPS_SRC, ...rel.split("/")), join(dir, ...rel.split("/")));
             }
             for (const rel of GENERATOR_KIT_SOURCES) {
+                // The filter (it copies everything) keeps cpSync on Node's JS directory walk: see the W50-T005 comment at
+                // copyKit. Here the path that can hold a letter outside ASCII is the temporary folder. Without the filter, on
+                // windows-latest (run 51625829022) and with a temporary folder named tmp-é-ñ, the generator could not read
+                // agent-factory/roles in this mirror and no adapter was installed (Phase 50, review WR-01).
                 cpSync(join(GRUGOPS_SRC, ...rel.split("/")), join(dir, ...rel.split("/")), {
                     recursive: true,
+                    filter: () => true,
                 });
             }
             // The reader probe, beside the twins so its relative import of ./model-tiers.js resolves the

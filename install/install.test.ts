@@ -3817,7 +3817,8 @@ describe("install.js / uninstall.js — single-installer contract (folds install
     // The installer renders the role agent files in a copy of the kit sources below os.tmpdir(). On Windows that folder
     // normally sits below the user's profile folder, so its path can hold a letter outside English. The copy fault this
     // case looks for (see the W50-T005 comment at copyKit in install.ts) exists on Windows only: on Linux and macOS the
-    // case passes with or without the fix, so a green run there says nothing about it.
+    // case passes with or without the fix, so a green run there says nothing about it. On windows-latest it failed
+    // without the fix (run 51625829022: exit 3, and the generator could not read agent-factory/roles in its mirror).
     const parent = mkTmp();
     const name = "tmp-é-ñ";
     const temp = join(parent, name);
