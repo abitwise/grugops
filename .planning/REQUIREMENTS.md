@@ -121,7 +121,7 @@ Which phases cover which requirements. Filled during roadmap creation.
 | RECOV-05 | Phase 49 | Complete (phase closed by decision D-35; requirement met per 49-VERIFICATION.md) |
 | UNQ-01 | Phase 49 | Complete (phase closed by decision D-35; requirement met per 49-VERIFICATION.md) |
 | TIDY-01 | Phase 49 | Complete (phase closed by decision D-35; requirement met per 49-VERIFICATION.md) |
-| WIN-01 | Phase 50 | Pending (two hidden Windows passes: 50-VERIFICATION) |
+| WIN-01 | Phase 50 | Pending (intermittent Windows red of ci run 51609233501, not fixed: 50-VERIFICATION) |
 | WIN-02 | Phase 50 | Complete |
 | WIN-03 | Phase 50 | Complete |
 | WIN-04 | Phase 50 | Complete |
