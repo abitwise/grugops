@@ -69,6 +69,10 @@ and this project aims to follow [Semantic Versioning 2.0.0](https://semver.org/s
   letter outside English, such as below a profile folder named `José`. Before, it could not read the
   copy of the kit it renders those files in, so it wrote no skill and no role agent file, and it said
   so and ended with exit code 3.
+- Windows: `tools/grugops/note.js` and the kit's own scripts could take two different folders for one,
+  because they compared Windows file ids in a form that is not exact for large ids. `note.js` then
+  could refuse a note, saying that the working directory is above the home directory, or it could miss
+  the repository's own settings and use the kit's defaults. They now compare the exact ids.
 - The `test (windows-latest)` CI job now passes. Some tests still skip on Windows, each with its
   reason, where Windows cannot give what the test needs, such as a FIFO or POSIX mode bits. One
   known limit remains on Windows: stopping `run-bounded.js` from outside leaves its command running,

@@ -116,4 +116,5 @@
     the kit's lean settings in place of the repository's own.
   - **Candidate fix:** `{ bigint: true }` in `directoryIdentity`, and a look at the other places that compare `ino`
     (install/user-file.ts, scripts/runnable-ref/host-protection.ts).
-  status: open
+  - **2026-12-24:** fixed by plan 50-21 as W50-T269, commit ed1a2ae9.
+  status: resolved (plan 50-21)
