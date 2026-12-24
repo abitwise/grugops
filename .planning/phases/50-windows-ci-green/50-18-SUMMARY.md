@@ -213,7 +213,7 @@ None.
 
 ## Next Phase Readiness
 
-Ready for 50-19. WIN-01 stays open for plan 50-20, and 50-REVIEW-DISPOSITION.md is unchanged, because 50-20 records the fix. `win/50-gaps` is on origin at f959353b. The next `main` run will report eight more skips on Windows and one more on Ubuntu if it has no systemd user scope.
+Ready for 50-19. WIN-01 stays open for plan 50-20, and 50-REVIEW-DISPOSITION.md is unchanged, because 50-20 records the fix. `win/50-gaps` is on origin at f959353b. The next `main` run will report eight more skips on Windows. None is expected on Ubuntu, where the other scope cases ran in run 51307278980.
 
 ---
 *Phase: 50-windows-ci-green*

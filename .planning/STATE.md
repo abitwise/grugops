@@ -5,16 +5,16 @@ milestone_name: Branching, safe runs and roadmap
 current_phase: 50
 current_phase_name: Windows CI green
 status: executing
-stopped_at: Completed 50-17-PLAN.md
-last_updated: "2026-12-24T16:11:09.900Z"
+stopped_at: Completed 50-18-PLAN.md
+last_updated: "2026-12-24T16:32:17.248Z"
 last_activity: 2026-12-24
 last_activity_desc: Phase 50 execution started
-state_head: 6409fbc66498c2e0cc148f6239a1bedada4deeb9
+state_head: 171019ab69e6e982e4c9b50780c57dec3c6b854b
 progress:
   total_phases: 5
   completed_phases: 1
   total_plans: 44
-  completed_plans: 41
+  completed_plans: 42
   percent: 20
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-19 after Phase 49)
 ## Current Position
 
 Phase: 50 (Windows CI green) — EXECUTING
-Plan: 18 of 20
+Plan: 19 of 20
 Status: Ready to execute
 Last activity: 2026-12-24 — Phase 50 execution started
 
@@ -1084,6 +1084,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 50 P15 | 31 min | 3 tasks | 11 files |
 | Phase 50 P16 | 5 min | 3 tasks | 6 files |
 | Phase 50 P17 | 2h 10m | 3 tasks | 9 files |
+| Phase 50 P18 | 20 min | 2 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -3139,6 +3140,8 @@ Recent decisions affecting current work:
 - [Phase 50]: 50-16: ledger row 321 is waived on W50-T246 (platform); the plan's human-check over the six skip-census tags and the waive reason is still open
 - [Phase 50]: 50-17: the silent-skip census has two more rules (vacuous-return, literal-skip-assertion); no tag, file, case or helper is exempt from them; they named 12 sites on the code of 9bf7e1af and name none now
 - [Phase 50]: 50-17: the two gap cases of 50-VERIFICATION are reported skipped on windows-latest (W50-T262, W50-T263; probe 51609229793); WIN-01 and T-50-36 stay open until the phase verifier passes
+- [Phase 50]: 50-18: run-bounded prints `process tree killed` only when that is known (command ended, and group empty, scope gone or empty, or taskkill exit 0); otherwise the line says the tree may still run, with the pid; exit codes unchanged (probe 51624564042)
+- [Phase 50]: 50-18: the recorded Windows residual that an outside stop of run-bounded leaves its command running is doubtful (Node ends a non-detached child with its parent); UNKNOWN - verify, left for a named human, see deferred-items.md
 
 ### Pending Todos
 
@@ -3594,8 +3597,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-24T16:11:08.669Z
-Stopped at: Completed 50-17-PLAN.md
+Last session: 2026-12-24T16:32:16.027Z
+Stopped at: Completed 50-18-PLAN.md
 Resume file: None
 
 ## Operator Next Steps

@@ -265,7 +265,7 @@ Plans:
   4. The 45-06 graft-protection test ("a .git/info/grafts file cutting the parent still gives descendant") runs unskipped and passes on Windows, recorded against 45-UAT test 5 (WIN-04)
   5. `.planning/WINDOWS.md` matches the green CI run, reconciled from that run and not by hand (WIN-05)
 
-**Plans:** 17/20 plans executed
+**Plans:** 18/20 plans executed
 
 Plans:
 **Wave 1**
@@ -320,7 +320,7 @@ Plans:
 - [x] 50-17-PLAN.md — tracer: the two gap cases reported skipped on windows-latest (W50-T262, W50-T263), two census rules for vacuous returns shown red on the old code, the five IN-01 cases and the other swept sites, proven by probe (WIN-01)
 
 **Wave 18** *(blocked on Wave 17 completion)*
-- [ ] 50-18-PLAN.md — review warning WR-02: run-bounded says a tree was killed only when that is known, on the Windows, group and scope routes, proven by probe (WIN-01, WIN-03)
+- [x] 50-18-PLAN.md — review warning WR-02: run-bounded says a tree was killed only when that is known, on the Windows, group and scope routes, proven by probe (WIN-01, WIN-03)
 
 **Wave 19** *(blocked on Wave 18 completion)*
 - [ ] 50-19-PLAN.md — the other four review warnings: the installer's render copy with a non-English temporary folder (WR-01), a job limit and a non-failing report upload in ci.yml (WR-03, WR-04), a probe that refuses empty work (WR-05) (WIN-01, WIN-02)
@@ -389,7 +389,7 @@ Plans:
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
 | 49. Safe runs, recovery and claim check | v3.2 | 24/24 | Closed by human decision D-35 (verification gaps_found 27/29, no override; round-5 review rows to backlog 999.19) | 2026-12-19 |
-| 50. Windows CI green | v3.2 | 17/20 | In Progress | - |
+| 50. Windows CI green | v3.2 | 18/20 | In Progress | - |
 | 51. Branching model | v3.2 | 0/0 | Not started | - |
 | 52. Host roadmap | v3.2 | 0/0 | Not started | - |
 | 53. Dynamic role, multi-host red-team and release 3.2.0 | v3.2 | 0/0 | Not started | - |
