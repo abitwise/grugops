@@ -120,10 +120,14 @@ function nonDirectoryOnTheWay(path) {
         dir = up;
     }
 }
+/**
+ * The one bounded reader of a user path (THE STATES above). Both looks ask for bigint, because a Windows file id has 64 bits
+ * and a plain number is exact only to 2^53, so a swapped file whose id rounds to the first one's would pass for it (W50-T269).
+ */
 export function readUserFile(path, maxBytes = USER_FILE_MAX_BYTES) {
     let before;
     try {
-        before = statSync(path);
+        before = statSync(path, { bigint: true });
     }
     catch (e) {
         const code = codeOf(e);
@@ -147,7 +151,7 @@ export function readUserFile(path, maxBytes = USER_FILE_MAX_BYTES) {
     if (!before.isFile())
         return { state: "not-regular", kind: kindOf(before) };
     if (before.size > maxBytes)
-        return { state: "too-large", size: before.size };
+        return { state: "too-large", size: Number(before.size) };
     let fd;
     try {
         fd = openSync(path, constants.O_RDONLY | (constants.O_NONBLOCK ?? 0) | (constants.O_NOCTTY ?? 0));
@@ -156,14 +160,14 @@ export function readUserFile(path, maxBytes = USER_FILE_MAX_BYTES) {
         return { state: "unreadable", code: codeOf(e) };
     }
     try {
-        const st = fstatSync(fd);
+        const st = fstatSync(fd, { bigint: true });
         if (st.dev !== before.dev || st.ino !== before.ino)
             return { state: "unreadable", code: "CHANGED" };
         if (!st.isFile())
             return { state: "not-regular", kind: kindOf(st) };
         if (st.size > maxBytes)
-            return { state: "too-large", size: st.size };
-        const buf = Buffer.alloc(st.size);
+            return { state: "too-large", size: Number(st.size) };
+        const buf = Buffer.alloc(Number(st.size));
         let off = 0;
         while (off < buf.length) {
             const n = readSync(fd, buf, off, buf.length - off, off);
@@ -172,7 +176,7 @@ export function readUserFile(path, maxBytes = USER_FILE_MAX_BYTES) {
             off += n;
         }
         const bytes = buf.subarray(0, off);
-        return { state: "ok", bytes, text: bytes.toString("utf8"), mode: st.mode & 0o7777 };
+        return { state: "ok", bytes, text: bytes.toString("utf8"), mode: Number(st.mode) & 0o7777 };
     }
     catch (e) {
         return { state: "unreadable", code: codeOf(e) };

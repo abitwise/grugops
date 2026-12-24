@@ -9035,7 +9035,8 @@ interface ChildRead {
   readonly result: { state?: string; kind?: string; size?: number; code?: string; text?: string; bytes?: number } | null;
 }
 
-function readUserFileInChild(path: string, maxBytes?: number): ChildRead {
+/** `preload`, when given, is a module file node loads before the script (plan 50-22). */
+function readUserFileInChild(path: string, maxBytes?: number, preload?: string): ChildRead {
   const script =
     `import(${JSON.stringify(pathToFileURL(USER_FILE_JS).href)}).then((m) => {` +
     `const a = process.argv[2];` +
@@ -9044,7 +9045,8 @@ function readUserFileInChild(path: string, maxBytes?: number): ChildRead {
     `if (o.bytes !== undefined) o.bytes = o.bytes.length;` +
     `process.stdout.write(JSON.stringify(o));` +
     `});`;
-  const r = spawnSync("node", ["--input-type=module", "-e", script, path, maxBytes === undefined ? "" : String(maxBytes)], {
+  const nodeArgs = preload === undefined ? [] : ["--import", pathToFileURL(preload).href];
+  const r = spawnSync("node", [...nodeArgs, "--input-type=module", "-e", script, path, maxBytes === undefined ? "" : String(maxBytes)], {
     encoding: "utf8",
     timeout: 10_000,
   });
@@ -9055,6 +9057,36 @@ function readUserFileInChild(path: string, maxBytes?: number): ChildRead {
     result = null;
   }
   return { timedOut: r.error !== undefined || r.signal !== null, status: r.status, stderr: r.stderr ?? "", result };
+}
+
+/**
+ * A preload that stages the file ids readUserFile sees (plan 50-22, W50-T269): a stat of `at` answers `pathId`, a stat of
+ * any descriptor answers `openedId`. The id is set on the real result, as a bigint when the caller asked for one, else as
+ * the plain number of the same id. Everything else, errors included, is left alone, so the product has no test switch.
+ */
+function stagedFileIds(at: string, pathId: bigint, openedId: bigint): string {
+  const preload = join(mkTmp(), "staged-file-ids.mjs");
+  writeFileSync(
+    preload,
+    `import fs from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
+const at = ${JSON.stringify(realpathSync.native(at))};
+const { statSync, fstatSync } = fs;
+const nativeRealPath = fs.realpathSync.native;
+const isAt = (path) => { try { return nativeRealPath(path) === at; } catch { return false; } };
+const withId = (st, id, options) => {
+  if (st !== undefined) st.ino = options?.bigint === true ? id : Number(id);
+  return st;
+};
+fs.statSync = (path, options) => {
+  const st = statSync(path, options);
+  return isAt(path) ? withId(st, ${pathId}n, options) : st;
+};
+fs.fstatSync = (fd, options) => withId(fstatSync(fd, options), ${openedId}n, options);
+syncBuiltinESMExports();
+`,
+  );
+  return preload;
 }
 
 // A writer blocked in open(2) on a FIFO until some reader opens it. The helper must decide the type
@@ -9179,6 +9211,24 @@ describe("readUserFile: the one bounded reader of a user path (DC-3, plan 33.1-2
     writeFileSync(join(d, "big"), "y".repeat(100));
     expect(readUserFileInChild(join(d, "big"), 99).result).toEqual({ state: "too-large", size: 100 });
     expect(readUserFileInChild(join(d, "big"), 100).result).toEqual({ state: "ok", text: "y".repeat(100), bytes: 100, mode: statSync(join(d, "big")).mode & 0o7777 });
+  });
+
+  it("readUserFile: an empty file is `ok` with no bytes", () => {
+    const at = join(mkTmp(), "empty");
+    writeFileSync(at, "");
+    expect(readUserFileInChild(at).result).toEqual({ state: "ok", text: "", bytes: 0, mode: statSync(at).mode & 0o7777 });
+  });
+
+  // Phase 50, plan 50-22 (W50-T269): a Windows file id has 64 bits and a plain number is exact only to 2^53, so ids read
+  // as plain numbers can make a swapped file look like the one the path named.
+  it("readUserFile: a file swapped for one whose id rounds to the same number is CHANGED (W50-T269)", () => {
+    const [first, second] = [2n ** 60n, 2n ** 60n + 1n];
+    expect(Number(first), "PREMISE: one plain number").toBe(Number(second));
+    const at = join(mkTmp(), "f.md");
+    writeFileSync(at, "kept\n");
+    const ok = { state: "ok", text: "kept\n", bytes: 5, mode: statSync(at).mode & 0o7777 };
+    expect(readUserFileInChild(at, undefined, stagedFileIds(at, first, first)).result, "CONTROL: one id for both looks").toEqual(ok);
+    expect(readUserFileInChild(at, undefined, stagedFileIds(at, first, second)).result).toEqual({ state: "unreadable", code: "CHANGED" });
   });
 });
 

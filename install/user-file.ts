@@ -105,7 +105,15 @@ interface StatShape {
   isSymbolicLink(): boolean;
 }
 
-function kindOf(st: StatShape): string {
+/** The same part of a stat result asked for with `{ bigint: true }`, and its mode. Declared structurally, as StatShape is. */
+type ExactStatShape = Omit<StatShape, "dev" | "ino" | "size" | "nlink"> & {
+  readonly dev: bigint;
+  readonly ino: bigint;
+  readonly size: bigint;
+  readonly mode: bigint;
+};
+
+function kindOf(st: StatShape | ExactStatShape): string {
   if (st.isFile()) return "regular file";
   if (st.isDirectory()) return "directory";
   if (st.isFIFO()) return "fifo";
@@ -142,10 +150,14 @@ function nonDirectoryOnTheWay(path: string): boolean {
   }
 }
 
+/**
+ * The one bounded reader of a user path (THE STATES above). Both looks ask for bigint, because a Windows file id has 64 bits
+ * and a plain number is exact only to 2^53, so a swapped file whose id rounds to the first one's would pass for it (W50-T269).
+ */
 export function readUserFile(path: string, maxBytes: number = USER_FILE_MAX_BYTES): UserFileRead {
-  let before: StatShape;
+  let before: ExactStatShape;
   try {
-    before = statSync(path);
+    before = statSync(path, { bigint: true });
   } catch (e) {
     const code = codeOf(e);
     if (code !== "ENOENT") return { state: "unreadable", code };
@@ -163,7 +175,7 @@ export function readUserFile(path: string, maxBytes: number = USER_FILE_MAX_BYTE
     }
   }
   if (!before.isFile()) return { state: "not-regular", kind: kindOf(before) };
-  if (before.size > maxBytes) return { state: "too-large", size: before.size };
+  if (before.size > maxBytes) return { state: "too-large", size: Number(before.size) };
 
   let fd: number;
   try {
@@ -172,11 +184,11 @@ export function readUserFile(path: string, maxBytes: number = USER_FILE_MAX_BYTE
     return { state: "unreadable", code: codeOf(e) };
   }
   try {
-    const st = fstatSync(fd);
+    const st: ExactStatShape = fstatSync(fd, { bigint: true });
     if (st.dev !== before.dev || st.ino !== before.ino) return { state: "unreadable", code: "CHANGED" };
     if (!st.isFile()) return { state: "not-regular", kind: kindOf(st) };
-    if (st.size > maxBytes) return { state: "too-large", size: st.size };
-    const buf = Buffer.alloc(st.size);
+    if (st.size > maxBytes) return { state: "too-large", size: Number(st.size) };
+    const buf = Buffer.alloc(Number(st.size));
     let off = 0;
     while (off < buf.length) {
       const n = readSync(fd, buf, off, buf.length - off, off);
@@ -184,7 +196,7 @@ export function readUserFile(path: string, maxBytes: number = USER_FILE_MAX_BYTE
       off += n;
     }
     const bytes = buf.subarray(0, off);
-    return { state: "ok", bytes, text: bytes.toString("utf8"), mode: st.mode & 0o7777 };
+    return { state: "ok", bytes, text: bytes.toString("utf8"), mode: Number(st.mode) & 0o7777 };
   } catch (e) {
     return { state: "unreadable", code: codeOf(e) };
   } finally {
