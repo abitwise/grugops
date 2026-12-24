@@ -5,16 +5,16 @@ milestone_name: Branching, safe runs and roadmap
 current_phase: 50
 current_phase_name: Windows CI green
 status: executing
-stopped_at: Planned Phase 50 gap round 2 (50-17 to 50-20)
-last_updated: "2026-12-24T13:47:50.178Z"
-last_activity: 2026-12-22
-last_activity_desc: Phase 50 execution resumed (wave continue)
-state_head: 9bf7e1af4274880c38171c7683df837f03906969
+stopped_at: Completed 50-17-PLAN.md
+last_updated: "2026-12-24T16:11:09.900Z"
+last_activity: 2026-12-24
+last_activity_desc: Phase 50 execution started
+state_head: 6409fbc66498c2e0cc148f6239a1bedada4deeb9
 progress:
   total_phases: 5
   completed_phases: 1
   total_plans: 44
-  completed_plans: 40
+  completed_plans: 41
   percent: 20
 ---
 
@@ -29,10 +29,10 @@ See: .planning/PROJECT.md (updated 2026-12-19 after Phase 49)
 
 ## Current Position
 
-Phase: 50 (Windows CI green) — READY TO EXECUTE
-Plan: 16 of 20
+Phase: 50 (Windows CI green) — EXECUTING
+Plan: 18 of 20
 Status: Ready to execute
-Last activity: 2026-12-22 — Phase 50 execution resumed (wave continue)
+Last activity: 2026-12-24 — Phase 50 execution started
 
 
 ## Gap-closure round 7 — PLANNED 2026-08-06, ready to execute
@@ -1083,6 +1083,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 50 P14 | 42 min | 3 tasks | 9 files |
 | Phase 50 P15 | 31 min | 3 tasks | 11 files |
 | Phase 50 P16 | 5 min | 3 tasks | 6 files |
+| Phase 50 P17 | 2h 10m | 3 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -3136,6 +3137,8 @@ Recent decisions affecting current work:
 - [Phase 50]: 50-15: the silent-skip census has no open list; any untagged site in any tracked test file outside scripts/e2e/ is red; WIN-01 stays open until the ci run on main in plan 50-16
 - [Phase 50]: 50-16: the closing run is ci 51307278980 on main at 8a4681f5, both test legs success; 820 Windows-only skips each with a triage line, 0 printed skip rows without a W50 id, the census passed on both legs; T-50-33 and T-50-36 closed, WIN-01 complete (CI evidence, not a named human's acceptance)
 - [Phase 50]: 50-16: ledger row 321 is waived on W50-T246 (platform); the plan's human-check over the six skip-census tags and the waive reason is still open
+- [Phase 50]: 50-17: the silent-skip census has two more rules (vacuous-return, literal-skip-assertion); no tag, file, case or helper is exempt from them; they named 12 sites on the code of 9bf7e1af and name none now
+- [Phase 50]: 50-17: the two gap cases of 50-VERIFICATION are reported skipped on windows-latest (W50-T262, W50-T263; probe 51609229793); WIN-01 and T-50-36 stay open until the phase verifier passes
 
 ### Pending Todos
 
@@ -3591,8 +3594,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-23T13:29:25.003Z
-Stopped at: Planned Phase 50 gap round 2 (50-17 to 50-20)
+Last session: 2026-12-24T16:11:08.669Z
+Stopped at: Completed 50-17-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
