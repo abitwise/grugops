@@ -265,7 +265,7 @@ Plans:
   4. The 45-06 graft-protection test ("a .git/info/grafts file cutting the parent still gives descendant") runs unskipped and passes on Windows, recorded against 45-UAT test 5 (WIN-04)
   5. `.planning/WINDOWS.md` matches the green CI run, reconciled from that run and not by hand (WIN-05)
 
-**Plans:** 16/16 plans executed
+**Plans:** 16/20 plans executed
 
 Plans:
 **Wave 1**
@@ -315,6 +315,18 @@ Plans:
 
 **Wave 16** *(blocked on Wave 15 completion)*
 - [x] 50-16-PLAN.md — close on a new ci run on main (human pushes): the by-name, log and census checks on that run, 50-SECURITY, 50-VALIDATION, REQUIREMENTS, WINDOWS.md row 321, scratch branches deleted (WIN-01, WIN-02, WIN-03, WIN-05)
+
+**Wave 17** *(blocked on Wave 16 completion; gap closure round 2: two hidden Windows passes, 50-VERIFICATION and T-50-36)*
+- [ ] 50-17-PLAN.md — tracer: the two gap cases reported skipped on windows-latest (W50-T262, W50-T263), two census rules for vacuous returns shown red on the old code, the five IN-01 cases and the other swept sites, proven by probe (WIN-01)
+
+**Wave 18** *(blocked on Wave 17 completion)*
+- [ ] 50-18-PLAN.md — review warning WR-02: run-bounded says a tree was killed only when that is known, on the Windows, group and scope routes, proven by probe (WIN-01, WIN-03)
+
+**Wave 19** *(blocked on Wave 18 completion)*
+- [ ] 50-19-PLAN.md — the other four review warnings: the installer's render copy with a non-English temporary folder (WR-01), a job limit and a non-failing report upload in ci.yml (WR-03, WR-04), a probe that refuses empty work (WR-05) (WIN-01, WIN-02)
+
+**Wave 20** *(blocked on Wave 19 completion)*
+- [ ] 50-20-PLAN.md — a new ci run on main (human pushes) read by name on both legs, evidence only: WIN-01 and T-50-36 stay open until the verifier passes; WINDOWS.md row 274 corrected, review disposition, scratch branches deleted (WIN-01, WIN-02, WIN-03, WIN-05)
 
 **Cross-cutting constraints:** <!-- gsd:generated -->
 - A skip kept for a missing Windows capability (for example symbolic-link creation) is kept only after a windows-latest run showed the capability missing; where the runner had it, the skip was removed (D-06)
