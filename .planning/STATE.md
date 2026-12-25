@@ -4,17 +4,17 @@ milestone: v3.2
 milestone_name: Branching, safe runs and roadmap
 current_phase: 50
 current_phase_name: Windows CI green
-status: executing
-stopped_at: Completed 50-23-PLAN.md
-last_updated: "2026-12-25T03:46:57.380Z"
+status: verifying
+stopped_at: Completed 50-24-PLAN.md
+last_updated: "2026-12-25T12:31:29.966Z"
 last_activity: 2026-12-24
 last_activity_desc: Phase 50 execution started
-state_head: c553a72944c67a866f2b10417c2d056a5e39fe6f
+state_head: 09a6bc1d6c93b3e45b95381630a4126fbec112cd
 progress:
   total_phases: 5
   completed_phases: 1
   total_plans: 48
-  completed_plans: 47
+  completed_plans: 48
   percent: 20
 ---
 
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-12-19 after Phase 49)
 
 Phase: 50 (Windows CI green) — EXECUTING
 Plan: 24 of 24
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-12-24 — Phase 50 execution started
 
 
@@ -1090,6 +1090,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 50 P21 | 30 min | 3 tasks | 25 files |
 | Phase 50 P22 | 3h 8m | 2 tasks | 10 files |
 | Phase 50 P23 | 57 min | 3 tasks | 10 files |
+| Phase 50 P24 | 3h 20m | 3 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -3158,6 +3159,8 @@ Recent decisions affecting current work:
 - [Phase 50]: Plan 50-22: install.ts keeps its plain-number compare of dev, because dev is not the 64-bit file id; 50-TRIAGE.md lists every read of ino and dev with its outcome
 - [Phase 50]: On the POSIX route with no systemd scope a known stop of run-bounded reads `process group killed`; in a scope and on Windows it still reads `process tree killed` (50-23, WR-06)
 - [Phase 50]: The plan 50-03 decision (option-a) stays word for word; probe 51716637629 showed that an outside stop on Windows ends the command and leaves a detached process it started, and the notes point the named human to item 4 of 50-VERIFICATION (50-23, WR-08)
+- [Phase 50]: Plan 50-24: the closing run is ci 51760916536 on main (3f24ee07), both test legs green; ledger row 340 (W50-T269) is marked fixed on the staged cases and the plan 50-21 measurement, not on that green run alone
+- [Phase 50]: Plan 50-24: WIN-01, T-50-36, threats_open, the 50-SECURITY status and nyquist_compliant stay open until the phase verifier returns passed; the human items of 50-VERIFICATION stay open for /gsd-verify-work
 
 ### Pending Todos
 
@@ -3613,8 +3616,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-25T03:46:55.681Z
-Stopped at: Completed 50-23-PLAN.md
+Last session: 2026-12-25T12:31:27.417Z
+Stopped at: Completed 50-24-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
