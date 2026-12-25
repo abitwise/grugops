@@ -7,8 +7,8 @@
 // folder. Every working directory is a scratch directory, never this repository, so this repository's own .grugops
 // config never applies. The grammar itself is pinned by unit cases in scripts/bounded-run-model.test.ts.
 
-import { afterAll, afterEach, describe, expect, it } from "vitest";
-import { spawn, spawnSync } from "node:child_process";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
+import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import {
   chmodSync,
   closeSync,
@@ -33,16 +33,7 @@ const HERE = import.meta.dirname;
 const RUN_BOUNDED_JS = join(HERE, "run-bounded.js");
 
 const tmpRoots: string[] = [];
-/** Pids a case started that must not outlive the suite, even when a case fails. */
-const leftovers: number[] = [];
 afterAll(() => {
-  for (const pid of leftovers) {
-    try {
-      process.kill(pid, "SIGKILL");
-    } catch {
-      // already gone, which is the expected state
-    }
-  }
   for (const d of tmpRoots) rmSync(d, { recursive: true, force: true });
 });
 
@@ -95,14 +86,15 @@ function alive(pid: number): boolean {
   }
 }
 
-/** Wait until `pid` is gone, up to `ms`. */
+/** Wait until `pid` is gone, up to `ms`. A pid seen gone is forgotten, so no cleanup signals that number later (WR-07). */
 async function goneWithin(pid: number, ms: number): Promise<boolean> {
   const until = Date.now() + ms;
-  while (Date.now() < until) {
-    if (!alive(pid)) return true;
+  while (alive(pid)) {
+    if (Date.now() >= until) return false;
     await new Promise((r) => setTimeout(r, 50));
   }
-  return !alive(pid);
+  forget(pid);
+  return true;
 }
 
 const NEVER_ENDS = "setInterval(() => {}, 1000)";
@@ -132,7 +124,7 @@ describe("the time limit stops the whole tree (BOUND-01, D-01, D-07)", () => {
     expect(r.status, r.stderr).toBe(124);
     expect(existsSync(pidFile), "PREMISE: the grandchild started and wrote its pid").toBe(true);
     const pid = Number(readFileSync(pidFile, "utf8"));
-    leftovers.push(pid);
+    track(pid);
     expect(Number.isSafeInteger(pid) && pid > 1, "PREMISE: a real pid").toBe(true);
     expect(await goneWithin(pid, 3000), `grandchild ${pid} still runs after the time stop`).toBe(true);
   });
@@ -486,7 +478,7 @@ describe("no systemd user scope: the time limit only (D-06)", () => {
     const r = run(cwd, ["--time", "2", "--", process.execPath, "-e", script], env);
     expect(existsSync(pidFile), `PREMISE: the command started and wrote its pid\n${r.stderr}`).toBe(true);
     const pid = Number(readFileSync(pidFile, "utf8"));
-    leftovers.push(pid);
+    track(pid);
     expect(Number.isSafeInteger(pid) && pid > 1, "PREMISE: a real pid").toBe(true);
     expect(r.status, r.stderr).toBe(124);
     expect(lines(r).at(-1)).toBe("run-bounded: stopped at time limit 2 s (process tree killed)");
@@ -529,7 +521,7 @@ describe("a termination signal to run-bounded stops the child's tree (D-07)", ()
       while (!existsSync(pidFile) && Date.now() < until) await new Promise((r) => setTimeout(r, 50));
       expect(existsSync(pidFile), `PREMISE: the child started and wrote its pid\n${stderr}`).toBe(true);
       const pid = Number(readFileSync(pidFile, "utf8"));
-      leftovers.push(pid);
+      track(pid);
       p.kill("SIGTERM");
       const code = await Promise.race([exited, new Promise<"hung">((r) => setTimeout(() => r("hung"), 10_000))]);
       await new Promise((r) => setTimeout(r, 100));
@@ -557,8 +549,11 @@ describe("a termination signal to run-bounded stops the child's tree (D-07)", ()
 
 // ── plan 49-15 (D-25, WR-09): a finished command's leftovers are reported with a handle, left alone, and can be ──────
 // checked and stopped later by that handle. Every process a case makes is recorded by its pid and start time and, when
-// an assertion failed before `--stop-left` ran, stopped by that pid in afterEach, only while the start time still
-// matches, so a reused pid is never signalled. Nothing is ever stopped by name.
+// an assertion failed before `--stop-left` ran, stopped by that pid in afterEach. Nothing is ever stopped by name.
+//   A freed pid can be given to another process, so the cleanup signals a pid only while it is known to be the same
+// process (review WR-07). A pid seen gone is forgotten on every system. On Linux the start time must still match, so a
+// reused pid is not signalled. Elsewhere no start time can be read: there a pid is known only by being alive and never
+// having been seen gone. That leaves a small chance off Linux: a process that ended unseen, its pid already reused.
 
 /** The start time of `pid` from /proc (field 22), or null off Linux or once it has ended. */
 function startOf(pid: number): string | null {
@@ -573,21 +568,95 @@ function startOf(pid: number): string | null {
 /** Processes a case made, by pid and start time, for afterEach to stop if the case did not. */
 const made: { readonly pid: number; readonly start: string | null }[] = [];
 
-/** Record `pid` as made by this case. */
-function track(pid: number): void {
-  made.push({ pid, start: startOf(pid) });
-  leftovers.push(pid);
+/**
+ * True while `entry` is known to be the process that was recorded. With a start time, that time must still match. With
+ * none, on Linux the process had ended when it was recorded; elsewhere it counts while its pid is alive.
+ */
+function stillSame({ pid, start }: { readonly pid: number; readonly start: string | null }): boolean {
+  if (start !== null) return startOf(pid) === start;
+  return process.platform !== "linux" && alive(pid);
 }
 
-afterEach(() => {
-  for (const { pid, start } of made.splice(0)) {
-    if (start !== null && startOf(pid) !== start) continue;
+/** Record `pid` as made by this case, unless it is no usable pid or has ended already. */
+function track(pid: number): void {
+  if (Number.isSafeInteger(pid) && pid > 1 && alive(pid)) made.push({ pid, start: startOf(pid) });
+}
+
+/** `pid` was seen gone: that number may now be another process's, so no cleanup may signal it. */
+function forget(pid: number): void {
+  for (let i = made.length - 1; i >= 0; i -= 1) if (made[i]?.pid === pid) made.splice(i, 1);
+}
+
+/** Stop what the case left running: only processes known to be the ones it made. */
+function stopMade(): void {
+  for (const entry of made.splice(0)) {
+    if (!stillSame(entry)) continue;
     try {
-      process.kill(pid, "SIGKILL");
+      process.kill(entry.pid, "SIGKILL");
     } catch {
-      // already gone, which is the expected state
+      // ended between the look and the signal
     }
   }
+}
+
+afterEach(() => stopMade());
+
+describe("the cleanup of this file signals only what this file still has running (review WR-07)", () => {
+  /** A child that never ends, held by the case, and its exit. */
+  function held(): { readonly p: ChildProcess; readonly pid: number; readonly exited: Promise<unknown> } {
+    const p = spawn(process.execPath, ["-e", NEVER_ENDS], { stdio: "ignore", windowsHide: true });
+    const exited = new Promise((resolve) => p.on("exit", resolve));
+    expect(p.pid, "PREMISE: the child started").toBeDefined();
+    return { p, pid: p.pid as number, exited };
+  }
+
+  /** The pids stopMade() sends a signal other than 0 to. The signals still go out. */
+  function signalledByCleanup(): number[] {
+    const spy = vi.spyOn(process, "kill");
+    try {
+      stopMade();
+      return spy.mock.calls.filter(([, signal]) => signal !== 0).map(([pid]) => pid);
+    } finally {
+      spy.mockRestore();
+    }
+  }
+
+  it("a tracked child that goneWithin saw gone: the cleanup signals nothing", async () => {
+    const { p, pid, exited } = held();
+    track(pid);
+    p.kill("SIGKILL");
+    await exited;
+    expect(await goneWithin(pid, 5000), "PREMISE: the child is gone").toBe(true);
+    expect(signalledByCleanup()).toEqual([]);
+  });
+
+  it("a tracked entry with no start time whose process has ended: the cleanup signals nothing", async () => {
+    const { p, pid, exited } = held();
+    p.kill("SIGKILL");
+    await exited;
+    made.push({ pid, start: null });
+    expect(signalledByCleanup()).toEqual([]);
+  });
+
+  it("a tracked entry whose start time is not that of the process with its pid: the cleanup signals nothing", async () => {
+    const { p, pid, exited } = held();
+    made.push({ pid, start: "0" });
+    try {
+      expect(signalledByCleanup()).toEqual([]);
+      expect(alive(pid), "the process with that pid still runs").toBe(true);
+    } finally {
+      p.kill("SIGKILL");
+      await exited;
+    }
+  });
+
+  it("a tracked child that still runs: the cleanup ends it", async () => {
+    const { pid, exited } = held();
+    track(pid);
+    expect(signalledByCleanup()).toContain(pid);
+    const ended = await Promise.race([exited.then(() => true), new Promise((resolve) => setTimeout(() => resolve(false), 5000))]);
+    expect(ended, `child ${pid} still runs after the cleanup`).toBe(true);
+  });
 });
 
 /** A node script that starts `count` children in its own group (output ignored), writes their pids, and exits `code`. */
@@ -1140,12 +1209,24 @@ function pidIn(file: string): number | null {
   return Number.isSafeInteger(pid) && pid > 1 ? pid : null;
 }
 
-/** End `pid`, by its pid only, and wait until it is gone. */
+/** The pids run-bounded saw running as it exited (SEAM_HEAD), or null when it did not get to write them. */
+function aliveIn(file: string): number[] | null {
+  try {
+    return JSON.parse(readFileSync(file, "utf8")) as number[];
+  } catch {
+    return null;
+  }
+}
+
+/** End the tracked process `pid` and wait until it is gone. A pid that is no longer tracked was seen gone: no signal. */
 async function endPid(pid: number): Promise<void> {
+  const entry = made.find((m) => m.pid === pid);
+  if (entry === undefined) return;
+  if (!stillSame(entry)) return forget(pid);
   try {
     process.kill(pid, "SIGKILL");
   } catch {
-    // already gone
+    // ended between the look and the signal
   }
   expect(await goneWithin(pid, 5000), `process ${pid} of this case still runs after its cleanup`).toBe(true);
 }
@@ -1161,7 +1242,8 @@ interface StagedStop {
 
 /**
  * run-bounded with the preload `seam` around COMMAND_WITH_A_MEMBER, its output captured in two files, then `check`.
- * Both processes are ended before this returns, also when an assertion fails.
+ * Both processes are ended before this returns, also when an assertion fails. One that had ended as run-bounded exited
+ * is never tracked, so it gets no signal.
  */
 async function withStagedStop(
   seam: string,
@@ -1170,6 +1252,7 @@ async function withStagedStop(
 ): Promise<void> {
   const cwd = mkTmp("grugops-run-bounded-staged-");
   const file = (name: string): string => join(cwd, name);
+  const tracked: number[] = [];
   writeFileSync(file("seam.mjs"), seam);
   try {
     const out = openSync(file("out"), "w");
@@ -1190,17 +1273,23 @@ async function withStagedStop(
     closeSync(err);
     const ran: Ran = { pid: r.pid, status: r.status, stdout: readFileSync(file("out"), "utf8"), stderr: readFileSync(file("err"), "utf8"), ms };
     const pids = [pidIn(file("command.pid")), pidIn(file("member.pid"))];
-    for (const pid of pids) if (pid !== null) track(pid);
+    const aliveAtExit = aliveIn(file("alive.json"));
+    for (const pid of pids) if (pid !== null && (aliveAtExit === null || aliveAtExit.includes(pid))) tracked.push(pid);
+    for (const pid of tracked) track(pid);
     expect(r.error, `run-bounded did not finish in bounded time\n${ran.stderr}`).toBeUndefined();
     expect(pids, `PREMISE: the command and its member started and wrote their pids\n${ran.stderr}`).not.toContain(null);
     const [pid, member] = pids as [number, number];
-    const aliveAtExit = JSON.parse(readFileSync(file("alive.json"), "utf8")) as number[];
+    if (aliveAtExit === null) throw new Error(`PREMISE: run-bounded wrote which of the two still ran\n${ran.stderr}`);
+    expect(
+      made.map((m) => m.pid).filter((p) => !aliveAtExit.includes(p)),
+      "a pid that had ended as run-bounded exited is not tracked",
+    ).toEqual([]);
     await check({ r: ran, last: lines(ran).at(-1) ?? "", pid, member, aliveAtExit });
   } finally {
-    for (const name of ["command.pid", "member.pid"]) {
-      const pid = pidIn(file(name));
-      if (pid !== null) await endPid(pid);
-    }
+    // On Windows the job object ends the command once run-bounded is gone, so it gets a second to end by itself.
+    const command = pidIn(file("command.pid"));
+    if (process.platform === "win32" && command !== null && tracked.includes(command)) await goneWithin(command, 1000);
+    for (const pid of tracked) await endPid(pid);
   }
 }
 
