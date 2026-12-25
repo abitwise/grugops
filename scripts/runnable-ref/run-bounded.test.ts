@@ -503,9 +503,10 @@ describe("no systemd user scope: the time limit only (D-06)", () => {
 
 describe("a termination signal to run-bounded stops the child's tree (D-07)", () => {
   // On Windows these two cases skip (decided by the named human at the 50-03 checkpoint, option option-a): Windows has
-  // no SIGTERM a process can listen for, and Node ends the target at once, so run-bounded's listener never runs. The
-  // residual this leaves, an outside stop of run-bounded on Windows leaving its command running, is recorded in the
-  // run-bounded.ts header, in docs/usage.md and in .planning/todos/pending/windows-run-bounded-external-stop.md.
+  // no SIGTERM a process can listen for, and Node ends the target at once, so run-bounded's listener never runs. What
+  // that leaves is shown by the case `an outside SIGKILL of run-bounded` below: the command itself ends with run-bounded,
+  // and a process it started can keep running. It is recorded in the run-bounded.ts header, in docs/usage.md and in
+  // .planning/todos/pending/windows-run-bounded-external-stop.md.
   for (const [label, triageId, env] of [
     ["the default route", "W50-T184", (): NodeJS.ProcessEnv => ({ ...process.env })],
     ["the no-scope route", "W50-T185", (): NodeJS.ProcessEnv => ({ ...process.env, PATH: emptyPath() })],
@@ -539,6 +540,71 @@ describe("a termination signal to run-bounded stops the child's tree (D-07)", ()
       expect(await goneWithin(pid, 3000), `child ${pid} still runs after SIGTERM`).toBe(true);
     });
   }
+
+  // One case for every OS (plan 50-23, review WR-08). The command and the detached member it starts each count up in a
+  // file of their own, so a reused pid cannot answer for either: what counts as running is a counter that still rises
+  // two seconds after run-bounded has ended. No output goes to a pipe that a survivor would hold open.
+  it("an outside SIGKILL of run-bounded: what keeps running is what the header says (review WR-08)", async () => {
+    const cwd = mkTmp("grugops-run-bounded-outside-stop-");
+    const file = (name: string): string => join(cwd, name);
+    const beat = (name: string): string =>
+      `let n = 0; setInterval(() => { n += 1; try { require('node:fs').writeFileSync(process.env.${name}, String(n)); } catch {} }, 100);`;
+    const script =
+      "const { spawn } = require('node:child_process'); const fs = require('node:fs');" +
+      `const m = spawn(process.execPath, ['-e', ${JSON.stringify(beat("MEMBER_BEAT"))}], { stdio: 'ignore', windowsHide: true, detached: true });` +
+      "fs.writeFileSync(process.env.MEMBER_FILE, String(m.pid)); fs.writeFileSync(process.env.PID_FILE, String(process.pid));" +
+      beat("COMMAND_BEAT");
+    const count = (name: string): number => (existsSync(file(name)) ? Number(readFileSync(file(name), "utf8")) : 0);
+    /** True once the counter in `name` is above `from`, false when it is not within `ms`. */
+    const rises = async (name: string, from: number, ms: number): Promise<boolean> => {
+      const until = Date.now() + ms;
+      while (count(name) <= from) {
+        if (Date.now() >= until) return false;
+        await new Promise((r) => setTimeout(r, 50));
+      }
+      return true;
+    };
+    const err = openSync(file("err"), "w");
+    const p = spawn(process.execPath, [HOST_JS, "--time", "60", "--", process.execPath, "-e", script], {
+      cwd,
+      env: {
+        ...process.env,
+        PATH: emptyPath(),
+        PID_FILE: file("command.pid"),
+        MEMBER_FILE: file("member.pid"),
+        COMMAND_BEAT: file("command.beat"),
+        MEMBER_BEAT: file("member.beat"),
+      },
+      stdio: ["ignore", "ignore", err],
+    });
+    closeSync(err);
+    const exited = new Promise<true>((resolve) => p.on("exit", () => resolve(true)));
+    const tracked: number[] = [];
+    try {
+      const started = (await rises("command.beat", 0, 20_000)) && (await rises("member.beat", 0, 20_000));
+      for (const name of ["command.pid", "member.pid"]) {
+        const pid = pidIn(file(name));
+        if (pid !== null) tracked.push(pid);
+      }
+      for (const pid of tracked) track(pid);
+      const stderr = readFileSync(file("err"), "utf8");
+      expect(started && tracked.length === 2, `PREMISE: the command and its member run\n${stderr}`).toBe(true);
+      expect(stderr, "PREMISE: the no-scope route").toContain("memory: not enforced");
+
+      p.kill("SIGKILL");
+      const ended = await Promise.race([exited, new Promise<false>((r) => setTimeout(() => r(false), 10_000))]);
+      expect(ended, "PREMISE: run-bounded ended").toBe(true);
+      // A pid seen gone in these two seconds is forgotten, so the cleanup below sends it nothing.
+      await Promise.all([new Promise((r) => setTimeout(r, 2000)), ...tracked.map((pid) => goneWithin(pid, 2000))]);
+      const [command, member] = await Promise.all(
+        ["command.beat", "member.beat"].map((name) => rises(name, count(name), 3000)),
+      );
+      expect({ command, member }).toEqual({ command: process.platform !== "win32", member: true });
+    } finally {
+      if (p.exitCode === null && p.signalCode === null) p.kill("SIGTERM");
+      for (const pid of tracked) await endPid(pid);
+    }
+  });
 
   // A caller may signal as soon as the first line appears. A listener registered after that line leaves a gap in which
   // Node's default action ends run-bounded with no exit code at all; on a busy machine the gap is hit often enough to

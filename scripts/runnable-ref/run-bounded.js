@@ -89,12 +89,16 @@
 // run-bounded prints `stopped by <SIGNAL>` and exits 128 plus the signal number. It listens for them before it prints
 // its first line, so a signal sent as soon as that line appears is handled the same way.
 //   Residuals, recorded rather than hidden: off the scope route a process that calls setsid leaves the group and
-// escapes the group kill (T-49-02), and a SIGKILL of run-bounded itself, which cannot be forwarded, leaves the command
-// unbounded; on the scope route RuntimeMaxSec still ends it (M5). A systemd-run that fails after the probe passed
-// exits 1, which passes through as the command's 1. On Windows a grandchild whose parent already exited is not in the
-// `/T` tree. On Windows an outside stop of run-bounded leaves the command running: Windows has no SIGTERM a process can
-// listen for, and Node ends the target at once, so no listener runs and nothing stops the tree. The time limit and the
-// tree kill are not affected. The Windows time limit and tree kill run in this repository's tests on windows-latest CI.
+// escapes the group kill (T-49-02). A systemd-run that fails after the probe passed exits 1, which passes through as the
+// command's 1. On Windows a grandchild whose parent already exited is not in the `/T` tree.
+//   On POSIX a SIGKILL of run-bounded itself cannot be forwarded, so it leaves the command unbounded; on the scope route
+// RuntimeMaxSec still ends it (M5).
+//   On Windows an outside stop gives run-bounded no chance to run its own stop: Windows has no stop signal a program can
+// catch, and Node ends the target at once. The command itself ends with run-bounded, because Node puts a child that is
+// not detached in a job object that ends with its parent (libuv src/win/process.c). A process the command started can
+// keep running, and the time limit no longer applies to it. The case `an outside SIGKILL of run-bounded` in
+// run-bounded.test.ts shows both. The time limit and the tree kill still work on Windows; this repository's tests run
+// them on windows-latest CI.
 // LEFT RUNNING (plan 49-15, D-25, WR-09). When the command ends with no limit fired and no signal forwarded,
 // run-bounded looks every 50 ms, for at most half a second (LEFTOVER_GRACE_MS), for processes it left: off the scope
 // route the members of the command's process group that are not zombies, read from /proc on Linux and from `ps -A`
