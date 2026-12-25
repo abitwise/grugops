@@ -5,15 +5,15 @@ titles: json
 findings:
   - id: WR-06
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "`run-bounded` still prints \"process tree killed\" while a descendant runs, and the changelog says it cannot"
   - id: WR-07
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "The new Windows cases send SIGKILL to pids after those processes are known to be gone"
   - id: WR-08
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "Shipped text states as fact that an outside stop on Windows leaves the command running, and the phase's own evidence contradicts it"
   - id: IN-03
     severity: info
@@ -71,7 +71,7 @@ findings:
     severity: info
     disposition: open
     title: "Impossible-state guard: `realPathNative` falls back when `realpathSync.native` is missing"
-open: 11
+open: 8
 total: 17
 recorded: 2026-12-24T21:08:33.333Z
 ---
@@ -80,9 +80,9 @@ recorded: 2026-12-24T21:08:33.333Z
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
-| WR-06 | warning | open | - |
-| WR-07 | warning | open | - |
-| WR-08 | warning | open | - |
+| WR-06 | warning | fixed | plan 50-23 (98795585); its tests are green in ci run 51760916536 (main, 3f24ee07) |
+| WR-07 | warning | fixed | plan 50-23 (b6cf510e); its tests are green in ci run 51760916536 (main, 3f24ee07) |
+| WR-08 | warning | fixed | plan 50-23 (e649bb1e, 61c6ac81); its tests are green in ci run 51760916536 (main, 3f24ee07) |
 | IN-03 | info | open | - |
 | IN-04 | info | open | - |
 | IN-06 | info | open | - |

@@ -1,10 +1,10 @@
 ---
 schema_version: 1
-open_count: 232
+open_count: 231
 waived_count: 31
-fixed_count: 77
+fixed_count: 78
 total_count: 340
-last_updated: 2026-12-24T23:19:39.695Z
+last_updated: 2026-12-25T12:29:43.124Z
 ---
 
 # Broken Windows Ledger
@@ -354,7 +354,7 @@ last_updated: 2026-12-24T23:19:39.695Z
 | 337 | 43.1 | unmet-truth | scripts/check-role-rules.test.ts | 785 | `end to end on a shared clone: the merge-ban deletion turns check-diff-disposition red through the stand-in`: windows-latest is red in CI run 44537330283 (head 793d0371, job 135606116888, step `Vitest (e2e lane excluded)`). Printed: `Error: Test timed out in 120000ms.` at scripts/check-role-rules.test.ts:785. Green on 2026-11-17: the title is present at run 44074559757's head (93a344c0) and is not among that run's windows-latest failures; no commit in 93a344c0..793d0371 changed scripts/check-role-rules.test.ts. Cause UNKNOWN - verify: not diagnosed; the windows job is out of scope for phase 43.1 (ROADMAP criterion 1). | fixed |  | 2026-11-20T08:05:51.437Z | 2026-12-22T15:43:53.813Z |
 | 338 | 49 | unrun-verify | install/install.test.ts |  | 49-24 Task 3: full suite on a clean copy not run (orchestrator rule: targeted tests only); 0 failed and >16570 tests is UNKNOWN - verify | fixed |  | 2026-12-19T18:44:44.566Z | 2026-12-19T20:14:10.105Z |
 | 339 | 50 | deviation | scripts/board-watch-live.test.ts |  | Phase 50, plan 50-20: row 274 was marked fixed too early. The mark was made on 2026-12-22 from ci run 51058299991, which was green by timing; the same EPERM came back in ci run 51183474051. The fix is commit 53c338c1 of 2026-12-23 (50-TRIAGE W50-T261): the test writes board.md through the product's atomicWrite, not a bare rename. Since the fix the DEBOUNCE case passed by name in all nine full windows-latest legs that hold it (ci runs 51307278980, 51609233501, 51620930270, 51623456037, 51624565716, 51625830619, 51626157377, 51626425986 and the closing run 51636620020 on main at bf85c80e). Green runs do not prove an intermittent fault gone; the evidence is the cause measured in windows-probe 51275851995 plus these runs. Phase 50 executor, CI evidence; not a named human's acceptance. | fixed |  | 2026-12-24T21:01:16.993Z | 2026-12-24T21:01:17.090Z |
-| 340 | 50 | unmet-truth | scripts/context-io.ts |  | Phase 50, plan 50-21, W50-T269: the Windows leg of ci run 51609233501 (win/50-gaps, 2c015249) was red once in scripts/runnable-ref/note-read-sites.test.ts, because note.js refused with a false 'the working directory is above the home directory'. directoryIdentity compared folder ids as plain numbers, and a Windows file id is exact only as a bigint. Fixed in commit ed1a2ae9. Measured on windows-latest in windows-probe 51684283503: ids of real folders do round to one number (1308 pairs in 39 rounds of 200 folders); in such a pair the note.js before the fix exits 2 and the fixed one exits 1. Run 51609233501 printed no ids, so the cause of that one run is inferred. This row stays open until a ci push run on main is green on both legs. Phase 50 executor, CI evidence; not a named human's acceptance. | open |  | 2026-12-24T23:19:39.695Z |  |
+| 340 | 50 | unmet-truth | scripts/context-io.ts |  | Phase 50, plan 50-21, W50-T269: the Windows leg of ci run 51609233501 (win/50-gaps, 2c015249) was red once in scripts/runnable-ref/note-read-sites.test.ts, because note.js refused with a false 'the working directory is above the home directory'. directoryIdentity compared folder ids as plain numbers, and a Windows file id is exact only as a bigint. Fixed in commit ed1a2ae9. Measured on windows-latest in windows-probe 51684283503: ids of real folders do round to one number (1308 pairs in 39 rounds of 200 folders); in such a pair the note.js before the fix exits 2 and the fixed one exits 1. Run 51609233501 printed no ids, so the cause of that one run is inferred. This row stays open until a ci push run on main is green on both legs. Phase 50 executor, CI evidence; not a named human's acceptance. | fixed |  | 2026-12-24T23:19:39.695Z | 2026-12-25T12:29:43.124Z |
 
 ````json
 [
@@ -4596,10 +4596,10 @@ last_updated: 2026-12-24T23:19:39.695Z
     "file": "scripts/context-io.ts",
     "line": null,
     "description": "Phase 50, plan 50-21, W50-T269: the Windows leg of ci run 51609233501 (win/50-gaps, 2c015249) was red once in scripts/runnable-ref/note-read-sites.test.ts, because note.js refused with a false 'the working directory is above the home directory'. directoryIdentity compared folder ids as plain numbers, and a Windows file id is exact only as a bigint. Fixed in commit ed1a2ae9. Measured on windows-latest in windows-probe 51684283503: ids of real folders do round to one number (1308 pairs in 39 rounds of 200 folders); in such a pair the note.js before the fix exits 2 and the fixed one exits 1. Run 51609233501 printed no ids, so the cause of that one run is inferred. This row stays open until a ci push run on main is green on both legs. Phase 50 executor, CI evidence; not a named human's acceptance.",
-    "status": "open",
+    "status": "fixed",
     "reason": "",
     "recorded_at": "2026-12-24T23:19:39.695Z",
-    "resolved_at": null,
+    "resolved_at": "2026-12-25T12:29:43.124Z",
     "milestone": "v3.2"
   }
 ]
