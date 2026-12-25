@@ -3,7 +3,7 @@ status: complete
 phase: 50-windows-ci-green
 source: [50-VERIFICATION.md]
 started: 2026-12-25T12:43:15.450Z
-updated: 2026-12-25T17:24:24.851Z
+updated: 2026-12-25T18:05:06.087Z
 ---
 
 ## Current Test
@@ -40,14 +40,16 @@ expected: Confirm each, or name what to change. The outside-stop decision was ta
 why_human: Plan 50-12 asks a named human for this
 result: pass
 accepted_by: "confirmed by Olger, 2026-12-25"
-note: "Four records confirmed. (1) Outside stop on Windows: the skip and recorded limit stay, on the measured behaviour (the command ends, a detached process it started can keep running). (2) 45-UAT test 5 is a pass on CI evidence, not a human acceptance; its stale Summary count is to be corrected. (3) Ledger rows 115, 163, 237, 253, 315, 318 and 322 stay open. (4) The release gate wait of 250 min and job timeout of 270 min stay."
+note: "Four records confirmed. (1) Outside stop on Windows: the skip and recorded limit stay, on the measured behaviour (the command ends, a detached process it started can keep running). (2) 45-UAT test 5 is a pass on CI evidence, not a human acceptance; its stale Summary count was corrected in b11fd580. (3) Ledger rows 115, 163, 237, 253, 315, 318 and 322 stay open. (4) The release gate wait of 250 min and job timeout of 270 min stay."
 reply: "1 accept, 2 accept, 4 confirm, 6 fix before 3.2.0, 7 fix before 3.2.0, 8 confirm, Olger"
 
 ### 5. Backstop truth of plan 50-13 (record only): no second vitest process ran during the phase's verifies
 expected: Record only; no setting or code change
 why_human: Process history cannot be read after the fact (insufficient_spec)
-result: skipped
-reason: "Record only, cannot be shown after the fact. On 2026-12-25 an agent scan of the session transcripts found no overlapping vitest commands, but that scan is not complete (it also missed known scratch-branch pushes), so it proves nothing. vitest.config.ts holds maxWorkers 1 and fileParallelism false. No setting or code change is needed."
+result: pass
+accepted_by: "accepted by Olger, 2026-12-25"
+note: "What is accepted is that this truth stays UNPROVEN; the pass is not evidence that no second vitest process ran. Record only, cannot be shown after the fact. On 2026-12-25 an agent scan of the session transcripts found no overlapping vitest commands, but that scan is not complete (it also missed known scratch-branch pushes), so it proves nothing. vitest.config.ts holds maxWorkers 1 and fileParallelism false. No setting or code change is needed."
+reply: "A accept, B run the check, C accept both, D add, Olger"
 
 ### 6. Unverified prohibition, human review recommended (plan 50-23): decide on the sentence 'because Windows has no stop signal a program can catch' (review WR-10)
 expected: Have the clause corrected in CHANGELOG.md, docs/usage.md and the run-bounded.ts header before release 3.2.0, or accept it as written
@@ -75,10 +77,10 @@ reply: "1 accept, 2 accept, 4 confirm, 6 fix before 3.2.0, 7 fix before 3.2.0, 8
 ## Summary
 
 total: 8
-passed: 5
+passed: 6
 issues: 0
 pending: 0
-skipped: 3
+skipped: 2
 blocked: 0
 
 ## Gaps
