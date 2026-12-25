@@ -14,6 +14,15 @@ On Windows, there is no SIGTERM a process can listen for. Node's `subprocess.kil
 
 The two tests `a termination signal to run-bounded stops the child's tree (D-07) > the default route / the no-scope route: SIGTERM kills the child and run-bounded exits 143 with the named last line` skip on win32 with triage ids W50-T184 and W50-T185 (decided by the named human at the 50-03 checkpoint, option option-a).
 
+## Measured
+
+2026-12-25, plan 50-23, windows-probe 51716637629 at e649bb1e (windows-latest), by the case `an outside SIGKILL of run-bounded: what keeps running is what the header says (review WR-08)` in `scripts/runnable-ref/run-bounded.test.ts`:
+
+- The command itself ends with run-bounded. This differs from the words under "What", which stay as they were written. By the libuv source (deps/uv/src/win/process.c in Node v22.24.0), Node puts a child that is not detached in a job object that ends it when its parent exits.
+- A detached process that the command started still runs, and the time limit no longer applies to it.
+
+So a watchdog would now have to stop only what the command started. When the watchdog looks, the command may already be gone, so `taskkill /PID <command pid> /T` may find no tree to walk (`UNKNOWN - verify`). This todo stays pending.
+
 ## Candidate fix
 
 On Windows, run-bounded starts a small detached watchdog next to the command. The watchdog waits for run-bounded's own pid to end. If run-bounded ended without reaching its own finish (an outside stop), the watchdog runs `taskkill /PID <command pid> /T /F` by its absolute path, then exits.

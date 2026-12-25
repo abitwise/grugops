@@ -95,7 +95,9 @@
   docs/usage.md, CHANGELOG.md, W50-T184, W50-T185 and
   .planning/todos/pending/windows-run-bounded-external-stop.md. A named human decided that residual, so this plan
   changed none of them.
-  status: open
+  - **2026-12-25:** measured by plan 50-23 in windows-probe 51716637629 at e649bb1e: the command itself ends, and a detached process that
+    it started still runs. The texts now say so. The human's decision stays as recorded (human item 4 of 50-VERIFICATION.md).
+  status: resolved (plan 50-23)
 
 ## Plan 50-20
 
