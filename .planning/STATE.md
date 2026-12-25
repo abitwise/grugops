@@ -2,14 +2,14 @@
 gsd_state_version: "1.0"
 milestone: v3.2
 milestone_name: Branching, safe runs and roadmap
-current_phase: 50
-current_phase_name: Windows CI green
-status: verifying
-stopped_at: Completed 50-24-PLAN.md
-last_updated: "2026-12-25T12:31:29.966Z"
-last_activity: 2026-12-24
-last_activity_desc: Phase 50 execution started
-state_head: 09a6bc1d6c93b3e45b95381630a4126fbec112cd
+current_phase: 51
+current_phase_name: Branching model
+status: planning
+stopped_at: Phase 50 complete, ready to plan Phase 51
+last_updated: "2026-12-25T18:12:34.591Z"
+last_activity: 2026-12-25
+last_activity_desc: Phase 50 complete, transitioned to Phase 51
+state_head: 5b0882d187bfd222e92edfe264f4877f15c971c4
 progress:
   total_phases: 5
   completed_phases: 1
@@ -22,17 +22,17 @@ progress:
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-12-19 after Phase 49)
+See: .planning/PROJECT.md (updated 2026-12-25 after Phase 50)
 
 **Core value:** A user installs grugops on top of the coding-agent CLI they already run, types `/grugops`, and gets a disciplined delivery team — a visible board, a shared context where nothing is written until it is *verified*, and an auditable requirement→code→test→release trail — entirely as readable markdown, with a named human choosing how work lands and always confirming production deploys. The v2.0 differentiator: **"verified" means passed the §14 behavior gate**, recorded as a `verified_by` stamp the writing agent cannot forge or self-set.
-**Current focus:** Phase 50 — Windows CI green
+**Current focus:** Phase 51 — Branching model
 
 ## Current Position
 
-Phase: 50 (Windows CI green) — EXECUTING
-Plan: 24 of 24
-Status: Phase complete — ready for verification
-Last activity: 2026-12-24 — Phase 50 execution started
+Phase: 51 — Branching model
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-12-25 — Phase 50 complete, transitioned to Phase 51
 
 
 ## Gap-closure round 7 — PLANNED 2026-08-06, ready to execute
@@ -102,7 +102,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 
 **Velocity:**
 
-- Total plans completed: 713
+- Total plans completed: 737
 - Average duration: -
 - Total execution time: 0 hours
 
@@ -158,6 +158,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | 47 | 34 | - | - |
 | 47.1 | 33 | - | - |
 | 48 | 13 | - | - |
+| 50 | 24 | - | - |
 
 **Recent Trend:**
 
@@ -3185,7 +3186,8 @@ Recent decisions affecting current work:
 **Open — v3.1:**
 
 - **[Phase 44] Reader unrun on other hosts and Windows** — `upstream.js` has no live run on Codex CLI, Antigravity CLI, OpenCode, Copilot CLI, Pi or Windows (44-UAT.md test 5, deferred). It fails closed with `UNKNOWN - verify`.
-- **[Phase 45] Graft protection unrun on Windows** — `upstreamGitDescends` sets `GIT_GRAFT_FILE` to the null device; the case ran on Linux only (45-UAT test 5, deferred with Windows support).
+- ~~**[Phase 45] Graft protection unrun on Windows**~~ Resolved in Phase 50 (WIN-04): the case runs unskipped and passes on `windows-latest` (ci runs 51058299991 and 51760916536; 45-UAT test 5).
+- **[Phase 50] Two text fixes due before release 3.2.0** — the run-bounded clause on Windows stop signals (WR-10, backlog 999.20) and `process tree killed` said while a nested run still runs (WR-09, backlog 999.21).
 - **[Phase 44] `InstructionsLoaded` hook silent on Claude Code 2.1.329** — the UP-05 nested-load item was accepted on transcript evidence; later red-team rounds need another instrument.
 - ~~**[v3.1] npm name `grugops` unclaimed**~~ Resolved in Phase 46: `grugops` is published (3.1.0-rc.0 by hand, then rc.1 and rc.2 through trusted publishing; dist-tags latest 3.1.0-rc.1, next 3.1.0-rc.2 on 2026-12-02). Phase 48 published 3.1.0: dist-tags `latest` 3.1.0, `next` 3.1.0-rc.3 on 2026-12-15 (48-12-SUMMARY.md).
 
@@ -3616,11 +3618,11 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-25T12:31:27.417Z
-Stopped at: Completed 50-24-PLAN.md
+Last session: 2026-12-25T18:12:34.591Z
+Stopped at: Phase 50 complete, ready to plan Phase 51
 Resume file: None
 
 ## Operator Next Steps
 
-- Review and approve the v3.2 roadmap (Phases 49–53)
-- Then discuss Phase 49 with /gsd-discuss-phase 49, or plan it with /gsd-plan-phase 49
+- Fix backlog 999.20 and 999.21 with /gsd-quick before release 3.2.0
+- Then discuss Phase 51 with /gsd-discuss-phase 51, or plan it with /gsd-plan-phase 51

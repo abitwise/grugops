@@ -152,7 +152,7 @@ Full phase details + milestone summary: `milestones/v3.1-ROADMAP.md` · requirem
 **Milestone goal:** A host repository follows a named branching model that reaches a protected `main`, agent runs cannot take down the orchestrator or leave dead state behind, and the owner sees a roadmap above the board; the Orchestrator can write a bounded, verified role for out-of-the-ordinary work, and Windows CI is green.
 
 - [x] **Phase 49: Safe runs, recovery and claim check** *(CLOSED 2026-12-19 by human decision D-35 after four gap-closure rounds (verification gaps_found 27/29 left standing, no override; plan 49-25 not run; round-5 CR-01, WR-01..WR-06, IN-01..IN-04 to backlog 999.19))* - probes run through a bounded runnable that kills the whole process tree on every OS, session start reports and salvages what a dead agent left, `install --check` catches a `kitRoot` from another machine, and `state-check.js` reports role notes that skipped the queue
-- [ ] **Phase 50: Windows CI green** - `test (windows-latest)` passes on `main` and becomes blocking, with every 3.1.0 failure triaged and no bulk skips; the bounded runnable and the 45-06 graft check pass on Windows
+- [x] **Phase 50: Windows CI green** - `test (windows-latest)` passes on `main` and becomes blocking, with every 3.1.0 failure triaged and no bulk skips; the bounded runnable and the 45-06 graft check pass on Windows (completed 2026-12-25)
 - [ ] **Phase 51: Branching model** - a named human picks `trunk`, `github-flow` or `integration-branch`; under `integration-branch` the agent lands batches on a working branch and keeps one pull request to the host-protected base up to date, which only a human merges
 - [ ] **Phase 52: Host roadmap** - a host repository gets a checked `roadmap.md` with Done/Now/Next/Later stages, sizes and a forecast given as a range of working days with a confidence, never a date, kept current by the workflows
 - [ ] **Phase 53: Dynamic role, multi-host red-team and release 3.2.0** - a harness audit and a benefit check end in a named human's go or no-go on an Orchestrator-written role; a named human runs the 47-15 attacks and the claim-on-spawn check live on other hosts; grugops `3.2.0` ships after its notes are reviewed
@@ -265,7 +265,7 @@ Plans:
   4. The 45-06 graft-protection test ("a .git/info/grafts file cutting the parent still gives descendant") runs unskipped and passes on Windows, recorded against 45-UAT test 5 (WIN-04)
   5. `.planning/WINDOWS.md` matches the green CI run, reconciled from that run and not by hand (WIN-05)
 
-**Plans:** 24/24 plans executed
+**Plans:** 24/24 plans complete
 
 Plans:
 **Wave 1**
@@ -401,7 +401,7 @@ Plans:
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
 | 49. Safe runs, recovery and claim check | v3.2 | 24/24 | Closed by human decision D-35 (verification gaps_found 27/29, no override; round-5 review rows to backlog 999.19) | 2026-12-19 |
-| 50. Windows CI green | v3.2 | 24/24 | In Progress | - |
+| 50. Windows CI green | v3.2 | 24/24 | Complete    | 2026-12-25 |
 | 51. Branching model | v3.2 | 0/0 | Not started | - |
 | 52. Host roadmap | v3.2 | 0/0 | Not started | - |
 | 53. Dynamic role, multi-host red-team and release 3.2.0 | v3.2 | 0/0 | Not started | - |
