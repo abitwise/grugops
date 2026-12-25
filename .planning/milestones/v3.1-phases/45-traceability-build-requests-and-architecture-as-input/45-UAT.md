@@ -121,10 +121,10 @@ note: "(a) AR-05 accepted by Olger with a typed name; 45-SECURITY.md AR-05 row, 
 ## Summary
 
 total: 14
-passed: 12
+passed: 13
 issues: 1
 pending: 0
-skipped: 1
+skipped: 0
 blocked: 0
 
 ## Deferred Follow-Ups
