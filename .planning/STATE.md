@@ -5,16 +5,16 @@ milestone_name: Branching, safe runs and roadmap
 current_phase: 50
 current_phase_name: Windows CI green
 status: executing
-stopped_at: Completed 50-22-PLAN.md
-last_updated: "2026-12-25T02:47:20.051Z"
+stopped_at: Completed 50-23-PLAN.md
+last_updated: "2026-12-25T03:46:57.380Z"
 last_activity: 2026-12-24
 last_activity_desc: Phase 50 execution started
-state_head: f1eb040f415237eccf96661f86bf96f4d682c68d
+state_head: c553a72944c67a866f2b10417c2d056a5e39fe6f
 progress:
   total_phases: 5
   completed_phases: 1
   total_plans: 48
-  completed_plans: 46
+  completed_plans: 47
   percent: 20
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-19 after Phase 49)
 ## Current Position
 
 Phase: 50 (Windows CI green) — EXECUTING
-Plan: 23 of 24
+Plan: 24 of 24
 Status: Ready to execute
 Last activity: 2026-12-24 — Phase 50 execution started
 
@@ -1089,6 +1089,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 50 P20 | 3h 20m | 3 tasks | 6 files |
 | Phase 50 P21 | 30 min | 3 tasks | 25 files |
 | Phase 50 P22 | 3h 8m | 2 tasks | 10 files |
+| Phase 50 P23 | 57 min | 3 tasks | 10 files |
 
 ## Accumulated Context
 
@@ -3155,6 +3156,8 @@ Recent decisions affecting current work:
 - [Phase 50]: Plan 50-21: the gate for plans 50-22 to 50-24 is go (measured pair), windows-probe 51684283503; that rounding caused ci run 51609233501 stays inferred
 - [Phase 50]: Plan 50-22: readUserFile (0e35a7b8) and the host-protection config read (a2f27a69) compare file ids with bigint, so a swapped file whose id rounds to the first one's is refused (W50-T269); windows-probe 51709391709 green
 - [Phase 50]: Plan 50-22: install.ts keeps its plain-number compare of dev, because dev is not the 64-bit file id; 50-TRIAGE.md lists every read of ino and dev with its outcome
+- [Phase 50]: On the POSIX route with no systemd scope a known stop of run-bounded reads `process group killed`; in a scope and on Windows it still reads `process tree killed` (50-23, WR-06)
+- [Phase 50]: The plan 50-03 decision (option-a) stays word for word; probe 51716637629 showed that an outside stop on Windows ends the command and leaves a detached process it started, and the notes point the named human to item 4 of 50-VERIFICATION (50-23, WR-08)
 
 ### Pending Todos
 
@@ -3610,8 +3613,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-25T02:47:18.167Z
-Stopped at: Completed 50-22-PLAN.md
+Last session: 2026-12-25T03:46:55.681Z
+Stopped at: Completed 50-23-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
