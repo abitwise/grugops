@@ -73,6 +73,9 @@ and this project aims to follow [Semantic Versioning 2.0.0](https://semver.org/s
   because they compared Windows file ids in a form that is not exact for large ids. `note.js` then
   could refuse a note, saying that the working directory is above the home directory, or it could miss
   the repository's own settings and use the kit's defaults. They now compare the exact ids.
+- Windows: the installer and `tools/grugops/host-protection.js` now compare exact file ids when they
+  check that the file they opened is the one they looked at. Before, a file swapped in between could
+  pass if its id was close to the first one. No such swap was seen.
 - The `test (windows-latest)` CI job now passes. Some tests still skip on Windows, each with its
   reason, where Windows cannot give what the test needs, such as a FIFO or POSIX mode bits. One
   known limit remains on Windows: stopping `run-bounded.js` from outside leaves its command running,
