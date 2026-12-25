@@ -265,7 +265,7 @@ Plans:
   4. The 45-06 graft-protection test ("a .git/info/grafts file cutting the parent still gives descendant") runs unskipped and passes on Windows, recorded against 45-UAT test 5 (WIN-04)
   5. `.planning/WINDOWS.md` matches the green CI run, reconciled from that run and not by hand (WIN-05)
 
-**Plans:** 21/24 plans executed
+**Plans:** 22/24 plans executed
 
 Plans:
 **Wave 1**
@@ -332,7 +332,7 @@ Plans:
 - [x] 50-21-PLAN.md — tracer: two folders whose file ids round to one number stay two folders, in note.js and context-io.js (W50-T269); the rounding measured on windows-latest with real folders; triage and ledger row (WIN-01, WIN-05)
 
 **Wave 22** *(blocked on Wave 21 completion)*
-- [ ] 50-22-PLAN.md — the other identity compares: exact file ids in the installer's file reader, the host-protection config read and the platform measurement, proven by probe (WIN-01)
+- [x] 50-22-PLAN.md — the other identity compares: exact file ids in the installer's file reader, the host-protection config read and the platform measurement, proven by probe (WIN-01)
 
 **Wave 23** *(blocked on Wave 22 completion)*
 - [ ] 50-23-PLAN.md — review warnings: run-bounded names the process group where only the group was checked (WR-06), its tests never signal a pid seen gone (WR-07), the outside stop on Windows measured and three texts corrected (WR-08) (WIN-01, WIN-03)
@@ -401,7 +401,7 @@ Plans:
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
 | 49. Safe runs, recovery and claim check | v3.2 | 24/24 | Closed by human decision D-35 (verification gaps_found 27/29, no override; round-5 review rows to backlog 999.19) | 2026-12-19 |
-| 50. Windows CI green | v3.2 | 21/24 | In Progress | - |
+| 50. Windows CI green | v3.2 | 22/24 | In Progress | - |
 | 51. Branching model | v3.2 | 0/0 | Not started | - |
 | 52. Host roadmap | v3.2 | 0/0 | Not started | - |
 | 53. Dynamic role, multi-host red-team and release 3.2.0 | v3.2 | 0/0 | Not started | - |

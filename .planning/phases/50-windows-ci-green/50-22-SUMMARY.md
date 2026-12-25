@@ -92,7 +92,7 @@ coverage:
         status: pass
     human_judgment: false
 
-duration: 3h 15m
+duration: 3h 8m
 completed: 2026-12-25
 ---
 
@@ -102,9 +102,9 @@ completed: 2026-12-25
 
 ## Performance
 
-- **Duration:** 3h 15m, most of it spent waiting for other test suites on this machine
+- **Duration:** 3h 8m, most of it spent waiting for other test suites on this machine
 - **Started:** 2026-12-24T23:39Z
-- **Completed:** 2026-12-25T02:54Z
+- **Completed:** 2026-12-25T02:47Z
 - **Tasks:** 2 of 2
 - **Files modified:** 10, plus this summary
 
