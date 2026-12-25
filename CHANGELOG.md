@@ -54,11 +54,15 @@ and this project aims to follow [Semantic Versioning 2.0.0](https://semver.org/s
 - Windows: `tools/grugops/run-bounded.js` starts `taskkill` by its absolute path under the Windows
   system folder, never by a PATH lookup. Before, with `taskkill` not on PATH, the time-limit stop did
   not find it and the command outlived the stop.
-- `tools/grugops/run-bounded.js` says `process tree killed` in its last line only when it knows that.
-  Before, it said so after every stop, also when the kill had failed and the command still ran.
-  Otherwise the line now says that the process tree, or the rest of it, may still run, and names the
-  command's pid; on Windows it adds what `taskkill` answered. An unexpected error is worded the same
-  way. The exit codes are unchanged.
+- `tools/grugops/run-bounded.js` now words its last line by what it checked after a stop. In a systemd
+  user scope and on Windows a stop that worked reads `process tree killed`. On a POSIX system with no
+  scope it reads `process group killed`, because only the command's process group is checked there.
+  Before, the line said `process tree killed` after every stop, also when the kill had failed and the
+  command still ran. Two kinds of process can outlive a stop that worked, and the line does not show
+  them: with no scope, one that called `setsid` and so left the group; on Windows, one whose parent had
+  already ended. When run-bounded cannot tell that the stop worked, the line says that the process
+  tree, or the rest of it, may still run, and names the command's pid; on Windows it adds what
+  `taskkill` answered. An unexpected error is worded the same way. The exit codes are unchanged.
 - Windows: `tools/grugops/recover.js` compares worktrees by their native real path, so a short and a
   long spelling of one folder are the same worktree. It also refuses, by name, a worktree whose folder
   was replaced by a file.

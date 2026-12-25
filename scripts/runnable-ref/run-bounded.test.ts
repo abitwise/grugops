@@ -76,6 +76,15 @@ function lines(r: Ran): string[] {
   return r.stderr.split("\n").filter((l) => l !== "");
 }
 
+/**
+ * The words a run with this stderr uses for a stop whose result is known (review WR-06). In a systemd scope and on
+ * Windows the whole tree is stopped and checked; on the group route only the command's process group is.
+ */
+function killedWords(stderr: string): string {
+  const first = stderr.split("\n")[0] ?? "";
+  return process.platform === "win32" || first.endsWith("(systemd scope)") ? "process tree killed" : "process group killed";
+}
+
 /** True while `pid` names a live process this user may signal. */
 function alive(pid: number): boolean {
   try {
@@ -107,7 +116,7 @@ describe("the time limit stops the whole tree (BOUND-01, D-01, D-07)", () => {
     expect(r.stdout).toBe("");
     const out = lines(r);
     expect(out[0]).toMatch(/^run-bounded: time 2 s enforced; memory/);
-    expect(out[out.length - 1]).toBe("run-bounded: stopped at time limit 2 s (process tree killed)");
+    expect(out[out.length - 1]).toBe(`run-bounded: stopped at time limit 2 s (${killedWords(r.stderr)})`);
     expect(r.ms).toBeGreaterThanOrEqual(1900);
     expect(r.ms).toBeLessThan(10_000);
   });
@@ -481,7 +490,7 @@ describe("no systemd user scope: the time limit only (D-06)", () => {
     track(pid);
     expect(Number.isSafeInteger(pid) && pid > 1, "PREMISE: a real pid").toBe(true);
     expect(r.status, r.stderr).toBe(124);
-    expect(lines(r).at(-1)).toBe("run-bounded: stopped at time limit 2 s (process tree killed)");
+    expect(lines(r).at(-1)).toBe(`run-bounded: stopped at time limit 2 s (${killedWords(r.stderr)})`);
     expect(await goneWithin(pid, 3000), `command ${pid} still runs after the time stop`).toBe(true);
     if (process.platform === "win32") {
       const grace = /const REAP_GRACE_MS = ([0-9_]+);/.exec(readFileSync(RUN_BOUNDED_JS, "utf8"))?.[1];
@@ -526,7 +535,7 @@ describe("a termination signal to run-bounded stops the child's tree (D-07)", ()
       const code = await Promise.race([exited, new Promise<"hung">((r) => setTimeout(() => r("hung"), 10_000))]);
       await new Promise((r) => setTimeout(r, 100));
       expect(code, stderr).toBe(143);
-      expect(stderr.split("\n").filter((l) => l !== "").at(-1)).toBe("run-bounded: stopped by SIGTERM (process tree killed)");
+      expect(stderr.split("\n").filter((l) => l !== "").at(-1)).toBe(`run-bounded: stopped by SIGTERM (${killedWords(stderr)})`);
       expect(await goneWithin(pid, 3000), `child ${pid} still runs after SIGTERM`).toBe(true);
     });
   }
@@ -1105,7 +1114,8 @@ describe("a forged or stale handle stops nothing (plan 49-15, D-25, T-49-69)", (
   }
 });
 
-// ── plan 50-18 (review WR-02, WIN-03): the last line says `process tree killed` only when that is known ───────────────
+// ── plan 50-18 (review WR-02, WIN-03): the last line says killed only when that is known. Plan 50-23 (review WR-06): it ──
+// names the process tree in a systemd scope and on Windows, and only the process group on the group route.
 // A stop can fail: taskkill can be missing, refused or too slow, a group kill can be refused, and a scope can be
 // unreadable. Each case stages one such stop with a preload file (`node --import <file URL> run-bounded.js ...`), so
 // run-bounded itself has no test switch. A command that survives a stop keeps run-bounded's output open, so these cases
@@ -1169,6 +1179,7 @@ process.kill = (pid, signal) => {
 
 const REFUSE_THE_KILL = 'throw Object.assign(new Error("kill EPERM"), { code: "EPERM" });';
 const KILL_ONLY_THE_LEADER = 'return kill(-pid, "SIGKILL");';
+const LET_THE_KILL_PASS = "return kill(pid, signal);";
 
 /** Added to a seam: the process list cannot be read. An empty PATH already hides `ps`, which run-bounded uses off Linux. */
 const NO_PROCESS_LIST = `
@@ -1194,14 +1205,23 @@ const poll = setInterval(() => {
 const THROW_UNEXPECTEDLY = onceStarted('throw new Error("staged fault");');
 
 /**
- * The command: it starts one member of its own group or tree, writes both pids, the member's first, and never ends. On
- * Windows the member is detached, or the job object above would end it with the command; it is still the command's child.
+ * The command: it starts one member, writes both pids, the member's first, and never ends. `detached` is a JavaScript
+ * expression: when it is true, Node calls setsid for the member on POSIX.
  */
-const COMMAND_WITH_A_MEMBER =
+const commandWithAMember = (detached: string): string =>
   "const { spawn } = require('node:child_process'); const fs = require('node:fs');" +
-  `const m = spawn(process.execPath, ['-e', ${JSON.stringify(NEVER_ENDS)}], { stdio: 'ignore', windowsHide: true, detached: process.platform === 'win32' });` +
+  `const m = spawn(process.execPath, ['-e', ${JSON.stringify(NEVER_ENDS)}], { stdio: 'ignore', windowsHide: true, detached: ${detached} });` +
   "fs.writeFileSync(process.env.MEMBER_FILE, String(m.pid)); fs.writeFileSync(process.env.PID_FILE, String(process.pid));" +
   NEVER_ENDS;
+
+/**
+ * The member stays in the command's own group or tree. On Windows it is detached, or the job object above would end it
+ * with the command; it is still the command's child.
+ */
+const COMMAND_WITH_A_MEMBER = commandWithAMember("process.platform === 'win32'");
+
+/** The member calls setsid, so on POSIX it has left the command's group and a kill of that group does not reach it. */
+const COMMAND_WITH_A_SETSID_MEMBER = commandWithAMember("true");
 
 /** The pid written to `file`, or null when there is none. */
 function pidIn(file: string): number | null {
@@ -1241,14 +1261,14 @@ interface StagedStop {
 }
 
 /**
- * run-bounded with the preload `seam` around COMMAND_WITH_A_MEMBER, its output captured in two files, then `check`.
+ * run-bounded with the preload `seam` around `command`, its output captured in two files, then `check`.
  * Both processes are ended before this returns, also when an assertion fails. One that had ended as run-bounded exited
  * is never tracked, so it gets no signal.
  */
 async function withStagedStop(
   seam: string,
   check: (s: StagedStop) => void | Promise<void>,
-  { time = 1, path = emptyPath() as string | undefined } = {},
+  { time = 1, path = emptyPath() as string | undefined, command = COMMAND_WITH_A_MEMBER } = {},
 ): Promise<void> {
   const cwd = mkTmp("grugops-run-bounded-staged-");
   const file = (name: string): string => join(cwd, name);
@@ -1260,7 +1280,7 @@ async function withStagedStop(
     const start = Date.now();
     const r = spawnSync(
       process.execPath,
-      ["--import", pathToFileURL(file("seam.mjs")).href, HOST_JS, "--time", String(time), "--", process.execPath, "-e", COMMAND_WITH_A_MEMBER],
+      ["--import", pathToFileURL(file("seam.mjs")).href, HOST_JS, "--time", String(time), "--", process.execPath, "-e", command],
       {
         cwd,
         env: { ...process.env, PATH: path, PID_FILE: file("command.pid"), MEMBER_FILE: file("member.pid"), ALIVE_FILE: file("alive.json") },
@@ -1287,8 +1307,8 @@ async function withStagedStop(
     await check({ r: ran, last: lines(ran).at(-1) ?? "", pid, member, aliveAtExit });
   } finally {
     // On Windows the job object ends the command once run-bounded is gone, so it gets a second to end by itself.
-    const command = pidIn(file("command.pid"));
-    if (process.platform === "win32" && command !== null && tracked.includes(command)) await goneWithin(command, 1000);
+    const commandPid = pidIn(file("command.pid"));
+    if (process.platform === "win32" && commandPid !== null && tracked.includes(commandPid)) await goneWithin(commandPid, 1000);
     for (const pid of tracked) await endPid(pid);
   }
 }
@@ -1375,10 +1395,22 @@ describe("the last line says killed only when that is known (review WR-02)", () 
 
   it("group route: with no process list, a group that is gone is known killed by signal 0", async (ctx) => {
     ctx.skip(process.platform === "win32", NO_GROUPS);
-    await withStagedStop(groupKillSeam("return kill(pid, signal);") + NO_PROCESS_LIST, ({ r, last }) => {
+    await withStagedStop(groupKillSeam(LET_THE_KILL_PASS) + NO_PROCESS_LIST, ({ r, last }) => {
       expect(r.status, r.stderr).toBe(124);
-      expect(last).toBe("run-bounded: stopped at time limit 1 s (process tree killed)");
+      expect(last).toBe("run-bounded: stopped at time limit 1 s (process group killed)");
     });
+  });
+
+  it("group route: a process that called setsid outlives the stop, and the line names only the group (review WR-06)", async (ctx) => {
+    ctx.skip(
+      process.platform === "win32",
+      "W50-T270: Windows has no setsid and no process group, so run-bounded takes the taskkill route there",
+    );
+    await withStagedStop(groupKillSeam(LET_THE_KILL_PASS), ({ r, last, member, aliveAtExit }) => {
+      expect(r.status, r.stderr).toBe(124);
+      expect(last).toBe("run-bounded: stopped at time limit 1 s (process group killed)");
+      expect(aliveAtExit, "the command is gone, and the member that called setsid still runs").toEqual([member]);
+    }, { command: COMMAND_WITH_A_SETSID_MEMBER });
   });
 
   it("group route: an unexpected error whose kill is refused says so in the Error line, with exit 125", async (ctx) => {
@@ -1414,8 +1446,9 @@ process.stderr.write = (text, ...rest) => {
 
   it("every OS: an unexpected error whose stop works says the tree was killed, and it is gone", async () => {
     await withStagedStop(SEAM_HEAD + THROW_UNEXPECTEDLY, async ({ r, last, pid, member }) => {
+      const what = killedWords(r.stderr).replace(" killed", "");
       expect(r.status, r.stderr).toBe(125);
-      expect(last).toBe("Error: run-bounded stopped unexpectedly (staged fault). The command's process tree was killed.");
+      expect(last).toBe(`Error: run-bounded stopped unexpectedly (staged fault). The command's ${what} was killed.`);
       expect(await goneWithin(pid, 3000), `command ${pid} still runs`).toBe(true);
       expect(await goneWithin(member, 3000), `its member ${member} still runs`).toBe(true);
     }, { time: 20 });

@@ -62,11 +62,13 @@
 // the command ended and left processes running, `run-bounded: left running: ...` comes just before the last line. The
 // last line is one of `run-bounded: finished with exit <code>`, `run-bounded: stopped at time limit <s> s (<tree>)`,
 // `run-bounded: stopped at memory limit <x.y> GiB (<tree>)`, `run-bounded: stopped by <SIGNAL> (<tree>)` or
-// `run-bounded: refused: <reason>`, or, for an unexpected error, one line starting `Error: `. `<tree>` is `process tree
-// killed` only when that is known (THE KILL). Otherwise it is `the process tree may still run, pid <pid>`, or, when the
-// command itself was seen to end, `pid <pid> ended, but the rest of its process tree may still run`; on Windows either
-// may end with `; ` and what taskkill answered, such as `taskkill exited 128`. The `Error: ` line says the same in a
-// sentence. Every printed value has each C0, C1 and DEL code point removed by the embedded stripControlChars.
+// `run-bounded: refused: <reason>`, or, for an unexpected error, one line starting `Error: `. `<tree>` says that the stop
+// worked only when that is known (THE KILL), and names what was checked: `process tree killed` in a systemd scope and on
+// Windows, and `process group killed` on POSIX with no scope, where only the command's process group was checked (plan
+// 50-23, review WR-06). Otherwise it is `the process tree may still run, pid <pid>`, or, when the command itself was seen
+// to end, `pid <pid> ended, but the rest of its process tree may still run`; on Windows either may end with `; ` and what
+// taskkill answered, such as `taskkill exited 128`. The `Error: ` line says the same in a sentence. Every
+// printed value has each C0, C1 and DEL code point removed by the embedded stripControlChars.
 //
 // THE KILL. On POSIX the command is spawned detached, so it leads its own process group, and a stop sends SIGKILL to
 // that whole group, only while run-bounded's own child has not been reaped, so the group id cannot have been reused
@@ -78,11 +80,12 @@
 // explicitly. Nothing is ever stopped by its name or by matching a command line. run-bounded's own stops never signal
 // after the reap; the only signal after it is `--stop-left`, which proves the group first (LEFT RUNNING).
 //   After a stop run-bounded reads, for at most half a second (LEFTOVER_GRACE_MS), whether the tree is gone; it only
-// reads, and sends nothing (treeAfterStop, plan 50-18, review WR-02). `process tree killed` needs the command itself to
-// have ended and, by route: in a group, no member of the group left that is not a zombie, or, when the process list
-// cannot be read, signal 0 answering that no such group exists; in a scope, systemd showing it gone or with 0
-// processes; on Windows, taskkill having exited 0. What this check does not see: a process that called setsid off the
-// scope route, and a Windows grandchild whose parent had already ended (both are residuals below).
+// reads, and sends nothing (treeAfterStop, plan 50-18, review WR-02). To say killed, it needs the command itself to have
+// ended and, by route: in a group, no member of the group left that is not a zombie, or, when the process list cannot be
+// read, signal 0 answering that no such group exists; in a scope, systemd showing it gone or with 0 processes; on
+// Windows, taskkill having exited 0. What this check does not see: on the group route, a process that called setsid,
+// which is why the line names only the group there; on Windows, a grandchild whose parent had already ended (both are
+// residuals below).
 //   On POSIX, SIGINT, SIGTERM and SIGHUP sent to run-bounded stop the command's tree (and the scope), then
 // run-bounded prints `stopped by <SIGNAL>` and exits 128 plus the signal number. It listens for them before it prints
 // its first line, so a signal sent as soon as that line appears is handled the same way.
@@ -426,6 +429,9 @@ const CONTROL_TIMEOUT_MS = 10_000;
 /** The words for a process tree that is known to be gone after a stop; treeAfterStop decides. */
 const TREE_KILLED = "process tree killed";
 
+/** The same on the group route, where only the command's process group was checked (plan 50-23, review WR-06). */
+const GROUP_KILLED = "process group killed";
+
 /**
  * The Windows stop program, by its absolute path under the Windows system folder (Phase 50, WIN-03). Started by bare
  * name it was looked up on the caller's PATH, so with PATH set to an empty folder it was not found and the command kept
@@ -453,11 +459,16 @@ function stoppedUnexpectedly(e: unknown): never {
   let outcome = "No command was started.";
   if (started) {
     const tree = treeAfterStop();
-    if (tree !== TREE_KILLED) outcome = `The command's process tree was not seen to end: ${tree}.`;
-    else outcome = `The command's process tree ${running ? "was killed" : "had already ended"}.`;
+    if (tree !== killedWords()) outcome = `The command's process tree was not seen to end: ${tree}.`;
+    else outcome = `The command's process ${route?.kind === "group" ? "group" : "tree"} ${running ? "was killed" : "had already ended"}.`;
   }
   process.stderr.write(`Error: run-bounded stopped unexpectedly (${printable(message)}). ${outcome}\n`);
   process.exit(RUN_BOUNDED_EXIT.couldNotRun);
+}
+
+/** The words for a stop whose result is known, by what the route can see. */
+function killedWords(): string {
+  return route?.kind === "group" ? GROUP_KILLED : TREE_KILLED;
 }
 
 /** One value made safe to print on one line: the embedded rule removes every C0, C1 and DEL code point. */
@@ -938,19 +949,19 @@ function treeGone(pid: number): boolean {
 }
 
 /**
- * The words for the parentheses of a last line that reports a stop (plan 50-18, review WR-02): TREE_KILLED only when the
- * command has ended and the route shows its tree gone, otherwise that it may still run, with the command's pid. It looks
+ * The words for the parentheses of a last line that reports a stop (plan 50-18, review WR-02): killedWords() only when
+ * the command has ended and treeGone() holds, otherwise that it may still run, with the command's pid. It looks
  * every LEFTOVER_POLL_MS for at most LEFTOVER_GRACE_MS and only reads: no signal but 0 is sent, so an id reused after the
  * reap is never signalled (T-49-03). On the scope route it is called after endScope. With no command started there was
  * nothing to kill.
  */
 function treeAfterStop(): string {
   const pid = child?.pid;
-  if (pid === undefined) return TREE_KILLED;
+  if (pid === undefined) return killedWords();
   const until = Date.now() + LEFTOVER_GRACE_MS;
   for (;;) {
     const ended = commandEnded(pid);
-    if (ended && treeGone(pid)) return TREE_KILLED;
+    if (ended && treeGone(pid)) return killedWords();
     // Nothing more can be learned on the Windows route once the command ended: taskkill's answer does not change.
     if (Date.now() >= until || (ended && route?.kind === "windows")) {
       const words = ended ? `pid ${pid} ended, but the rest of its process tree may still run` : `the process tree may still run, pid ${pid}`;
