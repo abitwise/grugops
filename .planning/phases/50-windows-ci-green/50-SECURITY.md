@@ -1,9 +1,9 @@
 ---
 phase: "50"
 slug: "windows-ci-green"
-status: draft
+status: verified
 # threats_open = count of OPEN threats at or above workflow.security_block_on severity (the blocking gate)
-threats_open: 1
+threats_open: 0
 asvs_level: 1
 created: "2026-12-22"
 ---
@@ -72,7 +72,7 @@ created: "2026-12-22"
 | T-50-33 | Repudiation | other kept skips in the four files | high | mitigate | each kept win32 skip has a W50 id at its site or condition and a TRIAGE row; a capability reason stays only after the probe showed it missing (50-07); closed by plan 50-15: ci run 51307278980 (main, 8a4681f5), Windows job 158497065200: census `every scanned test file is free of an untagged silent-skip site` passed on both legs; the log check found no unlabeled row | closed |
 | T-50-34 | Repudiation | kept install skips | high | mitigate | every kept win32 skip in the 14 files has a W50 id at its site or condition and a TRIAGE row; a capability reason stays only after a probe showed the capability missin... (50-08) | closed |
 | T-50-35 | Elevation of privilege | scratch push | high | mitigate | pushes only to `win/50-skips`, never main, never force; only windows-probe.yml is started (D-12) (50-08) | closed |
-| T-50-36 | Repudiation | kept skips in top-level scripts and hooks tests | high | mitigate | every kept win32 skip has a W50 id at its site or condition and a TRIAGE row; a capability reason stays only after a probe showed it missing; the graft case is pinned ... (50-09); closed by plan 50-14: ci run 51307278980 (main, 8a4681f5), Windows job 158497065200: census `every scanned test file is free of an untagged silent-skip site` passed on both legs; the log check found no unlabeled row ; reopened 2026-12-23 by 50-VERIFICATION: `scripts/check-foundation-guards.test.ts:16254` and `scripts/kit-model.test.ts:1648` return after an unreadable-directory setup that Windows does not honour, counted passed with no W50 id; evidence of plan 50-20: ci run 51636620020 (main, bf85c80e), Windows job 159608792870, Ubuntu job 159608792457: both cases are reported skipped by name on windows-latest (W50-T262, W50-T263) and passed on ubuntu-latest, and the census with four rules passed on both legs; stays open until the phase verifier returns passed; evidence of plan 50-24: ci run 51760916536 (main, 3f24ee07), Windows job 160015681266, Ubuntu job 160015681347: both cases are again reported skipped by name on windows-latest and passed on ubuntu-latest, each of the 831 Windows-only skips has a by-name line in 50-TRIAGE.md, no Windows-only printed skip row lacks an id, and the census passed on both legs; stays open until the phase verifier returns passed | open |
+| T-50-36 | Repudiation | kept skips in top-level scripts and hooks tests | high | mitigate | every kept win32 skip has a W50 id at its site or condition and a TRIAGE row; a capability reason stays only after a probe showed it missing; the graft case is pinned ... (50-09); closed by plan 50-14: ci run 51307278980 (main, 8a4681f5), Windows job 158497065200: census `every scanned test file is free of an untagged silent-skip site` passed on both legs; the log check found no unlabeled row ; reopened 2026-12-23 by 50-VERIFICATION: `scripts/check-foundation-guards.test.ts:16254` and `scripts/kit-model.test.ts:1648` return after an unreadable-directory setup that Windows does not honour, counted passed with no W50 id; evidence of plan 50-20: ci run 51636620020 (main, bf85c80e), Windows job 159608792870, Ubuntu job 159608792457: both cases are reported skipped by name on windows-latest (W50-T262, W50-T263) and passed on ubuntu-latest, and the census with four rules passed on both legs; stays open until the phase verifier returns passed; evidence of plan 50-24: ci run 51760916536 (main, 3f24ee07), Windows job 160015681266, Ubuntu job 160015681347: both cases are again reported skipped by name on windows-latest and passed on ubuntu-latest, each of the 831 Windows-only skips has a by-name line in 50-TRIAGE.md, no Windows-only printed skip row lacks an id, and the census passed on both legs; stays open until the phase verifier returns passed; closed 2026-12-25 by /gsd-secure-phase (gsd-security-auditor): all 62 cases of this scope that are skipped only on Windows have a by-name line, a TRIAGE row and the id in their test file | closed |
 | T-50-37 | Elevation of privilege | scratch push | high | mitigate | pushes only to `win/50-skips`, never main, never force; only windows-probe.yml is started (D-12) (50-09) | closed |
 | T-50-38 | Elevation of privilege | scratch push | high | mitigate | pushes only to `win/50-skips`, never main, never force; only windows-probe.yml is started (D-12) (50-10) | closed |
 | T-50-39 | Repudiation | the silent-skip census | high | mitigate | AST rules over every tracked test file outside scripts/e2e/ (`git ls-files`, floor and two named members); tags are a closed set pinned per file in SKIP_CENSUS_TAGGED; synthetic cases B1 to B8 failed first; a throwaway site turned it red naming its file and line; no open list since 50-15; passed on both legs of ci run 51307278980 (50-13) | closed |
@@ -85,13 +85,46 @@ created: "2026-12-22"
 | T-50-46 | Repudiation | 50-SECURITY, 50-VALIDATION and REQUIREMENTS updates | high | mitigate | the four evidence checks exited 0 on the files of ci run 51307278980 before any record changed; each record names the run and says it is CI evidence; `status` and Approval here are left to /gsd-secure-phase; no human acceptance is written (50-16) | closed |
 | T-50-47 | Tampering | the WINDOWS.md ledger writer | medium | mitigate | backup before the one `windows waive 321` call; the diff after it shows only row 321, the open and waived counts and `last_updated`; the reason names W50-T246 and ci run 51307278980 (50-16) | closed |
 | T-50-48 | Elevation of privilege | scratch-branch deletion | high | mitigate | one branch deleted, `win/50-hidden`, the only name `git ls-remote --heads origin 'win/50-*'` printed; origin/main unchanged at 8a4681f5 before and after; nothing was pushed to main (D-12) (50-16) | closed |
+| T-50-49 | Repudiation | the two gap cases counted passed on Windows without asserting (the open part of T-50-36) | high | mitigate | both end through ctx.skip with a W50 id, a triage row and a by-name line; read as skipped from a windows-latest report (Task 1). T-50-36 itself stays open until the phase verifier passes (plan 50-20) (50-17) | closed |
+| T-50-50 | Repudiation | the silent-skip census | high | mitigate | two rules shown red over the old code with the site list quoted; no exemption by file, name or tag; the LIMITS text says what is still not seen (Task 2) (50-17) | closed |
+| T-50-51 | Elevation of privilege | scratch push and probe dispatch | medium | mitigate | pushes go only to `refs/heads/win/50-gaps`, never forced, never main; only windows-probe.yml is started (D-12) (50-17) | closed |
+| T-50-52 | Repudiation | run-bounded last line and Error line | high | mitigate | `process tree killed` only from a confirmed state on each route; otherwise the pid and "may still run"; cases for a failed, refused and half-done kill (Task 1) (50-18); closed on plan 50-18's own definition of a confirmed state for the scope route (scope gone or 0 processes). Named hole, review WR-09: a nested run-bounded puts its command in a scope of its own, which this check does not see; recorded under T-50-70 and backlog 999.21 | closed |
+| T-50-53 | Denial of service | the check after a stop | low | mitigate | bounded by LEFTOVER_GRACE_MS and by the existing 10 s limit on each control call; reads only after the reap, so a reused id is never signalled (Task 1) (50-18) | closed |
+| T-50-54 | Tampering | installer render mirror under a non-English temporary folder | medium | mitigate | the copy stays on Node's directory walk through a filter; a windows-latest test with such a folder, run without the fix first (Task 1) (50-19) | closed |
+| T-50-55 | Repudiation | windows-probe.yml green over nothing | medium | mitigate | refusals for a missing, excluded or unread file and for a filter that ran no test, tested as the workflow's own text and seen in real dispatches (Task 2); the probe made before those refusals exist is read by the case's own status and the run's head (Task 1) (50-19) | closed |
+| T-50-56 | Denial of service | ci.yml test job | medium | mitigate | a 240-minute limit under the gate's wait; a failed report upload no longer fails the leg; a test holds both, and holds that no test step has continue-on-error (Task 2) (50-19) | closed |
+| T-50-57 | Tampering | probe inputs in the new checks | high | mitigate | both inputs stay in the environment, never in a workflow expression inside a script; the anchored path pattern runs first; the existing guard tests keep passing (Task 2) (50-19) | closed |
+| T-50-58 | Repudiation | closing marks written before the verifier has looked | high | mitigate | this plan writes evidence only; a check fails when T-50-36, threats_open, status, nyquist_compliant or WIN-01 changed; the closing edits have a named owner and an order (Task 2) (50-20) | closed |
+| T-50-59 | Tampering | the WINDOWS.md ledger, one description changed outside the tool's commands | medium | mitigate | backup first; one field of one entry, under the ledger lock, written with the tool's own parse and render functions, so the table and the JSON block change together; a check compares the two; the diff may show only the named lines, else the backup is restored and the plan stops (Task 3) (50-20) | closed |
+| T-50-60 | Elevation of privilege | scratch-branch deletion and pushes | high | mitigate | only names printed by `git ls-remote --heads origin 'win/50-*'` are deleted; main and tags are never touched; only the human pushes main (Tasks 1 and 3) (50-20) | closed |
+| T-50-61 | Repudiation | a human acceptance recorded without a typed name | high | mitigate | the two items stay open unless a reply ends with a typed name, which is then quoted word for word; CI records say they are CI evidence (Tasks 1 to 3) (50-20) | closed |
+| T-50-62 | Elevation of privilege | `isAboveHome` ending the search on a false match, so a governed repository is run under the kit's lean dial | high | mitigate | directoryIdentity compares bigint ids; the climb case fails on the old form in note.js and context-io.js (Task 1) (50-21) | closed |
+| T-50-63 | Denial of service | a false "above the home directory" refusal, which also turns the release-blocking Windows leg red | medium | mitigate | the same fix; the sibling case, and the pair of real folders on windows-latest (Tasks 1 and 2) (50-21) | closed |
+| T-50-64 | Tampering | the embedded copy in note.ts, the committed .js and the hook's manifest drifting from context-io.ts; with an old manifest the hook refuses every admission call | medium | mitigate | only the generators write them; the freshness, build-parity, embed and hook-manifest gates run in this plan, with scripts/floor-invariance.test.ts and hooks/admission-guard.test.ts (Task 1) (50-21) | closed |
+| T-50-65 | Repudiation | an inferred cause recorded as measured | medium | mitigate | the records separate the measured mechanism from the unprinted ids of run 51609233501; without a measured pair the gate line says stop, and the precondition of the next plan holds until a named human has decided (Tasks 2 and 3) (50-21) | closed |
+| T-50-66 | Tampering | the scratch test reaching main | medium | mitigate | it is committed through a temporary index to win/50-measure only; a check reads the tracked files and main's log (Task 2) (50-21) | closed |
+| T-50-67 | Tampering | readUserFile accepting a file swapped between look and open | medium | mitigate | exact id compare; the staged swap answers CHANGED and was `ok` before (Task 1) (50-22) | closed |
+| T-50-68 | Spoofing | a swapped config file naming another environment in the host-protection report | low | mitigate | exact id compare; the staged swap is skipped (Task 2) (50-22) | closed |
+| T-50-69 | Denial of service | a bigint size reaching the buffer or the JSON output, or a size above the bound being converted and read | medium | mitigate | the bound is checked first, in bigint; the existing size-bound cases and typecheck run in this plan (Tasks 1 and 2) (50-22) | closed |
+| T-50-70 | Repudiation | the last line claiming a killed tree while a setsid descendant runs | medium | mitigate | the group route names only the group; the setsid case pins it; the blind spots are in the header and the changelog (Task 2) (50-23); OPEN 2026-12-25: the group half holds, but the header and the changelog do not name the scope route's blind spot (review WR-09, reproduced again by the auditor). Olger decided on 2026-12-25 to fix it before 3.2.0 (backlog 999.21); not an acceptance | open — below high threshold (non-blocking) |
+| T-50-71 | Denial of service | the test hooks killing an unrelated process through a reused pid | medium | mitigate | a pid is forgotten once seen gone; start time on Linux, alive and never seen gone elsewhere; a spy case fails on a stray signal. A small chance remains off Linux and the comment says so (Task 1) (50-23) | closed |
+| T-50-72 | Repudiation | shipped texts stating an unmeasured Windows behaviour | medium | mitigate | one case with heartbeats on both legs; the texts follow the probe or say `UNKNOWN - verify` (Task 3) (50-23); OPEN 2026-12-25: the clause 'because Windows has no stop signal a program can catch' was not measured and is too broad (review WR-10). Olger decided on 2026-12-25 to fix it before 3.2.0 (backlog 999.20); not an acceptance | open — below high threshold (non-blocking) |
+| T-50-73 | Repudiation | the plan 50-03 human decision being changed, or read as confirmed, after its basis changed | high | mitigate | the decision stays word for word; dated notes name the changed fact and point to human item 4; no acceptance is written (Task 3) (50-23) | closed |
+| T-50-74 | Repudiation | closing marks written before the verifier has looked, or an intermittent fault called gone after one green run | high | mitigate | evidence only; a check fails when T-50-36, threats_open, status, nyquist_compliant or WIN-01 changed; row W50-T269 names its real evidence (Task 2) (50-24) | closed |
+| T-50-75 | Tampering | the WINDOWS.md ledger | medium | mitigate | one tool command on one row, after the run; backup, diff and a check of the table against the JSON block (Task 3) (50-24) | closed |
+| T-50-76 | Elevation of privilege | scratch-branch deletion and pushes | high | mitigate | only names printed by `git ls-remote --heads origin 'win/50-*'` are deleted; main and tags are never touched; only the human pushes main (Tasks 1 and 3) (50-24) | closed |
+| T-50-77 | Repudiation | a human acceptance recorded from the push reply | high | mitigate | the request asks for the push only; no record of this plan names an acceptance; the human items stay for /gsd-verify-work (Tasks 1 to 3) (50-24) | closed |
 | T-50-SC | Tampering | npm installs | low | accept | no package is added; `npm ci` installs only the committed lockfile, on the runner (all 16 plans) | closed |
 
 *Status: open · closed · open — below high threshold (non-blocking)*
 *Severity: critical > high > medium > low — only open threats at or above workflow.security_block_on count toward threats_open*
 *Disposition: mitigate (implementation required) · accept (documented risk) · transfer (third-party)*
 
-### Open threats (blocking)
+### Open threats (non-blocking)
+
+**2026-12-25, /gsd-secure-phase:** no threat at or above `high` is open. T-50-70 and T-50-72 (both medium) are open: reviews WR-09 and WR-10, with a decision by Olger to fix both before release 3.2.0 (50-UAT tests 6 and 7; backlog 999.21 and 999.20). T-50-36 is closed; the mark had waited for the phase verifier, whose only open part was the human items, all answered in 50-UAT.md. What follows is the earlier record.
+
+### Earlier record: threats that were blocking
 
 **T-50-36 is open again (2026-12-23, 50-VERIFICATION).** On windows-latest in ci run 51307278980, `scripts/check-foundation-guards.test.ts:16254` and `scripts/kit-model.test.ts:1648` were counted `passed` without running their assertions, with no W50 id and no 50-TRIAGE row. Both make a directory with mode 000 and return when it can still be read, which is the case on Windows. The census does not see them. The rest of this section is the record written before that finding; T-50-33 stays closed.
 
@@ -177,7 +210,7 @@ Phase 50 executor, CI evidence; not a named human's acceptance. No status is set
 |---------|------------|-----------|-------------|------|
 | AR-50-01 | T-50-03 | The vitest-report artifacts show test names, temp paths (`RUNNER~1`, `runneradmin`) and failure text from GitHub-hosted runners that hold no secret. Neither `ci.yml` nor `windows-probe.yml` uses a secret (grep for `secrets.` exits 1). The residual is disclosure of runner paths only. | accepted by Olger (typed name, phase 50 UAT: "C accept both") | 2026-12-25 |
 | AR-50-02 | T-50-SC | The phase adds no package. `git diff --quiet f56198bc..HEAD -- package.json package-lock.json` exits 0, and `npm ci` installs only the committed lockfile. The supply-chain risk of the existing dependencies is unchanged by this phase. | accepted by Olger (typed name, phase 50 UAT: "C accept both") | 2026-12-25 |
-| TR-50-01 | T-50-12 (transfer) | On Windows, stopping run-bounded from outside leaves its command running; the time limit and tree kill still work. The residual is recorded at `scripts/runnable-ref/run-bounded.ts:83-85`, `docs/usage.md:38` and `.planning/todos/pending/windows-run-bounded-external-stop.md` (the candidate watchdog fix). **Plan 50-23 note (2026-12-25):** the named human chose option A after reading that the command keeps running after an outside stop. Measured in windows-probe 51716637629 at e649bb1e, it is different: the command itself ends with run-bounded, and a detached process that it started still runs, with no time limit. The decision stands as recorded, and Olger confirmed it on the measured behaviour on 2026-12-25 (50-UAT test 4). | the named human at the 50-03 Task 2 checkpoint, option A (50-TRIAGE W50-T184/T185; 50-03-SUMMARY) | see 50-03-SUMMARY |
+| TR-50-01 | T-50-12 (transfer) | On Windows, stopping run-bounded from outside leaves its command running; the time limit and tree kill still work. The residual is recorded at `scripts/runnable-ref/run-bounded.ts:97-102`, `docs/usage.md:38` and `.planning/todos/pending/windows-run-bounded-external-stop.md` (the candidate watchdog fix). **Plan 50-23 note (2026-12-25):** the named human chose option A after reading that the command keeps running after an outside stop. Measured in windows-probe 51716637629 at e649bb1e, it is different: the command itself ends with run-bounded, and a detached process that it started still runs, with no time limit. The decision stands as recorded, and Olger confirmed it on the measured behaviour on 2026-12-25 (50-UAT test 4). | the named human at the 50-03 Task 2 checkpoint, option A (50-TRIAGE W50-T184/T185; 50-03-SUMMARY) | see 50-03-SUMMARY |
 
 *Accepted risks do not resurface in future audit runs.*
 
@@ -191,6 +224,7 @@ Phase 50 executor, CI evidence; not a named human's acceptance. No status is set
 | 2026-12-23 | 49 | 49 | 0 | Phase 50 executor close-out (plan 50-16), not a security audit; evidence ci run 51307278980 |
 | 2026-12-23 | 49 | 49 | 0 | /gsd-secure-phase by the execute-phase orchestrator: short-circuit (0 open, register written at plan time, ASVS L1), no auditor agent; the mitigations of T-50-39 to T-50-48 were looked up in the code and on GitHub |
 | 2026-12-23 | 49 | 48 | 1 | execute-phase orchestrator after 50-VERIFICATION: T-50-36 reopened |
+| 2026-12-25 | 78 | 76 | 2 (medium, non-blocking) | /gsd-secure-phase from /gsd-verify-work 50, gsd-security-auditor (opus), ASVS L1, block_on high; evidence ci run 51760916536; T-50-49 to T-50-77 added to the register |
 
 ---
 
@@ -198,10 +232,10 @@ Phase 50 executor, CI evidence; not a named human's acceptance. No status is set
 
 - [x] All threats have a disposition (mitigate / accept / transfer)
 - [x] Accepted risks documented in Accepted Risks Log
-- [ ] `threats_open: 0` confirmed; undone the same day, T-50-36 is open again. Earlier entry: (T-50-33 and T-50-36 closed on ci run 51307278980; executor close-out, plan 50-16)
-- [ ] `status: verified` set in frontmatter (set 2026-12-23 and undone the same day)
+- [x] `threats_open: 0` confirmed 2026-12-25 (no open threat at or above `high`)
+- [x] `status: verified` set in frontmatter 2026-12-25
 
-**Approval:** withdrawn 2026-12-23, blocked on T-50-36. Earlier entry: verified 2026-12-23 by the execute-phase orchestrator through /gsd-secure-phase, at ASVS L1 depth: 49 threats, 0 open. Not a named human's acceptance. AR-50-01 and AR-50-02 still have no named acceptance on record.
+**Approval:** verified 2026-12-25 by the verify-work orchestrator through /gsd-secure-phase, with an auditor agent, at ASVS L1 depth: 78 threats, 76 closed, 2 open below the blocking level. This is an agent's audit, run at Olger's request; the named acceptances are AR-50-01 and AR-50-02 only. Earlier entries: withdrawn 2026-12-23, blocked on T-50-36; verified 2026-12-23 by the execute-phase orchestrator through /gsd-secure-phase, at ASVS L1 depth: 49 threats, 0 open. Not a named human's acceptance.
 
 ## Security Audit 2026-12-23
 
@@ -218,3 +252,11 @@ Phase 50 executor, CI evidence; not a named human's acceptance. No status is set
 | Threats found | 49 |
 | Closed | 48 |
 | Open | 1 |
+
+## Security Audit 2026-12-25
+
+| Metric | Count |
+|---|---|
+| Threats found | 78 |
+| Closed | 76 |
+| Open | 2 |
