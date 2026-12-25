@@ -9060,8 +9060,8 @@ function readUserFileInChild(path: string, maxBytes?: number, preload?: string):
 }
 
 /**
- * A preload that stages the file ids readUserFile sees (plan 50-22, W50-T269): a stat of `at` answers `pathId`, a stat of
- * any descriptor answers `openedId`. The id is set on the real result, as a bigint when the caller asked for one, else as
+ * A preload that stages the file ids readUserFile sees (plan 50-22, W50-T269): a stat of `at`, spelled as the case
+ * spells it, answers `pathId`, and a stat of any descriptor answers `openedId`. The id is set on the real result, as a bigint when the caller asked for one, else as
  * the plain number of the same id. Everything else, errors included, is left alone, so the product has no test switch.
  */
 function stagedFileIds(at: string, pathId: bigint, openedId: bigint): string {
@@ -9070,17 +9070,15 @@ function stagedFileIds(at: string, pathId: bigint, openedId: bigint): string {
     preload,
     `import fs from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
-const at = ${JSON.stringify(realpathSync.native(at))};
+const at = ${JSON.stringify(at)};
 const { statSync, fstatSync } = fs;
-const nativeRealPath = fs.realpathSync.native;
-const isAt = (path) => { try { return nativeRealPath(path) === at; } catch { return false; } };
 const withId = (st, id, options) => {
   if (st !== undefined) st.ino = options?.bigint === true ? id : Number(id);
   return st;
 };
 fs.statSync = (path, options) => {
   const st = statSync(path, options);
-  return isAt(path) ? withId(st, ${pathId}n, options) : st;
+  return path === at ? withId(st, ${pathId}n, options) : st;
 };
 fs.fstatSync = (fd, options) => withId(fstatSync(fd, options), ${openedId}n, options);
 syncBuiltinESMExports();
