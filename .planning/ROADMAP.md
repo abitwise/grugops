@@ -625,3 +625,19 @@ Plans:
 
 Plans:
 - [ ] TBD (promote with /gsd-review-backlog when ready)
+
+### Phase 999.20: Follow-up — Phase 50 deferred UAT follow-up: Test 6 (BACKLOG)
+
+**Goal:** Resolve the UAT checkpoint deferred during Phase 50 verification
+**Source phase:** 50
+**Deferred at:** 2026-12-25 during /gsd-verify-work 50 session completion
+**Follow-ups:**
+- [ ] Test 6: 6 fix before 3.2.0: correct 'because Windows has no stop signal a program can catch' in CHANGELOG.md, docs/usage.md and the header of scripts/runnable-ref/run-bounded.ts (review WR-10) (deferred 2026-12-25)
+
+### Phase 999.21: Follow-up — Phase 50 deferred UAT follow-up: Test 7 (BACKLOG)
+
+**Goal:** Resolve the UAT checkpoint deferred during Phase 50 verification
+**Source phase:** 50
+**Deferred at:** 2026-12-25 during /gsd-verify-work 50 session completion
+**Follow-ups:**
+- [ ] Test 7: 7 fix before 3.2.0: run-bounded says 'process tree killed' in a systemd scope while the command of a nested run-bounded still runs; correct the words and record the limit (review WR-09) (deferred 2026-12-25)
