@@ -128,7 +128,7 @@ The `bounded_run` object sets the limits `node tools/grugops/run-bounded.js` app
 
 | Key | Default | Meaning |
 |-----|---------|---------|
-| `time_default_seconds` | `600` | The wall-clock limit, in seconds, for a run that passes no `--time`. At the limit run-bounded kills the command's whole process tree and exits 124. At most 2147483 (about 24.8 days). |
+| `time_default_seconds` | `600` | The wall-clock limit, in seconds, for a run that passes no `--time`. At the limit run-bounded stops the command with its process tree and exits 124; some processes can outlive that stop, such as the command of a nested run-bounded on Linux or macOS. At most 2147483 (about 24.8 days). |
 | `time_ceiling_seconds` | `3600` | The largest `--time` an agent may ask for. run-bounded refuses a larger value with exit 125 and names this key. A longer run is for a named human to start, not an agent. At most 2147483 (about 24.8 days). |
 | `memory_default_percent` | `25` | The memory cap, as a percent of total RAM, for a run that passes no `--memory`. At most 100. |
 | `memory_ceiling_percent` | `50` | The largest `--memory` an agent may ask for, as a percent of total RAM. run-bounded refuses a larger value with exit 125 and names this key. A larger run is for a named human to start. At most 100. |

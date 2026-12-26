@@ -649,9 +649,11 @@ are written only when that agent is chosen.
   waits and the requests a moved pin may answer, and changes no file.
 
   `tools/grugops/run-bounded.js` runs one command under a time limit, as in
-  `node tools/grugops/run-bounded.js -- <command> [args]`, and stops everything the command started
-  when the limit is reached. Where a systemd user scope exists, it also sets a memory limit;
-  elsewhere it prints `memory: not enforced`. Agents run probes and long commands through it.
+  `node tools/grugops/run-bounded.js -- <command> [args]`, and stops the command with its process tree
+  when the limit is reached. Some processes can outlive that stop, such as the command of a nested
+  `run-bounded.js` on Linux or macOS; its last line names what it checked. Where a systemd user scope
+  exists, it also sets a memory limit; elsewhere it prints `memory: not enforced`. Agents run probes
+  and long commands through it.
   `tools/grugops/recover.js` helps after an agent stopped halfway. `salvage <task-id>` copies the
   uncommitted edits in your checkout and in each agent worktree to local branches, and changes none
   of your files. `worktrees` lists leftover agent worktrees, and `worktrees remove` removes only the
