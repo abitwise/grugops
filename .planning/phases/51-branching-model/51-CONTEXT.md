@@ -1,0 +1,138 @@
+# Phase 51: Branching model - Context
+
+**Gathered:** 2026-12-26
+**Status:** Ready for planning
+
+<domain>
+## Phase Boundary
+
+A named human picks how the project branches: `trunk`, `github-flow` or `integration-branch`. Under `integration-branch`, agents land gated tickets on an integration branch, and that work reaches the host-protected base only through one pull request at a time that a human merges. The git host is the hard floor. The phase also closes the two bootstrap text gaps WR-10 and WR-04 (TIDY-02). GitFlow release and hotfix branches (BRANCH-F1) and GitLab mechanics (BRANCH-F2) are out.
+
+</domain>
+
+<decisions>
+## Implementation Decisions
+
+### Host floor for `pr_base` (BRANCH-03)
+- **D-01:** Before the first push under `integration-branch`, the agent stops with a named reason unless the host shows these items on `pr_base`: a pull request is required before merging, force pushes are blocked, deletions are restricted, and the account the agent works under cannot bypass them. "Unprotected" in BRANCH-03 means that one of these items is not met. An item that cannot be read is `UNKNOWN - verify` and also stops.
+- **D-02:** Missing approval items (at least one approving review, dismiss stale approvals, approve the most recent push) never stop the agent. It reports them, and says plainly that the host then does not prevent an agent on the same account from merging the pull request. A solo owner may use a required pull request with 0 approvals and merge it themselves after review.
+- **D-03:** Protection without a required pull request is not enough for `integration-branch`. It fits `trunk`.
+- **D-04:** `host-protection.js` keeps its strict seven-row table and its words: a base with 0 required approvals still reads `unprotected`. The smaller floor of D-01 is a separate reading of the same rows, never a second protection reader and never a reason to print `protected`. — **Reversibility:** costly — the printed verdict and exit codes are a runnable contract that Workflows 05 and 12 and `install/README.md` §5 rest on.
+- **D-05:** The allowed-merge-method and required-linear-history stop of BRANCH-03 stands as written: a base that allows no merge-commit method is a named conflict and a stop.
+
+### Batches and the integration pull request (BRANCH-04, BRANCH-05, BRANCH-07)
+- **D-06:** Agents land tickets on the integration branch with the gate and the agent code review only (`delivery.review` still applies when a human sets it to `manual`). The human reviews the batch in the pull request, for example at the end of an epic or milestone.
+- **D-07:** The agent pushes the integration branch after each landed ticket.
+- **D-08:** A batch ends when every ticket of an epic has landed, or when a human asks. There is no config key for this.
+- **D-09:** Each batch gets its own frozen branch (`grugops/batch-<n>` or similar), cut from the integration branch. The pull request to `pr_base` has that branch as its head. Later landings and pushes on the integration branch do not change it. — **Reversibility:** costly — the head-branch shape runs through Workflow 05, the find-before-create lookup, the setup docs and the tests.
+- **D-10:** The batch branch moves only on a human's word. A review fix lands on the integration branch as a normal gated ticket. On the human's word the batch branch then fast-forwards to the integration branch, and the pull request body is rebuilt. Tickets landed since come along and are listed.
+- **D-11:** Only one integration pull request is open at a time. When another batch is ready while one is open, the agent reports that and opens it after the human merges the current one. The human may instead ask to add it to the open one (D-10).
+- **D-12:** After the human merges, the integration branch fast-forwards from the fetched base when it can. When agents landed more tickets in the meantime and a fast-forward is impossible, the branch is left as it is, that is reported, and work continues. Base changes that conflict come in through a normal gated ticket branch. The agent never merges the base into the integration branch by itself, and never resets or force-pushes.
+- **D-13:** BRANCH-04, BRANCH-05 and roadmap success criterion 3 were reworded on 2026-12-26 to match D-09 to D-12, with the user's approval in this discussion.
+
+### Push permission and ask rules (BRANCH-01, BRANCH-09)
+- **D-14:** Choosing `integration-branch` is itself the permission to push the integration branch and the batch branches, and nothing else. The validator refuses `push_main: true` beside it, by name. — **Reversibility:** costly — a published config rule in host repositories.
+- **D-15:** Under `integration-branch` the installer writes ask rules only for risky pushes: force pushes in their usual spellings (`--force*`, `-f`, a `+` refspec) and any push that names `pr_base`. Ordinary pushes do not prompt. The docs say these rules are a speed bump that misses unusual spellings, and that the host's pull request requirement is what stops a push to the base.
+- **D-16:** The `gh pr merge` ask rules stay under `integration-branch`, although `merger: agent` normally drops them, because the agent never merges the integration pull request.
+
+### Setup question and field names (BRANCH-01, BRANCH-02, BRANCH-08)
+- **D-17:** The protected base key is `delivery.pr_base`, under the same branch-name rule as `target`. — **Reversibility:** one-way — once shipped in 3.2.0 it is a published config key that only a migration can rename.
+- **D-18:** Workflows 00 and 01 ask for the model first: `github-flow` (the default), `trunk` or `integration-branch`. They then ask only what that model leaves open: who merges for `github-flow`; push and merge style for `trunk`; the two branch names for `integration-branch`. No answer still means the default and writes nothing.
+- **D-19:** Setup suggests `develop` as the integration branch. When the repository already has a `develop` branch, the agent says so and asks before using it. The name is never hard-coded.
+- **D-20:** A repository with a `delivery` setting but no `model` is not asked and its file is not changed. The model is read from the keys: `flow: local-main` is `trunk`, `flow: pr` is `github-flow`. The Orchestrator mentions once that models exist and how to pick one.
+
+### Carried constraints (from the roadmap and earlier phases, not re-asked)
+- **D-21 [informational]:** `model` is a checked label over `flow`, `merger`, `target` and `push_main` in `install/delivery.ts`, the single `delivery` grammar authority. It never fills in or changes another key.
+- **D-22 [informational]:** A named human alone chooses or changes `delivery`, recorded as a `human:<name>` `decision` note (47.1 D-20). A ticket may only make delivery stricter (47.1 D-14).
+- **D-23 [informational]:** Claude Code starts `isolation: worktree` from the default branch, so Workflow 04 checks the merge-base against the integration branch before the first commit. The other five hosts are `UNKNOWN - verify`.
+- **D-24 [informational]:** No role byte budget line is raised. New procedure goes into workflows, contracts and docs. Budget the phase like 47.1, with at least two independent red-team passes on getting agent work onto the base without a human merge.
+
+### Claude's Discretion
+- How the D-01 reading is exposed (a flag, extra output lines or workflow text over the printed rows) without changing the existing verdict or exit codes.
+- The batch branch name format, how `<n>` is chosen, and how "every ticket of an epic has landed" is read from the state files.
+- The exact ask-rule patterns, checked against Claude Code's documented matcher.
+- How a ticket's `## Delivery` lines (`flow: pr`, `push_main: false`) act under `integration-branch`, as long as they only tighten.
+- What the "mention once" of D-20 keys on. 47.1 D-21 is the precedent.
+- TIDY-02 wording: start from the four suggested fixes in the WR-10 todo.
+
+### Folded Todos
+- **`2026-12-16-define-a-branching-model-with-multiple-options.md`** ("Define a branching model with multiple options"): the maintainer's case, `flow: local-main` with a protected GitHub `main`, has no route to a pull request. This is the core of the phase.
+- **`wr10-bootstrap-unknown-stack-item.md`** ("Give the bootstrap UNKNOWN - verify stack item an owner after the floor stop lifts"): this is TIDY-02, in the same Workflow 00 text.
+
+</decisions>
+
+<canonical_refs>
+## Canonical References
+
+**Downstream agents MUST read these before planning or implementing.**
+
+### Scope and research
+- `.planning/REQUIREMENTS.md` § Branching model, § Small fixes — BRANCH-01 to BRANCH-09 and TIDY-02
+- `.planning/ROADMAP.md` § Phase 51 — goal, success criteria, notes and research flags. Its "Decide in discuss-phase" items are settled by D-09 and D-17
+- `.planning/research/PITFALLS.md` Pitfalls 1 to 5 — paths to the base without a human merge, the blind stricter read, squash hazard, moving head, worktree base
+- `.planning/research/ARCHITECTURE.md` § F1 — file-by-file touch list. Its `push_main: true` for `integration-branch` is overruled by D-14
+- `.planning/research/FEATURES.md` § F1 — GitHub facts and expected behavior per model. Its `host_branch` name is overruled by D-17, and its `develop` pull request head by D-09
+- `.planning/todos/pending/2026-12-16-define-a-branching-model-with-multiple-options.md` — the original problem
+- `.planning/todos/pending/wr10-bootstrap-unknown-stack-item.md` — suggested fixes for TIDY-02
+- `.planning/milestones/v3.1-phases/47.1-configurable-fast-flow-to-local-main/47.1-CONTEXT.md` — the `delivery` decisions this phase extends
+
+### Code and kit text
+- `install/delivery.ts` — the `delivery` grammar, defaults, fail-closed predicates and ticket lines
+- `install/checkpoint-ask-rules.ts` — the ask-rule table and its delivery gates
+- `scripts/runnable-ref/host-protection.ts` — the seven-row branch floor and its evidence rules
+- `agent-factory/config/factory.config.md` § delivery sub-fields — the config reference
+- `agent-factory/workflows/05-pr-quality-gate.md` steps 3, 7 and 8 — host check, stricter read, landing
+- `agent-factory/workflows/04-ticket-to-pr.md` step 5 — branch creation and push
+- `agent-factory/workflows/00-bootstrap-greenfield.md` steps 1, 2 and 12, and `agent-factory/workflows/01-bootstrap-brownfield.md` — setup question and TIDY-02
+- `agent-factory/workflows/20-upstream-sources.md` lines 69 to 81 — floor conflicts and lifting the stop
+- `agent-factory/_commit-convention.md` — the branch guard and protected set
+- `agent-factory/contracts/board.md` § Ticket body sections — the ticket `## Delivery` section
+- `install/README.md` §5 (a) and (b) — git-host checklist, solo-owner cost, ask rules
+
+</canonical_refs>
+
+<code_context>
+## Existing Code Insights
+
+### Reusable Assets
+- `deliveryTargetProblem` in `install/delivery.ts`: the branch-name rule `pr_base` reuses.
+- `parseDeliveryConfig` cross-key check (`local-main` with a human merger): the pattern for the model mismatch refusals.
+- `rulesToWrite` in `install/checkpoint-ask-rules.ts`: already chooses rows from the parsed `delivery`.
+- `host-protection.js --branch <name>`: already reads any named branch, and its unmet rows print separately. It does not read merge methods or linear history yet.
+
+### Established Patterns
+- Fail closed: an absent or invalid `delivery` reads as the default posture. New predicates follow this.
+- The existing `git push` row matches every push, and Claude Code ask rules beat allow rules. D-15 therefore needs narrower rows in place of the broad one.
+- A re-run of the installer adds ask rules and never removes one (47.1 D-24). A repository switching to `integration-branch` keeps its old broad `git push` rule, reported as `left`, until a human removes it. The docs must say so.
+- `.ts` edits need the committed `.js` rebuilt. Workflow edits need a `docs/audit/29-style-dispositions/` entry. AGENTS.md edits shift claim-registry anchors.
+
+### Integration Points
+- The branch guard's default protected set is `{ main, master }`; `pr_base` must join it when it has another name.
+- Workflow 05 step 8 is the only agent write to `target`. The push, the batch branch and the pull request attach after it.
+- Measured on 2026-12-26: `host-protection.js` reports grugops' own `main` as `unprotected`, because no active rule requires a pull request. The maintainer must turn that on before using `integration-branch` here.
+
+</code_context>
+
+<specifics>
+## Specific Ideas
+
+- The user, on solo owners: they "can set to 0 approvals needed so they will merge themselves after review", and "sometimes you want to move fast and review later for example after epic or milestone is completed".
+
+</specifics>
+
+<deferred>
+## Deferred Ideas
+
+None. The discussion stayed within the phase scope.
+
+### Reviewed Todos (not folded)
+- `2026-11-29-bound-agent-probes-after-second-oom-kill.md`, `47-wf17-claim-on-spawn.md`, `factory-config-reference-pointer.md`: assigned to Phase 49.
+- `47-red-team-other-hosts.md`, `dynamic-role-agent.md`, `harness-audit.md`: assigned to Phase 53.
+- `windows-run-bounded-external-stop.md`: about `run-bounded`, not branching.
+
+</deferred>
+
+---
+
+*Phase: 51-Branching model*
+*Context gathered: 2026-12-26*

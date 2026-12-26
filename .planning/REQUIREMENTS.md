@@ -15,8 +15,8 @@ Design rule for the whole milestone (research): the role byte budget is 68,000 B
 - [ ] **BRANCH-01**: A named human can set `delivery.model` to `trunk`, `github-flow` or `integration-branch`; the validator checks the label against `flow`, `merger`, `target` and `push_main` and refuses a mismatch by name.
 - [ ] **BRANCH-02**: Under `integration-branch` the human names the host-protected base branch in `pr_base`; the validator refuses `pr_base` equal to `target`, and an agent never lands a branch that changes `model`, `pr_base` or `target`.
 - [ ] **BRANCH-03**: Before the first push under `integration-branch`, the agent reads the host floor for `pr_base` (protection, allowed merge methods, required linear history) and stops with a named reason when the base is unprotected, `UNKNOWN - verify`, or allows no merge-commit method.
-- [ ] **BRANCH-04**: After landing a batch on the integration branch and pushing it, the agent opens the one pull request to `pr_base`, or updates the open one it finds first, and never merges it; a human merges it with a merge commit.
-- [ ] **BRANCH-05**: After a human merges the integration pull request, the integration branch fast-forwards from the fetched base; the agent never resets or force-pushes it.
+- [ ] **BRANCH-04**: When a batch ends, the agent opens one pull request to `pr_base` from a frozen batch branch cut from the pushed integration branch, and never merges it; it looks for an open one first and never opens a second, and it moves the batch branch only on a human's word; a human merges the pull request with a merge commit.
+- [ ] **BRANCH-05**: After a human merges the integration pull request, the integration branch fast-forwards from the fetched base when it can, and is otherwise left as it is and reported; the agent never resets or force-pushes it.
 - [ ] **BRANCH-06**: Under `integration-branch`, Workflow 05's stricter-of-two delivery read adds the fetched base branch as a third input.
 - [ ] **BRANCH-07**: The integration pull request body is regenerated for each batch: tickets, gate verdict ids and trace refs, with config and CI changes listed first.
 - [ ] **BRANCH-08**: Workflows 00 and 01 ask the named human which branching model the project follows and record the answer as a `decision` note.
@@ -161,4 +161,4 @@ Which phases cover which requirements. Filled during roadmap creation.
 
 ---
 *Requirements defined: 2026-12-16*
-*Last updated: 2026-12-19 at the phase 49 close (D-35)*
+*Last updated: 2026-12-26 in the phase 51 discussion (BRANCH-04 and BRANCH-05 reworded, 51 D-13)*
