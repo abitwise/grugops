@@ -103,12 +103,14 @@
 // any more. The two cases `the command of a nested run-bounded outlives the stop` in run-bounded.test.ts show it.
 //   On POSIX a SIGKILL of run-bounded itself cannot be forwarded, so it leaves the command unbounded; on the scope route
 // RuntimeMaxSec still ends it (M5).
-//   On Windows an outside stop gives run-bounded no chance to run its own stop: Windows has no stop signal a program can
-// catch, and Node ends the target at once. The command itself ends with run-bounded, because Node puts a child that is
-// not detached in a job object that ends with its parent (libuv src/win/process.c). A process the command started can
-// keep running, and the time limit no longer applies to it. The case `an outside SIGKILL of run-bounded` in
-// run-bounded.test.ts shows both. The time limit and the tree kill still work on Windows; this repository's tests run
-// them on windows-latest CI.
+//   On Windows, when another program ends the run-bounded process, as Node's `child.kill()` does, Windows ends it at
+// once and run-bounded has no chance to run its own stop. The command itself ends with it, because Node puts a child
+// that is not detached in a job object that ends with its parent (libuv src/win/process.c). A process the command
+// started can keep running, and the time limit no longer applies to it. The case `an outside SIGKILL of run-bounded`
+// in run-bounded.test.ts shows both. Ctrl-C in run-bounded's own console, or closing that console window, should reach
+// the SIGINT and SIGHUP listeners, which run its own stop, by the Node documentation (process, "Signal events"); no
+// live run is on record, so that is `UNKNOWN - verify`. The time limit and the tree kill still work on Windows; this
+// repository's tests run them on windows-latest CI.
 
 // LEFT RUNNING (plan 49-15, D-25, WR-09). When the command ends with no limit fired and no signal forwarded,
 // run-bounded looks every 50 ms, for at most half a second (LEFTOVER_GRACE_MS), for processes it left: off the scope

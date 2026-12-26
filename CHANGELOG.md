@@ -85,10 +85,12 @@ and this project aims to follow [Semantic Versioning 2.0.0](https://semver.org/s
   pass if its id was close to the first one. No such swap was seen.
 - The `test (windows-latest)` CI job now passes. Some tests still skip on Windows, each with its
   reason, where Windows cannot give what the test needs, such as a FIFO or POSIX mode bits. One
-  known limit remains on Windows: stopping `run-bounded.js` from outside gives it no chance to run its
-  own stop, because Windows has no stop signal a program can catch. The command itself ends with it,
-  but a process that the command started can keep running, and the time limit no longer applies to it.
-  The time limit and the process-tree kill still work there.
+  known limit remains on Windows: when another program ends the `run-bounded.js` process, as Node's
+  `child.kill()` does, it has no chance to run its own stop, because Windows ends it at once. The
+  command itself ends with it, but a process that the command started can keep running, and the time
+  limit no longer applies to it. Ctrl-C in its own console should reach it, by the Node
+  documentation; a live run is `UNKNOWN - verify`. The time limit and the process-tree kill still
+  work there.
 
 ## [3.1.2] - 2026-12-20
 
