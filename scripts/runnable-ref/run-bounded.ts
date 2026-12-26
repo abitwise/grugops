@@ -4,8 +4,9 @@
 // run-bounded.js, installed to tools/grugops/run-bounded.js and run on a host with only Node present. An agent runs
 // every probe, fuzzer, stress loop, benchmark or one-off script through it, and any command it expects might outlast
 // the host's tool timeout (D-05), so a runaway command ends at a wall-clock limit. While the command runs, the time
-// limit ends it with its whole process tree. A command that ends by itself may leave processes running; run-bounded
-// stops none of them, but names them with a handle that the two modes below take (LEFT RUNNING, D-25):
+// limit stops it with its process tree; the residuals under THE KILL name what can outlive that stop. A command that
+// ends by itself may leave processes running; run-bounded stops none of them, but names them with a handle that the
+// two modes below take (LEFT RUNNING, D-25):
 //   node run-bounded.js [--time <seconds>] [--memory <N>K|M|G|<P>%] -- <command> [args...]
 //   node run-bounded.js --check-left <handle>
 //   node run-bounded.js --stop-left <handle>
@@ -63,12 +64,13 @@
 // last line is one of `run-bounded: finished with exit <code>`, `run-bounded: stopped at time limit <s> s (<tree>)`,
 // `run-bounded: stopped at memory limit <x.y> GiB (<tree>)`, `run-bounded: stopped by <SIGNAL> (<tree>)` or
 // `run-bounded: refused: <reason>`, or, for an unexpected error, one line starting `Error: `. `<tree>` says that the stop
-// worked only when that is known (THE KILL), and names what was checked: `process tree killed` in a systemd scope and on
-// Windows, and `process group killed` on POSIX with no scope, where only the command's process group was checked (plan
-// 50-23, review WR-06). Otherwise it is `the process tree may still run, pid <pid>`, or, when the command itself was seen
-// to end, `pid <pid> ended, but the rest of its process tree may still run`; on Windows either may end with `; ` and what
-// taskkill answered, such as `taskkill exited 128`. The `Error: ` line says the same in a sentence. Every
-// printed value has each C0, C1 and DEL code point removed by the embedded stripControlChars.
+// worked only when that is known (THE KILL), and names what was checked: `systemd scope killed` in a systemd scope,
+// where only the run's own scope was checked (50-REVIEW WR-09); `process group killed` on POSIX with no scope, where
+// only the command's process group was checked (plan 50-23, review WR-06); and `process tree killed` on Windows.
+// Otherwise it is `the process tree may still run, pid <pid>`, or, when the command itself was seen to end, `pid <pid>
+// ended, but the rest of its process tree may still run`; on Windows either may end with `; ` and what taskkill
+// answered, such as `taskkill exited 128`. The `Error: ` line says the same in a sentence. Every printed value has
+// each C0, C1 and DEL code point removed by the embedded stripControlChars.
 //
 // THE KILL. On POSIX the command is spawned detached, so it leads its own process group, and a stop sends SIGKILL to
 // that whole group, only while run-bounded's own child has not been reaped, so the group id cannot have been reused
@@ -83,15 +85,22 @@
 // reads, and sends nothing (treeAfterStop, plan 50-18, review WR-02). To say killed, it needs the command itself to have
 // ended and, by route: in a group, no member of the group left that is not a zombie, or, when the process list cannot be
 // read, signal 0 answering that no such group exists; in a scope, systemd showing it gone or with 0 processes; on
-// Windows, taskkill having exited 0. What this check does not see: on the group route, a process that called setsid,
-// which is why the line names only the group there; on Windows, a grandchild whose parent had already ended (both are
-// residuals below).
+// Windows, taskkill having exited 0. What this check does not see: on the scope route, a process that moved to another
+// systemd unit and left the command's process group, which is why the line names only the scope there; on the group
+// route, a process that called setsid, which is why the line names only the group there; on Windows, a grandchild
+// whose parent had already ended (all are residuals below).
 //   On POSIX, SIGINT, SIGTERM and SIGHUP sent to run-bounded stop the command's tree (and the scope), then
 // run-bounded prints `stopped by <SIGNAL>` and exits 128 plus the signal number. It listens for them before it prints
 // its first line, so a signal sent as soon as that line appears is handled the same way.
 //   Residuals, recorded rather than hidden: off the scope route a process that calls setsid leaves the group and
 // escapes the group kill (T-49-02). A systemd-run that fails after the probe passed exits 1, which passes through as the
-// command's 1. On Windows a grandchild whose parent already exited is not in the `/T` tree.
+// command's 1. On Windows a grandchild whose parent already exited is not in the `/T` tree. On the scope route a
+// process that moved to another systemd unit and left the command's process group is not stopped (50-REVIEW WR-09).
+//   On POSIX the command of a nested run-bounded, one that the command itself starts, can outlive the stop on both
+// routes (50-REVIEW WR-09). The inner run gives its command a process group of its own, and a scope of its own where
+// it can, and the stop ends the inner run with SIGKILL before it can stop that command. In a scope the inner run's own
+// time and memory limits still end the inner command, because systemd holds them; with no scope no limit applies to it
+// any more. The two cases `the command of a nested run-bounded outlives the stop` in run-bounded.test.ts show it.
 //   On POSIX a SIGKILL of run-bounded itself cannot be forwarded, so it leaves the command unbounded; on the scope route
 // RuntimeMaxSec still ends it (M5).
 //   On Windows an outside stop gives run-bounded no chance to run its own stop: Windows has no stop signal a program can
@@ -430,12 +439,6 @@ let taskkillAnswer: string | null = "taskkill was not started";
 /** How long every systemd and taskkill call may take, in milliseconds. */
 const CONTROL_TIMEOUT_MS = 10_000;
 
-/** The words for a process tree that is known to be gone after a stop; treeAfterStop decides. */
-const TREE_KILLED = "process tree killed";
-
-/** The same on the group route, where only the command's process group was checked (plan 50-23, review WR-06). */
-const GROUP_KILLED = "process group killed";
-
 /**
  * The Windows stop program, by its absolute path under the Windows system folder (Phase 50, WIN-03). Started by bare
  * name it was looked up on the caller's PATH, so with PATH set to an empty folder it was not found and the command kept
@@ -464,15 +467,24 @@ function stoppedUnexpectedly(e: unknown): never {
   if (started) {
     const tree = treeAfterStop();
     if (tree !== killedWords()) outcome = `The command's process tree was not seen to end: ${tree}.`;
-    else outcome = `The command's process ${route?.kind === "group" ? "group" : "tree"} ${running ? "was killed" : "had already ended"}.`;
+    else outcome = `The command's ${checkedPart()} ${running ? "was killed" : "had already ended"}.`;
   }
   process.stderr.write(`Error: run-bounded stopped unexpectedly (${printable(message)}). ${outcome}\n`);
   process.exit(RUN_BOUNDED_EXIT.couldNotRun);
 }
 
-/** The words for a stop whose result is known, by what the route can see. */
+/**
+ * The part of the command's processes that the route stops and checks. Both places that word a known stop, killedWords
+ * and stoppedUnexpectedly, take the name from here, so they cannot differ (50-REVIEW WR-09).
+ */
+function checkedPart(): string {
+  if (route?.kind === "scope") return "systemd scope";
+  return route?.kind === "group" ? "process group" : "process tree";
+}
+
+/** The words for a stop whose result is known, by what the route checked; treeAfterStop decides when they are used. */
 function killedWords(): string {
-  return route?.kind === "group" ? GROUP_KILLED : TREE_KILLED;
+  return `${checkedPart()} killed`;
 }
 
 /** One value made safe to print on one line: the embedded rule removes every C0, C1 and DEL code point. */

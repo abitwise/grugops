@@ -77,12 +77,14 @@ function lines(r: Ran): string[] {
 }
 
 /**
- * The words a run with this stderr uses for a stop whose result is known (review WR-06). In a systemd scope and on
- * Windows the whole tree is stopped and checked; on the group route only the command's process group is.
+ * The words a run with this stderr uses for a stop whose result is known. Each phrase names what that route checked:
+ * the process tree on Windows, the run's own scope in a systemd scope (50-REVIEW WR-09), and the command's process
+ * group with no scope (review WR-06).
  */
 function killedWords(stderr: string): string {
+  if (process.platform === "win32") return "process tree killed";
   const first = stderr.split("\n")[0] ?? "";
-  return process.platform === "win32" || first.endsWith("(systemd scope)") ? "process tree killed" : "process group killed";
+  return first.endsWith("(systemd scope)") ? "systemd scope killed" : "process group killed";
 }
 
 /** True while `pid` names a live process this user may signal. */
@@ -447,7 +449,7 @@ describe("the memory cap in a systemd user scope (BOUND-02, D-06, D-07)", () => 
     expect(r.status, r.stderr).toBe(123);
     const out = lines(r);
     expect(out[0]).toBe("run-bounded: time 60 s enforced; memory 0.1 GiB enforced (systemd scope)");
-    expect(out[out.length - 1]).toBe("run-bounded: stopped at memory limit 0.1 GiB (process tree killed)");
+    expect(out[out.length - 1]).toBe("run-bounded: stopped at memory limit 0.1 GiB (systemd scope killed)");
     expect(r.ms, "the cap fired well before the time limit").toBeLessThan(30_000);
     expect(unitsOfRun(r.pid), "reset-failed leaves no grugops-bounded-* unit of this run behind").toEqual([]);
   });
@@ -1180,8 +1182,9 @@ describe("a forged or stale handle stops nothing (plan 49-15, D-25, T-49-69)", (
   }
 });
 
-// ── plan 50-18 (review WR-02, WIN-03): the last line says killed only when that is known. Plan 50-23 (review WR-06): it ──
-// names the process tree in a systemd scope and on Windows, and only the process group on the group route.
+// ── plan 50-18 (review WR-02, WIN-03): the last line says killed only when that is known. It names what was checked: ──
+// the systemd scope in a scope (50-REVIEW WR-09), the process group on the group route (plan 50-23, review WR-06), and
+// the process tree on Windows.
 // A stop can fail: taskkill can be missing, refused or too slow, a group kill can be refused, and a scope can be
 // unreadable. Each case stages one such stop with a preload file (`node --import <file URL> run-bounded.js ...`), so
 // run-bounded itself has no test switch. A command that survives a stop keeps run-bounded's output open, so these cases
@@ -1288,6 +1291,28 @@ const COMMAND_WITH_A_MEMBER = commandWithAMember("process.platform === 'win32'")
 
 /** The member calls setsid, so on POSIX it has left the command's group and a kill of that group does not reach it. */
 const COMMAND_WITH_A_SETSID_MEMBER = commandWithAMember("true");
+
+/**
+ * The command starts a nested run-bounded, and the member is the command of that inner run (50-REVIEW WR-09). The inner
+ * run gives it a process group of its own, and a scope of its own where it can, so the stop of the outer run ends the
+ * inner run-bounded but not the member. The two nested cases below exist because the last line once said that the whole
+ * process tree was killed while such a member still ran.
+ * The member ends by itself after 60 s, so it never runs on without end. The command writes its own pid only once the
+ * member's pid is there, so a written PID_FILE proves that the nested command runs.
+ */
+const COMMAND_WITH_A_NESTED_RUN =
+  "const { spawn } = require('node:child_process'); const fs = require('node:fs');" +
+  `const inner = ${JSON.stringify(
+    "require('node:fs').writeFileSync(process.env.MEMBER_FILE, String(process.pid)); setTimeout(() => {}, 60_000);",
+  )};` +
+  `spawn(process.execPath, [${JSON.stringify(HOST_JS)}, '--time', '60', '--', process.execPath, '-e', inner], { stdio: 'ignore', windowsHide: true });` +
+  "const poll = setInterval(() => {" +
+  " try { if (fs.readFileSync(process.env.MEMBER_FILE, 'utf8') === '') return; } catch { return; }" +
+  " clearInterval(poll); fs.writeFileSync(process.env.PID_FILE, String(process.pid)); }, 20);" +
+  NEVER_ENDS;
+
+/** The seam of the two nested cases: a SIGTERM to run-bounded once the nested command runs, so no time limit can miss it. */
+const SIGTERM_ONCE_STARTED = SEAM_HEAD + onceStarted('process.kill(process.pid, "SIGTERM");');
 
 /** The pid written to `file`, or null when there is none. */
 function pidIn(file: string): number | null {
@@ -1510,15 +1535,31 @@ process.stderr.write = (text, ...rest) => {
     });
   });
 
-  it("every OS: an unexpected error whose stop works says the tree was killed, and it is gone", async () => {
-    await withStagedStop(SEAM_HEAD + THROW_UNEXPECTEDLY, async ({ r, last, pid, member }) => {
-      const what = killedWords(r.stderr).replace(" killed", "");
-      expect(r.status, r.stderr).toBe(125);
-      expect(last).toBe(`Error: run-bounded stopped unexpectedly (staged fault). The command's ${what} was killed.`);
-      expect(await goneWithin(pid, 3000), `command ${pid} still runs`).toBe(true);
-      expect(await goneWithin(member, 3000), `its member ${member} still runs`).toBe(true);
-    }, { time: 20 });
+  it("group route: the command of a nested run-bounded outlives the stop, and the line names only the group (50-REVIEW WR-09)", async (ctx) => {
+    ctx.skip(process.platform === "win32", NO_GROUPS);
+    // The inner run inherits the empty PATH, so it has no scope either.
+    await withStagedStop(SIGTERM_ONCE_STARTED, ({ r, last, member, aliveAtExit }) => {
+      expect(r.status, r.stderr).toBe(143);
+      expect(last).toBe("run-bounded: stopped by SIGTERM (process group killed)");
+      expect(aliveAtExit, "the command is gone, and the command of the nested run still runs").toEqual([member]);
+    }, { time: 20, command: COMMAND_WITH_A_NESTED_RUN });
   });
+
+  for (const [route, pathOf] of [
+    ["the default route", () => process.env.PATH],
+    ["the no-scope route", () => emptyPath()],
+  ] as const) {
+    it(`every OS, ${route}: an unexpected error whose stop works names what was stopped, and it is gone`, async () => {
+      await withStagedStop(SEAM_HEAD + THROW_UNEXPECTEDLY, async ({ r, last, pid, member }) => {
+        if (lines(r)[0]?.endsWith("(systemd scope)")) scopeRuns.push(r.pid);
+        const what = killedWords(r.stderr).replace(" killed", "");
+        expect(r.status, r.stderr).toBe(125);
+        expect(last).toBe(`Error: run-bounded stopped unexpectedly (staged fault). The command's ${what} was killed.`);
+        expect(await goneWithin(pid, 3000), `command ${pid} still runs`).toBe(true);
+        expect(await goneWithin(member, 3000), `its member ${member} still runs`).toBe(true);
+      }, { time: 20, path: pathOf() });
+    });
+  }
 
   // W50-T268: platform: no systemd user scope off Linux, so the scope route cannot run
   it.skipIf(MEMORY_SKIP !== null)("scope route: the scope cannot be read after the stop: the line does not say killed", async () => {
@@ -1538,5 +1579,27 @@ syncBuiltinESMExports();
       expect(lines(r)[0]).toContain("(systemd scope)");
       expect(last).toBe(`run-bounded: stopped at time limit 1 s (pid ${pid} ended, but the rest of its process tree may still run)`);
     }, { path: process.env.PATH });
+  });
+
+  // W50-T268: platform: no systemd user scope off Linux, so the scope route cannot run
+  it.skipIf(MEMORY_SKIP !== null)("scope route: the command of a nested run-bounded outlives the stop, and the line names only the scope (50-REVIEW WR-09)", async () => {
+    await withStagedStop(SIGTERM_ONCE_STARTED, async ({ r, last, member, aliveAtExit }) => {
+      scopeRuns.push(r.pid);
+      // The member's scope is the inner run's own: its name carries the inner run's pid, and it still holds that run's limits.
+      const cgroup = readFileSync(`/proc/${member}/cgroup`, "utf8");
+      const innerRun = Number(/grugops-bounded-(\d+)-[0-9a-f]{8}\.scope/.exec(cgroup)?.[1] ?? 0);
+      if (innerRun > 0) scopeRuns.push(innerRun);
+      expect(r.status, r.stderr).toBe(143);
+      expect(lines(r)[0]).toContain("(systemd scope)");
+      expect(last).toBe("run-bounded: stopped by SIGTERM (systemd scope killed)");
+      expect(aliveAtExit, "the command is gone, and the command of the nested run still runs").toEqual([member]);
+      expect(innerRun, `the member runs in a scope of run-bounded: ${cgroup}`).toBeGreaterThan(0);
+      expect(innerRun, "that scope is the inner run's, not the outer run's").not.toBe(r.pid);
+      // The scope ends with its last process, a moment later; wait for it, so the unit check after all cases cannot race.
+      await endPid(member);
+      const until = Date.now() + 5000;
+      while (unitsOfRun(innerRun).length > 0 && Date.now() < until) await new Promise((done) => setTimeout(done, 50));
+      expect(unitsOfRun(innerRun), "the inner run's scope is gone once its command ended").toEqual([]);
+    }, { time: 20, path: process.env.PATH, command: COMMAND_WITH_A_NESTED_RUN });
   });
 });

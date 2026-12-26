@@ -12367,10 +12367,12 @@ describe("bounded runner and recovery tool on a host (BOUND-01, RECOV-02, RECOV-
     });
     expect(bounded.error).toBeUndefined();
     expect(bounded.status, bounded.stderr).toBe(124);
-    // The words name the process tree in a systemd scope and on Windows, else the process group (review WR-06).
+    // The words name what the route checked: the process tree on Windows, the systemd scope in a scope (50-REVIEW
+    // WR-09), else the process group (review WR-06).
     const boundedLines = bounded.stderr.trimEnd().split("\n");
-    const what = process.platform === "win32" || boundedLines[0]?.endsWith("(systemd scope)") ? "tree" : "group";
-    expect(boundedLines.at(-1)).toBe(`run-bounded: stopped at time limit 1 s (process ${what} killed)`);
+    const inScope = boundedLines[0]?.endsWith("(systemd scope)") === true;
+    const what = process.platform === "win32" ? "process tree" : inScope ? "systemd scope" : "process group";
+    expect(boundedLines.at(-1)).toBe(`run-bounded: stopped at time limit 1 s (${what} killed)`);
 
     const worktrees = spawnSync("node", [join("tools", "grugops", "recover.js"), "worktrees"], { encoding: "utf8", cwd: target, timeout: 60_000 });
     expect(worktrees.error).toBeUndefined();
