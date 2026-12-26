@@ -6,10 +6,10 @@ current_phase: 51
 current_phase_name: Branching model
 status: planning
 stopped_at: Phase 50 complete, ready to plan Phase 51
-last_updated: "2026-12-25T18:12:34.591Z"
-last_activity: 2026-12-25
+last_updated: "2026-12-26T05:24:15.842Z"
+last_activity: 2026-12-26
 last_activity_desc: Phase 50 complete, transitioned to Phase 51
-state_head: 5b0882d187bfd222e92edfe264f4877f15c971c4
+state_head: b0f1438408c935a7d8a40d379b18e678e1dc7903
 progress:
   total_phases: 5
   completed_phases: 1
@@ -32,7 +32,7 @@ See: .planning/PROJECT.md (updated 2026-12-25 after Phase 50)
 Phase: 51 — Branching model
 Plan: Not started
 Status: Ready to plan
-Last activity: 2026-12-25 — Phase 50 complete, transitioned to Phase 51
+Last activity: 2026-12-26 - Completed quick task 261225-pc2: fix backlog 999.20 and 999.21 (run-bounded wording, reviews WR-10 and WR-09)
 
 
 ## Gap-closure round 7 — PLANNED 2026-08-06, ready to execute
@@ -3187,7 +3187,7 @@ Recent decisions affecting current work:
 
 - **[Phase 44] Reader unrun on other hosts and Windows** — `upstream.js` has no live run on Codex CLI, Antigravity CLI, OpenCode, Copilot CLI, Pi or Windows (44-UAT.md test 5, deferred). It fails closed with `UNKNOWN - verify`.
 - ~~**[Phase 45] Graft protection unrun on Windows**~~ Resolved in Phase 50 (WIN-04): the case runs unskipped and passes on `windows-latest` (ci runs 51058299991 and 51760916536; 45-UAT test 5).
-- **[Phase 50] Two text fixes due before release 3.2.0** — the run-bounded clause on Windows stop signals (WR-10, backlog 999.20) and `process tree killed` said while a nested run still runs (WR-09, backlog 999.21).
+- ~~**[Phase 50] Two text fixes due before release 3.2.0**~~ Resolved 2026-12-26 in quick task 261225-pc2 (0ad0c650, a81257a0): the run-bounded clause on Windows stop signals (WR-10, backlog 999.20) and `process tree killed` said while a nested run still runs (WR-09, backlog 999.21).
 - **[Phase 44] `InstructionsLoaded` hook silent on Claude Code 2.1.329** — the UP-05 nested-load item was accepted on transcript evidence; later red-team rounds need another instrument.
 - ~~**[v3.1] npm name `grugops` unclaimed**~~ Resolved in Phase 46: `grugops` is published (3.1.0-rc.0 by hand, then rc.1 and rc.2 through trusted publishing; dist-tags latest 3.1.0-rc.1, next 3.1.0-rc.2 on 2026-12-02). Phase 48 published 3.1.0: dist-tags `latest` 3.1.0, `next` 3.1.0-rc.3 on 2026-12-15 (48-12-SUMMARY.md).
 
@@ -3262,6 +3262,7 @@ Recent decisions affecting current work:
 |---|-------------|------|--------|-----------|
 | 261219-vh4 | Workflow 17 step 4: spawn title starts with the role, then the task and ticket | 2026-12-19 | eb2ddf31 | [261219-vh4-workflow-17-step-4-spawn-title-starts-wi](./quick/261219-vh4-workflow-17-step-4-spawn-title-starts-wi/) |
 | 261220-i18 | npm description from package.json; README opens with its title, art after it | 2026-12-20 | 89323b1b | [261220-i18-readme-banner-after-title-package-json-d](./quick/261220-i18-readme-banner-after-title-package-json-d/) |
+| 261225-pc2 | fix backlog 999.20 and 999.21 (run-bounded wording, reviews WR-10 and WR-09) | 2026-12-26 | b0f14384 | [261225-pc2-fix-backlog-999-20-and-999-21-run-bounde](./quick/261225-pc2-fix-backlog-999-20-and-999-21-run-bounde/) |
 
 ## Deferred Items
 
@@ -3624,5 +3625,4 @@ Resume file: None
 
 ## Operator Next Steps
 
-- Fix backlog 999.20 and 999.21 with /gsd-quick before release 3.2.0
-- Then discuss Phase 51 with /gsd-discuss-phase 51, or plan it with /gsd-plan-phase 51
+- Discuss Phase 51 with /gsd-discuss-phase 51, or plan it with /gsd-plan-phase 51
