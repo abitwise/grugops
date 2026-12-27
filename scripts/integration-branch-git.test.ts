@@ -8,14 +8,14 @@
 // - the fast-forward after a merge commit, and its refusal after a squash or after new tickets;
 // - a ticket that brings the base in: a squash landing leaves the conflict behind, a merge commit does not;
 // - the lookup that finds the base from the base's own copy of the setting, and the two clones in which it finds nothing
-//   (residual risk RES-1, on which no human has ruled);
+//   (residual risk RES-1, which a named human accepted, 51-14-RULINGS.md);
 // - the fetch of the remote `target`, without which a ticket merged on the host stays unseen;
 // - the two checks of the integration branch itself, and the first push of one the remote does not have yet (51-05);
 // - the look for held tickets in the range a push would carry, and in its history (51-05);
 // - the start of a ticket branch, and its first push while it still tracks the base (51-06);
 // - the release check, which asks for each ticket whether the commit that landed it is in the release commit (51-06);
 // - every way to set the model up or to change it later, walked until the copies agree, with the commands a human runs
-//   (51-07; planner assumption PA-6, on which no human has ruled);
+//   (51-07; planner assumption PA-6, which a named human accepted, 51-14-RULINGS.md);
 // - the move of a batch, the reading behind its body, and the order of the checks after the human's merge (51-07).
 //
 // Git itself is under test here, not code of this repository, so no case was red before some code existed.
@@ -45,7 +45,7 @@ interface GitCommand {
   /** The workflow that has to hold `text`. */
   readonly workflow: Workflow;
   /** The plan that puts `text` there and adds the check for it; "before 51" was there already. */
-  readonly plan: "before 51" | "51-04" | "51-05" | "51-06" | "51-07" | "51-13";
+  readonly plan: "before 51" | "51-04" | "51-05" | "51-06" | "51-07" | "51-13" | "51-14";
 }
 
 const COMMANDS = {
@@ -114,6 +114,12 @@ const COMMANDS = {
     text: "git log --format=%h -G'push_main: false' refs/remotes/<remote>/<target>..<target> -- <ticket file>",
     workflow: "05-pr-quality-gate.md",
     plan: "51-05",
+  },
+  /** The landings of a ticket after the tip that a human's word covered. */
+  laterLanding: {
+    text: "git log --format=%h --diff-filter=A -G'^Landing: <ID> ' <covered-tip>..<target> -- ':(glob).grugops/context/*/notes/*.md'",
+    workflow: "05-pr-quality-gate.md",
+    plan: "51-14",
   },
   pushTarget: { text: "git push <remote> <target>:refs/heads/<target>", workflow: "05-pr-quality-gate.md", plan: "51-05" },
   /** The push of the landing records to the ticket's own branch. */
@@ -474,6 +480,15 @@ describe("the commands these cases run stand in the workflow text (51-04)", () =
 
   it("Workflow 05 holds the read of the branch a merge goes into (51-13)", () => {
     const here = entries.filter((c) => c.plan === "51-13");
+    expect(here).toHaveLength(1);
+    for (const { text, workflow } of here) {
+      expect(workflow).toBe("05-pr-quality-gate.md");
+      expect(GATE, `Workflow 05 does not hold \`${text}\``).toContain(`\`${text}\``);
+    }
+  });
+
+  it("Workflow 05 holds the look for a landing after the one a human's word covered (51-14)", () => {
+    const here = entries.filter((c) => c.plan === "51-14");
     expect(here).toHaveLength(1);
     for (const { text, workflow } of here) {
       expect(workflow).toBe("05-pr-quality-gate.md");
@@ -1041,6 +1056,39 @@ describe("the look for held tickets (51-05; D-07, planner assumption PA-3)", () 
     expect(changedTickets(world, work)).toEqual([ticketFile("T-2")]);
     expect(holdCommits(world, work, ticketFile("T-2"))).toBe(2);
   });
+
+  for (const style of ["--squash", "--no-ff", "--ff-only"] as const) {
+    it(`R-51-21: a word for a held plan covers the plan and a later change of its status, and the work that lands after it (${style}) is held again`, () => {
+      const world = new World();
+      const { work } = withDevelop(world);
+      const later = (range = "<target>", more: Readonly<Record<string, string>> = {}): string[] => {
+        const text = COMMANDS.laterLanding.text.replace("..<target>", `..${range}`);
+        const answer = world.ask(work, ...argsOf(text, { "<ID>": "T-7", "<covered-tip>": covered, ...more }));
+        expect(answer.status, answer.out).toBe(0);
+        return answer.out.split(/\r?\n/).filter((l) => l !== "");
+      };
+      // The plan lands first. The look finds its ticket file, a human gives the word, and the push goes out.
+      world.commit(work, { [ticketFile("T-7")]: ticketText("ready-for-dev", true) }, "plan T-7");
+      expect(changedTickets(world, work)).toEqual([ticketFile("T-7")]);
+      const covered = world.at(work, "develop");
+      expect(later()).toEqual([]);
+      expect(world.run(work, "pushTarget").status).toBe(0);
+
+      // A change of the ticket's status is no landing.
+      world.commit(work, { [ticketFile("T-7")]: ticketText("in-development", true) }, "board move of T-7");
+      expect(changedTickets(world, work)).toEqual([ticketFile("T-7")]);
+      expect(later()).toEqual([]);
+
+      // The work lands with its note. The word of before does not reach it.
+      const branch = startTicket(world, work, "T-7", true);
+      const S = world.at(work, "HEAD");
+      world.commit(work, { ".grugops/context/T-7/notes/landing-1.md": `---\nkind: observation\n---\nLanding: T-7 ${S}\n` }, "landing records of T-7");
+      expect(later("<branch>", { "<branch>": branch })).toHaveLength(1);
+      land(world, work, "T-7", style);
+      expect(later().length).toBeGreaterThan(0);
+      expect(world.show(work, "develop", ticketFile("T-7"))).toContain(HOLD);
+    });
+  }
 
   it("with no remote `develop` yet, the range from the base finds the held ticket", () => {
     const world = new World();

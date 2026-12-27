@@ -3501,7 +3501,7 @@ describe("asking and changing delivery (47.1-08)", () => {
 
   // Moved 2026-12-27, plan 51-09 (D-18, BRANCH-08): the question asks for the branching model, and its answers are the
   // three models. "How should finished work land?" and its four answers are gone. That "Choose each `delivery` key in
-  // turn" is no longer a numbered answer is planner assumption PA-5, on which no human has ruled.
+  // turn" is no longer a numbered answer is planner assumption PA-5, which a named human accepted (51-14-RULINGS.md).
   it("asks the one question with three numbered answers (D-19; 51 D-18)", () => {
     const s = step12();
     expect(s).toContain("Otherwise ask the human once the question quoted below this step, and offer three answers.");
@@ -5383,7 +5383,7 @@ describe("the probe rule reads the last line and hands leftovers to the Orchestr
 // `delivery` step 7 read until then. So step 7 looks for the base in the base's own copy, on the remote branches the clone
 // holds, and reads that copy as a third one. The git behavior behind each command is in
 // scripts/integration-branch-git.test.ts, which also requires the commands in this text.
-// No human has ruled on the known limit the text names (RES-1); the case below pins that it is stated.
+// A named human accepted the known limit the text names (RES-1; 51-14-RULINGS.md); the case below pins that it is stated.
 describe("step 7 reads the base's copy as a third one, and step 8 keeps four keys (plan 51-04; BRANCH-02, BRANCH-06)", () => {
   /** Step 7 with its paragraphs, up to step 8. */
   const step7 = (): string => {
@@ -5562,8 +5562,8 @@ describe("step 7 reads the base's copy as a third one, and step 8 keeps four key
 // integration-branch model. A push to what the branch tracks can reach the base, so the text gives two named lists of
 // checks, one push command with the full ref name, and the hold for a ticket with `push_main: false`. The git behavior is
 // in scripts/integration-branch-git.test.ts, which also requires the commands in this text.
-// No human has ruled on the hold (planner assumption PA-3), on the trunk check (PA-2) or on the sentence in
-// `## Board moves` (PA-1); the cases pin what the text says.
+// A named human accepted the hold (planner assumption PA-3), the trunk check (PA-2) and the meaning of `Done` in
+// `## Board moves` (PA-1) on 2026-12-27 (51-14-RULINGS.md); the cases pin what the text says.
 describe("step 8 lands under the integration-branch model only behind the base checks (plan 51-05; BRANCH-03, BRANCH-05)", () => {
   const MODEL_LEAD = "   **`delivery.model: integration-branch`";
   /** The lines of `## Steps`, among them the paragraphs of step 8. */
@@ -5704,8 +5704,22 @@ describe("step 8 lands under the integration-branch model only behind the base c
     inOrder(model(), [
       "The hold ends when a named human says in the session that this ticket may be pushed.",
       "No other word stands in for it, also not a request to open or to move a batch.",
-      "The Orchestrator records that word in a `decision` note per Workflow 16, stamped `human:<name>`, which names the ticket.",
-      "A ticket that such a note names is no longer held.",
+      // Re-pinned 2026-12-27, plan 51-14 (R-51-21): the note says what the word covers, and the ticket is held again later.
+      "The Orchestrator records that word in a `decision` note per Workflow 16, stamped `human:<name>`, which names the ticket and what the word covers.",
+      "A ticket that such a note names is no longer held, until it lands again.",
+    ]);
+  });
+
+  it("R-51-21: a human's word for a held plan or landing does not release the later work of that ticket", () => {
+    inOrder(model(), [
+      "which names the ticket and what the word covers.",
+      "That is the tip of `<target>` the look above read, or the ticket's own pull request.",
+      "The word covers only this landing, never later work of the same ticket.",
+      "A ticket that such a note names is no longer held, until it lands again.",
+      "`git log --format=%h --diff-filter=A -G'^Landing: <ID> ' <covered-tip>..<target> -- ':(glob).grugops/context/*/notes/*.md'` prints such a later landing.",
+      "For a ticket branch, end that range at `<branch>`.",
+      "The ticket is then held again, and only a new word releases it.",
+      "After a landing that was pushed, the Orchestrator runs",
     ]);
   });
 
@@ -5754,9 +5768,12 @@ describe("step 8 lands under the integration-branch model only behind the base c
     );
   });
 
-  it("PA-1: `## Board moves` says which landing `Done` waits for under the model", () => {
+  // Re-pinned 2026-12-27, plan 51-14 (R-51-34): a named human accepted PA-1, and the three texts now say the same thing.
+  it("PA-1, R-51-34: `## Board moves` gives `Done` the meaning of the board contract under the model", () => {
     expect(section(WF05, "Board moves")).toContain(
-      "Under the integration-branch model, the landing that `Done` waits for is the one on the integration branch.",
+      "Under the integration-branch model, `Done` means that the ticket landed on the integration branch and passed UAT. " +
+        "It does not wait for the human merge into `pr_base`, and it does not say that the ticket was released. " +
+        "In enterprise mode the board adds the wait that Workflow 12 names.",
     );
   });
 
@@ -5909,7 +5926,7 @@ describe("a ticket branch starts from the landing branch (plan 51-06; D-23, BRAN
 
 // Plan 51-06 (D-14, D-22, BRANCH-02, BRANCH-04, 2026-12-27): who commits, merges and pushes where reads the same in the
 // commit convention, the board contract and the config reference. The hold of a ticket with `push_main: false` is a
-// planner assumption (PA-3) on which no human has ruled.
+// planner assumption (PA-3), which a named human accepted (51-14-RULINGS.md).
 describe("the protected base, the push permission and the ticket lines under the model (plan 51-06; D-14, D-22, PA-3)", () => {
   /** A file with each line break and its indent read as one space, so a wrapped sentence reads whole. */
   const flat = (path: string): string => readFileSync(join(ROOT, path), "utf8").replace(/[ \t]*\n[ \t]*/g, " ");
@@ -5964,7 +5981,9 @@ describe("the protected base, the push permission and the ticket lines under the
   it("PA-3: the hold covers every branch that carries the landing, until a named human says otherwise, and the contract says why", () => {
     expect(BOARD).toContain(
       "While the integration branch holds that landing and the remote one does not, three branches are not pushed: the integration branch, a batch branch, and a later ticket branch that carries the landing. " +
+        // 2026-12-27, plan 51-14 (R-51-21): how far that word reaches.
         "The hold lasts until a named human says that this ticket may be pushed. " +
+        "That word covers this landing only: a ticket that lands again is held again. " +
         "To skip one push would be hollow, because the next push carries the ticket.",
     );
   });
@@ -5981,7 +6000,7 @@ describe("the protected base, the push permission and the ticket lines under the
 });
 
 // Plan 51-06 (PA-1, T-51-32, 2026-12-27): what `Done` means under the model, and the release check. PA-1 is a planner
-// assumption on which no human has ruled. The release commit comes from the base, so a test of that commit alone always
+// assumption, which a named human accepted (51-14-RULINGS.md). The release commit comes from the base, so a test of that commit alone always
 // says yes; the question is asked for each ticket, about the commit that landed it.
 describe("a finished ticket and a released ticket under the integration-branch model (plan 51-06; PA-1, T-51-32)", () => {
   const WF12 = readFileSync(join(ROOT, "agent-factory/workflows/12-release.md"), "utf8");
@@ -6041,6 +6060,16 @@ describe("a finished ticket and a released ticket under the integration-branch m
     );
   });
 
+  it("PA-1, R-51-34: the board move of Workflow 12 gives `Done` no second meaning under the model", () => {
+    inOrder(section(WF12, "Board moves"), [
+      "Only after a named human approves the deploy does the ticket move to `Done`.",
+      "Under the integration-branch model, `Done` still means that the ticket landed on the integration branch and passed UAT.",
+      "A ticket in `Ready to Release` already meets that.",
+      "The enterprise board only keeps it there until the deploy is approved.",
+      "Whether a ticket is in a release is what the check in step 1 shows, never the column.",
+    ]);
+  });
+
   it("Workflow 12 keeps its one stop bullet", () => {
     expect(bullets(section(WF12, "Stop conditions"))).toHaveLength(1);
   });
@@ -6057,7 +6086,7 @@ describe("a finished ticket and a released ticket under the integration-branch m
 // Plan 51-07 (D-01, D-08 to D-13, D-19, D-22, BRANCH-03 to BRANCH-05, BRANCH-07, 2026-12-27): Workflow 21, the one way from
 // the integration branch to the base. Plan 51-08 moved the text from the phase folder into the kit
 // and changed the path here. The git behavior is in scripts/integration-branch-git.test.ts, which also requires the
-// commands in this text. That a landing waits for the human sync is planner assumption PA-6, on which no human has ruled.
+// commands in this text. That a landing waits for the human sync is planner assumption PA-6, which a named human accepted (51-14-RULINGS.md).
 const WF21_PATH = "agent-factory/workflows/21-integration-branch.md";
 describe("Workflow 21 takes a batch to the base through a pull request a human merges (plan 51-07)", () => {
   const WF21 = readFileSync(join(ROOT, WF21_PATH), "utf8");
@@ -6388,6 +6417,7 @@ describe("Workflow 21 takes a batch to the base through a pull request a human m
         "`gh pr view <number> --json state,baseRefName,headRefName,headRefOid,isCrossRepository,autoMergeRequest,body`",
         "Run step 5 of `## Steps`, with its branch checks and its stop on a held ticket.",
         "Look for held tickets in `<headRefOid>..<target>` as well, the range the move adds.",
+        "- A move takes everything that landed on `<target>`.",
         "Confirm that `git merge-base --is-ancestor <headRefOid> <target>` exits `0` and that `git log --oneline <headRefOid>..<target>` prints something. Otherwise push nothing and say why.",
         "Name the tickets that come along to the human, before the push.",
         PUSH,
@@ -6399,6 +6429,15 @@ describe("Workflow 21 takes a batch to the base through a pull request a human m
       expect(step(WF21, 2)).toContain("Run the base checks");
       expect(step(WF21, 4)).toContain("Read the open pull requests into the base");
       expect(step(WF21, 5)).toContain("Run the branch checks.");
+    });
+
+    it("R-51-43, D-10: a move never takes only a part of the landed work, and the human hears the two ways out", () => {
+      inOrder(moving(), [
+        "- A move takes everything that landed on `<target>`. Never move only a part of it, for example an older commit that leaves a held ticket out.",
+        "When a held ticket stops the move, tell the human which one it is.",
+        "The human releases that ticket, or merges the batch as it stands and takes the rest with the next one.",
+        PUSH,
+      ]);
     });
 
     it("T-51-70: it goes on only for the open batch of this repository, with auto-merge off and the head its body names", () => {
@@ -6529,7 +6568,7 @@ describe("Workflow 21 takes a batch to the base through a pull request a human m
 
 // Plan 51-09 (D-01, D-08, D-11, D-12, D-18 to D-20, D-22, BRANCH-03, BRANCH-04, BRANCH-08, 2026-12-27): setup asks for the
 // branching model, an existing install hears about models once, and the workflows that find work for Workflow 21 name it.
-// That the question offers the three models only is planner assumption PA-5, on which no human has ruled.
+// That the question offers the three models only is planner assumption PA-5, which a named human accepted (51-14-RULINGS.md).
 describe("setup asks for the branching model (plan 51-09; D-18 to D-20, D-22, BRANCH-08)", () => {
   const WF00 = readFileSync(join(ROOT, "agent-factory/workflows/00-bootstrap-greenfield.md"), "utf8");
   /** Step 12 with the quoted question and every paragraph below it. */
@@ -6701,7 +6740,7 @@ describe("the ways into Workflow 21 (plan 51-09; D-08, D-11, D-12, BRANCH-04)", 
 
   it("D-08: Workflow 05 step 8 sends the Orchestrator there after a landing that was pushed, at the end of the model's paragraph", () => {
     expect(paragraph("`delivery.model: integration-branch`.**").endsWith(
-      `A ticket that such a note names is no longer held. After a landing that was pushed, the Orchestrator runs \`${WF21_PATH}\`. ` +
+      `The ticket is then held again, and only a new word releases it. After a landing that was pushed, the Orchestrator runs \`${WF21_PATH}\`. ` +
         "That workflow decides whether the ticket was the last of its epic, and reports when it was not.",
     )).toBe(true);
   });
@@ -6746,7 +6785,7 @@ describe("the ways into Workflow 21 (plan 51-09; D-08, D-11, D-12, BRANCH-04)", 
 
 // Plan 51-13 (D-24, 2026-12-27): the fixes after the two red-team passes. Each case is named after what the attack did, and
 // the attack run again stands in .planning/phases/51-branching-model/51-13-FIXES.md. The git behavior is in
-// scripts/integration-branch-git.test.ts. RES-1 is an open residual risk, on which no human has ruled.
+// scripts/integration-branch-git.test.ts. RES-1 is a known limit, which a named human accepted (51-14-RULINGS.md).
 describe("the red-team fixes: an agent's merge of a ticket's pull request (plan 51-13; R-51-02, R-51-08, R-51-12)", () => {
   /** The place of `text` in the agent-merge paragraph, which has to hold it. */
   const at = (text: string): number => {
