@@ -5,16 +5,16 @@ milestone_name: Branching, safe runs and roadmap
 current_phase: 51
 current_phase_name: Branching model
 status: executing
-stopped_at: Completed 51-18-PLAN.md
-last_updated: "2026-12-27T23:35:40.667Z"
+stopped_at: Completed 51-19-PLAN.md
+last_updated: "2026-12-27T23:59:14.826Z"
 last_activity: 2026-12-27
 last_activity_desc: Phase 51 execution started
-state_head: a3f841945e128208757d3234add2b9b68c7c2362
+state_head: 6aefde0e122bd9a6b47d47e36c2dd97fc84a2969
 progress:
   total_phases: 5
   completed_phases: 1
   total_plans: 69
-  completed_plans: 66
+  completed_plans: 67
   percent: 20
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-25 after Phase 50)
 ## Current Position
 
 Phase: 51 (Branching model) — EXECUTING
-Plan: 19 of 21
+Plan: 20 of 21
 Status: Ready to execute
 Last activity: 2026-12-27 — Phase 51 execution started
 
@@ -1110,6 +1110,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 51 P16 | 52min | 2 tasks | 12 files |
 | Phase 51 P17 | 29min | 2 tasks | 6 files |
 | Phase 51 P18 | 38min | 3 tasks | 10 files |
+| Phase 51 P19 | 19min | 2 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -3219,6 +3220,8 @@ Recent decisions affecting current work:
 - [Phase 51]: Plan 17: after a rewrite of the remote integration branch a named human says which history holds and runs the commands; the old commits keep a name (R-51-29). PA-17 stays an open planner assumption
 - [Phase 51]: Plan 51-18: a batch branch without a pull request is never used again, and a push that did not make the branch opens no pull request (PA-12 stays open)
 - [Phase 51]: Plan 51-18: a release looks for the word revert after each landing, because the ancestor check passes for reverted work (PA-14 stays open)
+- [Phase 51]: Plan 51-19: the guide says that the git host holds a rule only as long as the agent's account cannot change it, and that no ask rule matches such a call (R-51-16)
+- [Phase 51]: Plan 51-19: the guide asks for a host rule against force pushes and deletions on the integration branch and the batch branches; no ask rule was added, because D-15 settles them (R-51-15)
 
 ### Pending Todos
 
@@ -3676,8 +3679,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-27T23:35:39.192Z
-Stopped at: Completed 51-18-PLAN.md
+Last session: 2026-12-27T23:59:13.395Z
+Stopped at: Completed 51-19-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
