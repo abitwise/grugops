@@ -12,7 +12,8 @@
 // - the fetch of the remote `target`, without which a ticket merged on the host stays unseen;
 // - the two checks of the integration branch itself, and the first push of one the remote does not have yet (51-05);
 // - the look for held tickets in the range a push would carry, and in its history (51-05);
-// - the start of a ticket branch, and its first push while it still tracks the base (51-06).
+// - the start of a ticket branch, and its first push while it still tracks the base (51-06);
+// - the release check, which asks for each ticket whether the commit that landed it is in the release commit (51-06).
 //
 // Git itself is under test here, not code of this repository, so no case was red before some code existed.
 //
@@ -32,8 +33,8 @@ import { fixtureEnv, fixtureGit } from "./runnable-ref/upstream-fixture.test-sup
 
 // ── The commands, once ───────────────────────────────────────────────────────────────────────
 
-/** The workflow whose text has to hold a command: the ticket, the gate or the integration-branch workflow. */
-type Workflow = "04-ticket-to-pr.md" | "05-pr-quality-gate.md" | "21-integration-branch.md";
+/** The workflow whose text has to hold a command: the ticket, the gate, the release or the integration-branch workflow. */
+type Workflow = "04-ticket-to-pr.md" | "05-pr-quality-gate.md" | "12-release.md" | "21-integration-branch.md";
 
 interface GitCommand {
   /** The command as the workflow text gives it, with its placeholders. */
@@ -115,6 +116,17 @@ const COMMANDS = {
   recreate: { text: "git switch -C <branch> <target>", workflow: "04-ticket-to-pr.md", plan: "51-06" },
   /** The first push of a ticket branch. */
   pushTicket: { text: "git push <remote> <branch>:refs/heads/<branch>", workflow: "04-ticket-to-pr.md", plan: "51-06" },
+  /**
+   * The commit that brought a ticket's newest landing note. `--topo-order` is needed: without it git goes by the dates of
+   * the commits, and a second landing from a clone whose clock is behind stays hidden behind the first one.
+   */
+  newestLanding: {
+    text: "git log -1 --topo-order --format=%H --diff-filter=A -G'^Landing: <ID> ' <target> <remote>/<target> -- ':(glob).grugops/context/*/notes/*.md'",
+    workflow: "12-release.md",
+    plan: "51-06",
+  },
+  landingInRelease: { text: "git merge-base --is-ancestor <landing-commit> <release-commit>", workflow: "12-release.md", plan: "51-06" },
+  releaseOnBase: { text: "git merge-base --is-ancestor <release-commit> <remote>/<pr_base>", workflow: "12-release.md", plan: "51-06" },
   cut: { text: "git switch --no-track -c <target> <remote>/<pr_base>", workflow: "21-integration-branch.md", plan: "51-07" },
   firstPush: { text: "git push -u <remote> <target>:refs/heads/<target>", workflow: "21-integration-branch.md", plan: "51-07" },
   pushBatch: {
@@ -333,13 +345,15 @@ function holdCommits(world: World, cwd: string, file: string, range: string = RA
   return answer.out.split(/\r?\n/).filter((l) => l !== "").length;
 }
 
-/** Lands the branch that `cwd` has checked out on `develop`, by squash or with a merge commit. */
-function land(world: World, cwd: string, id: string, style: "--squash" | "--no-ff"): void {
+/** Lands the branch that `cwd` has checked out on `develop`, by squash, with a merge commit or by fast-forward. */
+function land(world: World, cwd: string, id: string, style: "--squash" | "--no-ff" | "--ff-only"): void {
   const tip = world.at(cwd, "HEAD");
   world.git(cwd, "switch", "-q", "develop");
   if (style === "--squash") {
     world.git(cwd, "merge", "-q", "--squash", tip);
     world.git(cwd, "commit", "-q", "-m", `land ${id}`);
+  } else if (style === "--ff-only") {
+    world.git(cwd, "merge", "-q", "--ff-only", tip);
   } else {
     world.git(cwd, "merge", "-q", "--no-ff", "-m", `land ${id}`, tip);
   }
@@ -359,6 +373,8 @@ function startTicket(world: World, cwd: string, id: string, held: boolean): stri
 const GATE = readFileSync(join(import.meta.dirname, "..", "agent-factory", "workflows", "05-pr-quality-gate.md"), "utf8");
 /** The text of the workflow that makes a ticket's branch. */
 const TICKET = readFileSync(join(import.meta.dirname, "..", "agent-factory", "workflows", "04-ticket-to-pr.md"), "utf8");
+/** The text of the release workflow. */
+const RELEASE = readFileSync(join(import.meta.dirname, "..", "agent-factory", "workflows", "12-release.md"), "utf8");
 
 describe("the commands these cases run stand in the workflow text (51-04)", () => {
   const entries: readonly GitCommand[] = Object.values(COMMANDS);
@@ -393,6 +409,15 @@ describe("the commands these cases run stand in the workflow text (51-04)", () =
     for (const { text, plan } of here) {
       expect(plan).toBe("51-06");
       expect(TICKET, `Workflow 04 does not hold \`${text}\``).toContain(`\`${text}\``);
+    }
+  });
+
+  it("Workflow 12 holds the search for a ticket's landing and both tests of the release check (51-06)", () => {
+    const here = entries.filter((c) => c.workflow === "12-release.md");
+    expect(here).toHaveLength(3);
+    for (const { text, plan } of here) {
+      expect(plan).toBe("51-06");
+      expect(RELEASE, `Workflow 12 does not hold \`${text}\``).toContain(`\`${text}\``);
     }
   });
 });
@@ -883,6 +908,130 @@ describe("the start of a ticket branch (51-06; D-23, T-51-28, T-51-29, T-51-76)"
   it("a landing branch that does not exist here gives an exit that is neither 0 nor 1", () => {
     const world = new World();
     const { status } = world.run(world.clone("work"), "startHoldsTarget");
+    expect([0, 1]).not.toContain(status);
+  });
+});
+
+describe("the release check asks for the landing of each ticket (51-06; T-51-32, planner assumption PA-1)", () => {
+  /** Lands `id` for the `n`th time, with the landing note that Workflow 05 step 8 writes on the ticket's branch. */
+  const landWithNote = (world: World, cwd: string, id: string, style: "--squash" | "--no-ff" | "--ff-only", n = 1): void => {
+    world.git(cwd, "switch", "-q", "--no-track", "-c", `grugops/ticket-to-pr-${id}-${n}`, "develop");
+    const S = world.commit(cwd, { [`${id}.txt`]: `work ${n} of ${id}\n` }, `work ${n} on ${id}`);
+    const note = `---\nkind: observation\n---\nLanding: ${id} ${S}\ntarget develop, merge style ${style}\n`;
+    world.commit(cwd, { [`.grugops/context/${id}/notes/landing-${n}.md`]: note }, `landing records of ${id}`);
+    land(world, cwd, id, style);
+  };
+
+  /** Pushes `develop` as batch `n`, lets a person merge it into `main`, and returns the release commit, the tip of the base. */
+  const releaseBatch = (world: World, work: string, n: number, method: "--no-ff" | "--squash" = "--no-ff"): string => {
+    expect(world.run(work, "pushTarget").status).toBe(0);
+    expect(world.run(work, "pushBatch", { "<n>": String(n) }).status).toBe(0);
+    const human = world.clone(`human-${n}`);
+    world.git(human, "merge", "-q", method, ...(method === "--no-ff" ? ["-m", `merge batch ${n}`] : []), `origin/grugops/batch-${n}`);
+    if (method === "--squash") world.git(human, "commit", "-q", "-m", `squash batch ${n}`);
+    world.git(human, "push", "-q", "origin", "main:refs/heads/main");
+    expect(world.run(work, "fetchBase").status).toBe(0);
+    return world.at(work, "origin/main");
+  };
+
+  /** What the search for the landing of `id` prints. */
+  const newestLanding = (world: World, cwd: string, id: string): string => {
+    const answer = world.run(cwd, "newestLanding", { "<ID>": id });
+    expect(answer.status, answer.out).toBe(0);
+    return answer.out;
+  };
+
+  /** The exit of the test per ticket: 0 is in the release, 1 is not shown to be in it. */
+  const inRelease = (world: World, cwd: string, id: string, release: string): number => {
+    const landing = newestLanding(world, cwd, id);
+    expect(landing, `no landing of ${id}`).toMatch(/^[0-9a-f]{40}$/);
+    return world.run(cwd, "landingInRelease", { "<landing-commit>": landing, "<release-commit>": release }).status;
+  };
+
+  const onBase = (world: World, cwd: string, release: string): number => world.run(cwd, "releaseOnBase", { "<release-commit>": release }).status;
+
+  it("a ticket of the merged batch passes, whether it landed by squash, with a merge commit or by fast-forward", () => {
+    const world = new World();
+    const { work } = withDevelop(world);
+    landWithNote(world, work, "T-2", "--squash");
+    landWithNote(world, work, "T-3", "--no-ff");
+    landWithNote(world, work, "T-4", "--ff-only");
+    const release = releaseBatch(world, work, 1);
+    for (const id of ["T-2", "T-3", "T-4"]) expect(inRelease(world, work, id, release), id).toBe(0);
+    expect(new Set(["T-2", "T-3", "T-4"].map((id) => newestLanding(world, work, id))).size).toBe(3);
+  });
+
+  it("a ticket that landed after the batch was cut fails, while the release commit itself is on the base", () => {
+    const world = new World();
+    const { work } = withDevelop(world);
+    landWithNote(world, work, "T-2", "--squash");
+    const release = releaseBatch(world, work, 1);
+    landWithNote(world, work, "T-3", "--squash");
+    // The test of the release commit says yes in the very state in which the test per ticket says no: it cannot replace it.
+    expect(onBase(world, work, release)).toBe(0);
+    expect(inRelease(world, work, "T-2", release)).toBe(0);
+    expect(inRelease(world, work, "T-3", release)).toBe(1);
+    // The next batch brings it.
+    expect(inRelease(world, work, "T-3", releaseBatch(world, work, 2))).toBe(0);
+  });
+
+  it("a ticket of the batch that went back and landed a second time after it fails", () => {
+    const world = new World();
+    const { work } = withDevelop(world);
+    landWithNote(world, work, "T-2", "--squash");
+    const release = releaseBatch(world, work, 1);
+    const first = newestLanding(world, work, "T-2");
+    expect(inRelease(world, work, "T-2", release)).toBe(0);
+    landWithNote(world, work, "T-2", "--no-ff", 2);
+    expect(newestLanding(world, work, "T-2")).not.toBe(first);
+    expect(onBase(world, work, release)).toBe(0);
+    expect(inRelease(world, work, "T-2", release)).toBe(1);
+  });
+
+  it("a second landing that another clone merged into the remote `develop` is seen only after the fetch, also when both commits carry the same date", () => {
+    const world = new World();
+    const { work } = withDevelop(world);
+    landWithNote(world, work, "T-2", "--squash");
+    const release = releaseBatch(world, work, 1);
+    const other = world.clone("other", "-b", "develop");
+    landWithNote(world, other, "T-2", "--squash", 2);
+    expect(world.run(other, "pushTarget").status).toBe(0);
+
+    expect(inRelease(world, work, "T-2", release), "the old copy hides the second landing").toBe(0);
+    expect(world.run(work, "fetchTarget").status).toBe(0);
+    expect(newestLanding(world, work, "T-2")).toBe(world.at(other, "develop"));
+    expect(inRelease(world, work, "T-2", release)).toBe(1);
+    // The fixture gives every commit one date. Git then names the older landing unless it is told to follow the history.
+    const byDate = COMMANDS.newestLanding.text.replace(" --topo-order", "");
+    expect(world.ask(work, ...argsOf(byDate, { "<ID>": "T-2" })).out).not.toBe(newestLanding(world, work, "T-2"));
+  });
+
+  it("after a person squashed the batch no ticket of it passes, while the release commit is on the base", () => {
+    const world = new World();
+    const { work } = withDevelop(world);
+    landWithNote(world, work, "T-2", "--squash");
+    landWithNote(world, work, "T-3", "--no-ff");
+    const release = releaseBatch(world, work, 1, "--squash");
+    expect(onBase(world, work, release)).toBe(0);
+    for (const id of ["T-2", "T-3"]) expect(inRelease(world, work, id, release), id).toBe(1);
+  });
+
+  it("a ticket id that is the start of another id finds only its own landing", () => {
+    const world = new World();
+    const { work } = withDevelop(world);
+    landWithNote(world, work, "T-2", "--squash");
+    const release = releaseBatch(world, work, 1);
+    landWithNote(world, work, "T-21", "--squash");
+    expect(inRelease(world, work, "T-2", release)).toBe(0);
+    expect(inRelease(world, work, "T-21", release)).toBe(1);
+  });
+
+  it("a ticket with no landing note finds no commit, and a missing commit gives an exit that is neither 0 nor 1", () => {
+    const world = new World();
+    const { work } = withDevelop(world);
+    const release = releaseBatch(world, work, 1);
+    expect(newestLanding(world, work, "T-1"), "T-1 landed with no note").toBe("");
+    const { status } = world.run(work, "landingInRelease", { "<landing-commit>": "0".repeat(40), "<release-commit>": release });
     expect([0, 1]).not.toContain(status);
   });
 });

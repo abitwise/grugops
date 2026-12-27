@@ -5885,3 +5885,77 @@ describe("the protected base, the push permission and the ticket lines under the
     );
   });
 });
+
+// Plan 51-06 (PA-1, T-51-32, 2026-12-27): what `Done` means under the model, and the release check. PA-1 is a planner
+// assumption on which no human has ruled. The release commit comes from the base, so a test of that commit alone always
+// says yes; the question is asked for each ticket, about the commit that landed it.
+describe("a finished ticket and a released ticket under the integration-branch model (plan 51-06; PA-1, T-51-32)", () => {
+  const WF12 = readFileSync(join(ROOT, "agent-factory/workflows/12-release.md"), "utf8");
+  const LEAD = "   **The scope under the integration-branch model.**";
+  const scope = (): string => {
+    const found = section(WF12, "Steps").split("\n").filter((l) => l.startsWith(LEAD));
+    expect(found, `lines opening with "${LEAD}"`).toHaveLength(1);
+    return found[0] as string;
+  };
+  /** `text` holds every one of `sentences`, in this order. */
+  const inOrder = (text: string, sentences: readonly string[]): void => {
+    let at = -1;
+    for (const sentence of sentences) {
+      const next = text.indexOf(sentence, at + 1);
+      expect(next, `the text does not say "${sentence}" after the sentence before it`).toBeGreaterThan(at);
+      at = next;
+    }
+  };
+
+  it("the check belongs to step 1, applies when Workflow 05 step 7 says the model is in force, and the step line points at it", () => {
+    const lines = section(WF12, "Steps").split("\n");
+    const at = lines.indexOf(scope());
+    expect(at).toBeGreaterThan(lines.findIndex((l) => l.startsWith("1. ")));
+    expect(at).toBeLessThan(lines.findIndex((l) => l.startsWith("2. ")));
+    expect(step(WF12, 1)).toContain("Under the integration-branch model, take a ticket into the scope only after the check below.");
+    expect(scope()).toContain("This paragraph applies when Workflow 05 step 7 says that the model is in force.");
+  });
+
+  it("the release comes from the base, both fetches stand before the search, and a failed fetch takes no ticket into the scope", () => {
+    inOrder(scope(), [
+      "The release is cut from `pr_base`, never from the integration branch.",
+      "Fetch `<pr_base>` and `<target>` first, with the commands of Workflow 05 step 7, because the search below reads the remote `target`.",
+      "A fetch that failed is no answer, and then no ticket goes into the scope.",
+      "`git merge-base --is-ancestor <release-commit> <remote>/<pr_base>` exits `0`",
+      "This says nothing yet about any ticket.",
+      "find its newest landing with `git log -1 --topo-order",
+    ]);
+  });
+
+  it("T-51-32: each ticket's own landing is tested against the release commit, and only exit `0` takes it in", () => {
+    inOrder(scope(), [
+      "-G'^Landing: <ID> ' <target> <remote>/<target>",
+      "Then run `git merge-base --is-ancestor <landing-commit> <release-commit>`.",
+      "Exit `0` puts the ticket in the scope.",
+      "Exit `1` means that this landing is not shown to be in the release.",
+      "It waits for the integration pull request, the ticket landed again after the batch was cut, or a human squashed the batch.",
+      "Leave the ticket out and name it, or wait for the human's merge.",
+      "No landing commit, or any other exit of these commands, is not an answer.",
+      "Leave the ticket out until a named human says where it landed.",
+      "A ticket that landed before the model was chosen has no such note.",
+    ]);
+  });
+
+  it("nothing else replaces the test, and `Done` is not read as being on the base", () => {
+    expect(scope()).toContain(
+      "The status `Done`, the list in a pull request body and the state of the integration pull request do not replace this test.",
+    );
+  });
+
+  it("Workflow 12 keeps its one stop bullet", () => {
+    expect(bullets(section(WF12, "Stop conditions"))).toHaveLength(1);
+  });
+
+  it("PA-1: the board contract says what `Done` means under the model, and what it does not say", () => {
+    const board = readFileSync(join(ROOT, "agent-factory/contracts/board.md"), "utf8").replace(/[ \t]*\n[ \t]*/g, " ");
+    expect(board).toContain(
+      "Under this model `Done` means that the ticket landed on the integration branch and was accepted in UAT. " +
+        "It does not say that the ticket is released or on `pr_base`: the release check (Workflow 12 step 1) and the batch report answer that.",
+    );
+  });
+});
