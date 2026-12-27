@@ -174,8 +174,9 @@ not belong on the board row goes in the ticket body, under one of four level-two
   it, or its heading, never lands by agent (Workflow 05 step 8). Write the heading exactly as
   `## Delivery`. The validator also reads a near-miss spelling, such as `## delivery` or
   `## Delivery ##`, as this section, and refuses the spelling.
-  Under `delivery.model: integration-branch` the four lines act as follows. `merger: human` and
-  `review: manual` act as always. `flow: pr` gives the ticket its own pull request into the
+  Under `delivery.model: integration-branch` the four lines act as follows. `review: manual` acts as
+  always. `merger: human` makes a named human merge the ticket, in the local flow too (Workflow 05
+  step 8). `flow: pr` gives the ticket its own pull request into the
   integration branch and never into `pr_base`, after the same base checks (Workflow 05 step 8).
   `push_main: false` alone lands the ticket and holds the push. While the integration branch holds
   that landing and the remote one does not, three branches are not pushed: the integration branch,

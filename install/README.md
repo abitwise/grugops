@@ -2512,7 +2512,7 @@ repository settings. That setting does not apply to a branch with a required mer
 ([Managing auto-merge for pull requests in your repository](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-auto-merge-for-pull-requests-in-your-repository)).
 Workflow 21 tells the agent never to turn auto-merge on, and to stop when it finds it on.
 
-**GitHub Actions.** The agent pushes landed tickets before you read the batch, and a workflow file
+**GitHub Actions.** The agent pushes landed tickets before you read the batch, and something
 that a ticket brought can run at that push. It then works with the repository's own `GITHUB_TOKEN`, not
 with the account the agent uses, so the check of the base says nothing about that token. Whether such a
 run can approve or merge a batch in your repository is `UNKNOWN - verify`. Two settings narrow it. Both
@@ -2523,9 +2523,13 @@ default of a new repository in a personal account. In an organization, a new rep
 organization's settings
 ([Managing GitHub Actions settings for a repository](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository)).
 The first setting is a default, not a lock: that page also says that a workflow file can ask for more
-permissions than the default. So Workflow 05 lets a ticket that changes a CI file land only after a
-Security/NFR review. An agent does that review. To read such a change yourself before it lands,
-write `review: manual` in the `## Delivery` section of that ticket.
+permissions than the default. So under this model you merge every ticket that changes a CI file
+yourself, after the agent's gate and its Security/NFR review. In the local flow the agent gives you
+one command, and pushes only after you ran it. A ticket with its own pull request is pushed only after
+you saw the list of these files and said so, and you merge it on the host. The agent finds such a
+ticket by its paths, `.github` and any other path your CI runs from. It does not find a changed script
+that an existing CI file calls, such as one in `package.json`. That script can run at the push, before
+you read the batch. Keep the two Actions settings strict for that case.
 
 ##### When you are the only owner
 

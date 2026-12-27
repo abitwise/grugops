@@ -343,7 +343,7 @@ The `delivery` object sets how finished work lands. Every key is optional; any o
 |-----|----------------|---------|---------|
 | `model` | `trunk`, `github-flow`, `integration-branch` | none | The branching model, a label that is checked against the other keys. It never fills in or changes a key. |
 | `flow` | `pr`, `local-main` | `pr` | `pr` lands work as a pull request. `local-main` has the agent merge the working branch into the local `target` branch. |
-| `merger` | `human`, `agent` | `human` | Who merges. With `agent`, the agent merges once the gate and the review pass, where the git host allows it. |
+| `merger` | `human`, `agent` | `human` | Who merges. With `agent`, the agent merges once the gate and the review pass, where the git host allows it. Under `model: integration-branch`, a named human still merges each ticket that changes a CI file. |
 | `review` | `agent`, `manual` | `agent` | `agent` is the agent code review alone. `manual` adds a named-human review stop after the agent review passes, in either flow. |
 | `merge_style` | `squash`, `merge`, `ff` | `squash` | How the branch is merged: one squashed commit, a merge commit (`--no-ff`), or a fast-forward only. |
 | `push_main` | `true`, `false` | `false` | Whether the agent pushes the `target` branch to the remote after a local merge. |

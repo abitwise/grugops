@@ -3787,7 +3787,10 @@ describe("the landing binds the tip to S and the gate's records (47.1-17; CR-01,
       "Git refuses to switch to a branch another worktree has checked out.",
     ];
     expect(head, "the worktree check sits right before the missing-check rule").toContain(`${worktreeCheck.join(" ")} ${ANY_MISSING}`);
-    expect(occurrences(WF05, "git worktree list --porcelain"), "one porcelain span in Workflow 05").toBe(1);
+    // Re-pinned 2026-12-27, plan 51-16 (R-51-52): the paragraph on a human's landing reads the same list once more, after it.
+    expect(occurrences(head, "git worktree list --porcelain"), "one porcelain span in the step 8 line").toBe(1);
+    expect(occurrences(humanLanding(), "git worktree list --porcelain"), "one in the paragraph on a human's landing").toBe(1);
+    expect(occurrences(WF05, "git worktree list --porcelain"), "no other porcelain span in Workflow 05").toBe(2);
   });
 
   it("CR-01: the precondition that asked for the tip to equal S on a clean tree is gone", () => {
@@ -4631,7 +4634,7 @@ const AGENT_MERGE = [
 ];
 const RB_OPEN = ["The host refuses the agent merge -> `AWAITING_HUMAN_MERGE`.", "Stop and leave the merge to a human."];
 // 2026-12-27, plan 51-16 (R-51-52, R-51-10): a landing that step 8 gives to a named human.
-const RB_HUMAN = "The same holds when step 8 hands the merge to a named human.";
+const RB_HUMAN = "It holds too when step 8 hands the merge to a named human.";
 const RB_BASE_HEAD = "The same holds when the pull request's base is not `delivery.target`, or its head is not T.";
 const RB_HEAD_RETRY = "A first head read that is not T stops only when step 8's one more read is not T either.";
 const RB_WAIT = [
@@ -4647,7 +4650,7 @@ const RB_STATE = [
 // 2026-12-27, plan 51-13 (R-51-02, R-51-08): the stop of the last read before the merge.
 const RB_HOST_COPY = "It holds as well when the last read of `target` before the merge fails, or shows that `target` names itself as `pr_base`.";
 /** Every sentence of the host-refusal stop bullet after its "- ", in order. */
-const REFUSED_BULLET = [...RB_OPEN, RB_HUMAN, RB_BASE_HEAD, RB_HEAD_RETRY, ...RB_WAIT, RB_HOST_COPY, ...RB_STATE];
+const REFUSED_BULLET = [...RB_OPEN, RB_BASE_HEAD, RB_HEAD_RETRY, ...RB_WAIT, RB_HOST_COPY, RB_HUMAN, ...RB_STATE];
 
 /** The agent-merge paragraph of Workflow 05 step 8: the line of `## Steps` that opens with `AM_LEAD`. */
 function agentMerge(): string {
@@ -4656,6 +4659,15 @@ function agentMerge(): string {
     .find((l) => l.startsWith(AM_LEAD));
   expect(line, "no agent-merge paragraph in `## Steps`").toBeDefined();
   return line as string;
+}
+
+/** The one paragraph of Workflow 05 step 8 on a landing that a named human merges (plan 51-16). */
+function humanLanding(): string {
+  const found = section(WF05, "Steps")
+    .split("\n")
+    .filter((l) => l.startsWith("   **A landing that a named human merges.**"));
+  expect(found.length, "paragraphs on a landing that a named human merges").toBe(1);
+  return found[0] as string;
 }
 
 /** The host-refusal bullet of Workflow 05 `## Stop conditions`, which keeps seven bullets. */
@@ -4820,7 +4832,10 @@ describe("the agent merge reports LANDED only on a merged pull request, retries 
   });
 
   it("G-47.1-14 CR-03: the state and auto-merge reads appear once, and the merge rules stay byte for byte", () => {
-    expect(occurrences(WF05, "--json state")).toBe(1);
+    // Re-pinned 2026-12-27, plan 51-16 (R-51-52): the paragraph on a human's landing reads the state too, and no other text does.
+    expect(occurrences(agentMerge(), "--json state")).toBe(1);
+    expect(occurrences(humanLanding(), "--json state")).toBe(1);
+    expect(occurrences(WF05, "--json state")).toBe(2);
     expect(occurrences(WF05, "--json autoMergeRequest")).toBe(1);
     // Moved by plan 47.1-29 (WR-15; G-47.1-15): a second `--disable-auto` names the case where it fails; the command
     // itself still occurs once.
@@ -4864,7 +4879,7 @@ describe("the agent merge reports LANDED only on a merged pull request, retries 
 
   it("G-47.1-14 WR-13: the stop bullet counts a first no-checks line as the second only after a refused pause", () => {
     const b = refusedBullet();
-    expect(b).toContain([...RB_WAIT.slice(-2), RB_HOST_COPY, RB_STATE[0]].join(" "));
+    expect(b).toContain([...RB_WAIT.slice(-2), RB_HOST_COPY, RB_HUMAN, RB_STATE[0]].join(" "));
     expect(b).not.toContain("line it takes as the second");
   });
 });
@@ -4898,7 +4913,10 @@ describe("the agent merge lands only on MERGED with head T, names a queued pull 
     expect(p.endsWith(AM_QUEUE[AM_QUEUE.length - 1])).toBe(true);
     expect(occurrences(WF05, "gh pr merge <n> --disable-auto")).toBe(1);
     expect(occurrences(WF05, "--disable-auto")).toBe(2);
-    expect(occurrences(WF05, "--json state")).toBe(1);
+    // Re-pinned 2026-12-27, plan 51-16 (R-51-52): the paragraph on a human's landing reads the state too, and no other text does.
+    expect(occurrences(agentMerge(), "--json state")).toBe(1);
+    expect(occurrences(humanLanding(), "--json state")).toBe(1);
+    expect(occurrences(WF05, "--json state")).toBe(2);
   });
 
   it("G-47.1-15 WR-16: the host-refusal stop bullet names a state that is not MERGED or a head that is not T, and no stop for a refusal that reads MERGED with head T", () => {
@@ -5122,7 +5140,7 @@ describe("the frozen stop bullet names the no-checks line by how it starts, and 
     expect(occurrences(WF05, "a second line starting")).toBe(1);
     expect(b).not.toContain("reported` line");
     expect(RB_WAIT).toHaveLength(4);
-    expect(b).toContain([RB_BASE_HEAD, RB_HEAD_RETRY, ...RB_WAIT, RB_HOST_COPY, ...RB_STATE].join(" "));
+    expect(b).toContain([RB_BASE_HEAD, RB_HEAD_RETRY, ...RB_WAIT, RB_HOST_COPY, RB_HUMAN, ...RB_STATE].join(" "));
   });
 });
 
@@ -7003,7 +7021,6 @@ describe("the gap round: the lookup for the base (plan 51-15; R-51-25, R-51-26, 
 // counts as a CI file (PA-7), the two waits on the pull request route (PA-8), the one command (PA-9) and the reach of a
 // `merger: human` line (PA-10) are planner assumptions that no human has ruled on.
 describe("the gap round: a landing that a named human merges (plan 51-16; R-51-52, R-51-10)", () => {
-  const LEAD = "   **A landing that a named human merges.**";
   const WF04 = readFileSync(join(ROOT, "agent-factory/workflows/04-ticket-to-pr.md"), "utf8");
   const lines = (): string[] => section(WF05, "Steps").split("\n");
   const lineOf = (lead: string): string => {
@@ -7023,7 +7040,7 @@ describe("the gap round: a landing that a named human merges (plan 51-16; R-51-5
   };
 
   it("R-51-52: a changed CI file gives the merge to a named human, and no push carries it before that human merged or allowed the push", () => {
-    inOrder(lineOf(LEAD), [
+    inOrder(humanLanding(), [
       "This paragraph goes first in two cases.",
       "(2) The integration-branch model is in force, and the look for CI files above printed a path.",
       "Every check of this step holds first, with the code review and any triggered Security/NFR review of S.",
@@ -7036,7 +7053,7 @@ describe("the gap round: a landing that a named human merges (plan 51-16; R-51-5
       "`git fetch . <T>:refs/heads/<target>`",
       "The human pushes nothing.",
       "`target` is pushed only by the paragraph that allows it, after the checks of that paragraph.",
-      "A push of the ticket branch can start a changed CI file on the host.",
+      "On the pull request route, a push of the ticket branch can start a changed CI file on the host.",
       "So push no commit that changes one before a named human saw the list of these files and said that the branch may be pushed.",
       "Record that word in a `decision` note, stamped `human:<name>`, with the commit and the files.",
       "A later commit that changes a CI file needs a new word.",
@@ -7066,7 +7083,8 @@ describe("the gap round: a landing that a named human merges (plan 51-16; R-51-5
       "Then wait for a named human's word on this push, as Workflow 05 step 8 says.",
       "`git push <remote> <branch>:refs/heads/<branch>`",
     ]);
-    expect(refusedBullet()).toContain(`Stop and leave the merge to a human. ${RB_HUMAN}`);
+    expect(refusedBullet()).toContain("Stop and leave the merge to a human.");
+    expect(refusedBullet()).toContain(RB_HUMAN);
     expect(section(WF05, "Done condition")).toContain("Otherwise a human merges it.");
     const row = CONFIG.split("\n").filter((l) => l.startsWith("| `merger` |"));
     expect(row).toHaveLength(1);
@@ -7074,7 +7092,7 @@ describe("the gap round: a landing that a named human merges (plan 51-16; R-51-5
   });
 
   it("R-51-52: the paragraph is one line between the pull request route and `local-main`, gives an agent no push and no merge command, and adds no push and no stop bullet", () => {
-    const own = lineOf(LEAD);
+    const own = humanLanding();
     expect(lines().indexOf(own)).toBe(lines().indexOf(route()) + 2);
     expect(lines().indexOf(own)).toBeLessThan(lines().indexOf(lineOf("   **`delivery.flow: local-main`.**")));
     expect(own).not.toContain("`git push");
@@ -7085,7 +7103,7 @@ describe("the gap round: a landing that a named human merges (plan 51-16; R-51-5
   });
 
   it("R-51-10: `merger: human` in the local flow ends in one command that a human runs, and the agent reads what landed before it records or pushes anything", () => {
-    inOrder(lineOf(LEAD), [
+    inOrder(humanLanding(), [
       "(1) The combined `delivery` is `flow: local-main` with `merger: human`.",
       "Give the human one command to run in this clone, with the full id of T: `git fetch . <T>:refs/heads/<target>`.",
       "It moves `target` forward to T, whatever `delivery.merge_style` says, and it checks nothing out.",
@@ -7105,7 +7123,7 @@ describe("the gap round: a landing that a named human merges (plan 51-16; R-51-5
   });
 
   it("D-06: every other ticket under the model still lands by agent, and a repository without the model has no stop for a CI file", () => {
-    const own = lineOf(LEAD);
+    const own = humanLanding();
     expect(own.indexOf("(1) ")).toBeGreaterThan(-1);
     expect(occurrences(own, "The integration-branch model is in force, and the look for CI files above printed a path.")).toBe(1);
     expect(model()).toContain("The model lands like `delivery.flow: local-main`, into `delivery.target`, with the additions below.");
