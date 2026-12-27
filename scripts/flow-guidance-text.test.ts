@@ -3983,7 +3983,8 @@ describe("the ticket route reaches Workflow 04, and the working branch is pushed
   it("WR-01: step 5 pushes the working branch, never forced and never `target`, before it opens the pull request", () => {
     const implement = step(WF04, 5);
     for (const sentence of [
-      "`git push <remote> <branch>`",
+      // 2026-12-27, plan 51-06: the push gives its destination as a full ref name, under every model.
+      "`git push <remote> <branch>:refs/heads/<branch>`",
       "Never force-push, in any form.",
       "Push only the working branch here, never `target`.",
       "`gh pr create --base <target> --head <branch>`",
@@ -3991,7 +3992,7 @@ describe("the ticket route reaches Workflow 04, and the working branch is pushed
     ]) {
       expect(implement, `step 5 does not say ${sentence}`).toContain(sentence);
     }
-    expect(implement.indexOf("`git push <remote> <branch>`")).toBeLessThan(implement.indexOf("gh pr create --base <target>"));
+    expect(implement.indexOf("`git push <remote> <branch>:refs/heads/<branch>`")).toBeLessThan(implement.indexOf("gh pr create --base <target>"));
   });
 
   it("WR-01: with no tracked remote, step 5 pushes nothing and opens no pull request", () => {
@@ -5127,9 +5128,11 @@ describe("Workflow 17 recovery routine (D-24, D-29, D-30, CR-02, WR-12; plan 49-
     "Run `git check-ignore -q .claude/worktrees/` before that command. Exit 0 means git already ignores the folder. On exit 1, add the line `.claude/worktrees/` to `.git/info/exclude`, which changes no tracked file. Treat any other exit, or a failed write, as git not making the worktree.",
     // 2026-12-19, plan 49-22 (CR-01, D-34): which branch `<start>` is, in the order step 6 reads its sources.
     // 2026-12-19, plan 49-22 (D-34): the Architect's `working-branch:` note is the third source, checked like the second.
-    "`<start>` is the ticket's working branch. It is the branch the newest `worktree:` note in the ticket's task folders names. Without such a note, it is `grugops/ticket-to-pr-<id>`, when `git rev-parse --verify -q refs/heads/grugops/ticket-to-pr-<id>` exits `0`. Without either, it is the branch the newest `working-branch:` note in folder `<id>-branch` names. Use that branch only when the same `rev-parse` check exits `0` for it. A task of no ticket starts from `HEAD`. So does a ticket whose newest `working-branch:` note names `none`, or a branch that check refuses.",
+    // 2026-12-27, plan 51-06 (51 D-23): a ticket with no known branch starts from `<target>`, not from the main checkout.
+    "`<start>` is the ticket's working branch. It is the branch the newest `worktree:` note in the ticket's task folders names. Without such a note, it is `grugops/ticket-to-pr-<id>`, when `git rev-parse --verify -q refs/heads/grugops/ticket-to-pr-<id>` exits `0`. Without either, it is the branch the newest `working-branch:` note in folder `<id>-branch` names. Use that branch only when the same `rev-parse` check exits `0` for it. A task of no ticket starts from `HEAD`. A task of a ticket starts from `<target>` when the newest `working-branch:` note names `none`, or a branch that check refuses. `<target>` is the branch finished work lands on, as Workflow 05 step 7 names it.",
     // 2026-12-19, plan 49-22 (D-34, the user's decision of 2026-12-19): a ticket with no known branch asks the Architect.
-    "When a ticket has none of these, make no worktree for its task yet. Ask the Architect for that branch, not a human. Record an `observation` note in folder `<id>-branch`, its body opening `find-branch: <id> <task>`. Queue subtask `<id>-branch` per `## Steps` step 1, its `ref:` naming that folder. Dispatch it to `grugops-architect-design` per `## Steps` steps 3 and 4. Its worktree starts from `HEAD`. Folder `<id>-branch` is not one of the ticket's task folders, so its `worktree:` note is not the ticket's. Leave the waiting task's claim in place. Once that subtask is in `done/`, make the task's worktree per these sub-bullets.",
+    // 2026-12-27, plan 51-06 (51 D-23): the Architect's search starts from `<target>` too.
+    "When a ticket has none of these, make no worktree for its task yet. Ask the Architect for that branch, not a human. Record an `observation` note in folder `<id>-branch`, its body opening `find-branch: <id> <task>`. Queue subtask `<id>-branch` per `## Steps` step 1, its `ref:` naming that folder. Dispatch it to `grugops-architect-design` per `## Steps` steps 3 and 4. Its worktree starts from `<target>`. Folder `<id>-branch` is not one of the ticket's task folders, so its `worktree:` note is not the ticket's. Leave the waiting task's claim in place. Once that subtask is in `done/`, make the task's worktree per these sub-bullets.",
     // 2026-12-19, plan 49-22 (D-34, D-15, D-17): the Architect's answer, never a salvage branch.
     "The Architect looks in the ticket's notes and in git for the branch with the ticket's newest commit. It records an `observation` note in folder `<id>-branch`, its body opening `working-branch: <b>`. Its body opens `working-branch: none` when no branch outside `grugops/salvage/` holds such a commit. It moves no ticket on the board.",
     "Name both to the human. Record both in an `observation` note in the task's folder, its body opening `worktree: .claude/worktrees/<name> <new-branch>`. The new agent uses that branch for the rest of the ticket.",
@@ -5740,5 +5743,73 @@ describe("step 8 lands under the integration-branch model only behind the base c
     const pushes = [...WF05.matchAll(/`git push ([^`]*)`/g)].map((m) => m[1] as string);
     expect(pushes).toHaveLength(4);
     for (const args of pushes) expect(args).toMatch(/^(-u )?<remote> (HEAD|<target>):(refs\/heads\/<[a-z]+>|<remoteref>)$/);
+  });
+});
+
+// Plan 51-06 (D-23, D-14, D-22, BRANCH-02 to BRANCH-04, 2026-12-27): the files around the landing. A host can start a
+// ticket's worktree from the repository's default branch, which under the integration-branch model is the protected base,
+// so Workflow 04 checks the start of the branch itself, for every host.
+describe("a ticket branch starts from the landing branch (plan 51-06; D-23, BRANCH-03)", () => {
+  const WF04 = readFileSync(join(ROOT, "agent-factory/workflows/04-ticket-to-pr.md"), "utf8");
+  const implement = (): string => step(WF04, 5);
+  const PUSH = "git push <remote> <branch>:refs/heads/<branch>";
+  /** `text` holds every one of `sentences`, in this order. */
+  const inOrder = (text: string, sentences: readonly string[]): void => {
+    let at = -1;
+    for (const sentence of sentences) {
+      const next = text.indexOf(sentence, at + 1);
+      expect(next, `the text does not say "${sentence}" after the sentence before it`).toBeGreaterThan(at);
+      at = next;
+    }
+  };
+
+  it("step 5 checks the start of the branch before its first commit, whatever made it, and names the four outcomes", () => {
+    inOrder(implement(), [
+      "Create the working branch from `<target>`, the branch `delivery.target` names, as Workflow 05 step 7 reads it.",
+      "Whatever tool made the branch, check its start before the first commit.",
+      "Run `git merge-base --is-ancestor <target> HEAD` on it.",
+      "Exit `0` means that the branch holds everything on `target`, so go on.",
+      "On exit `1`, the branch started somewhere else, or `target` moved since.",
+      "Then read the list that `git log --oneline <target>..HEAD` prints.",
+      "When the list holds a commit of this ticket, keep the branch.",
+      "Workflow 05 step 8 brings it up to date at the landing.",
+      "When it holds none, run `git status --porcelain`.",
+      "On any other exit of the check, stop and name `<target>`: the branch does not exist here.",
+      PUSH,
+    ]);
+  });
+
+  it("T-51-29: the branch is recreated only with no commit of the ticket and a clean tree, and a base commit is not one of the ticket's", () => {
+    inOrder(implement(), [
+      "Commits of such a branch that `target` lacks are not commits of this ticket.",
+      "When it holds none, run `git status --porcelain`.",
+      "When that prints nothing, recreate the branch with `git switch -C <branch> <target>`.",
+      "Run that inside the worktree that holds the branch, because git refuses it elsewhere.",
+      "When the status prints anything, keep the branch, commit nothing, and stop.",
+    ]);
+    expect(implement().split("git switch -C <branch>")).toHaveLength(2);
+  });
+
+  it("T-51-68: under the model the base checks and the look for another held ticket stand before the one push of the step", () => {
+    inOrder(implement(), [
+      "Under the integration-branch model, a ticket whose combined flow is `pr` has two checks before its first push.",
+      "First run the base checks of Workflow 05 step 8.",
+      "Then look for another held ticket in `<remote>/<target>..<branch>`, as that step says.",
+      "When a check is missing or another ticket is held, push nothing and open no pull request.",
+      "The Orchestrator tells the human the printed reasons, and Workflow 05 step 8 ends `AWAITING_HUMAN_MERGE`.",
+      "Its pull request goes into the integration branch, never into `pr_base`.",
+      PUSH,
+    ]);
+    expect(implement().split("git push")).toHaveLength(2);
+    // Workflow 05 says the same from its side.
+    expect(WF05).toContain("Workflow 04 does both before its first push.");
+  });
+
+  it("T-51-76: the push names its destination in full under every model, and the text says why", () => {
+    inOrder(implement(), [
+      `Push with \`${PUSH}\`, where \`<branch>\` is the working branch.`,
+      "A branch that a host started from the base tracks the base, and `git switch -C` keeps that.",
+      "The git setting `push.default` steers a push without a destination, so this push names it in full.",
+    ]);
   });
 });

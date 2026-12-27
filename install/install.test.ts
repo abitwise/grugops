@@ -13764,7 +13764,10 @@ describe("bounded runner and recovery tool on a host (BOUND-01, RECOV-02, RECOV-
     const adapter = oneSpan(route.text, (s) => s === "grugops-architect-design", "naming the Architect's adapter");
     const folderSpan = oneSpan(route.text, (s) => s === "<id>-branch", "naming folder `<id>-branch`");
     const askSpan = oneSpan(route.text, (s) => s.startsWith("find-branch: "), "that opens `find-branch: `");
-    expect(oneSentence(route.text, "Its worktree starts from")).toBe("Its worktree starts from `HEAD`.");
+    // 2026-12-27, plan 51-06 (51 D-23): both fallbacks of a ticket start from `<target>`, the landing branch, which is
+    // `main` here: the fixture has no `delivery` setting.
+    const landingBranch = "main";
+    expect(oneSentence(route.text, "Its worktree starts from")).toBe("Its worktree starts from `<target>`.");
     const answerBullet = block[route.at + 1] ?? "";
     expect(answerBullet.startsWith("   - The Architect "), "the Architect's sub-bullet follows the route sub-bullet").toBe(true);
     const answerSpan = oneSpan(answerBullet, (s) => s === "working-branch: <b>", "`working-branch: <b>`");
@@ -13774,8 +13777,8 @@ describe("bounded runner and recovery tool on a host (BOUND-01, RECOV-02, RECOV-
     const sourceFolder = oneSpan(sourceSentence, (s) => s.endsWith("-branch"), "naming the answer's folder");
     expect(sourceFolder, "step 6 reads the answer from the folder the Architect writes").toBe(folderSpan);
     oneSentence(startBullet.text, "Use that branch only when the same `rev-parse` check exits `0` for it.");
-    const soDoes = oneSentence(startBullet.text, "So does a ticket");
-    expect(codeSpans(soDoes), "the `none` start").toContain("none");
+    const noneStart = oneSentence(startBullet.text, "A task of a ticket starts from `<target>`");
+    expect(codeSpans(noneStart), "the `none` start").toContain("none");
 
     const worktreeSpans = step6Spans(wf17).filter((c) => c.startsWith("worktree: "));
     expect(worktreeSpans.length, "PREMISE: session start step 6 holds exactly one span that opens `worktree: `").toBe(1);
@@ -13808,7 +13811,7 @@ describe("bounded runner and recovery tool on a host (BOUND-01, RECOV-02, RECOV-
       const claimA = host(target, sessionB, "claim.js", "claim", folder, "--by", adapter);
       expect(claimA.status, claimA.all).toBe(0);
       expect(claimA.stdout).toBe(`claimed ${folder} by ${adapter}\n`);
-      const addedA = gitRun(target, step6WorktreeAdd(wf17, `grugops/work/${folder}-1`, `${folder}-1`, "HEAD"));
+      const addedA = gitRun(target, step6WorktreeAdd(wf17, `grugops/work/${folder}-1`, `${folder}-1`, landingBranch));
       expect(addedA.status, addedA.stderr).toBe(0);
       const aNote = host(target, sessionB, "note.js", "add", folder, "--kind", "observation", "--by", "orchestrator", "--confidence", "high", "--ref", id, "--body", `${worktreeLine(`${folder}-1`, `grugops/work/${folder}-1`)}\nthe Architect works there`);
       expect(aNote.status, aNote.all).toBe(0);
@@ -13853,7 +13856,7 @@ describe("bounded runner and recovery tool on a host (BOUND-01, RECOV-02, RECOV-
     expect(t6Note.status, t6Note.all).toBe(0);
     expect((firstsOf("T6", "worktree: ").at(-1) as string).split(" ")[2], "T6's newest `worktree:` note names T6's own branch").toBe("grugops/work/T6-1");
 
-    // T8, the gate of ABC-4: no commit names ABC-4, so the answer is `none`, and T8 starts from `HEAD`.
+    // T8, the gate of ABC-4: no commit names ABC-4, so the answer is `none`, and T8 starts from `<target>`.
     const claimT8 = host(target, sessionB, "claim.js", "claim", "T8", "--by", "grugops-qe-e2e");
     expect(claimT8.status, claimT8.all).toBe(0);
     expect(firstsOf("T8", "worktree: ")).toEqual([]);
@@ -13868,7 +13871,7 @@ describe("bounded runner and recovery tool on a host (BOUND-01, RECOV-02, RECOV-
       null,
     );
     expect(b8).toBe("none");
-    const addedT8 = gitRun(target, step6WorktreeAdd(wf17, "grugops/work/T8-1", "T8-1", "HEAD"));
+    const addedT8 = gitRun(target, step6WorktreeAdd(wf17, "grugops/work/T8-1", "T8-1", landingBranch));
     expect(addedT8.status, addedT8.stderr).toBe(0);
     const t8Tree = join(target, ".claude", "worktrees", "T8-1");
     expect(existsSync(join(t8Tree, "feature3.txt"))).toBe(false);
@@ -13878,7 +13881,7 @@ describe("bounded runner and recovery tool on a host (BOUND-01, RECOV-02, RECOV-
     // Plan 49-22 (D-34): the landing, modelled from Workflow 05 step 8. After a gate records commit (S before it, T after)
     // and with B from `git merge-base main T`, a ticket whose folder `<ID>-branch` holds a `working-branch:` note lands
     // only when the step-8 `git diff --quiet B S` span with the records excluded exits 1. T6's S holds the engineer's
-    // change; T8's, started from `HEAD` after `working-branch: none`, holds only records.
+    // change; T8's, started from `<target>` after `working-branch: none`, holds only records.
     const wf05 = readFileSync(join(REPO_ROOT, "agent-factory", "workflows", "05-pr-quality-gate.md"), "utf8").split("\n");
     const changeSpans = step8Spans(wf05, "git diff --quiet B S");
     const changeSentence = step8Sentences(wf05).find((x) => x.includes("`git diff --quiet B S`"));

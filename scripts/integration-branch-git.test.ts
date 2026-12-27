@@ -11,7 +11,8 @@
 //   (residual risk RES-1, on which no human has ruled);
 // - the fetch of the remote `target`, without which a ticket merged on the host stays unseen;
 // - the two checks of the integration branch itself, and the first push of one the remote does not have yet (51-05);
-// - the look for held tickets in the range a push would carry, and in its history (51-05).
+// - the look for held tickets in the range a push would carry, and in its history (51-05);
+// - the start of a ticket branch, and its first push while it still tracks the base (51-06).
 //
 // Git itself is under test here, not code of this repository, so no case was red before some code existed.
 //
@@ -31,8 +32,8 @@ import { fixtureEnv, fixtureGit } from "./runnable-ref/upstream-fixture.test-sup
 
 // ── The commands, once ───────────────────────────────────────────────────────────────────────
 
-/** The workflow whose text has to hold a command: the gate workflow, or the integration-branch workflow. */
-type Workflow = "05-pr-quality-gate.md" | "21-integration-branch.md";
+/** The workflow whose text has to hold a command: the ticket, the gate or the integration-branch workflow. */
+type Workflow = "04-ticket-to-pr.md" | "05-pr-quality-gate.md" | "21-integration-branch.md";
 
 interface GitCommand {
   /** The command as the workflow text gives it, with its placeholders. */
@@ -40,7 +41,7 @@ interface GitCommand {
   /** The workflow that has to hold `text`. */
   readonly workflow: Workflow;
   /** The plan that puts `text` there and adds the check for it; "before 51" was there already. */
-  readonly plan: "before 51" | "51-04" | "51-05" | "51-07";
+  readonly plan: "before 51" | "51-04" | "51-05" | "51-06" | "51-07";
 }
 
 const COMMANDS = {
@@ -108,6 +109,12 @@ const COMMANDS = {
   /** The push of the landing records to the ticket's own branch. */
   pushTip: { text: "git push <remote> HEAD:refs/heads/<branch>", workflow: "05-pr-quality-gate.md", plan: "51-05" },
   baseInTip: { text: "git merge-base --is-ancestor <remote>/<pr_base> T", workflow: "05-pr-quality-gate.md", plan: "51-05" },
+  /** Whether a ticket branch holds everything on the landing branch, before its first commit. */
+  startHoldsTarget: { text: "git merge-base --is-ancestor <target> HEAD", workflow: "04-ticket-to-pr.md", plan: "51-06" },
+  startList: { text: "git log --oneline <target>..HEAD", workflow: "04-ticket-to-pr.md", plan: "51-06" },
+  recreate: { text: "git switch -C <branch> <target>", workflow: "04-ticket-to-pr.md", plan: "51-06" },
+  /** The first push of a ticket branch. */
+  pushTicket: { text: "git push <remote> <branch>:refs/heads/<branch>", workflow: "04-ticket-to-pr.md", plan: "51-06" },
   cut: { text: "git switch --no-track -c <target> <remote>/<pr_base>", workflow: "21-integration-branch.md", plan: "51-07" },
   firstPush: { text: "git push -u <remote> <target>:refs/heads/<target>", workflow: "21-integration-branch.md", plan: "51-07" },
   pushBatch: {
@@ -350,6 +357,8 @@ function startTicket(world: World, cwd: string, id: string, held: boolean): stri
 
 /** The text of the gate workflow, which has to hold the commands of its own that these cases run. */
 const GATE = readFileSync(join(import.meta.dirname, "..", "agent-factory", "workflows", "05-pr-quality-gate.md"), "utf8");
+/** The text of the workflow that makes a ticket's branch. */
+const TICKET = readFileSync(join(import.meta.dirname, "..", "agent-factory", "workflows", "04-ticket-to-pr.md"), "utf8");
 
 describe("the commands these cases run stand in the workflow text (51-04)", () => {
   const entries: readonly GitCommand[] = Object.values(COMMANDS);
@@ -375,6 +384,15 @@ describe("the commands these cases run stand in the workflow text (51-04)", () =
     for (const { text, workflow } of here) {
       expect(workflow).toBe("05-pr-quality-gate.md");
       expect(GATE, `Workflow 05 does not hold \`${text}\``).toContain(`\`${text}\``);
+    }
+  });
+
+  it("Workflow 04 holds the commands of a ticket branch's start and its first push (51-06)", () => {
+    const here = entries.filter((c) => c.workflow === "04-ticket-to-pr.md");
+    expect(here).toHaveLength(4);
+    for (const { text, plan } of here) {
+      expect(plan).toBe("51-06");
+      expect(TICKET, `Workflow 04 does not hold \`${text}\``).toContain(`\`${text}\``);
     }
   });
 });
@@ -808,5 +826,63 @@ describe("the look for held tickets (51-05; D-07, planner assumption PA-3)", () 
     const range = "<remote>/<pr_base>..<target>";
     expect(changedTickets(world, work, range)).toEqual([ticketFile("T-1")]);
     expect(holdCommits(world, work, ticketFile("T-1"), range)).toBeGreaterThan(0);
+  });
+});
+
+describe("the start of a ticket branch (51-06; D-23, T-51-28, T-51-29, T-51-76)", () => {
+  const branch = "grugops/ticket-to-pr-T-9";
+  const more = { "<branch>": branch };
+
+  it("a branch cut from `origin/main` lacks the landed ticket; recreated from `develop` it holds it, still tracks `main`, and only the push with a full destination leaves `main` alone", () => {
+    const world = new World();
+    const { work, ticket } = withDevelop(world);
+    const before = world.at(world.host, MAIN);
+    world.git(work, "config", "push.default", "upstream");
+    world.git(work, "switch", "-q", "-c", branch, "origin/main");
+    expect(world.run(work, "startHoldsTarget").status).toBe(1);
+    expect(world.run(work, "startList")).toEqual({ status: 0, out: "" });
+
+    expect(world.run(work, "recreate", more).status).toBe(0);
+    expect(world.run(work, "startHoldsTarget").status).toBe(0);
+    expect(world.at(work, "HEAD")).toBe(ticket);
+    expect(world.run(work, "tracked", { "<target>": branch })).toEqual({ status: 0, out: MAIN });
+
+    const T = world.commit(work, { "t-9.txt": "ticket 9\n" }, "work on T-9");
+    expect(world.run(work, "pushTicket", more).status).toBe(0);
+    expect(world.at(world.host, `refs/heads/${branch}`)).toBe(T);
+    expect(world.at(world.host, MAIN)).toBe(before);
+
+    // The same push without a destination moves the base.
+    expect(world.ask(work, "push", "origin", branch).status).toBe(0);
+    expect(world.at(world.host, MAIN)).toBe(T);
+  });
+
+  it("the list names a base commit that `develop` lacks, which is not a commit of the ticket", () => {
+    const world = new World();
+    const { work } = withDevelop(world);
+    const human = world.clone("human");
+    world.commit(human, { "hotfix.txt": "fix\n" }, "hotfix on the base");
+    world.git(human, "push", "-q", "origin", "main:refs/heads/main");
+    expect(world.run(work, "fetchBase").status).toBe(0);
+    world.git(work, "switch", "-q", "-c", branch, "origin/main");
+    expect(world.run(work, "startHoldsTarget").status).toBe(1);
+    expect(world.run(work, "startList").out).toMatch(/^[0-9a-f]+ hotfix on the base$/);
+  });
+
+  it("with the branch in a worktree, git recreates it inside that worktree and refuses it in the main checkout", () => {
+    const world = new World();
+    const { work, ticket } = withDevelop(world);
+    const tree = join(world.base, "tree");
+    world.git(work, "worktree", "add", "-q", "-b", branch, tree, "origin/main");
+    expect(world.run(work, "recreate", more).status).not.toBe(0);
+    expect(world.run(tree, "startHoldsTarget").status).toBe(1);
+    expect(world.run(tree, "recreate", more).status).toBe(0);
+    expect(world.at(tree, "HEAD")).toBe(ticket);
+  });
+
+  it("a landing branch that does not exist here gives an exit that is neither 0 nor 1", () => {
+    const world = new World();
+    const { status } = world.run(world.clone("work"), "startHoldsTarget");
+    expect([0, 1]).not.toContain(status);
   });
 });
