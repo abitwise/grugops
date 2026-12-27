@@ -23,7 +23,9 @@
 // - the two comparisons that find a ticket which changes what asks the human, and the order of the checkpoint values (51-16);
 // - the one commit that a look reads and its push sends, and the look for a hold that a merge commit brought or that is
 //   spelled in another way (51-17; planner assumption PA-17, open);
-// - a landing note of another ticket on a ticket's branch (51-17).
+// - a landing note of another ticket on a ticket's branch (51-17);
+// - a push that goes to two addresses, and a remote integration branch that was deleted or rewritten, with the commands a
+//   human runs for each answer (51-17).
 //
 // Git itself is under test here, not code of this repository, so no case was red before some code existed.
 //
@@ -99,12 +101,16 @@ const COMMANDS = {
     workflow: "05-pr-quality-gate.md",
     plan: "51-13",
   },
-  /** The address a push goes to, which can be another one than the address of a fetch. */
-  pushAddress: { text: "git remote get-url --push <remote>", workflow: "05-pr-quality-gate.md", plan: "51-05" },
+  /** Every address a push goes to; one can be another one than the address of a fetch. */
+  pushAddress: { text: "git remote get-url --push --all <remote>", workflow: "05-pr-quality-gate.md", plan: "51-05" },
   /** The human's command for a branch that tracks another one. */
   trackNothing: { text: "git branch --unset-upstream <target>", workflow: "05-pr-quality-gate.md", plan: "51-05" },
   /** Whether the local integration branch holds the fetched copy of the remote one. */
   targetInStep: { text: "git merge-base --is-ancestor refs/remotes/<remote>/<target> refs/heads/<target>", workflow: "05-pr-quality-gate.md", plan: "51-05" },
+  /** Whether this clone still holds a copy of a branch that the remote does not have: 0 is yes, 1 is no. */
+  oldCopy: { text: "git show-ref --verify --quiet refs/remotes/<remote>/<target>", workflow: "05-pr-quality-gate.md", plan: "51-17" },
+  /** The work that only the old copy of a deleted branch holds. */
+  lostWork: { text: "git log --oneline refs/heads/<target>..refs/remotes/<remote>/<target>", workflow: "05-pr-quality-gate.md", plan: "51-17" },
   takeTargetElsewhere: {
     text: "git fetch . refs/remotes/<remote>/<target>:refs/heads/<target>",
     workflow: "05-pr-quality-gate.md",
@@ -207,6 +213,17 @@ const COMMANDS = {
   humanSwitch: { text: "git switch <target>", workflow: "21-integration-branch.md", plan: "51-07" },
   humanMergeTarget: { text: "git merge refs/remotes/<remote>/<target>", workflow: "21-integration-branch.md", plan: "51-07" },
   humanMergeBase: { text: "git merge refs/remotes/<remote>/<pr_base>", workflow: "21-integration-branch.md", plan: "51-07" },
+  /** Whether a fetch took a history that somebody had rewritten. */
+  rewriteSeen: { text: "git log -g --format=%gs refs/remotes/<remote>/<target>", workflow: "21-integration-branch.md", plan: "51-17" },
+  /** The human's two commands when the work of a deleted branch goes. */
+  humanKeepDropped: { text: "git branch --no-track <target>-dropped refs/remotes/<remote>/<target>", workflow: "21-integration-branch.md", plan: "51-17" },
+  humanDropCopy: { text: "git update-ref -d refs/remotes/<remote>/<target>", workflow: "21-integration-branch.md", plan: "51-17" },
+  /** The human's commands after a rewrite, before the one that makes the local branch from the remote one. */
+  humanTakeRewrite: { text: "git fetch <remote> +refs/heads/<target>:refs/remotes/<remote>/<target>", workflow: "21-integration-branch.md", plan: "51-17" },
+  humanDetach: { text: "git switch --detach", workflow: "21-integration-branch.md", plan: "51-17" },
+  humanRename: { text: "git branch -m <target> <target>-before-rewrite", workflow: "21-integration-branch.md", plan: "51-17" },
+  /** What only the old history holds. */
+  onlyOld: { text: "git log --oneline refs/heads/<target>..refs/heads/<target>-before-rewrite", workflow: "21-integration-branch.md", plan: "51-17" },
   humanTakeTheirs: { text: "git checkout --theirs -- .grugops/factory.config.json", workflow: "21-integration-branch.md", plan: "51-07" },
   humanTakeBack: {
     text: "git checkout refs/remotes/<remote>/<pr_base> -- .grugops/factory.config.json",
@@ -589,9 +606,11 @@ describe("the commands these cases run stand in the workflow text (51-04)", () =
     }
   });
 
-  it("R-51-22: Workflow 05 holds the commit of a push, the upstream after it, the second list of the look and the read of the notes; Workflow 21 holds the last check of a move (51-17)", () => {
+  it("Workflows 05 and 21 hold the commands of the commit of a push, of its look, and of a remote branch that is gone or was rewritten (51-17)", () => {
     const here = entries.filter((c) => c.plan === "51-17");
-    expect(here.map((c) => c.workflow)).toEqual([...Array<Workflow>(4).fill("05-pr-quality-gate.md"), "21-integration-branch.md"]);
+    expect(here.filter((c) => c.workflow === "05-pr-quality-gate.md")).toHaveLength(6);
+    expect(here.filter((c) => c.workflow === "21-integration-branch.md")).toHaveLength(8);
+    expect(here).toHaveLength(14);
     for (const { text, workflow } of here) {
       const file = workflow === "05-pr-quality-gate.md" ? GATE : BATCHES;
       expect(file.includes(`\`${text}\``), `${workflow} does not hold \`${text}\``).toBe(true);
@@ -1382,12 +1401,13 @@ describe("the look and the push read one commit, and the look finds every hold (
   });
 
   /** `develop` gets a merge commit that alone changes `files`; the merged branch changes another file. */
-  const mergeWith = (world: World, cwd: string, files: Readonly<Record<string, string>>): void => {
-    world.git(cwd, "switch", "-q", "--no-track", "-c", "grugops/ticket-to-pr-T-8", "develop");
-    world.commit(cwd, { "T-8.txt": "work of T-8\n" }, "work on T-8");
+  const mergeWith = (world: World, cwd: string, files: Readonly<Record<string, string>>, id = "T-8"): void => {
+    const branch = `grugops/ticket-to-pr-${id}`;
+    world.git(cwd, "switch", "-q", "--no-track", "-c", branch, "develop");
+    world.commit(cwd, { [`${id}.txt`]: `work of ${id}\n` }, `work on ${id}`);
     world.git(cwd, "switch", "-q", "develop");
-    world.git(cwd, "merge", "-q", "--no-ff", "--no-commit", "grugops/ticket-to-pr-T-8");
-    world.commit(cwd, files, "land T-8");
+    world.git(cwd, "merge", "-q", "--no-ff", "--no-commit", branch);
+    world.commit(cwd, files, `land ${id}`);
   };
 
   it("R-51-28: a hold that only a merge commit brought is not in the list of `git log`, the list of `git diff` finds the file, and so does a first push from the base", () => {
@@ -1406,6 +1426,15 @@ describe("the look and the push read one commit, and the look finds every hold (
     expect(listed(fresh, clone, "ticketFiles", FROM_BASE)).toEqual([]);
     expect(listed(fresh, clone, "ticketDiff", FROM_BASE)).toEqual([ticketFile("T-1")]);
     expect(heldTickets(fresh, clone, FROM_BASE)).toEqual([ticketFile("T-1")]);
+  });
+
+  it("R-51-28: a known limit: a line that one merge commit brought and a second one took out again before the push is in no command of the look", () => {
+    const { world, work } = start(false);
+    expect(world.run(work, "pushTarget").status).toBe(0);
+    const before = world.show(work, DEVELOP, ticketFile("T-1"));
+    mergeWith(world, work, { [ticketFile("T-1")]: ticketText("ready-for-uat", true) });
+    mergeWith(world, work, { [ticketFile("T-1")]: `${before}\n` }, "T-10");
+    expect(heldTickets(world, work)).toEqual([]);
   });
 
   it("R-51-28: for a ticket branch, a ticket file that changed only on the integration branch is not listed", () => {
@@ -1477,6 +1506,163 @@ describe("a landing note of another ticket on a ticket's branch (51-17; R-51-40)
     land(world, work, "T-1", "--squash");
     expect(world.run(work, "newestLanding", { "<ID>": "T-9" }).out).toBe(world.at(work, DEVELOP));
     expect(world.has(work, `${DEVELOP}:T-9.txt`)).toBe(false);
+  });
+});
+
+// Plan 51-17, task 2 (2026-12-27): a push that goes to two places, and a remote integration branch that was deleted or
+// rewritten. A named human ruled that these items are fixed (51-14-RULINGS.md, R-51-23, R-51-19 and R-51-29). The commands
+// that move a branch or drop a copy are the ones the text gives to a named human.
+describe("the address of a push, and a remote integration branch that is gone or was rewritten (51-17; R-51-23, R-51-19, R-51-29)", () => {
+  const lines = (answer: Answer): string[] => answer.out.split(/\r?\n/).filter((l) => l !== "");
+  /** What `git log --oneline` says after the commit ids. */
+  const subjects = (answer: Answer): string[] => lines(answer).map((l) => l.replace(/^[0-9a-f]+ /, ""));
+
+  it("R-51-23: with two push addresses the command prints two lines and one push reaches both, and with one address it prints one", () => {
+    const world = new World();
+    const { work } = withDevelop(world);
+    expect(lines(world.run(work, "pushAddress"))).toEqual([world.host]);
+    const second = join(world.base, "second.git");
+    world.git(world.base, "init", "-q", "--bare", "-b", "main", "second.git");
+    for (const url of [world.host, second]) world.git(work, "remote", "set-url", "--add", "--push", "origin", url);
+    expect(lines(world.run(work, "pushAddress"))).toEqual([world.host, second]);
+    expect(world.git(work, "remote", "get-url", "--push", "origin"), "the old command shows the first one only").toBe(world.host);
+    const tip = world.commit(work, { "t-2.txt": "ticket 2\n" }, "land T-2");
+    expect(world.run(work, "pushTarget").status).toBe(0);
+    for (const place of [world.host, second]) expect(world.at(place, DEVELOP)).toBe(tip);
+
+    world.git(work, "remote", "set-url", "--delete", "--push", "origin", second);
+    expect(lines(world.run(work, "pushAddress"))).toEqual([world.host]);
+  });
+
+  /** T-2 was merged on the host, this clone fetched it, and then somebody deleted the branch on the host. */
+  const deleted = (): { readonly world: World; readonly work: string; readonly lost: string } => {
+    const world = new World();
+    const { work } = withDevelop(world);
+    const other = world.clone("other", "-b", "develop");
+    const lost = world.commit(other, { "t-2.txt": "ticket 2\n" }, "merge T-2 on the host");
+    expect(world.run(other, "pushTarget").status).toBe(0);
+    expect(world.run(work, "fetchTarget").status).toBe(0);
+    world.git(world.host, "update-ref", "-d", DEVELOP);
+    return { world, work, lost };
+  };
+
+  it("R-51-19: the question exits 2, the old copy is there and holds a ticket that the local branch lacks, and the list names it", () => {
+    const { world, work, lost } = deleted();
+    expect(world.run(work, "askTarget").status).toBe(2);
+    expect(world.run(work, "oldCopy").status).toBe(0);
+    expect(world.run(work, "targetInStep").status).toBe(1);
+    expect(subjects(world.run(work, "lostWork"))).toEqual(["merge T-2 on the host"]);
+    // What happened before: the push makes a new branch without that ticket.
+    expect(world.run(work, "pushTarget").status).toBe(0);
+    expect(world.ask(world.host, "merge-base", "--is-ancestor", lost, DEVELOP).status).not.toBe(0);
+
+    const fresh = world.clone("fresh", "--single-branch", "-b", "main");
+    expect(world.run(fresh, "oldCopy").status, "a clone that never held a copy passes").toBe(1);
+  });
+
+  it("R-51-19: the work stays: after the human's merge the check exits 0 and the next push brings the ticket back; without a local branch one command is enough", () => {
+    const { world, work, lost } = deleted();
+    world.commit(work, { "t-3.txt": "ticket 3\n" }, "land T-3");
+    expect(world.run(work, "humanSwitch").status).toBe(0);
+    expect(world.run(work, "humanMergeTarget").status).toBe(0);
+    expect(world.run(work, "targetInStep").status).toBe(0);
+    expect(world.run(work, "firstPush").status).toBe(0);
+    expect(world.ask(world.host, "merge-base", "--is-ancestor", lost, DEVELOP).status).toBe(0);
+    expect(world.show(world.host, DEVELOP, "t-3.txt")).toBe("ticket 3");
+
+    const again = deleted();
+    again.world.git(again.work, "switch", "-q", "--detach");
+    again.world.git(again.work, "branch", "-D", "develop");
+    expect(again.world.run(again.work, "cutFromRemote").status).toBe(0);
+    expect(again.world.run(again.work, "targetInStep").status).toBe(0);
+    expect(again.world.at(again.work, DEVELOP)).toBe(again.lost);
+  });
+
+  it("R-51-19: the work goes: after the human's two commands the check passes, a new ticket lands and is pushed, and the dropped commits stand under another name", () => {
+    const { world, work, lost } = deleted();
+    expect(world.run(work, "humanKeepDropped").status).toBe(0);
+    expect(world.run(work, "humanDropCopy").status).toBe(0);
+    expect(world.run(work, "oldCopy").status).toBe(1);
+    const next = world.commit(work, { "t-3.txt": "ticket 3\n" }, "land T-3");
+    expect(world.run(work, "firstPush").status).toBe(0);
+    expect(world.at(world.host, DEVELOP)).toBe(next);
+    expect(world.ask(world.host, "merge-base", "--is-ancestor", lost, DEVELOP).status).not.toBe(0);
+    expect(world.at(work, "refs/heads/develop-dropped")).toBe(lost);
+  });
+
+  it("R-51-19: a known limit: a fetch that prunes, a clone that did not fetch after the merge, and a local branch that lacks nothing each pass without a word", () => {
+    const pruned = deleted();
+    pruned.world.git(pruned.work, "-c", "fetch.prune=true", "fetch", "-q", "origin");
+    expect(pruned.world.run(pruned.work, "oldCopy").status).toBe(1);
+
+    const world = new World();
+    const { work } = withDevelop(world);
+    const other = world.clone("other", "-b", "develop");
+    const unseen = world.commit(other, { "t-2.txt": "ticket 2\n" }, "merge T-2 on the host");
+    expect(world.run(other, "pushTarget").status).toBe(0);
+    world.git(world.host, "update-ref", "-d", DEVELOP);
+    expect(world.run(work, "askTarget").status).toBe(2);
+    expect(world.run(work, "oldCopy").status).toBe(0);
+    expect(world.run(work, "targetInStep").status).toBe(0);
+    expect(world.has(work, `${unseen}^{commit}`)).toBe(false);
+
+    // The same clone: its branch holds all it knows, and the next push makes the deleted branch again.
+    expect(world.run(work, "firstPush").status).toBe(0);
+    expect(world.at(world.host, DEVELOP)).toBe(world.at(work, DEVELOP));
+  });
+
+  /** T-2 landed and was pushed from `cwd`, T-3 landed there and was not. Then somebody took T-2 off the host. */
+  const rewritten = (...options: string[]): { readonly world: World; readonly work: string; readonly old: string; readonly pushed: string; readonly now: string } => {
+    const world = new World();
+    withDevelop(world);
+    const work = world.clone("mine", ...options);
+    expect(world.run(work, "fetchTarget").status).toBe(0);
+    expect(world.run(work, "cutFromRemote").status).toBe(0);
+    const pushed = world.commit(work, { "t-2.txt": "ticket 2\n" }, "land T-2");
+    expect(world.run(work, "pushTarget").status).toBe(0);
+    expect(world.run(work, "fetchTarget").status).toBe(0);
+    const old = world.commit(work, { "t-3.txt": "ticket 3\n" }, "land T-3");
+    const other = world.clone("other", "-b", "develop");
+    world.git(other, "reset", "-q", "--hard", "HEAD~1");
+    const now = world.commit(other, { "t-4.txt": "ticket 4\n" }, "T-4 in the new history");
+    world.git(other, "push", "-q", "--force", "origin", `develop:${DEVELOP}`);
+    return { world, work, old, pushed, now };
+  };
+
+  for (const [kind, options] of [["a full clone", []], ["a clone of a single branch", ["--single-branch", "-b", "main"]]] as const) {
+    it(`R-51-29: ${kind}, the new history holds: git refuses the fetch, and after the human's four commands a landing goes through and no commit is gone`, () => {
+      const { world, work, old, now } = rewritten(...options);
+      const refused = world.run(work, "fetchTarget");
+      expect(refused.status).not.toBe(0);
+      expect(refused.out).toContain("non-fast-forward");
+
+      for (const name of ["humanTakeRewrite", "humanDetach", "humanRename", "cutFromRemote"] as const) expect(world.run(work, name).status, name).toBe(0);
+      expect(world.at(work, DEVELOP)).toBe(now);
+      expect(world.at(work, "refs/heads/develop-before-rewrite")).toBe(old);
+      expect(subjects(world.run(work, "onlyOld"))).toEqual(["land T-3", "land T-2"]);
+
+      expect(world.run(work, "fetchTarget").status).toBe(0);
+      expect(world.run(work, "targetInStep").status).toBe(0);
+      const next = world.commit(work, { "t-5.txt": "ticket 5\n" }, "land T-5");
+      expect(world.run(work, "pushTarget").status).toBe(0);
+      expect(world.at(world.host, DEVELOP)).toBe(next);
+    });
+  }
+
+  it("R-51-29: the old history holds: also after a plain fetch took the new one, the human's fetch brings the old one back and a landing goes through", () => {
+    const { world, work, old, pushed } = rewritten();
+    expect(lines(world.run(work, "rewriteSeen")).some((l) => l.endsWith("forced-update"))).toBe(false);
+    world.git(work, "fetch", "-q", "origin");
+    expect(lines(world.run(work, "rewriteSeen"))[0]).toMatch(/forced-update$/);
+    expect(world.run(work, "targetInStep").status, "the two branches went apart").toBe(1);
+
+    world.git(world.host, "update-ref", DEVELOP, pushed);
+    expect(world.run(work, "fetchTarget").status, "this fetch alone is refused again").not.toBe(0);
+    expect(world.run(work, "humanTakeRewrite").status).toBe(0);
+    expect(world.run(work, "fetchTarget").status).toBe(0);
+    expect(world.run(work, "targetInStep").status).toBe(0);
+    expect(world.run(work, "pushTarget").status).toBe(0);
+    expect(world.at(world.host, DEVELOP)).toBe(old);
   });
 });
 

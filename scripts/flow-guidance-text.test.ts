@@ -5627,7 +5627,8 @@ describe("step 8 lands under the integration-branch model only behind the base c
       "Only exit `2` counts as fetched without a fetch: `git ls-remote --exit-code` for `<target>` says with it that the remote has no such branch yet.",
       "Any other failure is a missing check, and `<pr_base>` has no such exception.",
       "(2) `node tools/grugops/host-protection.js --pr-base <pr_base>` prints a line that starts `integration-base <pr_base>: met`.",
-      "(3) The `repository` line of the same run names the repository that `git remote get-url --push <remote>` points at.",
+      // Re-pinned 2026-12-27, plan 51-17 (R-51-23): every push address counts, not the first one only.
+      "(3) `git remote get-url --push --all <remote>` prints exactly one line, and the `repository` line of the same run names that repository.",
     ]);
   });
 
@@ -5672,8 +5673,9 @@ describe("step 8 lands under the integration-branch model only behind the base c
       "Then fast-forward the local one with `git fetch . refs/remotes/<remote>/<target>:refs/heads/<target>`, or with `git merge --ff-only refs/remotes/<remote>/<target>` where `<target>` is checked out.",
       "When git refuses that, neither branch contains the other, which is a missing check.",
       "The integration-branch workflow names the merge a human runs then.",
-      "When the remote has no `<target>` yet, by that exit `2` of this run, there is nothing to compare and this check passes.",
-      "The check passes even while the clone still holds an old `<remote>/<target>`.",
+      // Re-pinned 2026-12-27, plan 51-17 (R-51-19): an old copy of a deleted branch is compared too.
+      "When the remote has no `<target>`, by that exit `2` of this run, run `git show-ref --verify --quiet refs/remotes/<remote>/<target>`.",
+      "Exit `1` means that this clone holds no copy of it either, and the check passes.",
       "(3) For a push only: no held ticket is in the range that would be pushed.",
       "Run the base checks and the first two branch checks before the landing records, and the third right before the push.",
     ]);
@@ -6550,6 +6552,9 @@ describe("Workflow 21 takes a batch to the base through a pull request a human m
       // Each other sentence of the file that holds such a word says what a person did or what the text rules out.
       const told = WF21.replace(/\n+/g, " ").split(/(?<=[.:])\s+/).filter((s) => /\breset|\brebas|\bforce|--hard|-f\b/i.test(s));
       expect(told).toEqual([
+        // Added 2026-12-27, plan 51-17 (R-51-29): two sentences on a history that somebody else rewrote on the host.
+        "When a line ends with `forced-update`, tell the human before you give the commands, because the merge can bring back commits that somebody removed.",
+        "**A rewritten integration branch.** It holds when git refused the fetch of `<target>` as `non-fast-forward`, or when the human says that a `forced-update` line shows a rewrite nobody has settled.",
         "Say that a human reviews and merges it, with a merge commit, not squash and not rebase.",
         "- Exit `1` on a merged pull request means that it was squashed or rebased.",
         "Never reset, rebase or force-push the integration branch or a batch branch.",
@@ -7339,5 +7344,126 @@ describe("the gap round: one commit for the look and the push (plan 51-17; R-51-
       "Commit that note on the branch of its own ticket instead.",
       "After the merge, take the commit to push once.",
     ]);
+  });
+});
+
+// Plan 51-17, task 2 (2026-12-27): a named human ruled that these items are fixed (51-14-RULINGS.md, R-51-23, R-51-19 and
+// R-51-29). Every command that moves a branch or drops a copy is a human's, and each way out ends in the setup again.
+describe("the gap round: one push address, and a remote branch that is gone or was rewritten (plan 51-17; R-51-23, R-51-19, R-51-29)", () => {
+  const setup = (): string => section(readFileSync(join(ROOT, WF21_PATH), "utf8"), "Setup");
+  /** The part of `## Setup` from the bold lead `from` up to the bold lead `to`. */
+  const part = (from: string, to: string): string => {
+    const start = setup().indexOf(from);
+    expect(start, `no "${from}" in ## Setup`).toBeGreaterThanOrEqual(0);
+    const end = setup().indexOf(to, start);
+    expect(end, `no "${to}" after "${from}"`).toBeGreaterThan(start);
+    return setup().slice(start, end);
+  };
+  const DELETED = "**A deleted integration branch.**";
+  const REWRITTEN = "**A rewritten integration branch.**";
+  const paragraph = (lead: string): string => {
+    const found = WF05.split("\n").filter((l) => l.startsWith(`   **${lead}**`));
+    expect(found.length, `paragraphs opening with "${lead}"`).toBe(1);
+    return found[0] as string;
+  };
+  const model = (): string => paragraph("`delivery.model: integration-branch`.");
+  const inOrder = (text: string, sentences: readonly string[]): void => {
+    let at = -1;
+    for (const sentence of sentences) {
+      const next = text.indexOf(sentence, at + 1);
+      expect(next, `the text does not say "${sentence}" after the sentence before it`).toBeGreaterThan(at);
+      at = next;
+    }
+  };
+
+  it("R-51-23: the third base check reads every push address, and a second one stops the landing", () => {
+    inOrder(model(), [
+      "(3) `git remote get-url --push --all <remote>` prints exactly one line, and the `repository` line of the same run names that repository.",
+      "Two lines mean that one push goes to two places, which is a missing check.",
+      "A human removes one of them.",
+      "The base checks come before every landing",
+    ]);
+    expect(occurrences(WF05, "get-url")).toBe(1);
+  });
+
+  it("R-51-19: the second branch check compares with the old copy of a deleted branch, and names the work that would be lost", () => {
+    inOrder(model(), [
+      "When the remote has no `<target>`, by that exit `2` of this run, run `git show-ref --verify --quiet refs/remotes/<remote>/<target>`.",
+      "Exit `1` means that this clone holds no copy of it either, and the check passes.",
+      "When there is a copy, the ancestor check above still has to exit `0`, without a fast-forward.",
+      "Any other answer is a missing check: the remote branch was deleted with work on it that the local one lacks.",
+      "`git log --oneline refs/heads/<target>..refs/remotes/<remote>/<target>` prints that work, and the `observation` names it.",
+      "The integration-branch workflow names the way back, whether a human keeps that work or drops it.",
+      "A known limit: a pruning fetch removed the copy, or this clone never fetched after the merge on the host. Then the loss is not seen.",
+      "(3) For a push only: no held ticket is in the range that would be pushed.",
+    ]);
+    expect(model()).not.toContain("The check passes even while the clone still holds an old");
+  });
+
+  it("R-51-19: Workflow 21 calls a branch new only without an old copy, and gives a named human the commands for both answers", () => {
+    inOrder(setup(), [
+      "The branch is new when there is no local `<target>` and the question to the remote in Workflow 05 step 7 exits `2`.",
+      "It is new only when this clone holds no old copy either: `git show-ref --verify --quiet refs/remotes/<remote>/<target>` exits `1`.",
+      "With an old copy, go to \"A deleted integration branch\" below.",
+      "Create it from the fetched base with",
+      DELETED,
+    ]);
+    const text = part(DELETED, REWRITTEN);
+    inOrder(text, [
+      "It holds when the remote has no `<target>`, and this clone still holds an old copy with commits that the local branch lacks.",
+      "Until a named human answers, no ticket lands and nothing is pushed.",
+      "Record the `observation` and name the owner as in the human sync.",
+      "Show the human the list of the second branch check, and ask whether that work stays or goes.",
+      "Run no `git fetch <remote>` before the answer, because it can remove the old copy.",
+      "- The work stays: the human runs `git switch <target>` and `git merge refs/remotes/<remote>/<target>` in this folder.",
+      "Without a local `<target>`, `git switch --no-track -c <target> refs/remotes/<remote>/<target>` is enough.",
+      "- The work goes: the human runs `git branch --no-track <target>-dropped refs/remotes/<remote>/<target>`, which keeps the commits in this clone under another name.",
+      "Then the human runs `git update-ref -d refs/remotes/<remote>/<target>`.",
+      "The old copy is gone, and the second branch check passes.",
+      "These commands are the human's, like those of the human sync.",
+      "- Record a `decision` note, stamped with that human, with the answer and both commits. Then run this section again.",
+    ]);
+  });
+
+  it("R-51-29: a refused fetch of the integration branch leads to Workflow 21, and case (c) looks for a rewrite before it gives the merge", () => {
+    inOrder(paragraph("The third copy, while the model is in force."), [
+      "Any other exit of the first command is a missing check, and so is any exit of the second but `0`.",
+      "When git refuses that fetch as `non-fast-forward`, somebody rewrote the history of that branch.",
+      "The integration-branch workflow names the way out.",
+    ]);
+    inOrder(part("**The human sync.**", DELETED), [
+      "In case (c), first run `git log -g --format=%gs refs/remotes/<remote>/<target>` yourself.",
+      "When a line ends with `forced-update`, tell the human before you give the commands, because the merge can bring back commits that somebody removed.",
+      "Give the human these commands with the names filled in",
+    ]);
+  });
+
+  it("R-51-29: a named human says which history holds, both answers have their commands, and no commit is lost", () => {
+    const text = part(REWRITTEN, "**Later changes.**");
+    inOrder(text, [
+      "It holds when git refused the fetch of `<target>` as `non-fast-forward`, or when the human says that a `forced-update` line shows a rewrite nobody has settled.",
+      "Until a named human says which history holds, no ticket lands, no batch opens and nothing is pushed.",
+      "Record the `observation` and name the owner as in the human sync.",
+      "- The old history holds: the human puts it back on the host.",
+      "Then the human runs the first command below, and this section runs again.",
+      "- The new history holds: give the human these commands to run in this folder:",
+      "`git fetch <remote> +refs/heads/<target>:refs/remotes/<remote>/<target>`, `git switch --detach`, `git branch -m <target> <target>-before-rewrite` and `git switch --no-track -c <target> refs/remotes/<remote>/<target>`.",
+      "- Nothing is lost. `git log --oneline refs/heads/<target>..refs/heads/<target>-before-rewrite` prints what only the old branch holds.",
+      "Name the tickets among these commits.",
+      "The human says for each whether it lands again, and it then lands as a ticket, through Workflow 05.",
+      "These commands are the human's, like those of the human sync.",
+      "- Record a `decision` note, stamped with that human, with both commits. Then run this section again.",
+    ]);
+  });
+
+  it("D-12, D-20: the new parts give no push, no reset and no force to anybody, and a repository without the model gains no stop", () => {
+    const own = part(DELETED, "**Later changes.**");
+    expect(own).not.toMatch(/git push|git reset|--force|--hard/);
+    // Each new sentence of Workflow 05 stands in a paragraph that applies only while the model is in force.
+    for (const mark of ["show-ref", "get-url --push --all", "non-fast-forward"]) {
+      const holders = WF05.split("\n").filter((l) => l.includes(mark));
+      expect(holders.length, mark).toBe(1);
+      expect(holders[0], mark).toMatch(/^ {3}\*\*(`delivery\.model: integration-branch`\.|The third copy, while the model is in force\.)\*\*/);
+    }
   });
 });
