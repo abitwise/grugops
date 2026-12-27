@@ -6830,3 +6830,28 @@ describe("the red-team fixes: a ticket that brings a CI file (plan 51-13; R-51-0
     expect(said).toBeLessThan(line.indexOf("`git push <remote> <branch>:refs/heads/<branch>`"));
   });
 });
+
+describe("the red-team fixes: full names of branches (plan 51-13; R-51-05, R-51-06, R-51-49)", () => {
+  /** Every code span of the workflows that is a git command or a range, with its file. */
+  const spans = (): [string, string][] =>
+    readdirSync(join(ROOT, "agent-factory/workflows"))
+      .filter((f) => f.endsWith(".md"))
+      .flatMap((f) =>
+        [...readFileSync(join(ROOT, "agent-factory/workflows", f), "utf8").matchAll(/`([^`]+)`/g)]
+          .map((m) => m[1] as string)
+          .filter((c) => c.startsWith("git ") || c.includes(".."))
+          .map((c): [string, string] => [f, c]),
+      );
+
+  it("no git command and no range of a workflow gives a remote branch by its short name", () => {
+    const remote = spans().filter(([, c]) => /<remote>\/</.test(c));
+    expect(remote.length).toBeGreaterThan(20);
+    expect(remote.filter(([, c]) => /(?<!refs\/remotes\/)<remote>\/</.test(c))).toEqual([]);
+  });
+
+  it("Workflow 05 says why the names are written in full", () => {
+    expect(WF05).toContain(
+      "Write the names in full, as they stand here. Git reads a short name as a tag or a local branch first, and a tag can arrive with a fetch.",
+    );
+  });
+});

@@ -785,6 +785,62 @@ describe("the read right before an agent merges a ticket's pull request (51-13; 
   });
 });
 
+// Git reads the short name `origin/main` as a tag first, then as a local branch, and as the remote branch last. A tag arrives
+// with an ordinary fetch, and `git fetch origin main:origin/main` makes a local branch of that name by accident.
+describe("a tag or a local branch that has the name of a remote branch hides nothing (51-13; R-51-05, R-51-06, R-51-49)", () => {
+  /** The two ways a ref with the name of a remote branch comes about. */
+  const DECOYS: readonly (readonly [string, readonly string[]])[] = [
+    ["a tag", ["tag", "-f"]],
+    ["a local branch", ["branch", "-f", "--no-track"]],
+  ];
+
+  for (const [kind, make] of DECOYS) {
+    it(`R-51-05: ${kind} named origin/develop does not hide a held ticket from the look before the push, nor a ticket that was merged on the host`, () => {
+      const world = new World();
+      const { work } = withDevelop(world);
+      startTicket(world, work, "T-2", true);
+      land(world, work, "T-2", "--squash");
+      world.git(work, ...make, "origin/develop", "develop");
+      expect(changedTickets(world, work)).toEqual([ticketFile("T-2")]);
+      expect(holdCommits(world, work, ticketFile("T-2"))).toBe(1);
+
+      const other = world.clone("other", "-b", "develop");
+      world.commit(other, { "t-3.txt": "ticket 3\n" }, "merge T-3 on the host");
+      expect(world.run(other, "pushTarget").status).toBe(0);
+      expect(world.run(work, "fetchTarget").status).toBe(0);
+      expect(world.run(work, "targetInStep").status).toBe(1);
+    });
+
+    it(`R-51-06: ${kind} named origin/main does not make the release check, the check after a merge or the setup check call work part of the base`, () => {
+      const world = new World();
+      const { work, ticket } = withDevelop(world);
+      world.git(work, ...make, "origin/main", "develop");
+      expect(world.run(work, "releaseOnBase", { "<release-commit>": ticket }).status).toBe(1);
+      expect(world.run(work, "batchInBase", { "<batch tip>": ticket }).status).toBe(1);
+      expect(world.run(work, "batchList").out).toContain("land T-1");
+
+      // The base moved on, and the decoy stands on an old commit of it.
+      world.git(work, ...make, "origin/main", "refs/remotes/origin/main");
+      const human = world.clone("human");
+      world.commit(human, { "fix.txt": "a fix\n" }, "a fix on the base");
+      world.git(human, "push", "-q", "origin", "main:refs/heads/main");
+      expect(world.run(work, "fetchBase").status).toBe(0);
+      expect(world.run(work, "baseInTarget").status).toBe(1);
+    });
+
+    it(`R-51-49: ${kind} named origin/main on a commit without the model does not hide the base from the lookup`, () => {
+      const world = new World();
+      const work = world.clone("work");
+      const human = world.clone("human");
+      world.commit(human, { [CONFIG]: WITH_MODEL }, "choose the model");
+      world.git(human, "push", "-q", "origin", "main:refs/heads/main");
+      world.git(work, ...make, "origin/main", "refs/remotes/origin/main");
+      expect(world.run(work, "fetchBase").status).toBe(0);
+      expect(lookup(world, work).count).toEqual(["origin/main"]);
+    });
+  }
+});
+
 describe("the remote integration branch (51-04)", () => {
   it("a ticket that another clone pushed is seen only after the fetch, and the question to the remote exits 2 for a branch it does not have", () => {
     const world = new World();
