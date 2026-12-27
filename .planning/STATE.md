@@ -5,16 +5,16 @@ milestone_name: Branching, safe runs and roadmap
 current_phase: 51
 current_phase_name: Branching model
 status: executing
-stopped_at: Completed 51-13-PLAN.md
-last_updated: "2026-12-27T17:28:39.123Z"
+stopped_at: Completed 51-14-PLAN.md
+last_updated: "2026-12-27T20:28:24.587Z"
 last_activity: 2026-12-27
 last_activity_desc: Phase 51 execution started
-state_head: a1cfe26fc2cf04118a6eab9a2b9c6a4ca07c3711
+state_head: b64fa88593ec9428661b8cbb733eb2ab5b167e13
 progress:
   total_phases: 5
   completed_phases: 1
-  total_plans: 62
-  completed_plans: 61
+  total_plans: 69
+  completed_plans: 62
   percent: 20
 ---
 
@@ -1105,6 +1105,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 51 P11 | 11 min | 2 tasks | 1 files |
 | Phase 51 P12 | 15 min | 2 tasks | 1 files |
 | Phase 51 P13 | 46 min | 2 tasks | 11 files |
+| Phase 51 P14 | 2h 32min | 2 tasks | 15 files |
 
 ## Accumulated Context
 
@@ -3199,6 +3200,11 @@ Recent decisions affecting current work:
 - [Phase 51]: Red-team pass 2: when the two passes differ, the merged list takes the higher severity; every disposition in it is a proposal
 - [Phase 51]: Fix slot (51-13): five red-team items fixed (R-51-02, R-51-03 text part, R-51-08, R-51-12, R-51-06), then stopped at the plan's limit; R-51-05 and the new R-51-49 closed by the edit for R-51-06; 46 rows stay open and none is accepted
 - [Phase 51]: Fix slot (51-13): the read that closes R-51-02 adds one fetch before an agent's gh pr merge in repositories without the model too; R-51-54 asks a human to confirm or drop it. RES-1 stays open (R-51-50, R-51-09, R-51-51)
+- [Phase 51]: Olger accepted RES-1 and PA-1 to PA-6 (51-14-RULINGS.md); PA-6 goes further than D-12
+- [Phase 51]: Olger changed the wording of D-15 (R-51-01): a direct push of an open batch's commits with 0 approvals is UNKNOWN - verify on a host
+- [Phase 51]: Olger ruled that a human merges every ticket that changes a CI file under integration-branch (R-51-52), an exception to D-06; the gap round builds it
+- [Phase 51]: Olger ruled that releasing a held ticket covers one landing only (R-51-21), and that a batch never moves by a part of the landed work (R-51-43)
+- [Phase 51]: Olger accepted R-51-45 as open, separate work; R-51-52 and 29 more items go to one gap round, so phase 51 is not complete
 
 ### Pending Todos
 
@@ -3656,8 +3662,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-27T17:28:36.762Z
-Stopped at: Completed 51-13-PLAN.md
+Last session: 2026-12-27T20:28:23.109Z
+Stopped at: Completed 51-14-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
