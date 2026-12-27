@@ -337,7 +337,7 @@ The structure validator checks this shape through `scripts/consult-model.ts`, th
 
 ### delivery sub-fields
 
-The `delivery` object sets how finished work lands. Every key is optional; any other key is refused by name, with the allowed set quoted back. The shipped configuration file carries no `delivery` key, so absence is the default: a pull request that a human merges, after an agent code review in the gate. A present `delivery` object reads each missing key as its default below. `model` and `pr_base` have no default: when one of them is missing, it is only absent.
+The `delivery` object sets how finished work lands. Every key is optional; any other key is refused by name, with the allowed set quoted back. The shipped configuration file carries no `delivery` key, so absence is the default: a pull request that a human merges, after an agent code review in the gate. A present `delivery` object reads each missing key as its default below. `model` and `pr_base` have no default: when one of them is missing, it is only absent. Write `delivery` and each of its keys once; the tools read the last of two, and the structure validator does not report it.
 
 | Key | Allowed values | Default | Meaning |
 |-----|----------------|---------|---------|
