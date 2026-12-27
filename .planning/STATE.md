@@ -5,16 +5,16 @@ milestone_name: Branching, safe runs and roadmap
 current_phase: 51
 current_phase_name: Branching model
 status: executing
-stopped_at: Completed 51-06-PLAN.md
-last_updated: "2026-12-27T13:54:54.031Z"
+stopped_at: Completed 51-07-PLAN.md
+last_updated: "2026-12-27T14:12:53.346Z"
 last_activity: 2026-12-27
 last_activity_desc: Phase 51 execution started
-state_head: e1c72cedd7426e12bd4a2757534b802c3d55e240
+state_head: 1af75b915197a7788039c755a8881db485e70622
 progress:
   total_phases: 5
   completed_phases: 1
   total_plans: 62
-  completed_plans: 54
+  completed_plans: 55
   percent: 20
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-25 after Phase 50)
 ## Current Position
 
 Phase: 51 (Branching model) — EXECUTING
-Plan: 7 of 14
+Plan: 8 of 14
 Status: Ready to execute
 Last activity: 2026-12-27 — Phase 51 execution started
 
@@ -1098,6 +1098,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 51 P04 | 29 min | 2 tasks | 6 files |
 | Phase 51 P05 | 18 min | 2 tasks | 4 files |
 | Phase 51 P06 | 25 min | 3 tasks | 10 files |
+| Phase 51 P07 | 12 min | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -3179,6 +3180,8 @@ Recent decisions affecting current work:
 - [Phase 51]: 51-05: a branch that brings base changes lands with a merge commit or a fast-forward on both routes and is never rebased; PA-1, PA-2 and PA-3 are in the kit text as rules and still wait for a human ruling
 - [Phase 51]: 51-06: Workflow 04 checks before the first commit that a ticket branch holds the landing branch, for every host; the first push gives its full destination, and under integration-branch it comes after the base checks and the look for another held ticket
 - [Phase 51]: 51-06: Workflow 12 takes a ticket into a release only when the commit that landed it is in the release commit; the search uses --topo-order. PA-1 and PA-3 are in the kit text as rules and still wait for a human ruling
+- [Phase 51]: 51-07: Workflow 21 is written as a draft in the phase folder; a batch is one frozen branch and one pull request that a human merges, and a move passes the checks of a creation
+- [Phase 51]: 51-07: after the human's merge the remote integration branch is taken in before the fast-forward from the base; no agent merges the base in outside a ticket. PA-6 is in the draft as a rule and still waits for a human
 
 ### Pending Todos
 
@@ -3636,8 +3639,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-27T13:54:52.594Z
-Stopped at: Completed 51-06-PLAN.md
+Last session: 2026-12-27T14:12:51.920Z
+Stopped at: Completed 51-07-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
