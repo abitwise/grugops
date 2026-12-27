@@ -105,6 +105,8 @@ const COMMANDS = {
     plan: "51-05",
   },
   pushTarget: { text: "git push <remote> <target>:refs/heads/<target>", workflow: "05-pr-quality-gate.md", plan: "51-05" },
+  /** The push of the landing records to the ticket's own branch. */
+  pushTip: { text: "git push <remote> HEAD:refs/heads/<branch>", workflow: "05-pr-quality-gate.md", plan: "51-05" },
   baseInTip: { text: "git merge-base --is-ancestor <remote>/<pr_base> T", workflow: "05-pr-quality-gate.md", plan: "51-05" },
   cut: { text: "git switch --no-track -c <target> <remote>/<pr_base>", workflow: "21-integration-branch.md", plan: "51-07" },
   firstPush: { text: "git push -u <remote> <target>:refs/heads/<target>", workflow: "21-integration-branch.md", plan: "51-07" },
@@ -367,10 +369,9 @@ describe("the commands these cases run stand in the workflow text (51-04)", () =
     for (const { text } of here) expect(GATE, `Workflow 05 does not hold \`${text}\``).toContain(text);
   });
 
-  it("Workflow 05 holds the commands of the base checks, the branch checks, the push and the hold (51-05)", () => {
-    // The ancestor check with T belongs to the pull request route, the second task of that plan.
-    const here = entries.filter((c) => c.plan === "51-05" && c.text !== COMMANDS.baseInTip.text);
-    expect(here).toHaveLength(8);
+  it("Workflow 05 holds the commands of the base checks, the branch checks, the pushes, the hold and the base changes (51-05)", () => {
+    const here = entries.filter((c) => c.plan === "51-05");
+    expect(here).toHaveLength(10);
     for (const { text, workflow } of here) {
       expect(workflow).toBe("05-pr-quality-gate.md");
       expect(GATE, `Workflow 05 does not hold \`${text}\``).toContain(`\`${text}\``);
@@ -650,6 +651,23 @@ describe("the integration branch before a landing and a push (51-05; BRANCH-03, 
     expect(world.run(work, "pushTarget").status).toBe(0);
     expect(world.at(world.host, DEVELOP)).toBe(ticket);
     expect(world.at(world.host, MAIN)).toBe(before);
+  });
+
+  it("a ticket branch that tracks the base: git can be set to push it to the base, and the push of the landing records still goes to its own branch", () => {
+    const world = new World();
+    const before = world.at(world.host, MAIN);
+    const work = world.clone("work");
+    const branch = "grugops/ticket-to-pr-T-1";
+    world.git(work, "config", "push.default", "upstream");
+    world.git(work, "switch", "-q", "-c", branch, "origin/main");
+    const T = world.commit(work, { "t-1.txt": "ticket 1\n" }, "work on T-1");
+    expect(world.run(work, "pushTip", { "<branch>": branch }).status).toBe(0);
+    expect(world.at(world.host, `refs/heads/${branch}`)).toBe(T);
+    expect(world.at(world.host, MAIN)).toBe(before);
+
+    // The same push without a destination moves the base.
+    expect(world.ask(work, "push", "origin", branch).status).toBe(0);
+    expect(world.at(world.host, MAIN)).toBe(T);
   });
 
   it("a ticket that another clone merged into the remote `develop` is taken in by a fast-forward, whichever branch is checked out", () => {

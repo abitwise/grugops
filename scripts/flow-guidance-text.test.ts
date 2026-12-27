@@ -3248,7 +3248,10 @@ describe("the landing closes the 47.1 red-team residuals (47.1-14)", () => {
     expect(landing()).toContain("Read the pull request's base with `gh pr view <n> --json baseRefName`.");
     expect(landing()).toContain("When the base is not `delivery.target`, do not merge and never change the base.");
     expect(landing()).toContain("Stop with `AWAITING_HUMAN_MERGE`; a human merges.");
-    expect(landing().indexOf("gh pr view <n> --json baseRefName")).toBeLessThan(landing().indexOf("gh pr merge <n>"));
+    // 2026-12-27, plan 51-05: read in the agent-merge paragraph itself, since the integration-branch paragraph before it
+    // names a merge command too.
+    expect(agentMerge()).toContain("gh pr view <n> --json baseRefName");
+    expect(agentMerge().indexOf("gh pr view <n> --json baseRefName")).toBeLessThan(agentMerge().indexOf("gh pr merge <n>"));
   });
 
   it("R-06: the host-refusal stop bullet also covers a wrong base, untagged", () => {
@@ -3787,7 +3790,8 @@ describe("the landing binds the tip to S and the gate's records (47.1-17; CR-01,
       "The new tip is T.",
       // 2026-12-19, plan 49-24 (WR-03, D-34): the push names `HEAD`, so a landing in a fresh worktree pushes T itself to
       // the ticket's pull-request branch, as a fast-forward that never forces.
-      "`git push <remote> HEAD:<branch>`",
+      // 2026-12-27, plan 51-05: the destination is the full ref name, under every model.
+      "`git push <remote> HEAD:refs/heads/<branch>`",
       "never force-push, in any form",
       "never `target`",
     ]) {
@@ -3821,7 +3825,9 @@ describe("the landing binds the tip to S and the gate's records (47.1-17; CR-01,
   it("WR-01: the agent merge checks the head is T and pins T", () => {
     const text = landing();
     expect(text).toContain("`gh pr view <n> --json headRefOid`");
-    expect(text.indexOf("`gh pr view <n> --json headRefOid`")).toBeLessThan(text.indexOf("gh pr merge <n>"));
+    // 2026-12-27, plan 51-05: read in the agent-merge paragraph itself, as in the R-06 case above.
+    expect(agentMerge()).toContain("`gh pr view <n> --json headRefOid`");
+    expect(agentMerge().indexOf("`gh pr view <n> --json headRefOid`")).toBeLessThan(agentMerge().indexOf("gh pr merge <n>"));
     expect(text).toContain("gh pr merge <n> --match-head-commit <T>");
     expect(text).not.toContain("--match-head-commit" + " <S>");
   });
@@ -5473,6 +5479,7 @@ describe("step 8 lands under the integration-branch model only behind the base c
     return found[0] as string;
   };
   const model = (): string => lineOf(`${MODEL_LEAD}.**`);
+  const route = (): string => lineOf(`${MODEL_LEAD}, the pull request route and base changes.**`);
   const localMain = (): string => lineOf("   **`delivery.flow: local-main`.**");
   /** `text` holds every one of `sentences`, in this order. */
   const inOrder = (text: string, sentences: readonly string[]): void => {
@@ -5655,5 +5662,83 @@ describe("step 8 lands under the integration-branch model only behind the base c
     expect(section(WF05, "Board moves")).toContain(
       "Under the integration-branch model, the landing that `Done` waits for is the one on the integration branch.",
     );
+  });
+
+  it("BRANCH-03: a ticket with its own pull request meets the base checks and the look for held tickets before anything leaves the machine", () => {
+    inOrder(route(), [
+      "This paragraph goes first for this model.",
+      "The `delivery.flow: pr` paragraphs add their own rules after it.",
+      "A ticket whose combined flow is `pr` keeps its own pull request into `delivery.target`, never into `pr_base`.",
+      "The same base checks come first here: before the push of the landing records, and so before `gh pr merge`.",
+      "After them, look for another held ticket in `<remote>/<target>..<branch>`, as the paragraph above says.",
+      "Workflow 04 does both before its first push.",
+      "When a check is missing or another ticket is held, push nothing, open no pull request and merge none.",
+      "The result is `AWAITING_HUMAN_MERGE`, and the Orchestrator tells the human the reasons.",
+    ]);
+  });
+
+  it("PA-3: an agent does not merge the pull request of a ticket that is held itself", () => {
+    inOrder(route(), [
+      "When the ticket itself holds `push_main: false`, the agent does not merge its pull request.",
+      "That merge would put the ticket on the remote integration branch.",
+      "The ticket waits as `AWAITING_HUMAN_MERGE` until a named human merges it or releases the hold.",
+    ]);
+  });
+
+  it("a merge on the host is taken in by the second branch check", () => {
+    inOrder(route(), [
+      "After a merge on the host, the remote `target` is ahead.",
+      "The second branch check takes that in before the next local landing.",
+    ]);
+  });
+
+  it("D-12: a branch that brings base changes lands with a merge commit or a fast-forward on both routes, and has no other way", () => {
+    inOrder(route(), [
+      "A branch brings base changes when `git merge-base --is-ancestor <remote>/<pr_base> T` exits `0` and the same check against `target` exits `1`.",
+      "On the pull request route, make that second check against `<remote>/<target>`.",
+      "An exit other than `0` or `1` is a missing check.",
+      "Such a branch keeps its history on both routes, whatever `delivery.merge_style` says.",
+      "Locally, land it with `git merge --no-ff`, or with `git merge --ff-only` when that is possible.",
+      "Through a pull request, merge it with `gh pr merge <n> --merge --match-head-commit <T>`.",
+      "When a human merges it, tell them to choose the merge commit.",
+      "When the host refuses that method, do not fall back to another one: the result is `AWAITING_HUMAN_MERGE`.",
+    ]);
+  });
+
+  it("D-12: such a branch takes `target` in with a merge and is never rebased, and the text says why", () => {
+    inOrder(route(), [
+      "Never rebase such a branch: when `target` moved, merge `target` into it, then gate and review it again.",
+      "A squash or a rebase drops the link to the base, and the same conflict returns with every batch.",
+    ]);
+  });
+
+  it("this workflow leaves the base, the integration pull request and the sync alone", () => {
+    inOrder(route(), [
+      "Under this model this workflow never merges into `pr_base`, never pushes to it and never opens the integration pull request.",
+      "The integration-branch workflow holds the batch, that pull request and the sync.",
+    ]);
+  });
+
+  it("the paragraph stands right after the one of the model, before `local-main` and the agent merge", () => {
+    const at = lines().indexOf(route());
+    expect(at).toBe(lines().indexOf(model()) + 2);
+    expect(at).toBeLessThan(lines().indexOf(localMain()));
+    expect(at).toBeLessThan(lines().indexOf(agentMerge()));
+  });
+
+  it("T-51-66: both paragraphs of the model name the base checks before their first push or merge", () => {
+    for (const paragraph of [model(), route()]) {
+      const checks = paragraph.indexOf("base checks");
+      expect(checks).toBeGreaterThanOrEqual(0);
+      const leaves = ["git push", "gh pr create", "gh pr merge"].map((c) => paragraph.indexOf(c)).filter((i) => i !== -1);
+      expect(leaves.length).toBeGreaterThan(0);
+      expect(checks).toBeLessThan(Math.min(...leaves));
+    }
+  });
+
+  it("every push command of the workflow gives its destination as a full ref name", () => {
+    const pushes = [...WF05.matchAll(/`git push ([^`]*)`/g)].map((m) => m[1] as string);
+    expect(pushes).toHaveLength(4);
+    for (const args of pushes) expect(args).toMatch(/^(-u )?<remote> (HEAD|<target>):(refs\/heads\/<[a-z]+>|<remoteref>)$/);
   });
 });
