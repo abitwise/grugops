@@ -5,16 +5,16 @@ milestone_name: Branching, safe runs and roadmap
 current_phase: 51
 current_phase_name: Branching model
 status: executing
-stopped_at: Completed 51-14-PLAN.md
-last_updated: "2026-12-27T20:29:07.939Z"
+stopped_at: Completed 51-15-PLAN.md
+last_updated: "2026-12-27T21:27:54.046Z"
 last_activity: 2026-12-27
 last_activity_desc: Phase 51 execution started
-state_head: 0efe1d4583e0ee390892fac6e215c173531f76fb
+state_head: 620ce50044588a759897ac0b7911c68bdc4c5523
 progress:
   total_phases: 5
   completed_phases: 1
   total_plans: 69
-  completed_plans: 62
+  completed_plans: 63
   percent: 20
 ---
 
@@ -29,8 +29,8 @@ See: .planning/PROJECT.md (updated 2026-12-25 after Phase 50)
 
 ## Current Position
 
-Phase: 51 (Branching model) — READY TO EXECUTE
-Plan: 15 of 21
+Phase: 51 (Branching model) — EXECUTING
+Plan: 16 of 21
 Status: Ready to execute
 Last activity: 2026-12-27 — Phase 51 execution started
 
@@ -1106,6 +1106,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 51 P12 | 15 min | 2 tasks | 1 files |
 | Phase 51 P13 | 46 min | 2 tasks | 11 files |
 | Phase 51 P14 | 2h 32min | 2 tasks | 15 files |
+| Phase 51 P15 | 38min | 2 tasks | 10 files |
 
 ## Accumulated Context
 
@@ -3205,6 +3206,9 @@ Recent decisions affecting current work:
 - [Phase 51]: Olger ruled that a human merges every ticket that changes a CI file under integration-branch (R-51-52), an exception to D-06; the gap round builds it
 - [Phase 51]: Olger ruled that releasing a held ticket covers one landing only (R-51-21), and that a batch never moves by a part of the landed work (R-51-43)
 - [Phase 51]: Olger accepted R-51-45 as open, separate work; R-51-52 and 29 more items go to one gap round, so phase 51 is not complete
+- [Phase 51]: 51-15: R-51-53: reads of the integration branch in Workflows 04, 05, 12 and 21 use refs/heads/<target>; the first argument of the upstream check stays short, because git refuses the full name there
+- [Phase 51]: 51-15: R-51-27: the decision note of Workflow 00 step 12 is where the lookup finds the remote that the human named
+- [Phase 51]: 51-15: PA-16 is still open, no human has ruled on it: a setting that stands twice in one copy stops a landing under integration-branch only
 
 ### Pending Todos
 
@@ -3662,8 +3666,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-27T20:28:23.109Z
-Stopped at: Completed 51-14-PLAN.md
+Last session: 2026-12-27T21:27:52.471Z
+Stopped at: Completed 51-15-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
