@@ -4639,7 +4639,7 @@ const RB_WAIT = [
   "A first such line counts as the second only when the host refused the pause after it.",
 ];
 const RB_STATE = [
-  "It holds too when the pull request's state is not `MERGED`, its head is not T, or its base is not `delivery.target`, after the merge command.",
+  "It holds too when, after the merge command, the state is not `MERGED`, the head is not T, or the base is not `delivery.target`.",
   "A refused merge does not stop the landing when the state then reads `MERGED`, the head is T and the base is `delivery.target`.",
 ];
 // 2026-12-27, plan 51-13 (R-51-02, R-51-08): the stop of the last read before the merge.
@@ -6779,7 +6779,7 @@ describe("the red-team fixes: an agent's merge of a ticket's pull request (plan 
     expect(at("`gh pr view <n> --json state,headRefOid,baseRefName`")).toBeGreaterThan(at("gh pr merge <n>"));
     expect(at("When the state is `MERGED` and the base is another branch, the result is `AWAITING_HUMAN_MERGE`.")).toBeGreaterThan(at(AM_LANDED));
     expect(AM_LANDED).toContain("the base is `delivery.target`");
-    expect(refusedBullet()).toContain("or its base is not `delivery.target`, after the merge command.");
+    expect(refusedBullet()).toContain("after the merge command, the state is not `MERGED`, the head is not T, or the base is not `delivery.target`.");
   });
 
   it("D-20: in a repository that never chose the model, that read is one fetch at the merge and no new question", () => {
