@@ -4553,7 +4553,7 @@ const AM_HOST_COPY = [
   "Then read `target` as the host has it now, also when step 7 says that the integration-branch model is not in force.",
   "Run `git fetch <remote> refs/heads/<target>:refs/remotes/<remote>/<target>`, then `git show refs/remotes/<remote>/<target>:.grugops/factory.config.json`.",
   "When the fetch fails, or that copy is there and cannot be read, stop with `AWAITING_HUMAN_MERGE`.",
-  "When that copy names `target` itself as `pr_base`, do not merge: a human chose the model, and the copies step 7 read do not show it.",
+  "When that copy names `target` itself as `pr_base`, do not merge. A human chose the model, and the copies step 7 read do not show it.",
   "Stop with `AWAITING_HUMAN_MERGE`, and run step 7 again before any other landing.",
   "The Orchestrator tells the human that `target` is the base of the model and that the ticket belongs on the integration branch.",
   "No such file on that branch, or a copy that does not name `target` as `pr_base`, changes nothing here.",
@@ -5456,7 +5456,7 @@ describe("step 7 reads the base's copy as a third one, and step 8 keeps four key
       "A known limit: the lookup finds nothing when this clone holds no copy of the base in which the base names itself.",
       "The branch is then missing here, its copy is older than the merge that brought the model, or it is on another remote than `target`.",
       "When neither of the two copies names the model either, they decide alone.",
-      "One read is left then: right before an agent merges a pull request, step 8 fetches the branch it goes into and reads that branch's own copy.",
+      "One read is left then: before an agent merges a pull request, step 8 fetches the branch it goes into and reads its copy.",
     ]);
   });
 

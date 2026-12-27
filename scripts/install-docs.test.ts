@@ -425,6 +425,9 @@ describe("install/README.md section 5 sets up the host for each branching model 
     expect(text).toContain("`git remote set-branches --add <remote> <pr_base>`");
     expect(text).toContain("run `git fetch <remote>` in every clone an agent works in");
     expect(text).toContain("This is a known limit.");
+    // R-51-02, R-51-08: the one read that is left in such a clone, and what stays open.
+    expect(text).toContain("So right before an agent merges a pull request itself, it fetches the branch the pull request goes into.");
+    expect(text).toContain("The rest of the gap stays: until the clone knows the base, tickets land by the old setting and without the check of the base.");
     // 51 D-05, D-10: merge commits only, and no commit of the host on the batch branch.
     expect(text).toContain("Merge the batch with a merge commit, never with squash or rebase.");
     expect(text).toContain('"Update branch"');

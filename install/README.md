@@ -2472,7 +2472,10 @@ before you merged the configuration has the same gap until its next fetch. So af
 `git fetch <remote>` in every clone an agent works in. Keep both branches on the same remote, because
 the agent looks for the base on the remote the integration branch tracks. This is a known limit. In a
 clone with this gap the host still refuses a push to a base that requires a pull request. With 0
-required approvals it does not refuse a merge by an agent on your account.
+required approvals it does not refuse a merge by an agent on your account. So right before an agent
+merges a pull request itself, it fetches the branch the pull request goes into. It does not merge when
+that branch's own copy of the setting names the branch as `pr_base`. The rest of the gap stays: until
+the clone knows the base, tickets land by the old setting and without the check of the base.
 
 **Merge commits.** Merge the batch with a merge commit, never with squash or rebase. Both write new
 commits on `pr_base`, so the integration branch cannot be fast-forwarded any more. GitHub documents
