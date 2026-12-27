@@ -7257,10 +7257,10 @@ describe("the gap round: one commit for the look and the push (plan 51-17; R-51-
       "Push with `git push <remote> <push-tip>:refs/heads/<target>`.",
       "When the branch tracks nothing yet, run `git branch --set-upstream-to=refs/remotes/<remote>/<target> <target>` after the push.",
       "A push of a commit id sets no upstream.",
-      "When that command fails, as in a clone of a single branch, say so and go on: the push names its destination in full.",
+      "When that command fails, as in a clone of a single branch, say so and go on.",
       "The covered tip is the `<push-tip>` that the look above read.",
       "`git log --format=%h --diff-filter=A -G'^Landing: <ID> ' <covered-tip>..<push-tip> -- ':(glob).grugops/context/*/notes/*.md'` prints such a later landing.",
-      "It is part of the same look, so it ends at the commit that this push sends.",
+      "That range ends at the commit that this push sends.",
       "For a ticket branch, end that range at `<branch>`.",
     ]);
     // The human's own command for `local-main` keeps the branch name: git sets the upstream with it.
@@ -7313,7 +7313,7 @@ describe("the gap round: one commit for the look and the push (plan 51-17; R-51-
 
   it("R-51-41: one rule finds a hold in any spelling, in the file and in its history, and the pull request route uses it too", () => {
     inOrder(model(), [
-      "One rule decides, for the file as it is and for its history.",
+      "One rule decides, for the file and for its history.",
       "A ticket among them is held when a line of its file at `<push-tip>` names `push_main`, in any letter case.",
       "The whole file counts, not only `## Delivery`.",
       "It is held too when a commit of the range added or removed such a line.",
