@@ -17,6 +17,10 @@
 // URL (it is a checkout-only page, so a relative link would break in an installed kit home); README.md
 // links it relatively.
 //
+// It holds the host setup for each branching model in install/README.md section 5 too (plan 51-10, BRANCH-09): the
+// order of the headings, one part per model, the sentences about what the host does not stop, the `--pr-base` flag, and
+// the ask rules of `integration-branch` with the spellings that were measured as missed.
+//
 // The predicates are pure and declared here; this file has no `.js` twin. The drifted plugin name is
 // assembled from two parts so that this file does not itself carry the literal.
 //
@@ -25,6 +29,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { DELIVERY_MODELS } from "../install/delivery.js";
 import { shippedDocs } from "../install/kit-source.js";
 import { NPX_VERSION_SHAPE } from "../install/npx-marker.js";
 import { npxPinsIn } from "./version-agreement.js";
@@ -345,5 +350,165 @@ describe("the upgrade story names install --migrate (D-20, DOC-01)", () => {
 
   it("empty pages are missing every part", () => {
     expect(migrateDocsProblems({ readme: "", usage: "", howItWorks: "" })).toHaveLength(6);
+  });
+});
+
+describe("install/README.md section 5 sets up the host for each branching model (plan 51-10, BRANCH-09)", () => {
+  const SETUP = "#### Set up the host for your branching model";
+  const lines = read("install/README.md").split("\n");
+
+  /** The one line number of `heading`, 0-based. */
+  function at(heading: string): number {
+    const found = lines.flatMap((l, i) => (l === heading ? [i] : []));
+    expect(found, `install/README.md holds the line ${JSON.stringify(heading)} exactly once`).toHaveLength(1);
+    return found[0];
+  }
+  /** The lines from `heading` to the next heading of its level or a higher one. */
+  function part(heading: string): string[] {
+    const start = at(heading);
+    const level = heading.indexOf(" ");
+    const next = lines.findIndex((l, i) => i > start && /^#{1,6} /.test(l) && l.indexOf(" ") <= level);
+    return lines.slice(start + 1, next === -1 ? lines.length : next);
+  }
+  /** The text of a part on one line, so a sentence is found wherever it wraps. */
+  const flatPart = (heading: string): string => part(heading).join(" ").replace(/\s+/g, " ");
+  const modelHeading = (model: string): string => `##### \`${model}\``;
+  const OWNER = "##### When you are the only owner";
+  const ASK_RULES = "### (b) Speed bump — Claude Code ask rules (standalone install only)";
+
+  it("the setup part stands after the check and before the ask rules, with one part per delivery model and one for a solo owner", () => {
+    expect(at(SETUP)).toBeGreaterThan(at("#### Check it"));
+    expect(at(SETUP)).toBeLessThan(at(ASK_RULES));
+    expect(DELIVERY_MODELS).toHaveLength(3);
+    const headings = part(SETUP).filter((l) => l.startsWith("##### "));
+    expect([...headings].sort()).toEqual([...DELIVERY_MODELS.map(modelHeading), OWNER].sort());
+  });
+
+  it("no line of the setup part is a checkbox, so the drift test of the host check still compares the two floor lists", () => {
+    expect(part(SETUP).filter((l) => /^\s*- \[[ x]\]/.test(l))).toEqual([]);
+  });
+
+  it("the setup part says that a person sets up the host and grugops only reads it", () => {
+    expect(flatPart(SETUP)).toContain("You set up the host yourself; grugops only reads it.");
+  });
+
+  it("protection without a required pull request is named as fitting trunk and not integration-branch (51 D-03)", () => {
+    expect(flatPart(modelHeading("trunk"))).toContain(
+      "Protection without a required pull request fits `trunk` only. It is not enough for `integration-branch`.",
+    );
+  });
+
+  it("the integration-branch list names what the base needs before the first push (51 D-01, D-05)", () => {
+    const items = part(modelHeading("integration-branch"))
+      .join("\n")
+      .replace(/\n {2,}/g, " ")
+      .split("\n")
+      .filter((l) => l.startsWith("- "));
+    expect(items).toEqual([
+      "- a pull request is required before merging;",
+      "- force pushes are blocked;",
+      "- deletions are restricted;",
+      "- the account the agent works under cannot bypass any of these;",
+      '- merge commits are allowed, in the repository setting "Allow merge commits" and in every pull request rule that limits the merge methods;',
+      '- "Require linear history" is off, in rulesets and in classic branch protection;',
+      "- a merge queue, when there is one, merges with a merge commit.",
+    ]);
+  });
+
+  it("the integration-branch part covers an existing branch, the clone and its fetch, squash merges and auto-merge", () => {
+    const text = flatPart(modelHeading("integration-branch"));
+    // 51 D-12, D-19: an existing branch is fast-forwarded, or a person merges the base into it.
+    expect(text).toContain("the agent fast-forwards it");
+    expect(text).toContain("you run the commands the agent prints");
+    // RES-1: the clone holds the base branch, and is fetched after the configuration was merged.
+    expect(text).toContain("`git clone --single-branch`");
+    expect(text).toContain("`git remote set-branches --add <remote> <pr_base>`");
+    expect(text).toContain("run `git fetch <remote>` in every clone an agent works in");
+    expect(text).toContain("This is a known limit.");
+    // 51 D-05, D-10: merge commits only, and no commit of the host on the batch branch.
+    expect(text).toContain("Merge the batch with a merge commit, never with squash or rebase.");
+    expect(text).toContain('"Update branch"');
+    // T-51-51: auto-merge can merge a batch that nobody read, and a merge queue goes around the setting.
+    expect(text).toContain('Leave "Allow auto-merge" off');
+    expect(text).toContain('"Merge when ready"');
+  });
+
+  it("the solo-owner part says what the host does not stop (51 D-02, D-04; threat T-51-50)", () => {
+    const text = flatPart(OWNER);
+    expect(text).toContain("GitHub does not let the author of a pull request approve it");
+    expect(text).toContain("set the required approvals to 0");
+    expect(text).toContain(
+      "**The host then does not prevent an agent that works under your account from merging that pull request.**",
+    );
+    expect(text).toContain("the branch line reads `unprotected`");
+    expect(text).toContain("the `integration-base` line can still read `met`");
+  });
+
+  it("a GitHub App is an option with its condition, marked UNKNOWN - verify in its own paragraph (threat T-51-52)", () => {
+    const paragraphs = part(OWNER).join("\n").split(/\n\s*\n/).map((p) => p.replace(/\s+/g, " "));
+    const app = paragraphs.filter((p) => p.includes("GitHub App"));
+    expect(app).toHaveLength(1);
+    expect(app[0]).toContain("`UNKNOWN - verify`");
+    expect(app[0]).toContain("no login, key or credential helper of yours");
+  });
+
+  it("every link of the setup part goes to docs.github.com", () => {
+    const links = [...part(SETUP).join("\n").matchAll(/\]\(([^)]+)\)/g)].map((m) => m[1]);
+    expect(links.length).toBeGreaterThan(0);
+    expect(links.filter((l) => !l.startsWith("https://docs.github.com/en/"))).toEqual([]);
+  });
+
+  it("the check documents --pr-base with its three line forms, its report and its missing value", () => {
+    const text = flatPart("#### Check it");
+    expect(part("#### Check it")).toContain("node tools/grugops/host-protection.js --pr-base <name>");
+    for (const line of ["met`", "not met — <reasons>`", "UNKNOWN - verify — <reasons>`"]) {
+      expect(text).toContain(`\`integration-base <name>: ${line}`);
+    }
+    expect(text).toContain("`— report only:");
+    expect(text).toContain("missing or could not be read");
+    expect(text).toContain("The flag does not change how the exit code is counted");
+    expect(text).toContain("(an unknown argument, or `--branch`, `--env`, `--pr-base` or `--gh-script` with no value)");
+  });
+
+  it("the ask-rule part says which rules integration-branch writes, and that the gh pr merge rules stay (51 D-15, D-16)", () => {
+    const text = flatPart(ASK_RULES);
+    expect(text).toContain("Under the other settings, `delivery.merger: agent` drops the `gh pr merge` rules");
+    expect(text).toContain("The `gh pr merge` rules stay, although `delivery.merger` is `agent`");
+    expect(text).toContain("Ordinary pushes of the integration branch and of a batch branch do not prompt.");
+  });
+
+  it("the ask-rule part lists the six spellings measured as missed, no more and no fewer (threat T-51-53)", () => {
+    // The six `known miss` rows of 51-ASK-RULE-EVIDENCE.md for the base `main`. They are written out here, because
+    // the record moves when the milestone is archived.
+    const list = part(ASK_RULES);
+    const intro = list.findIndex((l) => l.endsWith("these pushes matched no rule and ran:"));
+    expect(intro).toBeGreaterThan(-1);
+    const items: string[] = [];
+    for (const l of list.slice(intro + 2)) {
+      if (!l.startsWith("- ")) break;
+      items.push(l.match(/`[^`]+`/)?.[0] ?? l);
+    }
+    expect(items).toEqual([
+      "`git push -uf origin develop`",
+      "`git push --mirror origin`",
+      "`git push`",
+      "`git push origin develop:heads/main`",
+      "`git push origin develop:MAIN`",
+      "`sh -c 'git push origin main'`",
+    ]);
+    expect(list.join(" ")).toContain("51-ASK-RULE-EVIDENCE.md");
+  });
+
+  it("the ask-rule part says that a switch leaves the old broad push rules, and what a person does about them", () => {
+    const text = flatPart(ASK_RULES);
+    expect(text).toContain("reports them as `left`");
+    expect(text).toContain("every push keeps prompting until you delete them");
+    for (const rule of ["`Bash(git push *)`", "`Bash(git * push *)`", "`Bash(git * push)`"]) expect(text).toContain(rule);
+  });
+
+  it("the prose part says who merges into the protected base under integration-branch", () => {
+    expect(flatPart("### (c) Prose — the role and workflow rules")).toContain(
+      "Under `delivery.model: integration-branch` agents land work on the integration branch, and only a human merges the pull request into `delivery.pr_base`.",
+    );
   });
 });
