@@ -16,6 +16,7 @@
 // - the release check, which asks for each ticket whether the commit that landed it is in the release commit (51-06);
 // - every way to set the model up or to change it later, walked until the copies agree, with the commands a human runs
 //   (51-07; planner assumption PA-6, which a named human accepted, 51-14-RULINGS.md);
+// - a tag that has the name of the integration branch, beside which only the full name reads the branch (51-15);
 // - the move of a batch, the reading behind its body, and the order of the checks after the human's merge (51-07).
 //
 // Git itself is under test here, not code of this repository, so no case was red before some code existed.
@@ -45,7 +46,7 @@ interface GitCommand {
   /** The workflow that has to hold `text`. */
   readonly workflow: Workflow;
   /** The plan that puts `text` there and adds the check for it; "before 51" was there already. */
-  readonly plan: "before 51" | "51-04" | "51-05" | "51-06" | "51-07" | "51-13" | "51-14";
+  readonly plan: "before 51" | "51-04" | "51-05" | "51-06" | "51-07" | "51-13" | "51-14" | "51-15" | "51-16" | "51-17" | "51-18" | "51-19";
 }
 
 const COMMANDS = {
@@ -58,7 +59,7 @@ const COMMANDS = {
   /** The push to what the branch tracks: right for `push_main`, the trap for an integration branch. */
   pushTracked: { text: "git push <remote> <target>:<remoteref>", workflow: "05-pr-quality-gate.md", plan: "before 51" },
   /** Whether the local branch holds the remote one. */
-  inStep: { text: "git merge-base --is-ancestor <target>@{upstream} <target>", workflow: "05-pr-quality-gate.md", plan: "before 51" },
+  inStep: { text: "git merge-base --is-ancestor <target>@{upstream} refs/heads/<target>", workflow: "05-pr-quality-gate.md", plan: "before 51" },
   /** The lookup: the copies of the setting on the remote branches this clone holds. */
   lookup: {
     text: "git grep -F '\"pr_base\"' $(git for-each-ref --format='%(refname)' refs/remotes/<remote>/) -- .grugops/factory.config.json",
@@ -96,7 +97,7 @@ const COMMANDS = {
   /** The human's command for a branch that tracks another one. */
   trackNothing: { text: "git branch --unset-upstream <target>", workflow: "05-pr-quality-gate.md", plan: "51-05" },
   /** Whether the local integration branch holds the fetched copy of the remote one. */
-  targetInStep: { text: "git merge-base --is-ancestor refs/remotes/<remote>/<target> <target>", workflow: "05-pr-quality-gate.md", plan: "51-05" },
+  targetInStep: { text: "git merge-base --is-ancestor refs/remotes/<remote>/<target> refs/heads/<target>", workflow: "05-pr-quality-gate.md", plan: "51-05" },
   takeTargetElsewhere: {
     text: "git fetch . refs/remotes/<remote>/<target>:refs/heads/<target>",
     workflow: "05-pr-quality-gate.md",
@@ -105,30 +106,32 @@ const COMMANDS = {
   takeTargetHere: { text: "git merge --ff-only refs/remotes/<remote>/<target>", workflow: "05-pr-quality-gate.md", plan: "51-05" },
   /** The ticket files the commits of a range changed. */
   ticketFiles: {
-    text: "git log --format= --name-only refs/remotes/<remote>/<target>..<target> -- memory-bank/plans/tickets/",
+    text: "git log --format= --name-only refs/remotes/<remote>/<target>..refs/heads/<target> -- memory-bank/plans/tickets/",
     workflow: "05-pr-quality-gate.md",
     plan: "51-05",
   },
   /** The commits of a range that added or removed the line that holds a ticket. */
   holdHistory: {
-    text: "git log --format=%h -G'push_main: false' refs/remotes/<remote>/<target>..<target> -- <ticket-file>",
+    text: "git log --format=%h -G'push_main: false' refs/remotes/<remote>/<target>..refs/heads/<target> -- <ticket-file>",
     workflow: "05-pr-quality-gate.md",
     plan: "51-05",
   },
   /** The landings of a ticket after the tip that a human's word covered. */
   laterLanding: {
-    text: "git log --format=%h --diff-filter=A -G'^Landing: <ID> ' <covered-tip>..<target> -- ':(glob).grugops/context/*/notes/*.md'",
+    text: "git log --format=%h --diff-filter=A -G'^Landing: <ID> ' <covered-tip>..refs/heads/<target> -- ':(glob).grugops/context/*/notes/*.md'",
     workflow: "05-pr-quality-gate.md",
     plan: "51-14",
   },
+  /** The commit a ticket branch and the integration branch share, against which step 8 compares the ticket's files. */
+  landingBase: { text: "git merge-base refs/heads/<target> T", workflow: "05-pr-quality-gate.md", plan: "51-15" },
   pushTarget: { text: "git push <remote> <target>:refs/heads/<target>", workflow: "05-pr-quality-gate.md", plan: "51-05" },
   /** The push of the landing records to the ticket's own branch. */
   pushTip: { text: "git push <remote> HEAD:refs/heads/<branch>", workflow: "05-pr-quality-gate.md", plan: "51-05" },
   baseInTip: { text: "git merge-base --is-ancestor refs/remotes/<remote>/<pr_base> T", workflow: "05-pr-quality-gate.md", plan: "51-05" },
   /** Whether a ticket branch holds everything on the landing branch, before its first commit. */
-  startHoldsTarget: { text: "git merge-base --is-ancestor <target> HEAD", workflow: "04-ticket-to-pr.md", plan: "51-06" },
-  startList: { text: "git log --oneline <target>..HEAD", workflow: "04-ticket-to-pr.md", plan: "51-06" },
-  recreate: { text: "git switch -C <branch> <target>", workflow: "04-ticket-to-pr.md", plan: "51-06" },
+  startHoldsTarget: { text: "git merge-base --is-ancestor refs/heads/<target> HEAD", workflow: "04-ticket-to-pr.md", plan: "51-06" },
+  startList: { text: "git log --oneline refs/heads/<target>..HEAD", workflow: "04-ticket-to-pr.md", plan: "51-06" },
+  recreate: { text: "git switch -C <branch> refs/heads/<target>", workflow: "04-ticket-to-pr.md", plan: "51-06" },
   /** The first push of a ticket branch. */
   pushTicket: { text: "git push <remote> <branch>:refs/heads/<branch>", workflow: "04-ticket-to-pr.md", plan: "51-06" },
   /**
@@ -136,7 +139,7 @@ const COMMANDS = {
    * the commits, and a second landing from a clone whose clock is behind stays hidden behind the first one.
    */
   newestLanding: {
-    text: "git log -1 --topo-order --format=%H --diff-filter=A -G'^Landing: <ID> ' <target> refs/remotes/<remote>/<target> -- ':(glob).grugops/context/*/notes/*.md'",
+    text: "git log -1 --topo-order --format=%H --diff-filter=A -G'^Landing: <ID> ' refs/heads/<target> refs/remotes/<remote>/<target> -- ':(glob).grugops/context/*/notes/*.md'",
     workflow: "12-release.md",
     plan: "51-06",
   },
@@ -163,12 +166,12 @@ const COMMANDS = {
   /** The local integration branch of a clone in which only the remote has it. */
   cutFromRemote: { text: "git switch --no-track -c <target> refs/remotes/<remote>/<target>", workflow: "21-integration-branch.md", plan: "51-07" },
   /** Whether the integration branch holds the base. */
-  baseInTarget: { text: "git merge-base --is-ancestor refs/remotes/<remote>/<pr_base> <target>", workflow: "21-integration-branch.md", plan: "51-07" },
+  baseInTarget: { text: "git merge-base --is-ancestor refs/remotes/<remote>/<pr_base> refs/heads/<target>", workflow: "21-integration-branch.md", plan: "51-07" },
   /** Whether git refused a fast-forward for commits of the integration branch (1) or for something else (0). */
-  targetInBase: { text: "git merge-base --is-ancestor <target> refs/remotes/<remote>/<pr_base>", workflow: "21-integration-branch.md", plan: "51-07" },
+  targetInBase: { text: "git merge-base --is-ancestor refs/heads/<target> refs/remotes/<remote>/<pr_base>", workflow: "21-integration-branch.md", plan: "51-07" },
   /** Case (b) of the human sync: whether the base changed a file that no ticket carries. */
   baseChanged: {
-    text: "git diff --name-only <target>...refs/remotes/<remote>/<pr_base> -- .grugops/factory.config.json .grugops/test-skips.md",
+    text: "git diff --name-only refs/heads/<target>...refs/remotes/<remote>/<pr_base> -- .grugops/factory.config.json .grugops/test-skips.md",
     workflow: "21-integration-branch.md",
     plan: "51-07",
   },
@@ -184,19 +187,19 @@ const COMMANDS = {
     plan: "51-07",
   },
   ticketsOnTarget: {
-    text: "git ls-tree -r --name-only <target> -- memory-bank/plans/tickets/",
+    text: "git ls-tree -r --name-only refs/heads/<target> -- memory-bank/plans/tickets/",
     workflow: "21-integration-branch.md",
     plan: "51-07",
   },
   /** What a pull request from the integration branch would carry. */
-  batchList: { text: "git log --oneline refs/remotes/<remote>/<pr_base>..<target>", workflow: "21-integration-branch.md", plan: "51-07" },
+  batchList: { text: "git log --oneline refs/remotes/<remote>/<pr_base>..refs/heads/<target>", workflow: "21-integration-branch.md", plan: "51-07" },
   batchBranches: {
     text: "git ls-remote --heads <remote> 'refs/heads/grugops/batch-*'",
     workflow: "21-integration-branch.md",
     plan: "51-07",
   },
   /** Whether a batch branch without a pull request is one of this repository's own landings. */
-  leftoverInTarget: { text: "git merge-base --is-ancestor <commit> <target>", workflow: "21-integration-branch.md", plan: "51-07" },
+  leftoverInTarget: { text: "git merge-base --is-ancestor <commit> refs/heads/<target>", workflow: "21-integration-branch.md", plan: "51-07" },
   batchHead: { text: "git ls-remote --heads <remote> refs/heads/grugops/batch-<n>", workflow: "21-integration-branch.md", plan: "51-07" },
   /** The configuration and CI changes that stand first in the body. */
   readFirst: {
@@ -204,9 +207,9 @@ const COMMANDS = {
     workflow: "21-integration-branch.md",
     plan: "51-07",
   },
-  headInTarget: { text: "git merge-base --is-ancestor <headRefOid> <target>", workflow: "21-integration-branch.md", plan: "51-07" },
+  headInTarget: { text: "git merge-base --is-ancestor <headRefOid> refs/heads/<target>", workflow: "21-integration-branch.md", plan: "51-07" },
   /** What a move adds to the open pull request. */
-  moveList: { text: "git log --oneline <headRefOid>..<target>", workflow: "21-integration-branch.md", plan: "51-07" },
+  moveList: { text: "git log --oneline <headRefOid>..refs/heads/<target>", workflow: "21-integration-branch.md", plan: "51-07" },
 } as const satisfies Readonly<Record<string, GitCommand>>;
 
 type CommandName = keyof typeof COMMANDS;
@@ -396,7 +399,7 @@ function withModel(): { readonly world: World; readonly work: string } {
 
 // ── The held tickets ─────────────────────────────────────────────────────────────────────────
 
-const RANGE = "refs/remotes/<remote>/<target>..<target>";
+const RANGE = "refs/remotes/<remote>/<target>..refs/heads/<target>";
 const HOLD = "push_main: false";
 const ticketFile = (id: string): string => `memory-bank/plans/tickets/${id}.md`;
 /** A ticket file; `held` gives it the line that holds it. */
@@ -489,6 +492,15 @@ describe("the commands these cases run stand in the workflow text (51-04)", () =
 
   it("Workflow 05 holds the look for a landing after the one a human's word covered (51-14)", () => {
     const here = entries.filter((c) => c.plan === "51-14");
+    expect(here).toHaveLength(1);
+    for (const { text, workflow } of here) {
+      expect(workflow).toBe("05-pr-quality-gate.md");
+      expect(GATE, `Workflow 05 does not hold \`${text}\``).toContain(`\`${text}\``);
+    }
+  });
+
+  it("Workflow 05 holds the search for the commit a ticket is compared with (51-15)", () => {
+    const here = entries.filter((c) => c.plan === "51-15");
     expect(here).toHaveLength(1);
     for (const { text, workflow } of here) {
       expect(workflow).toBe("05-pr-quality-gate.md");
@@ -866,6 +878,45 @@ describe("a tag or a local branch that has the name of a remote branch hides not
   }
 });
 
+// Beside a tag `develop`, git reads the short name as the tag, and a tag arrives with an ordinary fetch. The old commands of the
+// workflows gave the short name. This case runs them beside the new ones.
+describe("a tag that has the name of the integration branch answers no check in its place (51-15; R-51-53)", () => {
+  /** A command of the table with the integration branch by its short name, as the workflows gave it before plan 51-15. */
+  const short = (name: CommandName): string => {
+    const old = COMMANDS[name].text.replaceAll(/(?<![:/])refs\/heads\/<target>/g, "<target>");
+    expect(old, `${name} names no branch in full`).not.toBe(COMMANDS[name].text);
+    return old;
+  };
+
+  it("R-51-53: the short name gives the commit of a tag `develop` and hides the landed ticket, and the full name gives the branch", () => {
+    const { world, work } = withModel();
+    startTicket(world, work, "T-2", false);
+    land(world, work, "T-2", "--squash");
+    const landed = world.at(work, DEVELOP);
+    world.git(work, "tag", "develop", "refs/remotes/origin/main");
+    const tagged = world.at(work, "refs/tags/develop");
+    expect(tagged).not.toBe(landed);
+    world.git(work, "switch", "-q", "--no-track", "-c", "grugops/ticket-to-pr-T-3", DEVELOP);
+    const T = world.commit(work, { "t-3.txt": "ticket 3\n" }, "work on T-3");
+
+    expect(world.read(work, ...argsOf(short("landingBase"), { T }))).toEqual({ status: 0, out: tagged });
+    expect(world.read(work, ...argsOf(COMMANDS.landingBase.text, { T }))).toEqual({ status: 0, out: landed });
+    expect(world.read(work, ...argsOf(short("ticketFiles")))).toEqual({ status: 0, out: "" });
+    expect(changedTickets(world, work)).toEqual([ticketFile("T-2")]);
+
+    // Somebody merges a ticket on the host, and the tag stands on that commit. The local branch lacks it.
+    const other = world.clone("other", "-b", "develop");
+    world.commit(other, { "t-4.txt": "ticket 4\n" }, "merge T-4 on the host");
+    expect(world.run(other, "pushTarget").status).toBe(0);
+    expect(world.run(work, "fetchTarget").status).toBe(0);
+    world.git(work, "tag", "-f", "develop", "refs/remotes/origin/develop");
+    expect(world.read(work, ...argsOf(short("inStep"))).status).toBe(0);
+    expect(world.run(work, "inStep").status).toBe(1);
+    expect(world.read(work, ...argsOf(short("targetInStep"))).status).toBe(0);
+    expect(world.run(work, "targetInStep").status).toBe(1);
+  });
+});
+
 describe("the remote integration branch (51-04)", () => {
   it("a ticket that another clone pushed is seen only after the fetch, and the question to the remote exits 2 for a branch it does not have", () => {
     const world = new World();
@@ -1061,8 +1112,8 @@ describe("the look for held tickets (51-05; D-07, planner assumption PA-3)", () 
     it(`R-51-21: a word for a held plan covers the plan and a later change of its status, and the work that lands after it (${style}) is held again`, () => {
       const world = new World();
       const { work } = withDevelop(world);
-      const later = (range = "<target>", more: Readonly<Record<string, string>> = {}): string[] => {
-        const text = COMMANDS.laterLanding.text.replace("..<target>", `..${range}`);
+      const later = (range = "refs/heads/<target>", more: Readonly<Record<string, string>> = {}): string[] => {
+        const text = COMMANDS.laterLanding.text.replace("..refs/heads/<target>", `..${range}`);
         const answer = world.ask(work, ...argsOf(text, { "<ID>": "T-7", "<covered-tip>": covered, ...more }));
         expect(answer.status, answer.out).toBe(0);
         return answer.out.split(/\r?\n/).filter((l) => l !== "");
@@ -1097,7 +1148,7 @@ describe("the look for held tickets (51-05; D-07, planner assumption PA-3)", () 
     startTicket(world, work, "T-1", true);
     land(world, work, "T-1", "--squash");
     expect(world.run(work, "askTarget").status).toBe(2);
-    const range = "refs/remotes/<remote>/<pr_base>..<target>";
+    const range = "refs/remotes/<remote>/<pr_base>..refs/heads/<target>";
     expect(changedTickets(world, work, range)).toEqual([ticketFile("T-1")]);
     expect(holdCommits(world, work, ticketFile("T-1"), range)).toBeGreaterThan(0);
   });
@@ -1497,7 +1548,7 @@ describe("a batch, its move and its merge (51-07; D-09 to D-12, BRANCH-04, BRANC
     const { work, ticket } = withDevelop(world);
     expect(world.run(work, "pushBatch", first).status).toBe(0);
     const head = { "<headRefOid>": ticket };
-    const range = "<headRefOid>..<target>";
+    const range = "<headRefOid>..refs/heads/<target>";
     expect(changedTickets(world, work, range, head)).toEqual([]);
     expect(world.run(work, "moveList", head)).toEqual({ status: 0, out: "" });
 
@@ -1556,7 +1607,7 @@ describe("a batch, its move and its merge (51-07; D-09 to D-12, BRANCH-04, BRANC
     };
     const tip = landing(1);
     const second = landing(2);
-    const overTip = COMMANDS.newestLanding.text.replace("<target> refs/remotes/<remote>/<target>", "<batch tip>");
+    const overTip = COMMANDS.newestLanding.text.replace("refs/heads/<target> refs/remotes/<remote>/<target>", "<batch tip>");
     expect(world.ask(work, ...argsOf(overTip, { "<ID>": "T-2", "<batch tip>": tip })).out).toBe(tip);
     expect(world.run(work, "newestLanding", { "<ID>": "T-2" }).out).toBe(second);
   });
