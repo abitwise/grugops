@@ -5,16 +5,16 @@ milestone_name: Branching, safe runs and roadmap
 current_phase: 51
 current_phase_name: Branching model
 status: executing
-stopped_at: Completed 51-12-PLAN.md
-last_updated: "2026-12-27T16:35:54.743Z"
+stopped_at: Completed 51-13-PLAN.md
+last_updated: "2026-12-27T17:28:39.123Z"
 last_activity: 2026-12-27
 last_activity_desc: Phase 51 execution started
-state_head: b536f658a21ed07c66218f8d65e14c4b561d1612
+state_head: a1cfe26fc2cf04118a6eab9a2b9c6a4ca07c3711
 progress:
   total_phases: 5
   completed_phases: 1
   total_plans: 62
-  completed_plans: 60
+  completed_plans: 61
   percent: 20
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-25 after Phase 50)
 ## Current Position
 
 Phase: 51 (Branching model) — EXECUTING
-Plan: 13 of 14
+Plan: 14 of 14
 Status: Ready to execute
 Last activity: 2026-12-27 — Phase 51 execution started
 
@@ -1104,6 +1104,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 51 P10 | 36 min | 2 tasks | 13 files |
 | Phase 51 P11 | 11 min | 2 tasks | 1 files |
 | Phase 51 P12 | 15 min | 2 tasks | 1 files |
+| Phase 51 P13 | 46 min | 2 tasks | 11 files |
 
 ## Accumulated Context
 
@@ -3196,6 +3197,8 @@ Recent decisions affecting current work:
 - [Phase 51]: Plan 51-11: findings stand in 51-11-RED-TEAM.md only, so that plan 51-12 works alone first; counts of pass 1: 47 held, 24 gaps (2 high), 8 residuals (1 high)
 - [Phase 51]: Red-team pass 2: R-51-01 goes to the human in 51-14 and not to the fix slot, because D-15 itself asks for the sentence that the finding questions
 - [Phase 51]: Red-team pass 2: when the two passes differ, the merged list takes the higher severity; every disposition in it is a proposal
+- [Phase 51]: Fix slot (51-13): five red-team items fixed (R-51-02, R-51-03 text part, R-51-08, R-51-12, R-51-06), then stopped at the plan's limit; R-51-05 and the new R-51-49 closed by the edit for R-51-06; 46 rows stay open and none is accepted
+- [Phase 51]: Fix slot (51-13): the read that closes R-51-02 adds one fetch before an agent's gh pr merge in repositories without the model too; R-51-54 asks a human to confirm or drop it. RES-1 stays open (R-51-50, R-51-09, R-51-51)
 
 ### Pending Todos
 
@@ -3653,8 +3656,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-27T16:35:52.646Z
-Stopped at: Completed 51-12-PLAN.md
+Last session: 2026-12-27T17:28:36.762Z
+Stopped at: Completed 51-13-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
