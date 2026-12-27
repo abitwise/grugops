@@ -4174,7 +4174,8 @@ describe("the two-copy read reaches Workflow 04, the board contract, the Softwar
   const CONFIG_READ = [
     "Workflows 04 and 05 read `delivery` from the copy committed on the `target` branch and from the working branch, and use the stricter value key by key (Workflow 05 step 7).",
     "A looser setting therefore takes effect only once a commit carrying it is on `target`.",
-    "An agent never lands a working branch that loosens `delivery` or changes its `target` or `merge_style` (Workflow 05 step 8).",
+    // (2026-12-27, plan 51-01) the sentence also names `model` and `pr_base`, the two keys that plan added.
+    "An agent never lands a working branch that loosens `delivery` or changes its `model`, `pr_base`, `target` or `merge_style` (Workflow 05 step 8).",
   ];
 
   it("G-47.1-4: the board contract says both workflows read the section on `target` and on the working branch, and a branch that removes a line never lands by agent", () => {

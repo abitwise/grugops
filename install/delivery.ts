@@ -80,6 +80,14 @@ export type DeliveryMerger = (typeof DELIVERY_MERGERS)[number];
 export type DeliveryReview = (typeof DELIVERY_REVIEWS)[number];
 export type DeliveryMergeStyle = (typeof DELIVERY_MERGE_STYLES)[number];
 
+/** What one model needs from the other keys. null means that the model does not limit that key. */
+interface DeliveryModelNeeds {
+  readonly flow: DeliveryFlow;
+  readonly merger: DeliveryMerger | null;
+  /** Why `push_main: true` does not go with the model, as the middle of a finding. */
+  readonly noPushMain: string | null;
+}
+
 /** A whole `delivery` reading: every key filled in, except `model` and `pr_base`, which are null when absent. */
 export interface Delivery {
   readonly model: DeliveryModel | null;
@@ -204,12 +212,62 @@ function deliveryTargetProblem(value: unknown): string | null {
   return null;
 }
 
+// ── The label table (51 D-14, D-17, D-20, D-21) ─────────────────────────────────────────────────────────
+
+/** The model whose shape holds a protected base, the one place that uses `pr_base` (51 D-17). */
+const DELIVERY_PR_BASE_MODEL: DeliveryModel = "integration-branch";
+
+/**
+ * What each model needs. This table is only compared with the keys: nothing here is ever written into a reading, so a
+ * label cannot open a permission that the keys do not hold (threat T-51-04).
+ */
+const DELIVERY_MODEL_NEEDS: Readonly<Record<DeliveryModel, DeliveryModelNeeds>> = Object.freeze({
+  trunk: { flow: "local-main", merger: "agent", noPushMain: null },
+  "github-flow": {
+    flow: "pr",
+    merger: null,
+    noPushMain: "with github-flow, work lands as a pull request, and agents do not push the target branch",
+  },
+  "integration-branch": {
+    flow: "local-main",
+    merger: "agent",
+    noPushMain:
+      "choosing integration-branch is already the permission to push the integration branch and the batch branches, " +
+      "and nothing else",
+  },
+});
+
+/** How the effective value of one key came about, for a finding: written in the file, or the default of an absent key. */
+function deliveryEffective(delivery: Record<string, unknown>, key: string, effective: string): string {
+  return deliveryHas(delivery, key)
+    ? `delivery.${key} is ${deliveryQuote(effective)}`
+    : `delivery.${key} is absent, which reads as ${deliveryQuote(effective)}`;
+}
+
+/**
+ * Why a branch name that `deliveryTargetProblem` admits is still unusable under integration-branch, or null. git reads
+ * `heads/main` or `refs/heads/main` as the branch `main`, so such a spelling would hide that two names are one branch,
+ * and `grugops/` holds the working and batch branches. The prefixes are compared in lower case for the reason given at
+ * the equality check below. Without this model such a name keeps the meaning it had (51 D-20).
+ */
+function deliveryRefPrefixProblem(name: string): string | null {
+  const lower = name.toLowerCase();
+  if (["refs/", "heads/", "remotes/"].some((prefix) => lower.startsWith(prefix))) {
+    return "git would read this name as another ref";
+  }
+  if (lower === "grugops" || lower.startsWith("grugops/")) {
+    return `"grugops" and the names under "grugops/" belong to working branches and batch branches`;
+  }
+  return null;
+}
+
 // ── The declaration (D-10, D-11, D-16) ──────────────────────────────────────────────────────────────────
 
 /**
  * The `delivery` setting of a parsed factory.config.json. No `delivery` key gives `absent`: today's posture (D-11).
  * Otherwise every rule is checked, every finding names its key path, for example `delivery.flow`, and quotes the
- * allowed set back.
+ * allowed set back. The findings come in one fixed order that does not depend on the key order in the file: the unknown
+ * keys by name, each key's own value in the order of DELIVERY_KEYS, then the rules between keys.
  */
 export function parseDeliveryConfig(config: unknown): DeliveryConfigResult {
   if (!deliveryIsObject(config)) return { kind: "invalid", findings: ["the config must be a JSON object"] };
@@ -223,10 +281,9 @@ export function parseDeliveryConfig(config: unknown): DeliveryConfigResult {
   }
 
   const findings: string[] = [];
-  for (const key of Object.keys(delivery)) {
-    if (!(DELIVERY_KEYS as readonly string[]).includes(key)) {
-      findings.push(`delivery.${key} is not a known key; the allowed keys are: ${DELIVERY_KEYS.join(", ")}`);
-    }
+  const known: readonly string[] = DELIVERY_KEYS;
+  for (const key of Object.keys(delivery).filter((name) => !known.includes(name)).sort()) {
+    findings.push(`delivery.${key} is not a known key; the allowed keys are: ${DELIVERY_KEYS.join(", ")}`);
   }
 
   const model = deliveryEnum(
@@ -278,13 +335,15 @@ export function parseDeliveryConfig(config: unknown): DeliveryConfigResult {
     }
   }
 
-  let target = DELIVERY_DEFAULTS.target;
+  // null means that the value was refused, so the rules between keys below stay silent about it.
+  let target: string | null = DELIVERY_DEFAULTS.target;
   if (deliveryHas(delivery, "target")) {
     const value = delivery.target;
     const problem = deliveryTargetProblem(value);
     if (problem === null) {
       target = value as string;
     } else {
+      target = null;
       findings.push(
         `delivery.target ${deliveryQuote(value)} is not an allowed branch name: ${problem}. ${DELIVERY_TARGET_RULE}`,
       );
@@ -317,12 +376,61 @@ export function parseDeliveryConfig(config: unknown): DeliveryConfigResult {
     );
   }
 
-  // The label against the keys (51 D-21). The label is only compared: it never fills in a key.
-  if (model === "integration-branch" && pushMain) {
+  // The label against the effective value of each key (51 D-21): flow, then merger, then push_main. The label is only
+  // compared: it never fills in a key. A key already refused above gives no second finding here.
+  if (model !== null) {
+    const needs = DELIVERY_MODEL_NEEDS[model];
+    const mismatch = (key: string, need: string, effective: string): void => {
+      findings.push(
+        `delivery.model "${model}" needs delivery.${key} "${need}", but ` +
+          `${deliveryEffective(delivery, key, effective)}. Set delivery.${key} to "${need}", or choose another ` +
+          `delivery.model`,
+      );
+    };
+    if (flow !== null && flow !== needs.flow) mismatch("flow", needs.flow, flow);
+    if (merger !== null && needs.merger !== null && merger !== needs.merger) mismatch("merger", needs.merger, merger);
+    if (pushMain && needs.noPushMain !== null) {
+      findings.push(
+        `delivery.model "${model}" does not go with delivery.push_main true: ${needs.noPushMain}. Remove ` +
+          `delivery.push_main, or set it to false`,
+      );
+    }
+  }
+
+  // The protected base (51 D-17): its presence, then its equality with `target`, then the names git reads otherwise.
+  if (model === DELIVERY_PR_BASE_MODEL) {
+    if (!deliveryHas(delivery, "pr_base")) {
+      findings.push(
+        `delivery.model "${model}" needs delivery.pr_base, but delivery.pr_base is absent. Set delivery.pr_base to ` +
+          `the branch the git host protects, into which agents never merge, for example "main"`,
+      );
+    }
+    // Compared in lower case: some hosts and file systems treat two names that differ only in letter case as one
+    // branch, so refusing is the safe reading (threat T-51-01).
+    if (prBase !== null && target !== null && prBase.toLowerCase() === target.toLowerCase()) {
+      findings.push(
+        `delivery.pr_base ${deliveryQuote(prBase)} and delivery.target name the same branch: ` +
+          `${deliveryEffective(delivery, "target", target)}, and letter case makes no difference here. Agents push ` +
+          `delivery.target and never merge into delivery.pr_base, so set one of the two to another branch`,
+      );
+    }
+    for (const [key, name] of [
+      ["target", target],
+      ["pr_base", prBase],
+    ] as const) {
+      const problem = name === null ? null : deliveryRefPrefixProblem(name);
+      if (problem === null) continue;
+      findings.push(
+        `delivery.${key} ${deliveryQuote(name)} cannot be used with delivery.model "${model}": ${problem}. Set ` +
+          `delivery.${key} to a plain branch name, for example ${key === "target" ? `"develop"` : `"main"`}`,
+      );
+    }
+  } else if (prBase !== null && (model !== null || !deliveryHas(delivery, "model"))) {
     findings.push(
-      `delivery.model "integration-branch" does not go with delivery.push_main true: choosing integration-branch is ` +
-        `already the permission to push the integration branch and the batch branches, and nothing else. Remove ` +
-        `delivery.push_main, or set it to false`,
+      `delivery.pr_base is ${deliveryQuote(prBase)}, but ` +
+        `${model === null ? "delivery.model is absent" : `delivery.model is "${model}"`}; only delivery.model ` +
+        `"${DELIVERY_PR_BASE_MODEL}" uses delivery.pr_base. Remove delivery.pr_base, or set delivery.model to ` +
+        `"${DELIVERY_PR_BASE_MODEL}"`,
     );
   }
 
@@ -331,7 +439,8 @@ export function parseDeliveryConfig(config: unknown): DeliveryConfigResult {
     flow === null ||
     merger === null ||
     review === null ||
-    mergeStyle === null
+    mergeStyle === null ||
+    target === null
   ) {
     return { kind: "invalid", findings };
   }
@@ -379,6 +488,16 @@ export function deliveryFlowIsLocalMain(result: DeliveryConfigResult): boolean {
  */
 export function deliveryIsIntegrationBranch(result: DeliveryConfigResult): boolean {
   return result.kind === "ok" && result.value.model === "integration-branch";
+}
+
+/**
+ * The model of a setting: its label when it has one, else the model its flow describes, `trunk` for `local-main` and
+ * `github-flow` for `pr` (51 D-20). null for an absent or invalid setting. This is a description for people, for
+ * example in a notice: no permission may be taken from it. The predicates above are the only readers of a permission.
+ */
+export function deliveryModelOf(result: DeliveryConfigResult): DeliveryModel | null {
+  if (result.kind !== "ok") return null;
+  return result.value.model ?? (result.value.flow === "local-main" ? "trunk" : "github-flow");
 }
 
 // ── The ticket route: a `## Delivery` section that only tightens (plan 47.1-09, DLV-09; 47.1 D-14) ─────────

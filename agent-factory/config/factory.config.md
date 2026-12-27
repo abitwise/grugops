@@ -337,7 +337,7 @@ The structure validator checks this shape through `scripts/consult-model.ts`, th
 
 ### delivery sub-fields
 
-The `delivery` object sets how finished work lands. Every key is optional; any other key is refused by name, with the allowed set quoted back. The shipped configuration file carries no `delivery` key, so absence is the default: a pull request that a human merges, after an agent code review in the gate. A present `delivery` object reads each missing key as its default below.
+The `delivery` object sets how finished work lands. Every key is optional; any other key is refused by name, with the allowed set quoted back. The shipped configuration file carries no `delivery` key, so absence is the default: a pull request that a human merges, after an agent code review in the gate. A present `delivery` object reads each missing key as its default below. `model` and `pr_base` have no default: when one of them is missing, it is only absent.
 
 | Key | Allowed values | Default | Meaning |
 |-----|----------------|---------|---------|
@@ -350,19 +350,31 @@ The `delivery` object sets how finished work lands. Every key is optional; any o
 | `target` | a branch name | `main` | The branch work lands on. 1 to 200 characters from A-Z, a-z, 0-9, `.`, `_`, `/` and `-`; it does not start with `-` or `/`, does not end with `/`, `.` or `.lock`, holds no `..` or `//`, has no part that starts with `.` or ends with `.lock`, and is not `HEAD`. The rule is narrower than git's own, so a value can never read as a command option or a revision expression. |
 | `pr_base` | a branch name | none | The branch the git host protects, into which agents never merge. Only `model: integration-branch` uses it. The name rule is the one of `target`. |
 
+`model` names one of three branching models. Each has one shape, and the structure validator refuses any other by naming the keys that do not fit:
+
+| Model | What must be set | What is refused | What the agent may push besides its working branches |
+|-------|------------------|-----------------|------------------------------------------------------|
+| `model: trunk` | `flow: local-main` and `merger: agent` | `flow: pr`, `merger: human` and any `pr_base` | The `target` branch, only with `push_main: true`. |
+| `model: github-flow` | Nothing more. An absent `flow` counts as `pr`. | `flow: local-main`, `push_main: true` and any `pr_base` | Nothing. |
+| `model: integration-branch` | `flow: local-main`, `merger: agent` and `pr_base`, with `target` as the integration branch | `flow: pr`, `merger: human`, `push_main: true`, no `pr_base`, a `pr_base` that is `target` in any letter case, and a `target` or `pr_base` that is `grugops` or starts with `refs/`, `heads/`, `remotes/` or `grugops/` | The `target` branch and the batch branches, which carry landed work to `pr_base`. |
+
+`model` is a label that is checked and never fills in a key. With no `model` the setting works as before, and it describes a model by its flow: `flow: local-main` reads as trunk and `flow: pr` as github-flow. No permission comes from that description.
+
+`pr_base` is the branch the git host protects and agents never merge into. A human merges the pull requests into it.
+
 The setting changes only how finished work lands. Agents still work on a `grugops/<workflow>-<id>` branch, and Workflow 05 runs the gate and the agent code review before any merge.
 
 With no `delivery` key, work lands as before: a pull request that a human merges. The one change is that the agent code review now runs in every gate.
 
 `flow: local-main` needs `merger: agent`. With a human merger it is only a manual local merge, so the structure validator refuses that pairing and says how to fix it.
 
-`push_main` is the separate opt-in for pushing the target branch to the remote. A local merge does not push.
+`push_main` is the separate opt-in for pushing the target branch to the remote. A local merge does not push. Under `model: integration-branch` the model is itself the permission to push the integration branch and the batch branches, and nothing else, so `push_main: true` is refused beside it.
 
 No mode or compliance setting limits these values. `mode: enterprise` and a set `compliance_regime` accept every value above, and the setting behaves the same in every mode.
 
 Only a named human chooses or changes `delivery`. An agent writes it only when a named human asks for the change in the session, and the change is recorded as a `decision` note stamped `human:<name>` per Workflow 16. Workflows 00 and 01 hold the steps for asking.
 
-Workflows 04 and 05 read `delivery` from the copy committed on the `target` branch and from the working branch, and use the stricter value key by key (Workflow 05 step 7). A looser setting therefore takes effect only once a commit carrying it is on `target`. An agent never lands a working branch that loosens `delivery` or changes its `target` or `merge_style` (Workflow 05 step 8).
+Workflows 04 and 05 read `delivery` from the copy committed on the `target` branch and from the working branch, and use the stricter value key by key (Workflow 05 step 7). A looser setting therefore takes effect only once a commit carrying it is on `target`. An agent never lands a working branch that loosens `delivery` or changes its `model`, `pr_base`, `target` or `merge_style` (Workflow 05 step 8).
 
 Be precise about what this rests on. An agent that can write the configuration can change the delivery setting. The named-human rule rests on that prose rule, a `human:<name>` decision note and git history, not on a mechanism. No ask rule guards an edit of the file. This is the same prose-tier residual the checkpoint tiers describe above.
 
@@ -402,7 +414,7 @@ The same holds for the gate / test-first / security / memory dials documented ab
 
 A missing `consult` object means a consult runs in `single` mode, and only when a role or a human asks for one. A missing `consult` key is never an error.
 
-A missing `delivery` object means today's posture: `flow: pr`, `merger: human`, `review: agent`, `merge_style: squash`, `push_main: false` and `target: main`, so work lands as a pull request that a human merges. A missing `delivery` key is never an error.
+A missing `delivery` object means today's posture: `flow: pr`, `merger: human`, `review: agent`, `merge_style: squash`, `push_main: false` and `target: main`, so work lands as a pull request that a human merges. `model` and `pr_base` have no default, so a missing one names no model and no protected base. A missing `delivery` key is never an error by itself: a `model` that is present can need a key, and the structure validator then names it.
 
 A missing `upstream` object means grugops reads no upstream source, which is the behavior of a repository that declares none. With no `upstream` key, `node tools/grugops/upstream.js requests` uses the default of 10 days, and prints an `UNKNOWN - verify` line for any build request on file, because its source is not declared.
 

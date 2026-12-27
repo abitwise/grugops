@@ -4943,6 +4943,8 @@ const REMOVAL_EXEMPT: readonly ExemptRow[] = [
   // Plan 47.1-06 (2026-12-09, DLV-02, D-29): install/delivery.ts DELIVERY_OPEN_PR_RETIRED, the sentence the validator
   // and the installer's read-only `retired-key` report both print, tells the user to delete a retired config key.
   ["delivery.ts", "<module>", "delete the key", 1, "the retired `checkpoints.open_pr` key in the user's own .grugops/factory.config.json (the user deletes it; the installer never writes that file)"],
+  // Plan 51-01 (2026-12-27, BRANCH-01, BRANCH-02): parseDeliveryConfig's findings for a key that does not fit the model.
+  ["delivery.ts", "parseDeliveryConfig", "remove delivery", 3, "a `delivery.push_main` or `delivery.pr_base` key that does not fit `delivery.model` in the user's own .grugops/factory.config.json (the user removes it; the validator only reports it)"],
 ];
 const removalKey = (module: string, fn: string, clause: string): string => `${module} :: ${fn} :: ${clause}`;
 
@@ -5018,11 +5020,14 @@ describe("D-37: the widened removal-matcher census, by search over every printed
     // MOVED 156 -> 157, table 108 -> 109, delivery.ts 0 -> 1 ON 2026-12-09 BY PLAN 47.1-06 (DLV-02, D-29): the shared
     // retired-key sentence DELIVERY_OPEN_PR_RETIRED tells the user to delete `checkpoints.open_pr` from their own
     // config (measured: "delivery.ts :: <module> :: delete the key (1)").
-    expect(hits.length, "the hit count moved").toBe(157);
-    expect(REMOVAL_EXEMPT.length, "the exempt table size moved").toBe(109);
+    // MOVED 157 -> 160, table 109 -> 110, delivery.ts 1 -> 4 ON 2026-12-27 BY PLAN 51-01 (BRANCH-01, BRANCH-02): the
+    // findings that tell the user to remove `push_main` or `pr_base` from their own config when it does not fit
+    // `delivery.model` (measured: "delivery.ts :: parseDeliveryConfig :: remove delivery (3)").
+    expect(hits.length, "the hit count moved").toBe(160);
+    expect(REMOVAL_EXEMPT.length, "the exempt table size moved").toBe(110);
     expect(countBy(hits, (h) => h.module), "per-module hits").toEqual({
       "checkpoint-ask-rules.ts": 1,
-      "delivery.ts": 1,
+      "delivery.ts": 4,
       "install-marker.ts": 2,
       "install.ts": 67,
       "state-migrate.ts": 2,
