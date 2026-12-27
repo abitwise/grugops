@@ -4547,6 +4547,17 @@ const AM_RECORD = [
 ];
 const AM_HEAD_AGAIN = "Read the head again with `gh pr view <n> --json headRefOid`.";
 const AM_NOT_T = "When it is not T, stop with `AWAITING_HUMAN_MERGE`.";
+// 2026-12-27, plan 51-13 (R-51-02, R-51-08): the last read of the branch a merge goes into, right before the merge. It does
+// not rest on what step 7 found, because a clone that is old or lacks the base finds nothing there (RES-1).
+const AM_HOST_COPY = [
+  "Then read `target` as the host has it now, also when step 7 says that the integration-branch model is not in force.",
+  "Run `git fetch <remote> refs/heads/<target>:refs/remotes/<remote>/<target>`, then `git show refs/remotes/<remote>/<target>:.grugops/factory.config.json`.",
+  "When the fetch fails, or that copy is there and cannot be read, stop with `AWAITING_HUMAN_MERGE`.",
+  "When that copy names `target` itself as `pr_base`, do not merge: a human chose the model, and the copies step 7 read do not show it.",
+  "Stop with `AWAITING_HUMAN_MERGE`, and run step 7 again before any other landing.",
+  "The Orchestrator tells the human that `target` is the base of the model and that the ticket belongs on the integration branch.",
+  "No such file on that branch, or a copy that does not name `target` as `pr_base`, changes nothing here.",
+];
 const AM_MERGE = [
   "Merge the pull request through the host with `gh pr merge <n> --match-head-commit <T>`.",
   "Add `--squash` for `squash`, `--merge` for `merge` and `--rebase` for `ff`.",
@@ -4597,6 +4608,7 @@ const AGENT_MERGE = [
   ...AM_RECORD,
   AM_HEAD_AGAIN,
   AM_NOT_T,
+  ...AM_HOST_COPY,
   ...AM_MERGE,
   ...AM_REFUSED,
   ...AM_STATE_HEAD,
@@ -4615,8 +4627,10 @@ const RB_STATE = [
   "It holds too when the pull request's state is not `MERGED`, or its head is not T, after the merge command.",
   "A refused merge does not stop the landing when the state then reads `MERGED` and the head is T.",
 ];
+// 2026-12-27, plan 51-13 (R-51-02, R-51-08): the stop of the last read before the merge.
+const RB_HOST_COPY = "It holds as well when the last read of `target` before the merge fails, or shows that `target` names itself as `pr_base`.";
 /** Every sentence of the host-refusal stop bullet after its "- ", in order. */
-const REFUSED_BULLET = [...RB_OPEN, RB_BASE_HEAD, RB_HEAD_RETRY, ...RB_WAIT, ...RB_STATE];
+const REFUSED_BULLET = [...RB_OPEN, RB_BASE_HEAD, RB_HEAD_RETRY, ...RB_WAIT, RB_HOST_COPY, ...RB_STATE];
 
 /** The agent-merge paragraph of Workflow 05 step 8: the line of `## Steps` that opens with `AM_LEAD`. */
 function agentMerge(): string {
@@ -4727,7 +4741,7 @@ describe("the required-check wait names its pause, reads the head as T before an
     expect(first).toBeLessThan(p.indexOf("gh pr checks"));
     expect(p.indexOf("gh pr checks")).toBeLessThan(p.indexOf(AM_HEAD_AGAIN));
     expect(p.indexOf(AM_HEAD_AGAIN)).toBeLessThan(p.indexOf("gh pr merge <n>"));
-    expect(p).toContain([AM_HEAD_AGAIN, AM_NOT_T, AM_MERGE[0]].join(" "));
+    expect(p).toContain([AM_HEAD_AGAIN, AM_NOT_T, ...AM_HOST_COPY, AM_MERGE[0]].join(" "));
   });
 
   it("G-47.1-12 WR-09: a no-checks line gets one pause the host allows, inside the 10-minute limit, and no pause counts the first line as the second", () => {
@@ -4819,7 +4833,7 @@ describe("the agent merge reports LANDED only on a merged pull request, retries 
     expect(p).toContain([AM_RECORDS, AM_HEAD_READ, ...AM_RETRY, AM_WAIT_START].join(" "));
     expect(p).toContain(AM_LIMIT);
     expect(p).not.toContain("counts from the first run");
-    expect(p).toContain([AM_HEAD_AGAIN, AM_NOT_T, AM_MERGE[0]].join(" "));
+    expect(p).toContain([AM_HEAD_AGAIN, AM_NOT_T, ...AM_HOST_COPY, AM_MERGE[0]].join(" "));
     expect(occurrences(p, AM_NOT_T)).toBe(1);
     expect(occurrences(WF05, "--json headRefOid")).toBe(2);
   });
@@ -4833,7 +4847,7 @@ describe("the agent merge reports LANDED only on a merged pull request, retries 
 
   it("G-47.1-14 WR-13: the stop bullet counts a first no-checks line as the second only after a refused pause", () => {
     const b = refusedBullet();
-    expect(b).toContain([...RB_WAIT.slice(-2), RB_STATE[0]].join(" "));
+    expect(b).toContain([...RB_WAIT.slice(-2), RB_HOST_COPY, RB_STATE[0]].join(" "));
     expect(b).not.toContain("line it takes as the second");
   });
 });
@@ -5091,7 +5105,7 @@ describe("the frozen stop bullet names the no-checks line by how it starts, and 
     expect(occurrences(WF05, "a second line starting")).toBe(1);
     expect(b).not.toContain("reported` line");
     expect(RB_WAIT).toHaveLength(4);
-    expect(b).toContain([RB_BASE_HEAD, RB_HEAD_RETRY, ...RB_WAIT, ...RB_STATE].join(" "));
+    expect(b).toContain([RB_BASE_HEAD, RB_HEAD_RETRY, ...RB_WAIT, RB_HOST_COPY, ...RB_STATE].join(" "));
   });
 });
 
@@ -5442,6 +5456,7 @@ describe("step 7 reads the base's copy as a third one, and step 8 keeps four key
       "A known limit: the lookup finds nothing when this clone holds no copy of the base in which the base names itself.",
       "The branch is then missing here, its copy is older than the merge that brought the model, or it is on another remote than `target`.",
       "When neither of the two copies names the model either, they decide alone.",
+      "One read is left then: right before an agent merges a pull request, step 8 fetches the branch it goes into and reads that branch's own copy.",
     ]);
   });
 
@@ -6708,5 +6723,36 @@ describe("the ways into Workflow 21 (plan 51-09; D-08, D-11, D-12, BRANCH-04)", 
       "This merge, or the squash commit, is the one write an agent makes to `target`. " +
         "The integration-branch model adds only the fast-forwards its own paragraphs and Workflow 21 name.",
     );
+  });
+});
+
+// Plan 51-13 (D-24, 2026-12-27): the fixes after the two red-team passes. Each case is named after what the attack did, and
+// the attack run again stands in .planning/phases/51-branching-model/51-13-FIXES.md. The git behavior is in
+// scripts/integration-branch-git.test.ts. RES-1 is an open residual risk, on which no human has ruled.
+describe("the red-team fixes: an agent's merge of a ticket's pull request (plan 51-13; R-51-02, R-51-08)", () => {
+  /** The place of `text` in the agent-merge paragraph, which has to hold it. */
+  const at = (text: string): number => {
+    const i = agentMerge().indexOf(text);
+    expect(i, `the agent-merge paragraph does not say "${text}"`).toBeGreaterThanOrEqual(0);
+    return i;
+  };
+
+  it("R-51-02: an agent in a clone that never fetched the chosen model reads the branch on the host right before it merges, and stops when that branch is the base", () => {
+    expect(at("git show refs/remotes/<remote>/<target>:.grugops/factory.config.json")).toBeGreaterThan(at("gh pr checks"));
+    expect(at("When that copy names `target` itself as `pr_base`, do not merge")).toBeLessThan(at("gh pr merge <n>"));
+    expect(at("also when step 7 says that the integration-branch model is not in force")).toBeLessThan(at("gh pr merge <n>"));
+    expect(at("When the fetch fails, or that copy is there and cannot be read, stop with `AWAITING_HUMAN_MERGE`.")).toBeLessThan(at("gh pr merge <n>"));
+    expect(refusedBullet()).toContain(RB_HOST_COPY);
+  });
+
+  it("R-51-08: an agent in a clone without the base, whose two copies were changed, still gets the base's own copy, because the fetch gives both names in full", () => {
+    expect(at("`git fetch <remote> refs/heads/<target>:refs/remotes/<remote>/<target>`")).toBeLessThan(at("git show refs/remotes/<remote>/<target>:"));
+    expect(at("git show refs/remotes/<remote>/<target>:")).toBeLessThan(at("gh pr merge <n>"));
+  });
+
+  it("D-20: in a repository that never chose the model, that read is one fetch at the merge and no new question", () => {
+    expect(at("No such file on that branch, or a copy that does not name `target` as `pr_base`, changes nothing here.")).toBeLessThan(at("gh pr merge <n>"));
+    expect(agentMerge().match(/git fetch/g)).toHaveLength(1);
+    expect(agentMerge()).not.toMatch(/ask the human/i);
   });
 });

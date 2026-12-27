@@ -45,7 +45,7 @@ interface GitCommand {
   /** The workflow that has to hold `text`. */
   readonly workflow: Workflow;
   /** The plan that puts `text` there and adds the check for it; "before 51" was there already. */
-  readonly plan: "before 51" | "51-04" | "51-05" | "51-06" | "51-07";
+  readonly plan: "before 51" | "51-04" | "51-05" | "51-06" | "51-07" | "51-13";
 }
 
 const COMMANDS = {
@@ -84,6 +84,12 @@ const COMMANDS = {
     text: "git fetch <remote> refs/heads/<target>:refs/remotes/<remote>/<target>",
     workflow: "05-pr-quality-gate.md",
     plan: "51-04",
+  },
+  /** The host's own copy of the branch a ticket's pull request goes into, read right before an agent merges it. */
+  showTarget: {
+    text: "git show refs/remotes/<remote>/<target>:.grugops/factory.config.json",
+    workflow: "05-pr-quality-gate.md",
+    plan: "51-13",
   },
   /** The address a push goes to, which can be another one than the address of a fetch. */
   pushAddress: { text: "git remote get-url --push <remote>", workflow: "05-pr-quality-gate.md", plan: "51-05" },
@@ -456,6 +462,15 @@ describe("the commands these cases run stand in the workflow text (51-04)", () =
     }
   });
 
+  it("Workflow 05 holds the read of the branch a merge goes into (51-13)", () => {
+    const here = entries.filter((c) => c.plan === "51-13");
+    expect(here).toHaveLength(1);
+    for (const { text, workflow } of here) {
+      expect(workflow).toBe("05-pr-quality-gate.md");
+      expect(GATE, `Workflow 05 does not hold \`${text}\``).toContain(`\`${text}\``);
+    }
+  });
+
   it("Workflow 04 holds the commands of a ticket branch's start and its first push (51-06)", () => {
     const here = entries.filter((c) => c.workflow === "04-ticket-to-pr.md");
     expect(here).toHaveLength(4);
@@ -709,6 +724,64 @@ describe("the lookup for the base (51-04; BRANCH-06, D-20)", () => {
     expect(lookup(world, work)).toMatchObject({ status: 1, out: "" });
     expect(world.run(work, "fetchBase").status).toBe(0);
     expect(lookup(world, work).count).toEqual(["origin/main"]);
+  });
+});
+
+describe("the read right before an agent merges a ticket's pull request (51-13; R-51-02, R-51-08, residual risk RES-1)", () => {
+  /** A setting without the model in which an agent merges pull requests into `main`. */
+  const OLD_SETTING = `${JSON.stringify({ delivery: { flow: "pr", merger: "agent", target: "main" } }, null, 2)}\n`;
+  const INTO_MAIN = { "<target>": "main" };
+  /** The branch a copy of the setting names as the base, or null when it names none. */
+  const baseIn = (text: string): string | null => (JSON.parse(text) as { delivery: { pr_base?: string } }).delivery.pr_base ?? null;
+  /** The read of the workflow text: the fetch, then the copy of the branch the merge goes into. */
+  const read = (world: World, cwd: string): Answer => {
+    const fetched = world.run(cwd, "fetchTarget", INTO_MAIN);
+    expect(fetched.status, fetched.out).toBe(0);
+    return world.run(cwd, "showTarget", INTO_MAIN);
+  };
+
+  it("R-51-02: a clone older than the chosen model finds nothing in the lookup, and the read shows that the branch is the base", () => {
+    const world = new World({ "readme.txt": "start\n", [CONFIG]: OLD_SETTING });
+    const work = world.clone("work");
+    const human = world.clone("human");
+    world.commit(human, { [CONFIG]: WITH_MODEL }, "choose the model");
+    world.git(human, "push", "-q", "origin", "main:refs/heads/main");
+
+    expect(lookup(world, work)).toMatchObject({ status: 1, out: "" });
+    expect(baseIn(world.show(work, "main", CONFIG))).toBeNull();
+    expect(baseIn(read(world, work).out)).toBe("main");
+    // From now on the lookup of step 7 finds the base in this clone too.
+    expect(lookup(world, work).count).toEqual(["origin/main"]);
+  });
+
+  it("R-51-08: a clone without the base, with the setting changed in both copies: the lookup names no base, and the read shows it", () => {
+    const { world } = withModel();
+    const narrow = world.clone("narrow", "--single-branch", "-b", "develop");
+    world.commit(narrow, { [CONFIG]: OLD_SETTING }, "take the model out");
+    world.git(narrow, "switch", "-q", "-c", "grugops/ticket-to-pr-T-2");
+    expect(lookup(world, narrow).count).toEqual([]);
+    for (const ref of ["develop", "HEAD"]) expect(baseIn(world.show(narrow, ref, CONFIG))).toBeNull();
+    expect(baseIn(read(world, narrow).out)).toBe("main");
+    expect(lookup(world, narrow).count).toEqual(["origin/main"]);
+  });
+
+  it("D-20: a branch that never held the model names no base, with and without the file", () => {
+    const world = new World({ "readme.txt": "start\n", [CONFIG]: OLD_SETTING });
+    expect(baseIn(read(world, world.clone("work")).out)).toBeNull();
+    // The fetch goes through and the file is missing: the branch names no base.
+    const bare = new World();
+    expect(read(bare, bare.clone("work")).status).not.toBe(0);
+  });
+
+  it("an old clone whose agents push `main` needs no such read: git refuses that push once the human's configuration is on the host", () => {
+    const world = new World({ "readme.txt": "start\n", [CONFIG]: OLD_SETTING });
+    const work = world.clone("work");
+    const human = world.clone("human");
+    const chosen = world.commit(human, { [CONFIG]: WITH_MODEL }, "choose the model");
+    world.git(human, "push", "-q", "origin", "main:refs/heads/main");
+    world.commit(work, { "t-1.txt": "ticket 1\n" }, "land T-1");
+    expect(world.run(work, "pushTarget", INTO_MAIN).status).not.toBe(0);
+    expect(world.at(world.host, MAIN)).toBe(chosen);
   });
 });
 
