@@ -448,6 +448,45 @@ describe("install/README.md section 5 sets up the host for each branching model 
     expect(text).toContain("managing-github-actions-settings-for-a-repository");
   });
 
+  it("R-51-01: the guide says which direct push to the base the host refuses, and that the push of an open batch's commits was not tried on a host", () => {
+    // A named human changed the wording of 51 D-15 on 2026-12-27 (51-14-RULINGS.md, R-51-01).
+    const text = flatPart(modelHeading("integration-branch"));
+    const start = text.indexOf("**A direct push to the base.**");
+    expect(start).toBeGreaterThan(-1);
+    const paragraph = text.slice(start, text.indexOf(" **", start + 30));
+    expect(paragraph).toContain("GitHub documents that a change of such a branch has to belong to a pull request, so it refuses a push that belongs to none.");
+    expect(paragraph).toContain('"The pull request doesn\'t necessarily have to be approved, but it must be opened."');
+    expect(paragraph).toContain("While a batch pull request with 0 required approvals is open, its commits do belong to one.");
+    expect(paragraph).toContain("Whether the host then takes a direct push of those commits to `pr_base` is `UNKNOWN - verify`");
+    expect(paragraph).toContain("No grugops text gives an agent leave for such a push.");
+    expect(paragraph).toContain("not a security boundary");
+  });
+
+  it("R-51-01: no sentence of the guide or the commit convention says that the host refuses every push to the base", () => {
+    const guide = read("install/README.md").replace(/\s+/g, " ");
+    const convention = read("agent-factory/_commit-convention.md").replace(/\s+/g, " ");
+    for (const old of [
+      "because every change to it then needs one",
+      "the host still refuses a push to a base that requires a pull request",
+      "What stops a push to the base is the pull request requirement on the git host",
+      "refuse a direct push",
+    ]) {
+      expect(guide, old).not.toContain(old);
+      expect(convention, old).not.toContain(old);
+    }
+    expect(flatPart(modelHeading("trunk"))).toContain("because every change to it then has to belong to one, and this work does not");
+    expect(flatPart(modelHeading("integration-branch"))).toContain(
+      "In a clone with this gap the host still refuses a push to `pr_base` that belongs to no pull request.",
+    );
+    expect(flatPart(ASK_RULES)).toContain(
+      "The pull request requirement on the git host refuses a push to the base that belongs to no pull request. " +
+        "For a push of the commits of an open batch with 0 required approvals, the host's answer is `UNKNOWN - verify`",
+    );
+    expect(convention).toContain(
+      "Whether a host also refuses a direct push of the commits of an open pull request that needs no approval is `UNKNOWN - verify`, and no grugops text gives an agent leave for one.",
+    );
+  });
+
   it("the solo-owner part says what the host does not stop (51 D-02, D-04; threat T-51-50)", () => {
     const text = flatPart(OWNER);
     expect(text).toContain("GitHub does not let the author of a pull request approve it");
