@@ -358,7 +358,7 @@ Plans:
   4. Under `integration-branch`, Workflow 05's stricter-of-two delivery read takes the fetched base branch as a third input, and an agent never lands a branch that changes `model`, `pr_base` or `target` (BRANCH-02, BRANCH-06)
   5. `install/README.md` §5 gives the git-host setup for each model, including the solo-owner approval limit and the ask rules that still cover pushes to `pr_base`; Workflows 00 and 20 say who fills a bootstrap `UNKNOWN - verify` stack item after a named human lifts the floor stop and how it is recorded, and Workflow 00 drafts `greenfield-plan.md` before writing into it (BRANCH-09, TIDY-02)
 
-**Plans:** 3/14 plans executed
+**Plans:** 4/14 plans executed
 
 Plans:
 **Wave 1**
@@ -371,7 +371,7 @@ Plans:
 - [x] 51-03-PLAN.md — the ask rules of the model (force pushes, pushes that name `pr_base`, `gh pr merge` kept), installer and uninstaller reports, measured evidence (BRANCH-09)
 
 **Wave 4** *(blocked on Wave 3 completion)*
-- [ ] 51-04-PLAN.md — real-git evidence, and Workflow 05 step 7: the third delivery copy, found on the base branch itself so that a removed label changes nothing (BRANCH-02, BRANCH-05, BRANCH-06)
+- [x] 51-04-PLAN.md — real-git evidence, and Workflow 05 step 7: the third delivery copy, found on the base branch itself so that a removed label changes nothing (BRANCH-02, BRANCH-05, BRANCH-06)
 
 **Wave 5** *(blocked on Wave 4 completion)*
 - [ ] 51-05-PLAN.md — Workflow 05 step 8: the same base checks before every landing, push and merge on both routes, the upstream trap, the hold, base changes with their history (BRANCH-03, BRANCH-05)
@@ -445,7 +445,7 @@ Plans:
 |-------|-----------|----------------|--------|-----------|
 | 49. Safe runs, recovery and claim check | v3.2 | 24/24 | Closed by human decision D-35 (verification gaps_found 27/29, no override; round-5 review rows to backlog 999.19) | 2026-12-19 |
 | 50. Windows CI green | v3.2 | 24/24 | Complete    | 2026-12-25 |
-| 51. Branching model | v3.2 | 3/14 | In Progress | - |
+| 51. Branching model | v3.2 | 4/14 | In Progress | - |
 | 52. Host roadmap | v3.2 | 0/0 | Not started | - |
 | 53. Dynamic role, multi-host red-team and release 3.2.0 | v3.2 | 0/0 | Not started | - |
 
