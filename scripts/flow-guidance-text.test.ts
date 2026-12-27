@@ -21,6 +21,7 @@ import { join } from "node:path";
 import { APPROVED_STEP_VERBS } from "./check-imperative-lexicon.js";
 import { SAFETY_FLOORS } from "./audit-model.js";
 import { listRoles } from "./kit-model.js";
+import { DELIVERY_MODELS, parseDeliveryConfig } from "../install/delivery.js";
 
 const ROOT = join(import.meta.dirname, "..");
 const WF17 = readFileSync(join(ROOT, "agent-factory/workflows/17-task-claim.md"), "utf8");
@@ -3443,6 +3444,12 @@ describe("no workflow Commit line says humans hold both (47.1-07)", () => {
 describe("asking and changing delivery (47.1-08)", () => {
   const WF00 = readFileSync(join(ROOT, "agent-factory/workflows/00-bootstrap-greenfield.md"), "utf8");
   const step12 = (): string => step(WF00, 12);
+  /** The indented paragraph below step 12 that opens with the bold lead `lead` (plan 51-09). */
+  const after = (lead: string): string => {
+    const line = section(WF00, "Steps").split("\n").find((l) => l.startsWith(`   **${lead}**`));
+    expect(line, `no "${lead}" paragraph under step 12`).toBeDefined();
+    return line as string;
+  };
 
   it("step 12 follows step 11 and opens with an approved step verb", () => {
     expect(step(WF00, 11)).toContain("Confirm `.grugops/factory.config.json` is present.");
@@ -3450,31 +3457,36 @@ describe("asking and changing delivery (47.1-08)", () => {
     expect(APPROVED_STEP_VERBS).toContain(first);
   });
 
-  it("asks the one question with four numbered answers (D-19)", () => {
+  // Moved 2026-12-27, plan 51-09 (D-18, BRANCH-08): the question asks for the branching model, and its answers are the
+  // three models. "How should finished work land?" and its four answers are gone. That "Choose each `delivery` key in
+  // turn" is no longer a numbered answer is planner assumption PA-5, on which no human has ruled.
+  it("asks the one question with three numbered answers (D-19; 51 D-18)", () => {
     const s = step12();
-    expect(s).toContain("Otherwise ask the human once the question quoted below this step, and offer four answers.");
-    // The question is a quoted line under step 12, not part of the step sentence: its "should" is the
-    // human-facing wording D-19 fixed, and WP-05 refuses a modal inside a procedural step line.
+    expect(s).toContain("Otherwise ask the human once the question quoted below this step, and offer three answers.");
+    // The question is a quoted line under step 12, not part of the step sentence.
     const lines = section(WF00, "Steps").split("\n");
     const at = lines.findIndex((l) => l.startsWith("12. "));
-    expect(lines[at + 1]).toBe("   > How should finished work land?");
-    expect(WF00.split("How should finished work land?")).toHaveLength(2);
-    expect(s).toContain("(1) A pull request a human merges, the default.");
-    expect(s).toContain("(2) A pull request an agent merges, where the git host allows it.");
-    expect(s).toContain("(3) A fast flow, where an agent merges into the local `target` branch.");
-    expect(s).toContain("(4) Choose each `delivery` key in turn.");
+    expect(lines[at + 1]).toBe("   > Which branching model does this project follow?");
+    expect(WF00.split("Which branching model does this project follow?")).toHaveLength(2);
+    expect(WF00).not.toContain("How should finished work land?");
+    expect(s).toContain("(1) `github-flow`, the default: each ticket is its own pull request.");
+    expect(s).toContain("(2) `trunk`: agents merge finished tickets into the main branch, without a pull request.");
+    expect(s).toContain("(3) `integration-branch`: agents merge finished tickets into a branch such as `develop`.");
+    expect(s).toContain("One pull request per batch, which a human merges, then brings them to the protected main branch.");
+    expect(s).not.toContain("(4)");
   });
 
-  it("after answer 3 asks only `push_main` and `merge_style`, with their defaults (D-19)", () => {
-    const s = step12();
-    expect(s).toContain("After answer 3, ask only two more questions");
-    expect(s).toContain("`push_main`, default no");
-    expect(s).toContain("`merge_style`, default squash");
+  // Moved 2026-12-27, plan 51-09 (D-18): the two questions belong to `trunk`, answer 2, in the paragraph below the step.
+  it("after answer 2 asks only `push_main` and `merge_style`, with their defaults (D-19; 51 D-18)", () => {
+    const s = after("After answer 2, `trunk`.");
+    expect(s).toContain("Ask whether to push the target (`push_main`, default no) and which merge style to use (`merge_style`, default squash).");
+    expect(s.match(/\bAsk\b/gi)).toHaveLength(1);
   });
 
+  // Moved 2026-12-27, plan 51-09 (D-18): the suggestion stands in the paragraphs below the step, its commands unchanged.
   it("suggests the repository's default branch as `target` (D-19)", () => {
-    const s = step12();
-    expect(s).toContain("Suggest the repository's default branch as `target`.");
+    expect(after("After answer 2, `trunk`.")).toContain("Suggest the repository's default branch as `target`.");
+    const s = after("The suggested branch and the keys.");
     expect(s).toContain("`git symbolic-ref --short refs/remotes/origin/HEAD`");
     expect(s).toContain("`git config init.defaultBranch`");
   });
@@ -3485,10 +3497,12 @@ describe("asking and changing delivery (47.1-08)", () => {
     expect(s).toContain("When `.grugops/factory.config.json` already has a `delivery` key, skip this step and never ask again.");
   });
 
-  it("maps answer 3 onto `flow: local-main` with `merger: agent`, the pairing the validator accepts", () => {
-    const s = step12();
-    expect(s).toContain("`factory.config.md`");
-    expect(s).toContain("Answer 3 always pairs `flow: local-main` with `merger: agent`");
+  // Moved 2026-12-27, plan 51-09 (D-18): two answers land on a local branch now, and each names both keys.
+  it("maps answers 2 and 3 onto `flow: local-main` with `merger: agent`, the pairing the validator accepts", () => {
+    expect(step12()).toContain("Each answer maps onto the keys in the config reference, `factory.config.md`.");
+    for (const lead of ["After answer 2, `trunk`.", "After answer 3, `integration-branch`."]) {
+      expect(after(lead), lead).toContain("`flow: local-main`, `merger: agent`");
+    }
   });
 
   it("writes only from a named human, records a `human:<name>` decision note and commits it (D-20)", () => {
@@ -3530,7 +3544,9 @@ describe("the delivery question reaches brownfield, and existing installs hear o
 
   it("Workflow 01 step 7 points at Workflow 00 step 12, so the question has one home (D-19)", () => {
     expect(step(WF01, 7)).toBe("7. Confirm how finished work lands, per Workflow 00 step 12.");
+    // 2026-12-27, plan 51-09 (D-18): the question's new words, beside the ones it had before.
     expect(WF01).not.toContain("How should finished work land?");
+    expect(WF01).not.toContain("Which branching model does this project follow?");
   });
 
   it("the map skill names both Workflow 00 and Workflow 01, so it reaches the question too (D-19)", () => {
@@ -4017,15 +4033,17 @@ describe("the ticket route reaches Workflow 04, and the working branch is pushed
     );
   });
 
+  // Moved 2026-12-27, plan 51-09 (D-18): the check stands in the paragraph on the suggested branch below step 12, after the
+  // commands that give the suggestion and before the keys are written. Its two sentences are unchanged.
   it("IN-01: step 12 checks the suggested branch against the `target` rule", () => {
-    const s = step(WF00, 12);
+    const s = section(WF00, "Steps").split("\n").find((l) => l.startsWith("   **The suggested branch and the keys.**")) ?? "";
     const check = "When the suggestion breaks the `target` rule in `factory.config.md`, tell the human.";
     const ask = "Then ask the human for a branch name that meets the rule.";
     expect(s).toContain(check);
     expect(s).toContain(ask);
     expect(s.indexOf(check)).toBeGreaterThan(s.indexOf("else `main`."));
     expect(s.indexOf(check)).toBeLessThan(s.indexOf(ask));
-    expect(s.indexOf(ask)).toBeLessThan(s.indexOf("Each answer maps onto the keys"));
+    expect(s.indexOf(ask)).toBeLessThan(s.indexOf("write every key named here"));
   });
 });
 
@@ -6430,5 +6448,159 @@ describe("Workflow 21 takes a batch to the base through a pull request a human m
     expect(section(WF21, "Commit")).toContain(
       "This workflow pushes only the integration branch and the batch branches. It never merges the integration pull request and never deploys.",
     );
+  });
+});
+
+// Plan 51-09 (D-01, D-08, D-11, D-12, D-18 to D-20, D-22, BRANCH-03, BRANCH-04, BRANCH-08, 2026-12-27): setup asks for the
+// branching model, an existing install hears about models once, and the workflows that find work for Workflow 21 name it.
+// That the question offers the three models only is planner assumption PA-5, on which no human has ruled.
+describe("setup asks for the branching model (plan 51-09; D-18 to D-20, D-22, BRANCH-08)", () => {
+  const WF00 = readFileSync(join(ROOT, "agent-factory/workflows/00-bootstrap-greenfield.md"), "utf8");
+  /** Step 12 with the quoted question and every paragraph below it. */
+  const whole = (): string => {
+    const steps = section(WF00, "Steps");
+    const at = steps.indexOf("\n12. ");
+    expect(at, "no step 12").toBeGreaterThanOrEqual(0);
+    return steps.slice(at + 1);
+  };
+  const para = (lead: string): string => {
+    const line = whole().split("\n").find((l) => l.startsWith(`   **${lead}**`));
+    expect(line, `no "${lead}" paragraph under step 12`).toBeDefined();
+    return line as string;
+  };
+  const inOrder = (text: string, sentences: readonly string[]): void => {
+    let at = -1;
+    for (const sentence of sentences) {
+      const next = text.indexOf(sentence, at + 1);
+      expect(next, `the text does not say "${sentence}" after the sentence before it`).toBeGreaterThan(at);
+      at = next;
+    }
+  };
+  const LEADS = ["After answer 1, `github-flow`.", "After answer 2, `trunk`.", "After answer 3, `integration-branch`."];
+
+  it("the answers are the models of install/delivery.ts, each once, with `github-flow` first and the default", () => {
+    const offered = [...step(WF00, 12).matchAll(/\((\d)\) `([^`]+)`/g)].map((m) => [m[1], m[2]]);
+    expect(offered.map(([n]) => n)).toEqual(["1", "2", "3"]);
+    expect(offered.map(([, model]) => model).sort()).toEqual([...DELIVERY_MODELS].sort());
+    expect(offered[0][1]).toBe("github-flow");
+    expect(step(WF00, 12)).toContain("(1) `github-flow`, the default");
+    expect(LEADS.map((l) => /`([^`]+)`/.exec(l)?.[1])).toEqual(offered.map(([, model]) => model));
+  });
+
+  it("the keys each answer writes are the whole setting, and the grammar accepts them", () => {
+    /** The `key: value` pairs in the "Write `model: ...`" sentence of the answer. */
+    const written = (lead: string): Record<string, string> => {
+      const sentence = /Write `model: [^.]*\./.exec(para(lead));
+      expect(sentence, `${lead} does not say what it writes`).not.toBeNull();
+      const keys = [...(sentence as RegExpExecArray)[0].matchAll(/`([a-z_]+)(?:: ([a-z-]+))?`/g)];
+      return Object.fromEntries(keys.map((m) => [m[1], m[2] ?? ""]));
+    };
+    const flow = written(LEADS[0]);
+    expect(flow).toEqual({ model: "github-flow", flow: "pr", merger: "" });
+    const trunk = written(LEADS[1]);
+    expect(trunk).toEqual({ model: "trunk", flow: "local-main", merger: "agent", target: "" });
+    const branch = written(LEADS[2]);
+    expect(branch).toEqual({ model: "integration-branch", flow: "local-main", merger: "agent", target: "", pr_base: "" });
+    const settings = [
+      { ...flow, merger: "human" },
+      { ...flow, merger: "agent" },
+      { ...flow, merger: "human", target: "master" },
+      { ...trunk, target: "main", push_main: false, merge_style: "squash" },
+      { ...trunk, target: "main", push_main: true, merge_style: "ff" },
+      { ...branch, target: "develop", pr_base: "main" },
+    ];
+    for (const delivery of settings) {
+      expect(parseDeliveryConfig({ delivery }), JSON.stringify(delivery)).toMatchObject({ kind: "ok" });
+    }
+    // The sentence that keeps `push_main` out of answer 3 is not decoration: the grammar refuses the pair.
+    expect(parseDeliveryConfig({ delivery: { ...branch, target: "develop", pr_base: "main", push_main: true } }).kind).toBe("invalid");
+    expect(para(LEADS[2])).toContain("Never write `push_main: true` here, because the model itself is the permission to push.");
+  });
+
+  it("answer 1 asks who merges, and a default branch that is not `main` is written as `target`", () => {
+    inOrder(para(LEADS[0]), [
+      "Ask who merges: a human, the default, or an agent, where the git host allows it.",
+      "When the repository's default branch is not `main`, suggest that branch as `target` and write it too.",
+    ]);
+  });
+
+  it("D-19: `develop` is only a suggestion, both lookups come before the write, and an existing branch needs a named human's word", () => {
+    inOrder(para(LEADS[2]), [
+      "This model needs a remote. When `git remote` prints none, say so and offer the other two answers.",
+      "Suggest the repository's default branch as `pr_base`, the protected branch, and `develop` as `target`, the integration branch.",
+      "The human can give any other name the branch rule accepts.",
+      "`git show-ref --verify --quiet refs/heads/develop` and `git ls-remote --exit-code --heads <remote> refs/heads/develop`",
+      "For another name, run both with that name.",
+      "On any other exit of it the answer is not known. Say so, and write nothing yet.",
+      "When either one finds the branch, tell the human that it exists, and ask whether to use it or another name.",
+      "Use an existing branch only on a named human's word, and name that word in the `decision` note.",
+      "Write `model: integration-branch`",
+    ]);
+  });
+
+  it("`model` fills no key in, and a mix no model covers is written without it (planner assumption PA-5)", () => {
+    inOrder(para("The suggested branch and the keys."), [
+      "The same rule holds for `pr_base`.",
+      "`model` fills no key in, so write every key named here.",
+      "When the human asks for a mix that no model covers, set each `delivery` key in turn as the human says, and leave `model` out.",
+    ]);
+  });
+
+  it("D-01, T-51-72: the base exists, a human protects it, and the host line reads `met` before anything is pushed", () => {
+    const host = para("The setup order after answer 3: first the host.");
+    inOrder(host, [
+      "No ticket lands before the end of this order.",
+      "`git ls-remote --exit-code --heads <remote> refs/heads/<pr_base>` exits `0`",
+      "On exit `2` a human creates the branch, because an agent never pushes to `<pr_base>`.",
+      "In a repository with no commit yet, commit the artifacts so far, per `## Commit`.",
+      "Then give the human the command `git push <remote> <commit>:refs/heads/<pr_base>`.",
+      "Next the human sets up the protection of `<pr_base>` on the host.",
+      "Run `node tools/grugops/host-protection.js --pr-base <pr_base>`.",
+      "Go on only when it prints a line that starts `integration-base <pr_base>: met`",
+      "Otherwise tell the human what the lines name, and push nothing.",
+    ]);
+    const all = whole();
+    expect(all.indexOf("host-protection.js --pr-base <pr_base>")).toBeLessThan(all.indexOf("`git push <remote> <branch>:refs/heads/<branch>`"));
+  });
+
+  it("T-51-46, T-51-47: the configuration reaches the base through a pull request a human merges, and only then Workflow 21 sets the branch up", () => {
+    inOrder(whole(), [
+      "**The setup order after answer 3: first the host.**",
+      "**Then the configuration.** Fetch the base with the command of Workflow 05 step 7.",
+      "Choose a working branch that holds nothing the base does not need.",
+      "`git merge-base --is-ancestor <remote>/<pr_base> <branch>` then exits `0`",
+      "Otherwise cut a new one with `git switch --no-track -c grugops/<workflow>-<id> <remote>/<pr_base>`.",
+      "Never use a branch that was cut from an existing `develop`.",
+      "Push it with `git push <remote> <branch>:refs/heads/<branch>`.",
+      "Open a pull request from that branch into `<pr_base>`. A human merges it.",
+      "**Last the integration branch.** After that merge, follow `## Setup` of `agent-factory/workflows/21-integration-branch.md`.",
+      "It brings an existing one, such as a `develop` without this configuration, in step with the base.",
+      "A later change to this model, or under it, takes the same way, `<pr_base>` first.",
+    ]);
+  });
+
+  it("the setting takes effect under answer 3 once it is on both branches, after the sentence about `target`", () => {
+    inOrder(step(WF00, 12), [
+      "Tell the human a looser `delivery` takes effect once its commit lands on `target`.",
+      "Answer 3 takes effect once the configuration is on both branches.",
+      "After each write, tell the human to re-run the installer",
+    ]);
+  });
+
+  it("D-20: session start mentions the models once, only for a `delivery` without `model`, and changes no file but the progress file", () => {
+    const lines = section(WF17, "Session start").split("\n").filter((l) => l.startsWith("9. "));
+    expect(lines).toHaveLength(1);
+    inOrder(lines[0], [
+      "Then append `delivery-notice: shown <date>` to `memory-bank/60-progress.md`.",
+      "Record the model notice once in the same way.",
+      "Give it only when `delivery` exists without a `model` key.",
+      "Give it only when neither of those two files holds a `model-notice: shown` line.",
+      "Then tell the human in one sentence that grugops now has branching models.",
+      "Say in it that a named human picks one by asking in this session.",
+      "Then append `model-notice: shown <date>` to `memory-bank/60-progress.md`. Leave the configuration file as it is.",
+      "Say nothing else about `delivery` at session start, and never show its values.",
+    ]);
+    for (const model of DELIVERY_MODELS) expect(lines[0], model).not.toContain(model);
+    expect(occurrences(WF17, "model-notice: shown")).toBe(2);
   });
 });
