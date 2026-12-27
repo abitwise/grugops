@@ -361,14 +361,6 @@ Plans:
 **Plans:** 14/21 plans executed
 
 Plans:
-- [ ] 51-15-PLAN.md
-- [ ] 51-16-PLAN.md
-- [ ] 51-17-PLAN.md
-- [ ] 51-18-PLAN.md
-- [ ] 51-19-PLAN.md
-- [ ] 51-20-PLAN.md
-- [ ] 51-21-PLAN.md
-
 **Wave 1**
 - [x] 51-01-PLAN.md — tracer: `delivery.model` and `delivery.pr_base` from the grammar through the validator to the config reference, all named refusals, the clean-clone helper and the phase baseline (BRANCH-01, BRANCH-02)
 
@@ -410,6 +402,27 @@ Plans:
 
 **Wave 14** *(blocked on Wave 13 completion)*
 - [x] 51-14-PLAN.md — a named human's ruling, item by item for critical and high ones, on the planner's assumptions and on the known residual; the closing suite against the baseline; human checkpoint
+
+**Wave 15** *(blocked on Wave 14 completion)*
+- [ ] 51-15-PLAN.md — gap round, tracer: full branch names in Workflows 04, 05, 12 and 21, the lookup beside a second remote and an odd file, and the record of the round (BRANCH-02, BRANCH-03, BRANCH-05, BRANCH-06, BRANCH-08)
+
+**Wave 16** *(blocked on Wave 15 completion)*
+- [ ] 51-16-PLAN.md — gap round: a named human merges a ticket that changes a CI file or asks for a human merger, a ticket cannot loosen what asks the human, ticket text changes no gate and no merger (BRANCH-02, BRANCH-03, BRANCH-09)
+
+**Wave 17** *(blocked on Wave 16 completion)*
+- [ ] 51-17-PLAN.md — gap round: one commit id for the look and the push, holds in every spelling, one push address, a way out after a deleted or rewritten remote branch (BRANCH-03, BRANCH-04, BRANCH-05)
+
+**Wave 18** *(blocked on Wave 17 completion)*
+- [ ] 51-18-PLAN.md — gap round: the batch from its opening to the release, with the look for a revert and the two ends of the setup (BRANCH-04, BRANCH-05, BRANCH-07, BRANCH-08, BRANCH-09)
+
+**Wave 19** *(blocked on Wave 18 completion)*
+- [ ] 51-19-PLAN.md — gap round: four claims of `install/README.md` §5 corrected, the changelog, all 30 items checked for a test and a row (BRANCH-09)
+
+**Wave 20** *(blocked on Wave 19 completion)*
+- [ ] 51-20-PLAN.md — one independent pass on the changed text: the 30 attacks again, one whole batch, and the ending rule (BRANCH-02 to BRANCH-09)
+
+**Wave 21** *(blocked on Wave 20 completion)*
+- [ ] 51-21-PLAN.md — the closing run against the baseline, the proof per requirement, and one short list for the human (BRANCH-01 to BRANCH-09, TIDY-02)
 
 **Notes**: The maintainer's open pain and the milestone's safety-invariant phase; budget 47.1-scale review. `model` is a checked label over `flow`, `merger`, `target` and `push_main` in `install/delivery.ts`, which stays the single `delivery` grammar authority, never a second source of behaviour. Never reuse `push_main: true` for this (it drops every `git push` ask row); the pull request to the base is human-merged by fixed rule, not by a `merger` value. Under `integration-branch` both stricter-read inputs are agent-writable, hence the fetched base as a third input. A squash-only or linear-history base is reported as a conflict, because squash merges break a long-lived integration branch and the usual "fix" is a force push. `host-protection.js` reports `unprotected`, never `protected`, for a private repository on GitHub Free. Claude Code starts `isolation: worktree` from the default branch, not the integration branch, so Workflow 04 checks the merge-base before the first commit; the other five hosts are `UNKNOWN - verify`. WR-10 and WR-04 ride here because they edit the same Workflow 00 text. Decide in discuss-phase: the protected-base field name (`pr_base` recommended, matching `target`) and the integration pull request head while under review (default: recommend the host's "dismiss stale approvals" and "require last push approval", and cut a `grugops/batch-<n>` branch only if a freeze proves necessary). GitFlow stays out (BRANCH-F1). Research flag: the squash-merge hazard on a long-lived integration branch, ruleset and merge-method facts, how each host picks a worktree base, the solo-owner approval limit (whether a bot or GitHub App identity is the fix is `UNKNOWN - verify`), and the three-input stricter read.
 

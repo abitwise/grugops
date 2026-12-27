@@ -51,6 +51,7 @@ Task IDs are filled in by validate-phase once the plans exist.
 | BRANCH-08 | Question order, defaults, the `develop` check, the decision note, no second question | text | `npx vitest run scripts/flow-guidance-text.test.ts` | ✅ extend | ⬜ pending |
 | BRANCH-09 | Ask-rule sets per model, `left` and uninstall reports, README text | unit + installer | `npx vitest run install/checkpoint-ask-rules.test.ts install/install.test.ts scripts/install-docs.test.ts` | ✅ extend | ⬜ pending |
 | TIDY-02 | The four wording changes; the stop count | text | `npx vitest run scripts/flow-guidance-text.test.ts scripts/checkpoints.test.ts` | ✅ extend | ⬜ pending |
+| BRANCH-02 to BRANCH-09, gap round | The 30 items of `51-14-RULINGS.md` marked "fix first"; the item, plan, task and test of each stand in the context section of `51-15-PLAN.md` | git fixture + text | `npx vitest run scripts/integration-branch-git.test.ts scripts/flow-guidance-text.test.ts scripts/install-docs.test.ts` | ✅ extend | ⬜ pending |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
