@@ -426,11 +426,8 @@ const TICKET = readFileSync(join(import.meta.dirname, "..", "agent-factory", "wo
 /** The text of the release workflow. */
 const RELEASE = readFileSync(join(import.meta.dirname, "..", "agent-factory", "workflows", "12-release.md"), "utf8");
 
-/**
- * The text of the integration-branch workflow. It is a draft in the phase folder until plan 51-08 moves it into the kit;
- * that plan changes this path.
- */
-const BATCHES = readFileSync(join(import.meta.dirname, "..", ".planning", "phases", "51-branching-model", "21-integration-branch.md"), "utf8");
+/** The text of the integration-branch workflow. */
+const BATCHES = readFileSync(join(import.meta.dirname, "..", "agent-factory", "workflows", "21-integration-branch.md"), "utf8");
 
 describe("the commands these cases run stand in the workflow text (51-04)", () => {
   const entries: readonly GitCommand[] = Object.values(COMMANDS);

@@ -108,7 +108,8 @@ describe("audit-prepass: the derived audit set", () => {
     // (Plan 39-06, 2026-10-29) 38 -> 39: the Designer role (TIER-05) is the 19th role.
     // (Plan 44-07, 2026-11-25) 39 -> 40: Workflow 20, upstream sources, is the 20th workflow (UP-02 to UP-05).
     // (Plan 47-14, 2026-12-03, D-27) 40 -> 42: the Consultant role and Workflow 19, consult (CON-01).
-    expect(AUDIT_SET_COUNT).toBe(42);
+    // (Plan 51-08, 2026-12-27, D-24) 42 -> 43: Workflow 21, integration branch (BRANCH-04).
+    expect(AUDIT_SET_COUNT).toBe(43);
     const live = auditSetFiles();
     expect(live.length).toBe(AUDIT_SET_COUNT);
     expect(live.length).not.toBe(AUDIT_SET_COUNT - 1);

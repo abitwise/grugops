@@ -545,8 +545,15 @@ export function governedCorpus(): string[] {
  * corpus derived 75 document(s), expected exactly 74 (workflows 21, checklists 15, seedTemplates 13,
  * contracts 5, roles 21)", zero findings over 75/75 elements for guard_sentence_form and zero over 21/21
  * for guard_imperative_lexicon, because the registry carries no `## Steps` section.
+ *
+ * MOVED 75 → 76 ON 2026-12-27 BY PLAN 51-08 (D-24), AND THE ENTRANT IS NAMED:
+ * `agent-factory/workflows/21-integration-branch.md` (Workflow 21, `integration branch`) enters the workflows
+ * part (21 → 22). It is hand-authored and SCANNED by existing. The run that moved it reported "the governed
+ * corpus derived 76 document(s), expected exactly 75 (workflows 22, checklists 15, seedTemplates 13,
+ * contracts 5, roles 21)", zero findings over 76/76 elements for guard_sentence_form and zero over 22/22
+ * for guard_imperative_lexicon.
  */
-export const GOVERNED_CORPUS_COUNT = 75;
+export const GOVERNED_CORPUS_COUNT = 76;
 
 // ---------------------------------------------------------------------------
 // APPROVED_STEP_VERBS — the CLOSED verb set (WP-01).
@@ -990,8 +997,15 @@ export const TECHNICAL_NAMES: readonly string[] = technicalNames();
  * agent-factory/workflows/19-consult.md, workflowDisplayNames 20 -> 21). The gate printed "derived 81
  * member(s), expected exactly 79 (roleDisplayNames 20, workflowDisplayNames 21, configKeys 21, noteKinds
  * 6, boardColumns 13, deduped)" before this number moved. configKeys stays 21.
+ *
+ * MOVED 81 -> 82 ON 2026-12-27 BY PLAN 51-08 (D-24), AND THE NEW MEMBER IS NAMED: the workflow display name
+ * `integration branch`, read from the `# Workflow: integration branch` heading of
+ * agent-factory/workflows/21-integration-branch.md, so workflowDisplayNames moved 21 -> 22. The gate printed
+ * "derived 82 member(s), expected exactly 81 (roleDisplayNames 20, workflowDisplayNames 22, configKeys 21,
+ * noteKinds 6, boardColumns 13, deduped)" before this number moved, and guard_sentence_form reported 0
+ * findings over 76/76 elements on the same run. configKeys stays 21.
  */
-export const TECHNICAL_NAMES_COUNT = 81;
+export const TECHNICAL_NAMES_COUNT = 82;
 
 /**
  * THE WORD COUNT, DECIDED ONCE AND USED EVERYWHERE.

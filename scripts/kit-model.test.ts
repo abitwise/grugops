@@ -270,13 +270,14 @@ describe("kit-model (KIT-01 kit-set derivation authority)", () => {
   });
 
   // ── exported constants + the live tree ────────────────────────────────────────────────────────
-  it("exports the exact expected cardinalities (ROLE_COUNT 20 / WORKFLOW_COUNT 21)", () => {
+  it("exports the exact expected cardinalities (ROLE_COUNT 20 / WORKFLOW_COUNT 22)", () => {
     // (Plan 39-05, 2026-10-29) 17 -> 18: the Tech Lead role (TIER-01).
     // (Plan 39-06, 2026-10-29) 18 -> 19: the Designer role (TIER-05).
     // (Plan 44-07, 2026-11-25) WORKFLOW_COUNT 19 -> 20: Workflow 20, upstream sources (UP-02 to UP-05).
     // (Plan 47-14, 2026-12-03, D-27) 19 -> 20: the Consultant role; WORKFLOW_COUNT 20 -> 21: Workflow 19, consult.
+    // (Plan 51-08, 2026-12-27, D-24) WORKFLOW_COUNT 21 -> 22: Workflow 21, integration branch (BRANCH-04).
     expect(ROLE_COUNT).toBe(20);
-    expect(WORKFLOW_COUNT).toBe(21);
+    expect(WORKFLOW_COUNT).toBe(22);
   });
 
   it("the live kit derives exactly ROLE_COUNT roles and WORKFLOW_COUNT workflows", () => {
@@ -476,14 +477,17 @@ describe("kit-model display-name derivations (D-40)", () => {
     );
     // (Plan 47-14, 2026-12-03, D-27) Five of twenty-one: Workflow 19's display name `consult` is
     // lowercase in the same style, so the observation grows by one.
+    // (Plan 51-08, 2026-12-27, D-24) Six of twenty-two: Workflow 21's display name `integration branch` is
+    // lowercase in the same style, so the observation grows by one.
     // In listWorkflows() order — 16-context-read-write, 17-task-claim, 18-context-compaction,
-    // 19-consult, 20-upstream-sources.
+    // 19-consult, 20-upstream-sources, 21-integration-branch.
     expect(lower).toEqual([
       "context read/write",
       "task claim + schedule",
       "context compaction",
       "consult",
       "upstream sources",
+      "integration branch",
     ]);
   });
 });

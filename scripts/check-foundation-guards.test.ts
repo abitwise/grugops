@@ -379,6 +379,9 @@ const GUARD_INPUTS = [
   // 19 -> 20, and the count guard requires exactly WORKFLOW_COUNT workflows here, or every plant case
   // trips it on a 19-workflow mirror instead of the violation it planted.
   "agent-factory/workflows/20-upstream-sources.md",
+  // (Plan 51-08, 2026-12-27, D-24) Workflow 21, integration branch, joins the mirror: WORKFLOW_COUNT moved
+  // 21 -> 22, and the count guard requires exactly WORKFLOW_COUNT workflows here.
+  "agent-factory/workflows/21-integration-branch.md",
   // Phase 23 (D-19): the invoked oracleWr05Wording now scans the per-host tables for asymmetric-flip
   // drift, so mirror them too — otherwise the oracle's CR-01 missing-file fail-red would fire on
   // every foundation-guards plant case. (Plan 43-10, D-10: the kit README's per-host table moved to

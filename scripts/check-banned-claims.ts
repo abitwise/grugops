@@ -1849,8 +1849,20 @@ export function bannedClaimScanOverlap(
  *         pluginManifests 2, guarantees 1, skills 1, overlap 3)
  *
  * The same run printed `PASS  banned claims: 0 findings over 306/306 elements`.
+ *
+ * MOVED 306 → 307 ON 2026-12-27 BY PLAN 51-08 (D-24), AND THE ENTRANT IS NAMED. `kit` 85 → 86 with
+ * `agent-factory/workflows/21-integration-branch.md` (Workflow 21, `integration branch`), which says who merges into
+ * the protected base (BRANCH-04). It is a member of no other part here, so the overlap stays at 3. Read off this
+ * gate's own refusal with the file in place and the pin not yet moved, verbatim (run in a clean clone of the tracked
+ * and staged content, so the main tree's untracked files were not in the scan set):
+ *
+ *   FAIL  the banned-claim scan set derived 307 document(s), expected exactly 306 (kit 86,
+ *         publicDocs 48, installReadme 1, skillSources 7, claudeAdapters 34, hostAdapters 130,
+ *         pluginManifests 2, guarantees 1, skills 1, overlap 3)
+ *
+ * The same run printed `PASS  banned claims: 0 findings over 307/307 elements`.
  */
-export const BANNED_CLAIM_SCAN_COUNT = 306;
+export const BANNED_CLAIM_SCAN_COUNT = 307;
 
 // ---------------------------------------------------------------------------
 // The exemption region, located by EXACT heading line.

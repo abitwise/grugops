@@ -133,8 +133,14 @@ import { parseFrontmatter } from "./frontmatter.js";
 // workflow files, expected exactly 20" before this number moved, and every consumer it names was walked
 // first (catalog, register row, safety-surface exclusions, lexicon and banned-claim counts, the kit
 // mirror, the workflow stop-bullet count).
+// WORKFLOW_COUNT MOVED 21 -> 22 ON 2026-12-27 BY PLAN 51-08 (D-24, BRANCH-04): the entrant is
+// agent-factory/workflows/21-integration-branch.md (Workflow 21, `integration branch`). guard_kit_counts
+// printed "derived 22 workflow files, expected exactly 21" and the same for the display names before this
+// number moved, and every consumer it names was walked first (catalog, register row, safety-surface
+// exclusions, lexicon and banned-claim counts, the kit mirror, the workflow stop-bullet count). No role
+// entered, so ROLE_COUNT stays 20.
 export const ROLE_COUNT = 20;
-export const WORKFLOW_COUNT = 21;
+export const WORKFLOW_COUNT = 22;
 
 // ── THE RULE THAT DECIDES THE WORKFLOW CORPUS (round 6, IN-01 — plan 29-54) ────────────────────
 //

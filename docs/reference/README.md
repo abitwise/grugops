@@ -2,7 +2,7 @@
 # grugops reference
 
 This is the generated reference for the grugops kit: 20 roles and 7 skills, each with its
-own page, and 21 workflows. The pages are generated from the role, skill and workflow files
+own page, and 22 workflows. The pages are generated from the role, skill and workflow files
 by `scripts/generate-catalog.js` and are never hand-edited; re-run the generator and commit the
 result. Any unverified field reads `UNKNOWN - verify` rather than an invented value.
 
@@ -68,3 +68,4 @@ result. Any unverified field reads `UNKNOWN - verify` rather than an invented va
 | 18 | context compaction | both | Whenever an agent has accumulated a verbose local trajectory for a task and is about to promote results into the shared verified context. | [agent-factory/workflows/18-context-compaction.md](../../agent-factory/workflows/18-context-compaction.md) |
 | 19 | consult | both | When a role or a human needs a sourced second opinion on a question outside the upstream owner's scope. | [agent-factory/workflows/19-consult.md](../../agent-factory/workflows/19-consult.md) |
 | 20 | upstream sources | both | Whenever `.grugops/factory.config.json` declares upstream sources under `upstream.sources`, and the work needs what a source decides. | [agent-factory/workflows/20-upstream-sources.md](../../agent-factory/workflows/20-upstream-sources.md) |
+| 21 | integration branch | both | Use this workflow only under `delivery.model: integration-branch`. | [agent-factory/workflows/21-integration-branch.md](../../agent-factory/workflows/21-integration-branch.md) |

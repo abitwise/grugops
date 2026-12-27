@@ -5961,10 +5961,10 @@ describe("a finished ticket and a released ticket under the integration-branch m
 });
 
 // Plan 51-07 (D-01, D-08 to D-13, D-19, D-22, BRANCH-03 to BRANCH-05, BRANCH-07, 2026-12-27): Workflow 21, the one way from
-// the integration branch to the base. The text is a draft in the phase folder until plan 51-08 moves it into the kit; that
-// plan changes the path here. The git behavior is in scripts/integration-branch-git.test.ts, which also requires the
+// the integration branch to the base. Plan 51-08 moved the text from the phase folder into the kit
+// and changed the path here. The git behavior is in scripts/integration-branch-git.test.ts, which also requires the
 // commands in this text. That a landing waits for the human sync is planner assumption PA-6, on which no human has ruled.
-const WF21_PATH = ".planning/phases/51-branching-model/21-integration-branch.md";
+const WF21_PATH = "agent-factory/workflows/21-integration-branch.md";
 describe("Workflow 21 takes a batch to the base through a pull request a human merges (plan 51-07)", () => {
   const WF21 = readFileSync(join(ROOT, WF21_PATH), "utf8");
   /** `text` holds every one of `sentences`, in this order. */

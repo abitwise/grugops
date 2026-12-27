@@ -6,7 +6,7 @@
 > npm run generate:safety-surface
 > ```
 
-- **Entries:** 46
+- **Entries:** 47
 - **Derived from:** `docs/audit/28-disposition-register.md` (rows flagged `safety_surface: yes`) ∪ `docs/audit/28-claim-registry.md` (rows with `kind: safety`)
 
 ## What honouring this list means (Phase 29 / LANG-02 and LANG-03)
@@ -21,7 +21,7 @@ a file's absence from a diff that its text was safe to touch.
 
 ## What this list does not settle
 
-**It is not selective, and saying so is part of the measurement.** Every one of the 42 audited
+**It is not selective, and saying so is part of the measurement.** Every one of the 43 audited
 kit files carries permission-bearing or no-fabrication text — every role's `## Hard limits` and
 every workflow's `## Commit` section at minimum — so the register arm flags all of them. The
 list therefore covers the entire audited corpus plus the public documents that host safety
@@ -80,4 +80,5 @@ error.
 | `agent-factory/workflows/18-context-compaction.md` | register row flagged `safety_surface: yes` (`kind: workflow`) |
 | `agent-factory/workflows/19-consult.md` | register row flagged `safety_surface: yes` (`kind: workflow`) |
 | `agent-factory/workflows/20-upstream-sources.md` | register row flagged `safety_surface: yes` (`kind: workflow`) |
+| `agent-factory/workflows/21-integration-branch.md` | register row flagged `safety_surface: yes` (`kind: workflow`) |
 | `docs/concepts.md` | home of safety claim C-28-001 |

@@ -463,8 +463,23 @@ export const WORKFLOW_STOP_HEADING = "## Stop conditions";
  * bullet(s) against the recorded 68" before this line moved. THE TAGGING LIST WAS RE-WALKED: the new bullet
  * is UNTAGGED. No dial value lets an agent land past a missing check, so a tag would say something false
  * (47.1 D-02). Workflow 05 now holds seven stop bullets, two of them tagged. RECORDED_TOTAL_SITES stays 19.
+ *
+ * MEASURED AGAIN, WITH THE REASON IT MOVED (51-08, 2026-12-27): 69 -> 76. Plan `51-08` registered
+ * `agent-factory/workflows/21-integration-branch.md` (Workflow 21, integration branch), whose
+ * `## Stop conditions` holds seven bullets. The derivation printed "the live stop corpus holds 76 bullet(s)
+ * against the recorded 69" before this line moved. THE TAGGING LIST WAS RE-WALKED: all seven are UNTAGGED,
+ * because no dial value lets an agent go past any of them, so a tag would say something false:
+ *   - a copy of `delivery` does not name the model, or the copies differ: the setup is the way out;
+ *   - a base check or a branch check does not pass: a missing check, as in Workflow 05;
+ *   - a held ticket is in a range that would be pushed: only the named human who releases that ticket ends it;
+ *   - more than one batch is open: a human closes one;
+ *   - a push to an existing batch branch is rejected: someone else moved it, and no agent forces it;
+ *   - the tip of a merged pull request is not in the base: a named human decides about the next batch;
+ *   - the base or the head of the pull request is not the expected one, or auto-merge is on: the setting on
+ *     the host is a human's.
+ * No checkpoint id or tagged site is added, so the roster and RECORDED_TOTAL_SITES (19) do not move.
  */
-export const WORKFLOW_STOP_BULLET_COUNT = 69;
+export const WORKFLOW_STOP_BULLET_COUNT = 76;
 
 /**
  * The tag keyword, declared ONCE. Both patterns below are built from it, so the allow-list and the
