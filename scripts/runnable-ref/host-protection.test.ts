@@ -9,6 +9,7 @@
 
 import { describe, it, expect, afterEach } from "vitest";
 import { spawn, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync, existsSync, lstatSync, realpathSync, symlinkSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
@@ -3321,9 +3322,13 @@ describe("host-protection.js — IN-04: a command line the check cannot read exi
     ["--gh-script with no value", ["--gh-script"], "--gh-script needs a value"],
     ["--json=1 (--json takes no value)", ["--json=1"], "unknown argument: --json=1"],
     ["a bare word", ["release"], "unknown argument: release"],
+    // 2026-12-27, plan 51-02: the three refusals of the new flag --pr-base. 11 rows before, 14 after.
+    ["--pr-base with no value", ["--pr-base"], "--pr-base needs a value"],
+    ["--pr-base= (empty)", ["--pr-base="], "--pr-base needs a value"],
+    ["--pr-base followed by --json", ["--pr-base", "--json"], "--pr-base needs a value"],
   ];
-  it("the bad-usage table has the pinned size (11)", () => {
-    expect(BAD_USAGE).toHaveLength(11);
+  it("the bad-usage table has the pinned size (14)", () => {
+    expect(BAD_USAGE).toHaveLength(14);
   });
   it.each(BAD_USAGE)("%s → exit 2, no gh call, the reason on stderr and one bad-usage line on stdout", (_label, args, reason) => {
     const r = runCheck(base(), args);
@@ -3351,6 +3356,203 @@ describe("host-protection.js — IN-04: a command line the check cannot read exi
       expect(jsonBlock(r.stdout).ok, args.join(" ")).toBe(true);
       expect(r.status, args.join(" ")).toBe(0);
     }
+  });
+});
+
+// ── The integration-base reading, `--pr-base <name>` (plan 51-02, BRANCH-03, 51 D-01 to D-05) ─────
+// One more line about one named branch: does it show the smaller floor that agent work under
+// `integration-branch` needs? The strict line, the counts and the exit code never depend on it.
+type IntegrationBase = { name: string; state: string; reasons: string[]; report_only: string[] };
+const BASE_LINE = /^integration-base (.+): (met|not met|UNKNOWN - verify)( — .+)?$/;
+const baseLines = (stdout: string): string[] => stdout.split("\n").filter((l) => l.startsWith("integration-base"));
+const withoutBase = (stdout: string): string[] => stdout.split("\n").filter((l) => !l.startsWith("integration-base"));
+/** The one integration-base line of a run and the JSON field of the same run, which must say the same. */
+function readBase(fixture: Fixture, args: string[], opts: { ghScript?: string } = {}): IntegrationBase & { line: string; status: number | null; stdout: string; calls: string[][] } {
+  const r = runCheck(fixture, [...args, "--json"], opts);
+  const lines = baseLines(r.stdout);
+  expect(lines, r.stdout).toHaveLength(1);
+  const m = BASE_LINE.exec(lines[0]);
+  expect(m, `the form of the line: ${lines[0]}`).not.toBeNull();
+  const field = (jsonBlock(r.stdout) as unknown as { integration_base: IntegrationBase }).integration_base;
+  expect(Object.keys(field)).toEqual(["name", "state", "reasons", "report_only"]);
+  expect(field.name).toBe(m![1]);
+  expect(field.state).toBe(m![2]);
+  for (const reason of field.reasons) expect(lines[0]).toContain(reason);
+  return { ...field, line: lines[0], status: r.status, stdout: r.stdout, calls: r.calls };
+}
+// The reason of each floor item, when the host was read and does not show it, and when it is not readable.
+const BASE_PR = "a pull request before merging is not required by any rule that binds this account";
+const BASE_FORCE = "force pushes are not blocked by any rule that binds this account";
+const BASE_DELETE = "deletions are not restricted by any rule that binds this account";
+const BASE_PR_UNREAD = "whether a pull request is required before merging could not be read";
+const BASE_FORCE_UNREAD = "whether force pushes are blocked could not be read";
+const BASE_DELETE_UNREAD = "whether deletions are restricted could not be read";
+const FLOOR_REASONS = [BASE_PR, BASE_FORCE, BASE_DELETE, BASE_PR_UNREAD, BASE_FORCE_UNREAD, BASE_DELETE_UNREAD];
+const floorReasons = (reasons: string[]): string[] => reasons.filter((x) => FLOOR_REASONS.includes(x));
+
+describe("host-protection.js — a run without --pr-base is byte-identical to the build at 5b038207 (51 D-04)", () => {
+  // Recorded on 2026-12-27 by running `git show 5b038207:scripts/runnable-ref/host-protection.js` with these
+  // fixtures: the exit code, and the byte count and SHA-256 of stdout, for the text and for `--json`. A later change of
+  // the published text on purpose records them again from the build it changes.
+  const RECORDED: Array<[string, () => Fixture, string[], number, [number, string], [number, string]]> = [
+    ["the strong fixture", () => base(), [], 0,
+      [1462, "424e30b4cf3eaadce06806ca350d1da84365fb2fad368386992827cc7adc51f7"],
+      [9382, "2c6af1152d3ee99817d5cc44801b6ec663726801b64cdfd485ebb5c3965728b6"]],
+    ["0 required approvals", () => base({ [RULES("main")]: rulesOf(PR_RULE(0), RULE("non_fast_forward"), RULE("deletion")), [PROTECTION("main")]: NOT_PROTECTED_404 }), [], 1,
+      [1358, "7eea547cb5221db1a1091aa2a503dd155feacc444fc9039c5c4e89f06aa7ed2a"],
+      [9270, "4944d333eba3380f5511ba094e6ad047e6b8bf9f90c4a1076da18fa7bc2e80f6"]],
+    ["classic protection, an unreadable --branch and --env", () => base({ [RULES("main")]: NO_RULES, [PROTECTION("main")]: classicOf(CLASSIC_STRONG) }), ["--branch", "hotfix", "--env", "staging"], 2,
+      [2881, "b26844f0592a4bedaa2360de28d3a74b665c64719cfbe80a07da33f5c7894bc8"],
+      [14963, "043b3ee07791158736d287a00c18bf08f5b7b72fc53822bbfe6da968ed022dcb"]],
+    ["no gh login", () => base({ "auth status": { exit: 1 } }), ["--branch", "release"], 2,
+      [1259, "26175fc351ae8505399e8bd2f1bc08c473548814fa5afc24f29215b5315044e4"],
+      [9483, "1ae02e9cc164c3e02eac22d976f2cb937fd7e660f520a997755a638943557bc3"]],
+    ["an unreadable repository", () => base({ [REPO]: { status: 404, body: { message: "Not Found" } } }), [], 2,
+      [1392, "9d9b29864d65e87c7626a3cdd0af29db9d12f5f294af97b886cea0b971eb3893"],
+      [8802, "7ca213b10287efbe70a0b8b0603a3362e011145e56f926558422b83ede5088c8"]],
+  ];
+  it.each(RECORDED)("%s: the text and the --json output, byte for byte", (_label, fixture, args, exit, text, json) => {
+    for (const [extra, [bytes, sha256]] of [[[], text], [["--json"], json]] as Array<[string[], [number, string]]>) {
+      const r = runCheck(fixture(), [...args, ...extra]);
+      const found = { exit: r.status, bytes: Buffer.byteLength(r.stdout), sha256: createHash("sha256").update(r.stdout).digest("hex") };
+      expect(found, `${extra.join("")} output:\n${r.stdout}`).toEqual({ exit, bytes, sha256 });
+    }
+  });
+});
+
+describe("host-protection.js — --pr-base: the flag (plan 51-02)", () => {
+  it("adds exactly one line, after the target lines and before the summary, and changes no other line and no exit code", () => {
+    const plainRun = runCheck(base());
+    const r = runCheck(base(), ["--pr-base", "main"]);
+    const lines = r.stdout.trimEnd().split("\n");
+    expect(baseLines(r.stdout)).toHaveLength(1);
+    expect(lines.findIndex((l) => l.startsWith("integration-base main: "))).toBe(lines.length - 2);
+    expect(lines[lines.length - 1]).toMatch(/^HOST-PROTECTION: /);
+    expect(withoutBase(r.stdout)).toEqual(plainRun.stdout.split("\n"));
+    expect(r.status).toBe(plainRun.status);
+  });
+
+  it("adds the integration_base field to --json, and nothing else but the calls it made", () => {
+    const strip = (stdout: string): unknown => ({ ...jsonBlock(stdout), calls: [], integration_base: undefined });
+    const plainRun = runCheck(base(), ["--json"]);
+    expect(jsonBlock(plainRun.stdout)).not.toHaveProperty("integration_base");
+    const r = runCheck(base(), ["--json", "--pr-base=main"]);
+    expect(jsonBlock(r.stdout)).toHaveProperty("integration_base");
+    expect(strip(r.stdout)).toEqual(strip(plainRun.stdout));
+  });
+
+  it("does not reach the --gh-script test seam: the stub answers beside the flag, in either order (T-51-10)", () => {
+    const asked = runCheck(base()).calls.length;
+    expect(asked).toBeGreaterThan(0);
+    for (const args of [["--pr-base", "main"], ["--pr-base", "main", "--gh-script", GH_STUB]]) {
+      const r = runCheck(base(), args);
+      expect(r.calls.length, args.join(" ")).toBeGreaterThanOrEqual(asked);
+      expect(r.stderr).toContain(`--gh-script test seam in use (${GH_STUB})`);
+      expect(verdictOf(r.stdout, "branch", "main")).toBe("protected");
+    }
+  });
+
+  it("treats the name as a --branch target: its strict line, the counts and the exit code are those of --branch", () => {
+    const fx = base({ [RULES("release")]: rulesOf(PR_RULE(0), RULE("non_fast_forward"), RULE("deletion")), [PROTECTION("release")]: NOT_PROTECTED_404 });
+    const asBranch = runCheck(fx, ["--branch", "release"]);
+    const asBase = runCheck(fx, ["--pr-base", "release"]);
+    expect(verdictOf(asBase.stdout, "branch", "release")).toBe("unprotected");
+    expect(withoutBase(asBase.stdout)).toEqual(asBranch.stdout.split("\n"));
+    expect(asBase.status).toBe(asBranch.status);
+  });
+
+  it("lists a name once when it is a target already, and a repeated flag keeps the last value", () => {
+    const fx = base({ [RULES("release")]: { status: 200, body: RULESET_PROTECTED } });
+    for (const args of [["--branch", "release", "--pr-base", "release"], ["--pr-base", "release", "--branch", "release"]]) {
+      const r = runCheck(fx, args);
+      expect(targetLines(r.stdout).filter((l) => l.startsWith("branch release:")), args.join(" ")).toHaveLength(1);
+    }
+    expect(targetLines(runCheck(fx, ["--pr-base", "main"]).stdout).filter((l) => l.startsWith("branch "))).toHaveLength(1);
+    const twice = runCheck(fx, ["--pr-base", "release", "--pr-base", "main"]);
+    expect(baseLines(twice.stdout)[0]).toMatch(/^integration-base main: /);
+    expect(targetLines(twice.stdout).some((l) => l.startsWith("branch release:"))).toBe(false);
+    // Also where no branch can be asked about.
+    const noLogin = runCheck(base({ "auth status": { exit: 1 } }), ["--branch", "release", "--pr-base", "release"]);
+    expect(targetLines(noLogin.stdout).filter((l) => l.startsWith("branch release:"))).toHaveLength(1);
+  });
+});
+
+describe("host-protection.js — --pr-base: the three-item floor (51 D-01, D-03, D-04)", () => {
+  const FLOOR_ONLY = (count: number): Fixture =>
+    base({ [RULES("main")]: rulesOf(PR_RULE(count), RULE("non_fast_forward"), RULE("deletion")), [PROTECTION("main")]: NOT_PROTECTED_404 });
+
+  it("0 required approvals: the branch line stays unprotected with exit 1, and no floor item is a reason", () => {
+    const r = readBase(FLOOR_ONLY(0), ["--pr-base", "main"]);
+    expect(verdictOf(r.stdout, "branch", "main")).toBe("unprotected");
+    expect(r.status).toBe(1);
+    expect(r.state).not.toBe("not met");
+    expect(floorReasons(r.reasons)).toEqual([]);
+  });
+
+  it("the merge facts are not read yet, so the strong fixture reads UNKNOWN - verify with those facts alone and no base can read met", () => {
+    const r = readBase(base(), ["--pr-base", "main"]);
+    expect(r.state).toBe("UNKNOWN - verify");
+    expect(r.reasons.length).toBeGreaterThan(0);
+    expect(floorReasons(r.reasons)).toEqual([]);
+  });
+
+  it("no pull request rule, with force pushes and deletions blocked → not met, naming the pull request item alone (D-03)", () => {
+    const r = readBase(base({ [RULES("main")]: rulesOf(RULE("non_fast_forward"), RULE("deletion")), [PROTECTION("main")]: NOT_PROTECTED_404 }), ["--pr-base", "main"]);
+    expect(r.state).toBe("not met");
+    expect(floorReasons(r.reasons)).toEqual([BASE_PR]);
+  });
+
+  it("no rules at all → not met, with the three floor items in their fixed order", () => {
+    const r = readBase(base({ [RULES("main")]: NO_RULES, [PROTECTION("main")]: NOT_PROTECTED_404 }), ["--pr-base", "main"]);
+    expect(r.state).toBe("not met");
+    expect(r.reasons.slice(0, 3)).toEqual([BASE_PR, BASE_FORCE, BASE_DELETE]);
+  });
+
+  it("an item shown by classic protection counts beside items shown by a ruleset (either arm)", () => {
+    const r = readBase(base({ [RULES("main")]: rulesOf(PR_RULE(0)), [PROTECTION("main")]: classicOf(CLASSIC_STRONG) }), ["--pr-base", "main"]);
+    expect(floorReasons(r.reasons)).toEqual([]);
+  });
+
+  it.each([
+    ["ruleset: the account can bypass the only ruleset", { [RULESET(1)]: rulesetAnswer(1, "always"), [PROTECTION("main")]: NOT_PROTECTED_404 }, "not met", [BASE_PR, BASE_FORCE, BASE_DELETE]],
+    ["ruleset: the bypass value is absent", { [RULESET(1)]: rulesetAnswer(1), [PROTECTION("main")]: NOT_PROTECTED_404 }, "UNKNOWN - verify", [BASE_PR_UNREAD, BASE_FORCE_UNREAD, BASE_DELETE_UNREAD]],
+    ["classic: protection does not apply to administrators", { [RULES("main")]: NO_RULES, [PROTECTION("main")]: classicOf({ ...CLASSIC_STRONG, enforce_admins: { enabled: false } }) }, "not met", [BASE_PR, BASE_FORCE, BASE_DELETE]],
+    [
+      "classic: the pull request bypass allowances are absent",
+      { [RULES("main")]: NO_RULES, [PROTECTION("main")]: classicOf({ ...CLASSIC_STRONG, required_pull_request_reviews: { required_approving_review_count: 1, ...CLASSIC_STALE_ON } }) },
+      "UNKNOWN - verify",
+      [BASE_PR_UNREAD],
+    ],
+  ] as Array<[string, Fixture, string, string[]]>)("%s → never met (T-51-09)", (_label, over, state, reasons) => {
+    const r = readBase(base(over), ["--pr-base", "main"]);
+    expect(r.state).toBe(state);
+    expect(floorReasons(r.reasons)).toEqual(reasons);
+  });
+
+  it("a branch or a host that cannot be read → UNKNOWN - verify with the reason of the branch line", () => {
+    const elsewhere = { [RULES("main")]: NO_RULES, [PROTECTION("main")]: { status: 404, body: { message: "Not Found" } }, [BRANCH("main")]: { status: 200, body: { name: "trunk", protected: false } } };
+    const CASES: Array<[string, Fixture, string, { ghScript?: string }, string]> = [
+      ["no gh", base(), "main", { ghScript: join(HERE, "no-such-gh.mjs") }, "gh is not available on this machine"],
+      ["no login", base({ "auth status": { exit: 1 } }), "main", {}, "`gh auth status` failed"],
+      ["an unreadable repository", base({ [REPO]: { status: 404, body: { message: "Not Found" } } }), "main", {}, "did not name the repository"],
+      ["a branch shown not to exist", base(), "master", {}, "the branch is not shown to exist"],
+      ["a renamed branch", base({ [BRANCH("master")]: { status: 200, body: { name: "main", protected: false } } }), "master", {}, "a renamed branch's old name"],
+      ["an answer about another branch", base(elsewhere), "main", {}, "answered about branch"],
+      ["a name that is not a branch name", base(), "a b", {}, "not a branch name"],
+    ];
+    for (const [label, fx, name, opts, why] of CASES) {
+      const r = readBase(fx, ["--pr-base", name], opts);
+      expect(r.state, label).toBe("UNKNOWN - verify");
+      expect(r.reasons, label).toHaveLength(1);
+      expect(r.reasons[0], label).toContain(why);
+      expect(verdictOf(r.stdout, "branch", name), label).toBe("UNKNOWN - verify");
+    }
+  });
+
+  it("a branch name the host has no answers for → UNKNOWN - verify, naming every floor item", () => {
+    const r = readBase(base(), ["--pr-base", "develop"]);
+    expect(r.state).toBe("UNKNOWN - verify");
+    expect(floorReasons(r.reasons)).toEqual([BASE_PR_UNREAD, BASE_FORCE_UNREAD, BASE_DELETE_UNREAD]);
   });
 });
 
