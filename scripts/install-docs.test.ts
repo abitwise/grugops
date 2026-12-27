@@ -509,6 +509,27 @@ describe("install/README.md section 5 sets up the host for each branching model 
     );
   });
 
+  it("R-51-13: the guide says to open no pull request from the integration branch, and what a merge of one can delete", () => {
+    const text = flatPart(modelHeading("integration-branch"));
+    let last = -1;
+    for (const sentence of [
+      "**No pull request from the integration branch.** Open none yourself, because it changes with every ticket that lands.",
+      "While one is open, the agent opens no batch and asks you to close it.",
+      "When the repository deletes head branches after a merge, such a merge can also delete the integration branch.",
+      'The setting is "Automatically delete head branches"',
+    ]) {
+      const next = text.indexOf(sentence, last + 1);
+      expect(next, `the part does not say "${sentence}" after the sentence before it`).toBeGreaterThan(last);
+      last = next;
+    }
+  });
+
+  it("R-51-11: the guide says that the daily sweep reports auto-merge on an open batch", () => {
+    expect(flatPart(modelHeading("integration-branch"))).toContain(
+      "to stop when it finds it on. The daily sweep reports it when it is on for an open batch.",
+    );
+  });
+
   it("the solo-owner part says what the host does not stop (51 D-02, D-04; threat T-51-50)", () => {
     const text = flatPart(OWNER);
     expect(text).toContain("GitHub does not let the author of a pull request approve it");

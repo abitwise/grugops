@@ -6350,7 +6350,9 @@ describe("Workflow 21 takes a batch to the base through a pull request a human m
     it("D-11, T-51-35, T-51-41: it looks for an open batch first, drops heads of other repositories, and one open batch means wait", () => {
       inOrder(step(WF21, 4), [
         "`gh pr list --base <pr_base> --state open --limit 200 --json number,headRefName,headRefOid,isCrossRepository`",
-        "Keep each head that starts with `grugops/batch-` and is not from another repository.",
+        // Re-pinned 2026-12-27, plan 51-18 (R-51-13): a pull request from the integration branch itself stops a new batch too.
+        "Drop each head of another repository.",
+        "Keep each head that starts with `grugops/batch-`, and a head that is `<target>` itself.",
         "With none, go on. With one, report its number and stop. The new work waits until a human merges that one or asks to add to it.",
         "With more than one, stop and name them.",
       ]);
@@ -6365,26 +6367,27 @@ describe("Workflow 21 takes a batch to the base through a pull request a human m
       ]);
     });
 
-    it("the number comes from both sources, compared as numbers, and a branch of an interrupted run is used again", () => {
+    // Changed 2026-12-27, plan 51-18 (R-51-07): this case asked that a branch of an interrupted run is used again. A named
+    // human ruled that the gap behind it is fixed (51-14-RULINGS.md); that such a branch is never used is PA-12, open.
+    it("the number comes from both sources, compared as numbers, and a number with a pull request is taken", () => {
       inOrder(step(WF21, 6), [
         "`git ls-remote --heads <remote> 'refs/heads/grugops/batch-*'`",
-        "`gh pr list --state all --base <pr_base> --limit 200 --json headRefName`",
+        "`gh pr list --state all --base <pr_base> --limit 200 --json headRefName,isCrossRepository`",
         "Compare the numbers of both lists as numbers, and add one to the highest. So batch 10 comes after batch 9. With no number in either list, `<n>` is 1.",
-        "A batch branch on the remote with no pull request in any state is left from an interrupted run.",
-        "run `git merge-base --is-ancestor <commit> refs/heads/<target>` with its commit. On exit `0`, use that number.",
-        "Then run `gh pr list --head grugops/batch-<n> --state all --json number,baseRefName`. When it prints a pull request, the number is taken: add one and ask again.",
+        "Then run `gh pr list --head grugops/batch-<n> --state all --json number,baseRefName,isCrossRepository`. When it prints a pull request, the number is taken: add one and ask again.",
       ]);
     });
 
     it("D-09: the frozen branch is one plain push after every step above, and a rejected one is tried again once", () => {
       inOrder(step(WF21, 7), [
         "Create the frozen branch only after every step above passed in this run",
-        "Run `git push <remote> <push-tip>:refs/heads/grugops/batch-<n>`.",
+        // Re-pinned 2026-12-27, plan 51-18 (R-51-07): the push reports whether it made the branch.
+        "Then run `git push --porcelain <remote> <push-tip>:refs/heads/grugops/batch-<n>`.",
         "A rejected push means that another session took the number. Run steps 4 and 6 again, once. A second rejected push is a stop.",
       ]);
       expect(occurrences(section(WF21, "Steps"), "`git push")).toBe(1);
       const steps = section(WF21, "Steps");
-      const push = steps.indexOf("`git push <remote> <push-tip>:refs/heads/grugops/batch-<n>`");
+      const push = steps.indexOf("`git push --porcelain <remote> <push-tip>:refs/heads/grugops/batch-<n>`");
       for (const before of ["Read the combined delivery", "Run the base checks", "--state open", "Run the first two branch checks", "run the third check with it", "held tickets in"]) {
         expect(steps.indexOf(before), before).toBeGreaterThan(-1);
         expect(steps.indexOf(before), before).toBeLessThan(push);
@@ -6583,7 +6586,8 @@ describe("Workflow 21 takes a batch to the base through a pull request a human m
       "A copy of `delivery` does not name this model, or the copies differ",
       "A base check or a branch check does not pass",
       "A held ticket is in a range that would be pushed",
-      "More than one batch is open, or a second one shows up after the creation",
+      // Re-pinned 2026-12-27, plan 51-18 (R-51-13).
+      "More than one batch is open, a second one shows up after the creation, or a pull request comes from `<target>` itself",
       "A push to an existing batch branch is rejected",
       "The tip of a merged pull request is not in the base",
       "The base or the head of the pull request is not the expected one, or auto-merge is on",
@@ -6795,7 +6799,11 @@ describe("the ways into Workflow 21 (plan 51-09; D-08, D-11, D-12, BRANCH-04)", 
     const report = step(WF09, 9);
     expect(report.endsWith(
       `Under \`delivery.model: integration-branch\`, run the lookups of \`${WF21_PATH}\` steps 3 and 4 for the report. ` +
-        "Add the open pull request that waits for a human, its number and age (`createdAt`), and finished epics behind it. " +
+        // Re-pinned 2026-12-27, plan 51-18 (R-51-11): auto-merge is read together with the age and reported first.
+        "Read `createdAt` and `autoMergeRequest` of the open pull request. " +
+        "When `autoMergeRequest` is not `null`, report that before anything else about the batch. " +
+        "The host then merges it by itself, also when nobody read it. A human turns that off, never the agent. " +
+        "Add the open pull request that waits for a human, its number and its age, and finished epics behind it. " +
         "Add tickets held from the push, and a merged batch whose sync is due, per `## After the merge` there.",
     )).toBe(true);
     // The two steps it runs are the ones that say why a batch is due and which pull request is open.
@@ -7299,7 +7307,8 @@ describe("the gap round: one commit for the look and the push (plan 51-17; R-51-
   it("R-51-22: no push of the model and no range of a look ends at the branch name", () => {
     const pushes = [...`${model()}\n${WF21}`.matchAll(/`git push ([^`]*)`/g)].map((m) => m[1] as string);
     expect(pushes.length).toBeGreaterThan(3);
-    for (const args of pushes) expect(args.startsWith("<remote> <push-tip>:refs/heads/"), args).toBe(true);
+    // Plan 51-18 (R-51-07) gave the push of a new batch branch `--porcelain`, which changes only what git prints.
+    for (const args of pushes) expect(args.replace(/^--porcelain /, "").startsWith("<remote> <push-tip>:refs/heads/"), args).toBe(true);
     const ranges = [...`${WF05}\n${WF21}`.matchAll(/`([^`]*\.\.[^`]*)`/g)].map((m) => m[1] as string);
     const byName = ranges.filter((r) => /(<pr_base>|\/<target>|<covered-tip>|<headRefOid>)\.\.\.?(refs\/heads\/)?<target>(?!-)/.test(r));
     expect(byName.join("; ")).toBe("");
@@ -7466,5 +7475,86 @@ describe("the gap round: one push address, and a remote branch that is gone or w
       expect(holders.length, mark).toBe(1);
       expect(holders[0], mark).toMatch(/^ {3}\*\*(`delivery\.model: integration-branch`\.|The third copy, while the model is in force\.)\*\*/);
     }
+  });
+});
+
+// Plan 51-18 (2026-12-27): the life of a batch. A named human ruled that these items are fixed (51-14-RULINGS.md). That a batch
+// branch without a pull request is never used again is the planner assumption PA-12, which no human has ruled on. The attacks
+// and their exit codes stand in .planning/phases/51-branching-model/51-GAP-FIXES.md.
+describe("the gap round: the opening of a batch (plan 51-18; R-51-07, R-51-13, R-51-31, R-51-11)", () => {
+  const WF21 = readFileSync(join(ROOT, WF21_PATH), "utf8");
+  const inOrder = (text: string, sentences: readonly string[]): void => {
+    let at = -1;
+    for (const sentence of sentences) {
+      const next = text.indexOf(sentence, at + 1);
+      expect(next, `the text does not say "${sentence}" after the sentence before it`).toBeGreaterThan(at);
+      at = next;
+    }
+  };
+  const LINE = "Leftover: grugops/batch-<m> <commit>";
+
+  it("R-51-07: a batch branch without a pull request is never used again; one human's word is committed before the step runs again, and the next run finds it", () => {
+    const text = step(WF21, 6);
+    inOrder(text, [
+      "Ask the same for each batch branch `<m>` that only the first list holds.",
+      "One without a pull request in any state is never used again.",
+      "Another session is opening it, or a run was interrupted.",
+      `Look for a human's word with \`git log --all --format=%h -G'^${LINE}' -- ':(glob).grugops/context/*/notes/*.md'\`.`,
+      "`<commit>` is the full id of that branch's tip.",
+      "When that prints the commit of a note stamped `human:<name>`, skip the branch and go on.",
+      "Otherwise stop, and ask a human whether a session works on that branch.",
+      "After the word that none does, record a `decision` note stamped `human:<name>`.",
+      `Its body opens with \`${LINE}\`.`,
+      "Commit it on a working branch, never on `<target>` or on a batch branch.",
+      "The search above reads only commits.",
+      "Then run this step again.",
+      "Leave the branch as it is.",
+    ]);
+    // No way back to such a branch: neither the old test of its commit nor the use of its number.
+    expect(text).not.toContain("--is-ancestor");
+    expect(text).not.toMatch(/use that number/i);
+  });
+
+  it("R-51-07: right before the push the run asks for the branch, and a push that did not make a new one opens no pull request", () => {
+    inOrder(step(WF21, 7), [
+      "Right before the push, `git ls-remote --exit-code --heads <remote> refs/heads/grugops/batch-<n>` exits `2`.",
+      "On exit `0`, somebody took the number: run steps 4 and 6 again, once. Any other exit is a stop.",
+      "Then run `git push --porcelain <remote> <push-tip>:refs/heads/grugops/batch-<n>`.",
+      "Its line for a new branch starts with `*`.",
+      "When an accepted push shows any other start, another session made the branch first.",
+      "Open no pull request, name the branch and both commits to the human, and stop.",
+      "A rejected push means that another session took the number.",
+    ]);
+  });
+
+  it("R-51-31: both lists of pull requests ask whether a head is from another repository, and such heads set no number", () => {
+    const text = step(WF21, 6);
+    const lists = [...text.matchAll(/`gh pr list ([^`]*)`/g)].map((m) => m[1] as string);
+    expect(lists).toHaveLength(2);
+    for (const args of lists) expect(args.endsWith(",isCrossRepository"), args).toBe(true);
+    inOrder(text, ["Drop the heads of other repositories, here and below.", "Compare the numbers of both lists as numbers"]);
+  });
+
+  it("R-51-13: an open pull request straight from the integration branch stops a new batch, and a human closes it", () => {
+    inOrder(step(WF21, 4), [
+      "and a head that is `<target>` itself.",
+      "With a head that is `<target>`, stop and name that pull request.",
+      "Every landing changes it, so it is not frozen. A human closes it.",
+      "With none, go on.",
+    ]);
+    const stops = bullets(section(WF21, "Stop conditions")).filter((b) => b.includes("a pull request comes from `<target>` itself"));
+    expect(stops).toHaveLength(1);
+    expect(stops[0]).toContain("→ stop and name them. A human closes one; the one from `<target>` always.");
+  });
+
+  it("R-51-11: the sweep reads whether the host can merge the open batch by itself, and reports that before anything else about it", () => {
+    const report = step(readFileSync(join(ROOT, "agent-factory/workflows/09-daily-sweep.md"), "utf8"), 9);
+    inOrder(report, [
+      "Read `createdAt` and `autoMergeRequest` of the open pull request.",
+      "When `autoMergeRequest` is not `null`, report that before anything else about the batch.",
+      "The host then merges it by itself, also when nobody read it.",
+      "A human turns that off, never the agent.",
+      "Add the open pull request that waits for a human",
+    ]);
   });
 });

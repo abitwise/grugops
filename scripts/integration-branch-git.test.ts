@@ -25,7 +25,9 @@
 //   spelled in another way (51-17; planner assumption PA-17, open);
 // - a landing note of another ticket on a ticket's branch (51-17);
 // - a push that goes to two addresses, and a remote integration branch that was deleted or rewritten, with the commands a
-//   human runs for each answer (51-17).
+//   human runs for each answer (51-17);
+// - the question before the push of a new batch branch, the line that push prints, and the search for a human's word on a batch
+//   branch without a pull request (51-18; planner assumption PA-12, open).
 //
 // Git itself is under test here, not code of this repository, so no case was red before some code existed.
 //
@@ -185,6 +187,20 @@ const COMMANDS = {
     workflow: "21-integration-branch.md",
     plan: "51-07",
   },
+  /** The question right before that push: 2 is a free name, 0 is a name that somebody took. */
+  askBatch: { text: "git ls-remote --exit-code --heads <remote> refs/heads/grugops/batch-<n>", workflow: "21-integration-branch.md", plan: "51-18" },
+  /** The push of a new batch branch, which prints one line per branch in a form for programs. */
+  pushNewBatch: {
+    text: "git push --porcelain <remote> <push-tip>:refs/heads/grugops/batch-<n>",
+    workflow: "21-integration-branch.md",
+    plan: "51-18",
+  },
+  /** The commit of a human's word on a batch branch without a pull request; `<commit>` is the full id of its tip. */
+  leftoverWord: {
+    text: "git log --all --format=%h -G'^Leftover: grugops/batch-<m> <commit>' -- ':(glob).grugops/context/*/notes/*.md'",
+    workflow: "21-integration-branch.md",
+    plan: "51-18",
+  },
   batchInBase: {
     text: "git merge-base --is-ancestor <batch tip> refs/remotes/<remote>/<pr_base>",
     workflow: "21-integration-branch.md",
@@ -242,8 +258,6 @@ const COMMANDS = {
     workflow: "21-integration-branch.md",
     plan: "51-07",
   },
-  /** Whether a batch branch without a pull request is one of this repository's own landings. */
-  leftoverInTarget: { text: "git merge-base --is-ancestor <commit> refs/heads/<target>", workflow: "21-integration-branch.md", plan: "51-07" },
   batchHead: { text: "git ls-remote --heads <remote> refs/heads/grugops/batch-<n>", workflow: "21-integration-branch.md", plan: "51-07" },
   /** The configuration and CI changes that stand first in the body. */
   readFirst: {
@@ -617,6 +631,18 @@ describe("the commands these cases run stand in the workflow text (51-04)", () =
     }
   });
 
+  it("Workflow 21 holds the question before the push of a new batch branch, that push, and the search for a human's word on a leftover one (51-18)", () => {
+    const here = entries.filter((c) => c.plan === "51-18");
+    expect(here).toHaveLength(3);
+    for (const { text, workflow } of here) {
+      expect(workflow).toBe("21-integration-branch.md");
+      expect(BATCHES.includes(`\`${text}\``), `${workflow} does not hold \`${text}\``).toBe(true);
+    }
+    // No command tests such a branch against the integration branch any more, to use its number again.
+    expect(entries.filter((c) => c.text.includes("--is-ancestor <commit> "))).toEqual([]);
+    expect(BATCHES).not.toContain("--is-ancestor <commit> ");
+  });
+
   it("Workflow 04 holds the commands of a ticket branch's start and its first push (51-06)", () => {
     const here = entries.filter((c) => c.workflow === "04-ticket-to-pr.md");
     expect(here).toHaveLength(4);
@@ -636,8 +662,9 @@ describe("the commands these cases run stand in the workflow text (51-04)", () =
   });
 
   it("Workflow 21 holds the commands of the setup, the human sync, the batch, its body, its move and the sync after the merge (51-07)", () => {
-    const here = entries.filter((c) => c.workflow === "21-integration-branch.md" && c.plan !== "51-17");
-    expect(here).toHaveLength(24);
+    const here = entries.filter((c) => c.workflow === "21-integration-branch.md" && c.plan !== "51-17" && c.plan !== "51-18");
+    // 24 before plan 51-18, which took out the test of a batch branch from an interrupted run (R-51-07).
+    expect(here).toHaveLength(23);
     for (const { text, plan } of here) {
       expect(plan).toBe("51-07");
       expect(BATCHES, `Workflow 21 does not hold \`${text}\``).toContain(`\`${text}\``);
@@ -2084,7 +2111,6 @@ describe("a batch, its move and its merge (51-07; D-09 to D-12, BRANCH-04, BRANC
     expect(numbers.sort((a, b) => a - b)).toEqual([9, 10]);
     expect(world.run(work, "pushBatch", { "<n>": "10" }).status).toBe(0);
     expect(world.run(work, "batchHead", { "<n>": "10" }).out.split(/\s+/)[0]).toBe(ticket);
-    expect(world.run(work, "leftoverInTarget", { "<commit>": ticket }).status).toBe(0);
   });
 
   it("an integration branch with nothing over the base prints no commit, and with a ticket it prints one and lists the ticket file", () => {
@@ -2379,5 +2405,91 @@ describe("a ticket that changes what asks the human (51-16; R-51-18)", () => {
     expect(looser(withCells("T-5", { exceed_wip_limit: "block" }))).toEqual([]);
     expect(looser(withCells("T-6", {}))).toEqual([]);
     expect(looser(withCells("T-7", { exceed_wip_limit: "off" }))).toEqual(["exceed_wip_limit"]);
+  });
+});
+
+// Plan 51-18 (2026-12-27): the opening of a batch. A named human ruled that the gap is fixed (51-14-RULINGS.md, R-51-07). That a
+// batch branch without a pull request is never used again, and that one word per commit is enough, is PA-12, which is open.
+describe("a new batch branch that somebody else may have made (51-18; R-51-07)", () => {
+  /** What git printed about `ref`, with the sign that stands first on that line. */
+  const line = (answer: Answer, ref: string): string => answer.out.split(/\r?\n/).find((l) => l.includes(`:${ref}\t`)) ?? "";
+  const batch = (n: string): string => `refs/heads/grugops/batch-${n}`;
+  /** The number of the next batch, from the branches on the host alone. */
+  const nextNumber = (world: World, cwd: string): string => {
+    const numbers = world.run(cwd, "batchBranches").out.split(/\r?\n/).flatMap((l) => /grugops\/batch-(\d+)$/.exec(l)?.[1] ?? []);
+    return String(Math.max(0, ...numbers.map(Number)) + 1);
+  };
+
+  it("R-51-07: another session made `grugops/batch-2` from an older tip: the question exits 0, and a push without it moves that branch with a line that does not start with `*`", () => {
+    const world = new World();
+    const { work } = withDevelop(world);
+    const first = world.pushTip(work);
+    const other = world.clone("other", "-b", "develop");
+    expect(world.run(other, "pushNewBatch", { "<n>": "2", "<push-tip>": first }).status).toBe(0);
+    const later = world.commit(work, { "t-2.txt": "ticket 2\n" }, "land T-2");
+
+    expect(world.run(work, "askBatch", { "<n>": "2" }).status).toBe(0);
+    expect(world.at(world.host, batch("2")), "a run that asked pushes nothing").toBe(first);
+
+    // What the text did before: the push goes through and moves the other session's branch.
+    const push = world.run(work, "pushNewBatch", { "<n>": "2" });
+    expect(push.status).toBe(0);
+    expect(world.at(world.host, batch("2"))).toBe(later);
+    expect(line(push, batch("2")).startsWith(" \t"), push.out).toBe(true);
+    expect(line(push, batch("2"))).toContain(`${first.slice(0, 7)}..${later.slice(0, 7)}`);
+    // The same commit once more changes nothing, and that line does not start with `*` either.
+    expect(line(world.run(work, "pushNewBatch", { "<n>": "2" }), batch("2")).startsWith("=")).toBe(true);
+
+    expect(world.run(work, "askBatch", { "<n>": "3" }).status).toBe(2);
+    expect(line(world.run(work, "pushNewBatch", { "<n>": "3" }), batch("3")).startsWith("*")).toBe(true);
+    expect(world.at(world.host, batch("3"))).toBe(later);
+  });
+
+  it("R-51-07: one human's word on a leftover branch is found once it is committed, on any branch of the clone, and not any more when that branch changed", () => {
+    const world = new World();
+    const { work } = withDevelop(world);
+    expect(nextNumber(world, work), "a normal first batch").toBe("1");
+    expect(world.run(work, "pushNewBatch", { "<n>": "1" }).status).toBe(0);
+    const tip = world.run(work, "batchHead", { "<n>": "1" }).out.split(/\s+/)[0] as string;
+    const target = world.at(work, DEVELOP);
+    const word = (commit: string): Answer => world.run(work, "leftoverWord", { "<m>": "1", "<commit>": commit });
+    expect(word(tip)).toEqual({ status: 0, out: "" });
+
+    // The note is written and staged: the search reads commits only.
+    world.git(work, "switch", "-q", "--no-track", "-c", "grugops/integration-branch-1", "develop");
+    const note = ".grugops/context/integration-branch/notes/leftover-1.md";
+    mkdirSync(dirname(join(work, ...note.split("/"))), { recursive: true });
+    writeFileSync(join(work, ...note.split("/")), `---\nkind: decision\nby: human:someone\n---\nLeftover: grugops/batch-1 ${tip}\n`);
+    expect(word(tip)).toEqual({ status: 0, out: "" });
+    world.git(work, "add", "--", note);
+    expect(word(tip)).toEqual({ status: 0, out: "" });
+    world.git(work, "commit", "-q", "-m", "word on a leftover batch branch");
+    const commit = world.at(work, "HEAD");
+
+    for (const branch of ["grugops/integration-branch-1", "develop"]) {
+      world.git(work, "switch", "-q", branch);
+      const found = word(tip);
+      expect(found.out, branch).not.toBe("");
+      expect(commit.startsWith(found.out), branch).toBe(true);
+    }
+    expect(world.at(work, DEVELOP)).toBe(target);
+    expect(world.at(world.host, DEVELOP)).toBe(target);
+    expect(world.at(world.host, BATCH)).toBe(tip);
+
+    // Two openings after the one word: both numbers are new, and the word still answers for the leftover branch.
+    for (const n of ["2", "3"]) {
+      expect(nextNumber(world, work)).toBe(n);
+      expect(commit.startsWith(word(tip).out)).toBe(true);
+      expect(world.run(work, "askBatch", { "<n>": n }).status).toBe(2);
+      expect(line(world.run(work, "pushNewBatch", { "<n>": n }), batch(n)).startsWith("*")).toBe(true);
+    }
+
+    // The word on batch 1 is no word on batch 11, and none on a new commit of batch 1.
+    expect(world.run(work, "leftoverWord", { "<m>": "11", "<commit>": tip }).out).toBe("");
+    const other = world.clone("other", "-b", "grugops/batch-1");
+    const moved = world.commit(other, { "more.txt": "more\n" }, "one more commit");
+    world.git(other, "push", "-q", "origin", `HEAD:${BATCH}`);
+    expect(world.run(work, "batchHead", { "<n>": "1" }).out.split(/\s+/)[0]).toBe(moved);
+    expect(word(moved)).toEqual({ status: 0, out: "" });
   });
 });
