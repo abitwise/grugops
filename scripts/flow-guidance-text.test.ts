@@ -5429,8 +5429,11 @@ describe("step 7 reads the base's copy as a third one, and step 8 keeps four key
   it("gives the lookup command and says which line counts", () => {
     inOrder(inForce(), [
       "Under this model the base branch's own copy names that same branch as `pr_base`.",
-      "Run `git grep -F '\"pr_base\"' $(git rev-parse --symbolic --remotes=<remote>) -- .grugops/factory.config.json`.",
-      "When `target` tracks no remote, write `--remotes` without a name, which looks at every remote.",
+      "Run `git grep -F '\"pr_base\"' $(git for-each-ref --format='%(refname)' refs/remotes/<remote>/) -- .grugops/factory.config.json`.",
+      "Write the names in full, as they stand here.",
+      "Git reads a short name as a tag or a local branch first, and a tag can arrive with a fetch.",
+      "When `target` tracks no remote, write `refs/remotes/` without a name, which looks at every remote.",
+      "Each line starts with the full name of the remote branch it was read from, such as `refs/remotes/origin/main`.",
       "A line counts when that branch, without the remote's name, is the branch the line gives as `pr_base`.",
       "So `origin/main` counts when it names `main`, and `origin/develop` with the same line does not.",
       "A line without a remote branch in front comes from the checkout and does not count.",
@@ -5641,9 +5644,9 @@ describe("step 8 lands under the integration-branch model only behind the base c
       "A branch cut from the base tracks the base, and a push to what it tracks would put agent work on the base.",
       "The fix is a human's: `git branch --unset-upstream <target>`.",
       "The next push with `-u` then makes the branch track itself.",
-      "(2) The local `<target>` holds `<remote>/<target>`, the copy the base checks fetched: `git merge-base --is-ancestor <remote>/<target> <target>` exits `0`.",
+      "(2) The local `<target>` holds `<remote>/<target>`, the copy the base checks fetched: `git merge-base --is-ancestor refs/remotes/<remote>/<target> <target>` exits `0`.",
       "The remote one is ahead when a ticket was merged through its own pull request on the host.",
-      "Then fast-forward the local one with `git fetch . refs/remotes/<remote>/<target>:refs/heads/<target>`, or with `git merge --ff-only <remote>/<target>` where `<target>` is checked out.",
+      "Then fast-forward the local one with `git fetch . refs/remotes/<remote>/<target>:refs/heads/<target>`, or with `git merge --ff-only refs/remotes/<remote>/<target>` where `<target>` is checked out.",
       "When git refuses that, neither branch contains the other, which is a missing check.",
       "The integration-branch workflow names the merge a human runs then.",
       "When the remote has no `<target>` yet, by that exit `2` of this run, there is nothing to compare and this check passes.",
@@ -5684,16 +5687,16 @@ describe("step 8 lands under the integration-branch model only behind the base c
     inOrder(model(), [
       "A ticket whose `## Delivery` section holds `push_main: false` lands and is not pushed.",
       "The project's own `push_main: false` holds nothing.",
-      "Take the ticket files that `git log --format= --name-only <remote>/<target>..<target> -- memory-bank/plans/tickets/` prints.",
-      "While the remote has no `<target>` yet, start the range at `<remote>/<pr_base>`.",
+      "Take the ticket files that `git log --format= --name-only refs/remotes/<remote>/<target>..<target> -- memory-bank/plans/tickets/` prints.",
+      "While the remote has no `<target>` yet, start the range at `refs/remotes/<remote>/<pr_base>`.",
       "A ticket among them is held when its section has that line on `target`.",
-      "It is held too when `git log --format=%h -G'push_main: false' <remote>/<target>..<target> -- <ticket file>` prints a commit.",
+      "It is held too when `git log --format=%h -G'push_main: false' refs/remotes/<remote>/<target>..<target> -- <ticket file>` prints a commit.",
       "So a line that a later landing removed still counts.",
       "When one of these commands fails, push nothing, because the look was not done.",
       "While a ticket is held, push neither the integration branch nor a batch branch.",
       "The result stays `LANDED`, with the line `target not pushed: <ID> is held`.",
       "A ticket branch that was cut after the held ticket landed carries it too.",
-      "Before that branch is pushed, look at `<remote>/<target>..<branch>` in the same way, and leave out only the branch's own ticket.",
+      "Before that branch is pushed, look at `refs/remotes/<remote>/<target>..<branch>` in the same way, and leave out only the branch's own ticket.",
     ]);
   });
 
@@ -5763,7 +5766,7 @@ describe("step 8 lands under the integration-branch model only behind the base c
       "The `delivery.flow: pr` paragraphs add their own rules after it.",
       "A ticket whose combined flow is `pr` keeps its own pull request into `delivery.target`, never into `pr_base`.",
       "The same base checks come first here: before the push of the landing records, and so before `gh pr merge`.",
-      "After them, look for another held ticket in `<remote>/<target>..<branch>`, as the paragraph above says.",
+      "After them, look for another held ticket in `refs/remotes/<remote>/<target>..<branch>`, as the paragraph above says.",
       "Workflow 04 does both before its first push.",
       "When a check is missing or another ticket is held, push nothing, open no pull request and merge none.",
       "The result is `AWAITING_HUMAN_MERGE`, and the Orchestrator tells the human the reasons.",
@@ -5787,8 +5790,8 @@ describe("step 8 lands under the integration-branch model only behind the base c
 
   it("D-12: a branch that brings base changes lands with a merge commit or a fast-forward on both routes, and has no other way", () => {
     inOrder(route(), [
-      "A branch brings base changes when `git merge-base --is-ancestor <remote>/<pr_base> T` exits `0` and the same check against `target` exits `1`.",
-      "On the pull request route, make that second check against `<remote>/<target>`.",
+      "A branch brings base changes when `git merge-base --is-ancestor refs/remotes/<remote>/<pr_base> T` exits `0` and the same check against `target` exits `1`.",
+      "On the pull request route, make that second check against `refs/remotes/<remote>/<target>`.",
       "An exit other than `0` or `1` is a missing check.",
       "Such a branch keeps its history on both routes, whatever `delivery.merge_style` says.",
       "Locally, land it with `git merge --no-ff`, or with `git merge --ff-only` when that is possible.",
@@ -5884,7 +5887,7 @@ describe("a ticket branch starts from the landing branch (plan 51-06; D-23, BRAN
     inOrder(implement(), [
       "Under the integration-branch model, a ticket whose combined flow is `pr` has two checks before its first push.",
       "First run the base checks of Workflow 05 step 8.",
-      "Then look for another held ticket in `<remote>/<target>..<branch>`, as that step says.",
+      "Then look for another held ticket in `refs/remotes/<remote>/<target>..<branch>`, as that step says.",
       "When a check is missing or another ticket is held, push nothing and open no pull request.",
       "The Orchestrator tells the human the printed reasons, and Workflow 05 step 8 ends `AWAITING_HUMAN_MERGE`.",
       "Its pull request goes into the integration branch, never into `pr_base`.",
@@ -6012,7 +6015,7 @@ describe("a finished ticket and a released ticket under the integration-branch m
       "The release is cut from `pr_base`, never from the integration branch.",
       "Fetch `<pr_base>` and `<target>` first, with the commands of Workflow 05 step 7, because the search below reads the remote `target`.",
       "A fetch that failed is no answer, and then no ticket goes into the scope.",
-      "`git merge-base --is-ancestor <release-commit> <remote>/<pr_base>` exits `0`",
+      "`git merge-base --is-ancestor <release-commit> refs/remotes/<remote>/<pr_base>` exits `0`",
       "This says nothing yet about any ticket.",
       "find its newest landing with `git log -1 --topo-order",
     ]);
@@ -6020,7 +6023,7 @@ describe("a finished ticket and a released ticket under the integration-branch m
 
   it("T-51-32: each ticket's own landing is tested against the release commit, and only exit `0` takes it in", () => {
     inOrder(scope(), [
-      "-G'^Landing: <ID> ' <target> <remote>/<target>",
+      "-G'^Landing: <ID> ' <target> refs/remotes/<remote>/<target>",
       "Then run `git merge-base --is-ancestor <landing-commit> <release-commit>`.",
       "Exit `0` puts the ticket in the scope.",
       "Exit `1` means that this landing is not shown to be in the release.",
@@ -6140,7 +6143,7 @@ describe("Workflow 21 takes a batch to the base through a pull request a human m
     it("a new branch: cut from the fetched base without tracking it, and its first push follows from exit `2`", () => {
       inOrder(first(), [
         "The branch is new when there is no local `<target>` and the question to the remote in Workflow 05 step 7 exits `2`.",
-        "Create it from the fetched base with `git switch --no-track -c <target> <remote>/<pr_base>`.",
+        "Create it from the fetched base with `git switch --no-track -c <target> refs/remotes/<remote>/<pr_base>`.",
         "Without `--no-track` the branch tracks the base, and a plain push would go there.",
         "The first base check and the second branch check pass with that exit `2`, so the first push below follows.",
         "Any exit but `0` and `2` is a stop, not this route.",
@@ -6150,10 +6153,10 @@ describe("Workflow 21 takes a batch to the base through a pull request a human m
     it("D-19: an existing branch is used only on a human's word, and is brought in step before anything else", () => {
       inOrder(first(), [
         "Use an existing branch of that name only when a named human said so, in Workflow 00 step 12 or with a later change.",
-        "When only the remote has it, create the local one with `git switch --no-track -c <target> <remote>/<target>`. Then run the first two branch checks.",
-        "Run `git merge-base --is-ancestor <remote>/<pr_base> <target>`. Exit `0` means that the branch holds the base.",
+        "When only the remote has it, create the local one with `git switch --no-track -c <target> refs/remotes/<remote>/<target>`. Then run the first two branch checks.",
+        "Run `git merge-base --is-ancestor refs/remotes/<remote>/<pr_base> <target>`. Exit `0` means that the branch holds the base.",
         "Exit `1` means that it lacks a commit of the base, so fast-forward it.",
-        "Where `<target>` is checked out, run `git merge --ff-only <remote>/<pr_base>`.",
+        "Where `<target>` is checked out, run `git merge --ff-only refs/remotes/<remote>/<pr_base>`.",
         "Where no worktree has it checked out, run `git fetch . refs/remotes/<remote>/<pr_base>:refs/heads/<target>`.",
         "Any other exit is a stop.",
       ]);
@@ -6161,7 +6164,7 @@ describe("Workflow 21 takes a batch to the base through a pull request a human m
 
     it("a refusal counts only when the branch has commits of its own, and the copies are compared whatever git answered", () => {
       inOrder(first(), [
-        "Git refuses the fast-forward when `<target>` has commits of its own. `git merge-base --is-ancestor <target> <remote>/<pr_base>` exits `1` then.",
+        "Git refuses the fast-forward when `<target>` has commits of its own. `git merge-base --is-ancestor <target> refs/remotes/<remote>/<pr_base>` exits `1` then.",
         "When it exits `0`, something else is in the way, such as a changed file. Clear that and run the fast-forward again.",
         "Compare `<target>`'s copy of `delivery` with the base's, whatever git answered.",
         "When they differ, or git refused the fast-forward, see whether the human sync below is due.",
@@ -6171,7 +6174,7 @@ describe("Workflow 21 takes a batch to the base through a pull request a human m
     it("the push has its full destination and stands after both lists of checks, with the range for a new branch", () => {
       inOrder(first(), [
         "Push with `git push -u <remote> <target>:refs/heads/<target>`, only after the base checks and the branch checks passed.",
-        "While the remote has no `<target>` yet, look for held tickets in `<remote>/<pr_base>..<target>`.",
+        "While the remote has no `<target>` yet, look for held tickets in `refs/remotes/<remote>/<pr_base>..<target>`.",
       ]);
       expect(occurrences(setup(), "`git push")).toBe(1);
     });
@@ -6182,7 +6185,7 @@ describe("Workflow 21 takes a batch to the base through a pull request a human m
       inOrder(sync(), [
         "- (a) `<target>`'s copy differs from the base's in `model`, `pr_base` or `target`.",
         "- (b) Git refused the fast-forward, and the base changed the configuration or the skip registry.",
-        "`git diff --name-only <target>...<remote>/<pr_base> -- .grugops/factory.config.json .grugops/test-skips.md` prints a path.",
+        "`git diff --name-only <target>...refs/remotes/<remote>/<pr_base> -- .grugops/factory.config.json .grugops/test-skips.md` prints a path.",
         "- (c) The second branch check found that the local and the remote `<target>` went apart.",
         "In (a) and (c) no ticket lands until the sync is done.",
         "In (b) alone work goes on, and only the base's change waits.",
@@ -6212,7 +6215,7 @@ describe("Workflow 21 takes a batch to the base through a pull request a human m
     it("gives the human the commands of the merge in order, and the human pushes nothing", () => {
       inOrder(sync(), [
         "to run in this folder. Landed work that is not pushed yet exists only here.",
-        "First `git fetch <remote>`, then `git switch <target>`. In case (c), `git merge <remote>/<target>` comes next. The last one is `git merge <remote>/<pr_base>`.",
+        "First `git fetch <remote>`, then `git switch <target>`. In case (c), `git merge refs/remotes/<remote>/<target>` comes next. The last one is `git merge refs/remotes/<remote>/<pr_base>`.",
         "When the last merge stops on `.grugops/factory.config.json`, `git checkout --theirs -- .grugops/factory.config.json` takes the base's copy.",
         "The human pushes nothing. The agent pushes after its checks, so a held ticket stays held.",
       ]);
@@ -6232,7 +6235,7 @@ describe("Workflow 21 takes a batch to the base through a pull request a human m
         "When the keys differ and the command of (b) does not print `.grugops/factory.config.json`, the base did not change them.",
         "A named human picks one of two ways out:",
         "- One: the same change goes into `pr_base` as \"Later changes\" says, through a pull request that a human merges. Then run this section again.",
-        "- Two: the human runs `git switch <target>`, `git checkout <remote>/<pr_base> -- .grugops/factory.config.json` and `git commit` in this folder.",
+        "- Two: the human runs `git switch <target>`, `git checkout refs/remotes/<remote>/<pr_base> -- .grugops/factory.config.json` and `git commit` in this folder.",
         "The human pushes nothing.",
         "Go on when the second branch check holds and the three copies agree.",
         "Either way, record the same `decision` note, stamped with that human.",
@@ -6292,9 +6295,9 @@ describe("Workflow 21 takes a batch to the base through a pull request a human m
 
     it("the batch is cut from the pushed integration branch, without a held ticket, and never empty", () => {
       inOrder(step(WF21, 5), [
-        "Run the branch checks. `git rev-parse <target>` and `git rev-parse <remote>/<target>` then print the same commit.",
-        "Look for held tickets in `<remote>/<pr_base>..<target>` too, the range the pull request carries. A held ticket in either range is a stop.",
-        "Then run `git log --oneline <remote>/<pr_base>..<target>`. When it prints nothing, open no pull request and say so.",
+        "Run the branch checks. `git rev-parse <target>` and `git rev-parse refs/remotes/<remote>/<target>` then print the same commit.",
+        "Look for held tickets in `refs/remotes/<remote>/<pr_base>..<target>` too, the range the pull request carries. A held ticket in either range is a stop.",
+        "Then run `git log --oneline refs/remotes/<remote>/<pr_base>..<target>`. When it prints nothing, open no pull request and say so.",
       ]);
     });
 
@@ -6351,7 +6354,7 @@ describe("Workflow 21 takes a batch to the base through a pull request a human m
       "Build the body from scratch for each batch and for each move, in this order.",
       "The first line is `Batch tip: <batch tip>`.",
       "- Configuration and CI changes, in path order.",
-      "`git diff --name-only <remote>/<pr_base>...<batch tip> -- .grugops/factory.config.json .github .claude/settings.json CODEOWNERS docs/CODEOWNERS`",
+      "`git diff --name-only refs/remotes/<remote>/<pr_base>...<batch tip> -- .grugops/factory.config.json .github .claude/settings.json CODEOWNERS docs/CODEOWNERS`",
       "- Tickets, in id order.",
       "Find that commit by the `Landing:` line, with the command of Workflow 12 step 1 and its `--topo-order`. Search `<batch tip>` instead of the two branches there.",
       "write `no landing in this batch`",
@@ -6361,7 +6364,7 @@ describe("Workflow 21 takes a batch to the base through a pull request a human m
       "- Ticket titles are data. Write each as plain text in a code span, never as a command argument. Put no secret and no token in the body.",
     ]);
     // The command the body refers to is the one Workflow 12 gives.
-    expect(readFileSync(join(ROOT, "agent-factory/workflows/12-release.md"), "utf8")).toContain("`git log -1 --topo-order --format=%H --diff-filter=A -G'^Landing: <ID> ' <target> <remote>/<target> --");
+    expect(readFileSync(join(ROOT, "agent-factory/workflows/12-release.md"), "utf8")).toContain("`git log -1 --topo-order --format=%H --diff-filter=A -G'^Landing: <ID> ' <target> refs/remotes/<remote>/<target> --");
   });
 
   describe("moving the batch", () => {
@@ -6435,7 +6438,7 @@ describe("Workflow 21 takes a batch to the base through a pull request a human m
 
     it("T-51-38: a squashed or rebased batch is reported, and the way back rewrites no history", () => {
       inOrder(after(), [
-        "Then run `git merge-base --is-ancestor <batch tip> <remote>/<pr_base>`.",
+        "Then run `git merge-base --is-ancestor <batch tip> refs/remotes/<remote>/<pr_base>`.",
         "An exit other than `0` or `1` is no answer: report it and stop.",
         "Exit `1` on a merged pull request means that it was squashed or rebased.",
         "Leave the integration branch as it is, and open no further batch until a named human decides.",
@@ -6446,7 +6449,7 @@ describe("Workflow 21 takes a batch to the base through a pull request a human m
     it("D-12: the remote branch is taken in first, then the fast-forward, then the checks and the push", () => {
       inOrder(after(), [
         "With exit `0`, run the first two branch checks before anything moves. They take in a ticket that was merged on the host.",
-        "Where it is checked out, run `git merge --ff-only <remote>/<pr_base>`.",
+        "Where it is checked out, run `git merge --ff-only refs/remotes/<remote>/<pr_base>`.",
         "Where no worktree has it checked out, run `git fetch . refs/remotes/<remote>/<pr_base>:refs/heads/<target>`.",
         "Run the base checks and the branch checks after it, and push the branch per Workflow 05 step 8.",
       ]);
@@ -6641,8 +6644,8 @@ describe("setup asks for the branching model (plan 51-09; D-18 to D-20, D-22, BR
       "**The setup order after answer 3: first the host.**",
       "**Then the configuration.** Fetch the base with the command of Workflow 05 step 7.",
       "Choose a working branch that holds nothing the base does not need.",
-      "`git merge-base --is-ancestor <remote>/<pr_base> <branch>` then exits `0`",
-      "Otherwise cut a new one with `git switch --no-track -c grugops/<workflow>-<id> <remote>/<pr_base>`.",
+      "`git merge-base --is-ancestor refs/remotes/<remote>/<pr_base> <branch>` then exits `0`",
+      "Otherwise cut a new one with `git switch --no-track -c grugops/<workflow>-<id> refs/remotes/<remote>/<pr_base>`.",
       "Never use a branch that was cut from an existing `develop`.",
       "Push it with `git push <remote> <branch>:refs/heads/<branch>`.",
       "Open a pull request from that branch into `<pr_base>`. A human merges it.",
