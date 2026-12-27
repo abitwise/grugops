@@ -134,7 +134,7 @@ Run this section when a human merged or closed the pull request.
 - The base or the head of the pull request is not the expected one, or auto-merge is on → stop. Name what the host shows, and leave the setting to the human. The batch is not moved while auto-merge is on.
 
 ## Board moves
-None of its own. Tickets keep their column, and `Done` is decided per Workflows 05 and 06. While a ticket waits for the human sync, its board row's owner is `named human`.
+None of its own. Tickets stay where they are on the board, and `Done` is decided per Workflows 05 and 06. While a ticket waits for the human sync, its board row's owner is `named human`.
 
 ## Trace updates
 The batch note carries each ticket id among its refs. The trace render in Workflow 05 turns those refs into the trace files.

@@ -6485,7 +6485,7 @@ describe("Workflow 21 takes a batch to the base through a pull request a human m
   });
 
   it("the closing sections: no board move of its own, ticket refs in the note, a pull request that was read back, and no merge and no deploy", () => {
-    expect(section(WF21, "Board moves")).toContain("None of its own. Tickets keep their column, and `Done` is decided per Workflows 05 and 06.");
+    expect(section(WF21, "Board moves")).toContain("None of its own. Tickets stay where they are on the board, and `Done` is decided per Workflows 05 and 06.");
     expect(section(WF21, "Trace updates")).toContain("The batch note carries each ticket id among its refs.");
     expect(section(WF21, "Done condition")).toContain("The pull request is open and was read back, or the reason for none is reported.");
     expect(section(WF21, "Commit")).toContain(
