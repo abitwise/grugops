@@ -358,7 +358,7 @@ Plans:
   4. Under `integration-branch`, Workflow 05's stricter-of-two delivery read takes the fetched base branch as a third input, and an agent never lands a branch that changes `model`, `pr_base` or `target` (BRANCH-02, BRANCH-06)
   5. `install/README.md` §5 gives the git-host setup for each model, including the solo-owner approval limit and the ask rules that still cover pushes to `pr_base`; Workflows 00 and 20 say who fills a bootstrap `UNKNOWN - verify` stack item after a named human lifts the floor stop and how it is recorded, and Workflow 00 drafts `greenfield-plan.md` before writing into it (BRANCH-09, TIDY-02)
 
-**Plans:** 7/14 plans executed
+**Plans:** 8/14 plans executed
 
 Plans:
 **Wave 1**
@@ -383,7 +383,7 @@ Plans:
 - [x] 51-07-PLAN.md — the text of Workflow 21 as a draft: the frozen batch branch, find before create, the rebuilt body, a move with the checks of a creation, the sync after the merge (BRANCH-03, BRANCH-04, BRANCH-05, BRANCH-07)
 
 **Wave 8** *(blocked on Wave 7 completion)*
-- [ ] 51-08-PLAN.md — Workflow 21 moves into the kit together with every count, register, catalog and disposition row (BRANCH-04, BRANCH-05, BRANCH-07)
+- [x] 51-08-PLAN.md — Workflow 21 moves into the kit together with every count, register, catalog and disposition row (BRANCH-04, BRANCH-05, BRANCH-07)
 
 **Wave 9** *(blocked on Wave 8 completion)*
 - [ ] 51-09-PLAN.md — the model question in Workflow 00 step 12, the one-time mention in Workflow 17, the pointers from Workflows 05 and 09, and the bootstrap stack item with its owner (BRANCH-03, BRANCH-04, BRANCH-08, TIDY-02)
@@ -445,7 +445,7 @@ Plans:
 |-------|-----------|----------------|--------|-----------|
 | 49. Safe runs, recovery and claim check | v3.2 | 24/24 | Closed by human decision D-35 (verification gaps_found 27/29, no override; round-5 review rows to backlog 999.19) | 2026-12-19 |
 | 50. Windows CI green | v3.2 | 24/24 | Complete    | 2026-12-25 |
-| 51. Branching model | v3.2 | 7/14 | In Progress | - |
+| 51. Branching model | v3.2 | 8/14 | In Progress | - |
 | 52. Host roadmap | v3.2 | 0/0 | Not started | - |
 | 53. Dynamic role, multi-host red-team and release 3.2.0 | v3.2 | 0/0 | Not started | - |
 
