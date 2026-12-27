@@ -358,7 +358,7 @@ Plans:
   4. Under `integration-branch`, Workflow 05's stricter-of-two delivery read takes the fetched base branch as a third input, and an agent never lands a branch that changes `model`, `pr_base` or `target` (BRANCH-02, BRANCH-06)
   5. `install/README.md` §5 gives the git-host setup for each model, including the solo-owner approval limit and the ask rules that still cover pushes to `pr_base`; Workflows 00 and 20 say who fills a bootstrap `UNKNOWN - verify` stack item after a named human lifts the floor stop and how it is recorded, and Workflow 00 drafts `greenfield-plan.md` before writing into it (BRANCH-09, TIDY-02)
 
-**Plans:** 16/21 plans executed
+**Plans:** 17/21 plans executed
 
 Plans:
 **Wave 1**
@@ -410,7 +410,7 @@ Plans:
 - [x] 51-16-PLAN.md — gap round: a named human merges a ticket that changes a CI file or asks for a human merger, a ticket cannot loosen what asks the human, ticket text changes no gate and no merger (BRANCH-02, BRANCH-03, BRANCH-09)
 
 **Wave 17** *(blocked on Wave 16 completion)*
-- [ ] 51-17-PLAN.md — gap round: one commit id for the look and the push, holds in every spelling, one push address, a way out after a deleted or rewritten remote branch (BRANCH-03, BRANCH-04, BRANCH-05)
+- [x] 51-17-PLAN.md — gap round: one commit id for the look and the push, holds in every spelling, one push address, a way out after a deleted or rewritten remote branch (BRANCH-03, BRANCH-04, BRANCH-05)
 
 **Wave 18** *(blocked on Wave 17 completion)*
 - [ ] 51-18-PLAN.md — gap round: the batch from its opening to the release, with the look for a revert and the two ends of the setup (BRANCH-04, BRANCH-05, BRANCH-07, BRANCH-08, BRANCH-09)
@@ -466,7 +466,7 @@ Plans:
 |-------|-----------|----------------|--------|-----------|
 | 49. Safe runs, recovery and claim check | v3.2 | 24/24 | Closed by human decision D-35 (verification gaps_found 27/29, no override; round-5 review rows to backlog 999.19) | 2026-12-19 |
 | 50. Windows CI green | v3.2 | 24/24 | Complete    | 2026-12-25 |
-| 51. Branching model | v3.2 | 16/21 | In Progress | - |
+| 51. Branching model | v3.2 | 17/21 | In Progress | - |
 | 52. Host roadmap | v3.2 | 0/0 | Not started | - |
 | 53. Dynamic role, multi-host red-team and release 3.2.0 | v3.2 | 0/0 | Not started | - |
 
