@@ -28,7 +28,8 @@ protected base in the same way: `delivery.pr_base` in the same config, when it i
 the set too, whatever its name is.
 
 A `grugops/batch-<n>` branch is a frozen copy of the integration branch, not a working branch.
-Nobody commits on it. It moves only as the integration-branch workflow says.
+Nobody commits on it. It moves only as the integration-branch workflow
+(`agent-factory/workflows/21-integration-branch.md`) says.
 
 If the current branch is protected, **do NOT commit.** Create or switch to a working
 branch first, named `grugops/<workflow>-<id>` (for example `grugops/idea-to-epics-ABC`,
@@ -49,7 +50,8 @@ a working branch. The one write an agent makes to `target` is the landing merge 
 step 8 (`agent-factory/workflows/05-pr-quality-gate.md`), and only when `delivery` allows it.
 §(c) states which merges that is. The gate's records are committed on the working branch
 before that merge, so they land with it (Workflow 05 step 8). From a fresh worktree, they reach the
-working branch through that worktree first.
+working branch through that worktree first. Under the integration-branch model an agent also creates
+the local `target` and fast-forwards it, as Workflows 05 and 21 say; neither makes a commit.
 
 ## (b) Commit message format
 

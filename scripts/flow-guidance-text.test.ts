@@ -5898,7 +5898,8 @@ describe("the protected base, the push permission and the ticket lines under the
 
   it("nobody commits on a batch branch", () => {
     expect(part("(a) Branch guard")).toContain(
-      "A `grugops/batch-<n>` branch is a frozen copy of the integration branch, not a working branch. Nobody commits on it. It moves only as the integration-branch workflow says.",
+      // 2026-12-27, plan 51-09: the sentence names Workflow 21 by its path, which did not exist when the sentence was written.
+      "A `grugops/batch-<n>` branch is a frozen copy of the integration branch, not a working branch. Nobody commits on it. It moves only as the integration-branch workflow (`agent-factory/workflows/21-integration-branch.md`) says.",
     );
   });
 
@@ -6644,5 +6645,68 @@ describe("setup asks for the branching model (plan 51-09; D-18 to D-20, D-22, BR
     ]);
     for (const model of DELIVERY_MODELS) expect(lines[0], model).not.toContain(model);
     expect(occurrences(WF17, "model-notice: shown")).toBe(2);
+  });
+});
+
+// Plan 51-09 (D-08, D-11, D-12, BRANCH-04, 2026-12-27): the workflows that find work for Workflow 21, and the conventions
+// that rest on it, name its path. Before this plan no other kit file did, so nothing led there.
+describe("the ways into Workflow 21 (plan 51-09; D-08, D-11, D-12, BRANCH-04)", () => {
+  const read = (rel: string): string => readFileSync(join(ROOT, rel), "utf8");
+  const WF09 = read("agent-factory/workflows/09-daily-sweep.md");
+  const CONVENTION = read("agent-factory/_commit-convention.md").replace(/[ \t]*\n[ \t]*/g, " ");
+  const paragraph = (lead: string): string => {
+    const line = WF05.split("\n").find((l) => l.startsWith(`   **${lead}`));
+    expect(line, `no "${lead}" paragraph in Workflow 05`).toBeDefined();
+    return line as string;
+  };
+
+  it("every workflow that is a way in holds the path of the file", () => {
+    for (const rel of ["00-bootstrap-greenfield.md", "05-pr-quality-gate.md", "09-daily-sweep.md"]) {
+      expect(read(`agent-factory/workflows/${rel}`), rel).toContain(`\`${WF21_PATH}\``);
+    }
+  });
+
+  it("D-08: Workflow 05 step 8 sends the Orchestrator there after a landing that was pushed, at the end of the model's paragraph", () => {
+    expect(paragraph("`delivery.model: integration-branch`.**").endsWith(
+      `A ticket that such a note names is no longer held. After a landing that was pushed, the Orchestrator runs \`${WF21_PATH}\`. ` +
+        "That workflow decides whether the ticket was the last of its epic, and reports when it was not.",
+    )).toBe(true);
+  });
+
+  it("Workflow 05 gives the path where it first names the integration-branch workflow", () => {
+    const first = WF05.indexOf("the integration-branch workflow");
+    expect(first).toBeGreaterThanOrEqual(0);
+    expect(WF05.indexOf(`That workflow is \`${WF21_PATH}\`.`)).toBe(WF05.indexOf(`\`${WF21_PATH}\``) - "That workflow is ".length);
+    expect(WF05.indexOf(WF21_PATH)).toBeGreaterThan(first);
+    expect(WF05.indexOf(WF21_PATH)).toBeLessThan(WF05.indexOf("**`delivery.model: integration-branch`.**"));
+  });
+
+  it("D-11, D-12: the sweep report names the open pull request, an epic that waits, held tickets and a sync that is due", () => {
+    const report = step(WF09, 9);
+    expect(report.endsWith(
+      `Under \`delivery.model: integration-branch\`, run the lookups of \`${WF21_PATH}\` steps 3 and 4 for the report. ` +
+        "Add the open pull request that waits for a human, its number and age (`createdAt`), and finished epics behind it. " +
+        "Add tickets held from the push, and a merged batch whose sync is due, per `## After the merge` there.",
+    )).toBe(true);
+    // The two steps it runs are the ones that say why a batch is due and which pull request is open.
+    const WF21 = read(WF21_PATH);
+    expect(step(WF21, 3)).toContain("Identify why the batch is due");
+    expect(step(WF21, 4)).toContain("Read the open pull requests into the base");
+    expect(section(WF21, "After the merge")).toContain("Then fast-forward the integration branch.");
+  });
+
+  it("the stops of both workflows stay as they were", () => {
+    expect(bullets(section(WF05, "Stop conditions"))).toHaveLength(7);
+    expect(bullets(section(WF09, "Stop conditions"))).toHaveLength(2);
+  });
+
+  it("the convention and Workflow 05 name the fast-forwards beside the one write to `target`", () => {
+    expect(CONVENTION).toContain(
+      "Under the integration-branch model an agent also creates the local `target` and fast-forwards it, as Workflows 05 and 21 say; neither makes a commit.",
+    );
+    expect(paragraph("`delivery.flow: local-main`.**")).toContain(
+      "This merge, or the squash commit, is the one write an agent makes to `target`. " +
+        "The integration-branch model adds only the fast-forwards its own paragraphs and Workflow 21 name.",
+    );
   });
 });
