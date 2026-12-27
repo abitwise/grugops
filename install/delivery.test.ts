@@ -20,6 +20,10 @@
 //     finding (plan 47.1-18, WR-05).
 //   - no part of a `target` ends with `.lock`, and a bounded test checks every admitted name against
 //     `git check-ref-format --branch` (plan 47.1-18, WR-06).
+//   - `model` is a checked label: each model has one accepted shape, every setting that does not fit it is refused by a
+//     finding that names both keys, and the label never fills in a key (plan 51-01, BRANCH-01);
+//   - `pr_base` belongs to integration-branch alone, differs from `target` in more than letter case, and neither name
+//     may read as another git ref there (plan 51-01, BRANCH-02).
 // The validator arm that reports these findings is driven in scripts/validate.test.ts, `delivery config arm (47.1-01)`,
 // and the ticket check in `ticket delivery section (47.1-09)`.
 //
@@ -45,6 +49,7 @@ import {
   deliveryAgentMerges,
   deliveryFlowIsLocalMain,
   deliveryIsIntegrationBranch,
+  deliveryModelOf,
   deliveryPushesTarget,
   parseDeliveryConfig,
   ticketDeliveryFindings,
@@ -344,6 +349,289 @@ describe("delivery: the target is a safe branch-name subset (threat T-47.1-01)",
       expect(findings[0]).toContain(`delivery.target ${JSON.stringify(value)} is not an allowed branch name: it is not a string`);
     });
   }
+});
+
+describe("delivery: the model label is checked against the other keys (51-01, BRANCH-01, BRANCH-02)", () => {
+  type Setting = Readonly<Record<string, unknown>>;
+
+  /** The one accepted shape of integration-branch, which the refusal rows below change by one key. */
+  const integration = {
+    model: "integration-branch",
+    flow: "local-main",
+    merger: "agent",
+    target: "develop",
+    pr_base: "main",
+  } as const;
+
+  /** `setting` without `key`. */
+  function without(setting: Setting, key: string): Setting {
+    return Object.fromEntries(Object.entries(setting).filter(([k]) => k !== key));
+  }
+
+  // THE INVARIANT of the phase: one accepted shape per model, holding exactly the keys the model needs. A fourth model
+  // or a second protected base cannot arrive without this table changing.
+  const ACCEPTED_SHAPES: readonly { readonly model: string; readonly setting: Setting }[] = [
+    { model: "trunk", setting: { model: "trunk", flow: "local-main", merger: "agent" } },
+    { model: "github-flow", setting: { model: "github-flow" } },
+    { model: "integration-branch", setting: integration },
+  ];
+
+  it("every model has exactly one accepted shape, and each shape parses ok", () => {
+    expect(ACCEPTED_SHAPES).toHaveLength(DELIVERY_MODELS.length);
+    for (const model of DELIVERY_MODELS) {
+      const rows = ACCEPTED_SHAPES.filter((row) => row.model === model);
+      expect(rows, model).toHaveLength(1);
+      expect(rows[0]?.setting.model, model).toBe(model);
+      expect(parseDeliveryConfig({ delivery: rows[0]?.setting }), model).toEqual({
+        kind: "ok",
+        value: { ...DELIVERY_DEFAULTS, ...rows[0]?.setting },
+      });
+    }
+  });
+
+  const ACCEPTED: readonly (readonly [string, Setting])[] = [
+    ["trunk with push_main true", { model: "trunk", flow: "local-main", merger: "agent", push_main: true }],
+    ["trunk with push_main false", { model: "trunk", flow: "local-main", merger: "agent", push_main: false }],
+    ["trunk on another target", { model: "trunk", flow: "local-main", merger: "agent", target: "develop" }],
+    ["github-flow with flow pr", { model: "github-flow", flow: "pr" }],
+    ["github-flow with an agent merger", { model: "github-flow", merger: "agent", push_main: false }],
+    ["integration-branch with push_main false", { ...integration, push_main: false }],
+    ["pr_base main with target maintenance", { ...integration, target: "maintenance" }],
+    ["integration-branch with review and merge_style", { ...integration, review: "manual", merge_style: "merge" }],
+    ["a name that only begins like a refused prefix", { ...integration, target: "headsup", pr_base: "grugops-main" }],
+    ["no model, flow pr and push_main true, as before", { flow: "pr", push_main: true }],
+    ["no model, target grugops/x, as before", { target: "grugops/x" }],
+    ["no model, target heads/main, as before", { target: "heads/main" }],
+  ];
+  for (const [why, setting] of ACCEPTED) {
+    it(`accepts ${why}`, () => {
+      expect(parseDeliveryConfig({ delivery: setting })).toEqual({
+        kind: "ok",
+        value: { ...DELIVERY_DEFAULTS, ...setting },
+      });
+    });
+  }
+
+  // Each row: the setting, and for every finding it must give, in order, the texts that finding must hold.
+  const REFUSED: readonly (readonly [string, Setting, readonly (readonly string[])[]])[] = [
+    [
+      "trunk with flow pr",
+      { model: "trunk", flow: "pr", merger: "agent" },
+      [['delivery.model "trunk"', 'delivery.flow is "pr"']],
+    ],
+    [
+      "trunk with no flow",
+      { model: "trunk", merger: "agent" },
+      [['delivery.model "trunk"', 'delivery.flow is absent, which reads as "pr"']],
+    ],
+    [
+      "trunk alone",
+      { model: "trunk" },
+      [
+        ['delivery.model "trunk"', 'delivery.flow is absent, which reads as "pr"'],
+        ['delivery.model "trunk"', 'delivery.merger is absent, which reads as "human"'],
+      ],
+    ],
+    [
+      "trunk with a human merger",
+      { model: "trunk", flow: "local-main", merger: "human" },
+      [
+        ['delivery.flow "local-main" needs delivery.merger "agent"'],
+        ['delivery.model "trunk"', 'delivery.merger is "human"'],
+      ],
+    ],
+    [
+      "github-flow with flow local-main",
+      { model: "github-flow", flow: "local-main", merger: "agent" },
+      [['delivery.model "github-flow"', 'delivery.flow is "local-main"']],
+    ],
+    [
+      "github-flow with push_main true",
+      { model: "github-flow", push_main: true },
+      [['delivery.model "github-flow"', "delivery.push_main true"]],
+    ],
+    [
+      "integration-branch with flow pr",
+      { ...integration, flow: "pr" },
+      [['delivery.model "integration-branch"', 'delivery.flow is "pr"']],
+    ],
+    [
+      "integration-branch with no flow",
+      without(integration, "flow"),
+      [['delivery.model "integration-branch"', 'delivery.flow is absent, which reads as "pr"']],
+    ],
+    [
+      "integration-branch with a human merger",
+      { ...integration, merger: "human" },
+      [
+        ['delivery.flow "local-main" needs delivery.merger "agent"'],
+        ['delivery.model "integration-branch"', 'delivery.merger is "human"'],
+      ],
+    ],
+    [
+      "integration-branch with push_main true",
+      { ...integration, push_main: true },
+      [['delivery.model "integration-branch"', "delivery.push_main true"]],
+    ],
+    [
+      "integration-branch with no pr_base",
+      without(integration, "pr_base"),
+      [['delivery.model "integration-branch"', "delivery.pr_base is absent"]],
+    ],
+    [
+      "integration-branch with an empty pr_base",
+      { ...integration, pr_base: "" },
+      [['delivery.pr_base "" is not an allowed branch name: it is empty']],
+    ],
+    [
+      "pr_base equal to target",
+      { ...integration, target: "main" },
+      [['delivery.pr_base "main"', 'delivery.target is "main"']],
+    ],
+    [
+      "pr_base Main with target main",
+      { ...integration, target: "main", pr_base: "Main" },
+      [['delivery.pr_base "Main"', 'delivery.target is "main"']],
+    ],
+    [
+      "pr_base main with no target",
+      without(integration, "target"),
+      [['delivery.pr_base "main"', 'delivery.target is absent, which reads as "main"']],
+    ],
+    [
+      "integration-branch alone",
+      { model: "integration-branch" },
+      [
+        ['delivery.model "integration-branch"', "delivery.flow"],
+        ['delivery.model "integration-branch"', "delivery.merger"],
+        ['delivery.model "integration-branch"', "delivery.pr_base"],
+      ],
+    ],
+    [
+      "pr_base beside trunk",
+      { model: "trunk", flow: "local-main", merger: "agent", pr_base: "release" },
+      [["delivery.pr_base", 'delivery.model is "trunk"', 'only delivery.model "integration-branch" uses']],
+    ],
+    [
+      "pr_base beside github-flow",
+      { model: "github-flow", pr_base: "release" },
+      [["delivery.pr_base", 'delivery.model is "github-flow"', 'only delivery.model "integration-branch" uses']],
+    ],
+    [
+      "pr_base with no model",
+      { flow: "pr", pr_base: "main" },
+      [["delivery.pr_base", "delivery.model is absent", 'only delivery.model "integration-branch" uses']],
+    ],
+    // A key already refused for its own value gives no second finding.
+    [
+      "an unknown model beside pr_base",
+      { model: "gitflow", pr_base: "main" },
+      [['delivery.model "gitflow" is not a known model']],
+    ],
+    ["an unknown flow beside trunk", { model: "trunk", flow: "x", merger: "agent" }, [['delivery.flow "x"']]],
+    [
+      "a refused target beside pr_base main",
+      { ...integration, target: "a b" },
+      [['delivery.target "a b" is not an allowed branch name']],
+    ],
+    ["a refused pr_base with no model", { pr_base: "a b" }, [['delivery.pr_base "a b" is not an allowed branch name']]],
+  ];
+  for (const [why, setting, wanted] of REFUSED) {
+    it(`refuses ${why}, naming the keys`, () => {
+      const findings = findingsOf({ delivery: setting });
+      expect(findings).toHaveLength(wanted.length);
+      wanted.forEach((texts, i) => {
+        for (const text of texts) expect(findings[i]).toContain(text);
+      });
+    });
+  }
+
+  for (const name of [
+    "heads/main",
+    "refs/heads/main",
+    "remotes/origin/main",
+    "grugops",
+    "grugops/x",
+    "Heads/main",
+    "REFS/heads/main",
+    "Grugops/x",
+  ]) {
+    for (const key of ["target", "pr_base"]) {
+      it(`refuses ${key} ${name} under integration-branch, naming the key and the model`, () => {
+        const findings = findingsOf({ delivery: { ...integration, [key]: name } });
+        expect(findings).toHaveLength(1);
+        expect(findings[0]).toContain(`delivery.${key} ${JSON.stringify(name)}`);
+        expect(findings[0]).toContain('delivery.model "integration-branch"');
+        expect(findings[0]).toContain(
+          name.toLowerCase().startsWith("grugops") ? "working branches and batch branches" : "another ref",
+        );
+      });
+    }
+  }
+
+  for (const value of ["", null, 1, true, "Trunk", "trunk ", " trunk", "GitHub-Flow", "gitflow"] as const) {
+    it(`refuses model ${JSON.stringify(value)}, quoting the three allowed words`, () => {
+      expect(findingsOf({ delivery: { model: value } })).toEqual([
+        `delivery.model ${JSON.stringify(value)} is not a known model; the allowed models are: trunk, github-flow, ` +
+          "integration-branch",
+      ]);
+    });
+  }
+
+  it("the findings do not depend on the key order in the file", () => {
+    const bad = {
+      model: "integration-branch",
+      flow: "pr",
+      merger: "human",
+      push_main: true,
+      target: "heads/x",
+      pr_base: "HEADS/x",
+      zeta: 1,
+      alpha: 2,
+    };
+    const turned = Object.fromEntries(Object.entries(bad).reverse());
+    expect(Object.keys(turned)).not.toEqual(Object.keys(bad));
+    const findings = findingsOf({ delivery: bad });
+    expect(findingsOf({ delivery: turned })).toEqual(findings);
+    const order = ["delivery.alpha", "delivery.zeta", "delivery.flow", "delivery.merger", "delivery.push_main"];
+    order.forEach((text, i) => expect(findings[i]).toContain(text));
+    expect(findings).toHaveLength(8);
+    expect(findings[5]).toContain("name the same branch");
+    expect(findings[6]).toContain("delivery.target");
+    expect(findings[7]).toContain("delivery.pr_base");
+  });
+
+  it("every finding is one line and holds no planning id", () => {
+    const settings = [
+      ...REFUSED.map(([, setting]) => setting),
+      { ...integration, target: "heads/x", pr_base: "grugops/x" },
+      { model: "gitflow" },
+    ];
+    for (const setting of settings) {
+      for (const finding of findingsOf({ delivery: setting })) {
+        expect(finding).not.toContain("\n");
+        expect(finding).not.toMatch(/D-[0-9]/);
+        expect(finding).not.toMatch(/BRANCH-|\b51\b/);
+      }
+    }
+  });
+
+  it("the model read from the keys is the label, or the one the flow describes, or null", () => {
+    const modelOf = (delivery: Setting): unknown => deliveryModelOf(parseDeliveryConfig({ delivery }));
+    for (const row of ACCEPTED_SHAPES) expect(modelOf(row.setting)).toBe(row.model);
+    expect(modelOf({ flow: "local-main", merger: "agent" })).toBe("trunk");
+    expect(modelOf({ flow: "pr", push_main: true })).toBe("github-flow");
+    expect(modelOf({})).toBe("github-flow");
+    expect(deliveryModelOf(parseDeliveryConfig({}))).toBeNull();
+    expect(modelOf({ model: "trunk" })).toBeNull();
+    expect(modelOf({ flow: "local-main" })).toBeNull();
+  });
+
+  it("a described model is never read as the checked label", () => {
+    const parsed = parseDeliveryConfig({ delivery: { flow: "local-main", merger: "agent" } });
+    expect(parsed.kind === "ok" ? parsed.value.model : "invalid").toBeNull();
+    expect(deliveryIsIntegrationBranch(parsed)).toBe(false);
+  });
 });
 
 describe("delivery: the predicates fail closed (D-11; threat T-47.1-02)", () => {

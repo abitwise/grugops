@@ -4829,6 +4829,28 @@ describe("delivery config arm (47.1-01)", () => {
     expect(lines[0]).toContain("delivery.push_main");
   });
 
+  it.each([
+    [
+      "trunk with flow pr",
+      { model: "trunk", flow: "pr", merger: "agent" },
+      ["delivery.model", "delivery.flow"],
+    ],
+    [
+      "pr_base equal to target in another letter case",
+      { model: "integration-branch", flow: "local-main", merger: "agent", target: "main", pr_base: "Main" },
+      ["delivery.pr_base", "delivery.target"],
+    ],
+    ["pr_base with no model", { pr_base: "main" }, ["delivery.pr_base", "delivery.model"]],
+  ] as const)("refuses %s by one line naming both keys (51-01)", (_why, setting, keys) => {
+    const r = runFixture(kitWithDelivery(setting));
+    expect(r.status).not.toBe(0);
+    const lines = out(r)
+      .split("\n")
+      .filter((l) => l.includes("agent-factory/config/factory.config.json:") && l.includes("delivery."));
+    expect(lines, out(r)).toHaveLength(1);
+    for (const key of keys) expect(lines[0]).toContain(key);
+  });
+
   // (2026-12-27, plan 51-01) the quoted list grew from six keys to eight: `model` first, `pr_base` last.
   it("refuses an unknown delivery key by name and quotes the eight allowed keys", () => {
     const r = runFixture(kitWithDelivery({ flow: "pr", flow_mode: "fast" }));
