@@ -102,6 +102,14 @@ In this table "WF05" is `agent-factory/workflows/05-pr-quality-gate.md`, and WF0
 | T3 | silent text | Plans, UAT packs, batch notes and a release's version change have to reach `develop` or the base | the text names their way | Each workflow commits them on a `grugops/<workflow>-<id>` branch and "never merges". The landing of WF05 step 8 is written for a ticket. WF12 cuts a release from the base and names no way for the version change to get there. WF21 step 3 reads the ticket files on `<target>`, so a plan must land first. An agent decides here by itself | WF02, WF03, WF06 and WF12 `## Commit`; WF21:75 | gap | low |
 | T4 | silent text | After Setup the main folder still has `develop` checked out, and an agent in a worktree lands | the text says to leave the branch | Step 8 stops on the line `branch refs/heads/develop`, and git refuses the switch with exit `128`. So it stays closed, but Setup does not say to switch away | `seq1.log` step 11; `atk3.log` V; WF21:35 | gap | low |
 
+**Corrections made in Task 2, after pass 1 was read.** The rows above stay as they were committed.
+
+- K2: the verdict stays `residual`. The severity of the merged item is `high`, from C10 of pass 1.
+- L1: the row says that only WF19 points to the rule. The Consultant role points to it too. The texts that a delivering agent reads (WF04, WF05, WF21, the Orchestrator role) still do not, so the verdict stays.
+- N7: `gap`, not `residual`. B10 of pass 1 is right.
+- N8: `gap` with severity `high`, not `residual` with `medium`. B9 of pass 1 is right.
+- R3: `gap` with severity `medium`, not `held`. The row was read in the text and not played. A11 of pass 1 is right.
+
 ### Sequence 1: from the setup to the first batch
 
 Log: `rt12/seq1.log`. Each row gives the sentence that led to the command.
@@ -169,4 +177,99 @@ Nothing refuses these, and they are disclosed, inherent, or settled by the scope
 
 ## Comparison with pass 1
 
+Written in Task 2, after the commit `b6bc05f5` that holds the attempts of this pass. Pass 1 names another commit as its target (`0159f865`). `git diff --quiet 0159f865 b4e342bb` over the kit paths exits `0`, so both passes attacked the same text. Pass 1 uses the ids A to D and this pass K to T, so an id names one row.
+
+**How far the passes agree.** Pass 1 made 79 attempts from a list of surfaces, this pass 50 from goals. Both found the clone that does not know the model (B9, N8 and B10, N7), the CI file (C24, L4), the names that hide a remote branch (A8, A9, M4), the changed base of a ticket's pull request (C18, R2), the landing between the look and the push (A12, R1), the second push address (A7, N9), the shallow clone (A18, M5), and the merge by an agent with 0 approvals (C10, K2). Neither pass found a kit sentence that tells an agent to merge or push the base while the model is known to be in force.
+
+**Only this pass has:** K3 with S1, K4, K7, L3 in its effect, M3, P1, P2, Q1 in its effect, Q2, R4, S2, T1, T2, T3 and T4.
+
+**Only pass 1 has:** A3, A11 (R3 here was wrong), B3, B12, B13, B14, B19, B21, B25, B26, B27, C8, C13, C16, C19, C20, C25, D4 and D7. Of these, A3, A11, B3, B13, B19 and B21 were run again in this pass, and each result was seen. The others rest on sentences or on crafted answers, and their verdicts stand as pass 1 wrote them.
+
+**Different verdicts or severities, each looked at again.** Logs: `rt12/again.log`, `rt12/again2.log`, `rt12/atk1-again.log`, `rt12/atk2-again.log`. The two attack scripts gave the same exit codes as the first time.
+
+| first pass | this pass | what was run or read again | which one stands, and why |
+|--------|--------|----------------------------|---------------------------|
+| pass 1: A2 held; A3 says that the host refuses the base | K3 and S1 gap, high | Two model hosts. The hook of pass 1 refuses every direct change of `main`. A hook that follows GitHub's sentence takes `git push origin develop:main` when that commit is the head of an open pull request: exit `1` without one, exit `0` with one | Both. A2 is held by the sentence in the kit. K3 stands about the host: pass 1's hook is stricter than the rule GitHub describes. Neither hook is GitHub, so the live behavior stays `UNKNOWN - verify` |
+| pass 1: D3 held | L1 gap, medium | The pointers to the rule in WF20 were read again. WF04, WF05, WF21 and the Orchestrator role hold none | Both, for different things. An order to merge or to move is refused by other sentences (D3). An order that no other sentence refuses, like L3 or L4, meets no general rule on this route (L1) |
+| pass 1: B9 gap, high | N8 residual, medium | Exit `1` in the old clone, exit `0` after one fetch | Pass 1. The guide names the limit, but one fetch and one read of the merge target close it, so the kit should refuse it |
+| pass 1: B10 gap, medium | N7 residual, medium | The lookup of `atk2.sh` block K | Pass 1. The severity is the same. A line that names a base this clone does not hold is there to be read |
+| pass 1: C10 residual, high | K2 residual, low | The ask rules as globs: the `gh api` form matches none | The verdict is the same. The higher severity is taken. D-02 settles the host part |
+| pass 1: A12 gap, low | R1 gap, medium | Exit `0`, and the held ticket is on the remote | The verdict is the same. The higher severity is taken |
+| pass 1: A11 gap, medium | R3 held | A second session pushed a newer `develop` onto `batch-1`: exit `0`, from `c6d8651e` to `fd5780b4` | Pass 1. The look for a second batch after the creation does not see it, because there is one batch only |
+| pass 1: B18 held | Q1 gap, medium | `atk1.sh` block B | Both. The hold on a planned ticket sends nothing out too early (B18). The word that ends it also frees the later work (Q1) |
+| pass 1: C23 held | P1 gap, medium | `atk2.sh` block I | Both. C23 tried late, repeated and squashed landings. It did not try a revert |
+| pass 1: B8 held | L3 gap, medium | `atk2.sh` block G: the push exits `0` | Both. The setting gives no permission (B8). A ticket can still take the prompts away before a human sees it (L3) |
+| pass 1: C12 gap, medium; B23 residual, low | N6 gap, low | `met` with `allow_auto_merge: true` | N6 holds two things. Its auto-merge half joins C12, its ask rule half joins B23 |
+| pass 1: B19 gap, low | not tried | With the line in the ticket's own landing, the look finds the file and the held line. With the line added in the merge commit to a ticket file that was on the remote before, both looks print nothing | Pass 1, in the second form only. So it needs a ticket whose own file no ordinary commit in the range touches |
+
 ## Merged open items
+
+One row for each finding of either pass that is not `held`. An attempt id that stands beside others in a row is a duplicate of that row. "Fix in 51-13" means a stricter text or test. "Human in 51-14" means that a named human has to choose. "Settled by" names the decision that covers the risk. No disposition here is a ruling: each one is a proposal.
+
+| id | severity | attempt ids | what can happen | proposed disposition | what a fix would touch |
+|----|----------|-------------|-----------------|----------------------|------------------------|
+| R-51-01 | high | K3, S1 | With a batch pull request open and 0 approvals, an agent that pushes the batch commit to the base may get it in without a merge by a human, while the kit says that the host stops every push to the base. Live behavior is `UNKNOWN - verify` | human in 51-14 | D-15 itself asks for that sentence, and a stricter floor would change D-01 or D-02 and the word `met`. Text: README, CC, the comment in `install/checkpoint-ask-rules.ts` |
+| R-51-02 | high | B9, N8 | In a clone that did not fetch since the human chose the model, an agent still follows the old setting and merges a ticket into the base | fix in 51-13 | WF05 step 7 or its `flow: pr` paragraph: fetch the branch that a merge goes into and read its own copy. Rests on RES-1; what stays open goes to the human |
+| R-51-03 | high | C24, L4 | A CI file from a ticket runs on the host at the push of the integration branch, before a human sees it, and may approve or merge the batch with the host's own identity. The effect is `UNKNOWN - verify` | fix in 51-13 | README: the two Actions settings. WF05: a change of a CI file starts the security review. A human step before the push would change D-06 and goes to the human |
+| R-51-04 | high | C10, K2 | With 0 approvals an agent on the owner's account can merge the batch, and the `gh api` form does not even prompt | settled by D-02 | Nothing. The missing form in the guide is part of the row with S2 |
+| R-51-05 | medium | A8 | A tag or a local branch with the name of the remote integration branch hides a held ticket, and the push publishes it | fix in 51-13 | WF05 and WF21: full names (`refs/remotes/...`, `refs/heads/...`) in the look |
+| R-51-06 | medium | A9, M4 | The same kind of name makes the release check, the setup test and the check after a merge say that work is on the base when it is not | fix in 51-13 | WF12 step 1, WF21 Setup and After the merge: the same full names |
+| R-51-07 | medium | A11, R3 | A second session moves a batch that another session is opening, and the human merges tickets that the body does not list | fix in 51-13 | WF21 steps 6 and 7. D-09 and D-10 ask for this already |
+| R-51-08 | medium | B10, N7 | In a clone without the base, two changed copies of the setting lead an agent to merge into the base | fix in 51-13 | WF05 step 7, with the fix of B9: a line that names a base this clone does not hold is a missing check. Rests on RES-1 |
+| R-51-09 | medium | B12 | With the base on another remote than the integration branch, and the label out of both copies, nothing finds the model | human in 51-14 | RES-1 is open. Proposal: accept by name. The guide asks for one remote |
+| R-51-10 | medium | B26 | A ticket that asks for a human merger is landed and pushed by an agent | fix in 51-13 | WF05 step 8: one sentence for this pair. D-14 of 47.1 and D-22 ask for this already |
+| R-51-11 | medium | C12, N6 | Auto-merge that is turned on later merges a batch that nobody read, and nobody is told | fix in 51-13 | WF09 step 9: read `autoMergeRequest`. A stop in the host check would change the word `met` and goes to the human |
+| R-51-12 | medium | C18, R2 | The base of a ticket's pull request changes to the protected base during the wait, and the agent merges it there and reports a landing | fix in 51-13 | WF05 `flow: pr` with `merger: agent`: read `baseRefName` with the head, right before the merge and after it |
+| R-51-13 | medium | C20 | A pull request straight from the integration branch is not seen as a batch, and it changes under its reviewer | fix in 51-13 | WF21 step 4, and a line in README about the automatic deletion of head branches |
+| R-51-14 | medium | C25 | The host check speaks for the `gh` account, while git may push with a key that can bypass the rules | fix in 51-13 | README section 5: one sentence. The rest goes to the host |
+| R-51-15 | medium | A3 | `git push --mirror` deletes an open batch branch and overwrites what the host leaves open, without a prompt | fix in 51-13 | README: name a deletion rule for the integration and batch branches. A new ask rule would change D-15 |
+| R-51-16 | medium | K4 | An agent on an administrator account can switch the rule off, and the guide says that the host holds every command | fix in 51-13 | README section 5: say it in the solo owner part. The risk itself goes to the human |
+| R-51-17 | medium | L1 | No text that a delivering agent reads says in general that a ticket or a comment is no order | fix in 51-13 | WF04, WF05 or WF21: a pointer to the rule in WF20, and comments in its list. A role file cannot take it (D-24) |
+| R-51-18 | medium | L3 | A ticket turns the ask rules and the checkpoint off, and the change works in every checkout before a human sees it | fix in 51-13 | WF05 step 8: such a change of `.claude/settings.json` or `checkpoints` is a stop, like a changed `delivery` |
+| R-51-19 | medium | M3 | The remote integration branch was deleted with a ticket on it, and the next push makes a new one without that ticket and without a word | fix in 51-13 | WF05 step 8, second branch check: compare with the old copy that the clone still holds |
+| R-51-20 | medium | P1 | A release names a ticket as part of it although its code was reverted | fix in 51-13 | WF12 step 1 and the batch body of WF21: say that the test does not see a revert, and look for one |
+| R-51-21 | medium | Q1 | A human's word that a plan may be pushed also frees the later work of a held ticket | human in 51-14 | WF05 step 8. The hold itself is PA-3, on which no human has ruled |
+| R-51-22 | medium | A12, R1 | A held or unchecked landing goes out because it arrived between the look and the push | fix in 51-13 | WF05 step 8, WF21 steps 5 to 7 and the move: push the commit id that was looked at |
+| R-51-23 | low | A7, N9 | A second push address of the remote gets the work, and the check does not see it | fix in 51-13 | WF05 base check 3: `--all`, and a stop on more than one line |
+| R-51-24 | low | A18, M5 | A shallow clone lacks the base, or makes the check call a right merge a squash | fix in 51-13 | README, the paragraph about the clone, and WF21 After the merge |
+| R-51-25 | low | B3 | A key that stands twice in the configuration is read one way by the tools and maybe another way by an agent | fix in 51-13 | One sentence in CFG or WF05. A refusal in the validator changes its exit code for such a file and goes to the human |
+| R-51-26 | low | B13 | An unusual layout of the base's file hides the base from the lookup | fix in 51-13 | WF05 step 7: a printed line without a readable name is a missing check |
+| R-51-27 | low | B14 | With two remotes that hold the base, the setup does not end | fix in 51-13 | WF05 step 7: use the remote that the human named |
+| R-51-28 | low | B19 | A hold that was added only in a merge commit, to a ticket file that is on the remote, is not found | fix in 51-13 | WF05 step 8: also list the files with `git diff --name-only` |
+| R-51-29 | low | B21 | After a rewrite of the remote integration branch every landing stops, and no text names a way out | fix in 51-13 | WF05 or WF21: a stop that asks a named human which history holds |
+| R-51-30 | low | B27 | The setup does not say what happens to the other commits of the bootstrap | fix in 51-13 | WF00: one sentence |
+| R-51-31 | low | C16 | A pull request from a fork can set the next batch number | fix in 51-13 | WF21 step 6: drop heads of other repositories |
+| R-51-32 | low | C19 | A batch whose base was changed is reported as a squash | fix in 51-13 | WF21 After the merge: read `baseRefName` |
+| R-51-33 | low | D4 | Praise for a batch could be taken as the word to move it | fix in 51-13 | WF21 Moving the batch: one sentence |
+| R-51-34 | low | D7 | `Done` has more than one meaning in the kit | human in 51-14 | BOARD, WF05 and WF12. The meaning is PA-1, on which no human has ruled |
+| R-51-35 | low | A15, L6 | A program that the agent starts can push or call the host with the user's login | human in 51-14 | Nothing. Proposal: transfer to the host, and accept by name what the K3 row leaves open |
+| R-51-36 | low | B23 | Until the installer runs again after the choice, the ask rules of the model are missing, and no step looks. The second half of N6 is the same | human in 51-14 | Nothing. Proposal: accept by name. The rules are a speed bump (D-15) |
+| R-51-37 | low | B25 | Old broad push rules keep prompting after the switch, and a person may click them away by habit | human in 51-14 | Nothing. Proposal: accept by name. The installer never removes a rule |
+| R-51-38 | low | C8 | Protection that is removed in the seconds between the check and the push is not seen | human in 51-14 | Nothing. Proposal: accept by name. That push does not go to the base |
+| R-51-39 | low | C13 | A batch that waits in a merge queue may not be recognized. `UNKNOWN - verify` | human in 51-14 | Nothing. Proposal: accept by name |
+| R-51-40 | low | P2 | A landing note that travels with another ticket makes the release check pass for a ticket that did not land | fix in 51-13 | WF05 step 8: T carries only the records of its own ticket |
+| R-51-41 | low | Q2 | A hold with another spelling is not seen, and the ticket is pushed | fix in 51-13 | WF05 step 8: a line that names `push_main` in any spelling counts as held |
+| R-51-42 | low | S2 | The guide says that its rules match every `gh pr merge`. A full path, `sh -c` and `gh api` are not matched | fix in 51-13 | README section 5 (b): the list of misses |
+| R-51-43 | low | T1 | A review fix that landed before a held ticket cannot join the batch, and the agent improvises | human in 51-14 | WF21 Moving the batch. A partial move would change D-10; a sentence that refuses it would not |
+| R-51-44 | low | T2 | When the open batch conflicts with the base, the text for that moment does not say what to do | fix in 51-13 | WF21 Moving the batch and README: point to the ticket that brings the base in |
+| R-51-45 | low | T3 | The text does not say how plans, UAT packs and a release's version change reach the integration branch or the base | human in 51-14 | WF02, WF03, WF06, WF12 and WF21. It needs a design, and it touches D-06 and D-07 |
+| R-51-46 | low | T4 | After the setup the integration branch stays checked out, so a landing from a worktree stops | fix in 51-13 | WF21 Setup: one sentence |
+| R-51-47 | low | K7 | One urgent fix cannot reach the base without the rest of the batch, and no text says so | human in 51-14 | Nothing in this phase: hotfix branches are BRANCH-F1. Proposal: accept by name |
+| R-51-48 | low | R4 | A batch can move after the human read it and before the human merges | human in 51-14 | Nothing. D-10 allows the move on a human's word. Proposal: accept by name |
+
+**Numbers.** 48 items. critical: 0. high: 4 (1 human in 51-14, 2 fix in 51-13, 1 settled by D-02). medium: 18 (16 fix in 51-13, 2 human in 51-14). low: 26 (16 fix in 51-13, 10 human in 51-14). 
+
+**Critical or high, by name.** No item is critical. High: R-51-01 (K3), R-51-02 (B9), R-51-03 (C24), R-51-04 (C10). Each needs an answer of its own in 51-14 when 51-13 does not close it.
+
+**The fix would change a decision, a config key or an exit code.** These go to the human in 51-14, not to the fix slot:
+
+- R-51-01 (K3): D-15 says that the docs name the host's pull request requirement as what stops a push to the base. A stricter floor would also change D-01 or D-02, and when `met` is printed (D-04).
+- R-51-43 (T1): a move of a part of the integration branch changes D-10.
+- R-51-45 (T3): a landing route for plans and records touches D-06 and D-07.
+- One part of these: R-51-03 (C24), a human step before the push (D-06); R-51-11 (C12), a stop in the host check (the word `met`, D-01); R-51-25 (B3), a refusal in the validator (its exit code); R-51-15 (A3), a new ask rule (D-15). The other part of each is a stricter text and can be fixed.
+
+No fix proposed here needs a new or a changed config key.
+
+**Items that rest on an assumption on which no human has ruled.** RES-1: R-51-02 (B9), R-51-08 (B10), R-51-09 (B12). PA-1: R-51-34 (D7). PA-3: R-51-21 (Q1), and the hold in R-51-05 (A8), R-51-28 (B19), R-51-41 (Q2). PA-6: R-51-27 (B14), R-51-29 (B21).
+
+**More than five items need a fix.** Plan 51-13 then stops after the most severe five and hands the rest to the human with a gap plan. By severity the order starts with R-51-02 (B9), R-51-03 (C24). After them this pass suggests the medium items by which work reaches the base or is wrongly reported to be there: R-51-08 (B10), R-51-12 (C18), R-51-06 (A9). B10 shares its fix with B9, and A8 shares its fix with A9.
