@@ -28,7 +28,9 @@
 //   human runs for each answer (51-17);
 // - the question before the push of a new batch branch, the line that push prints, and the search for a human's word on a batch
 //   branch without a pull request (51-18; planner assumption PA-12, open);
-// - the check of a merged batch in a clone that lacks the older commits (51-18).
+// - the check of a merged batch in a clone that lacks the older commits (51-18);
+// - the look for a commit that took a ticket back before a release, and the folder that keeps the integration branch checked
+//   out after the setup (51-18; planner assumption PA-14, open).
 //
 // Git itself is under test here, not code of this repository, so no case was red before some code existed.
 //
@@ -181,6 +183,8 @@ const COMMANDS = {
     plan: "51-06",
   },
   landingInRelease: { text: "git merge-base --is-ancestor <landing-commit> <release-commit>", workflow: "12-release.md", plan: "51-06" },
+  /** The commits after a landing whose message says that they took something back. */
+  revertLook: { text: "git log --oneline -i --grep=revert <landing-commit>..<release-commit>", workflow: "12-release.md", plan: "51-18" },
   releaseOnBase: { text: "git merge-base --is-ancestor <release-commit> refs/remotes/<remote>/<pr_base>", workflow: "12-release.md", plan: "51-06" },
   cut: { text: "git switch --no-track -c <target> refs/remotes/<remote>/<pr_base>", workflow: "21-integration-branch.md", plan: "51-07" },
   firstPush: { text: "git push <remote> <push-tip>:refs/heads/<target>", workflow: "21-integration-branch.md", plan: "51-07" },
@@ -206,6 +210,8 @@ const COMMANDS = {
   /** Whether a clone lacks older commits, and the fetch that brings them. */
   isShallow: { text: "git rev-parse --is-shallow-repository", workflow: "21-integration-branch.md", plan: "51-18" },
   unshallow: { text: "git fetch --unshallow <remote>", workflow: "21-integration-branch.md", plan: "51-18" },
+  /** The way off the integration branch, so that another worktree can check it out. */
+  leaveTarget: { text: "git switch --detach", workflow: "21-integration-branch.md", plan: "51-18" },
   batchInBase: {
     text: "git merge-base --is-ancestor <batch tip> refs/remotes/<remote>/<pr_base>",
     workflow: "21-integration-branch.md",
@@ -636,9 +642,9 @@ describe("the commands these cases run stand in the workflow text (51-04)", () =
     }
   });
 
-  it("Workflow 21 holds the question before the push of a new batch branch, that push, the search for a human's word on a leftover one, and the two commands for a shallow clone (51-18)", () => {
-    const here = entries.filter((c) => c.plan === "51-18");
-    expect(here).toHaveLength(5);
+  it("Workflow 21 holds the question before the push of a new batch branch, that push, the search for a human's word on a leftover one, the two commands for a shallow clone, and the way off the integration branch (51-18)", () => {
+    const here = entries.filter((c) => c.plan === "51-18" && c.workflow !== "12-release.md");
+    expect(here).toHaveLength(6);
     for (const { text, workflow } of here) {
       expect(workflow).toBe("21-integration-branch.md");
       expect(BATCHES.includes(`\`${text}\``), `${workflow} does not hold \`${text}\``).toBe(true);
@@ -658,12 +664,18 @@ describe("the commands these cases run stand in the workflow text (51-04)", () =
   });
 
   it("Workflow 12 holds the search for a ticket's landing and both tests of the release check (51-06)", () => {
-    const here = entries.filter((c) => c.workflow === "12-release.md");
+    const here = entries.filter((c) => c.workflow === "12-release.md" && c.plan !== "51-18");
     expect(here).toHaveLength(3);
     for (const { text, plan } of here) {
       expect(plan).toBe("51-06");
       expect(RELEASE, `Workflow 12 does not hold \`${text}\``).toContain(`\`${text}\``);
     }
+  });
+
+  it("Workflow 12 holds the look for a commit that took a ticket back (51-18)", () => {
+    const here = entries.filter((c) => c.workflow === "12-release.md" && c.plan === "51-18");
+    expect(here).toHaveLength(1);
+    expect(RELEASE.includes(`\`${here[0]?.text}\``), "Workflow 12 holds the look").toBe(true);
   });
 
   it("Workflow 21 holds the commands of the setup, the human sync, the batch, its body, its move and the sync after the merge (51-07)", () => {
@@ -1805,6 +1817,69 @@ describe("the release check asks for the landing of each ticket (51-06; T-51-32,
     expect(new Set(["T-2", "T-3", "T-4"].map((id) => newestLanding(world, work, id))).size).toBe(3);
   });
 
+  /** What the look for a revert of `id` prints, one line per commit. */
+  const takenBack = (world: World, cwd: string, id: string, release: string): string[] => {
+    const answer = world.run(cwd, "revertLook", { "<landing-commit>": newestLanding(world, cwd, id), "<release-commit>": release });
+    expect(answer.status, answer.out).toBe(0);
+    return answer.out === "" ? [] : answer.out.split(/\r?\n/);
+  };
+
+  it("R-51-20: after one ticket was reverted on `develop` the release check still exits 0, and the look prints the commit that took it back", () => {
+    for (const style of ["--squash", "--no-ff", "--ff-only"] as const) {
+      const world = new World();
+      const { work } = withDevelop(world);
+      landWithNote(world, work, "T-2", "--squash");
+      landWithNote(world, work, "T-3", style);
+      world.git(work, "switch", "-q", "develop");
+      // The commit of the file, whatever the merge style: a human's `git revert` of one ticket.
+      const lost = world.git(work, "log", "-1", "--no-merges", "--format=%H", "--", "T-3.txt").trim();
+      world.git(work, "revert", "--no-edit", lost);
+      const back = world.at(work, "HEAD");
+      const release = releaseBatch(world, work, 1);
+      expect(world.has(work, `${release}:T-3.txt`), `${style}: the work is gone`).toBe(false);
+      expect(inRelease(world, work, "T-3", release), style).toBe(0);
+      const found = takenBack(world, work, "T-3", release);
+      expect(found.length, style).toBe(1);
+      expect(back.startsWith((found[0] as string).split(" ")[0] as string), style).toBe(true);
+    }
+  });
+
+  it("R-51-20: after the whole batch was reverted on the base the check exits 0 for each of its tickets, and the look prints that commit for each", () => {
+    const world = new World();
+    const { work } = withDevelop(world);
+    landWithNote(world, work, "T-2", "--squash");
+    landWithNote(world, work, "T-3", "--no-ff");
+    releaseBatch(world, work, 1);
+    const human = world.clone("reverter", "-b", "main");
+    world.git(human, "revert", "--no-edit", "-m", "1", "HEAD");
+    world.git(human, "push", "-q", "origin", "main:refs/heads/main");
+    expect(world.run(work, "fetchBase").status).toBe(0);
+    const release = world.at(work, "origin/main");
+    for (const id of ["T-2", "T-3"]) {
+      expect(world.has(work, `${release}:${id}.txt`), id).toBe(false);
+      expect(inRelease(world, work, id, release), id).toBe(0);
+      const found = takenBack(world, work, id, release);
+      expect(found.length, id).toBe(1);
+      expect(release.startsWith((found[0] as string).split(" ")[0] as string), id).toBe(true);
+    }
+  });
+
+  it("R-51-20: without a revert the look prints nothing, and a commit that takes work back under another message is not found, which is a known limit", () => {
+    const world = new World();
+    const { work } = withDevelop(world);
+    landWithNote(world, work, "T-2", "--squash");
+    landWithNote(world, work, "T-3", "--no-ff");
+    const kept = releaseBatch(world, work, 1);
+    for (const id of ["T-2", "T-3"]) expect(takenBack(world, work, id, kept), id).toEqual([]);
+
+    world.git(work, "switch", "-q", "develop");
+    world.git(work, "rm", "-q", "--", "T-3.txt");
+    world.git(work, "commit", "-q", "-m", "take the export out again");
+    const release = releaseBatch(world, work, 2);
+    expect(world.has(work, `${release}:T-3.txt`)).toBe(false);
+    expect(takenBack(world, work, "T-3", release)).toEqual([]);
+  });
+
   it("a ticket that landed after the batch was cut fails, while the release commit itself is on the base", () => {
     const world = new World();
     const { work } = withDevelop(world);
@@ -2518,5 +2593,23 @@ describe("a merged batch in a clone that lacks the older commits (51-18; R-51-24
       expect(world.run(shallow, "isShallow"), method).toEqual({ status: 0, out: "false" });
       expect(check(), method).toBe(right);
     }
+  });
+});
+
+describe("the folder that ran the setup (51-18; R-51-46)", () => {
+  it("R-51-46: with `develop` checked out here, `git worktree list --porcelain` prints the line that stops a landing elsewhere; after `git switch --detach` it does not", () => {
+    const world = new World();
+    const { work } = withDevelop(world);
+    world.git(work, "switch", "-q", "develop");
+    const lines = (): string[] => world.git(work, "worktree", "list", "--porcelain").split(/\r?\n/);
+    const other = join(world.base, "other");
+    world.git(work, "worktree", "add", "-q", "--detach", other);
+    expect(lines()).toContain("branch refs/heads/develop");
+    expect(world.ask(other, "switch", "develop").status, "git refuses the branch in a second folder").not.toBe(0);
+    const before = world.at(work, DEVELOP);
+    expect(world.run(work, "leaveTarget").status).toBe(0);
+    expect(lines()).not.toContain("branch refs/heads/develop");
+    expect(world.at(work, DEVELOP)).toBe(before);
+    expect(world.ask(other, "switch", "develop").status).toBe(0);
   });
 });

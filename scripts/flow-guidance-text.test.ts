@@ -6072,11 +6072,13 @@ describe("a finished ticket and a released ticket under the integration-branch m
     ]);
   });
 
-  it("T-51-32: each ticket's own landing is tested against the release commit, and only exit `0` takes it in", () => {
+  it("T-51-32: each ticket's own landing is tested against the release commit, and no other exit than `0` takes it in", () => {
     inOrder(scope(), [
       "-G'^Landing: <ID> ' refs/heads/<target> refs/remotes/<remote>/<target>",
       "Then run `git merge-base --is-ancestor <landing-commit> <release-commit>`.",
-      "Exit `0` puts the ticket in the scope.",
+      // Re-pinned 2026-12-27, plan 51-18 (R-51-20): exit `0` alone is not enough any more.
+      "Exit `0` means that the landing is in the release.",
+      "Without such a commit, the ticket is in the scope.",
       "Exit `1` means that this landing is not shown to be in the release.",
       "It waits for the integration pull request, the ticket landed again after the batch was cut, or a human squashed the batch.",
       "Leave the ticket out and name it, or wait for the human's merge.",
@@ -7601,5 +7603,54 @@ describe("the gap round: the move of a batch and its merge (plan 51-18; R-51-33,
     expect(text.includes(said), "the question and the fetch before the check").toBe(true);
     const after = section(WF21, "After the merge");
     expect(after.indexOf("--unshallow")).toBeLessThan(after.indexOf("`git merge-base --is-ancestor <batch tip>"));
+  });
+});
+
+// The word that this look reads in a commit message is PA-14, and that the bootstrap's other commits wait is PA-13. Both are open.
+describe("the gap round: the release and the two ends of the setup (plan 51-18; R-51-20, R-51-46, R-51-30)", () => {
+  const read = (path: string): string => readFileSync(join(ROOT, path), "utf8");
+  /** The one line of `text` that holds `needle`. */
+  const lineWith = (text: string, needle: string): string => {
+    const found = text.split("\n").filter((l) => l.includes(needle));
+    expect(found.length, `lines that hold "${needle}"`).toBe(1);
+    return found[0] as string;
+  };
+  const LOOK = "git log --oneline -i --grep=revert <landing-commit>..<release-commit>";
+
+  it("R-51-20: the release looks for a commit that took the work back, leaves such a ticket out, and names the limit of that look", () => {
+    const said =
+      "Exit `0` means that the landing is in the release. It does not show a commit that took the work back later. " +
+      `Run \`${LOOK}\`, and read what each commit it prints took back. ` +
+      "When one took back the ticket, its landing or the merge that carried it, leave the ticket out and name both. " +
+      "Do the same when you cannot tell. A named human then decides. " +
+      "A revert whose message does not use that word is not found. Without such a commit, the ticket is in the scope. Exit `1`";
+    const scope = read("agent-factory/workflows/12-release.md");
+    expect(scope.includes(said), "the look for a revert after exit `0`").toBe(true);
+    expect(scope.includes("Exit `0` puts the ticket in the scope."), "the old sentence").toBe(false);
+  });
+
+  it("R-51-20: the body of a batch names a ticket that a later commit took back", () => {
+    const tickets = lineWith(section(read(WF21_PATH), "Body"), "- Tickets, in id order.");
+    const said =
+      "Look for a revert as Workflow 12 step 1 says, with `<batch tip>` as the release. Write `reverted by <commit>` beside a ticket it finds.";
+    expect(tickets.includes(said), "the look for a revert in the list of tickets").toBe(true);
+  });
+
+  it("R-51-46: after the push of the setup, and after a human's merge in this folder, the integration branch is left", () => {
+    const push = lineWith(section(read(WF21_PATH), "Setup"), "The push after the human sync is this one too.");
+    const said =
+      "The push after the human sync is this one too. Leave `<target>` after this push, and after every merge that a human ran in this folder. " +
+      "Switch back to your earlier branch, or run `git switch --detach`. " +
+      "While a folder has `<target>` checked out, a landing from another worktree stops.";
+    expect(push.includes(said), "the way off the integration branch").toBe(true);
+  });
+
+  it("R-51-30: the bootstrap's own branch is kept, and its other commits are named and not carried into the pull request", () => {
+    const text = lineWith(read("agent-factory/workflows/00-bootstrap-greenfield.md"), "**Then the configuration.**");
+    const said =
+      "Otherwise cut a new one with `git switch --no-track -c grugops/<workflow>-<id> refs/remotes/<remote>/<pr_base>`. " +
+      "Keep the bootstrap's own branch then. Name its other commits to the human, and do not carry them into this pull request. " +
+      "They wait on that branch until the human says how they come over.";
+    expect(text.includes(said), "what happens to the other commits").toBe(true);
   });
 });
