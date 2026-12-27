@@ -67,8 +67,8 @@
 //     page exists: then no ruleset's rules are shown to agree on their source, so no ruleset binds;
 //     red-team B2 of plan 33.1-24), or not read (any other answer, which is quoted).
 //   - the classic arm, `branches/<b>/protection`, asked only when the ruleset arm leaves some row
-//     not shown. 200 with a protection record (ACCEPT.classicProtectionRecord: an enforce_admins
-//     object with a boolean `enabled`, and no `message` or `protected` key) → its body is read field
+//     not shown, and always for the branch `--pr-base` names. 200 with a protection record
+//     (ACCEPT.classicProtectionRecord: an enforce_admins object with a boolean `enabled`, and no `message` or `protected` key) → its body is read field
 //     by field; a 200 that is not a record is not readable (a `url` that is present must be read by
 //     readApiUrl and name this branch's protection endpoint under the repository the
 //     `repos/{owner}/{repo}` answer's own `url` names, same host included; an absent `url` is not
@@ -143,6 +143,23 @@
 // reads nothing about administrators. The classic arm still binds only with
 // `enforce_admins.enabled === true`, and install/README.md §5 says so and asks the user to keep the
 // administrator role off a ruleset's bypass list.
+// THE INTEGRATION BASE (`--pr-base <name>`, plan 51-02, BRANCH-03, 51 D-01 to D-05). The named branch is
+// judged like a `--branch` name, and one more line says whether agent work may be pushed under
+// `delivery.model: integration-branch` while a human merges it into this base:
+//   `integration-base <name>: met`                          every fact below is read and true
+//   `integration-base <name>: not met — <reasons>`          at least one is read and is not
+//   `integration-base <name>: UNKNOWN - verify — <reasons>` none is shown to fail, and at least one is unread
+// The facts: a pull request is required, force pushes are blocked and deletions are restricted, each from a
+// source this account cannot bypass (the rows above, read once); and the base takes a merge commit: the
+// repository's `allow_merge_commit`, `allowed_merge_methods` of every pull_request rule, no
+// required_linear_history rule, `merge_method` of a merge_queue rule, and classic
+// `required_linear_history.enabled`. The classic arm is therefore always asked for this one branch.
+// An approval row that is not held never changes the word; it is listed after `report only:` with the
+// sentence that the host then does not prevent an agent on the same account from merging the pull request.
+// The flag changes no verdict of the table, no count and no exit code. Read the line, not the exit code: a
+// base with 0 required approvals reads `unprotected` and can read `met`.
+// NOT SEEN: GitHub documents no field for allowed merge methods in classic branch protection, so a conflict
+// that only such a setting would show is not reported (assumption A1 of 51-RESEARCH.md).
 // THE VERDICT: every row `held` → protected; any row `failed` → unprotected; otherwise
 // UNKNOWN - verify. The reason names each row that is not held with the evidence from both arms;
 // a protected reason names which arm showed each row. `--json` publishes the table
@@ -187,6 +204,7 @@
 //     stdout → one line per branch, then the environment line, then the summary line
 //              `HOST-PROTECTION: <p> protected, <u> unprotected, <k> UNKNOWN - verify; production
 //              environment not checked (UNKNOWN - verify by design)`, counting branches only
+//     stdout → with --pr-base, the integration-base line between the environment line and the summary
 //     stdout → with --json, a { ok, repository, floor: { branch, environment }, targets: [{ kind,
 //              name, verdict, reason, facts }], calls } block after the human lines; `repository`
 //              is the inspected `owner/name` or null; `floor.branch` and
@@ -194,7 +212,8 @@
 //              in table order, every target carries `facts` (one { id, requirement, state,
 //              evidence } per row of its table; the environment's facts are each `unknown`, with
 //              the evidence `not read by design (33.1 D-31)`), and `calls` is the argv of every gh
-//              call, so a recorded note shows how each verdict was reached
+//              call, so a recorded note shows how each verdict was reached. With --pr-base the block
+//              also holds `integration_base: { name, state, reasons, report_only }`
 //     stdout → arrives whole on a pipe: the run sets the exit code and ends, it does not exit while
 //              output is still queued (WR-04)
 //
@@ -376,6 +395,9 @@ function isObject(v) {
 function isEmptyList(v) {
     return Array.isArray(v) && v.length === 0;
 }
+function isMergeMethodList(v) {
+    return Array.isArray(v) && v.every((m) => m === "merge" || m === "squash" || m === "rebase");
+}
 function isPositiveSafeInteger(v) {
     return typeof v === "number" && Number.isSafeInteger(v) && v > 0;
 }
@@ -407,15 +429,29 @@ const ACCEPT = {
     // `require_last_push_approval` on a pull_request rule's parameters, or `dismiss_stale_reviews` or
     // `require_last_push_approval` on classic required_pull_request_reviews. Exactly `true` shows the
     // row, exactly `false` is read and not met, and anything else (absent, null, the string "true") is
-    // unknown. There is no absentFailedWhy: absence is never read as `false`.
+    // unknown. There is no absentFailedWhy: absence is never read as `false`. The repository answer's
+    // `allow_merge_commit` is read the same way for the integration base (plan 51-02).
     enabledFlag: {
         held: (v) => v === true,
         failed: (v) => v === false,
     },
-    // Classic allow_force_pushes / allow_deletions: the row is shown only as `{ enabled: false }`.
+    // Classic allow_force_pushes / allow_deletions: the row is shown only as `{ enabled: false }`. Classic
+    // required_linear_history is read the same way for the integration base (plan 51-02).
     disabledFlag: {
         held: (v) => isObject(v) && v.enabled === false,
         failed: (v) => isObject(v) && v.enabled === true,
+    },
+    // `allowed_merge_methods` on a pull_request rule's parameters (plan 51-02, 51 D-05): a list of known
+    // words that holds "merge" shows that the rule takes a merge commit, and one without it, the empty list
+    // included, shows that it does not. An absent field, another type or an unknown word is unknown.
+    mergeMethods: {
+        held: (v) => isMergeMethodList(v) && v.includes("merge"),
+        failed: (v) => isMergeMethodList(v) && !v.includes("merge"),
+    },
+    // `merge_method` on a merge_queue rule's parameters (plan 51-02, 51 D-05).
+    mergeQueueMethod: {
+        held: (v) => v === "MERGE",
+        failed: (v) => v === "SQUASH" || v === "REBASE",
     },
     // One entry of the ruleset rule list of a branch:
     // readable only as an object with a string `type`.
@@ -1262,6 +1298,10 @@ function probeContradictsNone(name, rules, classic) {
         return undefined;
     return `branch ${hostText(name)} reports protected true, but its rule list names no rule and ${classic.evidence}, so the same run disagrees with itself`;
 }
+// Both sides of the check, for whatever the classic arm answered.
+function probeContradicts(name, rules, classic) {
+    return classic?.kind === "body" ? probeContradictsBody(name) : probeContradictsNone(name, rules, classic);
+}
 function contradictedName(name) {
     const renamedTo = renamedBranches.get(name);
     if (renamedTo !== undefined) {
@@ -1360,7 +1400,7 @@ function branchVerdict(name) {
         return branchUnknown(name, classicArm.evidence);
     // Two endpoints naming one fact (D-30): the probe read `protected` false or unreadable, but the
     // classic protection endpoint answered with a protection body. The same run contradicts itself.
-    const probeSays = classicArm?.kind === "body" ? probeContradictsBody(name) : probeContradictsNone(name, rulesetArm, classicArm);
+    const probeSays = probeContradicts(name, rulesetArm, classicArm);
     if (probeSays !== undefined)
         return { ...branchUnknown(name, probeSays), disagrees: true };
     const fromClassic = FLOOR_ITEMS.map((row) => classicArm === undefined ? plain("unknown", "not read (the ruleset arm shows every item)") : classicReading(row, classicArm));
@@ -1421,30 +1461,100 @@ const BASE_FLOOR = [
 function baseFact(state, texts) {
     return { state, reason: state === "against" ? texts.against : state === "unread" ? texts.unread : "" };
 }
-function floorFacts(target) {
+function floorFacts(facts) {
     return BASE_FLOOR.map((row) => {
-        const state = target.facts?.find((f) => f.id === row.id)?.state;
+        const state = facts.find((f) => f.id === row.id)?.state;
         return baseFact(state === "held" ? "shown" : state === "failed" ? "against" : "unread", row);
     });
 }
-// Until the merge facts are read, each one counts as unread, so no base can read `met`.
-const MERGE_FACTS_UNREAD = [
-    "whether the repository allows merge commits could not be read",
-    "whether the rules of the base allow merge commits could not be read",
-].map((reason) => ({ state: "unread", reason }));
-function integrationBase(name) {
-    const target = targets.find((t) => t.kind === "branch" && t.name === name);
-    if (target?.rulesetArm === undefined) {
-        const why = target === undefined ? "this branch was not read" : target.disagrees ? "the host's own answers about this branch disagree, see its branch line" : target.reason;
-        return { name, state: "UNKNOWN - verify", reasons: [why], reportOnly: [] };
-    }
-    const facts = [...floorFacts(target), ...MERGE_FACTS_UNREAD];
-    const state = facts.every((f) => f.state === "shown") ? "met" : facts.some((f) => f.state === "against") ? "not met" : "UNKNOWN - verify";
-    return { name, state, reasons: facts.filter((f) => f.state !== "shown").map((f) => f.reason), reportOnly: [] };
+// THE FIVE MERGE FACTS OF 51 D-05: does the base take a merge commit? A squash or a rebase would rewrite the
+// commits of the integration branch, so the next batch would carry them again.
+// THE POLARITY IS THE OPPOSITE OF THE FLOOR ROWS. There, one source that shows an item is enough. Here, one
+// source that forbids merge commits is enough for `against`, and a fact is `shown` only when every source
+// that could forbid them was read and none does. A rule counts whether or not this account can bypass its
+// ruleset, because a human who merges the pull request would meet it.
+const MERGE_FACTS = {
+    repository: {
+        against: 'the repository setting "Allow merge commits" is off (allow_merge_commit)',
+        unread: 'whether the repository setting "Allow merge commits" is on could not be read (allow_merge_commit)',
+    },
+    methods: {
+        against: "a pull request rule does not allow the merge method merge (allowed_merge_methods)",
+        unread: "the merge methods that the pull request rules allow could not be read (allowed_merge_methods)",
+    },
+    rulesetLinear: {
+        against: "a ruleset requires a linear history (rule required_linear_history)",
+        unread: "whether a ruleset requires a linear history could not be read (rule required_linear_history)",
+    },
+    queue: {
+        against: "the merge queue does not merge with a merge commit (merge_method)",
+        unread: "the merge method of the merge queue could not be read (merge_method)",
+    },
+    classicLinear: {
+        against: "classic branch protection requires a linear history (required_linear_history.enabled)",
+        unread: "whether classic branch protection requires a linear history could not be read (required_linear_history.enabled)",
+    },
+};
+// One merge fact from what every source says about it. `inFull` is false when a source may be missing.
+function mergeFact(readings, inFull, texts) {
+    if (readings.some((r) => r === "failed"))
+        return baseFact("against", texts);
+    return baseFact(inFull && readings.every((r) => r === "held") ? "shown" : "unread", texts);
 }
+function mergeFacts(rules, classic) {
+    const full = rules.read === "full";
+    const parameter = (type, field) => rulesOfType(rules.rules, type).map((rule) => hostField(hostField(rule, "parameters"), field));
+    const linearRule = rulesOfType(rules.rules, "required_linear_history").length > 0;
+    return [
+        mergeFact([readFact(hostField(repo?.body, "allow_merge_commit"), ACCEPT.enabledFlag)], true, MERGE_FACTS.repository),
+        mergeFact(parameter("pull_request", "allowed_merge_methods").map((v) => readFact(v, ACCEPT.mergeMethods)), full, MERGE_FACTS.methods),
+        linearRule ? baseFact("against", MERGE_FACTS.rulesetLinear) : mergeFact([], full, MERGE_FACTS.rulesetLinear),
+        mergeFact(parameter("merge_queue", "merge_method").map((v) => readFact(v, ACCEPT.mergeQueueMethod)), full, MERGE_FACTS.queue),
+        classic.kind === "body"
+            ? mergeFact([readFact(hostField(classic.body, "required_linear_history"), ACCEPT.disabledFlag)], true, MERGE_FACTS.classicLinear)
+            : mergeFact([], classic.kind === "none", MERGE_FACTS.classicLinear),
+    ];
+}
+// The approval rows, by id (51 D-02). One the host does not show, or that is not readable, is listed and never
+// changes the state; the branch line says which of the two it is.
+const REPORT_ONLY_ROWS = ["approving_review", "stale_dismissal", "last_push_approval"];
+function approvalsNotShown(facts) {
+    return facts.filter((f) => REPORT_ONLY_ROWS.includes(f.id) && f.state !== "held").map((f) => f.requirement);
+}
+// What this run read about the named base, or why nothing it read counts as evidence about it. The classic
+// arm is asked here even when the rulesets show every floor item, because a linear history can be required
+// there; it is cached, so no request is sent twice.
+const ANSWERS_DISAGREE = "the host's own answers about this branch disagree with each other";
+function baseEvidence(name) {
+    const target = targets.find((t) => t.kind === "branch" && t.name === name);
+    if (target === undefined)
+        return { why: "this branch was not read" };
+    if (target.disagrees)
+        return { why: ANSWERS_DISAGREE };
+    if (target.rulesetArm === undefined || target.facts === undefined)
+        return { why: target.reason };
+    const classic = readClassicArm(name, branchPath(name));
+    if (classic.kind === "elsewhere")
+        return { why: classic.evidence };
+    if (probeContradicts(name, target.rulesetArm, classic) !== undefined)
+        return { why: ANSWERS_DISAGREE };
+    return { rules: target.rulesetArm, classic, facts: target.facts };
+}
+function integrationBase(name) {
+    const read = baseEvidence(name);
+    if ("why" in read)
+        return { name, state: "UNKNOWN - verify", reasons: [read.why], reportOnly: approvalsNotShown(unreadFacts(read.why)) };
+    const facts = [...floorFacts(read.facts), ...mergeFacts(read.rules, read.classic)];
+    const state = facts.every((f) => f.state === "shown") ? "met" : facts.some((f) => f.state === "against") ? "not met" : "UNKNOWN - verify";
+    return { name, state, reasons: facts.filter((f) => f.state !== "shown").map((f) => f.reason), reportOnly: approvalsNotShown(read.facts) };
+}
+// The line. The reasons are bounded on their own, so a long one never cuts off the sentence of 51 D-02.
 function integrationBaseLine(base) {
     const reasons = base.reasons.length === 0 ? "" : ` — ${printable(base.reasons.join("; "), REASON_MAX)}`;
-    return `integration-base ${printable(base.name)}: ${base.state}${reasons}`;
+    const report = base.reportOnly.length === 0
+        ? ""
+        : ` — report only: ${printable(base.reportOnly.join(", "), REASON_MAX)}; the host does not prevent an agent on the same account from merging the pull request`;
+    return `integration-base ${printable(base.name)}: ${base.state}${reasons}${report}`;
 }
 // --- the environment line: its name only (33.1 D-31 Q4) ----------------------------------------
 // THE ONE READER of a user-controlled path in this check (brief 33.1-GAP-PLANNING-BRIEF.md DC-3,
