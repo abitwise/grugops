@@ -2474,10 +2474,12 @@ push. On Claude Code the ask rules described in (b) cover its usual spellings, a
 security boundary. To know the answer for your settings, try it in a scratch repository.
 
 **The clone.** Let the agent work in a clone that holds the base branch. A clone of the integration
-branch made with `git clone --single-branch` leaves the base out. The agent then has no copy of the
+branch made with `git clone --single-branch` leaves the base out. So does one made with
+`git clone --depth`, which leaves out the older history too. The agent then has no copy of the
 setting you merged. It cannot notice when somebody takes the model out of the two copies that agents
 can write, on the integration branch and on the working branch. To repair such a clone, run
-`git remote set-branches --add <remote> <pr_base>` and then `git fetch <remote>`. A full clone made
+`git remote set-branches --add <remote> <pr_base>` and then `git fetch <remote>`. After `--depth`, run
+`git fetch --unshallow <remote>` as well. A full clone made
 before you merged the configuration has the same gap until its next fetch. So after that merge, run
 `git fetch <remote>` in every clone an agent works in. Keep both branches on the same remote, because
 the agent looks for the base on the remote the integration branch tracks. This is a known limit. In a
@@ -2507,7 +2509,8 @@ The setting is "Automatically delete head branches"
 That puts a commit on the batch branch which the integration branch lacks, and the agent can then no
 longer add work to that batch. Do not use the button on a batch, and leave "Require branches to be up
 to date before merging" off. When the batch needs the newer base, let the agent bring it in through a
-ticket.
+ticket. The same goes for resolving a conflict on the pull request's page: ask the agent for a ticket
+that brings the base in, and then tell it to move the batch.
 
 **Auto-merge.** GitHub lets anyone with write permission turn on auto-merge for a pull request. It
 then merges as soon as the required reviews and status checks pass

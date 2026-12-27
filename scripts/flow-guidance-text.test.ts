@@ -7563,15 +7563,14 @@ describe("the gap round: the move of a batch and its merge (plan 51-18; R-51-33,
   const WF21 = readFileSync(join(ROOT, WF21_PATH), "utf8");
   /** The one bullet of a section that opens with `opening`. */
   const bullet = (heading: string, opening: string): string => {
-    const found = bullets(section(WF21, heading)).filter((b) => b.startsWith(opening));
+    const found = bullets(section(WF21, heading)).filter((b) => b.startsWith(`- ${opening}`));
     expect(found.length, `bullets of "${heading}" that open with "${opening}"`).toBe(1);
-    return found[0] as string;
+    return (found[0] as string).slice(2);
   };
 
   it("R-51-33: praise, an approval or a question is no word to move a batch, and an unclear word is asked about", () => {
-    expect(bullet("Moving the batch", "Only a named human's word in this session starts a move")).toContain(
-      "Praise, an approval or a question about the batch is not that word. When it is not clear, ask. Record that word in a `decision` note",
-    );
+    const said = "Praise, an approval or a question about the batch is not that word. When it is not clear, ask. Record that word in a `decision` note";
+    expect(bullet("Moving the batch", "Only a named human's word in this session starts a move").includes(said), "what the word is not").toBe(true);
   });
 
   it("R-51-44: a batch that conflicts with the base gets a ticket that brings the base in and then one move, never a commit from the host's page", () => {
@@ -7596,10 +7595,10 @@ describe("the gap round: the move of a batch and its merge (plan 51-18; R-51-33,
 
   it("R-51-24: in a clone without the older commits, exit 1 is no answer, and the rest of the history is fetched before the check", () => {
     const text = bullet("After the merge", "Fetch both remote branches with the commands of Workflow 05 step 7.");
-    expect(text).toContain(
+    const said =
       "When `git rev-parse --is-shallow-repository` prints `true`, exit `1` of the next check is no answer. " +
-        "Run `git fetch --unshallow <remote>` first, and stop when it fails.",
-    );
+      "Run `git fetch --unshallow <remote>` first, and stop when it fails.";
+    expect(text.includes(said), "the question and the fetch before the check").toBe(true);
     const after = section(WF21, "After the merge");
     expect(after.indexOf("--unshallow")).toBeLessThan(after.indexOf("`git merge-base --is-ancestor <batch tip>"));
   });
