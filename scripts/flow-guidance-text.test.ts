@@ -7639,7 +7639,7 @@ describe("the gap round: the release and the two ends of the setup (plan 51-18; 
   it("R-51-46: after the push of the setup, and after a human's merge in this folder, the integration branch is left", () => {
     const push = lineWith(section(read(WF21_PATH), "Setup"), "The push after the human sync is this one too.");
     const said =
-      "The push after the human sync is this one too. Leave `<target>` after this push, and after every merge that a human ran in this folder. " +
+      "The push after the human sync is this one too. Leave `<target>` after this push, and after every merge a human ran here. " +
       "Switch back to your earlier branch, or run `git switch --detach`. " +
       "While a folder has `<target>` checked out, a landing from another worktree stops.";
     expect(push.includes(said), "the way off the integration branch").toBe(true);
