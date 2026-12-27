@@ -5547,7 +5547,7 @@ describe("step 8 lands under the integration-branch model only behind the base c
       "When git refuses that, neither branch contains the other, which is a missing check.",
       "The integration-branch workflow names the merge a human runs then.",
       "When the remote has no `<target>` yet, by that exit `2` of this run, there is nothing to compare and this check passes.",
-      "This is so even while the clone still holds an old `<remote>/<target>`.",
+      "The check passes even while the clone still holds an old `<remote>/<target>`.",
       "(3) For a push only: no held ticket is in the range that would be pushed.",
       "Run the base checks and the first two branch checks before the landing records, and the third right before the push.",
     ]);
