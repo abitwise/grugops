@@ -6756,3 +6756,45 @@ describe("the red-team fixes: an agent's merge of a ticket's pull request (plan 
     expect(agentMerge()).not.toMatch(/ask the human/i);
   });
 });
+
+describe("the red-team fixes: a ticket that brings a CI file (plan 51-13; R-51-03, the text part)", () => {
+  const WF04 = readFileSync(join(ROOT, "agent-factory/workflows/04-ticket-to-pr.md"), "utf8");
+  const steps = (): string[] => section(WF05, "Steps").split("\n");
+  /** The one line of `## Steps` that opens with `lead`. */
+  const lineOf = (lead: string): string => {
+    const found = steps().filter((l) => l.startsWith(lead));
+    expect(found, `lines opening with "${lead}"`).toHaveLength(1);
+    return found[0] as string;
+  };
+  const inOrder = (text: string, sentences: readonly string[]): void => {
+    let at = -1;
+    for (const sentence of sentences) {
+      const next = text.indexOf(sentence, at + 1);
+      expect(next, `the text does not say "${sentence}" after the sentence before it`).toBeGreaterThan(at);
+      at = next;
+    }
+  };
+
+  it("R-51-03: a CI file from a ticket cannot reach the host at the push of the integration branch before a Security/NFR review of that commit passed", () => {
+    const model = lineOf("   **`delivery.model: integration-branch`.**");
+    inOrder(model, [
+      "Under this model, a change of a CI file triggers the Security/NFR review.",
+      "A push of the integration branch or of a ticket branch can start such a file on the host, before a human sees the batch.",
+      "Look for one with `git diff --name-only B S -- .github`, and add each other path the repository runs its CI from.",
+      "When it prints a path and no Security/NFR review passed on S, that is a missing check.",
+      "The review says for each file what starts it, which permissions and secrets it asks for, and whether it approves, merges or pushes anything.",
+      "What such a run can do on the host is `UNKNOWN - verify`.",
+      "After the merge, push the integration branch with",
+    ]);
+  });
+
+  it("R-51-03: on the pull request route the same review comes before the push of the ticket's own branch, and Workflow 04 says so before its first push", () => {
+    expect(lineOf("   **`delivery.model: integration-branch`, the pull request route and base changes.**")).toContain(
+      "On this route, push a branch with a changed CI file only after that Security/NFR review passed on the commit you push.",
+    );
+    const line = step(WF04, 5);
+    const said = line.indexOf("When the branch changes a CI file, push nothing before the Security/NFR review that step asks for.");
+    expect(said).toBeGreaterThanOrEqual(0);
+    expect(said).toBeLessThan(line.indexOf("`git push <remote> <branch>:refs/heads/<branch>`"));
+  });
+});

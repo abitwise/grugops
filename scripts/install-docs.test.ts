@@ -436,6 +436,18 @@ describe("install/README.md section 5 sets up the host for each branching model 
     expect(text).toContain('"Merge when ready"');
   });
 
+  it("R-51-03: the integration-branch part names the two Actions settings, says that a workflow file can ask for more, and claims no effect that was not seen", () => {
+    const text = flatPart(modelHeading("integration-branch"));
+    expect(text).toContain("**GitHub Actions.** The agent pushes landed tickets before you read the batch, and a workflow file that a ticket brought can run at that push.");
+    expect(text).toContain("the check of the base says nothing about that token");
+    expect(text).toContain("Whether such a run can approve or merge a batch in your repository is `UNKNOWN - verify`.");
+    expect(text).toContain("the default permissions of `GITHUB_TOKEN`: keep the restricted choice, which can only read");
+    expect(text).toContain('"Allow GitHub Actions to create and approve pull requests": leave it off');
+    expect(text).toContain("a workflow file can ask for more permissions than the default");
+    expect(text).toContain("`review: manual`");
+    expect(text).toContain("managing-github-actions-settings-for-a-repository");
+  });
+
   it("the solo-owner part says what the host does not stop (51 D-02, D-04; threat T-51-50)", () => {
     const text = flatPart(OWNER);
     expect(text).toContain("GitHub does not let the author of a pull request approve it");
