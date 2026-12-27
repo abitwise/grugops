@@ -499,6 +499,18 @@ describe("DRY_RUN with a delivery setting (phase 47.1, plan 47.1-03, D-13)", () 
     expect(r.stdout).toMatch(/would-add\s+\.claude\/settings\.json \(52 ask rule\(s\)/);
     expect(r.stdout).toMatch(/skipped\s+delivery\.push_main is true in the factory configuration, so no `git push` ask rule was written/);
   });
+
+  it("DRY_RUN=1 with the integration-branch model writes nothing, says it would add 74 rules, and names delivery.model (plan 51-03)", () => {
+    const target = makeFixture();
+    const home = join(mkTmp(), "home-never-created");
+    mkdirSync(join(target, ".grugops"), { recursive: true });
+    const delivery = { model: "integration-branch", flow: "local-main", merger: "agent", target: "develop", pr_base: "main" };
+    writeFileSync(join(target, ".grugops", "factory.config.json"), JSON.stringify({ delivery }) + "\n");
+    const r = expectDryRunUnchanged(target, home, () => runInstall(target, home, true), 0, INSTALL_BANNER);
+    expect(existsSync(join(target, ".claude", "settings.json"))).toBe(false);
+    expect(r.stdout).toMatch(/would-add\s+\.claude\/settings\.json \(74 ask rule\(s\)/);
+    expect(r.stdout).toMatch(/skipped\s+delivery\.model is "integration-branch" in the factory configuration, so the 3 broad `git push` ask rules were not written/);
+  });
 });
 
 describe("--dry-run is DRY_RUN=1 spelled as an argument (plan 38-09)", () => {

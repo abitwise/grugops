@@ -161,7 +161,7 @@ const namesPath = (text: string, absPath: string): boolean => text.split("\n").s
 // cross-check` case below feeds both the same derived input set, asserts equal outputs AND the input
 // count. install.ts itself still imports nothing from scripts/ (the spawn-not-import case pins it).
 import { canonicalizeDisposition } from "../scripts/checkpoints.js";
-import { allAskRules, askRulesFor, canonicalizeCheckpointDisposition } from "./checkpoint-ask-rules.js";
+import { allAskRules, askRulesFor, canonicalizeCheckpointDisposition, rulesToWrite } from "./checkpoint-ask-rules.js";
 import { DELIVERY_OPEN_PR_RETIRED } from "./delivery.js";
 // THE ONE INSTALL LEDGER, TEST SIDE (plan 33.1-36, D-33 (b)): the marker carries one `ledger` list in
 // place of six records. These views read and forge it from the marker JSON itself (no production
@@ -7890,6 +7890,155 @@ describe("ask rules: install side (D-18)", () => {
     expect(readAskLedger(target).added.length).toBe(55);
     expect(r2.stdout).toMatch(/created\s+\.claude\/settings\.json \(3 ask rule\(s\) added to permissions\.ask\)/);
     expect(r2.stdout).not.toContain("delivery.push_main");
+  });
+
+  // THE INTEGRATION-BRANCH MODEL (plan 51-03, BRANCH-09; 51 D-14, D-15, D-16): the model writes 22 narrower push rules in
+  // place of the 3 broad ones. The installer never removes a rule, so a change of the model or of the base leaves the
+  // earlier rules; each case below reads what the run says about them, then uninstalls and reads what is left.
+  const integrationDelivery = (prBase: string): Record<string, unknown> => ({
+    delivery: { model: "integration-branch", flow: "local-main", merger: "agent", target: "develop", pr_base: prBase },
+  });
+  const OWN_RULE = "Bash(rm -rf *)";
+  /** A target whose settings file already holds the user's own rule, in the installer's own formatting. */
+  function targetWithOwnRule(): string {
+    const target = makeFixture();
+    mkdirSync(join(target, ".claude"), { recursive: true });
+    writeFileSync(settingsFile(target), JSON.stringify({ permissions: { ask: [OWN_RULE] } }, null, 2) + "\n");
+    return target;
+  }
+  const linesOf = (out: string, label: string, text: string): string[] =>
+    out.split("\n").filter((l) => new RegExp(`^ {2}${label}\\s`).test(l) && l.includes(text));
+  const leftLines = (out: string): string[] => linesOf(out, "left", "ask rule(s) an earlier install added for");
+  /** Uninstall removes every rule the ledger records and leaves the user's own. */
+  function expectUninstallLeavesOwnRule(target: string, home: string): void {
+    const recorded = readAskLedger(target).added;
+    expect([OWN_RULE, ...recorded].sort()).toEqual([...readAsk(target)].sort());
+    const r = runUninstall(target, home);
+    expect(r.status, r.stdout).toBe(0);
+    expect(readAsk(target)).toEqual([OWN_RULE]);
+    expect(r.stdout).not.toContain("not in the install ledger");
+  }
+
+  it("ask rules: integration-branch writes 74 rules, keeps gh pr merge and names delivery.model for the broad push rules; a second install adds nothing (51 D-15, D-16)", () => {
+    const target = targetWithOwnRule();
+    const home = mkTmp();
+    const config = integrationDelivery("main");
+    writeFactoryConfig(target, config);
+    const r = runInstall(target, home);
+    expect(r.status, r.stdout).toBe(0);
+    expect(readAsk(target)).toEqual([OWN_RULE, ...rulesToWrite(config).rules]);
+    expect(readAsk(target).length).toBe(1 + 74);
+    for (const rule of GH_MERGE_RULES) expect(readAsk(target)).toContain(rule);
+    for (const rule of GIT_PUSH_RULES) expect(readAsk(target)).not.toContain(rule);
+    expect(r.stdout).toMatch(/created\s+\.claude\/settings\.json \(74 ask rule\(s\) added to permissions\.ask\)/);
+    const skipped = linesOf(r.stdout, "skipped", "delivery.");
+    expect(skipped.length, r.stdout).toBe(1);
+    expect(skipped[0]).toContain('delivery.model is "integration-branch" in the factory configuration');
+    expect(skipped[0]).toContain("the 3 broad `git push` ask rules were not written");
+    expect(skipped[0]).toContain("narrower push rules");
+    expect(skipped[0]).toContain("delivery.pr_base");
+    expect(skipped[0]).not.toMatch(/\btrue\b/);
+    expect(r.stdout).not.toMatch(/no `gh pr merge` ask rule was written/);
+    expect(leftLines(r.stdout)).toEqual([]);
+
+    const before = snapshot(target);
+    const again = runInstall(target, home);
+    expect(again.status, again.stdout).toBe(0);
+    expect(snapshot(target)).toBe(before);
+    expect(again.stdout).toContain("74 ask rule(s) from an earlier install already present");
+    expect(leftLines(again.stdout)).toEqual([]);
+    expectUninstallLeavesOwnRule(target, home);
+  });
+
+  it("ask rules: a switch to integration-branch keeps the 3 broad push rules, says so in one left line, and adds the 22 narrower ones", () => {
+    const target = targetWithOwnRule();
+    const home = mkTmp();
+    expect(runInstall(target, home).status).toBe(0);
+    const config = integrationDelivery("main");
+    writeFactoryConfig(target, config);
+    const r = runInstall(target, home);
+    expect(r.status, r.stdout).toBe(0);
+    const narrow = rulesToWrite(config).rules.filter((rule) => !allAskRules().includes(rule));
+    expect(narrow.length).toBe(22);
+    expect(readAsk(target)).toEqual([OWN_RULE, ...allAskRules(), ...narrow]);
+    const left = leftLines(r.stdout);
+    expect(left.length, r.stdout).toBe(1);
+    expect(left[0]).toMatch(/left\s+3 ask rule\(s\) an earlier install added for `git push` \(delivery\.model is "integration-branch" in the factory configuration, so this run did not write them/);
+    expect(left[0]).toContain("every push still prompts");
+    expect(left[0]).toContain("the installer never removes a rule");
+    expect(left[0]).toMatch(/uninstall\.js/);
+    expectUninstallLeavesOwnRule(target, home);
+  });
+
+  it("ask rules: a changed delivery.pr_base keeps the 12 push rules of the old base, says so in one left line, and adds 12 new ones", () => {
+    const target = targetWithOwnRule();
+    const home = mkTmp();
+    writeFactoryConfig(target, integrationDelivery("main"));
+    expect(runInstall(target, home).status).toBe(0);
+    const first = readAsk(target);
+    writeFactoryConfig(target, integrationDelivery("release"));
+    const r = runInstall(target, home);
+    expect(r.status, r.stdout).toBe(0);
+    const added = rulesToWrite(integrationDelivery("release")).rules.filter((rule) => !first.includes(rule));
+    expect(added.length).toBe(12);
+    expect(readAsk(target)).toEqual([...first, ...added]);
+    const left = leftLines(r.stdout);
+    expect(left.length, r.stdout).toBe(1);
+    expect(left[0]).toMatch(/left\s+12 ask rule\(s\) an earlier install added for an earlier base branch or branching model/);
+    expect(left[0]).toContain("push rules");
+    expect(left[0]).toContain("delivery.pr_base");
+    expect(left[0]).toContain("the installer never removes a rule");
+    expectUninstallLeavesOwnRule(target, home);
+  });
+
+  it("ask rules: leaving integration-branch keeps the 22 narrower push rules, says so in one left line, and adds the 3 broad ones", () => {
+    const target = targetWithOwnRule();
+    const home = mkTmp();
+    writeFactoryConfig(target, integrationDelivery("main"));
+    expect(runInstall(target, home).status).toBe(0);
+    const first = readAsk(target);
+    writeFactoryConfig(target, {});
+    const r = runInstall(target, home);
+    expect(r.status, r.stdout).toBe(0);
+    expect(readAsk(target)).toEqual([...first, ...GIT_PUSH_RULES]);
+    const left = leftLines(r.stdout);
+    expect(left.length, r.stdout).toBe(1);
+    expect(left[0]).toMatch(/left\s+22 ask rule\(s\) an earlier install added for an earlier base branch or branching model/);
+    expectUninstallLeavesOwnRule(target, home);
+  });
+
+  it("ask rules: integration-branch, then the merge checkpoint off — the 25 rules left are named for the checkpoint, not for an earlier base", () => {
+    const target = targetWithOwnRule();
+    const home = mkTmp();
+    writeFactoryConfig(target, integrationDelivery("main"));
+    expect(runInstall(target, home).status).toBe(0);
+    const first = readAsk(target);
+    writeFactoryConfig(target, { ...integrationDelivery("main"), checkpoints: { protected_branch_merge: "off" } });
+    const r = runInstall(target, home);
+    expect(r.status, r.stdout).toBe(0);
+    expect(readAsk(target)).toEqual(first);
+    const left = leftLines(r.stdout);
+    expect(left.length, r.stdout).toBe(1);
+    expect(left[0]).toMatch(/left\s+25 ask rule\(s\) an earlier install added for protected_branch_merge remain/);
+    expectUninstallLeavesOwnRule(target, home);
+  });
+
+  it("ask rules: a user's own copy of a narrower push rule is never claimed, and uninstall reports it and leaves it", () => {
+    const target = makeFixture();
+    const home = mkTmp();
+    const own = "Bash(git push * main)";
+    mkdirSync(join(target, ".claude"), { recursive: true });
+    writeFileSync(settingsFile(target), JSON.stringify({ permissions: { ask: [own] } }, null, 2) + "\n");
+    writeFactoryConfig(target, integrationDelivery("main"));
+    const r = runInstall(target, home);
+    expect(r.status, r.stdout).toBe(0);
+    expect(readAsk(target).length).toBe(74);
+    expect(readAskLedger(target).added).not.toContain(own);
+    expect(linesOf(r.stdout, "skipped", `${own} (already present`).length).toBe(1);
+    const u = runUninstall(target, home);
+    expect(u.status, u.stdout).toBe(0);
+    expect(readAsk(target)).toEqual([own]);
+    expect(linesOf(u.stdout, "left", `${own} (present in .claude/settings.json but not in the install ledger`).length, u.stdout).toBe(1);
   });
 
   it("ask rules: both merge rows dropped by delivery and the deploy checkpoint lowered — no rule written, and the notes do not blame the checkpoints (47.1 D-13)", () => {
