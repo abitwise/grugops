@@ -72,6 +72,11 @@ and this project aims to follow [Semantic Versioning 2.0.0](https://semver.org/s
 - The first push of a ticket branch names its full destination, `refs/heads/<branch>`. Before, git
   could send it to the branch it was started from, when git's own settings say so. This also holds for
   a setting without `model`.
+- Right before an agent merges a pull request itself (`delivery.merger: agent`), it fetches the branch the
+  pull request goes into and reads that branch's copy of the setting. Then it reads the base of the pull
+  request once more. When the fetch fails, when the copy cannot be read or names that branch as
+  `delivery.pr_base`, or when the base changed, the agent does not merge and a human does. This is one
+  more fetch before each such merge, also in a repository without the integration-branch model.
 - A ticket branch starts from `delivery.target`. The agent checks this before the first commit,
   because some host tools start a branch from the repository's default branch. A branch that already
   holds a commit of the ticket, or files that are not committed, is kept.

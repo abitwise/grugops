@@ -5690,7 +5690,7 @@ describe("step 8 lands under the integration-branch model only behind the base c
       "Take the ticket files that `git log --format= --name-only refs/remotes/<remote>/<target>..<target> -- memory-bank/plans/tickets/` prints.",
       "While the remote has no `<target>` yet, start the range at `refs/remotes/<remote>/<pr_base>`.",
       "A ticket among them is held when its section has that line on `target`.",
-      "It is held too when `git log --format=%h -G'push_main: false' refs/remotes/<remote>/<target>..<target> -- <ticket file>` prints a commit.",
+      "It is held too when `git log --format=%h -G'push_main: false' refs/remotes/<remote>/<target>..<target> -- <ticket-file>` prints a commit.",
       "So a line that a later landing removed still counts.",
       "When one of these commands fails, push nothing, because the look was not done.",
       "While a ticket is held, push neither the integration branch nor a batch branch.",
@@ -5713,7 +5713,8 @@ describe("step 8 lands under the integration-branch model only behind the base c
   it("R-51-21: a human's word for a held plan or landing does not release the later work of that ticket", () => {
     inOrder(model(), [
       "which names the ticket and what the word covers.",
-      "That is the tip of `<target>` the look above read, or the ticket's own pull request.",
+      "The covered tip is the commit of `<target>` that the look above read.",
+      "For a ticket with its own pull request, the word covers that pull request.",
       "The word covers only this landing, never later work of the same ticket.",
       "A ticket that such a note names is no longer held, until it lands again.",
       "`git log --format=%h --diff-filter=A -G'^Landing: <ID> ' <covered-tip>..<target> -- ':(glob).grugops/context/*/notes/*.md'` prints such a later landing.",

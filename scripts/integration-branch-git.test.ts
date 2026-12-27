@@ -111,7 +111,7 @@ const COMMANDS = {
   },
   /** The commits of a range that added or removed the line that holds a ticket. */
   holdHistory: {
-    text: "git log --format=%h -G'push_main: false' refs/remotes/<remote>/<target>..<target> -- <ticket file>",
+    text: "git log --format=%h -G'push_main: false' refs/remotes/<remote>/<target>..<target> -- <ticket-file>",
     workflow: "05-pr-quality-gate.md",
     plan: "51-05",
   },
@@ -412,7 +412,7 @@ function changedTickets(world: World, cwd: string, range: string = RANGE, more: 
 
 /** How many commits of `range` added or removed the holding line in `file`. */
 function holdCommits(world: World, cwd: string, file: string, range: string = RANGE, more: Readonly<Record<string, string>> = {}): number {
-  const answer = world.ask(cwd, ...argsOf(COMMANDS.holdHistory.text.replace(RANGE, range), { ...more, "<ticket file>": file }));
+  const answer = world.ask(cwd, ...argsOf(COMMANDS.holdHistory.text.replace(RANGE, range), { ...more, "<ticket-file>": file }));
   expect(answer.status, answer.out).toBe(0);
   return answer.out.split(/\r?\n/).filter((l) => l !== "").length;
 }
