@@ -369,6 +369,23 @@ describe("audit-model: the closed sets", () => {
     expect(floor.why).toMatch(/nothing at run time reads it \(33\.1 D-17, D-26\)/);
   });
 
+  // Plan 51-10 (BRANCH-09, 51 D-14 to D-16): the integration-branch model has a second branch and other ask rules. The
+  // two older sentences about dropped rules stay, and now say when they hold.
+  it("protected_branch_merge `why` names the landing branch and the protected base of integration-branch (51-10)", () => {
+    const why = SAFETY_FLOORS.find((f) => f.id === "protected_branch_merge")!.why;
+    expect(why).toContain("Under `delivery.model: integration-branch` the `delivery.target` of the landing merge is the integration branch");
+    expect(why).toContain("`delivery.pr_base` stays protected, and a human merges the pull request into it");
+    expect(why).toContain("With 0 required approvals on `delivery.pr_base`, the host does not prevent an agent on the same account from merging that pull request");
+    expect(why).toMatch(/without that model, `delivery\.merger: agent` drops the `gh pr merge` rules and `delivery\.push_main: true` drops the `git push` rules/);
+  });
+
+  it("protected_branch_merge speed bump says which rules integration-branch keeps and which it narrows (51-10, 51 D-15, D-16)", () => {
+    const bump = SAFETY_FLOORS.find((f) => f.id === "protected_branch_merge")!.enforcement.speedBump!;
+    expect(bump).toContain("`delivery.model: integration-branch` keeps the `gh pr merge` rules");
+    expect(bump).toContain("narrower push rules, for force pushes and for pushes that name `delivery.pr_base`");
+    expect(bump).toContain("Without that model, `delivery.merger: agent` drops the `gh pr merge` rules");
+  });
+
   it("every SAFETY_FLOORS `why` names its enforcement tier and no retired session grant (33.1 D-26)", () => {
     const tier: Record<string, RegExp> = {
       protected_branch_merge: /The hard floor is the git host/,
