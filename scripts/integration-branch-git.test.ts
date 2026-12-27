@@ -1,0 +1,524 @@
+// integration-branch-git.test.ts — the git behavior the integration-branch model rests on (phase 51, plan 51-04,
+// D-07 to D-12, BRANCH-05, BRANCH-06).
+//
+// The workflow text tells an agent which git command to run and what its answer means. These cases run the same
+// commands and show the answers, so the text cites behavior that was seen:
+// - the upstream trap: a branch cut from the base tracks the base, and a push to what it tracks moves the base;
+// - the frozen batch branch, and the plain push that git refuses when someone else moved that branch;
+// - the fast-forward after a merge commit, and its refusal after a squash or after new tickets;
+// - a ticket that brings the base in: a squash landing leaves the conflict behind, a merge commit does not;
+// - the lookup that finds the base from the base's own copy of the setting, and the two clones in which it finds nothing
+//   (residual risk RES-1, on which no human has ruled);
+// - the fetch of the remote `target`, without which a ticket merged on the host stays unseen.
+//
+// Git itself is under test here, not code of this repository, so no case was red before some code existed.
+//
+// Every repository is made at test time in a scratch folder, with a bare repository beside it as the host. No case names
+// a real remote. No case uses a shell. The number of a refusal is asserted only where git documents it: exit 1 of
+// `git merge-base --is-ancestor`, exit 1 of `git grep` for no match, exit 2 of `git ls-remote --exit-code` for no ref.
+//
+// Voice: clear professional voice (CLAUDE.md hard rule).
+
+import { describe, it, expect, afterAll } from "vitest";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { parseDeliveryConfig } from "../install/delivery.js";
+import { fixtureEnv, fixtureGit } from "./runnable-ref/upstream-fixture.test-support.js";
+
+// ── The commands, once ───────────────────────────────────────────────────────────────────────
+
+/** The workflow whose text has to hold a command: the gate workflow, or the integration-branch workflow. */
+type Workflow = "05-pr-quality-gate.md" | "21-integration-branch.md";
+
+interface GitCommand {
+  /** The command as the workflow text gives it, with its placeholders. */
+  readonly text: string;
+  /** The workflow that has to hold `text`. */
+  readonly workflow: Workflow;
+  /** The plan that puts `text` there and adds the check for it; "before 51" was there already. */
+  readonly plan: "before 51" | "51-04" | "51-05" | "51-07";
+}
+
+const COMMANDS = {
+  /** What the branch tracks. */
+  tracked: {
+    text: "git for-each-ref --format='%(upstream:remoteref)' refs/heads/<target>",
+    workflow: "05-pr-quality-gate.md",
+    plan: "before 51",
+  },
+  /** The push to what the branch tracks: right for `push_main`, the trap for an integration branch. */
+  pushTracked: { text: "git push <remote> <target>:<remoteref>", workflow: "05-pr-quality-gate.md", plan: "before 51" },
+  /** Whether the local branch holds the remote one. */
+  inStep: { text: "git merge-base --is-ancestor <target>@{upstream} <target>", workflow: "05-pr-quality-gate.md", plan: "before 51" },
+  /** The lookup: the copies of the setting on the remote branches this clone holds. */
+  lookup: {
+    text: "git grep -F '\"pr_base\"' $(git rev-parse --symbolic --remotes=<remote>) -- .grugops/factory.config.json",
+    workflow: "05-pr-quality-gate.md",
+    plan: "51-04",
+  },
+  fetchBase: {
+    text: "git fetch <remote> refs/heads/<pr_base>:refs/remotes/<remote>/<pr_base>",
+    workflow: "05-pr-quality-gate.md",
+    plan: "51-04",
+  },
+  showBase: {
+    text: "git show refs/remotes/<remote>/<pr_base>:.grugops/factory.config.json",
+    workflow: "05-pr-quality-gate.md",
+    plan: "51-04",
+  },
+  askTarget: {
+    text: "git ls-remote --exit-code --heads <remote> refs/heads/<target>",
+    workflow: "05-pr-quality-gate.md",
+    plan: "51-04",
+  },
+  fetchTarget: {
+    text: "git fetch <remote> refs/heads/<target>:refs/remotes/<remote>/<target>",
+    workflow: "05-pr-quality-gate.md",
+    plan: "51-04",
+  },
+  pushTarget: { text: "git push <remote> <target>:refs/heads/<target>", workflow: "05-pr-quality-gate.md", plan: "51-05" },
+  baseInTip: { text: "git merge-base --is-ancestor <remote>/<pr_base> T", workflow: "05-pr-quality-gate.md", plan: "51-05" },
+  cut: { text: "git switch --no-track -c <target> <remote>/<pr_base>", workflow: "21-integration-branch.md", plan: "51-07" },
+  firstPush: { text: "git push -u <remote> <target>:refs/heads/<target>", workflow: "21-integration-branch.md", plan: "51-07" },
+  pushBatch: {
+    text: "git push <remote> <target>:refs/heads/grugops/batch-<n>",
+    workflow: "21-integration-branch.md",
+    plan: "51-07",
+  },
+  batchInBase: {
+    text: "git merge-base --is-ancestor <batch tip> <remote>/<pr_base>",
+    workflow: "21-integration-branch.md",
+    plan: "51-07",
+  },
+  forwardHere: { text: "git merge --ff-only <remote>/<pr_base>", workflow: "21-integration-branch.md", plan: "51-07" },
+  forwardElsewhere: {
+    text: "git fetch . refs/remotes/<remote>/<pr_base>:refs/heads/<target>",
+    workflow: "21-integration-branch.md",
+    plan: "51-07",
+  },
+} as const satisfies Readonly<Record<string, GitCommand>>;
+
+type CommandName = keyof typeof COMMANDS;
+
+/** The names every case uses. A case that needs another value, or one more, gives it by placeholder. */
+const NAMES: Readonly<Record<string, string>> = { "<remote>": "origin", "<pr_base>": "main", "<target>": "develop" };
+
+/** The arguments after `git` of a command text: its words without the shell's quotes, with every placeholder filled. */
+function argsOf(text: string, more: Readonly<Record<string, string>> = {}): string[] {
+  const names = { ...NAMES, ...more };
+  const filled = (word: string): string =>
+    word.replaceAll("'", "").replace(/<[^>]+>|^T$/g, (slot) => {
+      const value = names[slot];
+      if (value === undefined) throw new Error(`no value for ${slot} in "${text}"`);
+      return value;
+    });
+  // A placeholder can hold a space, as `<batch tip>` does, so a word ends only at a space outside angle brackets.
+  const words = (text.match(/(?:<[^>]*>|[^\s<])+/g) ?? []).map(filled);
+  if (words[0] !== "git") throw new Error(`not a git command: "${text}"`);
+  return words.slice(1);
+}
+
+// ── Scratch repositories ─────────────────────────────────────────────────────────────────────
+
+const tmpRoots: string[] = [];
+afterAll(() => {
+  for (const d of tmpRoots) rmSync(d, { recursive: true, force: true });
+});
+
+interface Answer {
+  readonly status: number;
+  readonly out: string;
+}
+
+const CONFIG = ".grugops/factory.config.json";
+const SETTING = { delivery: { flow: "local-main", merger: "agent", target: "develop", model: "integration-branch", pr_base: "main" } };
+const WITH_MODEL = `${JSON.stringify(SETTING, null, 2)}\n`;
+/** The setting after someone took the label and the base out of it. */
+const WITHOUT_MODEL = `${JSON.stringify({ delivery: { flow: "local-main", merger: "agent", target: "develop" } }, null, 2)}\n`;
+
+const MAIN = "refs/heads/main";
+const DEVELOP = "refs/heads/develop";
+const BATCH = "refs/heads/grugops/batch-1";
+
+/** One host and the clones of it, all in one scratch folder. `files` is the first commit on `main`. */
+class World {
+  readonly base: string;
+  readonly env: NodeJS.ProcessEnv;
+  readonly host: string;
+
+  constructor(files: Readonly<Record<string, string>> = { "readme.txt": "start\n" }) {
+    this.base = mkdtempSync(join(tmpdir(), "grugops-integration-branch-git-"));
+    tmpRoots.push(this.base);
+    this.env = fixtureEnv(join(this.base, "home"));
+    this.host = join(this.base, "host.git");
+    fixtureGit(this.base, ["init", "-q", "--bare", "-b", "main", "host.git"], this.env);
+    const seed = join(this.base, "seed");
+    fixtureGit(this.base, ["init", "-q", "-b", "main", "seed"], this.env);
+    this.git(seed, "remote", "add", "origin", this.host);
+    this.commit(seed, files, "first commit");
+    this.git(seed, "push", "-q", "origin", "main:refs/heads/main");
+  }
+
+  /** A clone of the host in the folder `name`. */
+  clone(name: string, ...options: string[]): string {
+    fixtureGit(this.base, ["clone", "-q", ...options, this.host, name], this.env);
+    return join(this.base, name);
+  }
+
+  /** Runs git and throws on a non-zero exit; returns its output. */
+  git(cwd: string, ...args: string[]): string {
+    return fixtureGit(cwd, args, this.env);
+  }
+
+  /** Runs git where a refusal is an answer: the exit code and both outputs. */
+  ask(cwd: string, ...args: string[]): Answer {
+    const r = spawnSync("git", args, { cwd, env: this.env, encoding: "utf8", timeout: 20_000 });
+    if (r.error !== undefined || r.status === null) throw new Error(`git ${args.join(" ")} did not finish: ${String(r.error)}`);
+    return { status: r.status, out: `${r.stdout}${r.stderr}`.trim() };
+  }
+
+  /** Runs one of the commands above. */
+  run(cwd: string, name: CommandName, more: Readonly<Record<string, string>> = {}): Answer {
+    return this.ask(cwd, ...argsOf(COMMANDS[name].text, more));
+  }
+
+  /** Writes `files` and commits them on the branch that is checked out; returns the new commit. */
+  commit(cwd: string, files: Readonly<Record<string, string>>, message: string): string {
+    for (const [path, text] of Object.entries(files)) {
+      const file = join(cwd, ...path.split("/"));
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, text);
+      this.git(cwd, "add", "--", path);
+    }
+    this.git(cwd, "commit", "-q", "-m", message);
+    return this.at(cwd, "HEAD");
+  }
+
+  /** The commit a ref names in the repository `dir`. */
+  at(dir: string, ref: string): string {
+    return this.git(dir, "rev-parse", "--verify", `${ref}^{commit}`);
+  }
+
+  has(dir: string, ref: string): boolean {
+    return this.ask(dir, "rev-parse", "--verify", "--quiet", ref).status === 0;
+  }
+
+  /** The text of `path` at `ref`. */
+  show(dir: string, ref: string, path: string): string {
+    return this.git(dir, "show", `${ref}:${path}`);
+  }
+}
+
+/** A clone with `develop` cut the safe way, one ticket on it, and `develop` pushed for the first time. */
+function withDevelop(world: World): { readonly work: string; readonly ticket: string } {
+  const work = world.clone("work");
+  expect(world.run(work, "cut").status).toBe(0);
+  const ticket = world.commit(work, { "t-1.txt": "ticket 1\n" }, "land T-1");
+  expect(world.run(work, "firstPush").status).toBe(0);
+  return { work, ticket };
+}
+
+/** The same, with the first batch pushed and merged into `main` by a person in another clone. */
+function withMergedBatch(world: World, method: "--no-ff" | "--squash"): { readonly work: string; readonly batch: string } {
+  const { work, ticket } = withDevelop(world);
+  expect(world.run(work, "pushBatch", { "<n>": "1" }).status).toBe(0);
+  const human = world.clone("human");
+  if (method === "--no-ff") {
+    world.git(human, "merge", "-q", "--no-ff", "-m", "merge batch 1", "origin/grugops/batch-1");
+  } else {
+    world.git(human, "merge", "-q", "--squash", "origin/grugops/batch-1");
+    world.git(human, "commit", "-q", "-m", "squash batch 1");
+  }
+  world.git(human, "push", "-q", "origin", "main:refs/heads/main");
+  expect(world.run(work, "fetchBase").status).toBe(0);
+  return { work, batch: ticket };
+}
+
+// ── The lookup ───────────────────────────────────────────────────────────────────────────────
+
+interface LookupLine {
+  /** The remote branch the line was read from, for example `origin/main`; null for a line of the checkout. */
+  readonly from: string | null;
+  /** The base that copy names. */
+  readonly names: string;
+}
+
+/** Reads one line of the lookup's output. */
+function parseLookupLine(line: string): LookupLine {
+  const file = `${CONFIG}:`;
+  const at = line.indexOf(file);
+  const base = /"pr_base"\s*:\s*"([^"]*)"/.exec(line);
+  if (at === -1 || base === null) throw new Error(`not a line of the lookup: "${line}"`);
+  return { from: at === 0 ? null : line.slice(0, at - 1), names: base[1] as string };
+}
+
+/** Runs the lookup without a shell: first the inner command, then the outer one with its output as arguments. */
+function lookup(world: World, cwd: string, remote: string | null = "origin"): Answer & { readonly lines: LookupLine[]; readonly count: string[] } {
+  const text = remote === null ? COMMANDS.lookup.text.replace("=<remote>", "") : COMMANDS.lookup.text;
+  const parts = /^(git .*) \$\((git [^)]*)\) (-- .*)$/.exec(text);
+  if (parts === null) throw new Error(`the lookup has another form: "${text}"`);
+  const [, outer, inner, tail] = parts as unknown as [string, string, string, string];
+  const names = { "<remote>": remote ?? "" };
+  const branches = world.git(cwd, ...argsOf(inner, names)).split(/\r?\n/).filter((b) => b !== "");
+  const answer = world.ask(cwd, ...argsOf(outer, names), ...branches, ...tail.split(" "));
+  const lines = answer.status === 0 ? answer.out.split(/\r?\n/).map(parseLookupLine) : [];
+  // The branch without the remote's name is the branch the line gives as the base.
+  const count = lines.flatMap(({ from, names: base }) => (from !== null && from.slice(from.indexOf("/") + 1) === base ? [from] : []));
+  return { ...answer, lines, count };
+}
+
+/** A host whose `main` holds the model, and a clone with `develop` cut from it and pushed. */
+function withModel(): { readonly world: World; readonly work: string } {
+  const world = new World({ "readme.txt": "start\n", [CONFIG]: WITH_MODEL });
+  return { world, work: withDevelop(world).work };
+}
+
+// ── The cases ────────────────────────────────────────────────────────────────────────────────
+
+describe("the integration branch and what it tracks (51-04; BRANCH-05)", () => {
+  it("the trap: a branch cut from the base tracks the base, and a push to what it tracks moves the remote base", () => {
+    const world = new World();
+    const work = world.clone("work");
+    world.git(work, "switch", "-q", "-c", "develop", "origin/main");
+    const remoteref = world.run(work, "tracked");
+    expect(remoteref).toEqual({ status: 0, out: MAIN });
+    const before = world.at(world.host, MAIN);
+    const ticket = world.commit(work, { "t-1.txt": "ticket 1\n" }, "land T-1");
+
+    expect(world.run(work, "pushTracked", { "<remoteref>": remoteref.out }).status).toBe(0);
+    expect(ticket).not.toBe(before);
+    expect(world.at(world.host, MAIN)).toBe(ticket);
+    expect(world.has(world.host, DEVELOP)).toBe(false);
+  });
+
+  it("the safe cut: with `--no-track` it tracks nothing, and the first push makes it track itself and leaves the remote base alone", () => {
+    const world = new World();
+    const before = world.at(world.host, MAIN);
+    const work = world.clone("work");
+    expect(world.run(work, "cut").status).toBe(0);
+    expect(world.run(work, "tracked")).toEqual({ status: 0, out: "" });
+    const ticket = world.commit(work, { "t-1.txt": "ticket 1\n" }, "land T-1");
+
+    expect(world.run(work, "firstPush").status).toBe(0);
+    expect(world.run(work, "tracked")).toEqual({ status: 0, out: DEVELOP });
+    expect(world.at(world.host, DEVELOP)).toBe(ticket);
+    expect(world.at(world.host, MAIN)).toBe(before);
+  });
+});
+
+describe("the batch branch (51-04; D-09, D-10)", () => {
+  it("a batch branch keeps its commit while the integration branch moves on, and a later plain push fast-forwards it", () => {
+    const world = new World();
+    const { work, ticket } = withDevelop(world);
+    expect(world.run(work, "pushBatch", { "<n>": "1" }).status).toBe(0);
+    const next = world.commit(work, { "t-2.txt": "ticket 2\n" }, "land T-2");
+    expect(world.run(work, "pushTarget").status).toBe(0);
+    expect(world.at(world.host, DEVELOP)).toBe(next);
+    expect(world.at(world.host, BATCH)).toBe(ticket);
+
+    expect(world.run(work, "pushBatch", { "<n>": "1" }).status).toBe(0);
+    expect(world.at(world.host, BATCH)).toBe(next);
+  });
+
+  it("a plain push to a batch branch that someone else moved is rejected, and the remote branch keeps the other commit", () => {
+    const world = new World();
+    const { work } = withDevelop(world);
+    expect(world.run(work, "pushBatch", { "<n>": "1" }).status).toBe(0);
+    const other = world.clone("other", "-b", "grugops/batch-1");
+    const theirs = world.commit(other, { "update.txt": "the host's update button\n" }, "update the batch branch");
+    world.git(other, "push", "-q", "origin", `HEAD:${BATCH}`);
+
+    world.commit(work, { "t-2.txt": "ticket 2\n" }, "land T-2");
+    expect(world.run(work, "pushBatch", { "<n>": "1" }).status).not.toBe(0);
+    expect(world.at(world.host, BATCH)).toBe(theirs);
+  });
+});
+
+describe("the integration branch after the human's merge (51-04; D-12, BRANCH-05)", () => {
+  it("after a merge commit the batch tip is in the base, and the integration branch fast-forwards when nothing landed since", () => {
+    const world = new World();
+    const { work, batch } = withMergedBatch(world, "--no-ff");
+    expect(world.run(work, "batchInBase", { "<batch tip>": batch }).status).toBe(0);
+    expect(world.at(work, "develop")).not.toBe(world.at(work, "origin/main"));
+    expect(world.run(work, "forwardHere").status).toBe(0);
+    expect(world.at(work, "develop")).toBe(world.at(world.host, MAIN));
+  });
+
+  it("after a squash merge the batch tip is not in the base, and git refuses the fast-forward", () => {
+    const world = new World();
+    const { work, batch } = withMergedBatch(world, "--squash");
+    expect(world.run(work, "batchInBase", { "<batch tip>": batch }).status).toBe(1);
+    expect(world.run(work, "forwardHere").status).not.toBe(0);
+    expect(world.at(work, "develop")).toBe(batch);
+  });
+
+  it("when tickets landed since, git refuses the fast-forward and the integration branch keeps its commit", () => {
+    const world = new World();
+    const { work, batch } = withMergedBatch(world, "--no-ff");
+    const next = world.commit(work, { "t-2.txt": "ticket 2\n" }, "land T-2");
+    expect(world.run(work, "batchInBase", { "<batch tip>": batch }).status).toBe(0);
+    expect(world.run(work, "forwardHere").status).not.toBe(0);
+    expect(world.at(work, "develop")).toBe(next);
+  });
+
+  it("a ticket that brings the base in: after a squash landing the same conflict comes back, after a `--no-ff` landing the next merge is clean", () => {
+    const world = new World({ "shared.txt": "start\n" });
+    const work = world.clone("work");
+    expect(world.run(work, "cut").status).toBe(0);
+    const before = world.commit(work, { "shared.txt": "from the integration branch\n" }, "land T-1");
+    const human = world.clone("human");
+    world.commit(human, { "shared.txt": "from the base\n" }, "change the base");
+    world.git(human, "push", "-q", "origin", "main:refs/heads/main");
+    expect(world.run(work, "fetchBase").status).toBe(0);
+    const conflicts = (): string => world.git(work, "diff", "--name-only", "--diff-filter=U");
+
+    // The ticket merges the base and resolves the conflict.
+    world.git(work, "switch", "-q", "-c", "grugops/ticket-to-pr-T-2");
+    expect(world.ask(work, "merge", "--no-edit", "origin/main").status).not.toBe(0);
+    expect(conflicts()).toBe("shared.txt");
+    const T = world.commit(work, { "shared.txt": "from both\n" }, "take the base in");
+    expect(world.run(work, "baseInTip", { T }).status).toBe(0);
+
+    // The same ticket lands twice, on two branches cut from the same commit.
+    world.git(work, "switch", "-q", "develop");
+    world.git(work, "merge", "-q", "--squash", T);
+    world.git(work, "commit", "-q", "-m", "land T-2 as a squash");
+    world.git(work, "switch", "-q", "--no-track", "-c", "develop-with-history", before);
+    world.git(work, "merge", "-q", "--no-ff", "-m", "land T-2 with a merge commit", T);
+    expect(world.show(work, "develop", "shared.txt")).toBe(world.show(work, "develop-with-history", "shared.txt"));
+    expect(world.run(work, "baseInTip", { T: "develop" }).status).toBe(1);
+    expect(world.run(work, "baseInTip", { T: "develop-with-history" }).status).toBe(0);
+
+    // The base then changes another file, and is merged once more.
+    world.commit(human, { "other.txt": "another change of the base\n" }, "change another file on the base");
+    world.git(human, "push", "-q", "origin", "main:refs/heads/main");
+    expect(world.run(work, "fetchBase").status).toBe(0);
+    expect(world.ask(work, "merge", "--no-edit", "origin/main").status).toBe(0);
+    expect(world.show(work, "HEAD", "shared.txt")).toBe("from both");
+    world.git(work, "switch", "-q", "develop");
+    expect(world.ask(work, "merge", "--no-edit", "origin/main").status).not.toBe(0);
+    expect(conflicts()).toBe("shared.txt");
+    world.git(work, "merge", "--abort");
+  });
+
+  it("a fetch from the clone itself moves an integration branch that is not checked out, only as a fast-forward", () => {
+    const world = new World();
+    const { work } = withMergedBatch(world, "--no-ff");
+    world.git(work, "switch", "-q", "-c", "elsewhere");
+    expect(world.run(work, "forwardElsewhere").status).toBe(0);
+    expect(world.at(work, DEVELOP)).toBe(world.at(world.host, MAIN));
+
+    world.git(work, "switch", "-q", "develop");
+    const next = world.commit(work, { "t-2.txt": "ticket 2\n" }, "land T-2");
+    world.git(work, "switch", "-q", "elsewhere");
+    const human = join(world.base, "human");
+    world.commit(human, { "other.txt": "a change of the base\n" }, "change the base");
+    world.git(human, "push", "-q", "origin", "main:refs/heads/main");
+    expect(world.run(work, "fetchBase").status).toBe(0);
+    expect(world.run(work, "forwardElsewhere").status).not.toBe(0);
+    expect(world.at(work, DEVELOP)).toBe(next);
+  });
+});
+
+describe("the lookup for the base (51-04; BRANCH-06, D-20)", () => {
+  it("in a repository without the key it exits 1 and prints nothing, and a pushed branch that only tries the setting does not count", () => {
+    const world = new World();
+    const { work } = withDevelop(world);
+    // No configuration file at all, then one without the key, on both branches.
+    expect(lookup(world, work)).toMatchObject({ status: 1, out: "" });
+    world.commit(work, { [CONFIG]: WITHOUT_MODEL }, "add a configuration without the model");
+    world.git(work, "push", "-q", "origin", "develop:refs/heads/develop", "develop:refs/heads/main");
+    expect(world.show(work, "origin/main", CONFIG)).not.toContain("pr_base");
+    expect(lookup(world, work)).toMatchObject({ status: 1, out: "" });
+    // A repository without a remote.
+    world.git(world.base, "init", "-q", "-b", "main", "alone");
+    const alone = join(world.base, "alone");
+    world.commit(alone, { [CONFIG]: WITHOUT_MODEL }, "a repository without a remote");
+    expect(lookup(world, alone, null)).toMatchObject({ status: 1, out: "" });
+
+    const other = world.clone("other");
+    world.git(other, "switch", "-q", "--no-track", "-c", "grugops/ticket-to-pr-T-9", "origin/develop");
+    world.commit(other, { [CONFIG]: WITH_MODEL }, "try the model");
+    world.git(other, "push", "-q", "origin", "HEAD:refs/heads/grugops/ticket-to-pr-T-9");
+    world.git(work, "fetch", "-q", "origin");
+    const tried = lookup(world, work);
+    expect(tried.status).toBe(0);
+    expect(tried.lines).toEqual([{ from: "origin/grugops/ticket-to-pr-T-9", names: "main" }]);
+    expect(tried.count).toEqual([]);
+  });
+
+  it("under the model it finds the base as the one branch that names itself, also after the label left every copy an agent can write", () => {
+    expect(parseDeliveryConfig(SETTING).kind, "the setting of these cases is not one grugops accepts").toBe("ok");
+    const { world, work } = withModel();
+    const first = lookup(world, work);
+    expect(first.lines).toContainEqual({ from: "origin/main", names: "main" });
+    expect(first.lines).toContainEqual({ from: "origin/develop", names: "main" });
+    expect(first.count).toEqual(["origin/main"]);
+
+    // The label goes from the local integration branch, from the pushed one and from the working branch.
+    world.commit(work, { [CONFIG]: WITHOUT_MODEL }, "take the label out");
+    expect(world.run(work, "pushTarget").status).toBe(0);
+    world.git(work, "switch", "-q", "-c", "grugops/ticket-to-pr-T-2");
+    world.commit(work, { "t-2.txt": "ticket 2\n" }, "work on T-2");
+    for (const copy of [
+      readFileSync(join(work, ...CONFIG.split("/")), "utf8"),
+      world.show(work, "develop", CONFIG),
+      world.show(work, "origin/develop", CONFIG),
+    ]) {
+      expect(copy).not.toContain("integration-branch");
+      expect(copy).not.toContain("pr_base");
+    }
+    const after = lookup(world, work);
+    expect(after.count).toEqual(["origin/main"]);
+    expect(lookup(world, work, null).count).toEqual(["origin/main"]);
+    expect(world.run(work, "showBase").out).toContain('"model": "integration-branch"');
+  });
+
+  it("RES-1: a clone made with `--single-branch` finds no base until a fetch with both full names creates its copy", () => {
+    const { world } = withModel();
+    const narrow = world.clone("narrow", "--single-branch", "-b", "develop");
+    const without = lookup(world, narrow);
+    expect(without.lines).toContainEqual({ from: "origin/develop", names: "main" });
+    expect(without.count).toEqual([]);
+
+    world.git(narrow, "fetch", "-q", "origin", "main");
+    expect(world.has(narrow, "refs/remotes/origin/main")).toBe(false);
+    expect(lookup(world, narrow).count).toEqual([]);
+
+    expect(world.run(narrow, "fetchBase").status).toBe(0);
+    expect(world.at(narrow, "refs/remotes/origin/main")).toBe(world.at(world.host, MAIN));
+    expect(lookup(world, narrow).count).toEqual(["origin/main"]);
+  });
+
+  it("RES-1: a clone whose copy of the base is older than the merged configuration finds nothing until the base is fetched again", () => {
+    const world = new World();
+    const work = world.clone("work");
+    const human = world.clone("human");
+    world.commit(human, { [CONFIG]: WITH_MODEL }, "choose the model");
+    world.git(human, "push", "-q", "origin", "main:refs/heads/main");
+
+    expect(lookup(world, work)).toMatchObject({ status: 1, out: "" });
+    expect(world.run(work, "fetchBase").status).toBe(0);
+    expect(lookup(world, work).count).toEqual(["origin/main"]);
+  });
+});
+
+describe("the remote integration branch (51-04)", () => {
+  it("a ticket that another clone pushed is seen only after the fetch, and the question to the remote exits 2 for a branch it does not have", () => {
+    const world = new World();
+    const { work } = withDevelop(world);
+    const other = world.clone("other", "-b", "develop");
+    const theirs = world.commit(other, { "t-2.txt": "ticket 2\n" }, "land T-2 from another clone");
+    expect(world.run(other, "pushTarget").status).toBe(0);
+
+    expect(world.run(work, "inStep").status).toBe(0);
+    expect(world.run(work, "askTarget").status).toBe(0);
+    expect(world.run(work, "fetchTarget").status).toBe(0);
+    expect(world.run(work, "inStep").status).toBe(1);
+    expect(world.at(work, "origin/develop")).toBe(theirs);
+
+    expect(world.run(work, "askTarget", { "<target>": "never-pushed" }).status).toBe(2);
+  });
+});
