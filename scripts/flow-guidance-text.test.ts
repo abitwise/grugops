@@ -2567,10 +2567,15 @@ describe("the bootstrap floor path (plan 45-15, G-45-9b, WR-06, ARCH-02)", () =>
     expect(hay.indexOf(first), `"${first}" before "${second}"`).toBeLessThan(hay.indexOf(second));
   };
 
+  // Moved 2026-12-27, plan 51-09 (TIDY-02, WR-10): "not filled from `default_stack`" named one filler only. The sentence
+  // now covers every filler, the Mapper's own choice included, and says until when.
   it("(a) Workflow 00 step 1 leaves a floor-conflicting item `UNKNOWN - verify` and reports it to the Orchestrator", () => {
     const first = step(WF00, 1);
     expect(first).toContain("Apply no decision that conflicts with a floor.");
-    expect(first).toContain("Leave the conflicting decision's stack item `UNKNOWN - verify`, not filled from `default_stack`.");
+    expect(first).toContain(
+      "Leave the conflicting decision's stack item `UNKNOWN - verify`. Nothing fills it before a named human lifts the stop, per Workflow 20. " +
+        "That covers `default_stack` and the Mapper's own choice of a stack.",
+    );
     expect(first).toContain("to the Orchestrator, which routes the conflict per Workflow 20.");
     expect(first).not.toContain("Workflow 20 says what happens instead");
   });
@@ -2604,6 +2609,43 @@ describe("the bootstrap floor path (plan 45-15, G-45-9b, WR-06, ARCH-02)", () =>
     expect(provenance).toHaveLength(1);
     expect(provenance[0]).toContain("reports a floor conflict as below");
     expect(provenance[0]).not.toContain("records only");
+    // 2026-12-27, plan 51-09 (TIDY-02, WR-04): the record goes into the plan file, which step 2 drafts.
+    expect(provenance[0]).toContain("At step 2 it records which source and pin gave each stack item.");
+  });
+
+  // Plan 51-09 (TIDY-02, WR-10, WR-04, 2026-12-27): the held item has an owner once the stop lifts, and no step writes into
+  // the plan file before the step that drafts it.
+  it("(e) WR-04: step 2 is the first step that names the plan file, and it holds the provenance and the held items", () => {
+    const naming = section(WF00, "Steps").split("\n").filter((l) => l.includes("memory-bank/greenfield-plan.md"));
+    expect(naming).toHaveLength(1);
+    expect(naming[0]).toBe(step(WF00, 2));
+    expect(step(WF00, 2)).toContain("Draft `memory-bank/greenfield-plan.md` from the raw idea and the stack of step 1 (Greenfield Mapper)");
+    before(step(WF00, 2), "Name the source and pin that gave each upstream stack item.", "Keep each conflicting item `UNKNOWN - verify`.");
+  });
+
+  it("(f) WR-10: after the stop lifts, the Architect fills the item as the human decided and records an ADR that names the human", () => {
+    const filler = bullets(arch).filter((b) => b.startsWith("- Once the stop lifts, the Architect fills the held item as the named human decided."));
+    expect(filler).toHaveLength(1);
+    before(filler[0], "The choice comes from the answered upstream decision.", "No choice may break a floor.");
+    before(filler[0], "No choice may break a floor.", "The Architect records an ADR per Workflow 00 step 8 that names the human");
+    expect(filler[0]).toContain("updates the item in `memory-bank/greenfield-plan.md`");
+    expect(filler[0]).toContain("When several items are held, each one is filled on its own word.");
+    before(arch, "Workflow 00 waits before step 7 until a named human lifts the stop.", "- Once the stop lifts");
+    before(arch, "- Once the stop lifts", "The floor does not move.");
+  });
+
+  it("(g) a withdrawn request leaves the choice to the human or to `default_stack`", () => {
+    expect(arch).toContain("When the request was withdrawn, it comes from the human's choice or from `default_stack`.");
+  });
+
+  it("(h) no structure rests on the item before it is filled, in Workflow 20 and by a pointer in Workflow 00 step 8", () => {
+    expect(arch).toContain("Until the item is filled, step 8 sets no structure that depends on it.");
+    before(step(WF00, 8), "First fill each stack item that a floor conflict held, as Workflow 20 `## Upstream architecture` says.", "Record the structural decisions");
+  });
+
+  it("(i) the bootstrap is done with no unknown stack item but one a filed build request names, so a run without a conflict needs no request", () => {
+    expect(section(WF00, "Done condition")).toContain("No stack item is `UNKNOWN - verify` unless a filed build request names it.");
+    expect(bullets(section(WF00, "Stop conditions"))).toHaveLength(2);
   });
 });
 

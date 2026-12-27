@@ -24,14 +24,14 @@ Each role reads the shared verified context before it works. Each role records i
 - `upstream` in `.grugops/factory.config.json`; a source whose `owns.areas` lists `architecture` decides the stack items it names (Workflow 20).
 
 ## Steps
-1. Read each stack or architecture decision of a source that owns `architecture`, through the reader, per Workflow 20 (Greenfield Mapper). Skip this step when no source owns `architecture`. Apply each decision over `default_stack` item by item. Upstream decides the items it names, and `default_stack` fills only the rest. Apply no decision that conflicts with a floor. Leave the conflicting decision's stack item `UNKNOWN - verify`, not filled from `default_stack`. Report each conflicting decision and its floor to the Orchestrator, which routes the conflict per Workflow 20. Record in `memory-bank/greenfield-plan.md` which source and pin gave each item.
-2. Draft `memory-bank/greenfield-plan.md` from the raw idea (Greenfield Mapper) — the project plan of record. Leave `memory-bank/plans/initial-plan.md` a thin stub; the greenfield plan is the planning output.
+1. Read each stack or architecture decision of a source that owns `architecture`, through the reader, per Workflow 20 (Greenfield Mapper). Skip this step when no source owns `architecture`. Apply each decision over `default_stack` item by item. Upstream decides the items it names, and `default_stack` fills only the rest. Apply no decision that conflicts with a floor. Leave the conflicting decision's stack item `UNKNOWN - verify`. Nothing fills it before a named human lifts the stop, per Workflow 20. That covers `default_stack` and the Mapper's own choice of a stack. Report each conflicting decision and its floor to the Orchestrator, which routes the conflict per Workflow 20.
+2. Draft `memory-bank/greenfield-plan.md` from the raw idea and the stack of step 1 (Greenfield Mapper) — the project plan of record. Name the source and pin that gave each upstream stack item. Keep each conflicting item `UNKNOWN - verify`. Leave `memory-bank/plans/initial-plan.md` a thin stub; the greenfield plan is the planning output.
 3. Write the root `AGENTS.md` (AGENTS.md Scribe). Leave the command slots at `UNKNOWN - verify` — the Scribe fills them per-project once the real commands are confirmed. Never fabricate a command here.
 4. Establish the product definition (BA/PM). Record the product decisions and findings as typed notes per `agent-factory/workflows/16-context-read-write.md`.
 5. Split the idea into epics and features (BA/PM).
 6. Write the first epics, features and tickets to `memory-bank/plans/epics/`, `memory-bank/plans/features/` and `memory-bank/plans/tickets/` (BA/PM).
 7. Clarify the behavior where the design is unclear (System Analyst). Record the clarified behavior as typed notes per Workflow 16.
-8. Set the structure (Architect/Design). Record the structural decisions as typed notes per Workflow 16, and the ADRs into `memory-bank/50-decisions/`.
+8. Set the structure (Architect/Design). First fill each stack item that a floor conflict held, as Workflow 20 `## Upstream architecture` says. Record the structural decisions as typed notes per Workflow 16, and the ADRs into `memory-bank/50-decisions/`.
 9. Seed the NFRs (Architect/Design). Write each NFR as its own file under `memory-bank/plans/nfr/`. Add one index line for each file to `memory-bank/plans/nfr-catalog.md`, in the form its comment shows.
 10. Seed `memory-bank/plans/board.md` with the standard columns and WIP limits.
 11. Confirm `.grugops/factory.config.json` is present.
@@ -66,7 +66,7 @@ None beyond seeding. The board and metrics counters start empty; `memory-bank/pl
 - An upstream stack decision conflicts with a floor — BA/PM files the request at step 6, per Workflow 20. Then stop for a named human before step 7.
 
 ## Done condition
-The root `AGENTS.md`, the memory-bank, `memory-bank/greenfield-plan.md` and the first tickets all exist. The product, system and architecture work is recorded as typed notes in the shared verified context per Workflow 16. `memory-bank/plans/board.md` is seeded and `.grugops/factory.config.json` is present. The `AGENTS.md` command slots remain `UNKNOWN - verify` until verified per-project.
+The root `AGENTS.md`, the memory-bank, `memory-bank/greenfield-plan.md` and the first tickets all exist. The product, system and architecture work is recorded as typed notes in the shared verified context per Workflow 16. `memory-bank/plans/board.md` is seeded and `.grugops/factory.config.json` is present. No stack item is `UNKNOWN - verify` unless a filed build request names it. The `AGENTS.md` command slots remain `UNKNOWN - verify` until verified per-project.
 
 ## Commit
 Commit the artifacts this workflow wrote per `agent-factory/_commit-convention.md` — branch guard first (never a protected branch; switch to `grugops/bootstrap-greenfield-<id>`), then `type(scope): summary`. The artifacts are the seeded board, the first tickets, the context notes recorded per Workflow 16, the memory-bank and the rendered trace files. This workflow never merges and never deploys.

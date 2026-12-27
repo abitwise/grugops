@@ -62,7 +62,7 @@ A source whose `owns.areas` lists `architecture` owns the stack and architecture
 - The ADR cites `upstream:<source>:<ID>@<commit>` in its Context section, and the decision note carries the same ref.
 - The ADR body is a short paraphrase and what the decision means for the build. Never copy upstream text into it.
 - When upstream supersedes the decision, supersede the ADR the usual way.
-- At bootstrap, Workflow 00 step 1 applies upstream stack decisions over `default_stack`. The Greenfield Mapper records which source and pin gave each stack item, and reports a floor conflict as below.
+- At bootstrap, Workflow 00 step 1 applies upstream stack decisions over `default_stack`. The Greenfield Mapper reports a floor conflict as below. At step 2 it records which source and pin gave each stack item.
 - A deviation from an upstream decision is a build request. The Architect records a `Build-request:` observation, and BA/PM files or merges the request per this workflow.
 - The affected tickets go to `Blocked`, naming the request. Nobody builds the deviation until a new pin answers the request. Each affected ticket also carries the human-stop bullet, and only a named human's word removes it. When a named human withdraws the request instead, re-plan the tickets without the deviation.
 
@@ -77,6 +77,7 @@ An upstream decision that conflicts with a floor is not taken as input and gets 
 - The named human decides whether the request is carried upstream, or withdrawn and the work re-planned without the conflicting decision.
 - Only a named human lifts the stop. BA/PM removes the human-stop bullet on that human's word and records a `decision` note per Workflow 16 naming the human.
 - At bootstrap no ticket exists before Workflow 00 step 6. The Greenfield Mapper leaves the conflicting stack item `UNKNOWN - verify` and reports the conflict. BA/PM files the request at Workflow 00 step 6, naming in `## Blocks` each ticket that needs the item. When none does, BA/PM writes that ticket first. Workflow 00 waits before step 7 until a named human lifts the stop.
+- Once the stop lifts, the Architect fills the held item as the named human decided. The choice comes from the answered upstream decision. When the request was withdrawn, it comes from the human's choice or from `default_stack`. No choice may break a floor. The Architect records an ADR per Workflow 00 step 8 that names the human, and updates the item in `memory-bank/greenfield-plan.md`. Until the item is filled, step 8 sets no structure that depends on it. When several items are held, each one is filled on its own word.
 
 The floor does not move.
 
