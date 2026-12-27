@@ -33,8 +33,53 @@ and this project aims to follow [Semantic Versioning 2.0.0](https://semver.org/s
 
 ## [Unreleased]
 
+### Added
+
+- `delivery.model` names how the project branches. `trunk`: agents merge finished tickets into the
+  main branch. `github-flow`, which is how the default works: each ticket is its own pull request.
+  `integration-branch`: agents merge finished tickets into a branch of their own, such as `develop`,
+  and that work reaches the protected main branch through one pull request at a time, which a human
+  merges. `delivery.pr_base` names that protected branch. Only `integration-branch` uses it, and it is
+  required there. The structure validator checks `model` against the other `delivery` keys and refuses
+  a setting that does not fit, by name. A setting without `model` keeps its meaning.
+- Workflow 21, the integration-branch workflow. When every ticket of an epic has landed, or when a
+  human asks, the agent freezes the landed work on a batch branch, `grugops/batch-<n>`, and opens one
+  pull request from it into `delivery.pr_base`. Later landings do not change that pull request. It
+  moves only on a named human's word. After the human's merge, the integration branch follows with a
+  fast-forward when it can. A release then takes in only tickets whose landing commit is in the
+  release commit (Workflow 12). Before each push the agent checks that the host requires a pull request
+  on `delivery.pr_base`, blocks force pushes and deletions there, holds the agent's own account to
+  these rules, and takes a merge commit. When the check cannot tell, nothing is pushed. No agent has
+  run this workflow against a live git host yet, so a live run is `UNKNOWN - verify`.
+- `tools/grugops/host-protection.js --pr-base <name>` prints one more line,
+  `integration-base <name>: met`, `not met` or `UNKNOWN - verify`, with the reasons. The branch is
+  also inspected like one named with `--branch`. What the exit codes mean does not change.
+- `install/README.md` section 5 says what to set on the git host for each model, and what that does
+  not stop. A single owner cannot approve a pull request of their own account. With 0 required
+  approvals, the host does not prevent an agent on that account from merging the batch.
+- Setup asks which branching model the project follows (Workflow 00 step 12, which Workflow 01 uses
+  too). A repository that has a `delivery` setting without `model` is not asked. At session start the
+  Orchestrator mentions once that the models exist, and leaves the configuration file as it is.
+
 ### Changed
 
+- With `delivery.push_main: true`, the agent no longer pushes `target` when that branch tracks another
+  protected branch. Before, a `develop` cut from `origin/main` could send its work to `main`. The
+  ticket still lands locally, and the agent prints the command that makes the branch track itself.
+  This also holds for a setting without `model`.
+- The first push of a ticket branch names its full destination, `refs/heads/<branch>`. Before, git
+  could send it to the branch it was started from, when git's own settings say so. This also holds for
+  a setting without `model`.
+- A ticket branch starts from `delivery.target`. The agent checks this before the first commit,
+  because some host tools start a branch from the repository's default branch. A branch that already
+  holds a commit of the ticket, or files that are not committed, is kept.
+- With `delivery.model: integration-branch` the installer writes other Claude Code ask rules. The
+  `gh pr merge` rules stay. The rules for every `git push` give way to rules for force pushes and for
+  pushes that name `delivery.pr_base`, so ordinary pushes do not prompt. They miss unusual spellings,
+  which `install/README.md` section 5 lists. A repository that switches keeps its older push rules, and
+  every push prompts until someone deletes them. The installer reports them as `left`.
+- `delivery.push_main: true` beside `delivery.model: integration-branch` is refused, because that model
+  is itself the permission to push the integration branch and the batch branches, and nothing else.
 - A release now also requires the `test (windows-latest)` job to pass on the tagged commit, beside
   `test (ubuntu-latest)`. Before, the release gate read only the ubuntu job, so a version could ship
   with a red Windows leg. A Windows job that failed, was cancelled, timed out or is missing fails the
@@ -44,6 +89,11 @@ and this project aims to follow [Semantic Versioning 2.0.0](https://semver.org/s
 
 ### Fixed
 
+- Bootstrap (Workflow 00) now says who fills in a stack item that was held back because a decision of
+  an upstream source conflicts with a safety floor. Nothing fills it while the stop stands. Once a
+  named human lifts the stop, the Architect fills it as that human decided and records the decision.
+- Bootstrap (Workflow 00) now drafts `memory-bank/greenfield-plan.md` after the upstream stack
+  decisions were read. Before, step 1 was told to write into a plan that step 2 only then created.
 - Windows: `tools/grugops/state-check.js` and `tools/grugops/trace-render.js` no longer stop on
   every path with `is not below the repository root`. A path joined with `/` now counts as below the
   repository root on Windows too.
