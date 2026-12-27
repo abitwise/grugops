@@ -11,3 +11,10 @@
 
   **Fixed on 2026-12-27, before plan 51-07:** both sentences now say "no agent merges into it". The test did not change.
   `install/package-manifest.test.ts` and three neighbouring files pass (787 tests).
+
+## From plan 51-14
+
+- **R-51-45: how plans, UAT packs and the version change of a release reach the integration branch or the base.** The text
+  does not say it. A named human accepted it as open on 2026-12-27 (`51-14-RULINGS.md`), to be planned as separate work and
+  not in the gap round of this phase. It needs a design for Workflows 02, 03, 06, 12 and 21, and it touches D-06 and D-07.
+  Source: `51-13-FIXES.md`, `## Open for the human`.
