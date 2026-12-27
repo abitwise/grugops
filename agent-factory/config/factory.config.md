@@ -348,7 +348,7 @@ The `delivery` object sets how finished work lands. Every key is optional; any o
 | `merge_style` | `squash`, `merge`, `ff` | `squash` | How the branch is merged: one squashed commit, a merge commit (`--no-ff`), or a fast-forward only. |
 | `push_main` | `true`, `false` | `false` | Whether the agent pushes the `target` branch to the remote after a local merge. |
 | `target` | a branch name | `main` | The branch work lands on. 1 to 200 characters from A-Z, a-z, 0-9, `.`, `_`, `/` and `-`; it does not start with `-` or `/`, does not end with `/`, `.` or `.lock`, holds no `..` or `//`, has no part that starts with `.` or ends with `.lock`, and is not `HEAD`. The rule is narrower than git's own, so a value can never read as a command option or a revision expression. |
-| `pr_base` | a branch name | none | The branch the git host protects, into which agents never merge. Only `model: integration-branch` uses it. The name rule is the one of `target`. |
+| `pr_base` | a branch name | none | The branch the git host protects. No agent merges into it. Only `model: integration-branch` uses it. The name rule is the one of `target`. |
 
 `model` names one of three branching models. Each has one shape, and the structure validator refuses any other by naming the keys that do not fit:
 
@@ -360,7 +360,7 @@ The `delivery` object sets how finished work lands. Every key is optional; any o
 
 `model` is a label that is checked and never fills in a key. With no `model` the setting works as before, and it describes a model by its flow: `flow: local-main` reads as trunk and `flow: pr` as github-flow. No permission comes from that description.
 
-`pr_base` is the branch the git host protects and agents never merge into. A human merges the pull requests into it.
+`pr_base` is the branch the git host protects, and no agent merges into it. A human merges the pull requests into it.
 
 The setting changes only how finished work lands. Agents still work on a `grugops/<workflow>-<id>` branch, and Workflow 05 runs the gate and the agent code review before any merge.
 
