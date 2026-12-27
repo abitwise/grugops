@@ -60,8 +60,10 @@
 // that name `delivery.pr_base` (D-15). `push_main: true` beside the model is refused by the grammar, so it writes all
 // 55 rules (D-14).
 // Those 22 rules are a speed bump like the rest. They are known to miss `git push -uf`, `git push --mirror`, a bare
-// `git push` while on the base branch, `heads/<base>`, another letter case, and a push inside `sh -c`. What stops a push
-// to the base is the git host's pull request requirement.
+// `git push` while on the base branch, `heads/<base>`, another letter case, and a push inside `sh -c`. The git
+// host's pull request requirement refuses a push to the base that belongs to no pull request. For the commits of an open
+// batch with 0 required approvals the host's answer is `UNKNOWN - verify` (R-51-01; a named human changed the wording of
+// 51 D-15 on 2026-12-27).
 // ---------------------------------------------------------------------------
 import { parseDeliveryConfig, deliveryAgentMerges, deliveryIsIntegrationBranch, deliveryPushesTarget, } from "./delivery.js";
 /** The two checkpoints the installer translates into ask rules, in table order. */

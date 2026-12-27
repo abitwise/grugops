@@ -57,6 +57,8 @@ and this project aims to follow [Semantic Versioning 2.0.0](https://semver.org/s
 - `install/README.md` section 5 says what to set on the git host for each model, and what that does
   not stop. A single owner cannot approve a pull request of their own account. With 0 required
   approvals, the host does not prevent an agent on that account from merging the batch.
+  Whether the host then also takes a direct push of an open batch's commits to `delivery.pr_base` was
+  not tried on a host: `UNKNOWN - verify`.
 - Setup asks which branching model the project follows (Workflow 00 step 12, which Workflow 01 uses
   too). A repository that has a `delivery` setting without `model` is not asked. At session start the
   Orchestrator mentions once that the models exist, and leaves the configuration file as it is.

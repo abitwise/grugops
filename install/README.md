@@ -2408,7 +2408,7 @@ With the approval lines of the checklist, such a merge also waits for a person's
 
 Agents merge finished tickets into the local `delivery.target`, and with `delivery.push_main: true`
 they push that branch. A branch that requires a pull request refuses such a push, because every
-change to it then needs one
+change to it then has to belong to one, and this work does not
 ([Available rules for rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets)).
 So leave that requirement off. Or keep it, leave `push_main` off, and bring the landed work to the
 host yourself. Blocking force pushes and restricting deletions helps in both cases.
@@ -2463,6 +2463,16 @@ result and pushes. An agent never runs that merge. The same can come up when you
 model or a branch name, or loosen a rule. While the model or a branch name differs between the two
 branches, no ticket lands. Workflow 21 holds these steps.
 
+**A direct push to the base.** GitHub documents that a change of such a branch has to belong to a pull
+request, so it refuses a push that belongs to none. It also says: "The pull request doesn't
+necessarily have to be approved, but it must be opened."
+([Available rules for rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets)).
+While a batch pull request with 0 required approvals is open, its commits do belong to one. Whether
+the host then takes a direct push of those commits to `pr_base` is `UNKNOWN - verify`: GitHub's pages
+do not say, and grugops has not tried it on a host. No grugops text gives an agent leave for such a
+push. On Claude Code the ask rules described in (b) cover its usual spellings, and they are not a
+security boundary. To know the answer for your settings, try it in a scratch repository.
+
 **The clone.** Let the agent work in a clone that holds the base branch. A clone of the integration
 branch made with `git clone --single-branch` leaves the base out. The agent then has no copy of the
 setting you merged. It cannot notice when somebody takes the model out of the two copies that agents
@@ -2471,7 +2481,7 @@ can write, on the integration branch and on the working branch. To repair such a
 before you merged the configuration has the same gap until its next fetch. So after that merge, run
 `git fetch <remote>` in every clone an agent works in. Keep both branches on the same remote, because
 the agent looks for the base on the remote the integration branch tracks. This is a known limit. In a
-clone with this gap the host still refuses a push to a base that requires a pull request. With 0
+clone with this gap the host still refuses a push to `pr_base` that belongs to no pull request. With 0
 required approvals it does not refuse a merge by an agent on your account. So right before an agent
 merges a pull request itself, it fetches the branch the pull request goes into. It does not merge when
 that branch's own copy of the setting names the branch as `pr_base`. The rest of the gap stays: until
@@ -2589,8 +2599,10 @@ runs with `develop` as the integration branch and `main` as the base, these push
 - `sh -c 'git push origin main'`, a push inside another program.
 
 The record and its harness are committed at
-`.planning/phases/51-branching-model/51-ASK-RULE-EVIDENCE.md`. What stops a push to the base is the
-pull request requirement on the git host, not these rules.
+`.planning/phases/51-branching-model/51-ASK-RULE-EVIDENCE.md`. These rules do not
+protect the base. The pull request requirement on the git host refuses a push to the base that
+belongs to no pull request. For a push of the commits of an open batch with 0 required approvals, the
+host's answer is `UNKNOWN - verify`, as (a) says under "A direct push to the base".
 
 A repository that switches to this model keeps its older rules, because a re-run never removes one. The
 installer reports them as `left`, and every push keeps prompting until you delete them from

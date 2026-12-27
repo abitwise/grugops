@@ -107,8 +107,10 @@ This is enforced by two complementary layers:
   from a protected branch onto a `grugops/<workflow>-<id>` working branch. A convention
   can redirect; that is why the commit-side safety lives here.
 - **The push side (the git host).** Branch protection or rulesets on the protected branches
-  (`main`, `master`, `release/…`) refuse a direct push, a force push and a merge without an
-  approving review; that is the hard floor. The installer's Claude Code `git push` and
+  (`main`, `master`, `release/…`) refuse a push that belongs to no pull request, a force push and a
+  merge without an approving review, each where its rule is set; that is the hard floor. Whether a
+  host also refuses a direct push of the commits of an open pull request that needs no approval is
+  `UNKNOWN - verify`, and no grugops text gives an agent leave for one. The installer's Claude Code `git push` and
   `gh pr merge` ask rules are a speed bump in front of it, and they follow `delivery`
   (`install/README.md` §5(b)): they cover the usual spellings and are not a security boundary.
   Neither can redirect a commit onto a safe branch; both can only stop it.
