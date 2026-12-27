@@ -30,7 +30,8 @@
 //   branch without a pull request (51-18; planner assumption PA-12, open);
 // - the check of a merged batch in a clone that lacks the older commits (51-18);
 // - the look for a commit that took a ticket back before a release, and the folder that keeps the integration branch checked
-//   out after the setup (51-18; planner assumption PA-14, open).
+//   out after the setup (51-18; planner assumption PA-14, open);
+// - a mirror push, which deletes an open batch branch, and a remote that refuses deletions (51-19).
 //
 // Git itself is under test here, not code of this repository, so no case was red before some code existed.
 //
@@ -2611,5 +2612,24 @@ describe("the folder that ran the setup (51-18; R-51-46)", () => {
     expect(lines()).not.toContain("branch refs/heads/develop");
     expect(world.at(work, DEVELOP)).toBe(before);
     expect(world.ask(other, "switch", "develop").status).toBe(0);
+  });
+});
+
+// The mirror push is no command of a workflow: the guide names it as one that no ask rule matches (install/README.md section 5).
+describe("an open batch branch and a mirror push (51-19; R-51-15)", () => {
+  it("R-51-15: `git push --mirror` deletes a batch branch that the clone has no local branch for, exit 0; a remote that denies deletions keeps it, exit 1", () => {
+    for (const denies of [false, true]) {
+      const world = new World();
+      const { work, ticket } = withDevelop(world);
+      expect(world.run(work, "pushBatch", { "<n>": "1" }).status).toBe(0);
+      expect(world.has(work, BATCH), "a batch is pushed by commit id, so the clone has no such branch").toBe(false);
+      if (denies) world.git(world.host, "config", "receive.denyDeletes", "true");
+
+      const push = world.ask(work, "push", "--mirror", "origin");
+      expect(push.status, push.out).toBe(denies ? 1 : 0);
+      expect(world.has(world.host, BATCH), push.out).toBe(denies);
+      if (denies) expect(world.at(world.host, BATCH)).toBe(ticket);
+      expect(world.at(world.host, DEVELOP), "the integration branch stays in both").toBe(ticket);
+    }
   });
 });

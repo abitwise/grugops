@@ -542,6 +542,70 @@ describe("install/README.md section 5 sets up the host for each branching model 
     );
   });
 
+  /** Fails unless `text` holds every sentence, each one after the sentence before it. */
+  function inOrder(text: string, sentences: readonly string[]): void {
+    let last = -1;
+    for (const sentence of sentences) {
+      const next = text.indexOf(sentence, last + 1);
+      expect(next, `the text does not say "${sentence}" after the sentence before it`).toBeGreaterThan(last);
+      last = next;
+    }
+  }
+
+  // Plan 51-19 (2026-12-27): four claims that promised more than the host or the rules hold. A named human ruled that they are
+  // fixed (51-14-RULINGS.md).
+  it("R-51-14: right after the list of the base, the guide says that the check speaks for the login of `gh`, and that git can push with another key", () => {
+    inOrder(flatPart(modelHeading("integration-branch")), [
+      "- a merge queue, when there is one, merges with a merge commit.",
+      "The check asks the host with the login of `gh`.",
+      "Git can push with another identity, such as an SSH key or a deploy key.",
+      "The check does not see that one, so keep every key and account that the machine can push with off the bypass list.",
+      "GitHub describes the rules in",
+    ]);
+  });
+
+  it("R-51-15: the guide asks for a rule against force pushes and deletions on the agent's branches, and says why and what stays behind", () => {
+    const text = flatPart(modelHeading("integration-branch"));
+    inOrder(text, [
+      "require no pull request and no status check there.",
+      "Add a rule for both that blocks force pushes and restricts deletions.",
+      "Without it, `git push --mirror` deletes an open batch branch that the agent's clone has no local branch for, and no ask rule matches that command.",
+      "With it, a merged batch branch stays on the host until you remove it yourself.",
+    ]);
+    // The list of the base holds these two rules as well, so the part must not say that none of the list belongs there.
+    expect(text).not.toContain("Do not put these rules on the integration branch");
+    expect(text).not.toContain("is a good extra");
+  });
+
+  it("R-51-16: the opening of section 5 and the solo-owner part say that an agent on an administrator account can switch the rule off", () => {
+    const section = flatPart("## 5. Safety: where each rule is enforced (please read this in plain English)");
+    const opening = section.slice(0, section.indexOf("### (a) Hard floor"));
+    expect(opening).toContain(
+      "Only the first one holds whatever command an agent types, and only as long as the account the agent works under cannot change the rules there.",
+    );
+    expect(section).not.toContain("Only the first one holds whatever command an agent types.");
+    inOrder(flatPart(OWNER), [
+      "**The host then does not prevent an agent that works under your account from merging that pull request.**",
+      "Your account is also an administrator of the repository.",
+      "So an agent that works under it can change or delete the rule itself, for example through `gh api`.",
+      "The check reads who may bypass a rule, not who may edit it, and no ask rule matches such a call.",
+      "Only an account without that right, as described below, closes this.",
+      "No grugops text gives an agent leave for such a change.",
+      "To have the host hold that merge, the agent needs an identity of its own",
+    ]);
+  });
+
+  it("R-51-42: the ask-rule part names three spellings of a merge that no rule matches, and says that this was not measured", () => {
+    const text = flatPart(ASK_RULES);
+    inOrder(text, [
+      "They match the usual spellings of `gh pr merge`, so an agent's merge of a ticket's own pull request prompts too.",
+      "They do not match a full path to `gh`, a merge inside `sh -c`, or a merge through `gh api`.",
+      "This is read from the patterns and was not measured.",
+      "The push rules miss unusual spellings.",
+    ]);
+    expect(text).not.toContain("They match every `gh pr merge`");
+  });
+
   it("the solo-owner part says what the host does not stop (51 D-02, D-04; threat T-51-50)", () => {
     const text = flatPart(OWNER);
     expect(text).toContain("GitHub does not let the author of a pull request approve it");
