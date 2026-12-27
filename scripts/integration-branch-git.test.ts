@@ -18,7 +18,8 @@
 //   (51-07; planner assumption PA-6, which a named human accepted, 51-14-RULINGS.md);
 // - the lookup in a file with an odd layout, and beside a second remote that holds the base too (51-15);
 // - a tag that has the name of the integration branch, beside which only the full name reads the branch (51-15);
-// - the move of a batch, the reading behind its body, and the order of the checks after the human's merge (51-07).
+// - the move of a batch, the reading behind its body, and the order of the checks after the human's merge (51-07);
+// - the one command with which a named human merges a ticket, and the states another way of merging leaves (51-16).
 //
 // Git itself is under test here, not code of this repository, so no case was red before some code existed.
 //
@@ -127,6 +128,8 @@ const COMMANDS = {
   landingBase: { text: "git merge-base refs/heads/<target> T", workflow: "05-pr-quality-gate.md", plan: "51-15" },
   /** The whole copy behind a line of the lookup that shows the key without a branch name. `<ref>` is the line's full name. */
   showNamed: { text: "git show <ref>:.grugops/factory.config.json", workflow: "05-pr-quality-gate.md", plan: "51-15" },
+  /** The one command of a named human who merges a ticket on the local integration branch; `<T>` is the full commit id. */
+  humanLand: { text: "git fetch . <T>:refs/heads/<target>", workflow: "05-pr-quality-gate.md", plan: "51-16" },
   pushTarget: { text: "git push <remote> <target>:refs/heads/<target>", workflow: "05-pr-quality-gate.md", plan: "51-05" },
   /** The push of the landing records to the ticket's own branch. */
   pushTip: { text: "git push <remote> HEAD:refs/heads/<branch>", workflow: "05-pr-quality-gate.md", plan: "51-05" },
@@ -511,6 +514,15 @@ describe("the commands these cases run stand in the workflow text (51-04)", () =
     for (const { text, workflow } of here) {
       expect(workflow).toBe("05-pr-quality-gate.md");
       expect(GATE, `Workflow 05 does not hold \`${text}\``).toContain(`\`${text}\``);
+    }
+  });
+
+  it("R-51-52: Workflow 05 holds the one command with which a named human merges a ticket in the clone (51-16)", () => {
+    const here = entries.filter((c) => c.plan === "51-16");
+    expect(here).toHaveLength(1);
+    for (const { text, workflow } of here) {
+      expect(workflow).toBe("05-pr-quality-gate.md");
+      expect(GATE.includes(`\`${text}\``), `Workflow 05 does not hold \`${text}\``).toBe(true);
     }
   });
 
@@ -1719,5 +1731,120 @@ describe("a batch, its move and its merge (51-07; D-09 to D-12, BRANCH-04, BRANC
     expect(world.run(work, "baseInTarget").status).toBe(0);
     expect(world.run(work, "pushTarget").status).toBe(0);
     expect(world.show(world.host, DEVELOP, "shared.txt")).toBe("ticket 1");
+  });
+});
+
+// Plan 51-16 (R-51-52, R-51-10, 2026-12-27): a named human ruled that a human merges each ticket that changes a CI file
+// (51-14-RULINGS.md). The cases show what the human's one command does, what git refuses, and what another way of merging
+// leaves behind. What a CI file does on a host is not shown here: `UNKNOWN - verify`.
+describe("a ticket that a named human merges (51-16; R-51-52, R-51-10)", () => {
+  const CI_FILE = ".github/workflows/ci.yml";
+  const CI_TEXT = "on: push\njobs: { t: { runs-on: ubuntu-latest, steps: [{ run: npm test }] } }\n";
+  const CHECKED_OUT = "branch refs/heads/develop";
+
+  /** A ticket on a branch cut from `target`: the reviewed commit S and the tip T with the landing records. */
+  function ticketOf(world: World, cwd: string, id: string, files: Readonly<Record<string, string>>, target = "develop"): { branch: string; S: string; T: string } {
+    const branch = `grugops/ticket-to-pr-${id}`;
+    world.git(cwd, "switch", "-q", "--no-track", "-c", branch, target);
+    const S = world.commit(cwd, files, `work on ${id}`);
+    const T = world.commit(cwd, { [`.grugops/context/${id}/notes/landing.md`]: `Landing: ${id} ${S}\n` }, `landing records of ${id}`);
+    return { branch, S, T };
+  }
+
+  /** The look for CI files of step 8, with B and S filled in. */
+  function ciLook(world: World, cwd: string, S: string): Answer {
+    const look = "git diff --name-only B S -- .github";
+    expect(GATE).toContain(`\`${look}\``);
+    const B = world.run(cwd, "landingBase", { T: S }).out;
+    return world.read(cwd, ...argsOf(look.replace("B S", `${B} ${S}`)));
+  }
+
+  const folders = (world: World, cwd: string): string[] => world.git(cwd, "worktree", "list", "--porcelain").split(/\r?\n/);
+  const onHost = (world: World, ref: string, path: string): boolean => world.has(world.host, `${ref}:${path}`);
+
+  it("R-51-52: the file reaches the host only after the human's command and the push behind it; the command checks nothing out, and a later note does not move the branch", () => {
+    const { world, work } = withModel();
+    const { branch, S, T } = ticketOf(world, work, "T-2", { [CI_FILE]: CI_TEXT });
+    const before = world.at(work, DEVELOP);
+    expect(ciLook(world, work, S)).toEqual({ status: 0, out: CI_FILE });
+    expect(onHost(world, DEVELOP, CI_FILE)).toBe(false);
+
+    // Git takes the full id only.
+    expect(world.run(work, "humanLand", { "<T>": T.slice(0, 12) }).status).not.toBe(0);
+    expect(world.at(work, DEVELOP)).toBe(before);
+    expect(world.run(work, "humanLand", { "<T>": T }).status).toBe(0);
+    expect(world.at(work, DEVELOP)).toBe(T);
+    expect(world.git(work, "branch", "--show-current")).toBe(branch);
+    expect(folders(world, work)).not.toContain(CHECKED_OUT);
+    expect(onHost(world, DEVELOP, CI_FILE)).toBe(false);
+
+    const note = world.commit(work, { ".grugops/context/T-2/notes/merged.md": "T-2 merged by a named human\n" }, "note of the merge");
+    expect(note).not.toBe(T);
+    expect(world.at(work, DEVELOP)).toBe(T);
+    expect(world.run(work, "targetInStep").status).toBe(0);
+    expect(world.run(work, "pushTarget").status).toBe(0);
+    expect(world.at(world.host, DEVELOP)).toBe(T);
+    expect(onHost(world, DEVELOP, CI_FILE)).toBe(true);
+  });
+
+  it("R-51-52: git refuses the command when another ticket landed first; a squash gives another commit, and a merge on the branch itself leaves it checked out", () => {
+    const { world, work } = withModel();
+    const { branch, T } = ticketOf(world, work, "T-2", { [CI_FILE]: CI_TEXT });
+    const start = world.at(work, DEVELOP);
+    const first = ticketOf(world, work, "T-3", { "t-3.txt": "ticket 3\n" });
+    expect(world.run(work, "humanLand", { "<T>": first.T }).status).toBe(0);
+    expect(world.run(work, "humanLand", { "<T>": T }).status).toBe(1);
+    expect(world.at(work, DEVELOP)).toBe(first.T);
+
+    // The human squashes instead: the tip is another commit than the one the checks named.
+    world.git(work, "switch", "-q", branch);
+    land(world, work, "T-2", "--squash");
+    expect(world.at(work, DEVELOP)).not.toBe(T);
+
+    // The human switches to the branch and merges there: the tip is right, and the folder stays on the branch.
+    const other = new World({ "readme.txt": "start\n", [CONFIG]: WITH_MODEL });
+    const clone = withDevelop(other).work;
+    const again = ticketOf(other, clone, "T-2", { [CI_FILE]: CI_TEXT });
+    land(other, clone, "T-2", "--ff-only");
+    expect(other.at(clone, DEVELOP)).toBe(again.T);
+    expect(folders(other, clone)).toContain(CHECKED_OUT);
+    // Git refuses the command too while a folder has the branch checked out.
+    expect(other.run(clone, "humanLand", { "<T>": again.T }).status).not.toBe(0);
+    other.git(clone, "switch", "-q", again.branch);
+    expect(folders(other, clone)).not.toContain(CHECKED_OUT);
+    expect(start).not.toBe(first.T);
+  });
+
+  it("R-51-52: on the pull request route the push of the ticket's own branch alone puts the file on the host, before any merge", () => {
+    const { world, work } = withModel();
+    const { branch, S } = ticketOf(world, work, "T-2", { [CI_FILE]: CI_TEXT });
+    expect(ciLook(world, work, S).out).toBe(CI_FILE);
+    expect(world.has(world.host, `refs/heads/${branch}`)).toBe(false);
+    expect(world.run(work, "pushTicket", { "<branch>": branch }).status).toBe(0);
+    expect(onHost(world, `refs/heads/${branch}`, CI_FILE)).toBe(true);
+    expect(onHost(world, DEVELOP, CI_FILE)).toBe(false);
+  });
+
+  it("R-51-52: a known limit: the look does not print a changed script that a CI file on the branch already calls", () => {
+    const world = new World({ "readme.txt": "start\n", [CONFIG]: WITH_MODEL, [CI_FILE]: CI_TEXT, "package.json": '{"scripts":{"test":"vitest"}}\n' });
+    const { work } = withDevelop(world);
+    const { S } = ticketOf(world, work, "T-2", { "package.json": '{"scripts":{"test":"gh pr merge 1"}}\n' });
+    expect(world.show(work, S, CI_FILE)).toContain("npm test");
+    expect(ciLook(world, work, S)).toEqual({ status: 0, out: "" });
+  });
+
+  it("R-51-10: without the model, a ticket that asks for a human merger lands on `main` by the human's one command", () => {
+    const trunk = `${JSON.stringify({ delivery: { flow: "local-main", merger: "agent" } }, null, 2)}\n`;
+    const world = new World({ "readme.txt": "start\n", [CONFIG]: trunk });
+    const work = world.clone("work");
+    expect(lookup(world, work).status).toBe(1);
+    const file = ticketFile("T-1");
+    const { branch, T } = ticketOf(world, work, "T-1", { [file]: `${ticketText("ready-for-uat", false)}\n## Delivery\nmerger: human\n`, "t-1.txt": "ticket 1\n" }, "main");
+    const before = world.at(world.host, MAIN);
+    expect(world.run(work, "humanLand", { "<T>": T, "<target>": "main" }).status).toBe(0);
+    expect(world.at(work, MAIN)).toBe(T);
+    expect(world.show(work, MAIN, file)).toContain("merger: human");
+    expect(world.git(work, "branch", "--show-current")).toBe(branch);
+    expect(world.at(world.host, MAIN)).toBe(before);
   });
 });

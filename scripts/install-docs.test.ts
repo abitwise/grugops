@@ -438,14 +438,36 @@ describe("install/README.md section 5 sets up the host for each branching model 
 
   it("R-51-03: the integration-branch part names the two Actions settings, says that a workflow file can ask for more, and claims no effect that was not seen", () => {
     const text = flatPart(modelHeading("integration-branch"));
-    expect(text).toContain("**GitHub Actions.** The agent pushes landed tickets before you read the batch, and a workflow file that a ticket brought can run at that push.");
+    expect(text).toContain("**GitHub Actions.** The agent pushes landed tickets before you read the batch, and something that a ticket brought can run at that push.");
     expect(text).toContain("the check of the base says nothing about that token");
     expect(text).toContain("Whether such a run can approve or merge a batch in your repository is `UNKNOWN - verify`.");
     expect(text).toContain("the default permissions of `GITHUB_TOKEN`: keep the restricted choice, which can only read");
     expect(text).toContain('"Allow GitHub Actions to create and approve pull requests": leave it off');
     expect(text).toContain("a workflow file can ask for more permissions than the default");
-    expect(text).toContain("`review: manual`");
     expect(text).toContain("managing-github-actions-settings-for-a-repository");
+  });
+
+  // 2026-12-27, plan 51-16: a named human ruled that a human merges such a ticket (51-14-RULINGS.md, R-51-52). The sentence
+  // about `review: manual`, the way to see the file before that ruling, went out with it.
+  it("R-51-52: the owner merges each ticket that changes a CI file, and the guide says which change the agent does not find", () => {
+    const text = flatPart(modelHeading("integration-branch"));
+    const start = text.indexOf("**GitHub Actions.**");
+    expect(start).toBeGreaterThan(-1);
+    let last = start;
+    for (const sentence of [
+      "So under this model you merge every ticket that changes a CI file yourself, after the agent's gate and its Security/NFR review.",
+      "In the local flow the agent gives you one command, and pushes only after you ran it.",
+      "A ticket with its own pull request is pushed only after you saw the list of these files and said so, and you merge it on the host.",
+      "The agent finds such a ticket by its paths, `.github` and any other path your CI runs from.",
+      "It does not find a changed script that an existing CI file calls, such as one in `package.json`.",
+      "That script can run at the push, before you read the batch.",
+      "Keep the two Actions settings strict for that case.",
+    ]) {
+      const next = text.indexOf(sentence, last);
+      expect(next, `the paragraph does not say "${sentence}" after the sentence before it`).toBeGreaterThan(last);
+      last = next;
+    }
+    expect(text).not.toContain("land only after a Security/NFR review. An agent does that review.");
   });
 
   it("R-51-01: the guide says which direct push to the base the host refuses, and that the push of an open batch's commits was not tried on a host", () => {

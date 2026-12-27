@@ -4630,6 +4630,8 @@ const AGENT_MERGE = [
   ...AM_QUEUE,
 ];
 const RB_OPEN = ["The host refuses the agent merge -> `AWAITING_HUMAN_MERGE`.", "Stop and leave the merge to a human."];
+// 2026-12-27, plan 51-16 (R-51-52, R-51-10): a landing that step 8 gives to a named human.
+const RB_HUMAN = "The same holds when step 8 hands the merge to a named human.";
 const RB_BASE_HEAD = "The same holds when the pull request's base is not `delivery.target`, or its head is not T.";
 const RB_HEAD_RETRY = "A first head read that is not T stops only when step 8's one more read is not T either.";
 const RB_WAIT = [
@@ -4645,7 +4647,7 @@ const RB_STATE = [
 // 2026-12-27, plan 51-13 (R-51-02, R-51-08): the stop of the last read before the merge.
 const RB_HOST_COPY = "It holds as well when the last read of `target` before the merge fails, or shows that `target` names itself as `pr_base`.";
 /** Every sentence of the host-refusal stop bullet after its "- ", in order. */
-const REFUSED_BULLET = [...RB_OPEN, RB_BASE_HEAD, RB_HEAD_RETRY, ...RB_WAIT, RB_HOST_COPY, ...RB_STATE];
+const REFUSED_BULLET = [...RB_OPEN, RB_HUMAN, RB_BASE_HEAD, RB_HEAD_RETRY, ...RB_WAIT, RB_HOST_COPY, ...RB_STATE];
 
 /** The agent-merge paragraph of Workflow 05 step 8: the line of `## Steps` that opens with `AM_LEAD`. */
 function agentMerge(): string {
@@ -5971,7 +5973,8 @@ describe("the protected base, the push permission and the ticket lines under the
     expect(BOARD).toContain("holds one or more of the four lines `flow: pr`, `merger: human`, `review: manual` and `push_main: false`, each at most once.");
     for (const sentence of [
       "Under `delivery.model: integration-branch` the four lines act as follows.",
-      "`merger: human` and `review: manual` act as always.",
+      // Re-pinned 2026-12-27, plan 51-16 (R-51-10): "as always" named no way to merge in the local flow.
+      "`review: manual` acts as always. `merger: human` makes a named human merge the ticket, in the local flow too (Workflow 05 step 8).",
       "`flow: pr` gives the ticket its own pull request into the integration branch and never into `pr_base`, after the same base checks (Workflow 05 step 8).",
       "`push_main: false` alone lands the ticket and holds the push.",
       "A ticket with both `flow: pr` and `push_main: false` waits until a named human merges its pull request or releases the hold.",
@@ -6992,5 +6995,122 @@ describe("the gap round: the lookup for the base (plan 51-15; R-51-25, R-51-26, 
     expect(text.slice(0, out)).not.toMatch(/git fetch <remote> |ask (the|a) human/i);
     // The stop for a setting that stands twice is one of the paragraph that applies to the three copies of the model.
     expect(occurrences(WF05, "one of its keys twice")).toBe(1);
+  });
+});
+
+// Plan 51-16 (2026-12-27): a named human ruled that a human merges each ticket that changes a CI file, which is an exception
+// to D-06, and that a ticket which asks for a human merger gets one (51-14-RULINGS.md, R-51-52 and R-51-10). When a file
+// counts as a CI file (PA-7), the two waits on the pull request route (PA-8), the one command (PA-9) and the reach of a
+// `merger: human` line (PA-10) are planner assumptions that no human has ruled on.
+describe("the gap round: a landing that a named human merges (plan 51-16; R-51-52, R-51-10)", () => {
+  const LEAD = "   **A landing that a named human merges.**";
+  const WF04 = readFileSync(join(ROOT, "agent-factory/workflows/04-ticket-to-pr.md"), "utf8");
+  const lines = (): string[] => section(WF05, "Steps").split("\n");
+  const lineOf = (lead: string): string => {
+    const found = lines().filter((l) => l.startsWith(lead));
+    expect(found.length, `lines opening with "${lead}"`).toBe(1);
+    return found[0] as string;
+  };
+  const model = (): string => lineOf("   **`delivery.model: integration-branch`.**");
+  const route = (): string => lineOf("   **`delivery.model: integration-branch`, the pull request route and base changes.**");
+  const inOrder = (text: string, sentences: readonly string[]): void => {
+    let at = -1;
+    for (const sentence of sentences) {
+      const next = text.indexOf(sentence, at + 1);
+      expect(next, `the text does not say "${sentence}" after the sentence before it`).toBeGreaterThan(at);
+      at = next;
+    }
+  };
+
+  it("R-51-52: a changed CI file gives the merge to a named human, and no push carries it before that human merged or allowed the push", () => {
+    inOrder(lineOf(LEAD), [
+      "This paragraph goes first in two cases.",
+      "(2) The integration-branch model is in force, and the look for CI files above printed a path.",
+      "Every check of this step holds first, with the code review and any triggered Security/NFR review of S.",
+      "Write the landing records, then stop before the merge.",
+      "The result is `AWAITING_HUMAN_MERGE`, and the board row's owner becomes `named human`.",
+      "An `observation` names S, T, each CI file, and what the review said about it.",
+      "Commit both on the working branch after T, and T stays the commit to land.",
+      "The Orchestrator tells the human the same.",
+      "push nothing that holds the ticket.",
+      "`git fetch . <T>:refs/heads/<target>`",
+      "The human pushes nothing.",
+      "`target` is pushed only by the paragraph that allows it, after the checks of that paragraph.",
+      "A push of the ticket branch can start a changed CI file on the host.",
+      "So push no commit that changes one before a named human saw the list of these files and said that the branch may be pushed.",
+      "Record that word in a `decision` note, stamped `human:<name>`, with the commit and the files.",
+      "A later commit that changes a CI file needs a new word.",
+      "The human merges the pull request on the host, also when `delivery.merger` is `agent`.",
+      "`gh pr view <n> --json state,headRefOid,baseRefName` then shows `MERGED`, the head T and the base `delivery.target`, and the result is `LANDED`.",
+      "An agent never runs the merge of this paragraph, also not when a human asks for it in the session.",
+      "When the human refuses the ticket, nothing lands, and it goes back to `In Development` with the reason.",
+      "The look goes by paths.",
+      "It does not find a changed script that an existing CI file calls, such as one in `package.json`.",
+      "Name such a script in the `observation` when you see one.",
+    ]);
+  });
+
+  it("R-51-52: the paragraphs around it, Workflow 04, the stop bullet, the done condition and the config reference say the same", () => {
+    inOrder(model(), [
+      "When it prints a path and no Security/NFR review passed on S, that is a missing check.",
+      "When it prints a path, a named human merges the ticket, as the paragraph on that landing says.",
+      "After the merge, push the integration branch with",
+    ]);
+    inOrder(route(), [
+      "On this route, push a branch with a changed CI file only after that Security/NFR review passed on the commit you push.",
+      "The push then waits for the word of a named human, as the paragraph on that landing says.",
+    ]);
+    const ticket = step(WF04, 5);
+    inOrder(ticket, [
+      "When the branch changes a CI file, push nothing before the Security/NFR review that step asks for.",
+      "Then wait for a named human's word on this push, as Workflow 05 step 8 says.",
+      "`git push <remote> <branch>:refs/heads/<branch>`",
+    ]);
+    expect(refusedBullet()).toContain(`Stop and leave the merge to a human. ${RB_HUMAN}`);
+    expect(section(WF05, "Done condition")).toContain("Otherwise a human merges it.");
+    const row = CONFIG.split("\n").filter((l) => l.startsWith("| `merger` |"));
+    expect(row).toHaveLength(1);
+    expect(row[0]).toContain("Under `model: integration-branch`, a named human still merges each ticket that changes a CI file.");
+  });
+
+  it("R-51-52: the paragraph is one line between the pull request route and `local-main`, gives an agent no push and no merge command, and adds no push and no stop bullet", () => {
+    const own = lineOf(LEAD);
+    expect(lines().indexOf(own)).toBe(lines().indexOf(route()) + 2);
+    expect(lines().indexOf(own)).toBeLessThan(lines().indexOf(lineOf("   **`delivery.flow: local-main`.**")));
+    expect(own).not.toContain("`git push");
+    expect(own).not.toContain("`gh pr merge");
+    expect(own).not.toMatch(/\bPA-\d|assumption|ruled|ruling/i);
+    expect(occurrences(section(WF05, "Steps"), "`git push ")).toBe(4);
+    expect(bullets(section(WF05, "Stop conditions"))).toHaveLength(7);
+  });
+
+  it("R-51-10: `merger: human` in the local flow ends in one command that a human runs, and the agent reads what landed before it records or pushes anything", () => {
+    inOrder(lineOf(LEAD), [
+      "(1) The combined `delivery` is `flow: local-main` with `merger: human`.",
+      "Give the human one command to run in this clone, with the full id of T: `git fetch . <T>:refs/heads/<target>`.",
+      "It moves `target` forward to T, whatever `delivery.merge_style` says, and it checks nothing out.",
+      "When `target` moved, before you ask or after it, git refuses the command.",
+      "Then bring the branch up to date as the `local-main` paragraph says.",
+      "A branch that brings base changes merges `target` instead.",
+      "Gate and review it again, and ask again.",
+      "When the human says that it is done, `git rev-parse --verify refs/heads/<target>` prints T.",
+      "When it prints anything else, push nothing and ask the human what was run.",
+      "`git worktree list --porcelain` still prints no line `branch refs/heads/<target>`.",
+      "When it does, the human switched to `target`.",
+      "Switch that folder back to the working branch before anything is committed.",
+      "Then record a `decision` note per Workflow 16 on the working branch, stamped `human:<name>`.",
+      "It names the ticket, S, T and the CI files.",
+      "The result is `LANDED`.",
+    ]);
+  });
+
+  it("D-06: every other ticket under the model still lands by agent, and a repository without the model has no stop for a CI file", () => {
+    const own = lineOf(LEAD);
+    expect(own.indexOf("(1) ")).toBeGreaterThan(-1);
+    expect(occurrences(own, "The integration-branch model is in force, and the look for CI files above printed a path.")).toBe(1);
+    expect(model()).toContain("The model lands like `delivery.flow: local-main`, into `delivery.target`, with the additions below.");
+    for (const lead of ["   **`delivery.flow: local-main`.**", "   **`delivery.flow: pr` with `delivery.merger: human`, the default.**", AM_LEAD]) {
+      expect(lineOf(lead), lead).not.toMatch(/CI file/);
+    }
   });
 });
