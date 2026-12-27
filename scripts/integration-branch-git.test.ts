@@ -19,7 +19,8 @@
 // - the lookup in a file with an odd layout, and beside a second remote that holds the base too (51-15);
 // - a tag that has the name of the integration branch, beside which only the full name reads the branch (51-15);
 // - the move of a batch, the reading behind its body, and the order of the checks after the human's merge (51-07);
-// - the one command with which a named human merges a ticket, and the states another way of merging leaves (51-16).
+// - the one command with which a named human merges a ticket, and the states another way of merging leaves (51-16);
+// - the two comparisons that find a ticket which changes what asks the human, and the order of the checkpoint values (51-16).
 //
 // Git itself is under test here, not code of this repository, so no case was red before some code existed.
 //
@@ -35,6 +36,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { parseDeliveryConfig } from "../install/delivery.js";
+import { CHECKPOINT_DEFAULTS, DISPOSITIONS, type Checkpoint, type Disposition } from "./checkpoints.js";
 import { fixtureEnv, fixtureGit } from "./runnable-ref/upstream-fixture.test-support.js";
 
 // ── The commands, once ───────────────────────────────────────────────────────────────────────
@@ -1846,5 +1848,91 @@ describe("a ticket that a named human merges (51-16; R-51-52, R-51-10)", () => {
     expect(world.show(work, MAIN, file)).toContain("merger: human");
     expect(world.git(work, "branch", "--show-current")).toBe(branch);
     expect(world.at(world.host, MAIN)).toBe(before);
+  });
+});
+
+// Plan 51-16 (R-51-18, 2026-12-27): the settings file with the ask rules works in every checkout that holds it, so a ticket
+// that changes it lands before a human reads the batch. That no agent lands such a ticket is planner assumption PA-11, which
+// is open.
+describe("a ticket that changes what asks the human (51-16; R-51-18)", () => {
+  const SETTINGS = ".claude/settings.json";
+  const rule = (kind: "ask" | "allow"): string => `${JSON.stringify({ permissions: { [kind]: ["Bash(gh pr merge *)"] } }, null, 2)}\n`;
+  const QUIET = "git diff --quiet B T -- .claude/settings.json .claude/settings.local.json";
+  const BASE = "refs/remotes/<remote>/<pr_base>";
+
+  /** A host whose `main` holds the model and the owner's ask rule, and a clone with `develop` cut from it and pushed. */
+  function withAskRule(): { readonly world: World; readonly work: string } {
+    const world = new World({ "readme.txt": "start\n", [CONFIG]: WITH_MODEL, [SETTINGS]: rule("ask") });
+    return { world, work: withDevelop(world).work };
+  }
+
+  /** The exits of both comparisons for the tip T: against B, and against the base's own copy. */
+  function compare(world: World, cwd: string, T: string): [number, number] {
+    const B = world.run(cwd, "landingBase", { T }).out;
+    const against = (from: string): number => world.ask(cwd, ...argsOf(QUIET.replace("B T", `${from} ${T}`))).status;
+    return [against(B), against(BASE)];
+  }
+
+  const startAt = (world: World, cwd: string, id: string): void => {
+    world.git(cwd, "switch", "-q", "--no-track", "-c", `grugops/ticket-to-pr-${id}`, DEVELOP);
+  };
+
+  it("R-51-18: a ticket that turns `ask` into `allow` differs from both, one that brings in the base's own version differs from B only, and any other ticket does not differ from B", () => {
+    expect(GATE.includes(`\`${QUIET}\``), `Workflow 05 does not hold \`${QUIET}\``).toBe(true);
+    const { world, work } = withAskRule();
+    startAt(world, work, "T-2");
+    expect(compare(world, work, world.commit(work, { [SETTINGS]: rule("allow") }, "work on T-2"))).toEqual([1, 1]);
+
+    startAt(world, work, "T-3");
+    expect(compare(world, work, world.commit(work, { ".claude/settings.local.json": rule("allow") }, "work on T-3"))).toEqual([1, 1]);
+
+    startAt(world, work, "T-4");
+    const plain = world.commit(work, { "t-4.txt": "ticket 4\n" }, "work on T-4");
+    expect(compare(world, work, plain)).toEqual([0, 0]);
+
+    // A human changes the rules on the base, through a pull request there. A ticket then merges the base.
+    const human = world.clone("human");
+    world.commit(human, { [SETTINGS]: `${JSON.stringify({ permissions: { ask: ["Bash(gh pr merge *)", "Bash(git push --force *)"] } }, null, 2)}\n` }, "one more ask rule");
+    world.git(human, "push", "-q", "origin", "main:refs/heads/main");
+    expect(world.run(work, "fetchBase").status).toBe(0);
+    // A ticket that does not bring the base in differs from the new base, and the comparison with B lets it through.
+    expect(compare(world, work, plain)).toEqual([0, 1]);
+    startAt(world, work, "T-5");
+    world.git(work, "merge", "-q", "--no-edit", "refs/remotes/origin/main");
+    expect(world.run(work, "baseInTip", { T: world.at(work, "HEAD") }).status).toBe(0);
+    expect(compare(world, work, world.at(work, "HEAD"))).toEqual([1, 0]);
+
+    // The same ticket with a change of its own on top is found again.
+    expect(compare(world, work, world.commit(work, { [SETTINGS]: rule("allow") }, "and loosen it"))).toEqual([1, 1]);
+  });
+
+  it("R-51-18: in the order of the text `block` to `off` is looser and `notify` to `block` is not, and an absent value counts as its default", () => {
+    const said = /loosens no value of `checkpoints` against B's, in the order `(\w+)`, `(\w+)`, `(\w+)`\./.exec(GATE);
+    expect(said?.slice(1), "the order of the checkpoint values in Workflow 05").toEqual([...DISPOSITIONS]);
+    const { world, work } = withAskRule();
+    type Cells = Partial<Record<Checkpoint, Disposition>>;
+    const cells = (ref: string): Cells => (JSON.parse(world.show(work, ref, CONFIG)) as { checkpoints?: Cells }).checkpoints ?? {};
+    /** The checkpoints that T's copy makes looser than B's. */
+    const looser = (T: string): string[] => {
+      const B = world.run(work, "landingBase", { T }).out;
+      return (Object.keys(CHECKPOINT_DEFAULTS) as Checkpoint[]).filter((id) => {
+        const rank = (ref: string): number => DISPOSITIONS.indexOf(cells(ref)[id] ?? CHECKPOINT_DEFAULTS[id]);
+        return rank(T) > rank(B);
+      });
+    };
+    const withCells = (id: string, checkpoints: Cells): string => {
+      startAt(world, work, id);
+      return world.commit(work, { [CONFIG]: `${JSON.stringify({ ...SETTING, checkpoints }, null, 2)}\n` }, `work on ${id}`);
+    };
+    expect(looser(withCells("T-2", { protected_branch_merge: "off" }))).toEqual(["protected_branch_merge"]);
+    expect(looser(withCells("T-3", { protected_branch_merge: "block", commit_to_branch: "block" }))).toEqual([]);
+
+    // `develop` holds `notify` now. A ticket sets it back to `block`, and another one takes the line out.
+    const soft = withCells("T-4", { exceed_wip_limit: "notify" });
+    expect(looser(soft)).toEqual(["exceed_wip_limit"]);
+    expect(world.run(work, "humanLand", { "<T>": soft }).status).toBe(0);
+    expect(looser(withCells("T-5", { exceed_wip_limit: "block" }))).toEqual([]);
+    expect(looser(withCells("T-6", {}))).toEqual([]);
+    expect(looser(withCells("T-7", { exceed_wip_limit: "off" }))).toEqual(["exceed_wip_limit"]);
   });
 });
