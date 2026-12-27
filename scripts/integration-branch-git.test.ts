@@ -27,7 +27,8 @@
 // - a push that goes to two addresses, and a remote integration branch that was deleted or rewritten, with the commands a
 //   human runs for each answer (51-17);
 // - the question before the push of a new batch branch, the line that push prints, and the search for a human's word on a batch
-//   branch without a pull request (51-18; planner assumption PA-12, open).
+//   branch without a pull request (51-18; planner assumption PA-12, open);
+// - the check of a merged batch in a clone that lacks the older commits (51-18).
 //
 // Git itself is under test here, not code of this repository, so no case was red before some code existed.
 //
@@ -42,6 +43,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { parseDeliveryConfig } from "../install/delivery.js";
 import { CHECKPOINT_DEFAULTS, DISPOSITIONS, type Checkpoint, type Disposition } from "./checkpoints.js";
 import { fixtureEnv, fixtureGit } from "./runnable-ref/upstream-fixture.test-support.js";
@@ -201,6 +203,9 @@ const COMMANDS = {
     workflow: "21-integration-branch.md",
     plan: "51-18",
   },
+  /** Whether a clone lacks older commits, and the fetch that brings them. */
+  isShallow: { text: "git rev-parse --is-shallow-repository", workflow: "21-integration-branch.md", plan: "51-18" },
+  unshallow: { text: "git fetch --unshallow <remote>", workflow: "21-integration-branch.md", plan: "51-18" },
   batchInBase: {
     text: "git merge-base --is-ancestor <batch tip> refs/remotes/<remote>/<pr_base>",
     workflow: "21-integration-branch.md",
@@ -631,9 +636,9 @@ describe("the commands these cases run stand in the workflow text (51-04)", () =
     }
   });
 
-  it("Workflow 21 holds the question before the push of a new batch branch, that push, and the search for a human's word on a leftover one (51-18)", () => {
+  it("Workflow 21 holds the question before the push of a new batch branch, that push, the search for a human's word on a leftover one, and the two commands for a shallow clone (51-18)", () => {
     const here = entries.filter((c) => c.plan === "51-18");
-    expect(here).toHaveLength(3);
+    expect(here).toHaveLength(5);
     for (const { text, workflow } of here) {
       expect(workflow).toBe("21-integration-branch.md");
       expect(BATCHES.includes(`\`${text}\``), `${workflow} does not hold \`${text}\``).toBe(true);
@@ -2491,5 +2496,27 @@ describe("a new batch branch that somebody else may have made (51-18; R-51-07)",
     world.git(other, "push", "-q", "origin", `HEAD:${BATCH}`);
     expect(world.run(work, "batchHead", { "<n>": "1" }).out.split(/\s+/)[0]).toBe(moved);
     expect(word(moved)).toEqual({ status: 0, out: "" });
+  });
+});
+
+describe("a merged batch in a clone that lacks the older commits (51-18; R-51-24)", () => {
+  it("R-51-24: in a clone made with `--depth 1` the check calls a right merge wrong; after `git fetch --unshallow` it exits 0, and a squash still exits 1", () => {
+    for (const [method, right] of [["--no-ff", 0], ["--squash", 1]] as const) {
+      const world = new World();
+      const { batch } = withMergedBatch(world, method);
+      const human = world.clone("later", "-b", "main");
+      world.commit(human, { "after.txt": "one more commit on the base\n" }, "one more on the base");
+      world.git(human, "push", "-q", "origin", "main:refs/heads/main");
+
+      // A clone of a plain path ignores `--depth`, so this one names the host as a `file://` address.
+      fixtureGit(world.base, ["clone", "-q", "--depth", "1", "--no-single-branch", pathToFileURL(world.host).href, "shallow"], world.env);
+      const shallow = join(world.base, "shallow");
+      const check = (): number => world.run(shallow, "batchInBase", { "<batch tip>": batch }).status;
+      expect(world.run(shallow, "isShallow"), method).toEqual({ status: 0, out: "true" });
+      expect(check(), method).toBe(1);
+      expect(world.run(shallow, "unshallow").status, method).toBe(0);
+      expect(world.run(shallow, "isShallow"), method).toEqual({ status: 0, out: "false" });
+      expect(check(), method).toBe(right);
+    }
   });
 });

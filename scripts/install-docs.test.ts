@@ -530,6 +530,18 @@ describe("install/README.md section 5 sets up the host for each branching model 
     );
   });
 
+  it("R-51-24: the guide names a clone made with `--depth` beside `--single-branch`, and the command that completes it", () => {
+    const text = flatPart(modelHeading("integration-branch"));
+    expect(text).toContain("`git clone --single-branch` leaves the base out. So does one made with `git clone --depth`, which leaves out the older history too.");
+    expect(text).toContain("and then `git fetch <remote>`. After `--depth`, run `git fetch --unshallow <remote>` as well.");
+  });
+
+  it("R-51-44: the guide says not to resolve a conflict on the pull request's page, and what to ask the agent for", () => {
+    expect(flatPart(modelHeading("integration-branch"))).toContain(
+      "The same goes for resolving a conflict on the pull request's page: ask the agent for a ticket that brings the base in, and then tell it to move the batch.",
+    );
+  });
+
   it("the solo-owner part says what the host does not stop (51 D-02, D-04; threat T-51-50)", () => {
     const text = flatPart(OWNER);
     expect(text).toContain("GitHub does not let the author of a pull request approve it");

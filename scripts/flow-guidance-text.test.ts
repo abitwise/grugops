@@ -6507,7 +6507,8 @@ describe("Workflow 21 takes a batch to the base through a pull request a human m
 
     it("T-51-39: `MERGED` is reported as the host's state, not as a human's review", () => {
       inOrder(after(), [
-        "`gh pr view <number> --json state,mergeCommit,headRefOid,mergedBy,body`",
+        // Re-pinned 2026-12-27, plan 51-18 (R-51-32): the read asks for the base too.
+        "`gh pr view <number> --json state,baseRefName,mergeCommit,headRefOid,mergedBy,body`",
         "When `headRefOid` is another commit, say that commits were merged which the body did not list, and name them.",
         "State `MERGED` says that the commits reached the base. It does not prove that a human reviewed them. Report the state and the name the host shows, and no more.",
       ]);
@@ -7555,5 +7556,51 @@ describe("the gap round: the opening of a batch (plan 51-18; R-51-07, R-51-13, R
       "A human turns that off, never the agent.",
       "Add the open pull request that waits for a human",
     ]);
+  });
+});
+
+describe("the gap round: the move of a batch and its merge (plan 51-18; R-51-33, R-51-44, R-51-32, R-51-24)", () => {
+  const WF21 = readFileSync(join(ROOT, WF21_PATH), "utf8");
+  /** The one bullet of a section that opens with `opening`. */
+  const bullet = (heading: string, opening: string): string => {
+    const found = bullets(section(WF21, heading)).filter((b) => b.startsWith(opening));
+    expect(found.length, `bullets of "${heading}" that open with "${opening}"`).toBe(1);
+    return found[0] as string;
+  };
+
+  it("R-51-33: praise, an approval or a question is no word to move a batch, and an unclear word is asked about", () => {
+    expect(bullet("Moving the batch", "Only a named human's word in this session starts a move")).toContain(
+      "Praise, an approval or a question about the batch is not that word. When it is not clear, ask. Record that word in a `decision` note",
+    );
+  });
+
+  it("R-51-44: a batch that conflicts with the base gets a ticket that brings the base in and then one move, never a commit from the host's page", () => {
+    const text = bullet("Moving the batch", "When the host shows that the open batch conflicts with the base");
+    expect(text).toBe(
+      "When the host shows that the open batch conflicts with the base, a ticket brings the base in, as `## After the merge` says. " +
+        "Then the batch moves, on a human's word. Do not resolve the conflict on the host's page. " +
+        "That puts a commit on the batch branch that the integration branch lacks.",
+    );
+    expect(bullet("After the merge", "When a base change conflicts with landed work")).toContain(
+      "This holds only while the command of case (b) prints nothing. It also holds while a batch is open.",
+    );
+  });
+
+  it("R-51-32: a batch that went into another branch is reported with that branch, before anything is called a squash", () => {
+    const own = bullet("After the merge", "When the base of a merged pull request is not `pr_base`");
+    expect(own).toContain("report the branch it went into, and do not call it a squash.");
+    expect(own).toContain("Leave the integration branch as it is, and open no further batch until a named human decides.");
+    const after = section(WF21, "After the merge");
+    expect(after.indexOf(own)).toBeLessThan(after.indexOf("Exit `1` on a merged pull request means that it was squashed or rebased."));
+  });
+
+  it("R-51-24: in a clone without the older commits, exit 1 is no answer, and the rest of the history is fetched before the check", () => {
+    const text = bullet("After the merge", "Fetch both remote branches with the commands of Workflow 05 step 7.");
+    expect(text).toContain(
+      "When `git rev-parse --is-shallow-repository` prints `true`, exit `1` of the next check is no answer. " +
+        "Run `git fetch --unshallow <remote>` first, and stop when it fails.",
+    );
+    const after = section(WF21, "After the merge");
+    expect(after.indexOf("--unshallow")).toBeLessThan(after.indexOf("`git merge-base --is-ancestor <batch tip>"));
   });
 });
