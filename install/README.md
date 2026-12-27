@@ -2172,7 +2172,8 @@ never merge a branch that setting leaves protected. Agents never deploy to produ
 human confirmation. The git host is the hard floor for every branch and environment protected
 there. Humans decide; agents execute.** How that rule is
 *enforced* is a separate question, and this section answers it honestly. There are three tiers.
-Only the first one holds whatever command an agent types.
+Only the first one holds whatever command an agent types, and only as long as the account the agent
+works under cannot change the rules there.
 
 ### (a) Hard floor — the git host
 
@@ -2419,8 +2420,8 @@ host then does not stop an agent's push to it.
 
 ##### `integration-branch`
 
-Protect `delivery.pr_base`, the branch you merge into. Do not put these rules on the integration
-branch (`delivery.target`, for example `develop`). The agent runs the check with `--pr-base` before
+Protect `delivery.pr_base`, the branch you merge into. The integration branch (`delivery.target`, for
+example `develop`) gets other rules, which follow further down. The agent runs the check with `--pr-base` before
 its first push and before every later one, and it pushes nothing until the base shows all of this:
 
 - a pull request is required before merging;
@@ -2431,6 +2432,10 @@ its first push and before every later one, and it pushes nothing until the base 
   request rule that limits the merge methods;
 - "Require linear history" is off, in rulesets and in classic branch protection;
 - a merge queue, when there is one, merges with a merge commit.
+
+The check asks the host with the login of `gh`. Git can push with another identity, such as an SSH key
+or a deploy key. The check does not see that one, so keep every key and account that the machine can
+push with off the bypass list.
 
 GitHub describes the rules in
 [Available rules for rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets).
@@ -2449,7 +2454,10 @@ line then reads `UNKNOWN - verify`. Whether an account without administrator rig
 stays closed, and the agent pushes nothing.
 
 Leave the integration branch and `grugops/batch-*` open for the agent's plain pushes: require no pull
-request and no status check there. Blocking force pushes on them is a good extra.
+request and no status check there. Add a rule for both that blocks force pushes and restricts
+deletions. Without it, `git push --mirror` deletes an open batch branch that the agent's clone has no
+local branch for, and no ask rule matches that command. With it, a merged batch branch stays on the
+host until you remove it yourself.
 
 **The order.** `pr_base` exists on the host first. When the remote is still empty, you push its first
 commit with the command the agent prints. Then you protect `pr_base`. Then you merge the
@@ -2555,6 +2563,11 @@ What holds the agent back is the written rule in its workflows and, on Claude Co
 because an approval is missing, and the `integration-base` line can still read `met`, with the approval
 items after `report only:`.
 
+Your account is also an administrator of the repository. So an agent that works under it can change or
+delete the rule itself, for example through `gh api`. The check reads who may bypass a rule, not who may
+edit it, and no ask rule matches such a call. Only an account without that right, as described below,
+closes this. No grugops text gives an agent leave for such a change.
+
 To have the host hold that merge, the agent needs an identity of its own, and the base needs the
 approval lines of the checklist above. One way is a second account for the agent. GitHub's terms allow
 one free machine account beside your personal account
@@ -2600,9 +2613,11 @@ the installer writes narrower ones. Claude Code then asks before a force push (`
 `delivery.pr_base`. Both also hold with options before `push`, such as `git -C <folder> push`.
 Ordinary pushes of the integration branch and of a batch branch do not prompt. The `gh pr merge` rules
 stay, although `delivery.merger` is `agent`, because a human merges the pull request into `pr_base`.
-They match every `gh pr merge`, so an agent's merge of a ticket's own pull request prompts too.
+They match the usual spellings of `gh pr merge`, so an agent's merge of a ticket's own pull request
+prompts too. They do not match a full path to `gh`, a merge inside `sh -c`, or a merge through `gh api`.
+This is read from the patterns and was not measured.
 
-These push rules miss unusual spellings. Measured on Claude Code 2.1.356 on 2026-12-27, in `claude -p`
+The push rules miss unusual spellings. Measured on Claude Code 2.1.356 on 2026-12-27, in `claude -p`
 runs with `develop` as the integration branch and `main` as the base, these pushes matched no rule and ran:
 
 - `git push -uf origin develop`, a force push with joined options;
