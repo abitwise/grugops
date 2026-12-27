@@ -128,7 +128,7 @@ import { srcSkillNames, srcAdapterFiles, srcHostSubagentFiles, hasSourceMarkers 
 // D-18: the one declaration of the Claude Code ask rules, shared with install.ts. Used here only to
 // NAME a present rule the user holds (a grugops-shaped rule that is not in the install ledger); the
 // removal set itself comes from the ledger, never from this list and never from string presence.
-import { allAskRules, createdSettingsText } from "./checkpoint-ask-rules.js";
+import { allAskRules, createdSettingsText, isIntegrationPushAskRule } from "./checkpoint-ask-rules.js";
 // D-33 (b), plan 33.1-36: the ONE reader of the install marker and of the one install ledger
 // (readLedger), its one serializer (ledgerJson) and the one ownership authority (owns), shared with
 // install.ts (WR-05).
@@ -1352,9 +1352,12 @@ function removeAskRules() {
         if (!presentSet.has(r))
             report("skipped", `${r} (in the install ledger but not present in ${rel} — already removed)`);
     }
+    // The rules that look like grugops's own, for this report only: the static list, and the push rules of the
+    // integration-branch model, which hold a branch name and so are known by their shape (plan 51-03). The shape does not
+    // say who wrote a rule, and nothing is removed on it: removal takes the ledger's strings alone.
     const ours = new Set(allAskRules());
     for (const r of presentSet) {
-        if (ours.has(r) && !ledger.has(r)) {
+        if ((ours.has(r) || isIntegrationPushAskRule(r)) && !ledger.has(r)) {
             report("left", `${r} (present in ${rel} but not in the install ledger — there is no record that install added this copy, so it ` +
                 `is left in place; remove it by hand if grugops added it)`);
         }

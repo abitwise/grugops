@@ -125,6 +125,7 @@ import {
   askRulesFor,
   checkpointsToWrite,
   createdSettingsText,
+  isIntegrationPushAskRule,
   rulesToWrite,
   type AskRuleOmission,
 } from "./checkpoint-ask-rules.js";
@@ -10430,17 +10431,19 @@ function reportConsultRiskPin(): void {
 // CONFIGURATION. Read from .grugops/factory.config.json, else agent-factory/config/
 // factory.config.json; the first existing file wins whole. An unparseable file is treated as absent,
 // and an absent configuration writes every rule (fail closed). Only an exact `notify` or `off` lowers
-// a checkpoint, and each lowered checkpoint is reported. The same file's `delivery` setting drops the
-// two merge rows (47.1 D-13): `delivery.merger: "agent"` the `gh pr merge` rules, `delivery.push_main:
-// true` the `git push` rules. It is read through install/delivery.ts, so only an exact permissive value
-// in a valid setting drops a row; each dropped row is reported, and the deploy and publish rules never
-// change (rulesToWrite in checkpoint-ask-rules.ts).
+// a checkpoint, and each lowered checkpoint is reported. Three keys of the same file's `delivery`
+// setting decide the two merge rows (47.1 D-13, 51 D-15, D-16): `delivery.merger: "agent"` drops the
+// `gh pr merge` rules, `delivery.push_main: true` drops the `git push` rules, and `delivery.model:
+// "integration-branch"` keeps the first and puts narrower push rules for `delivery.pr_base` in the place
+// of the second. The setting is read through install/delivery.ts, so only an exact value in a valid
+// setting changes a row; each dropped row is reported, and the deploy and publish rules never change
+// (rulesToWrite in checkpoint-ask-rules.ts).
 //
 // CONTRACT. Additive: only rules not already present (exact string) are appended, and every other
 // key keeps its value and order. A settings file that does not parse, or whose root, `permissions`
 // or `ask` has the wrong type, is left byte-identical and becomes a `verify` finding (exit 3). The
-// install never removes a rule, including one for a checkpoint that was later lowered. DRY_RUN
-// writes nothing.
+// install never removes a rule, including one for a checkpoint that was later lowered, for an earlier
+// `delivery.pr_base` or for an earlier model; each run reports those as `left`. DRY_RUN writes nothing.
 //
 // THE LEDGER (reversibility). ASK_LEDGER is computed here and written by writeMarker(). It is
 // (previous ledger ∩ rules present now) ∪ rules added by this run, with each created* flag carried
@@ -10521,13 +10524,27 @@ function deliveryRowCommand(omission: AskRuleOmission): string {
   return `${omission.row.tool} ${omission.row.verbs.join(", ")}`;
 }
 
-// The permissive value that dropped the row, as the factory configuration spells it.
+// The value that dropped the row, as the factory configuration spells it: one exact answer per key, so a new key does
+// not compile without its own.
 function deliveryKeyValue(omission: AskRuleOmission): string {
-  return omission.key === "delivery.merger" ? `"agent"` : "true";
+  const values: Record<AskRuleOmission["key"], string> = {
+    "delivery.merger": `"agent"`,
+    "delivery.push_main": "true",
+    "delivery.model": `"integration-branch"`,
+  };
+  return values[omission.key];
 }
 
-// The `skipped` line for a row the delivery setting dropped (47.1 D-13): which setting, which value, which rule.
+// The `skipped` line for a row the delivery setting dropped (47.1 D-13): which setting, which value, which rule. For the
+// model it never says that no push rule was written, because narrower ones take the row's place (51 D-15).
 function deliverySkipText(omission: AskRuleOmission): string {
+  if (omission.key === "delivery.model") {
+    return (
+      `${omission.key} is ${deliveryKeyValue(omission)} in the factory configuration, so the ${omission.rules.length} ` +
+      `broad \`${deliveryRowCommand(omission)}\` ask rules were not written; narrower push rules, for force pushes and ` +
+      `for pushes that name delivery.pr_base, take their place`
+    );
+  }
   return (
     `${omission.key} is ${deliveryKeyValue(omission)} in the factory configuration, so no ` +
     `\`${deliveryRowCommand(omission)}\` ask rule was written (${omission.rules.length} rule(s))`
@@ -10695,7 +10712,7 @@ function writeAskRules(): AskRulesOutcome {
   const carried = rules.filter((r) => present.has(r) && prevAdded.has(r)).length;
   if (carried > 0) report("skipped", `${rel} (${carried} ask rule(s) from an earlier install already present)`);
 
-  // Rules an earlier run added for a checkpoint that is now lowered stay: install never removes.
+  // Rules an earlier run added that this configuration no longer asks for stay: install never removes.
   // leftTotal and loweredUsers feed the `none-wanted` outcome (D-25): what is still there when no rule
   // is wanted, counted from the same `present`/`prevAdded` sets the `left` lines use.
   let leftTotal = 0;
@@ -10703,19 +10720,34 @@ function writeAskRules(): AskRulesOutcome {
   // The agents that own the ask-rules entry (entryOwners, the one ownership answer), so the `left` line's remedy names
   // their per-agent uninstall (agentCommand, D-26, brief MSG-1) and never a flag-less one, which removes every agent.
   const askRuleOwners = HOST_TOOLS.filter((h) => entryOwners({ path: ASK_RULES_REL, kind: "ask-rules" }).includes(h.id));
-  // One `left` line per lowered checkpoint, then one per row the delivery setting now drops (47.1 D-13), all through
-  // the one template below: the subject names the checkpoint, or the command and the delivery value that dropped it.
+  // One `left` line per lowered checkpoint, then one per row the delivery setting now drops (47.1 D-13), then one for
+  // push rules made from an earlier configuration (51 D-15), all through the one template below: the subject names the
+  // checkpoint, or the command and the delivery value that dropped it, or the earlier base or model.
   const leftRows: { readonly subject: string; readonly rules: readonly string[] }[] = [];
+  // The narrower push rules hold the `pr_base` of the run that wrote them, so no static list names them. They are found
+  // by their shape, and only among the rules the ledger proves install added. With the merge checkpoint lowered, the
+  // checkpoint is the reason they are not wanted, so they count there.
+  const earlierPushRules = [...prevAdded].filter((r) => isIntegrationPushAskRule(r) && !rules.includes(r));
   for (const checkpoint of ASK_RULE_CHECKPOINTS) {
     if (toWrite.includes(checkpoint)) continue;
-    leftRows.push({ subject: checkpoint, rules: askRulesFor(checkpoint) });
+    const derived = checkpoint === "protected_branch_merge" ? earlierPushRules : [];
+    leftRows.push({ subject: checkpoint, rules: [...askRulesFor(checkpoint), ...derived] });
   }
   for (const omission of askPlan.omitted) {
     leftRows.push({
       subject:
         `\`${deliveryRowCommand(omission)}\` (${omission.key} is ${deliveryKeyValue(omission)} in the factory ` +
-        `configuration, so this run did not write them)`,
+        `configuration, so this run did not write them` +
+        `${omission.key === "delivery.model" ? "; while they are there, every push still prompts" : ""})`,
       rules: omission.rules,
+    });
+  }
+  if (toWrite.includes("protected_branch_merge")) {
+    leftRows.push({
+      subject:
+        "an earlier base branch or branching model (push rules made from an earlier delivery.pr_base or " +
+        "delivery.model, which this run did not write)",
+      rules: earlierPushRules,
     });
   }
   for (const { subject: checkpoint, rules: rowRules } of leftRows) {
