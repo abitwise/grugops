@@ -6067,7 +6067,7 @@ describe("a finished ticket and a released ticket under the integration-branch m
       "Under the integration-branch model, `Done` still means that the ticket landed on the integration branch and passed UAT.",
       "A ticket in `Ready to Release` already meets that.",
       "The enterprise board only keeps it there until the deploy is approved.",
-      "Whether a ticket is in a release is what the check in step 1 shows, never the column.",
+      "Whether a ticket is in a release is what the check in step 1 shows, never its place on the board.",
     ]);
   });
 
