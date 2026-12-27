@@ -5,16 +5,16 @@ milestone_name: Branching, safe runs and roadmap
 current_phase: 51
 current_phase_name: Branching model
 status: executing
-stopped_at: Phase 51 context gathered
-last_updated: "2026-12-27T08:04:16.459Z"
-last_activity: 2026-12-26
-last_activity_desc: Phase 50 complete, transitioned to Phase 51
-state_head: 5b038207bba3d4e9189cb76d83e533654d6c2cbc
+stopped_at: Completed 51-01-PLAN.md
+last_updated: "2026-12-27T10:38:26.904Z"
+last_activity: 2026-12-27
+last_activity_desc: Phase 51 execution started
+state_head: 6019798e50905962981f19c8e0a3045084433df0
 progress:
   total_phases: 5
   completed_phases: 1
   total_plans: 62
-  completed_plans: 48
+  completed_plans: 49
   percent: 20
 ---
 
@@ -29,10 +29,10 @@ See: .planning/PROJECT.md (updated 2026-12-25 after Phase 50)
 
 ## Current Position
 
-Phase: 51 (Branching model) — READY TO EXECUTE
-Plan: Not started
+Phase: 51 (Branching model) — EXECUTING
+Plan: 2 of 14
 Status: Ready to execute
-Last activity: 2026-12-26 - Completed quick task 261225-pc2: fix backlog 999.20 and 999.21 (run-bounded wording, reviews WR-10 and WR-09)
+Last activity: 2026-12-27 — Phase 51 execution started
 
 
 ## Gap-closure round 7 — PLANNED 2026-08-06, ready to execute
@@ -1092,6 +1092,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 50 P22 | 3h 8m | 2 tasks | 10 files |
 | Phase 50 P23 | 57 min | 3 tasks | 10 files |
 | Phase 50 P24 | 3h 20m | 3 tasks | 5 files |
+| Phase 51 P01 | 60 min | 3 tasks | 12 files |
 
 ## Accumulated Context
 
@@ -3162,6 +3163,7 @@ Recent decisions affecting current work:
 - [Phase 50]: The plan 50-03 decision (option-a) stays word for word; probe 51716637629 showed that an outside stop on Windows ends the command and leaves a detached process it started, and the notes point the named human to item 4 of 50-VERIFICATION (50-23, WR-08)
 - [Phase 50]: Plan 50-24: the closing run is ci 51760916536 on main (3f24ee07), both test legs green; ledger row 340 (W50-T269) is marked fixed on the staged cases and the plan 50-21 measurement, not on that green run alone
 - [Phase 50]: Plan 50-24: WIN-01, T-50-36, threats_open, the 50-SECURITY status and nyquist_compliant stay open until the phase verifier returns passed; the human items of 50-VERIFICATION stay open for /gsd-verify-work
+- [Phase 51]: 51-01: delivery.model is compared with flow, merger and push_main and never fills in a key; the refused branch-name prefixes are matched without letter case
 
 ### Pending Todos
 
@@ -3619,9 +3621,9 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-26T22:16:31.527Z
-Stopped at: Phase 51 context gathered
-Resume file: .planning/phases/51-branching-model/51-CONTEXT.md
+Last session: 2026-12-27T10:38:25.364Z
+Stopped at: Completed 51-01-PLAN.md
+Resume file: None
 
 ## Operator Next Steps
 
