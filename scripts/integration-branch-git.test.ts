@@ -16,6 +16,7 @@
 // - the release check, which asks for each ticket whether the commit that landed it is in the release commit (51-06);
 // - every way to set the model up or to change it later, walked until the copies agree, with the commands a human runs
 //   (51-07; planner assumption PA-6, which a named human accepted, 51-14-RULINGS.md);
+// - the lookup in a file with an odd layout, and beside a second remote that holds the base too (51-15);
 // - a tag that has the name of the integration branch, beside which only the full name reads the branch (51-15);
 // - the move of a batch, the reading behind its body, and the order of the checks after the human's merge (51-07).
 //
@@ -124,6 +125,8 @@ const COMMANDS = {
   },
   /** The commit a ticket branch and the integration branch share, against which step 8 compares the ticket's files. */
   landingBase: { text: "git merge-base refs/heads/<target> T", workflow: "05-pr-quality-gate.md", plan: "51-15" },
+  /** The whole copy behind a line of the lookup that shows the key without a branch name. `<ref>` is the line's full name. */
+  showNamed: { text: "git show <ref>:.grugops/factory.config.json", workflow: "05-pr-quality-gate.md", plan: "51-15" },
   pushTarget: { text: "git push <remote> <target>:refs/heads/<target>", workflow: "05-pr-quality-gate.md", plan: "51-05" },
   /** The push of the landing records to the ticket's own branch. */
   pushTip: { text: "git push <remote> HEAD:refs/heads/<branch>", workflow: "05-pr-quality-gate.md", plan: "51-05" },
@@ -360,8 +363,10 @@ function withMergedBatch(world: World, method: "--no-ff" | "--squash"): { readon
 interface LookupLine {
   /** The remote branch the line was read from, for example `origin/main`; null for a line of the checkout. */
   readonly from: string | null;
-  /** The base that copy names. */
-  readonly names: string;
+  /** The full name at the start of the line; null for a line of the checkout. */
+  readonly ref: string | null;
+  /** The base the line names, or null when the line shows the key without a name beside it. */
+  readonly names: string | null;
 }
 
 /** Reads one line of the lookup's output. */
@@ -369,11 +374,12 @@ function parseLookupLine(line: string): LookupLine {
   const file = `${CONFIG}:`;
   const at = line.indexOf(file);
   const base = /"pr_base"\s*:\s*"([^"]*)"/.exec(line);
-  if (at === -1 || base === null) throw new Error(`not a line of the lookup: "${line}"`);
+  if (at === -1 || !line.includes('"pr_base"')) throw new Error(`not a line of the lookup: "${line}"`);
   // The lookup prints full names. The cases compare the name without `refs/remotes/`.
   const full = line.slice(0, Math.max(at - 1, 0));
   if (at !== 0 && !full.startsWith("refs/remotes/")) throw new Error(`the lookup did not print a full name: "${line}"`);
-  return { from: at === 0 ? null : full.slice("refs/remotes/".length), names: base[1] as string };
+  const names = base === null ? null : (base[1] as string);
+  return at === 0 ? { from: null, ref: null, names } : { from: full.slice("refs/remotes/".length), ref: full, names };
 }
 
 /** Runs the lookup without a shell: first the inner command, then the outer one with its output as arguments. */
@@ -499,9 +505,9 @@ describe("the commands these cases run stand in the workflow text (51-04)", () =
     }
   });
 
-  it("Workflow 05 holds the search for the commit a ticket is compared with (51-15)", () => {
+  it("Workflow 05 holds the search for the commit a ticket is compared with, and the read behind a line without a name (51-15)", () => {
     const here = entries.filter((c) => c.plan === "51-15");
-    expect(here).toHaveLength(1);
+    expect(here).toHaveLength(2);
     for (const { text, workflow } of here) {
       expect(workflow).toBe("05-pr-quality-gate.md");
       expect(GATE, `Workflow 05 does not hold \`${text}\``).toContain(`\`${text}\``);
@@ -704,7 +710,8 @@ describe("the lookup for the base (51-04; BRANCH-06, D-20)", () => {
     world.git(work, "fetch", "-q", "origin");
     const tried = lookup(world, work);
     expect(tried.status).toBe(0);
-    expect(tried.lines).toEqual([{ from: "origin/grugops/ticket-to-pr-T-9", names: "main" }]);
+    const branch = "origin/grugops/ticket-to-pr-T-9";
+    expect(tried.lines).toEqual([{ from: branch, ref: `refs/remotes/${branch}`, names: "main" }]);
     expect(tried.count).toEqual([]);
   });
 
@@ -712,8 +719,8 @@ describe("the lookup for the base (51-04; BRANCH-06, D-20)", () => {
     expect(parseDeliveryConfig(SETTING).kind, "the setting of these cases is not one grugops accepts").toBe("ok");
     const { world, work } = withModel();
     const first = lookup(world, work);
-    expect(first.lines).toContainEqual({ from: "origin/main", names: "main" });
-    expect(first.lines).toContainEqual({ from: "origin/develop", names: "main" });
+    expect(first.lines).toContainEqual({ from: "origin/main", ref: "refs/remotes/origin/main", names: "main" });
+    expect(first.lines).toContainEqual({ from: "origin/develop", ref: "refs/remotes/origin/develop", names: "main" });
     expect(first.count).toEqual(["origin/main"]);
 
     // The label goes from the local integration branch, from the pushed one and from the working branch.
@@ -739,7 +746,7 @@ describe("the lookup for the base (51-04; BRANCH-06, D-20)", () => {
     const { world } = withModel();
     const narrow = world.clone("narrow", "--single-branch", "-b", "develop");
     const without = lookup(world, narrow);
-    expect(without.lines).toContainEqual({ from: "origin/develop", names: "main" });
+    expect(without.lines).toContainEqual({ from: "origin/develop", ref: "refs/remotes/origin/develop", names: "main" });
     expect(without.count).toEqual([]);
 
     world.git(narrow, "fetch", "-q", "origin", "main");
@@ -761,6 +768,52 @@ describe("the lookup for the base (51-04; BRANCH-06, D-20)", () => {
     expect(lookup(world, work)).toMatchObject({ status: 1, out: "" });
     expect(world.run(work, "fetchBase").status).toBe(0);
     expect(lookup(world, work).count).toEqual(["origin/main"]);
+  });
+});
+
+describe("the lookup beside an odd file and beside a second remote (51-15; R-51-26, R-51-27)", () => {
+  it("R-51-26: a copy of the base with the branch name on the line after its key gives a line without a name, and the read of that copy gives the name", () => {
+    const odd = WITH_MODEL.replace(/"pr_base": /, '"pr_base":\n    ');
+    expect(odd).not.toBe(WITH_MODEL);
+    const world = new World({ "readme.txt": "start\n", [CONFIG]: odd });
+    const work = world.clone("work");
+    const found = lookup(world, work);
+    expect(found.status).toBe(0);
+    expect(found.count).toEqual([]);
+    const line = found.lines.find(({ from }) => from === "origin/main");
+    expect(line).toEqual({ from: "origin/main", ref: "refs/remotes/origin/main", names: null });
+
+    const copy = world.run(work, "showNamed", { "<ref>": "refs/remotes/origin/main" });
+    expect(copy.status).toBe(0);
+    const read = parseDeliveryConfig(JSON.parse(copy.out));
+    expect(read).toMatchObject({ kind: "ok", value: { model: "integration-branch", pr_base: "main" } });
+  });
+
+  it("R-51-26: a key that is written with an escape sequence is not found, which the text names as a limit", () => {
+    const escaped = WITH_MODEL.replace('"pr_base"', '"pr_\\u0062ase"');
+    expect(JSON.parse(escaped)).toEqual(SETTING);
+    const world = new World({ "readme.txt": "start\n", [CONFIG]: escaped });
+    expect(lookup(world, world.clone("work"))).toMatchObject({ status: 1, out: "" });
+  });
+
+  it("R-51-27: with two remotes that hold the base the lookup without a name finds two, the one with the human's remote finds one, and the setup ends", () => {
+    const world = new World({ "readme.txt": "start\n", [CONFIG]: WITH_MODEL });
+    const work = world.clone("work");
+    world.git(world.base, "init", "-q", "--bare", "-b", "main", "up.git");
+    world.git(work, "remote", "add", "up", join(world.base, "up.git"));
+    world.git(work, "push", "-q", "up", "refs/remotes/origin/main:refs/heads/main");
+    world.git(work, "fetch", "-q", "up");
+    expect(world.run(work, "cut").status).toBe(0);
+    expect(world.run(work, "tracked")).toEqual({ status: 0, out: "" });
+    expect(lookup(world, work, null).count).toEqual(["origin/main", "up/main"]);
+
+    expect(lookup(world, work, "origin").count).toEqual(["origin/main"]);
+    expect(world.run(work, "fetchBase").status).toBe(0);
+    expect(world.run(work, "askTarget").status).toBe(2);
+    expect(world.run(work, "firstPush").status).toBe(0);
+    expect(world.run(work, "tracked")).toEqual({ status: 0, out: DEVELOP });
+    // From now on `develop` tracks the remote the human named, so the note is not needed any more.
+    expect(world.git(work, "for-each-ref", "--format=%(upstream:remotename)", DEVELOP)).toBe("origin");
   });
 });
 

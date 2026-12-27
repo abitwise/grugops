@@ -5432,7 +5432,8 @@ describe("step 7 reads the base's copy as a third one, and step 8 keeps four key
       "Run `git grep -F '\"pr_base\"' $(git for-each-ref --format='%(refname)' refs/remotes/<remote>/) -- .grugops/factory.config.json`.",
       "Write the names in full, as they stand here.",
       "Git reads a short name as a tag or a local branch first, and a tag can arrive with a fetch.",
-      "When `target` tracks no remote, write `refs/remotes/` without a name, which looks at every remote.",
+      "When `target` tracks no remote, take the remote that a `decision` note of Workflow 00 step 12 names.",
+      "Without such a note, write `refs/remotes/` without a name, which looks at every remote.",
       "Each line starts with the full name of the remote branch it was read from, such as `refs/remotes/origin/main`.",
       "A line counts when that branch, without the remote's name, is the branch the line gives as `pr_base`.",
       "So `origin/main` counts when it names `main`, and `origin/develop` with the same line does not.",
@@ -5484,8 +5485,8 @@ describe("step 7 reads the base's copy as a third one, and step 8 keeps four key
       "When `target`'s copy names none, or another branch than the lookup found, the copies differ, which is a missing check.",
       "Fetch the base with both full names: the branch the lookup found, else the one `target`'s copy names.",
       "`git fetch <remote> refs/heads/<pr_base>:refs/remotes/<remote>/<pr_base>`",
-      "`<remote>` is the remote `target` tracks, else the remote whose branch the lookup found.",
-      "With neither, the base has no known remote, which is a missing check.",
+      "`<remote>` is the remote `target` tracks, else the one of that `decision` note, else the remote whose branch the lookup found.",
+      "With none of them, the base has no known remote, which is a missing check.",
       "`git show refs/remotes/<remote>/<pr_base>:.grugops/factory.config.json`",
       "Run the lookup once more when no line counted before this fetch, or when the fresh copy no longer names its own branch as `pr_base`.",
       "When still no line counts while one of the two copies names the model, the landing has a missing check.",
@@ -6931,5 +6932,65 @@ describe("the gap round: the integration branch by its full name (plan 51-15; R-
         "A tag named like the integration branch answers in its place.",
     );
     expect(occurrences(WF05, "named like the integration branch")).toBe(1);
+  });
+});
+
+describe("the gap round: the lookup for the base (plan 51-15; R-51-25, R-51-26, R-51-27)", () => {
+  /** The one paragraph of Workflow 05 that opens with the bold `title`. */
+  const paragraph = (title: string): string => {
+    const found = WF05.split("\n").filter((l) => l.startsWith(`   **${title}**`));
+    expect(found, `paragraphs titled "${title}"`).toHaveLength(1);
+    return found[0] as string;
+  };
+  const inForce = (): string => paragraph("Whether the integration-branch model is in force.");
+
+  it("R-51-27: the lookup and the fetch of the base take the remote that the setup's note names, and the setup writes it there", () => {
+    expect(inForce()).toContain(
+      "When `target` tracks no remote, take the remote that a `decision` note of Workflow 00 step 12 names. " +
+        "Without such a note, write `refs/remotes/` without a name, which looks at every remote.",
+    );
+    expect(paragraph("The third copy, while the model is in force.")).toContain(
+      "`<remote>` is the remote `target` tracks, else the one of that `decision` note, else the remote whose branch the lookup found.",
+    );
+    const setup = readFileSync(join(ROOT, "agent-factory/workflows/00-bootstrap-greenfield.md"), "utf8");
+    expect(setup).toContain(
+      "When it prints more than one, ask the human which one is `<remote>`. The `decision` note names it, because the first landing reads it there.",
+    );
+  });
+
+  it("R-51-26: a line that shows the key without a branch name is read from the whole copy, and one that cannot be read stops the landing", () => {
+    expect(inForce()).toContain(
+      "A line without a remote branch in front comes from the checkout and does not count. " +
+        "A line can show the key without a branch name beside it. " +
+        "Then read that branch's copy with `git show <ref>:.grugops/factory.config.json`, and take the name from there. " +
+        "`<ref>` is the full name at the start of the line. " +
+        "A copy that cannot be read is a missing check.",
+    );
+    const limit = inForce().slice(inForce().indexOf("A known limit:"));
+    expect(limit).toContain("The lookup also misses a key that is written with an escape sequence.");
+  });
+
+  it("R-51-25: a setting that stands twice in a copy stops the landing, and the config reference says which one the tools read", () => {
+    expect(paragraph("What the three copies give, and who repairs a difference.")).toContain(
+      "Under this model, a copy that holds `delivery` or one of its keys twice is a missing check too. The tools read the last one, and a person may read the first.",
+    );
+    const from = CONFIG.indexOf("### delivery sub-fields");
+    expect(CONFIG.slice(from, CONFIG.indexOf("\n### ", from + 1))).toContain(
+      "Write `delivery` and each of its keys once; the tools read the last of two, and the structure validator does not report it.",
+    );
+    // What the tools read, on the same two forms the attack used.
+    const twice = '{"delivery":{"model":"integration-branch","flow":"local-main","merger":"agent","target":"develop","pr_base":"main","pr_base":"side"}}';
+    expect(parseDeliveryConfig(JSON.parse(twice))).toMatchObject({ kind: "ok", value: { pr_base: "side" } });
+    const second = `${twice.slice(0, -1)},"delivery":{"flow":"local-main","merger":"agent"}}`;
+    expect(parseDeliveryConfig(JSON.parse(second))).toMatchObject({ kind: "ok", value: { model: null, pr_base: null } });
+  });
+
+  it("D-20: a repository without the model still ends the lookup without a fetch, a question or a stop of these three items", () => {
+    const text = inForce();
+    const out = text.indexOf("Every repository without the model is such a case: this step then fetches nothing, asks nothing and changes no file.");
+    expect(out).toBeGreaterThan(text.indexOf("Exit `1` means that no copy holds the key."));
+    expect(text.slice(0, out)).not.toMatch(/git fetch <remote> |ask (the|a) human/i);
+    // The stop for a setting that stands twice is one of the paragraph that applies to the three copies of the model.
+    expect(occurrences(WF05, "one of its keys twice")).toBe(1);
   });
 });
