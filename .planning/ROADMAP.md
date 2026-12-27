@@ -358,7 +358,7 @@ Plans:
   4. Under `integration-branch`, Workflow 05's stricter-of-two delivery read takes the fetched base branch as a third input, and an agent never lands a branch that changes `model`, `pr_base` or `target` (BRANCH-02, BRANCH-06)
   5. `install/README.md` §5 gives the git-host setup for each model, including the solo-owner approval limit and the ask rules that still cover pushes to `pr_base`; Workflows 00 and 20 say who fills a bootstrap `UNKNOWN - verify` stack item after a named human lifts the floor stop and how it is recorded, and Workflow 00 drafts `greenfield-plan.md` before writing into it (BRANCH-09, TIDY-02)
 
-**Plans:** 9/14 plans executed
+**Plans:** 10/14 plans executed
 
 Plans:
 **Wave 1**
@@ -389,7 +389,7 @@ Plans:
 - [x] 51-09-PLAN.md — the model question in Workflow 00 step 12, the one-time mention in Workflow 17, the pointers from Workflows 05 and 09, and the bootstrap stack item with its owner (BRANCH-03, BRANCH-04, BRANCH-08, TIDY-02)
 
 **Wave 10** *(blocked on Wave 9 completion)*
-- [ ] 51-10-PLAN.md — git-host setup per model in `install/README.md` §5, the solo-owner limit, the safety page and the changelog (BRANCH-09, BRANCH-03)
+- [x] 51-10-PLAN.md — git-host setup per model in `install/README.md` §5, the solo-owner limit, the safety page and the changelog (BRANCH-09, BRANCH-03)
 
 **Wave 11** *(blocked on Wave 10 completion)*
 - [ ] 51-11-PLAN.md — red-team pass 1: git, configuration, host and wording attacks on one frozen commit
@@ -445,7 +445,7 @@ Plans:
 |-------|-----------|----------------|--------|-----------|
 | 49. Safe runs, recovery and claim check | v3.2 | 24/24 | Closed by human decision D-35 (verification gaps_found 27/29, no override; round-5 review rows to backlog 999.19) | 2026-12-19 |
 | 50. Windows CI green | v3.2 | 24/24 | Complete    | 2026-12-25 |
-| 51. Branching model | v3.2 | 9/14 | In Progress | - |
+| 51. Branching model | v3.2 | 10/14 | In Progress | - |
 | 52. Host roadmap | v3.2 | 0/0 | Not started | - |
 | 53. Dynamic role, multi-host red-team and release 3.2.0 | v3.2 | 0/0 | Not started | - |
 
