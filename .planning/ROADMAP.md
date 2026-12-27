@@ -358,7 +358,50 @@ Plans:
   4. Under `integration-branch`, Workflow 05's stricter-of-two delivery read takes the fetched base branch as a third input, and an agent never lands a branch that changes `model`, `pr_base` or `target` (BRANCH-02, BRANCH-06)
   5. `install/README.md` §5 gives the git-host setup for each model, including the solo-owner approval limit and the ask rules that still cover pushes to `pr_base`; Workflows 00 and 20 say who fills a bootstrap `UNKNOWN - verify` stack item after a named human lifts the floor stop and how it is recorded, and Workflow 00 drafts `greenfield-plan.md` before writing into it (BRANCH-09, TIDY-02)
 
-**Plans**: TBD
+**Plans:** 14 plans
+
+Plans:
+**Wave 1**
+- [ ] 51-01-PLAN.md — tracer: `delivery.model` and `delivery.pr_base` from the grammar through the validator to the config reference, all named refusals, the clean-clone helper and the phase baseline (BRANCH-01, BRANCH-02)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 51-02-PLAN.md — `host-protection.js --pr-base`: one integration-base line with the D-01 floor, the merge-method facts and the approval note, exit codes unchanged (BRANCH-03)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 51-03-PLAN.md — the ask rules of the model (force pushes, pushes that name `pr_base`, `gh pr merge` kept), installer and uninstaller reports, measured evidence (BRANCH-09)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 51-04-PLAN.md — real-git evidence, and Workflow 05 step 7: the third delivery copy, found on the base branch itself so that a removed label changes nothing (BRANCH-02, BRANCH-05, BRANCH-06)
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [ ] 51-05-PLAN.md — Workflow 05 step 8: the same base checks before every landing, push and merge on both routes, the upstream trap, the hold, base changes with their history (BRANCH-03, BRANCH-05)
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [ ] 51-06-PLAN.md — ticket branches start from the landing branch, `pr_base` joins the protected set, the ticket lines under the model, the release check per ticket (BRANCH-02, BRANCH-03, BRANCH-04)
+
+**Wave 7** *(blocked on Wave 6 completion)*
+- [ ] 51-07-PLAN.md — the text of Workflow 21 as a draft: the frozen batch branch, find before create, the rebuilt body, a move with the checks of a creation, the sync after the merge (BRANCH-03, BRANCH-04, BRANCH-05, BRANCH-07)
+
+**Wave 8** *(blocked on Wave 7 completion)*
+- [ ] 51-08-PLAN.md — Workflow 21 moves into the kit together with every count, register, catalog and disposition row (BRANCH-04, BRANCH-05, BRANCH-07)
+
+**Wave 9** *(blocked on Wave 8 completion)*
+- [ ] 51-09-PLAN.md — the model question in Workflow 00 step 12, the one-time mention in Workflow 17, the pointers from Workflows 05 and 09, and the bootstrap stack item with its owner (BRANCH-03, BRANCH-04, BRANCH-08, TIDY-02)
+
+**Wave 10** *(blocked on Wave 9 completion)*
+- [ ] 51-10-PLAN.md — git-host setup per model in `install/README.md` §5, the solo-owner limit, the safety page and the changelog (BRANCH-09, BRANCH-03)
+
+**Wave 11** *(blocked on Wave 10 completion)*
+- [ ] 51-11-PLAN.md — red-team pass 1: git, configuration, host and wording attacks on one frozen commit
+
+**Wave 12** *(blocked on Wave 11 completion)*
+- [ ] 51-12-PLAN.md — red-team pass 2, independent: attacker goals and full sequences first, then the comparison and one merged list
+
+**Wave 13** *(blocked on Wave 12 completion)*
+- [ ] 51-13-PLAN.md — fixes that only tighten, each with its attack repeated, one whole batch played again, and the list for a human
+
+**Wave 14** *(blocked on Wave 13 completion)*
+- [ ] 51-14-PLAN.md — a named human's ruling, item by item for critical and high ones, on the planner's assumptions and on the known residual; the closing suite against the baseline; human checkpoint
 
 **Notes**: The maintainer's open pain and the milestone's safety-invariant phase; budget 47.1-scale review. `model` is a checked label over `flow`, `merger`, `target` and `push_main` in `install/delivery.ts`, which stays the single `delivery` grammar authority, never a second source of behaviour. Never reuse `push_main: true` for this (it drops every `git push` ask row); the pull request to the base is human-merged by fixed rule, not by a `merger` value. Under `integration-branch` both stricter-read inputs are agent-writable, hence the fetched base as a third input. A squash-only or linear-history base is reported as a conflict, because squash merges break a long-lived integration branch and the usual "fix" is a force push. `host-protection.js` reports `unprotected`, never `protected`, for a private repository on GitHub Free. Claude Code starts `isolation: worktree` from the default branch, not the integration branch, so Workflow 04 checks the merge-base before the first commit; the other five hosts are `UNKNOWN - verify`. WR-10 and WR-04 ride here because they edit the same Workflow 00 text. Decide in discuss-phase: the protected-base field name (`pr_base` recommended, matching `target`) and the integration pull request head while under review (default: recommend the host's "dismiss stale approvals" and "require last push approval", and cut a `grugops/batch-<n>` branch only if a freeze proves necessary). GitFlow stays out (BRANCH-F1). Research flag: the squash-merge hazard on a long-lived integration branch, ruleset and merge-method facts, how each host picks a worktree base, the solo-owner approval limit (whether a bot or GitHub App identity is the fix is `UNKNOWN - verify`), and the three-input stricter read.
 

@@ -516,18 +516,24 @@ Plans 1 to 3 change disjoint files, but 3 needs 1's predicate. Plans 4 to 6 shar
 | A4 | A duplicate `gh pr create` for the same head and base is refused by the host | Pattern 4 | Two pull requests; the lookup before creation is the real guard |
 | A5 | A batch body fits GitHub's length limit | Pattern 4 | Creation fails for a very large batch; link instead of listing |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **When is a ticket `Done` under `integration-branch`?**
+RESOLVED here means that the plans build on one stated answer for each question. It does not mean that a human ruled. The answers to 1, 2 and 4 are planner assumptions, written out in 51-01-PLAN.md; 51-14 asks a named human about them.
+
+1. **When is a ticket `Done` under `integration-branch`?** (RESOLVED: planner assumption PA-1, open until the human ruling in 51-14)
    - Known: the Definition of Done says "the change landed as `delivery` allows". Landing is on `target`.
    - Unclear: whether `Done` waits for the human merge into `pr_base`.
    - Recommendation: keep `Done` tied to landing and UAT, and have Workflow 12 require that a release commit is on `pr_base`. Say so in the plan so the human can object.
-2. **Does the GitHub App route work with `host-protection.js`?**
+   - In the plans: `Done` does not wait for the merge. The test of the release commit alone always says yes, so 51-06 tests the landing commit of each ticket against the release commit as well.
+2. **Does the GitHub App route work with `host-protection.js`?** (RESOLVED: planner assumption PA-4, open until the human ruling in 51-14)
    - Recommendation: document it as an option marked `UNKNOWN - verify`. Do not build for it.
-3. **Sub-agent worktree base on Codex CLI, Antigravity CLI, OpenCode and Copilot CLI.**
+   - In the plans: 51-10 describes the option and marks it. Whether it works stays `UNKNOWN - verify`.
+3. **Sub-agent worktree base on Codex CLI, Antigravity CLI, OpenCode and Copilot CLI.** (RESOLVED: no answer is needed to build; the fact stays `UNKNOWN - verify`)
    - Recommendation: leave `UNKNOWN - verify`. The Workflow 04 check covers every answer.
-4. **Pitfall 1 for `trunk`.** Applying Pattern 3's upstream check to every model changes existing behaviour for a user whose `target` tracks another name.
+   - In the plans: 51-06 checks the start point in git before the first commit, whatever the host did.
+4. **Pitfall 1 for `trunk`.** Applying Pattern 3's upstream check to every model changes existing behaviour for a user whose `target` tracks another name. (RESOLVED: planner assumption PA-2, open until the human ruling in 51-14)
    - Recommendation: apply the stop only when the upstream ref is another protected branch, or under `integration-branch`.
+   - In the plans: 51-05 follows the recommendation.
 
 ## Environment Availability
 
