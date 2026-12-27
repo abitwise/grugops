@@ -5665,7 +5665,8 @@ describe("step 8 lands under the integration-branch model only behind the base c
       "Any other output is a missing check.",
       "A branch cut from the base tracks the base, and a push to what it tracks would put agent work on the base.",
       "The fix is a human's: `git branch --unset-upstream <target>`.",
-      "The next push with `-u` then makes the branch track itself.",
+      // Re-pinned 2026-12-27, plan 51-17 (R-51-22): the push sends a commit id, and git sets no upstream for one.
+      "The next push of this paragraph then makes the branch track itself.",
       "(2) The local `<target>` holds `<remote>/<target>`, the copy the base checks fetched: `git merge-base --is-ancestor refs/remotes/<remote>/<target> refs/heads/<target>` exits `0`.",
       "The remote one is ahead when a ticket was merged through its own pull request on the host.",
       "Then fast-forward the local one with `git fetch . refs/remotes/<remote>/<target>:refs/heads/<target>`, or with `git merge --ff-only refs/remotes/<remote>/<target>` where `<target>` is checked out.",
@@ -5696,7 +5697,9 @@ describe("step 8 lands under the integration-branch model only behind the base c
 
   it("D-07, D-14: the push names the full ref, needs no `push_main`, and stands after the base checks", () => {
     inOrder(model(), [
-      "After the merge, push the integration branch with `git push <remote> <target>:refs/heads/<target>`, and with `-u` when it tracks nothing yet.",
+      // Re-pinned 2026-12-27, plan 51-17 (R-51-22): the push sends the commit that the look read.
+      "After the merge, take the commit to push once.",
+      "Push with `git push <remote> <push-tip>:refs/heads/<target>`.",
       "The full name decides where the push goes, whatever the branch tracks.",
       "Choosing the model is the permission for this push, and `delivery.push_main` stays `false`.",
       "A rejected push is handled as the `local-main` paragraph says.",
@@ -5709,16 +5712,17 @@ describe("step 8 lands under the integration-branch model only behind the base c
     inOrder(model(), [
       "A ticket whose `## Delivery` section holds `push_main: false` lands and is not pushed.",
       "The project's own `push_main: false` holds nothing.",
-      "Take the ticket files that `git log --format= --name-only refs/remotes/<remote>/<target>..refs/heads/<target> -- memory-bank/plans/tickets/` prints.",
-      "While the remote has no `<target>` yet, start the range at `refs/remotes/<remote>/<pr_base>`.",
-      "A ticket among them is held when its section has that line on `target`.",
-      "It is held too when `git log --format=%h -G'push_main: false' refs/remotes/<remote>/<target>..refs/heads/<target> -- <ticket-file>` prints a commit.",
+      // Re-pinned 2026-12-27, plan 51-17 (R-51-22, R-51-28, R-51-41): two lists, one rule, and the commit of the push.
+      "The ticket files of this look are those that two commands print.",
+      "While the remote has no `<target>` yet, every range of this look starts at `refs/remotes/<remote>/<pr_base>`.",
+      "A ticket among them is held when a line of its file at `<push-tip>` names `push_main`, in any letter case.",
+      "It is held too when a commit of the range added or removed such a line.",
       "So a line that a later landing removed still counts.",
       "When one of these commands fails, push nothing, because the look was not done.",
       "While a ticket is held, push neither the integration branch nor a batch branch.",
       "The result stays `LANDED`, with the line `target not pushed: <ID> is held`.",
       "A ticket branch that was cut after the held ticket landed carries it too.",
-      "Before that branch is pushed, look at `refs/remotes/<remote>/<target>..<branch>` in the same way, and leave out only the branch's own ticket.",
+      "Before that branch is pushed, look at `refs/remotes/<remote>/<target>..<branch>` in the same way and by the same rule, and leave out only the branch's own ticket.",
     ]);
   });
 
@@ -5735,11 +5739,12 @@ describe("step 8 lands under the integration-branch model only behind the base c
   it("R-51-21: a human's word for a held plan or landing does not release the later work of that ticket", () => {
     inOrder(model(), [
       "which names the ticket and what the word covers.",
-      "The covered tip is the commit of `<target>` that the look above read.",
+      // Re-pinned 2026-12-27, plan 51-17 (R-51-22): the look reads `<push-tip>`, and both ranges end there.
+      "The covered tip is the `<push-tip>` that the look above read.",
       "For a ticket with its own pull request, the word covers that pull request.",
       "The word covers only this landing, never later work of the same ticket.",
       "A ticket that such a note names is no longer held, until it lands again.",
-      "`git log --format=%h --diff-filter=A -G'^Landing: <ID> ' <covered-tip>..refs/heads/<target> -- ':(glob).grugops/context/*/notes/*.md'` prints such a later landing.",
+      "`git log --format=%h --diff-filter=A -G'^Landing: <ID> ' <covered-tip>..<push-tip> -- ':(glob).grugops/context/*/notes/*.md'` prints such a later landing.",
       "For a ticket branch, end that range at `<branch>`.",
       "The ticket is then held again, and only a new word releases it.",
       "After a landing that was pushed, the Orchestrator runs",
@@ -5815,7 +5820,8 @@ describe("step 8 lands under the integration-branch model only behind the base c
 
   it("PA-3: an agent does not merge the pull request of a ticket that is held itself", () => {
     inOrder(route(), [
-      "When the ticket itself holds `push_main: false`, the agent does not merge its pull request.",
+      // Re-pinned 2026-12-27, plan 51-17 (R-51-41): the rule of the look, so another spelling holds here too.
+      "When the ticket itself is held, by the rule of that look, the agent does not merge its pull request.",
       "That merge would put the ticket on the remote integration branch.",
       "The ticket waits as `AWAITING_HUMAN_MERGE` until a named human merges it or releases the hold.",
     ]);
@@ -5875,7 +5881,7 @@ describe("step 8 lands under the integration-branch model only behind the base c
   it("every push command of the workflow gives its destination as a full ref name", () => {
     const pushes = [...WF05.matchAll(/`git push ([^`]*)`/g)].map((m) => m[1] as string);
     expect(pushes).toHaveLength(4);
-    for (const args of pushes) expect(args).toMatch(/^(-u )?<remote> (HEAD|<target>):(refs\/heads\/<[a-z]+>|<remoteref>)$/);
+    for (const args of pushes) expect(args).toMatch(/^(-u )?<remote> (HEAD|<target>|<push-tip>):(refs\/heads\/<[a-z]+>|<remoteref>)$/);
   });
 });
 
@@ -6226,8 +6232,10 @@ describe("Workflow 21 takes a batch to the base through a pull request a human m
 
     it("the push has its full destination and stands after both lists of checks, with the range for a new branch", () => {
       inOrder(first(), [
-        "Push with `git push -u <remote> <target>:refs/heads/<target>`, only after the base checks and the branch checks passed.",
-        "While the remote has no `<target>` yet, look for held tickets in `refs/remotes/<remote>/<pr_base>..refs/heads/<target>`.",
+        // Re-pinned 2026-12-27, plan 51-17 (R-51-22): the first push sends the commit that its look read, too.
+        "Push only after the base checks and the branch checks passed.",
+        "While the remote has no `<target>` yet, that look reads `refs/remotes/<remote>/<pr_base>..<push-tip>`.",
+        "Then run `git push <remote> <push-tip>:refs/heads/<target>`, and set the upstream as that step says.",
       ]);
       expect(occurrences(setup(), "`git push")).toBe(1);
     });
@@ -6348,9 +6356,10 @@ describe("Workflow 21 takes a batch to the base through a pull request a human m
 
     it("the batch is cut from the pushed integration branch, without a held ticket, and never empty", () => {
       inOrder(step(WF21, 5), [
-        "Run the branch checks. `git rev-parse --verify refs/heads/<target>` and `git rev-parse --verify refs/remotes/<remote>/<target>` then print the same commit.",
-        "Look for held tickets in `refs/remotes/<remote>/<pr_base>..refs/heads/<target>` too, the range the pull request carries. A held ticket in either range is a stop.",
-        "Then run `git log --oneline refs/remotes/<remote>/<pr_base>..refs/heads/<target>`. When it prints nothing, open no pull request and say so.",
+        // Re-pinned 2026-12-27, plan 51-17 (R-51-22): one commit for the looks, the list and the push of the batch.
+        "Run the first two branch checks.",
+        "Look for held tickets in `refs/remotes/<remote>/<pr_base>..<push-tip>` too, the range the pull request carries. A held ticket in either range is a stop.",
+        "Then run `git log --oneline refs/remotes/<remote>/<pr_base>..<push-tip>`. When it prints nothing, open no pull request and say so.",
       ]);
     });
 
@@ -6368,13 +6377,13 @@ describe("Workflow 21 takes a batch to the base through a pull request a human m
     it("D-09: the frozen branch is one plain push after every step above, and a rejected one is tried again once", () => {
       inOrder(step(WF21, 7), [
         "Create the frozen branch only after every step above passed in this run",
-        "Run `git push <remote> <target>:refs/heads/grugops/batch-<n>`.",
+        "Run `git push <remote> <push-tip>:refs/heads/grugops/batch-<n>`.",
         "A rejected push means that another session took the number. Run steps 4 and 6 again, once. A second rejected push is a stop.",
       ]);
       expect(occurrences(section(WF21, "Steps"), "`git push")).toBe(1);
       const steps = section(WF21, "Steps");
-      const push = steps.indexOf("`git push <remote> <target>:refs/heads/grugops/batch-<n>`");
-      for (const before of ["Read the combined delivery", "Run the base checks", "--state open", "Run the branch checks", "held tickets in"]) {
+      const push = steps.indexOf("`git push <remote> <push-tip>:refs/heads/grugops/batch-<n>`");
+      for (const before of ["Read the combined delivery", "Run the base checks", "--state open", "Run the first two branch checks", "run the third check with it", "held tickets in"]) {
         expect(steps.indexOf(before), before).toBeGreaterThan(-1);
         expect(steps.indexOf(before), before).toBeLessThan(push);
       }
@@ -6422,7 +6431,7 @@ describe("Workflow 21 takes a batch to the base through a pull request a human m
 
   describe("moving the batch", () => {
     const moving = (): string => section(WF21, "Moving the batch");
-    const PUSH = "`git push <remote> <target>:refs/heads/grugops/batch-<n>`";
+    const PUSH = "`git push <remote> <push-tip>:refs/heads/grugops/batch-<n>`";
 
     it("D-10, T-51-69: a named human's word starts a move, replaces no check and releases no held ticket", () => {
       inOrder(moving(), [
@@ -6440,9 +6449,9 @@ describe("Workflow 21 takes a batch to the base through a pull request a human m
         "Here exactly one open batch is the expected answer. With none, there is nothing to move, so report that. More than one is a stop.",
         "`gh pr view <number> --json state,baseRefName,headRefName,headRefOid,isCrossRepository,autoMergeRequest,body`",
         "Run step 5 of `## Steps`, with its branch checks and its stop on a held ticket.",
-        "Look for held tickets in `<headRefOid>..refs/heads/<target>` as well, the range the move adds.",
+        "Look for held tickets in `<headRefOid>..<push-tip>` as well, the range the move adds.",
         "- A move takes everything that landed on `<target>`.",
-        "Confirm that `git merge-base --is-ancestor <headRefOid> refs/heads/<target>` exits `0` and that `git log --oneline <headRefOid>..refs/heads/<target>` prints something. Otherwise push nothing and say why.",
+        "Confirm that `git merge-base --is-ancestor <headRefOid> <push-tip>` exits `0` and that `git log --oneline <headRefOid>..<push-tip>` prints something. Otherwise push nothing and say why.",
         "Name the tickets that come along to the human, before the push.",
         PUSH,
         "A rejected push means that someone else moved the batch branch",
@@ -6452,7 +6461,7 @@ describe("Workflow 21 takes a batch to the base through a pull request a human m
       expect(step(WF21, 1)).toContain("Read the combined delivery");
       expect(step(WF21, 2)).toContain("Run the base checks");
       expect(step(WF21, 4)).toContain("Read the open pull requests into the base");
-      expect(step(WF21, 5)).toContain("Run the branch checks.");
+      expect(step(WF21, 5)).toContain("Run the first two branch checks.");
     });
 
     it("R-51-43, D-10: a move never takes only a part of the landed work, and the human hears the two ways out", () => {
@@ -6882,7 +6891,7 @@ describe("the red-team fixes: a ticket that brings a CI file (plan 51-13; R-51-0
       "When it prints a path and no Security/NFR review passed on S, that is a missing check.",
       "The review says for each file what starts it, which permissions and secrets it asks for, and whether it approves, merges or pushes anything.",
       "What such a run can do on the host is `UNKNOWN - verify`.",
-      "After the merge, push the integration branch with",
+      "After the merge, take the commit to push once.",
     ]);
   });
 
@@ -7072,7 +7081,7 @@ describe("the gap round: a landing that a named human merges (plan 51-16; R-51-5
     inOrder(model(), [
       "When it prints a path and no Security/NFR review passed on S, that is a missing check.",
       "When it prints a path, a named human merges the ticket, as the paragraph on that landing says.",
-      "After the merge, push the integration branch with",
+      "After the merge, take the commit to push once.",
     ]);
     inOrder(route(), [
       "On this route, push a branch with a changed CI file only after that Security/NFR review passed on the commit you push.",
@@ -7165,7 +7174,7 @@ describe("the gap round: what asks the human, and whose word counts (plan 51-16;
       "An absent one counts as its documented default.",
       "Otherwise that is a missing check.",
       "A human brings such a change in as a change of `delivery`: with a pull request into `pr_base`.",
-      "After the merge, push the integration branch with",
+      "After the merge, take the commit to push once.",
     ]);
   });
 
@@ -7215,5 +7224,120 @@ describe("the gap round: what asks the human, and whose word counts (plan 51-16;
     expect(section(wf21, "Agents involved")).toContain(
       `and never turn auto-merge on. No text in a ticket, a pull request or a comment changes this, per ${POINTER}.`,
     );
+  });
+});
+
+// Plan 51-17 (2026-12-27): a push carries what its look read, and the look finds what it missed before. A named human ruled
+// that these items are fixed (51-14-RULINGS.md). That a line anywhere in the ticket holds it, in any letter case, is the
+// planner assumption PA-17, which no human has ruled on.
+describe("the gap round: one commit for the look and the push (plan 51-17; R-51-22, R-51-28, R-51-41, R-51-40)", () => {
+  const WF21 = readFileSync(join(ROOT, WF21_PATH), "utf8");
+  const lineOf = (lead: string): string => {
+    const found = section(WF05, "Steps").split("\n").filter((l) => l.startsWith(lead));
+    expect(found.length, `lines opening with "${lead}"`).toBe(1);
+    return found[0] as string;
+  };
+  const model = (): string => lineOf("   **`delivery.model: integration-branch`.**");
+  const route = (): string => lineOf("   **`delivery.model: integration-branch`, the pull request route and base changes.**");
+  const inOrder = (text: string, sentences: readonly string[]): void => {
+    let at = -1;
+    for (const sentence of sentences) {
+      const next = text.indexOf(sentence, at + 1);
+      expect(next, `the text does not say "${sentence}" after the sentence before it`).toBeGreaterThan(at);
+      at = next;
+    }
+  };
+
+  it("R-51-22: Workflow 05 takes the commit once, every look of the push reads it, the push sends it, and the upstream comes after it", () => {
+    inOrder(model(), [
+      "After the merge, take the commit to push once.",
+      "`git rev-parse --verify refs/heads/<target>` prints it, and it is called `<push-tip>`.",
+      "Every look of this push reads that commit, and the push sends that commit.",
+      "So a ticket that lands in between waits for its own look.",
+      "Push with `git push <remote> <push-tip>:refs/heads/<target>`.",
+      "When the branch tracks nothing yet, run `git branch --set-upstream-to=refs/remotes/<remote>/<target> <target>` after the push.",
+      "A push of a commit id sets no upstream.",
+      "When that command fails, as in a clone of a single branch, say so and go on: the push names its destination in full.",
+      "The covered tip is the `<push-tip>` that the look above read.",
+      "`git log --format=%h --diff-filter=A -G'^Landing: <ID> ' <covered-tip>..<push-tip> -- ':(glob).grugops/context/*/notes/*.md'` prints such a later landing.",
+      "It is part of the same look, so it ends at the commit that this push sends.",
+      "For a ticket branch, end that range at `<branch>`.",
+    ]);
+    // The human's own command for `local-main` keeps the branch name: git sets the upstream with it.
+    expect(lineOf("   **`delivery.flow: local-main`.**")).toContain("`git push -u <remote> <target>:refs/heads/<target>`");
+  });
+
+  it("R-51-22: Workflow 21 takes the commit before each of its looks: at the first push, for a new batch and for a move", () => {
+    inOrder(section(WF21, "Setup"), [
+      "Take the `<push-tip>` before the look for held tickets, as Workflow 05 step 8 says.",
+      "that look reads `refs/remotes/<remote>/<pr_base>..<push-tip>`.",
+      "Then run `git push <remote> <push-tip>:refs/heads/<target>`, and set the upstream as that step says.",
+      "The push after the human sync is this one too.",
+    ]);
+    inOrder(step(WF21, 5), [
+      "Run the first two branch checks.",
+      "Then take the `<push-tip>` as Workflow 05 step 8 says, and run the third check with it.",
+      "Compare it with the commit that `git rev-parse --verify refs/remotes/<remote>/<target>` prints.",
+      "When they differ, push per Workflow 05 step 8, and go on with the `<push-tip>` of that push.",
+      "Look for held tickets in `refs/remotes/<remote>/<pr_base>..<push-tip>` too",
+      "Say once that a ticket which lands later waits for the next batch or move.",
+      "`git log --oneline refs/remotes/<remote>/<pr_base>..<push-tip>`",
+    ]);
+    inOrder(section(WF21, "Moving the batch"), [
+      "Run step 5 of `## Steps`, with its branch checks and its stop on a held ticket.",
+      "The `<push-tip>` it took is the commit of this move.",
+      "Look for held tickets in `<headRefOid>..<push-tip>` as well",
+      "`git push <remote> <push-tip>:refs/heads/grugops/batch-<n>`",
+    ]);
+  });
+
+  it("R-51-22: no push of the model and no range of a look ends at the branch name", () => {
+    const pushes = [...`${model()}\n${WF21}`.matchAll(/`git push ([^`]*)`/g)].map((m) => m[1] as string);
+    expect(pushes.length).toBeGreaterThan(3);
+    for (const args of pushes) expect(args.startsWith("<remote> <push-tip>:refs/heads/"), args).toBe(true);
+    const ranges = [...`${WF05}\n${WF21}`.matchAll(/`([^`]*\.\.[^`]*)`/g)].map((m) => m[1] as string);
+    const byName = ranges.filter((r) => /(<pr_base>|\/<target>|<covered-tip>|<headRefOid>)\.\.\.?(refs\/heads\/)?<target>(?!-)/.test(r));
+    expect(byName.join("; ")).toBe("");
+  });
+
+  it("R-51-28: the look takes the ticket files of two lists, and the second one finds a file that only a merge commit changed", () => {
+    inOrder(model(), [
+      "The ticket files of this look are those that two commands print.",
+      "The first is `git log --format= --name-only refs/remotes/<remote>/<target>..<push-tip> -- memory-bank/plans/tickets/`.",
+      "The second is `git diff --name-only refs/remotes/<remote>/<target>...<push-tip> -- memory-bank/plans/tickets/`, with three dots.",
+      "It finds a file that only a merge commit changed.",
+      "While the remote has no `<target>` yet, every range of this look starts at `refs/remotes/<remote>/<pr_base>`.",
+      "When one of these commands fails, push nothing, because the look was not done.",
+    ]);
+  });
+
+  it("R-51-41: one rule finds a hold in any spelling, in the file and in its history, and the pull request route uses it too", () => {
+    inOrder(model(), [
+      "One rule decides, for the file as it is and for its history.",
+      "A ticket among them is held when a line of its file at `<push-tip>` names `push_main`, in any letter case.",
+      "The whole file counts, not only `## Delivery`.",
+      "It is held too when a commit of the range added or removed such a line.",
+      "`git log -p -U0 --format=%h -i -G'push_main' refs/remotes/<remote>/<target>..<push-tip> -- <ticket-file>` prints the changed lines, with `+` or `-` in front.",
+      "Only a line that reads `push_main: true` and nothing else, apart from its list mark, holds nothing.",
+      "So a line that a later landing removed still counts.",
+      "look at `refs/remotes/<remote>/<target>..<branch>` in the same way and by the same rule",
+    ]);
+    inOrder(route(), [
+      "When the ticket itself is held, by the rule of that look, the agent does not merge its pull request.",
+      "That merge would put the ticket on the remote integration branch.",
+    ]);
+    expect(WF05).not.toContain("-G'push_main: false'");
+  });
+
+  it("R-51-40: a branch that carries the landing note of another ticket does not land", () => {
+    inOrder(model(), [
+      "The body of the landing note opens with the line `Landing: <ID> <S>` under this model.",
+      "T brings no such line of another ticket.",
+      "In the diff that `git diff B T -- ':(glob).grugops/context/*/notes/*.md'` prints, each added line that starts with `Landing: ` names this ticket.",
+      "Look at the T that lands, with its landing records in it.",
+      "Another ticket's line is a missing check, because the release check would take it for a landing.",
+      "Commit that note on the branch of its own ticket instead.",
+      "After the merge, take the commit to push once.",
+    ]);
   });
 });

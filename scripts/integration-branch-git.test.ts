@@ -20,7 +20,10 @@
 // - a tag that has the name of the integration branch, beside which only the full name reads the branch (51-15);
 // - the move of a batch, the reading behind its body, and the order of the checks after the human's merge (51-07);
 // - the one command with which a named human merges a ticket, and the states another way of merging leaves (51-16);
-// - the two comparisons that find a ticket which changes what asks the human, and the order of the checkpoint values (51-16).
+// - the two comparisons that find a ticket which changes what asks the human, and the order of the checkpoint values (51-16);
+// - the one commit that a look reads and its push sends, and the look for a hold that a merge commit brought or that is
+//   spelled in another way (51-17; planner assumption PA-17, open);
+// - a landing note of another ticket on a ticket's branch (51-17).
 //
 // Git itself is under test here, not code of this repository, so no case was red before some code existed.
 //
@@ -110,19 +113,25 @@ const COMMANDS = {
   takeTargetHere: { text: "git merge --ff-only refs/remotes/<remote>/<target>", workflow: "05-pr-quality-gate.md", plan: "51-05" },
   /** The ticket files the commits of a range changed. */
   ticketFiles: {
-    text: "git log --format= --name-only refs/remotes/<remote>/<target>..refs/heads/<target> -- memory-bank/plans/tickets/",
+    text: "git log --format= --name-only refs/remotes/<remote>/<target>..<push-tip> -- memory-bank/plans/tickets/",
     workflow: "05-pr-quality-gate.md",
     plan: "51-05",
   },
-  /** The commits of a range that added or removed the line that holds a ticket. */
+  /** The ticket files that differ over a range, among them one that only a merge commit changed. */
+  ticketDiff: {
+    text: "git diff --name-only refs/remotes/<remote>/<target>...<push-tip> -- memory-bank/plans/tickets/",
+    workflow: "05-pr-quality-gate.md",
+    plan: "51-17",
+  },
+  /** The changed lines of the commits of a range that touched the key which holds a ticket. */
   holdHistory: {
-    text: "git log --format=%h -G'push_main: false' refs/remotes/<remote>/<target>..refs/heads/<target> -- <ticket-file>",
+    text: "git log -p -U0 --format=%h -i -G'push_main' refs/remotes/<remote>/<target>..<push-tip> -- <ticket-file>",
     workflow: "05-pr-quality-gate.md",
     plan: "51-05",
   },
   /** The landings of a ticket after the tip that a human's word covered. */
   laterLanding: {
-    text: "git log --format=%h --diff-filter=A -G'^Landing: <ID> ' <covered-tip>..refs/heads/<target> -- ':(glob).grugops/context/*/notes/*.md'",
+    text: "git log --format=%h --diff-filter=A -G'^Landing: <ID> ' <covered-tip>..<push-tip> -- ':(glob).grugops/context/*/notes/*.md'",
     workflow: "05-pr-quality-gate.md",
     plan: "51-14",
   },
@@ -132,7 +141,17 @@ const COMMANDS = {
   showNamed: { text: "git show <ref>:.grugops/factory.config.json", workflow: "05-pr-quality-gate.md", plan: "51-15" },
   /** The one command of a named human who merges a ticket on the local integration branch; `<T>` is the full commit id. */
   humanLand: { text: "git fetch . <T>:refs/heads/<target>", workflow: "05-pr-quality-gate.md", plan: "51-16" },
-  pushTarget: { text: "git push <remote> <target>:refs/heads/<target>", workflow: "05-pr-quality-gate.md", plan: "51-05" },
+  /** The one commit that the looks of a push read and that the push sends, `<push-tip>`. */
+  takePushTip: { text: "git rev-parse --verify refs/heads/<target>", workflow: "05-pr-quality-gate.md", plan: "51-17" },
+  pushTarget: { text: "git push <remote> <push-tip>:refs/heads/<target>", workflow: "05-pr-quality-gate.md", plan: "51-05" },
+  /** After the first push, because the push of a commit id sets no upstream. */
+  setUpstream: {
+    text: "git branch --set-upstream-to=refs/remotes/<remote>/<target> <target>",
+    workflow: "05-pr-quality-gate.md",
+    plan: "51-17",
+  },
+  /** The notes that a landing brings, among which another ticket's landing line does not belong. */
+  notesOfTip: { text: "git diff B T -- ':(glob).grugops/context/*/notes/*.md'", workflow: "05-pr-quality-gate.md", plan: "51-17" },
   /** The push of the landing records to the ticket's own branch. */
   pushTip: { text: "git push <remote> HEAD:refs/heads/<branch>", workflow: "05-pr-quality-gate.md", plan: "51-05" },
   baseInTip: { text: "git merge-base --is-ancestor refs/remotes/<remote>/<pr_base> T", workflow: "05-pr-quality-gate.md", plan: "51-05" },
@@ -154,9 +173,9 @@ const COMMANDS = {
   landingInRelease: { text: "git merge-base --is-ancestor <landing-commit> <release-commit>", workflow: "12-release.md", plan: "51-06" },
   releaseOnBase: { text: "git merge-base --is-ancestor <release-commit> refs/remotes/<remote>/<pr_base>", workflow: "12-release.md", plan: "51-06" },
   cut: { text: "git switch --no-track -c <target> refs/remotes/<remote>/<pr_base>", workflow: "21-integration-branch.md", plan: "51-07" },
-  firstPush: { text: "git push -u <remote> <target>:refs/heads/<target>", workflow: "21-integration-branch.md", plan: "51-07" },
+  firstPush: { text: "git push <remote> <push-tip>:refs/heads/<target>", workflow: "21-integration-branch.md", plan: "51-07" },
   pushBatch: {
-    text: "git push <remote> <target>:refs/heads/grugops/batch-<n>",
+    text: "git push <remote> <push-tip>:refs/heads/grugops/batch-<n>",
     workflow: "21-integration-branch.md",
     plan: "51-07",
   },
@@ -200,7 +219,7 @@ const COMMANDS = {
     plan: "51-07",
   },
   /** What a pull request from the integration branch would carry. */
-  batchList: { text: "git log --oneline refs/remotes/<remote>/<pr_base>..refs/heads/<target>", workflow: "21-integration-branch.md", plan: "51-07" },
+  batchList: { text: "git log --oneline refs/remotes/<remote>/<pr_base>..<push-tip>", workflow: "21-integration-branch.md", plan: "51-07" },
   batchBranches: {
     text: "git ls-remote --heads <remote> 'refs/heads/grugops/batch-*'",
     workflow: "21-integration-branch.md",
@@ -216,8 +235,10 @@ const COMMANDS = {
     plan: "51-07",
   },
   headInTarget: { text: "git merge-base --is-ancestor <headRefOid> refs/heads/<target>", workflow: "21-integration-branch.md", plan: "51-07" },
+  /** Whether the commit that a move pushes holds the head of the open batch. */
+  headInTip: { text: "git merge-base --is-ancestor <headRefOid> <push-tip>", workflow: "21-integration-branch.md", plan: "51-17" },
   /** What a move adds to the open pull request. */
-  moveList: { text: "git log --oneline <headRefOid>..refs/heads/<target>", workflow: "21-integration-branch.md", plan: "51-07" },
+  moveList: { text: "git log --oneline <headRefOid>..<push-tip>", workflow: "21-integration-branch.md", plan: "51-07" },
 } as const satisfies Readonly<Record<string, GitCommand>>;
 
 type CommandName = keyof typeof COMMANDS;
@@ -229,7 +250,7 @@ const NAMES: Readonly<Record<string, string>> = { "<remote>": "origin", "<pr_bas
 function argsOf(text: string, more: Readonly<Record<string, string>> = {}): string[] {
   const names = { ...NAMES, ...more };
   const filled = (word: string): string =>
-    word.replaceAll("'", "").replace(/<[^>]+>|^T$/g, (slot) => {
+    word.replaceAll("'", "").replace(/<[^>]+>|^[BT]$/g, (slot) => {
       const value = names[slot];
       if (value === undefined) throw new Error(`no value for ${slot} in "${text}"`);
       return value;
@@ -306,9 +327,31 @@ class World {
     return { status: r.status, out: r.stdout.trim() };
   }
 
+  /** The commit that a look reads and a push sends: the integration branch at the moment of this call. */
+  pushTip(cwd: string, more: Readonly<Record<string, string>> = {}): string {
+    return this.git(cwd, ...argsOf(COMMANDS.takePushTip.text, more));
+  }
+
+  /**
+   * The arguments of a command text. A case that gives no `<push-tip>` gets the one of this moment, as a run does in which
+   * nothing lands between its look and its push. The cases of R-51-22 give it, because there something does.
+   */
+  args(cwd: string, text: string, more: Readonly<Record<string, string>> = {}): string[] {
+    if (!text.includes("<push-tip>") || more["<push-tip>"] !== undefined) return argsOf(text, more);
+    return argsOf(text, { ...more, "<push-tip>": this.pushTip(cwd, more) });
+  }
+
   /** Runs one of the commands above. */
   run(cwd: string, name: CommandName, more: Readonly<Record<string, string>> = {}): Answer {
-    return this.ask(cwd, ...argsOf(COMMANDS[name].text, more));
+    return this.ask(cwd, ...this.args(cwd, COMMANDS[name].text, more));
+  }
+
+  /** The first push of an integration branch, with the command after it that makes the branch track itself. */
+  firstPush(cwd: string): void {
+    for (const name of ["firstPush", "setUpstream"] as const) {
+      const answer = this.run(cwd, name);
+      if (answer.status !== 0) throw new Error(`${name} exited ${answer.status}: ${answer.out}`);
+    }
   }
 
   /** Writes `files` and commits them on the branch that is checked out; returns the new commit. */
@@ -343,7 +386,7 @@ function withDevelop(world: World): { readonly work: string; readonly ticket: st
   const work = world.clone("work");
   expect(world.run(work, "cut").status).toBe(0);
   const ticket = world.commit(work, { "t-1.txt": "ticket 1\n" }, "land T-1");
-  expect(world.run(work, "firstPush").status).toBe(0);
+  world.firstPush(work);
   return { work, ticket };
 }
 
@@ -410,25 +453,43 @@ function withModel(): { readonly world: World; readonly work: string } {
 
 // ── The held tickets ─────────────────────────────────────────────────────────────────────────
 
-const RANGE = "refs/remotes/<remote>/<target>..refs/heads/<target>";
+const RANGE = "refs/remotes/<remote>/<target>..<push-tip>";
 const HOLD = "push_main: false";
 const ticketFile = (id: string): string => `memory-bank/plans/tickets/${id}.md`;
 /** A ticket file; `held` gives it the line that holds it. */
 const ticketText = (status: string, held: boolean): string =>
   `---\nstatus: ${status}\n---\n## Acceptance criteria\n- it works\n${held ? `\n## Delivery\n${HOLD}\n` : ""}`;
 
-/** The ticket files that changed in `range`, a range as the workflow text writes it. */
-function changedTickets(world: World, cwd: string, range: string = RANGE, more: Readonly<Record<string, string>> = {}): string[] {
-  const answer = world.read(cwd, ...argsOf(COMMANDS.ticketFiles.text.replace(RANGE, range), more));
+/** The paths that one of the two list commands of the look prints for `range`, a range as the workflow text writes it. */
+function listed(world: World, cwd: string, name: "ticketFiles" | "ticketDiff", range: string = RANGE, more: Readonly<Record<string, string>> = {}): string[] {
+  const text = name === "ticketFiles" ? COMMANDS[name].text.replace(RANGE, range) : COMMANDS[name].text.replace(RANGE.replace("..", "..."), range.replace("..", "..."));
+  const answer = world.read(cwd, ...world.args(cwd, text, more));
   expect(answer.status, answer.out).toBe(0);
-  return [...new Set(answer.out.split(/\r?\n/).filter((l) => l !== ""))].sort();
+  return answer.out.split(/\r?\n/).filter((l) => l !== "");
 }
 
-/** How many commits of `range` added or removed the holding line in `file`. */
-function holdCommits(world: World, cwd: string, file: string, range: string = RANGE, more: Readonly<Record<string, string>> = {}): number {
-  const answer = world.ask(cwd, ...argsOf(COMMANDS.holdHistory.text.replace(RANGE, range), { ...more, "<ticket-file>": file }));
+/** The ticket files of the look: those that one of its two lists prints. */
+function changedTickets(world: World, cwd: string, range: string = RANGE, more: Readonly<Record<string, string>> = {}): string[] {
+  return [...new Set((["ticketFiles", "ticketDiff"] as const).flatMap((name) => listed(world, cwd, name, range, more)))].sort();
+}
+
+/** The one rule for a line: it holds when it names the key in any letter case, unless it says `push_main: true` and nothing else. */
+const holds = (line: string): boolean => /push_main/i.test(line) && !/^\s*(?:[-*+]\s+)?push_main: true\s*$/.test(line);
+
+/** The lines that hold among those which the commits of `range` added to `file` or took out of it. */
+function holdLines(world: World, cwd: string, file: string, range: string = RANGE, more: Readonly<Record<string, string>> = {}): string[] {
+  const answer = world.ask(cwd, ...world.args(cwd, COMMANDS.holdHistory.text.replace(RANGE, range), { ...more, "<ticket-file>": file }));
   expect(answer.status, answer.out).toBe(0);
-  return answer.out.split(/\r?\n/).filter((l) => l !== "").length;
+  return answer.out.split(/\r?\n/).filter((l) => /^[-+](?!--|\+\+)/.test(l) && holds(l.slice(1)));
+}
+
+/** The whole look: the held tickets among the files of `range`, by the file at the end of the range and by its history. */
+function heldTickets(world: World, cwd: string, range: string = RANGE, more: Readonly<Record<string, string>> = {}): string[] {
+  const names = { "<push-tip>": world.pushTip(cwd), ...more };
+  const tip = range.slice(range.indexOf("..") + 2).replace(/<[^>]+>/g, (slot) => names[slot as keyof typeof names] ?? slot);
+  return changedTickets(world, cwd, range, names).filter(
+    (file) => world.show(cwd, tip, file).split(/\r?\n/).some(holds) || holdLines(world, cwd, file, range, names).length > 0,
+  );
 }
 
 /** Lands the branch that `cwd` has checked out on `develop`, by squash, with a merge commit or by fast-forward. */
@@ -528,6 +589,15 @@ describe("the commands these cases run stand in the workflow text (51-04)", () =
     }
   });
 
+  it("R-51-22: Workflow 05 holds the commit of a push, the upstream after it, the second list of the look and the read of the notes; Workflow 21 holds the last check of a move (51-17)", () => {
+    const here = entries.filter((c) => c.plan === "51-17");
+    expect(here.map((c) => c.workflow)).toEqual([...Array<Workflow>(4).fill("05-pr-quality-gate.md"), "21-integration-branch.md"]);
+    for (const { text, workflow } of here) {
+      const file = workflow === "05-pr-quality-gate.md" ? GATE : BATCHES;
+      expect(file.includes(`\`${text}\``), `${workflow} does not hold \`${text}\``).toBe(true);
+    }
+  });
+
   it("Workflow 04 holds the commands of a ticket branch's start and its first push (51-06)", () => {
     const here = entries.filter((c) => c.workflow === "04-ticket-to-pr.md");
     expect(here).toHaveLength(4);
@@ -547,7 +617,7 @@ describe("the commands these cases run stand in the workflow text (51-04)", () =
   });
 
   it("Workflow 21 holds the commands of the setup, the human sync, the batch, its body, its move and the sync after the merge (51-07)", () => {
-    const here = entries.filter((c) => c.workflow === "21-integration-branch.md");
+    const here = entries.filter((c) => c.workflow === "21-integration-branch.md" && c.plan !== "51-17");
     expect(here).toHaveLength(24);
     for (const { text, plan } of here) {
       expect(plan).toBe("51-07");
@@ -572,7 +642,7 @@ describe("the integration branch and what it tracks (51-04; BRANCH-05)", () => {
     expect(world.has(world.host, DEVELOP)).toBe(false);
   });
 
-  it("the safe cut: with `--no-track` it tracks nothing, and the first push makes it track itself and leaves the remote base alone", () => {
+  it("the safe cut: with `--no-track` it tracks nothing, and the first push with the command after it makes it track itself and leaves the remote base alone", () => {
     const world = new World();
     const before = world.at(world.host, MAIN);
     const work = world.clone("work");
@@ -580,7 +650,7 @@ describe("the integration branch and what it tracks (51-04; BRANCH-05)", () => {
     expect(world.run(work, "tracked")).toEqual({ status: 0, out: "" });
     const ticket = world.commit(work, { "t-1.txt": "ticket 1\n" }, "land T-1");
 
-    expect(world.run(work, "firstPush").status).toBe(0);
+    world.firstPush(work);
     expect(world.run(work, "tracked")).toEqual({ status: 0, out: DEVELOP });
     expect(world.at(world.host, DEVELOP)).toBe(ticket);
     expect(world.at(world.host, MAIN)).toBe(before);
@@ -824,7 +894,7 @@ describe("the lookup beside an odd file and beside a second remote (51-15; R-51-
     expect(lookup(world, work, "origin").count).toEqual(["origin/main"]);
     expect(world.run(work, "fetchBase").status).toBe(0);
     expect(world.run(work, "askTarget").status).toBe(2);
-    expect(world.run(work, "firstPush").status).toBe(0);
+    world.firstPush(work);
     expect(world.run(work, "tracked")).toEqual({ status: 0, out: DEVELOP });
     // From now on `develop` tracks the remote the human named, so the note is not needed any more.
     expect(world.git(work, "for-each-ref", "--format=%(upstream:remotename)", DEVELOP)).toBe("origin");
@@ -906,7 +976,7 @@ describe("a tag or a local branch that has the name of a remote branch hides not
       land(world, work, "T-2", "--squash");
       world.git(work, ...make, "origin/develop", "develop");
       expect(changedTickets(world, work).join(" ")).toBe(ticketFile("T-2"));
-      expect(holdCommits(world, work, ticketFile("T-2"))).toBe(1);
+      expect(holdLines(world, work, ticketFile("T-2"))).toHaveLength(1);
 
       const other = world.clone("other", "-b", "develop");
       world.commit(other, { "t-3.txt": "ticket 3\n" }, "merge T-3 on the host");
@@ -968,7 +1038,10 @@ describe("a tag that has the name of the integration branch answers no check in 
 
     expect(world.read(work, ...argsOf(short("landingBase"), { T }))).toEqual({ status: 0, out: tagged });
     expect(world.read(work, ...argsOf(COMMANDS.landingBase.text, { T }))).toEqual({ status: 0, out: landed });
-    expect(world.read(work, ...argsOf(short("ticketFiles")))).toEqual({ status: 0, out: "" });
+    // Re-pinned 2026-12-27, plan 51-17 (R-51-22): the look reads a commit id, and only the command that takes it names the branch.
+    const wrong = world.read(work, ...argsOf(short("takePushTip")));
+    expect(wrong).toEqual({ status: 0, out: tagged });
+    expect(changedTickets(world, work, RANGE, { "<push-tip>": wrong.out })).toEqual([]);
     expect(changedTickets(world, work)).toEqual([ticketFile("T-2")]);
 
     // Somebody merges a ticket on the host, and the tag stands on that commit. The local branch lacks it.
@@ -1003,7 +1076,7 @@ describe("the remote integration branch (51-04)", () => {
 });
 
 describe("the integration branch before a landing and a push (51-05; BRANCH-03, D-01, D-07)", () => {
-  it("a branch that tracks `main` prints `refs/heads/main`, and nothing after the human's command; the next push makes it track itself", () => {
+  it("a branch that tracks `main` prints `refs/heads/main`, and nothing after the human's command; the next push and the command after it make it track itself", () => {
     const world = new World();
     const before = world.at(world.host, MAIN);
     const work = world.clone("work");
@@ -1013,7 +1086,7 @@ describe("the integration branch before a landing and a push (51-05; BRANCH-03, 
 
     expect(world.run(work, "trackNothing").status).toBe(0);
     expect(world.run(work, "tracked")).toEqual({ status: 0, out: "" });
-    expect(world.run(work, "firstPush").status).toBe(0);
+    world.firstPush(work);
     expect(world.run(work, "tracked")).toEqual({ status: 0, out: DEVELOP });
     expect(world.at(world.host, DEVELOP)).toBe(ticket);
     expect(world.at(world.host, MAIN)).toBe(before);
@@ -1097,7 +1170,7 @@ describe("the integration branch before a landing and a push (51-05; BRANCH-03, 
     const ticket = world.commit(work, { "t-1.txt": "ticket 1\n" }, "land T-1");
     expect(world.run(work, "askTarget").status).toBe(2);
     expect(world.run(work, "tracked")).toEqual({ status: 0, out: "" });
-    expect(world.run(work, "firstPush").status).toBe(0);
+    world.firstPush(work);
     expect(world.run(work, "askTarget").status).toBe(0);
     expect(world.at(world.host, DEVELOP)).toBe(ticket);
     expect(world.at(world.host, MAIN)).toBe(before);
@@ -1138,9 +1211,9 @@ describe("the look for held tickets (51-05; D-07, planner assumption PA-3)", () 
     land(world, work, "T-3", "--no-ff");
     expect(changedTickets(world, work)).toEqual([ticketFile("T-2"), ticketFile("T-3")]);
     expect(world.show(work, "develop", ticketFile("T-2"))).toContain(HOLD);
-    expect(holdCommits(world, work, ticketFile("T-2"))).toBeGreaterThan(0);
+    expect(holdLines(world, work, ticketFile("T-2")).length).toBeGreaterThan(0);
     expect(world.show(work, "develop", ticketFile("T-3"))).not.toContain(HOLD);
-    expect(holdCommits(world, work, ticketFile("T-3"))).toBe(0);
+    expect(holdLines(world, work, ticketFile("T-3"))).toHaveLength(0);
 
     expect(world.run(work, "pushTarget").status).toBe(0);
     expect(changedTickets(world, work)).toEqual([]);
@@ -1156,7 +1229,7 @@ describe("the look for held tickets (51-05; D-07, planner assumption PA-3)", () 
     const more = { "<branch>": branch };
     expect(changedTickets(world, work, range, more)).toEqual([ticketFile("T-2"), ticketFile("T-4")]);
     expect(world.show(work, branch, ticketFile("T-2"))).toContain(HOLD);
-    expect(holdCommits(world, work, ticketFile("T-2"), range, more)).toBeGreaterThan(0);
+    expect(holdLines(world, work, ticketFile("T-2"), range, more).length).toBeGreaterThan(0);
 
     world.git(work, "push", "-q", "origin", `${branch}:refs/heads/${branch}`);
     expect(world.show(world.host, `refs/heads/${branch}`, "T-2.txt")).toBe("work of T-2");
@@ -1172,16 +1245,16 @@ describe("the look for held tickets (51-05; D-07, planner assumption PA-3)", () 
     land(world, work, "T-5", "--squash");
     expect(world.show(work, "develop", ticketFile("T-2"))).not.toContain(HOLD);
     expect(changedTickets(world, work)).toEqual([ticketFile("T-2")]);
-    expect(holdCommits(world, work, ticketFile("T-2"))).toBe(2);
+    expect(holdLines(world, work, ticketFile("T-2"))).toHaveLength(2);
   });
 
   for (const style of ["--squash", "--no-ff", "--ff-only"] as const) {
     it(`R-51-21: a word for a held plan covers the plan and a later change of its status, and the work that lands after it (${style}) is held again`, () => {
       const world = new World();
       const { work } = withDevelop(world);
-      const later = (range = "refs/heads/<target>", more: Readonly<Record<string, string>> = {}): string[] => {
-        const text = COMMANDS.laterLanding.text.replace("..refs/heads/<target>", `..${range}`);
-        const answer = world.ask(work, ...argsOf(text, { "<ID>": "T-7", "<covered-tip>": covered, ...more }));
+      const later = (range = "<push-tip>", more: Readonly<Record<string, string>> = {}): string[] => {
+        const text = COMMANDS.laterLanding.text.replace("..<push-tip>", `..${range}`);
+        const answer = world.ask(work, ...world.args(work, text, { "<ID>": "T-7", "<covered-tip>": covered, ...more }));
         expect(answer.status, answer.out).toBe(0);
         return answer.out.split(/\r?\n/).filter((l) => l !== "");
       };
@@ -1215,9 +1288,195 @@ describe("the look for held tickets (51-05; D-07, planner assumption PA-3)", () 
     startTicket(world, work, "T-1", true);
     land(world, work, "T-1", "--squash");
     expect(world.run(work, "askTarget").status).toBe(2);
-    const range = "refs/remotes/<remote>/<pr_base>..refs/heads/<target>";
+    const range = "refs/remotes/<remote>/<pr_base>..<push-tip>";
     expect(changedTickets(world, work, range)).toEqual([ticketFile("T-1")]);
-    expect(holdCommits(world, work, ticketFile("T-1"), range)).toBeGreaterThan(0);
+    expect(holdLines(world, work, ticketFile("T-1"), range).length).toBeGreaterThan(0);
+  });
+});
+
+// Plan 51-17 (2026-12-27): the look and the push of one run name the same commit, and the look finds a hold that a merge
+// commit brought or that is spelled in another way. A named human ruled that these items are fixed (51-14-RULINGS.md). That a
+// line anywhere in the ticket holds it is the planner assumption PA-17, which no human has ruled on.
+describe("the look and the push read one commit, and the look finds every hold (51-17; R-51-22, R-51-28, R-51-41)", () => {
+  const FROM_BASE = "refs/remotes/<remote>/<pr_base>..<push-tip>";
+  const work2 = "T-2.txt";
+  /** Whether the host has the work of T-2, the held ticket, on `ref`. */
+  const reached = (world: World, ref: string): boolean => world.has(world.host, `${ref}:${work2}`);
+  /** Another agent in the same clone lands T-2, which a human holds back. */
+  const landHeld = (world: World, work: string): void => {
+    startTicket(world, work, "T-2", true);
+    land(world, work, "T-2", "--squash");
+  };
+
+  /** Each push of the model: the host's branch, the range of its look, and the one push command. */
+  const ROUTES = [
+    { name: "the integration branch", ref: DEVELOP, range: RANGE, push: "pushTarget", more: {}, first: false },
+    { name: "a new batch branch", ref: BATCH, range: FROM_BASE, push: "pushBatch", more: { "<n>": "1" }, first: false },
+    { name: "the first push of a new integration branch", ref: DEVELOP, range: FROM_BASE, push: "firstPush", more: {}, first: true },
+  ] as const;
+
+  /** A clone with T-1 landed; `develop` is on the host already, or not yet. */
+  const start = (first: boolean): { readonly world: World; readonly work: string } => {
+    const world = new World();
+    const work = world.clone("work");
+    expect(world.run(work, "cut").status).toBe(0);
+    if (!first) world.firstPush(work);
+    startTicket(world, work, "T-1", false);
+    land(world, work, "T-1", "--squash");
+    return { world, work };
+  };
+
+  for (const { name, ref, range, push, more, first } of ROUTES) {
+    it(`R-51-22: ${name}: a held ticket that lands between the look and the push goes out by the branch name and not by the commit of the look, and the next look finds it`, () => {
+      // By the branch name, as the text gave it before.
+      const old = start(first);
+      expect(heldTickets(old.world, old.work, range)).toEqual([]);
+      landHeld(old.world, old.work);
+      expect(old.world.ask(old.work, "push", "origin", `develop:${ref}`).status).toBe(0);
+      expect(reached(old.world, ref)).toBe(true);
+
+      // By the commit that the look read.
+      const { world, work } = start(first);
+      const tip = { "<push-tip>": world.pushTip(work) };
+      expect(heldTickets(world, work, range, tip)).toEqual([]);
+      landHeld(world, work);
+      expect(world.run(work, push, { ...more, ...tip }).status).toBe(0);
+      expect(world.at(world.host, ref)).toBe(tip["<push-tip>"]);
+      expect(reached(world, ref)).toBe(false);
+      expect(heldTickets(world, work, range)).toEqual([ticketFile("T-2")]);
+    });
+  }
+
+  it("R-51-22: a move of an open batch: the held ticket that lands after the look stays here, and the checks before the push read the same commit", () => {
+    const { world, work } = start(false);
+    const head = { "<headRefOid>": world.pushTip(work) };
+    expect(world.run(work, "pushBatch", { "<n>": "1" }).status).toBe(0);
+    startTicket(world, work, "T-3", false);
+    land(world, work, "T-3", "--squash");
+    const tip = { "<push-tip>": world.pushTip(work) };
+    const range = "<headRefOid>..<push-tip>";
+    expect(heldTickets(world, work, range, { ...head, ...tip })).toEqual([]);
+    landHeld(world, work);
+    expect(world.run(work, "headInTip", { ...head, ...tip }).status).toBe(0);
+    expect(world.run(work, "moveList", { ...head, ...tip }).out).toMatch(/^[0-9a-f]+ land T-3$/);
+    expect(world.run(work, "pushBatch", { "<n>": "1", ...tip }).status).toBe(0);
+    expect(world.at(world.host, BATCH)).toBe(tip["<push-tip>"]);
+    expect(reached(world, BATCH)).toBe(false);
+    expect(heldTickets(world, work, range, { "<headRefOid>": tip["<push-tip>"] })).toEqual([ticketFile("T-2")]);
+  });
+
+  it("R-51-22: the push of a commit id sets no upstream, the command after it sets one, and in a clone of a single branch that command fails while the push went out", () => {
+    const { world, work } = start(true);
+    expect(world.run(work, "firstPush").status).toBe(0);
+    expect(world.run(work, "tracked")).toEqual({ status: 0, out: "" });
+    expect(world.run(work, "setUpstream").status).toBe(0);
+    expect(world.run(work, "tracked")).toEqual({ status: 0, out: DEVELOP });
+
+    const narrow = world.clone("narrow", "--single-branch", "-b", "main");
+    expect(world.run(narrow, "fetchTarget").status).toBe(0);
+    expect(world.run(narrow, "cutFromRemote").status).toBe(0);
+    const next = world.commit(narrow, { "t-9.txt": "ticket 9\n" }, "land T-9");
+    expect(world.run(narrow, "pushTarget").status).toBe(0);
+    expect(world.run(narrow, "setUpstream").status).not.toBe(0);
+    expect(world.at(world.host, DEVELOP)).toBe(next);
+  });
+
+  /** `develop` gets a merge commit that alone changes `files`; the merged branch changes another file. */
+  const mergeWith = (world: World, cwd: string, files: Readonly<Record<string, string>>): void => {
+    world.git(cwd, "switch", "-q", "--no-track", "-c", "grugops/ticket-to-pr-T-8", "develop");
+    world.commit(cwd, { "T-8.txt": "work of T-8\n" }, "work on T-8");
+    world.git(cwd, "switch", "-q", "develop");
+    world.git(cwd, "merge", "-q", "--no-ff", "--no-commit", "grugops/ticket-to-pr-T-8");
+    world.commit(cwd, files, "land T-8");
+  };
+
+  it("R-51-28: a hold that only a merge commit brought is not in the list of `git log`, the list of `git diff` finds the file, and so does a first push from the base", () => {
+    const { world, work } = start(false);
+    expect(world.run(work, "pushTarget").status).toBe(0);
+    mergeWith(world, work, { [ticketFile("T-1")]: ticketText("ready-for-uat", true) });
+    expect(listed(world, work, "ticketFiles")).toEqual([]);
+    expect(listed(world, work, "ticketDiff")).toEqual([ticketFile("T-1")]);
+    expect(holdLines(world, work, ticketFile("T-1"))).toEqual([]);
+    expect(heldTickets(world, work)).toEqual([ticketFile("T-1")]);
+
+    const fresh = new World({ "readme.txt": "start\n", [ticketFile("T-1")]: ticketText("ready-for-dev", false) });
+    const clone = fresh.clone("work");
+    expect(fresh.run(clone, "cut").status).toBe(0);
+    mergeWith(fresh, clone, { [ticketFile("T-1")]: ticketText("ready-for-dev", true) });
+    expect(listed(fresh, clone, "ticketFiles", FROM_BASE)).toEqual([]);
+    expect(listed(fresh, clone, "ticketDiff", FROM_BASE)).toEqual([ticketFile("T-1")]);
+    expect(heldTickets(fresh, clone, FROM_BASE)).toEqual([ticketFile("T-1")]);
+  });
+
+  it("R-51-28: for a ticket branch, a ticket file that changed only on the integration branch is not listed", () => {
+    const { world, work } = start(false);
+    expect(world.run(work, "pushTarget").status).toBe(0);
+    const branch = startTicket(world, work, "T-4", false);
+    world.git(work, "switch", "-q", "develop");
+    world.commit(work, { [ticketFile("T-1")]: ticketText("done", true) }, "a later change of T-1");
+    expect(world.run(work, "pushTarget").status).toBe(0);
+    const range = "refs/remotes/<remote>/<target>..<branch>";
+    expect(changedTickets(world, work, range, { "<branch>": branch })).toEqual([ticketFile("T-4")]);
+    // With two dots the list would name it.
+    expect(world.git(work, "diff", "--name-only", `refs/remotes/origin/develop..${branch}`, "--", "memory-bank/plans/tickets/")).toContain(ticketFile("T-1"));
+  });
+
+  it("R-51-41: a hold in another spelling is found in the file and, after a later landing took it out, in the history, where the old command prints nothing", () => {
+    const { world, work } = start(false);
+    const spelled = ["push_main:false", "push_main:  false", "Push_main: false"];
+    const old = (file: string): Answer =>
+      world.read(work, "log", "--format=%h", "-Gpush_main: false", "refs/remotes/origin/develop..refs/heads/develop", "--", file);
+    spelled.forEach((line, i) => {
+      const id = `T-5${i}`;
+      const file = ticketFile(id);
+      const plain = ticketText("ready-for-uat", false);
+      world.commit(work, { [file]: `${plain}\n## Delivery\n${line}\n` }, `land ${id}`);
+      expect(heldTickets(world, work), line).toContain(file);
+      world.commit(work, { [file]: plain }, `take the line out of ${id}`);
+      expect(world.show(work, DEVELOP, file)).not.toMatch(/push_main/i);
+      expect(old(file), line).toEqual({ status: 0, out: "" });
+      expect(holdLines(world, work, file), line).toEqual([`-${line}`, `+${line}`]);
+      expect(heldTickets(world, work), line).toContain(file);
+    });
+  });
+
+  it("R-51-41: a ticket whose only such line is `- push_main: true` is not held, and one that names the key in a sentence outside `## Delivery` is (PA-17, open)", () => {
+    const { world, work } = start(false);
+    const plain = ticketText("ready-for-uat", false);
+    world.commit(work, { [ticketFile("T-6")]: `${plain}\n## Delivery\n- push_main: true\n` }, "land T-6");
+    world.commit(work, { [ticketFile("T-7")]: `${plain}\n## Notes\nThis work reads push_main from the setting.\n` }, "land T-7");
+    expect(changedTickets(world, work)).toEqual(["T-1", "T-6", "T-7"].map(ticketFile));
+    expect(world.ask(work, ...world.args(work, COMMANDS.holdHistory.text, { "<ticket-file>": ticketFile("T-6") })).out).toContain("+- push_main: true");
+    expect(heldTickets(world, work)).toEqual([ticketFile("T-7")]);
+  });
+});
+
+describe("a landing note of another ticket on a ticket's branch (51-17; R-51-40)", () => {
+  /** The landing lines that the notes of the tip T add over B, the commit it shares with the integration branch. */
+  const landings = (world: World, cwd: string, T: string): string[] => {
+    const B = world.run(cwd, "landingBase", { T }).out;
+    const answer = world.read(cwd, ...argsOf(COMMANDS.notesOfTip.text, { B, T }));
+    expect(answer.status, answer.out).toBe(0);
+    return answer.out.split(/\r?\n/).filter((l) => l.startsWith("+Landing: "));
+  };
+  const note = (id: string, S: string): Readonly<Record<string, string>> => ({ [`.grugops/context/${id}/notes/landing.md`]: `---\nkind: observation\n---\nLanding: ${id} ${S}\n` });
+
+  it("R-51-40: the check prints the line of another ticket that travels with T-1, and for a branch with its own note only that note's line", () => {
+    const world = new World();
+    const { work } = withDevelop(world);
+    const S = "a".repeat(40);
+    // An earlier landing on `develop` is not part of what this branch brings.
+    world.commit(work, note("T-3", S), "landing records of T-3");
+    startTicket(world, work, "T-1", false);
+    const own = world.commit(work, note("T-1", S), "landing records of T-1");
+    expect(landings(world, work, own)).toEqual([`+Landing: T-1 ${S}`]);
+
+    const both = world.commit(work, note("T-9", S), "every note that lay in the folder");
+    expect(landings(world, work, both)).toEqual([`+Landing: T-1 ${S}`, `+Landing: T-9 ${S}`]);
+    // Without the check, the search of the release finds a landing of T-9, whose work is in no commit.
+    land(world, work, "T-1", "--squash");
+    expect(world.run(work, "newestLanding", { "<ID>": "T-9" }).out).toBe(world.at(work, DEVELOP));
+    expect(world.has(work, `${DEVELOP}:T-9.txt`)).toBe(false);
   });
 });
 
@@ -1430,7 +1689,7 @@ describe("every way to set the model up or to change it ends with equal copies (
     const world = new World({ "readme.txt": "start\n", [CONFIG]: config(OLD) });
     const work = world.clone("work");
     expect(world.run(work, "cut").status).toBe(0);
-    expect(world.run(work, "firstPush").status).toBe(0);
+    world.firstPush(work);
     return { world, work };
   };
 
@@ -1615,7 +1874,7 @@ describe("a batch, its move and its merge (51-07; D-09 to D-12, BRANCH-04, BRANC
     const { work, ticket } = withDevelop(world);
     expect(world.run(work, "pushBatch", first).status).toBe(0);
     const head = { "<headRefOid>": ticket };
-    const range = "<headRefOid>..refs/heads/<target>";
+    const range = "<headRefOid>..<push-tip>";
     expect(changedTickets(world, work, range, head)).toEqual([]);
     expect(world.run(work, "moveList", head)).toEqual({ status: 0, out: "" });
 
@@ -1624,7 +1883,7 @@ describe("a batch, its move and its merge (51-07; D-09 to D-12, BRANCH-04, BRANC
     expect(world.run(work, "headInTarget", head).status).toBe(0);
     expect(world.run(work, "moveList", head).out).toMatch(/^[0-9a-f]+ land T-2$/);
     expect(changedTickets(world, work, range, head)).toEqual([ticketFile("T-2")]);
-    expect(holdCommits(world, work, ticketFile("T-2"), range, head)).toBeGreaterThan(0);
+    expect(holdLines(world, work, ticketFile("T-2"), range, head).length).toBeGreaterThan(0);
 
     expect(world.ask(world.host, "cat-file", "-e", `${BATCH}:T-2.txt`).status).not.toBe(0);
     expect(world.run(work, "pushBatch", first).status, "git itself does not stop the move").toBe(0);
@@ -1714,7 +1973,7 @@ describe("a batch, its move and its merge (51-07; D-09 to D-12, BRANCH-04, BRANC
     const work = world.clone("work");
     expect(world.run(work, "cut").status).toBe(0);
     const tip = world.commit(work, { "shared.txt": "ticket 1\n" }, "land T-1");
-    expect(world.run(work, "firstPush").status).toBe(0);
+    world.firstPush(work);
     expect(world.run(work, "pushBatch", first).status).toBe(0);
     const human = world.clone("human");
     world.git(human, "merge", "-q", "--squash", "origin/grugops/batch-1");
