@@ -5,16 +5,16 @@ milestone_name: Branching, safe runs and roadmap
 current_phase: 51
 current_phase_name: Branching model
 status: executing
-stopped_at: Completed 51-08-PLAN.md
-last_updated: "2026-12-27T14:30:34.360Z"
+stopped_at: Completed 51-09-PLAN.md
+last_updated: "2026-12-27T15:00:05.936Z"
 last_activity: 2026-12-27
 last_activity_desc: Phase 51 execution started
-state_head: 72a3f70a1f3f5862dcceefaaa7019766d692044e
+state_head: 170c0742b48f8627bec34cdb114acb184fc94e2e
 progress:
   total_phases: 5
   completed_phases: 1
   total_plans: 62
-  completed_plans: 56
+  completed_plans: 57
   percent: 20
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-25 after Phase 50)
 ## Current Position
 
 Phase: 51 (Branching model) — EXECUTING
-Plan: 9 of 14
+Plan: 10 of 14
 Status: Ready to execute
 Last activity: 2026-12-27 — Phase 51 execution started
 
@@ -1100,6 +1100,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 51 P06 | 25 min | 3 tasks | 10 files |
 | Phase 51 P07 | 12 min | 2 tasks | 3 files |
 | Phase 51 P08 | 16 min | 2 tasks | 23 files |
+| Phase 51 P09 | 25 min | 3 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -3185,6 +3186,8 @@ Recent decisions affecting current work:
 - [Phase 51]: 51-07: after the human's merge the remote integration branch is taken in before the fast-forward from the base; no agent merges the base in outside a ticket. PA-6 is in the draft as a rule and still waits for a human
 - [Phase 51]: 51-08: Workflow 21 is in the kit as the 22nd workflow, with the text of plan 51-07 unchanged; every count moved to the number its gate printed
 - [Phase 51]: 51-08: the seven stop bullets of Workflow 21 carry no checkpoint tag, because no dial value lets an agent go past any of them (WORKFLOW_STOP_BULLET_COUNT 76)
+- [Phase 51]: 51-09: on an empty remote a human creates the base with a push of the first commit, because an agent never pushes to pr_base
+- [Phase 51]: 51-09: under github-flow a default branch other than main is written as target, because the default target is main
 
 ### Pending Todos
 
@@ -3642,8 +3645,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-27T14:30:32.959Z
-Stopped at: Completed 51-08-PLAN.md
+Last session: 2026-12-27T15:00:04.474Z
+Stopped at: Completed 51-09-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
