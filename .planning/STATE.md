@@ -5,16 +5,16 @@ milestone_name: Branching, safe runs and roadmap
 current_phase: 51
 current_phase_name: Branching model
 status: executing
-stopped_at: Completed 51-02-PLAN.md
-last_updated: "2026-12-27T12:17:31.106Z"
+stopped_at: Completed 51-03-PLAN.md
+last_updated: "2026-12-27T12:38:11.228Z"
 last_activity: 2026-12-27
 last_activity_desc: Phase 51 execution started
-state_head: aa739d1543bb07c158d3f0d0873d72325198d906
+state_head: 33222d36dc3cd243a10aa072ce4c0d53d0311d7a
 progress:
   total_phases: 5
   completed_phases: 1
   total_plans: 62
-  completed_plans: 50
+  completed_plans: 51
   percent: 20
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-25 after Phase 50)
 ## Current Position
 
 Phase: 51 (Branching model) — EXECUTING
-Plan: 3 of 14
+Plan: 4 of 14
 Status: Ready to execute
 Last activity: 2026-12-27 — Phase 51 execution started
 
@@ -1094,6 +1094,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 50 P24 | 3h 20m | 3 tasks | 5 files |
 | Phase 51 P01 | 60 min | 3 tasks | 12 files |
 | Phase 51 P02 | 1h 36m | 2 tasks | 4 files |
+| Phase 51 P03 | 18 min | 3 tasks | 12 files |
 
 ## Accumulated Context
 
@@ -3167,6 +3168,8 @@ Recent decisions affecting current work:
 - [Phase 51]: 51-01: delivery.model is compared with flow, merger and push_main and never fills in a key; the refused branch-name prefixes are matched without letter case
 - [Phase 51]: 51-02: --pr-base prints its own integration-base line (met, not met, UNKNOWN - verify); the strict table, the counts and the exit codes do not change
 - [Phase 51]: 51-02: a merge-commit conflict counts even from a ruleset the account can bypass; a floor item counts only from a source it cannot bypass
+- [Phase 51]: 51-03: under integration-branch 22 push rules for force pushes and pushes that name pr_base replace the 3 broad ones; the gh pr merge rules stay (74 rules)
+- [Phase 51]: 51-03: a push rule of an earlier pr_base or model is found through the ledger and its shape, reported as left, and never removed by the installer
 
 ### Pending Todos
 
@@ -3624,8 +3627,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-27T12:17:29.669Z
-Stopped at: Completed 51-02-PLAN.md
+Last session: 2026-12-27T12:38:09.812Z
+Stopped at: Completed 51-03-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
