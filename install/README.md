@@ -2502,6 +2502,21 @@ repository settings. That setting does not apply to a branch with a required mer
 ([Managing auto-merge for pull requests in your repository](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-auto-merge-for-pull-requests-in-your-repository)).
 Workflow 21 tells the agent never to turn auto-merge on, and to stop when it finds it on.
 
+**GitHub Actions.** The agent pushes landed tickets before you read the batch, and a workflow file
+that a ticket brought can run at that push. It then works with the repository's own `GITHUB_TOKEN`, not
+with the account the agent uses, so the check of the base says nothing about that token. Whether such a
+run can approve or merge a batch in your repository is `UNKNOWN - verify`. Two settings narrow it. Both
+stand under Settings, Actions, General, "Workflow permissions". The first one is the default
+permissions of `GITHUB_TOKEN`: keep the restricted choice, which can only read. The second one is
+"Allow GitHub Actions to create and approve pull requests": leave it off. GitHub documents both as the
+default of a new repository in a personal account. In an organization, a new repository takes over the
+organization's settings
+([Managing GitHub Actions settings for a repository](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository)).
+The first setting is a default, not a lock: that page also says that a workflow file can ask for more
+permissions than the default. So Workflow 05 lets a ticket that changes a CI file land only after a
+Security/NFR review. An agent does that review. To read such a change yourself before it lands,
+write `review: manual` in the `## Delivery` section of that ticket.
+
 ##### When you are the only owner
 
 GitHub does not let the author of a pull request approve it
