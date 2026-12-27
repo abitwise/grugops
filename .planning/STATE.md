@@ -5,16 +5,16 @@ milestone_name: Branching, safe runs and roadmap
 current_phase: 51
 current_phase_name: Branching model
 status: executing
-stopped_at: Completed 51-15-PLAN.md
-last_updated: "2026-12-27T21:27:54.046Z"
+stopped_at: Completed 51-16-PLAN.md
+last_updated: "2026-12-27T22:21:43.703Z"
 last_activity: 2026-12-27
 last_activity_desc: Phase 51 execution started
-state_head: 620ce50044588a759897ac0b7911c68bdc4c5523
+state_head: e42348eff1a8f0d992c274ce3397fa6675a5152d
 progress:
   total_phases: 5
   completed_phases: 1
   total_plans: 69
-  completed_plans: 63
+  completed_plans: 64
   percent: 20
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-25 after Phase 50)
 ## Current Position
 
 Phase: 51 (Branching model) — EXECUTING
-Plan: 16 of 21
+Plan: 17 of 21
 Status: Ready to execute
 Last activity: 2026-12-27 — Phase 51 execution started
 
@@ -1107,6 +1107,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 51 P13 | 46 min | 2 tasks | 11 files |
 | Phase 51 P14 | 2h 32min | 2 tasks | 15 files |
 | Phase 51 P15 | 38min | 2 tasks | 10 files |
+| Phase 51 P16 | 52min | 2 tasks | 12 files |
 
 ## Accumulated Context
 
@@ -3209,6 +3210,8 @@ Recent decisions affecting current work:
 - [Phase 51]: 51-15: R-51-53: reads of the integration branch in Workflows 04, 05, 12 and 21 use refs/heads/<target>; the first argument of the upstream check stays short, because git refuses the full name there
 - [Phase 51]: 51-15: R-51-27: the decision note of Workflow 00 step 12 is where the lookup finds the remote that the human named
 - [Phase 51]: 51-15: PA-16 is still open, no human has ruled on it: a setting that stands twice in one copy stops a landing under integration-branch only
+- [Phase 51]: R-51-52 (51-16): under integration-branch a named human merges each ticket that changes a CI file, the one exception to D-06, by the ruling of 2026-12-27; a changed script that an existing CI file calls is not found
+- [Phase 51]: R-51-10, R-51-18, R-51-17 (51-16): merger human ends in one local command a human runs; under the model a changed ask-rule file or a looser checkpoint is a missing check; no text in a ticket or a comment changes a gate, a setting or the merger. PA-7 to PA-11 and PA-15 stay open
 
 ### Pending Todos
 
@@ -3666,8 +3669,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-27T21:27:52.471Z
-Stopped at: Completed 51-15-PLAN.md
+Last session: 2026-12-27T22:21:42.181Z
+Stopped at: Completed 51-16-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
