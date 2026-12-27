@@ -6553,8 +6553,8 @@ describe("Workflow 21 takes a batch to the base through a pull request a human m
       const told = WF21.replace(/\n+/g, " ").split(/(?<=[.:])\s+/).filter((s) => /\breset|\brebas|\bforce|--hard|-f\b/i.test(s));
       expect(told).toEqual([
         // Added 2026-12-27, plan 51-17 (R-51-29): two sentences on a history that somebody else rewrote on the host.
-        "When a line ends with `forced-update`, tell the human before you give the commands, because the merge can bring back commits that somebody removed.",
-        "**A rewritten integration branch.** It holds when git refused the fetch of `<target>` as `non-fast-forward`, or when the human says that a `forced-update` line shows a rewrite nobody has settled.",
+        "When a line ends with `forced-update`, tell the human first, because the merge can bring back removed commits.",
+        "It holds too when the human says that a `forced-update` line shows a rewrite nobody has settled.",
         "Say that a human reviews and merges it, with a merge commit, not squash and not rebase.",
         "- Exit `1` on a merged pull request means that it was squashed or rebased.",
         "Never reset, rebase or force-push the integration branch or a batch branch.",
@@ -7403,24 +7403,24 @@ describe("the gap round: one push address, and a remote branch that is gone or w
   it("R-51-19: Workflow 21 calls a branch new only without an old copy, and gives a named human the commands for both answers", () => {
     inOrder(setup(), [
       "The branch is new when there is no local `<target>` and the question to the remote in Workflow 05 step 7 exits `2`.",
-      "It is new only when this clone holds no old copy either: `git show-ref --verify --quiet refs/remotes/<remote>/<target>` exits `1`.",
-      "With an old copy, go to \"A deleted integration branch\" below.",
+      "This clone holds no old copy of it either: `git show-ref --verify --quiet refs/remotes/<remote>/<target>` exits `1`.",
+      "With an old copy, see \"A deleted integration branch\" below.",
       "Create it from the fetched base with",
       DELETED,
     ]);
     const text = part(DELETED, REWRITTEN);
     inOrder(text, [
-      "It holds when the remote has no `<target>`, and this clone still holds an old copy with commits that the local branch lacks.",
+      "It holds when the remote has no `<target>`, and this clone still holds an old copy with commits the local branch lacks.",
       "Until a named human answers, no ticket lands and nothing is pushed.",
       "Record the `observation` and name the owner as in the human sync.",
       "Show the human the list of the second branch check, and ask whether that work stays or goes.",
       "Run no `git fetch <remote>` before the answer, because it can remove the old copy.",
-      "- The work stays: the human runs `git switch <target>` and `git merge refs/remotes/<remote>/<target>` in this folder.",
+      "- The work stays: the human runs `git switch <target>` and `git merge refs/remotes/<remote>/<target>`.",
       "Without a local `<target>`, `git switch --no-track -c <target> refs/remotes/<remote>/<target>` is enough.",
-      "- The work goes: the human runs `git branch --no-track <target>-dropped refs/remotes/<remote>/<target>`, which keeps the commits in this clone under another name.",
+      "- The work goes: the human runs `git branch --no-track <target>-dropped refs/remotes/<remote>/<target>`, which keeps the commits under another name.",
       "Then the human runs `git update-ref -d refs/remotes/<remote>/<target>`.",
-      "The old copy is gone, and the second branch check passes.",
-      "These commands are the human's, like those of the human sync.",
+      "The second branch check then passes.",
+      "- An agent runs none of these commands.",
       "- Record a `decision` note, stamped with that human, with the answer and both commits. Then run this section again.",
     ]);
   });
@@ -7432,8 +7432,8 @@ describe("the gap round: one push address, and a remote branch that is gone or w
       "The integration-branch workflow names the way out.",
     ]);
     inOrder(part("**The human sync.**", DELETED), [
-      "In case (c), first run `git log -g --format=%gs refs/remotes/<remote>/<target>` yourself.",
-      "When a line ends with `forced-update`, tell the human before you give the commands, because the merge can bring back commits that somebody removed.",
+      "In case (c), first run `git log -g --format=%gs refs/remotes/<remote>/<target>`.",
+      "When a line ends with `forced-update`, tell the human first, because the merge can bring back removed commits.",
       "Give the human these commands with the names filled in",
     ]);
   });
@@ -7441,18 +7441,19 @@ describe("the gap round: one push address, and a remote branch that is gone or w
   it("R-51-29: a named human says which history holds, both answers have their commands, and no commit is lost", () => {
     const text = part(REWRITTEN, "**Later changes.**");
     inOrder(text, [
-      "It holds when git refused the fetch of `<target>` as `non-fast-forward`, or when the human says that a `forced-update` line shows a rewrite nobody has settled.",
+      "It holds when git refused the fetch of `<target>` as `non-fast-forward`.",
+      "It holds too when the human says that a `forced-update` line shows a rewrite nobody has settled.",
       "Until a named human says which history holds, no ticket lands, no batch opens and nothing is pushed.",
-      "Record the `observation` and name the owner as in the human sync.",
+      "Record the `observation` and the owner as above.",
       "- The old history holds: the human puts it back on the host.",
       "Then the human runs the first command below, and this section runs again.",
-      "- The new history holds: give the human these commands to run in this folder:",
-      "`git fetch <remote> +refs/heads/<target>:refs/remotes/<remote>/<target>`, `git switch --detach`, `git branch -m <target> <target>-before-rewrite` and `git switch --no-track -c <target> refs/remotes/<remote>/<target>`.",
+      "- The new history holds: the human runs four commands in this folder.",
+      "The first two are `git fetch <remote> +refs/heads/<target>:refs/remotes/<remote>/<target>` and `git switch --detach`.",
+      "Then come `git branch -m <target> <target>-before-rewrite` and `git switch --no-track -c <target> refs/remotes/<remote>/<target>`.",
       "- Nothing is lost. `git log --oneline refs/heads/<target>..refs/heads/<target>-before-rewrite` prints what only the old branch holds.",
       "Name the tickets among these commits.",
-      "The human says for each whether it lands again, and it then lands as a ticket, through Workflow 05.",
-      "These commands are the human's, like those of the human sync.",
-      "- Record a `decision` note, stamped with that human, with both commits. Then run this section again.",
+      "The human says for each whether it lands again, as a ticket through Workflow 05.",
+      "- An agent runs none of these commands. Record a `decision` note, stamped with that human, with both commits. Then run this section again.",
     ]);
   });
 
