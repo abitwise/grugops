@@ -29,7 +29,6 @@ key-files:
   modified: []
 
 key-decisions:
-  - "A known risk is recorded as a gap, not as a residual, where one more read in the text would refuse it"
   - "Findings stand in 51-11-RED-TEAM.md only; every other text of this plan gives counts, so that plan 51-12 works out its own attacks"
 
 patterns-established: []
@@ -47,7 +46,7 @@ coverage:
     human_judgment: true
     rationale: "The severities and dispositions are proposals of the executor. Plan 51-13 fixes, and plan 51-14 asks a named human"
 
-duration: 14 min
+duration: 11 min
 completed: 2026-12-27
 ---
 
@@ -57,9 +56,9 @@ completed: 2026-12-27
 
 ## Performance
 
-- **Duration:** about 14 min
+- **Duration:** about 11 min
 - **Started:** 2026-12-27T15:39Z
-- **Completed:** 2026-12-27T15:53Z
+- **Completed:** 2026-12-27T15:50Z
 - **Tasks:** 2
 - **Files:** 1 created
 
@@ -103,7 +102,7 @@ Not run: vitest, by instruction. Not tried: anything on GitHub, an agent that fo
 
 ## Decisions Made
 
-Two choices inside the plan's room, listed under `key-decisions`. None is a ruling by a human. The dispositions in the record are proposals.
+One choice inside the plan's room, listed under `key-decisions`. It is not a ruling by a human. The dispositions in the record are proposals.
 
 ## Deviations from Plan
 
