@@ -4799,6 +4799,36 @@ describe("delivery config arm (47.1-01)", () => {
     expect(r.status).toBe(0);
   });
 
+  // (Plan 51-01, BRANCH-01, BRANCH-02) `delivery.model` is a checked label and `delivery.pr_base` names the branch the
+  // git host protects. The first case is the one right shape of integration-branch, the second the pairing it refuses.
+  it("an integration-branch setting with its protected base passes (51-01)", () => {
+    const r = runFixture(
+      kitWithDelivery({ model: "integration-branch", flow: "local-main", merger: "agent", target: "develop", pr_base: "main" }),
+    );
+    expect(out(r)).toContain("ALL CHECKS PASSED");
+    expect(r.status).toBe(0);
+  });
+
+  it("integration-branch with push_main true is refused by one line naming delivery.model and delivery.push_main (51-01)", () => {
+    const r = runFixture(
+      kitWithDelivery({
+        model: "integration-branch",
+        flow: "local-main",
+        merger: "agent",
+        push_main: true,
+        target: "develop",
+        pr_base: "main",
+      }),
+    );
+    expect(r.status).not.toBe(0);
+    const lines = out(r)
+      .split("\n")
+      .filter((l) => l.includes("agent-factory/config/factory.config.json:") && l.includes("delivery."));
+    expect(lines, out(r)).toHaveLength(1);
+    expect(lines[0]).toContain("delivery.model");
+    expect(lines[0]).toContain("delivery.push_main");
+  });
+
   it("refuses an unknown delivery key by name and quotes the six allowed keys", () => {
     const r = runFixture(kitWithDelivery({ flow: "pr", flow_mode: "fast" }));
     expect(r.status).not.toBe(0);
