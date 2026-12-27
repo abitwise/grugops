@@ -277,6 +277,28 @@ function withModel(): { readonly world: World; readonly work: string } {
 
 // ── The cases ────────────────────────────────────────────────────────────────────────────────
 
+/** The text of the gate workflow, which has to hold the commands of its own that these cases run. */
+const GATE = readFileSync(join(import.meta.dirname, "..", "agent-factory", "workflows", "05-pr-quality-gate.md"), "utf8");
+
+describe("the commands these cases run stand in the workflow text (51-04)", () => {
+  const entries: readonly GitCommand[] = Object.values(COMMANDS);
+
+  it("Workflow 05 holds the lookup, both fetches, the read of the base's copy and the question to the remote", () => {
+    const here = entries.filter((c) => c.plan === "51-04");
+    expect(here).toHaveLength(5);
+    for (const { text, workflow } of here) {
+      expect(workflow).toBe("05-pr-quality-gate.md");
+      expect(GATE, `Workflow 05 does not hold \`${text}\``).toContain(`\`${text}\``);
+    }
+  });
+
+  it("Workflow 05 still holds the three commands that were there before the model", () => {
+    const here = entries.filter((c) => c.plan === "before 51");
+    expect(here).toHaveLength(3);
+    for (const { text } of here) expect(GATE, `Workflow 05 does not hold \`${text}\``).toContain(text);
+  });
+});
+
 describe("the integration branch and what it tracks (51-04; BRANCH-05)", () => {
   it("the trap: a branch cut from the base tracks the base, and a push to what it tracks moves the remote base", () => {
     const world = new World();

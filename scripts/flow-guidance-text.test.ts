@@ -4055,14 +4055,17 @@ describe("the gate verdict on a host, and `delivery` read from `target` (47.1-21
   // The first of the three step-8 sentences at HEAD 31208746 (line 66), the one that read `delivery` from the
   // working tree alone. It lives in this test only, never in the workflow.
   const READ_WORKING_TREE = "Read `delivery` from `.grugops/factory.config.json`.";
-  // The six step-8 merge-base sentences, in order.
+  // The step-8 merge-base sentences, in order: six, and since 2026-12-27 (plan 51-04) a seventh.
   const MERGE_BASE = [
     "Call B the commit that `git merge-base <target> T` prints.",
     "`git diff B T -- memory-bank/plans/tickets/<ID>.md` shows no removed `## Delivery` heading, and no removed line of that section.",
     "This diff covers the commits after S and those before it.",
     "`git show B:.grugops/factory.config.json` and `git show T:.grugops/factory.config.json` give two copies of `delivery`.",
     "T's copy loosens no key against B's, by step 7's order, an absent key counting as its default.",
-    "T's copy keeps B's `delivery.target` and `delivery.merge_style`.",
+    // 2026-12-27, plan 51-04 (BRANCH-02): the sentence named `delivery.target` and `delivery.merge_style` only. It now
+    // names the model and its base as well, and the sentence after it says that an added or removed key counts too.
+    "T's copy keeps B's `delivery.model`, `delivery.pr_base`, `delivery.target` and `delivery.merge_style`.",
+    "A key that only one of the two copies holds counts as changed, under every model.",
   ];
   const REMOVED_AFTER_S = "No line of the ticket's `## Delivery` section was removed after S.";
   const ANY_MISSING = "If any one of these is missing, do not merge.";
@@ -4252,7 +4255,11 @@ describe("the host gate result names its commit, and the gate reads `target`'s s
   ];
   /** The checker argument Workflow 05 named at 496a8087: the working tree's registry. Test-only; never in the workflow. */
   const OLD_CHECKER_CALL = "`node tools/grugops/skip-integrity.js .grugops/test-skips.md --skip-count <N>`";
-  const MERGE_STYLE_KEPT = "T's copy keeps B's `delivery.target` and `delivery.merge_style`.";
+  // 2026-12-27, plan 51-04 (BRANCH-02): this was "T's copy keeps B's `delivery.target` and `delivery.merge_style`.". The
+  // sentence names four keys now, and one about added and removed keys stands between it and the registry check.
+  const MERGE_STYLE_KEPT =
+    "T's copy keeps B's `delivery.model`, `delivery.pr_base`, `delivery.target` and `delivery.merge_style`. " +
+    "A key that only one of the two copies holds counts as changed, under every model.";
   const REGISTRY_CHECK = [
     "`git diff --quiet B T -- .grugops/test-skips.md` exits `0`.",
     "A working branch that changes the skip registry never lands by agent.",
@@ -5271,5 +5278,180 @@ describe("the probe rule reads the last line and hands leftovers to the Orchestr
       expect(BOUNDED, quoted).toContain(quoted.trimEnd());
       expect(RUN_BOUNDED_TS, quoted).toContain(quoted);
     }
+  });
+});
+
+// 2026-12-27, plan 51-04 (BRANCH-02, BRANCH-06, D-20). Under the integration-branch model agents write both copies of
+// `delivery` step 7 read until then. So step 7 looks for the base in the base's own copy, on the remote branches the clone
+// holds, and reads that copy as a third one. The git behavior behind each command is in
+// scripts/integration-branch-git.test.ts, which also requires the commands in this text.
+// No human has ruled on the known limit the text names (RES-1); the case below pins that it is stated.
+describe("step 7 reads the base's copy as a third one, and step 8 keeps four keys (plan 51-04; BRANCH-02, BRANCH-06)", () => {
+  /** Step 7 with its paragraphs, up to step 8. */
+  const step7 = (): string => {
+    const steps = section(WF05, "Steps");
+    const from = steps.indexOf("\n7. ");
+    const to = steps.indexOf("\n8. ");
+    expect(from).toBeGreaterThanOrEqual(0);
+    expect(to).toBeGreaterThan(from);
+    return steps.slice(from, to);
+  };
+  /** The one paragraph of step 7 that opens with the bold `title`. */
+  const paragraph = (title: string): string => {
+    const found = step7()
+      .split("\n")
+      .filter((l) => l.startsWith(`   **${title}**`));
+    expect(found, `paragraphs titled "${title}"`).toHaveLength(1);
+    return found[0] as string;
+  };
+  const inForce = (): string => paragraph("Whether the integration-branch model is in force.");
+  const third = (): string => paragraph("The third copy, while the model is in force.");
+  const gives = (): string => paragraph("What the three copies give, and who repairs a difference.");
+  /** `text` holds every one of `sentences`, in this order. */
+  const inOrder = (text: string, sentences: readonly string[]): void => {
+    let at = -1;
+    for (const sentence of sentences) {
+      const next = text.indexOf(sentence, at + 1);
+      expect(next, `the text does not say "${sentence}" after the sentence before it`).toBeGreaterThan(at);
+      at = next;
+    }
+  };
+
+  it("the step line sends every change through the lookup, also when neither copy names a model", () => {
+    const line = step(WF05, 7);
+    inOrder(line, [
+      "Under the integration-branch model agents write both copies, so they alone do not show whether it is in force.",
+      "The lookup below this step shows it.",
+      "Run it for every change, also when neither copy names a model.",
+      "While the model is in force, the base branch's copy is the third one.",
+      "Steps 7 and 8 read `delivery` as this combined value.",
+    ]);
+  });
+
+  it("gives the lookup command and says which line counts", () => {
+    inOrder(inForce(), [
+      "Under this model the base branch's own copy names that same branch as `pr_base`.",
+      "Run `git grep -F '\"pr_base\"' $(git rev-parse --symbolic --remotes=<remote>) -- .grugops/factory.config.json`.",
+      "When `target` tracks no remote, write `--remotes` without a name, which looks at every remote.",
+      "A line counts when that branch, without the remote's name, is the branch the line gives as `pr_base`.",
+      "So `origin/main` counts when it names `main`, and `origin/develop` with the same line does not.",
+      "A line without a remote branch in front comes from the checkout and does not count.",
+    ]);
+  });
+
+  it("D-20: a repository in which no copy names the model goes on as before, with no fetch, no question and no change", () => {
+    expect(inForce()).toContain(
+      "No line counts, and neither copy names `delivery.model: integration-branch`: the model is not in force. " +
+        "Go on with the two copies as before. " +
+        "Every repository without the model is such a case: this step then fetches nothing, asks nothing and changes no file.",
+    );
+    // The paragraph that decides this holds no fetch to run; the fetches stand in the next one.
+    expect(inForce()).not.toContain("git fetch <remote> ");
+    expect(third()).toContain("git fetch <remote> ");
+  });
+
+  it("the model is in force when one branch counts or one copy names it, also when a copy lacks the label", () => {
+    expect(inForce()).toContain(
+      "One branch counts, or one of the two copies names the model: the model is in force, also when a copy lacks the label.",
+    );
+    expect(gives()).toContain(
+      "The rules of step 8 for this model apply whenever this step says that the model is in force, whatever a single copy says.",
+    );
+  });
+
+  it("two branches that count, and a lookup that failed, are missing checks that name what was found", () => {
+    inOrder(inForce(), [
+      "Two or more branches that count are a missing check.",
+      "Any exit of the lookup but `0` and `1` is a missing check too, because the answer is not known.",
+      "A missing check of this step is a missing check of step 8, so nothing lands and nothing is pushed.",
+      "It names each branch the lookup found, so a human sees a leftover.",
+    ]);
+  });
+
+  it("states the known limit of the lookup, with its three causes and what then decides (RES-1)", () => {
+    inOrder(inForce(), [
+      "A known limit: the lookup finds nothing when this clone holds no copy of the base in which the base names itself.",
+      "The branch is then missing here, its copy is older than the merge that brought the model, or it is on another remote than `target`.",
+      "When neither of the two copies names the model either, they decide alone.",
+    ]);
+  });
+
+  it("takes the base's name from `target`'s copy, fetches the base, reads its copy and looks once more when the answer changed", () => {
+    inOrder(third(), [
+      "Take `pr_base` from `target`'s copy, never from the working branch's.",
+      "When `target`'s copy names none, or another branch than the lookup found, the copies differ, which is a missing check.",
+      "Fetch the base with both full names: the branch the lookup found, else the one `target`'s copy names.",
+      "`git fetch <remote> refs/heads/<pr_base>:refs/remotes/<remote>/<pr_base>`",
+      "`<remote>` is the remote `target` tracks, else the remote whose branch the lookup found.",
+      "With neither, the base has no known remote, which is a missing check.",
+      "`git show refs/remotes/<remote>/<pr_base>:.grugops/factory.config.json`",
+      "Run the lookup once more when no line counted before this fetch, or when the fresh copy no longer names its own branch as `pr_base`.",
+      "When still no line counts while one of the two copies names the model, the landing has a missing check.",
+    ]);
+  });
+
+  it("fetches the remote `target`, and tells a remote without that branch from a fetch that failed", () => {
+    inOrder(third(), [
+      "Fetch the remote `target` too, because the checks of step 8 compare with `<remote>/<target>` and rest on this fetch.",
+      "First run `git ls-remote --exit-code --heads <remote> refs/heads/<target>`.",
+      "Exit `2` means that the remote has no such branch yet, and there is nothing to fetch.",
+      "On exit `0`, run `git fetch <remote> refs/heads/<target>:refs/remotes/<remote>/<target>`.",
+      "Any other exit of the first command is a missing check, and so is any exit of the second but `0`.",
+    ]);
+  });
+
+  it("uses the stricter value of four keys over all three copies, and lets nothing land when one of three keys differs", () => {
+    inOrder(gives(), [
+      "Use the stricter value of `flow`, `merger`, `review` and `push_main` over all three copies.",
+      "`model`, `pr_base` and `target` have no stricter value.",
+      "When they are not the same in all three copies, the landing has a missing check.",
+      "A key that is absent in one copy counts as different.",
+    ]);
+  });
+
+  it("reads a base copy that is missing or not usable as the default posture, never as permission", () => {
+    inOrder(gives(), [
+      "A base copy that is missing, invalid, without `delivery` or without `model` reads as the default posture.",
+      "So does a base that could not be fetched.",
+      "The landing then has a missing check too.",
+    ]);
+  });
+
+  it("names a fix for each of the three copies", () => {
+    inOrder(gives(), [
+      "The fix for the base copy is a human's: merge the configuration into `pr_base` through a pull request.",
+      "Only then do agents land work.",
+      "When `target`'s copy differs from the base's, the integration-branch workflow brings `target` in step, with a fast-forward or a merge that a named human runs.",
+      "No ticket does that: this step refuses its landing, and step 8 refuses a branch that changes these keys.",
+      "When only the working branch differs, because it was cut before the change, take `target` into it.",
+      "Do that with a rebase before its first push, and with a merge after it.",
+      "The gate and the review then run again, and the landing starts again.",
+      "A branch that changed a key itself still differs from `target` afterwards, and step 8 refuses it.",
+    ]);
+  });
+
+  it("step 8 keeps four keys of B, and an added or removed key counts as changed", () => {
+    const sentence = step(WF05, 8)
+      .split(/(?<=[.!?])\s+/)
+      .filter((s) => s.startsWith("T's copy keeps B's"));
+    expect(sentence).toHaveLength(1);
+    expect((sentence[0] as string).match(/`delivery\.[a-z_]+`/g)).toEqual([
+      "`delivery.model`",
+      "`delivery.pr_base`",
+      "`delivery.target`",
+      "`delivery.merge_style`",
+    ]);
+    expect(step(WF05, 8)).toContain(
+      `${sentence[0]} A key that only one of the two copies holds counts as changed, under every model.`,
+    );
+  });
+
+  it("Inputs required names the copy on the base branch, and the workflow keeps seven stop bullets", () => {
+    const inputs = bullets(section(WF05, "Inputs required")).filter((b) => b.startsWith("- `delivery`, read from"));
+    expect(inputs).toHaveLength(1);
+    expect(inputs[0]).toContain(
+      "While the integration-branch model is in force, the copy on the base branch, `delivery.pr_base`, counts too (step 7).",
+    );
+    expect(bullets(section(WF05, "Stop conditions"))).toHaveLength(7);
   });
 });
