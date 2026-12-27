@@ -47,9 +47,29 @@
 // change. The setting is read through install/delivery.ts, whose predicates are true only for a
 // parsed-ok setting with the exact permissive value: an absent or invalid `delivery` opens no gate and
 // writes every rule (threat T-47.1-06). The git host stays the hard floor whatever this module writes.
+//
+// THE INTEGRATION-BRANCH MODEL (plan 51-03, BRANCH-09; 51 D-14, D-15, D-16). Which setting gives which rules, with both
+// checkpoints at `block`:
+//   no `delivery`, or one the grammar refuses   55: every row
+//   `trunk`, `github-flow`, or no `model`       the two gates above decide; the label adds and drops nothing
+//   `integration-branch`                        74: the 49 deploy rules, the 3 `gh pr merge` rules, 22 push rules
+// Under `integration-branch` an agent merges tickets locally but never merges the pull request into the protected base,
+// so the `gh pr merge` row stays although `merger` is `agent` (D-16). The broad `git push` row cannot stay: every
+// landing is a push, and in Claude Code a matching ask rule prompts even when a more specific allow rule matches too,
+// so no second rule could quieten it. The 22 rules in its place cover force pushes in their usual spellings and pushes
+// that name `delivery.pr_base` (D-15). `push_main: true` beside the model is refused by the grammar, so it writes all
+// 55 rules (D-14).
+// Those 22 rules are a speed bump like the rest. They are known to miss `git push -uf`, `git push --mirror`, a bare
+// `git push` while on the base branch, `heads/<base>`, another letter case, and a push inside `sh -c`. What stops a push
+// to the base is the git host's pull request requirement.
 // ---------------------------------------------------------------------------
 
-import { parseDeliveryConfig, deliveryAgentMerges, deliveryPushesTarget } from "./delivery.js";
+import {
+  parseDeliveryConfig,
+  deliveryAgentMerges,
+  deliveryIsIntegrationBranch,
+  deliveryPushesTarget,
+} from "./delivery.js";
 
 /** The two checkpoints the installer translates into ask rules, in table order. */
 export const ASK_RULE_CHECKPOINTS = ["protected_branch_merge", "production_requires_human_confirmation"] as const;
@@ -143,6 +163,63 @@ export function allAskRules(): string[] {
   return out;
 }
 
+// ── The push rules of the integration-branch model (51 D-15) ────────────────────────────────────────────
+
+/** `git push` directly, and with options between `git` and `push` such as `git -C <dir> push`. */
+const PUSH_PREFIXES = ["git push ", "git * push "] as const;
+
+/** Force pushes: `--force` and `--force-with-lease` anywhere, `-f` in three positions, and a `+` refspec. */
+const FORCE_PUSH_BODIES = ["*--force*", "-f *", "* -f *", "* -f", "*+*"] as const;
+
+/**
+ * Pushes that name the protected base, as the text before and after the name: the branch itself, a `<src>:<base>`
+ * refspec, and the full ref, each at the end or followed by more arguments. The text before the name ends in a space, a
+ * colon or a slash, and the text after it is empty or starts with a space, so a longer name that only holds the base
+ * (`maintenance`, or `develop` for the base `dev`) does not match.
+ */
+const BASE_PUSH_BODIES = [
+  ["* ", ""],
+  ["* ", " *"],
+  ["*:", ""],
+  ["*:", " *"],
+  ["*refs/heads/", ""],
+  ["*refs/heads/", " *"],
+] as const;
+
+/**
+ * The 22 push rules for the protected base `base`, in one fixed order. `base` must come from an ok parse of the
+ * `delivery` setting: the grammar's allow-list of characters holds no `*`, bracket, colon, quote or space, so a parsed
+ * name cannot act as a pattern or end the rule early, and nothing is escaped here (threat T-51-14).
+ */
+function integrationPushAskRules(base: string): string[] {
+  const bodies = [...FORCE_PUSH_BODIES, ...BASE_PUSH_BODIES.map(([before, after]) => `${before}${base}${after}`)];
+  return PUSH_PREFIXES.flatMap((prefix) => bodies.map((body) => `Bash(${prefix}${body})`));
+}
+
+/** What a branch name in one of these rules can look like: the grammar's characters, not starting with `.`, `/` or `-`. */
+const PUSH_RULE_NAME = /^[A-Za-z0-9_][A-Za-z0-9._/-]*$/;
+
+/**
+ * True for a string with one of the 22 shapes above and a branch name in the place of the base, whatever branch that
+ * is. The installer and the uninstaller use it to recognise push rules written for an earlier `pr_base`. It knows the
+ * shape and not who wrote the rule, so it is also true for such a rule a user wrote by hand: use it for reports only,
+ * and never to decide that a rule may be removed.
+ */
+export function isIntegrationPushAskRule(rule: string): boolean {
+  return PUSH_PREFIXES.some((prefix) => {
+    const open = `Bash(${prefix}`;
+    if (!rule.startsWith(open) || !rule.endsWith(")")) return false;
+    const body = rule.slice(open.length, -1);
+    if ((FORCE_PUSH_BODIES as readonly string[]).includes(body)) return true;
+    return BASE_PUSH_BODIES.some(
+      ([before, after]) =>
+        body.startsWith(before) &&
+        body.endsWith(after) &&
+        PUSH_RULE_NAME.test(body.slice(before.length, body.length - after.length)),
+    );
+  });
+}
+
 /**
  * Restates scripts/checkpoints.ts canonicalizeDisposition exactly, without importing it: the exact
  * strings `block`, `notify` and `off` map to themselves, and every other value maps to `block`
@@ -171,10 +248,13 @@ export function checkpointsToWrite(config: unknown): AskRuleCheckpoint[] {
   );
 }
 
-/** One row the delivery setting dropped: the row, the `delivery` key path that dropped it, and its rules. */
+/**
+ * One row the delivery setting dropped: the row, the `delivery` key path that dropped it, and its rules. With the key
+ * `delivery.model` the plan's rules hold the narrower push rules in the row's place.
+ */
 export interface AskRuleOmission {
   readonly row: AskRuleRow;
-  readonly key: "delivery.merger" | "delivery.push_main";
+  readonly key: "delivery.merger" | "delivery.push_main" | "delivery.model";
   readonly rules: readonly string[];
 }
 
@@ -192,11 +272,17 @@ export interface AskRulePlan {
  * through the fail-closed predicates of install/delivery.ts, so an absent, non-object or invalid
  * `delivery`, or a wrong spelling such as `"Agent"` or `"true"`, drops nothing (threat T-47.1-06). A row
  * of a lowered checkpoint is not listed as omitted: the checkpoint already removed it.
+ *
+ * Under integration-branch the merger gate stays closed (51 D-16), and the 22 push rules for the parsed `pr_base` stand
+ * where the `git push` row stood (51 D-15). Should an ok reading of that model ever hold no `pr_base`, the broad row
+ * stays.
  */
 export function rulesToWrite(config: unknown): AskRulePlan {
   const delivery = parseDeliveryConfig(config);
+  const integration = deliveryIsIntegrationBranch(delivery);
+  const pushBase = integration && delivery.kind === "ok" ? delivery.value.pr_base : null;
   const open: Record<AskRuleDeliveryGate, boolean> = {
-    merger: deliveryAgentMerges(delivery),
+    merger: deliveryAgentMerges(delivery) && !integration,
     push_main: deliveryPushesTarget(delivery),
   };
   const kept = checkpointsToWrite(config);
@@ -206,6 +292,11 @@ export function rulesToWrite(config: unknown): AskRulePlan {
     if (!kept.includes(checkpoint)) continue;
     for (const row of ASK_RULE_ROWS) {
       if (row.checkpoint !== checkpoint) continue;
+      if (row.deliveryGate === "push_main" && pushBase !== null) {
+        omitted.push({ row, key: "delivery.model", rules: askRulesForRow(row) });
+        rules.push(...integrationPushAskRules(pushBase));
+        continue;
+      }
       if (row.deliveryGate !== undefined && open[row.deliveryGate]) {
         omitted.push({ row, key: `delivery.${row.deliveryGate}`, rules: askRulesForRow(row) });
         continue;
