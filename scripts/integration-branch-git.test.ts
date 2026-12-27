@@ -282,6 +282,13 @@ class World {
     return { status: r.status, out: `${r.stdout}${r.stderr}`.trim() };
   }
 
+  /** The same with standard output alone, without a warning git writes beside it. */
+  read(cwd: string, ...args: string[]): Answer {
+    const r = spawnSync("git", args, { cwd, env: this.env, encoding: "utf8", timeout: 20_000 });
+    if (r.error !== undefined || r.status === null) throw new Error(`git ${args.join(" ")} did not finish: ${String(r.error)}`);
+    return { status: r.status, out: r.stdout.trim() };
+  }
+
   /** Runs one of the commands above. */
   run(cwd: string, name: CommandName, more: Readonly<Record<string, string>> = {}): Answer {
     return this.ask(cwd, ...argsOf(COMMANDS[name].text, more));
@@ -365,8 +372,8 @@ function lookup(world: World, cwd: string, remote: string | null = "origin"): An
   const [, outer, inner, tail] = parts as unknown as [string, string, string, string];
   const names = { "<remote>": remote ?? "" };
   const branches = world.git(cwd, ...argsOf(inner, names)).split(/\r?\n/).filter((b) => b !== "");
-  const answer = world.ask(cwd, ...argsOf(outer, names), ...branches, ...tail.split(" "));
-  const lines = answer.status === 0 ? answer.out.split(/\r?\n/).map(parseLookupLine) : [];
+  const answer = world.read(cwd, ...argsOf(outer, names), ...branches, ...tail.split(" "));
+  const lines = answer.status === 0 ? answer.out.split(/\r?\n/).filter((l) => l !== "").map(parseLookupLine) : [];
   // The branch without the remote's name is the branch the line gives as the base.
   const count = lines.flatMap(({ from, names: base }) => (from !== null && from.slice(from.indexOf("/") + 1) === base ? [from] : []));
   return { ...answer, lines, count };
@@ -389,7 +396,7 @@ const ticketText = (status: string, held: boolean): string =>
 
 /** The ticket files that changed in `range`, a range as the workflow text writes it. */
 function changedTickets(world: World, cwd: string, range: string = RANGE, more: Readonly<Record<string, string>> = {}): string[] {
-  const answer = world.ask(cwd, ...argsOf(COMMANDS.ticketFiles.text.replace(RANGE, range), more));
+  const answer = world.read(cwd, ...argsOf(COMMANDS.ticketFiles.text.replace(RANGE, range), more));
   expect(answer.status, answer.out).toBe(0);
   return [...new Set(answer.out.split(/\r?\n/).filter((l) => l !== ""))].sort();
 }
@@ -801,7 +808,7 @@ describe("a tag or a local branch that has the name of a remote branch hides not
       startTicket(world, work, "T-2", true);
       land(world, work, "T-2", "--squash");
       world.git(work, ...make, "origin/develop", "develop");
-      expect(changedTickets(world, work)).toEqual([ticketFile("T-2")]);
+      expect(changedTickets(world, work).join(" ")).toBe(ticketFile("T-2"));
       expect(holdCommits(world, work, ticketFile("T-2"))).toBe(1);
 
       const other = world.clone("other", "-b", "develop");
@@ -836,7 +843,7 @@ describe("a tag or a local branch that has the name of a remote branch hides not
       world.git(human, "push", "-q", "origin", "main:refs/heads/main");
       world.git(work, ...make, "origin/main", "refs/remotes/origin/main");
       expect(world.run(work, "fetchBase").status).toBe(0);
-      expect(lookup(world, work).count).toEqual(["origin/main"]);
+      expect(lookup(world, work).count.join(" ")).toBe("origin/main");
     });
   }
 });
