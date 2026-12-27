@@ -5,16 +5,16 @@ milestone_name: Branching, safe runs and roadmap
 current_phase: 51
 current_phase_name: Branching model
 status: executing
-stopped_at: Completed 51-04-PLAN.md
-last_updated: "2026-12-27T13:08:46.679Z"
+stopped_at: Completed 51-05-PLAN.md
+last_updated: "2026-12-27T13:28:23.288Z"
 last_activity: 2026-12-27
 last_activity_desc: Phase 51 execution started
-state_head: 048ebb9b9cbf4d53847c4a530530102e375f03bd
+state_head: e7f1c8be9c96f5c843b711eaac6af8030fbaf796
 progress:
   total_phases: 5
   completed_phases: 1
   total_plans: 62
-  completed_plans: 52
+  completed_plans: 53
   percent: 20
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-25 after Phase 50)
 ## Current Position
 
 Phase: 51 (Branching model) — EXECUTING
-Plan: 5 of 14
+Plan: 6 of 14
 Status: Ready to execute
 Last activity: 2026-12-27 — Phase 51 execution started
 
@@ -1096,6 +1096,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 51 P02 | 1h 36m | 2 tasks | 4 files |
 | Phase 51 P03 | 18 min | 3 tasks | 12 files |
 | Phase 51 P04 | 29 min | 2 tasks | 6 files |
+| Phase 51 P05 | 18 min | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -3173,6 +3174,8 @@ Recent decisions affecting current work:
 - [Phase 51]: 51-03: a push rule of an earlier pr_base or model is found through the ledger and its shape, reported as left, and never removed by the installer
 - [Phase 51]: 51-04: Workflow 05 step 7 finds the base by the base's own copy of delivery on the clone's remote branches, and reads the fetched base as a third copy; model, pr_base and target must agree in all three
 - [Phase 51]: 51-04: step 8 keeps model, pr_base, target and merge_style of the merge base, and an added or removed key counts as changed under every model
+- [Phase 51]: 51-05: under integration-branch every landing, push and pull request command of Workflow 05 comes after the three base checks of the same landing; the integration branch is pushed by its full ref name without push_main
+- [Phase 51]: 51-05: a branch that brings base changes lands with a merge commit or a fast-forward on both routes and is never rebased; PA-1, PA-2 and PA-3 are in the kit text as rules and still wait for a human ruling
 
 ### Pending Todos
 
@@ -3630,8 +3633,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-27T13:08:44.920Z
-Stopped at: Completed 51-04-PLAN.md
+Last session: 2026-12-27T13:28:21.852Z
+Stopped at: Completed 51-05-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
