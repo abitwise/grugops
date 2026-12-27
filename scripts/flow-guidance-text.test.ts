@@ -5455,3 +5455,203 @@ describe("step 7 reads the base's copy as a third one, and step 8 keeps four key
     expect(bullets(section(WF05, "Stop conditions"))).toHaveLength(7);
   });
 });
+
+// 2026-12-27, plan 51-05 (phase 51 D-01 to D-03, D-06, D-07, D-12; BRANCH-03, BRANCH-05): how a ticket lands under the
+// integration-branch model. A push to what the branch tracks can reach the base, so the text gives two named lists of
+// checks, one push command with the full ref name, and the hold for a ticket with `push_main: false`. The git behavior is
+// in scripts/integration-branch-git.test.ts, which also requires the commands in this text.
+// No human has ruled on the hold (planner assumption PA-3), on the trunk check (PA-2) or on the sentence in
+// `## Board moves` (PA-1); the cases pin what the text says.
+describe("step 8 lands under the integration-branch model only behind the base checks (plan 51-05; BRANCH-03, BRANCH-05)", () => {
+  const MODEL_LEAD = "   **`delivery.model: integration-branch`";
+  /** The lines of `## Steps`, among them the paragraphs of step 8. */
+  const lines = (): string[] => section(WF05, "Steps").split("\n");
+  /** The one line of `## Steps` that opens with `lead`. */
+  const lineOf = (lead: string): string => {
+    const found = lines().filter((l) => l.startsWith(lead));
+    expect(found, `lines opening with "${lead}"`).toHaveLength(1);
+    return found[0] as string;
+  };
+  const model = (): string => lineOf(`${MODEL_LEAD}.**`);
+  const localMain = (): string => lineOf("   **`delivery.flow: local-main`.**");
+  /** `text` holds every one of `sentences`, in this order. */
+  const inOrder = (text: string, sentences: readonly string[]): void => {
+    let at = -1;
+    for (const sentence of sentences) {
+      const next = text.indexOf(sentence, at + 1);
+      expect(next, `the text does not say "${sentence}" after the sentence before it`).toBeGreaterThan(at);
+      at = next;
+    }
+  };
+
+  it("the model has its own paragraph before `local-main`, which applies whenever step 7 says so", () => {
+    const at = lines().indexOf(model());
+    expect(at).toBeGreaterThan(lines().findIndex((l) => l.startsWith("8. ")));
+    expect(at).toBeLessThan(lines().indexOf(localMain()));
+    inOrder(model(), [
+      "This paragraph applies whenever step 7 says that the model is in force.",
+      "The model lands like `delivery.flow: local-main`, into `delivery.target`, with the additions below.",
+    ]);
+  });
+
+  it("the base checks: three members in order, and only exit `2` of the question about `target` stands in for a fetch", () => {
+    inOrder(model(), [
+      "The base checks are these three, in this order.",
+      "(1) The three copies of `delivery` agree, and `<remote>/<pr_base>` and `<remote>/<target>` were fetched in this run, as step 7 says.",
+      "A fetch that failed is a missing check.",
+      "Only exit `2` counts as fetched without a fetch: `git ls-remote --exit-code` for `<target>` says with it that the remote has no such branch yet.",
+      "Any other failure is a missing check, and `<pr_base>` has no such exception.",
+      "(2) `node tools/grugops/host-protection.js --pr-base <pr_base>` prints a line that starts `integration-base <pr_base>: met`.",
+      "(3) The `repository` line of the same run names the repository that `git remote get-url --push <remote>` points at.",
+    ]);
+  });
+
+  it("the base checks come before every landing, push, `gh pr create` and `gh pr merge`, for one landing only", () => {
+    inOrder(model(), [
+      "The base checks come before every landing, every push, every `gh pr create` and every `gh pr merge`, on both flows.",
+      "Their result holds for this landing only, so run them again for the next one.",
+    ]);
+  });
+
+  it("the word on the line decides: not the exit code, not the whole line, and nothing unread counts as `met`", () => {
+    inOrder(model(), [
+      "Read the word on the `integration-base` line, not the exit code: a base with 0 required approvals exits `1` and can still be `met`.",
+      "Compare the start of the line, not the whole line: after `met` it can go on with `— report only:` and a list.",
+      "`not met`, `UNKNOWN - verify`, a line that is absent, and an older copy that prints `unknown argument` each count as a missing check.",
+      "Record the reasons the line prints in the `observation`.",
+      "The Orchestrator tells the human which host setting to change, or to re-run the installer for the older copy.",
+    ]);
+  });
+
+  it("D-02: what the line reports about approvals goes to the human and never stops the landing", () => {
+    inOrder(model(), [
+      "The list after `report only:` names approval items that are not shown or not readable, and it never stops the landing.",
+      "The Orchestrator passes it to the human once per batch.",
+      "It adds that the host then does not prevent an agent on the same account from merging the pull request.",
+    ]);
+  });
+
+  it("the branch checks: three members in order, after the base checks, with the reason and the human's command", () => {
+    inOrder(model(), [
+      "The base checks are these three",
+      "The branch checks are these three, in this order, for the integration branch itself.",
+      "They follow the base checks of the same run.",
+      "(1) `git for-each-ref --format='%(upstream:remoteref)' refs/heads/<target>` prints `refs/heads/<target>`, or nothing when the branch tracks none yet.",
+      "Any other output is a missing check.",
+      "A branch cut from the base tracks the base, and a push to what it tracks would put agent work on the base.",
+      "The fix is a human's: `git branch --unset-upstream <target>`.",
+      "The next push with `-u` then makes the branch track itself.",
+      "(2) The local `<target>` holds `<remote>/<target>`, the copy the base checks fetched: `git merge-base --is-ancestor <remote>/<target> <target>` exits `0`.",
+      "The remote one is ahead when a ticket was merged through its own pull request on the host.",
+      "Then fast-forward the local one with `git fetch . refs/remotes/<remote>/<target>:refs/heads/<target>`, or with `git merge --ff-only <remote>/<target>` where `<target>` is checked out.",
+      "When git refuses that, neither branch contains the other, which is a missing check.",
+      "The integration-branch workflow names the merge a human runs then.",
+      "When the remote has no `<target>` yet, by that exit `2` of this run, there is nothing to compare and this check passes, also when the clone still holds an old `<remote>/<target>`.",
+      "(3) For a push only: no held ticket is in the range that would be pushed.",
+      "Run the base checks and the first two branch checks before the landing records, and the third right before the push.",
+    ]);
+  });
+
+  it("each list of checks is written out once in the workflow", () => {
+    for (const lead of ["The base checks are", "The branch checks are", "(1) ", "(2) ", "(3) "]) {
+      expect(occurrences(model(), lead), lead).toBe(lead.startsWith("(") ? 2 : 1);
+    }
+    expect(occurrences(WF05, "The base checks are")).toBe(1);
+    expect(occurrences(WF05, "The branch checks are")).toBe(1);
+    expect(occurrences(WF05, "`integration-base <pr_base>: met`")).toBe(1);
+  });
+
+  it("the landing note opens with a line that git can find", () => {
+    inOrder(model(), [
+      "The body of the landing note opens with the line `Landing: <ID> <S>` under this model.",
+      "The release check and the batch body find the landing in git by that line.",
+    ]);
+  });
+
+  it("D-07, D-14: the push names the full ref, needs no `push_main`, and stands after the base checks", () => {
+    inOrder(model(), [
+      "After the merge, push the integration branch with `git push <remote> <target>:refs/heads/<target>`, and with `-u` when it tracks nothing yet.",
+      "The full name decides where the push goes, whatever the branch tracks.",
+      "Choosing the model is the permission for this push, and `delivery.push_main` stays `false`.",
+      "A rejected push is handled as the `local-main` paragraph says.",
+    ]);
+    expect(model().indexOf("git push")).toBeGreaterThan(model().indexOf("The base checks come before every landing"));
+    expect(model()).toContain("Never force-push, in any form.");
+  });
+
+  it("PA-3: a held ticket is found in the range and in its history, and holds every push that would carry it", () => {
+    inOrder(model(), [
+      "A ticket whose `## Delivery` section holds `push_main: false` lands and is not pushed.",
+      "The project's own `push_main: false` holds nothing.",
+      "Take the ticket files that `git log --format= --name-only <remote>/<target>..<target> -- memory-bank/plans/tickets/` prints.",
+      "While the remote has no `<target>` yet, start the range at `<remote>/<pr_base>`.",
+      "A ticket among them is held when its section has that line on `target`.",
+      "It is held too when `git log --format=%h -G'push_main: false' <remote>/<target>..<target> -- <ticket file>` prints a commit, so a line that a later landing removed still counts.",
+      "When one of these commands fails, push nothing, because the look was not done.",
+      "While a ticket is held, push neither the integration branch nor a batch branch.",
+      "The result stays `LANDED`, with the line `target not pushed: <ID> is held`.",
+      "A ticket branch that was cut after the held ticket landed carries it too.",
+      "Before that branch is pushed, look at `<remote>/<target>..<branch>` in the same way, and leave out only the branch's own ticket.",
+    ]);
+  });
+
+  it("PA-3: only a named human's word for that ticket releases it, and a word about a batch does not", () => {
+    inOrder(model(), [
+      "The hold ends when a named human says in the session that this ticket may be pushed.",
+      "No other word stands in for it, also not a request to open or to move a batch.",
+      "The Orchestrator records that word in a `decision` note per Workflow 16, stamped `human:<name>`, which names the ticket.",
+      "A ticket that such a note names is no longer held.",
+    ]);
+  });
+
+  it("the text of the model never calls the smaller floor protected, and claims no human ruling", () => {
+    const own = lines().filter((l) => l.startsWith(MODEL_LEAD));
+    expect(own.length).toBeGreaterThan(0);
+    for (const paragraph of own) {
+      expect(paragraph).not.toMatch(/\bprotected\b/i);
+      expect(paragraph).not.toMatch(/\bPA-\d|assumption|ruled|ruling/i);
+    }
+  });
+
+  it("`local-main` keeps its push rule and points at the one other case", () => {
+    expect(localMain()).toContain(
+      "Push `target` only when `delivery.push_main` is `true`. " +
+        "The one other case is the integration-branch model, by its own paragraph above. " +
+        "Push `target` to the remote it tracks, and never force-push, in any form.",
+    );
+  });
+
+  it("PA-2: under `trunk` the push stops when `target` tracks another protected branch", () => {
+    inOrder(localMain(), [
+      "`<remoteref>` is what `git for-each-ref --format='%(upstream:remoteref)' refs/heads/<target>` prints.",
+      "When `<remoteref>` names a protected branch other than `target`, do not push.",
+      "The protected set is the one `agent-factory/_commit-convention.md` names.",
+      "The result stays `LANDED`, with the line `target not pushed: it tracks <remoteref>`.",
+      "Record it in an `observation` per Workflow 16.",
+      "The Orchestrator gives the human the command that makes `target` track its own branch, `git push -u <remote> <target>:refs/heads/<target>`.",
+      "When git rejects the push, do not retry it.",
+    ]);
+  });
+
+  it("step 3 says that the landing asks the host check about the base as well", () => {
+    expect(step(WF05, 3)).toContain(
+      "Under the integration-branch model, the landing in step 8 asks this check about `pr_base` as well.",
+    );
+  });
+
+  it("the missing-check stop bullet gives the base checks and the upstream as examples, and seven bullets stay", () => {
+    const all = bullets(section(WF05, "Stop conditions"));
+    expect(all).toHaveLength(7);
+    const missing = all.filter((b) => b.startsWith("- A step-8 check is missing"));
+    expect(missing).toHaveLength(1);
+    expect(missing[0]).toContain(
+      "Under the integration-branch model, examples are a base check that did not pass and an integration branch that tracks another branch than itself.",
+    );
+  });
+
+  it("PA-1: `## Board moves` says which landing `Done` waits for under the model", () => {
+    expect(section(WF05, "Board moves")).toContain(
+      "Under the integration-branch model, the landing that `Done` waits for is the one on the integration branch.",
+    );
+  });
+});
