@@ -140,8 +140,12 @@ const CONFIG_JSON_SCOPES = new Set(["environmentName"]);
 // D-33 (d)). 17 → 20 calls: ruleEnabled reads the rule parameter (1), and classicEnabled reads
 // required_pull_request_reviews and then the field (2); both stale-approval rows share the two
 // helpers, so the two rows add three call sites, not six.
-const ACCEPT_KEY_COUNT = 14;
-const READFACT_CALL_COUNT = 20;
+// 2026-12-27, plan 51-02 (BRANCH-03, 51 D-05), the merge facts of `--pr-base`. 14 → 16 keys:
+// ACCEPT.mergeMethods (allowed_merge_methods of a pull_request rule) and ACCEPT.mergeQueueMethod (merge_method
+// of a merge_queue rule). 20 → 24 calls, all in mergeFacts: those two, ACCEPT.enabledFlag on the repository's
+// allow_merge_commit, and ACCEPT.disabledFlag on classic required_linear_history.
+const ACCEPT_KEY_COUNT = 16;
+const READFACT_CALL_COUNT = 24;
 const isReaderScope = (scope: string): boolean => scope === "readFact" || scope === "hostField" || scope.startsWith("ACCEPT.");
 
 // ═══════════════════════════════════════════════════════════════════════════════════════════════
@@ -548,7 +552,7 @@ describe("host-protection.ts floor census (Gap A, CR-01, D-30, plan 33.1-22)", (
     expect(undeclared, `readFact uses names ACCEPT does not declare: ${undeclared.join(", ")}`).toEqual([]);
     expect(declared.length, "ACCEPT key count").toBe(ACCEPT_KEY_COUNT);
     expect(used.length, "readFact call count").toBe(READFACT_CALL_COUNT);
-    expect(used.filter((k) => k === "enabledFlag").length, "ACCEPT.enabledFlag call sites (ruleEnabled, classicEnabled)").toBe(2);
+    expect(used.filter((k) => k === "enabledFlag").length, "ACCEPT.enabledFlag call sites (ruleEnabled, classicEnabled, and mergeFacts since plan 51-02, 2026-12-27)").toBe(3);
   });
 
   it("assertAcceptTable() is called at top level, after ACCEPT and the uncaughtException handler, before any gh call", () => {

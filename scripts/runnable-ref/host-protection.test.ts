@@ -3378,6 +3378,7 @@ function readBase(fixture: Fixture, args: string[], opts: { ghScript?: string } 
   expect(field.name).toBe(m![1]);
   expect(field.state).toBe(m![2]);
   for (const reason of field.reasons) expect(lines[0]).toContain(reason);
+  expect(field.reasons.length === 0, "met exactly when there is no reason").toBe(field.state === "met");
   return { ...field, line: lines[0], status: r.status, stdout: r.stdout, calls: r.calls };
 }
 // The reason of each floor item, when the host was read and does not show it, and when it is not readable.
@@ -3489,13 +3490,6 @@ describe("host-protection.js — --pr-base: the three-item floor (51 D-01, D-03,
     expect(floorReasons(r.reasons)).toEqual([]);
   });
 
-  it("the merge facts are not read yet, so the strong fixture reads UNKNOWN - verify with those facts alone and no base can read met", () => {
-    const r = readBase(base(), ["--pr-base", "main"]);
-    expect(r.state).toBe("UNKNOWN - verify");
-    expect(r.reasons.length).toBeGreaterThan(0);
-    expect(floorReasons(r.reasons)).toEqual([]);
-  });
-
   it("no pull request rule, with force pushes and deletions blocked → not met, naming the pull request item alone (D-03)", () => {
     const r = readBase(base({ [RULES("main")]: rulesOf(RULE("non_fast_forward"), RULE("deletion")), [PROTECTION("main")]: NOT_PROTECTED_404 }), ["--pr-base", "main"]);
     expect(r.state).toBe("not met");
@@ -3553,6 +3547,214 @@ describe("host-protection.js — --pr-base: the three-item floor (51 D-01, D-03,
     const r = readBase(base(), ["--pr-base", "develop"]);
     expect(r.state).toBe("UNKNOWN - verify");
     expect(floorReasons(r.reasons)).toEqual([BASE_PR_UNREAD, BASE_FORCE_UNREAD, BASE_DELETE_UNREAD]);
+  });
+});
+
+describe("host-protection.js — --pr-base: the merge-commit facts (51 D-05, BRANCH-03)", () => {
+  const REPO_BODY = { default_branch: "main", full_name: "octo/repo", url: "https://api.github.com/repos/octo/repo" };
+  const repoOf = (over: Record<string, unknown>): Fixture => ({ [REPO]: { status: 200, body: { ...REPO_BODY, ...over } } });
+  const prWith = (methods: unknown, id = 1, over: Record<string, unknown> = {}): Record<string, unknown> =>
+    RULE_IN(id, "pull_request", { required_approving_review_count: 1, ...STALE_ON, ...(methods === undefined ? {} : { allowed_merge_methods: methods }), ...over });
+  const FLOOR_REST = [RULE("non_fast_forward"), RULE("deletion")];
+  /** A base that shows the floor and takes a merge commit: `met`. Each case below changes one answer. */
+  const ready = (over: Fixture = {}): Fixture =>
+    base({ ...repoOf({ allow_merge_commit: true }), [RULES("main")]: rulesOf(prWith(["merge", "squash"]), ...FLOOR_REST), [PROTECTION("main")]: NOT_PROTECTED_404, ...over });
+  const withRules = (...more: unknown[]): Fixture => ready({ [RULES("main")]: rulesOf(prWith(["merge", "squash"]), ...FLOOR_REST, ...more) });
+  const read = (fx: Fixture): ReturnType<typeof readBase> => readBase(fx, ["--pr-base", "main"]);
+
+  // The reason of each merge fact, in the order of the line.
+  const REPO_OFF = 'the repository setting "Allow merge commits" is off (allow_merge_commit)';
+  const METHODS_NO = "a pull request rule does not allow the merge method merge (allowed_merge_methods)";
+  const LINEAR = "a ruleset requires a linear history (rule required_linear_history)";
+  const QUEUE = "the merge queue does not merge with a merge commit (merge_method)";
+  const CLASSIC_LINEAR = "classic branch protection requires a linear history (required_linear_history.enabled)";
+  const REPO_UNREAD = 'whether the repository setting "Allow merge commits" is on could not be read (allow_merge_commit)';
+  const METHODS_UNREAD = "the merge methods that the pull request rules allow could not be read (allowed_merge_methods)";
+  const LINEAR_UNREAD = "whether a ruleset requires a linear history could not be read (rule required_linear_history)";
+  const QUEUE_UNREAD = "the merge method of the merge queue could not be read (merge_method)";
+  const CLASSIC_LINEAR_UNREAD = "whether classic branch protection requires a linear history could not be read (required_linear_history.enabled)";
+
+  it("the floor and every merge fact shown → met, with no reason and no report", () => {
+    const r = read(ready());
+    expect(r).toMatchObject({ state: "met", reasons: [], report_only: [], line: "integration-base main: met" });
+    expect(r.status).toBe(0);
+  });
+
+  it("the strong fixture as it is, without the two fields → UNKNOWN - verify, naming both unread fields", () => {
+    const r = read(base({ [PROTECTION("main")]: NOT_PROTECTED_404 }));
+    expect(r.state).toBe("UNKNOWN - verify");
+    expect(r.reasons).toEqual([REPO_UNREAD, METHODS_UNREAD]);
+  });
+
+  it.each([
+    ["the repository setting is off", ready(repoOf({ allow_merge_commit: false })), REPO_OFF],
+    ["a pull request rule allows squash alone", ready({ [RULES("main")]: rulesOf(prWith(["squash"]), ...FLOOR_REST) }), METHODS_NO],
+    ["a pull request rule carries an empty list", ready({ [RULES("main")]: rulesOf(prWith([]), ...FLOOR_REST) }), METHODS_NO],
+    ["one of two pull request rules does not allow merge", withRules(prWith(["squash", "rebase"])), METHODS_NO],
+    ["a required_linear_history rule", withRules(RULE("required_linear_history")), LINEAR],
+    ["a merge queue that squashes", withRules(RULE("merge_queue", { merge_method: "SQUASH" })), QUEUE],
+    ["a merge queue that rebases", withRules(RULE("merge_queue", { merge_method: "REBASE" })), QUEUE],
+    ["classic protection requires a linear history", ready({ [PROTECTION("main")]: classicOf({ ...CLASSIC_STRONG, required_linear_history: { enabled: true } }) }), CLASSIC_LINEAR],
+  ] as Array<[string, Fixture, string]>)("conflict: %s → not met with its own reason alone", (_label, fx, reason) => {
+    const r = read(fx);
+    expect(r.state).toBe("not met");
+    expect(r.reasons).toEqual([reason]);
+    expect(r.line).toBe(`integration-base main: not met — ${reason}`);
+    // The strict line does not know about merge methods (51 D-04).
+    expect(verdictOf(r.stdout, "branch", "main")).toBe("protected");
+    expect(r.status).toBe(0);
+  });
+
+  it("a conflict counts from a ruleset this account can bypass, because the human who merges would meet it", () => {
+    for (const [rule, reason] of [
+      [RULE_IN(7, "required_linear_history"), LINEAR],
+      [prWith(["rebase"], 7), METHODS_NO],
+      [RULE_IN(7, "merge_queue", { merge_method: "SQUASH" }), QUEUE],
+    ] as Array<[Record<string, unknown>, string]>) {
+      const r = read({ ...withRules(rule), [RULESET(7)]: rulesetAnswer(7, "always") });
+      expect(r.state, reason).toBe("not met");
+      expect(r.reasons).toEqual([reason]);
+    }
+  });
+
+  it.each([
+    ["allow_merge_commit is a string", ready(repoOf({ allow_merge_commit: "true" })), REPO_UNREAD],
+    ["allow_merge_commit is null", ready(repoOf({ allow_merge_commit: null })), REPO_UNREAD],
+    ["the method list is a string", ready({ [RULES("main")]: rulesOf(prWith("merge"), ...FLOOR_REST) }), METHODS_UNREAD],
+    ["the method list holds an unknown word beside merge", ready({ [RULES("main")]: rulesOf(prWith(["merge", "fast-forward"]), ...FLOOR_REST) }), METHODS_UNREAD],
+    ["one of two pull request rules leaves the list out", withRules(prWith(undefined)), METHODS_UNREAD],
+    ["the merge queue names an unknown method", withRules(RULE("merge_queue", { merge_method: "merge" })), QUEUE_UNREAD],
+    ["the merge queue names no method", withRules(RULE("merge_queue")), QUEUE_UNREAD],
+    ["classic protection leaves required_linear_history out", ready({ [PROTECTION("main")]: classicOf(CLASSIC_STRONG) }), CLASSIC_LINEAR_UNREAD],
+    ["classic required_linear_history is not readable", ready({ [PROTECTION("main")]: classicOf({ ...CLASSIC_STRONG, required_linear_history: { enabled: "false" } }) }), CLASSIC_LINEAR_UNREAD],
+    ["classic protection is not readable", ready({ [PROTECTION("main")]: { status: 403, body: { message: "Resource not accessible by integration" } } }), CLASSIC_LINEAR_UNREAD],
+  ] as Array<[string, Fixture, string]>)("unread: %s → UNKNOWN - verify with its own reason alone (T-51-08)", (_label, fx, reason) => {
+    const r = read(fx);
+    expect(r.state).toBe("UNKNOWN - verify");
+    expect(r.reasons).toEqual([reason]);
+  });
+
+  it("a merge queue with MERGE, and classic protection with linear history off, leave the base met", () => {
+    expect(read(withRules(RULE("merge_queue", { merge_method: "MERGE" }))).state).toBe("met");
+    expect(read(ready({ [PROTECTION("main")]: classicOf({ ...CLASSIC_STRONG, required_linear_history: { enabled: false } }) })).state).toBe("met");
+  });
+
+  it("the floor from classic protection alone, with every merge fact shown → met", () => {
+    const r = read(ready({ [RULES("main")]: NO_RULES, [PROTECTION("main")]: classicOf({ ...CLASSIC_STRONG, required_linear_history: { enabled: false } }) }));
+    expect(r.state).toBe("met");
+  });
+
+  it("a rule list with a further page is never met: UNKNOWN - verify without a conflict on the page read, not met with one", () => {
+    const paged = (...list: unknown[]): Fixture => ready({ [RULES("main")]: { status: 200, body: list, link: '<https://api.github.com/x?page=2>; rel="next"' } });
+    const open = read(paged(prWith(["merge"]), ...FLOOR_REST));
+    expect(open.state).toBe("UNKNOWN - verify");
+    expect(open.reasons).toEqual([BASE_PR_UNREAD, BASE_FORCE_UNREAD, BASE_DELETE_UNREAD, METHODS_UNREAD, LINEAR_UNREAD, QUEUE_UNREAD]);
+    const conflict = read(paged(prWith(["merge"]), ...FLOOR_REST, RULE("required_linear_history")));
+    expect(conflict.state).toBe("not met");
+    // Both kinds of reason are listed.
+    expect(conflict.reasons).toEqual([BASE_PR_UNREAD, BASE_FORCE_UNREAD, BASE_DELETE_UNREAD, METHODS_UNREAD, LINEAR, QUEUE_UNREAD]);
+  });
+
+  it("an entry that is not a readable rule leaves every ruleset merge fact unread", () => {
+    const r = read(withRules({ parameters: {} }));
+    expect(r.state).toBe("UNKNOWN - verify");
+    expect(r.reasons).toEqual(expect.arrayContaining([METHODS_UNREAD, LINEAR_UNREAD, QUEUE_UNREAD]));
+  });
+
+  it("the reasons come in one fixed order, whatever order the host lists its rules in", () => {
+    const rules = [prWith(["squash"], 1, { required_approving_review_count: 0 }), RULE("required_linear_history"), RULE("merge_queue", { merge_method: "SQUASH" }), RULE("deletion")];
+    const fx = (list: unknown[]): Fixture =>
+      ready({ ...repoOf({ allow_merge_commit: false }), [RULES("main")]: rulesOf(...list), [PROTECTION("main")]: classicOf({ enforce_admins: { enabled: true }, allow_force_pushes: { enabled: true }, required_linear_history: { enabled: true } }) });
+    const forward = read(fx(rules));
+    expect(forward.reasons).toEqual([BASE_FORCE, REPO_OFF, METHODS_NO, LINEAR, QUEUE, CLASSIC_LINEAR]);
+    expect(read(fx([...rules].reverse())).line).toBe(forward.line);
+  });
+
+  it("no rules at all → not met, whatever the merge facts say", () => {
+    const r = read(ready({ [RULES("main")]: NO_RULES }));
+    expect(r.state).toBe("not met");
+    expect(r.reasons).toEqual([BASE_PR, BASE_FORCE, BASE_DELETE]);
+  });
+
+  it("a name the host has no branch for is never met, even when a ruleset covers every name (origin/main)", () => {
+    // The rules endpoint answers for a branch that does not exist, so the classic arm is what shows it is missing.
+    const r = readBase(ready({ [RULES("origin/main")]: rulesOf(prWith(["merge"]), ...FLOOR_REST), [PROTECTION("origin/main")]: { status: 404, body: { message: "Branch not found" } } }), ["--pr-base", "origin/main"]);
+    expect(r.state).toBe("UNKNOWN - verify");
+    expect(r.reasons).toEqual([CLASSIC_LINEAR_UNREAD]);
+  });
+
+  it("the classic answer about another branch, or one the run's own probe contradicts → UNKNOWN - verify, the strict line unchanged", () => {
+    const develop = { ...repoOf({ default_branch: "develop", allow_merge_commit: true }), [RULES("develop")]: { status: 200, body: RULESET_PROTECTED } };
+    const elsewhere = { [PROTECTION("main")]: classicOf({ ...CLASSIC_STRONG, url: "https://api.github.com/repos/octo/repo/branches/other/protection" }), [BRANCH("main")]: { status: 200, body: { name: "main" } } };
+    const contradicted = { [PROTECTION("main")]: classicOf({ ...CLASSIC_STRONG, required_linear_history: { enabled: false } }), [BRANCH("main")]: { status: 200, body: { name: "main", protected: false } } };
+    for (const [over, why] of [[elsewhere, "branches/other/protection"], [contradicted, "disagree with each other"]] as Array<[Fixture, string]>) {
+      const r = read(ready({ ...develop, ...over }));
+      expect(r.state).toBe("UNKNOWN - verify");
+      expect(r.reasons).toHaveLength(1);
+      expect(r.reasons[0]).toContain(why);
+      expect(verdictOf(r.stdout, "branch", "main")).toBe("protected");
+    }
+  });
+
+  it("no GET request is sent twice, and the flag adds only the classic read of the named base", () => {
+    const paths = (args: string[]): string[] => runCheck(ready(), args).calls.filter((c) => c[0] === "api").map((c) => c.join(" "));
+    const withFlag = paths(["--pr-base", "main"]);
+    expect(new Set(withFlag).size).toBe(withFlag.length);
+    expect(withFlag).toEqual([...paths([]), PROTECTION("main")]);
+    // Where the strict reading asked the classic arm already, the flag asks nothing more.
+    const asked = (args: string[]): string[][] => runCheck(ready({ [RULES("main")]: NO_RULES }), args).calls;
+    expect(asked(["--pr-base", "main"])).toEqual(asked([]));
+  });
+
+  // ── The approvals are reported and never change the word (51 D-02) ──
+  const APPROVALS = ["requires at least one approving review", "dismisses stale approvals when new commits are pushed", "requires approval of the most recent push"];
+  const D02 = "; the host does not prevent an agent on the same account from merging the pull request";
+
+  it.each([
+    [1, { required_approving_review_count: 0 }],
+    [2, { required_approving_review_count: 0, dismiss_stale_reviews_on_push: false }],
+    [3, { required_approving_review_count: 0, dismiss_stale_reviews_on_push: false, require_last_push_approval: false }],
+  ])("%i missing approval item(s): the word stays met, the items are listed, and the sentence of 51 D-02 follows", (n, over) => {
+    const r = read(ready({ [RULES("main")]: rulesOf(prWith(["merge"], 1, over), ...FLOOR_REST) }));
+    const items = APPROVALS.slice(0, n);
+    expect(r).toMatchObject({ state: "met", reasons: [], report_only: items });
+    expect(r.line).toBe(`integration-base main: met — report only: ${items.join(", ")}${D02}`);
+    // The strict floor still refuses the branch, and its exit code stands (51 D-04).
+    expect(verdictOf(r.stdout, "branch", "main")).toBe("unprotected");
+    expect(r.status).toBe(1);
+  });
+
+  it("an approval item that is not readable is listed the same way, beside not met and UNKNOWN - verify too", () => {
+    const item = APPROVALS[0];
+    const rules = (methods: unknown): Fixture => ready({ [RULES("main")]: rulesOf(prWith(methods, 1, { required_approving_review_count: "1" }), ...FLOOR_REST) });
+    for (const [methods, state, reasons] of [[["merge"], "met", ""], [["squash"], "not met", ` — ${METHODS_NO}`], [undefined, "UNKNOWN - verify", ` — ${METHODS_UNREAD}`]] as Array<[unknown, string, string]>) {
+      expect(read(rules(methods)).line).toBe(`integration-base main: ${state}${reasons} — report only: ${item}${D02}`);
+    }
+  });
+
+  it("a branch that cannot be read lists all three approvals, and a long host message never cuts the sentence off", () => {
+    const r = readBase(base({ [REPO]: { status: 500, body: { message: "x".repeat(5000) } } }), ["--pr-base", "main"]);
+    expect(r.report_only).toEqual(APPROVALS);
+    expect(r.line.endsWith(D02)).toBe(true);
+  });
+
+  it("the flag never prints the word protected for the smaller floor", () => {
+    const probe = { ...repoOf({ default_branch: "develop" }), [RULES("develop")]: { status: 200, body: RULESET_PROTECTED }, [RULES("main")]: NO_RULES };
+    const FIXTURES: Fixture[] = [
+      ready(),
+      base(),
+      ready({ [RULES("main")]: NO_RULES }),
+      ready({ [PROTECTION("main")]: classicOf({ ...CLASSIC_STRONG, required_linear_history: { enabled: true } }) }),
+      ready({ [RULES("main")]: rulesOf(prWith(["merge"], 1, { required_approving_review_count: 0 }), ...FLOOR_REST) }),
+      // The branch line quotes the host's own `protected` value here; the integration-base line does not.
+      ready({ ...probe, [BRANCH("main")]: { status: 200, body: { name: "main", protected: false } }, [PROTECTION("main")]: classicOf(CLASSIC_STRONG) }),
+      ready({ ...probe, [BRANCH("main")]: { status: 200, body: { name: "main", protected: true } } }),
+    ];
+    for (const fx of FIXTURES) {
+      const r = read(fx);
+      expect(r.line).not.toMatch(/protected/i);
+      expect(JSON.stringify([r.state, r.reasons, r.report_only])).not.toMatch(/protected/i);
+    }
   });
 });
 
