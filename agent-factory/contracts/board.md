@@ -183,6 +183,9 @@ not belong on the board row goes in the ticket body, under one of four level-two
   human says that this ticket may be pushed. To skip one push would be hollow, because the next push
   carries the ticket. A ticket with both `flow: pr` and `push_main: false` waits until a named
   human merges its pull request or releases the hold.
+  Under this model `Done` means that the ticket landed on the integration branch and was accepted in
+  UAT. It does not say that the ticket is released or on `pr_base`: the release check (Workflow 12
+  step 1) and the batch report answer that.
 
 The board grammar reads none of these sections. The structure validator reads `## Upstream` when
 `upstream` is declared (upstream contract, Citation check), and reads `## Delivery` in every
