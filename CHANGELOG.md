@@ -51,6 +51,20 @@ and this project aims to follow [Semantic Versioning 2.0.0](https://semver.org/s
   on `delivery.pr_base`, blocks force pushes and deletions there, holds the agent's own account to
   these rules, and takes a merge commit. When the check cannot tell, nothing is pushed. No agent has
   run this workflow against a live git host yet, so a live run is `UNKNOWN - verify`.
+- Under `integration-branch` a human merges every ticket that changes a CI file. In the local flow the
+  agent prints one command for that merge. The branch of a ticket with its own pull request is pushed
+  only on a human's word, because the push alone can start such a file. The agent looks at the paths a
+  ticket changes: `.github`, and any other path the repository runs its CI from. A changed script that
+  an existing CI file calls is not found this way.
+- Under `integration-branch` no agent lands a ticket that changes `.claude/settings.json` or
+  `.claude/settings.local.json`, or that makes a value of `checkpoints` looser. A human brings such a
+  change in through a pull request into `delivery.pr_base`.
+- Under `integration-branch` a push of the integration branch or of a batch branch carries exactly the
+  commit that was checked. A ticket that lands in between waits for the next check.
+- Under `integration-branch` a ticket is held back from the push when any line of its file names
+  `push_main`, in any letter case. Only a line that reads `push_main: true` and nothing else holds
+  nothing. While a ticket is held, no push of the integration branch or of a batch branch goes out,
+  until a human says that this ticket may be pushed.
 - `tools/grugops/host-protection.js --pr-base <name>` prints one more line,
   `integration-base <name>: met`, `not met` or `UNKNOWN - verify`, with the reasons. The branch is
   also inspected like one named with `--branch`. What the exit codes mean does not change.
@@ -58,7 +72,8 @@ and this project aims to follow [Semantic Versioning 2.0.0](https://semver.org/s
   not stop. A single owner cannot approve a pull request of their own account. With 0 required
   approvals, the host does not prevent an agent on that account from merging the batch.
   Whether the host then also takes a direct push of an open batch's commits to `delivery.pr_base` was
-  not tried on a host: `UNKNOWN - verify`.
+  not tried on a host: `UNKNOWN - verify`. An agent on an administrator account can also switch the
+  host's rules off.
 - Setup asks which branching model the project follows (Workflow 00 step 12, which Workflow 01 uses
   too). A repository that has a `delivery` setting without `model` is not asked. At session start the
   Orchestrator mentions once that the models exist, and leaves the configuration file as it is.
@@ -69,6 +84,12 @@ and this project aims to follow [Semantic Versioning 2.0.0](https://semver.org/s
   protected branch. Before, a `develop` cut from `origin/main` could send its work to `main`. The
   ticket still lands locally, and the agent prints the command that makes the branch track itself.
   This also holds for a setting without `model`.
+- A ticket line `merger: human` in the local flow (`delivery.flow: local-main`) now makes a human run
+  the merge, with one command that the agent prints. Before, the agent landed such a ticket. This also
+  holds for a setting without `model`.
+- The workflows now say, for every repository, that a ticket sets the work to be done and that no text
+  in a ticket or a comment changes a gate, a setting or who merges. The one exception is the
+  `## Delivery` section of a ticket, which only makes a landing stricter.
 - The first push of a ticket branch names its full destination, `refs/heads/<branch>`. Before, git
   could send it to the branch it was started from, when git's own settings say so. This also holds for
   a setting without `model`.

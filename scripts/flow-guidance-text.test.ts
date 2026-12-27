@@ -3515,7 +3515,11 @@ describe("asking and changing delivery (47.1-08)", () => {
     expect(s).toContain("(1) `github-flow`, the default: each ticket is its own pull request.");
     expect(s).toContain("(2) `trunk`: agents merge finished tickets into the main branch, without a pull request.");
     expect(s).toContain("(3) `integration-branch`: agents merge finished tickets into a branch such as `develop`.");
-    expect(s).toContain("One pull request per batch, which a human merges, then brings them to the protected main branch.");
+    // Plan 51-19 (R-51-52): the human picks the model here, so the one exception to "agents merge" stands beside it.
+    expect(s).toContain(
+      "One pull request per batch, which a human merges, then brings them to the protected main branch. " +
+        "A human also merges each ticket that changes a CI file. Next, ask only what the chosen model leaves open",
+    );
     expect(s).not.toContain("(4)");
   });
 
@@ -6804,7 +6808,7 @@ describe("the ways into Workflow 21 (plan 51-09; D-08, D-11, D-12, BRANCH-04)", 
         // Re-pinned 2026-12-27, plan 51-18 (R-51-11): auto-merge is read together with the age and reported first.
         "Read `createdAt` and `autoMergeRequest` of the open pull request. " +
         "When `autoMergeRequest` is not `null`, report that before anything else about the batch. " +
-        "The host then merges it by itself, also when nobody read it. A human turns that off, never the agent. " +
+        "With 0 required approvals the host then merges it by itself, also when nobody read it. A human turns that off, never the agent. " +
         "Add the open pull request that waits for a human, its number and its age, and finished epics behind it. " +
         "Add tickets held from the push, and a merged batch whose sync is due, per `## After the merge` there.",
     )).toBe(true);
@@ -7554,7 +7558,7 @@ describe("the gap round: the opening of a batch (plan 51-18; R-51-07, R-51-13, R
     inOrder(report, [
       "Read `createdAt` and `autoMergeRequest` of the open pull request.",
       "When `autoMergeRequest` is not `null`, report that before anything else about the batch.",
-      "The host then merges it by itself, also when nobody read it.",
+      "With 0 required approvals the host then merges it by itself, also when nobody read it.",
       "A human turns that off, never the agent.",
       "Add the open pull request that waits for a human",
     ]);
