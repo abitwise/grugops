@@ -2496,6 +2496,12 @@ When it happens, the agent names the wrong merge method, leaves the integration 
 opens no further batch until you decide. To rule it out, allow only merge commits in the pull request
 rule of `pr_base`.
 
+**No pull request from the integration branch.** Open none yourself, because it changes with every
+ticket that lands. While one is open, the agent opens no batch and asks you to close it. When the
+repository deletes head branches after a merge, such a merge can also delete the integration branch.
+The setting is "Automatically delete head branches"
+([Managing the automatic deletion of branches](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-the-automatic-deletion-of-branches)).
+
 **The "Update branch" button.** It merges the base into the batch branch
 ([Keeping your pull request in sync with the base branch](https://docs.github.com/en/pull-requests/how-tos/create-pull-requests/keeping-your-pull-request-in-sync-with-the-base-branch)).
 That puts a commit on the batch branch which the integration branch lacks, and the agent can then no
@@ -2510,7 +2516,8 @@ With 0 required approvals that can merge a batch nobody has read. Leave "Allow a
 repository settings. That setting does not apply to a branch with a required merge queue, where
 "Merge when ready" can turn auto-merge on anyway
 ([Managing auto-merge for pull requests in your repository](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-auto-merge-for-pull-requests-in-your-repository)).
-Workflow 21 tells the agent never to turn auto-merge on, and to stop when it finds it on.
+Workflow 21 tells the agent never to turn auto-merge on, and to stop when it finds it on. The daily
+sweep reports it when it is on for an open batch.
 
 **GitHub Actions.** The agent pushes landed tickets before you read the batch, and something
 that a ticket brought can run at that push. It then works with the repository's own `GITHUB_TOKEN`, not

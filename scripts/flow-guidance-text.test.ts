@@ -6586,8 +6586,7 @@ describe("Workflow 21 takes a batch to the base through a pull request a human m
       "A copy of `delivery` does not name this model, or the copies differ",
       "A base check or a branch check does not pass",
       "A held ticket is in a range that would be pushed",
-      // Re-pinned 2026-12-27, plan 51-18 (R-51-13).
-      "More than one batch is open, a second one shows up after the creation, or a pull request comes from `<target>` itself",
+      "More than one batch is open, or a second one shows up after the creation",
       "A push to an existing batch branch is rejected",
       "The tip of a merged pull request is not in the base",
       "The base or the head of the pull request is not the expected one, or auto-merge is on",
@@ -7542,9 +7541,9 @@ describe("the gap round: the opening of a batch (plan 51-18; R-51-07, R-51-13, R
       "Every landing changes it, so it is not frozen. A human closes it.",
       "With none, go on.",
     ]);
-    const stops = bullets(section(WF21, "Stop conditions")).filter((b) => b.includes("a pull request comes from `<target>` itself"));
+    const stops = bullets(section(WF21, "Stop conditions")).filter((b) => b.includes("More than one batch is open"));
     expect(stops).toHaveLength(1);
-    expect(stops[0]).toContain("→ stop and name them. A human closes one; the one from `<target>` always.");
+    expect(stops[0]).toContain("A human closes one. An open pull request from `<target>` itself is a stop too, and a human closes it.");
   });
 
   it("R-51-11: the sweep reads whether the host can merge the open batch by itself, and reports that before anything else about it", () => {
