@@ -10546,7 +10546,12 @@ const censusRelationshipFindings = (c: TripwireCensus): string[] => {
 // renames and ignored entries, the factory-state rule). The plan's runnable test, `scripts/runnable-ref/recover.test.ts`,
 // sits outside this flat scan. The pin moved because a module landed, not to make a red go away. Re-derived rather than
 // incremented: `ls scripts/*.test.ts | wc -l` reports 96 on this tree (2026-12-17, plan 49-04).
-const TRIPWIRE_MODULES = 96;
+//
+// 96 -> 97 (plan 51-04, 2026-12-27): ONE test module, `scripts/integration-branch-git.test.ts` — the git behavior the
+// integration-branch model rests on (the upstream trap, the frozen batch branch, the refused fast-forward, the lookup
+// for the base), in temporary repositories. The pin moved because a module landed, not to make a red go away.
+// Re-derived rather than incremented: `ls scripts/*.test.ts | wc -l` reports 97 on this tree (2026-12-27, plan 51-04).
+const TRIPWIRE_MODULES = 97;
 /**
  * Corpus-derived floors, expressed as RATES so the floor grows with the corpus it floors.
  * Each is set well below its measured live value: the point is to catch a measurement that
