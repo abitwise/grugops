@@ -5959,3 +5959,310 @@ describe("a finished ticket and a released ticket under the integration-branch m
     );
   });
 });
+
+// Plan 51-07 (D-01, D-08 to D-13, D-19, D-22, BRANCH-03 to BRANCH-05, BRANCH-07, 2026-12-27): Workflow 21, the one way from
+// the integration branch to the base. The text is a draft in the phase folder until plan 51-08 moves it into the kit; that
+// plan changes the path here. The git behavior is in scripts/integration-branch-git.test.ts, which also requires the
+// commands in this text. That a landing waits for the human sync is planner assumption PA-6, on which no human has ruled.
+const WF21_PATH = ".planning/phases/51-branching-model/21-integration-branch.md";
+describe("Workflow 21 takes a batch to the base through a pull request a human merges (plan 51-07)", () => {
+  const WF21 = readFileSync(join(ROOT, WF21_PATH), "utf8");
+  /** `text` holds every one of `sentences`, in this order. */
+  const inOrder = (text: string, sentences: readonly string[]): void => {
+    let at = -1;
+    for (const sentence of sentences) {
+      const next = text.indexOf(sentence, at + 1);
+      expect(next, `the text does not say "${sentence}" after the sentence before it`).toBeGreaterThan(at);
+      at = next;
+    }
+  };
+  const setup = (): string => section(WF21, "Setup");
+  /** The part of `## Setup` from the bold lead `from` up to the bold lead `to`, or to the end of the section. */
+  const setupPart = (from: string, to?: string): string => {
+    const text = setup();
+    const start = text.indexOf(from);
+    expect(start, `no "${from}" in ## Setup`).toBeGreaterThanOrEqual(0);
+    const end = to === undefined ? text.length : text.indexOf(to, start);
+    expect(end, `no "${to}" after "${from}"`).toBeGreaterThan(start);
+    return text.slice(start, end);
+  };
+  const first = (): string => setup().slice(0, setup().indexOf("**The human sync.**"));
+  const sync = (): string => setupPart("**The human sync.**", "**Later changes.**");
+  const later = (): string => setupPart("**Later changes.**");
+
+  it("has the workflow frontmatter, the heading and its sections in order", () => {
+    expect(WF21.startsWith("---\nkind: workflow\norder: 21\ncadence: both\n---\n# Workflow: integration branch\n")).toBe(true);
+    expect(WF21.split("\n").filter((l) => l.startsWith("## "))).toEqual([
+      "## When to use",
+      "## Agents involved",
+      "## Inputs required",
+      "## Setup",
+      "## Steps",
+      "## Body",
+    ]);
+  });
+
+  it("only `## Steps` holds numbered steps: ten, each with an approved verb and its role", () => {
+    const numbered = WF21.split("\n").filter((l) => /^\s*\d+\. /.test(l));
+    expect(numbered).toEqual(section(WF21, "Steps").split("\n").filter((l) => /^\d+\. /.test(l)));
+    expect(numbered.map((l) => Number(l.slice(0, l.indexOf("."))))).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    for (const line of numbered) {
+      expect(APPROVED_STEP_VERBS, line.slice(0, 60)).toContain(line.split(" ")[1]);
+      expect(line.split(". ")[1], line.slice(0, 60)).toContain("(Orchestrator)");
+    }
+  });
+
+  it("runs only under the model, and stops for a human without `gh` or a remote", () => {
+    expect(section(WF21, "When to use")).toContain("Use this workflow only under `delivery.model: integration-branch`.");
+    expect(section(WF21, "Inputs required")).toContain(
+      "- A remote, and `gh` with a login. Without one of them, stop and say that a human opens the pull request.",
+    );
+  });
+
+  it("T-51-33, T-51-34: no agent merges the pull request, approves it or turns auto-merge on, and no line gives a merge command without a refusal", () => {
+    expect(section(WF21, "Agents involved")).toContain(
+      "No agent merges the integration pull request, approves it, or takes an administrator route. " +
+        "Never run `gh pr merge` on it, and never turn auto-merge on.",
+    );
+    const named = WF21.split("\n").filter((l) => /gh pr merge|--auto\b|--admin|gh pr review/.test(l));
+    expect(named).toHaveLength(1);
+    expect(named[0]).toMatch(/Never run `gh pr merge` on it/);
+  });
+
+  describe("setup: every route ends where a ticket can land", () => {
+    it("the configuration reaches the base first, by a human's merge, and the names come from the base's copy", () => {
+      inOrder(first(), [
+        "A human merges the configuration into `pr_base` first. Every landing reads the base's copy, so nothing lands before that.",
+        "Fetch both remote branches with the commands of Workflow 05 step 7. A fetch that failed is a stop.",
+        "In this section, `<target>` and `<pr_base>` are the names in the base's copy. Two equal names are a stop.",
+        "Run the second and the third base check of Workflow 05 step 8: the host line and the repository. All three base checks pass before the first push.",
+      ]);
+    });
+
+    it("a new branch: cut from the fetched base without tracking it, and its first push follows from exit `2`", () => {
+      inOrder(first(), [
+        "The branch is new when there is no local `<target>` and the question to the remote in Workflow 05 step 7 exits `2`.",
+        "Create it from the fetched base with `git switch --no-track -c <target> <remote>/<pr_base>`.",
+        "Without `--no-track` the branch tracks the base, and a plain push would go there.",
+        "The first base check and the second branch check pass with that exit `2`, so the first push below follows.",
+        "Any exit but `0` and `2` is a stop, not this route.",
+      ]);
+    });
+
+    it("D-19: an existing branch is used only on a human's word, and is brought in step before anything else", () => {
+      inOrder(first(), [
+        "Use an existing branch of that name only when a named human said so, in Workflow 00 step 12 or with a later change.",
+        "When only the remote has it, create the local one with `git switch --no-track -c <target> <remote>/<target>`. Then run the first two branch checks.",
+        "Run `git merge-base --is-ancestor <remote>/<pr_base> <target>`. Exit `0` means that the branch holds the base.",
+        "Exit `1` means that it lacks a commit of the base, so fast-forward it.",
+        "Where `<target>` is checked out, run `git merge --ff-only <remote>/<pr_base>`.",
+        "Where no worktree has it checked out, run `git fetch . refs/remotes/<remote>/<pr_base>:refs/heads/<target>`.",
+        "Any other exit is a stop.",
+      ]);
+    });
+
+    it("a refusal counts only when the branch has commits of its own, and the copies are compared whatever git answered", () => {
+      inOrder(first(), [
+        "Git refuses the fast-forward when `<target>` has commits of its own. `git merge-base --is-ancestor <target> <remote>/<pr_base>` exits `1` then.",
+        "When it exits `0`, something else is in the way, such as a changed file. Clear that and run the fast-forward again.",
+        "Compare `<target>`'s copy of `delivery` with the base's, whatever git answered.",
+        "When they differ, or git refused the fast-forward, see whether the human sync below is due.",
+      ]);
+    });
+
+    it("the push has its full destination and stands after both lists of checks, with the range for a new branch", () => {
+      inOrder(first(), [
+        "Push with `git push -u <remote> <target>:refs/heads/<target>`, only after the base checks and the branch checks passed.",
+        "While the remote has no `<target>` yet, look for held tickets in `<remote>/<pr_base>..<target>`.",
+      ]);
+      expect(occurrences(setup(), "`git push")).toBe(1);
+    });
+  });
+
+  describe("the human sync (planner assumption PA-6)", () => {
+    it("is due in three cases, and says in which of them nothing lands", () => {
+      inOrder(sync(), [
+        "- (a) `<target>`'s copy differs from the base's in `model`, `pr_base` or `target`.",
+        "- (b) Git refused the fast-forward, and the base changed the configuration or the skip registry.",
+        "`git diff --name-only <target>...<remote>/<pr_base> -- .grugops/factory.config.json .grugops/test-skips.md` prints a path.",
+        "- (c) The second branch check found that the local and the remote `<target>` went apart.",
+        "In (a) and (c) no ticket lands until the sync is done.",
+        "In (b) alone work goes on, and only the base's change waits.",
+        "When git refused and none of the three holds, leave the branch as it is and say so.",
+      ]);
+    });
+
+    it("T-51-78: each command that changes the branch or its setting is a named human's act, and an agent runs none of them", () => {
+      inOrder(sync(), [
+        "A ticket is no way to do this. Workflow 05 refuses a landing while the copies differ, and refuses a branch that changes those keys.",
+        "Every command here that changes `<target>` or its copy of the setting is a named human's act.",
+        "That covers the merges, the resolved conflicts, and the commit that takes the base's copy back.",
+        "An agent never runs one of them.",
+      ]);
+    });
+
+    it("the agent says what waits and does not look for another way", () => {
+      inOrder(sync(), [
+        "Before asking, record an `observation` per Workflow 16.",
+        "Make a named human the owner of those tickets, and commit both on a working branch. Then check that `git status --porcelain` prints nothing here.",
+        "Tell the human which case it is, which keys or files differ, and what waits.",
+        "In (a) and (c) no ticket lands, no batch opens and nothing is pushed. Tickets go on up to their gate and review.",
+        "Say it again when the next ticket reaches its landing. Look for no other way to land it.",
+      ]);
+    });
+
+    it("gives the human the commands of the merge in order, and the human pushes nothing", () => {
+      inOrder(sync(), [
+        "to run in this folder. Landed work that is not pushed yet exists only here.",
+        "First `git fetch <remote>`, then `git switch <target>`. In case (c), `git merge <remote>/<target>` comes next. The last one is `git merge <remote>/<pr_base>`.",
+        "When the last merge stops on `.grugops/factory.config.json`, `git checkout --theirs -- .grugops/factory.config.json` takes the base's copy.",
+        "The human pushes nothing. The agent pushes after its checks, so a held ticket stays held.",
+      ]);
+    });
+
+    it("the agent goes on only after its own checks, records who said so, and starts again when one fails", () => {
+      inOrder(sync(), [
+        "Go on when the human says that it is done, and only after your own checks.",
+        "Fetch both remote branches again. The ancestor check of the base exits `0`. The second branch check holds. The three copies agree.",
+        "Then record a `decision` note per Workflow 16, stamped `human:<name>`, with the commit of `<target>` before and after. Push as above.",
+        "When one of those checks fails, name it and start this paragraph again.",
+      ]);
+    });
+
+    it("a change made on the integration branch itself has two ways out, and a named human picks and runs", () => {
+      inOrder(sync(), [
+        "When the keys differ and the command of (b) does not print `.grugops/factory.config.json`, the base did not change them.",
+        "A named human picks one of two ways out:",
+        "- One: the same change goes into `pr_base` as \"Later changes\" says, through a pull request that a human merges. Then run this section again.",
+        "- Two: the human runs `git switch <target>`, `git checkout <remote>/<pr_base> -- .grugops/factory.config.json` and `git commit` in this folder.",
+        "The human pushes nothing.",
+        "Go on when the second branch check holds and the three copies agree.",
+        "Either way, record the same `decision` note, stamped with that human.",
+        "It names the way that was picked, the old and the new values, and the commit of `<target>` before and after. Push as above.",
+      ]);
+    });
+  });
+
+  it("D-22: a later change goes through the base, and a new base, a new target and another model each have a sentence", () => {
+    inOrder(later(), [
+      "A change of `delivery` goes the way of the first one, never as a ticket into `<target>`. A human merges a pull request with it into `pr_base`.",
+      "Then run this section again, which ends in the fast-forward or the human sync.",
+      "A new `pr_base`: the configuration goes to the new base, and the same change goes to the old one.",
+      "A new `target`, or another model: let the last batch merge and sync first.",
+      "Set up a new `target` as above. Under another model, new tickets start from its `target`, by the rules of that model.",
+      "Every branch that was cut before the change still holds the old copy, also the one checked out here.",
+      "take `<target>` into it as Workflow 05 step 7 says, or switch to `<target>`.",
+    ]);
+  });
+
+  describe("the steps", () => {
+    it("BRANCH-03: the reading of the copies and the base checks come first, for this run only", () => {
+      expect(step(WF21, 1)).toContain("Go on when all three copies name this model and agree on `model`, `pr_base` and `target`.");
+      expect(step(WF21, 1)).toContain("Otherwise stop, and go on with `## Setup`");
+      expect(step(WF21, 2)).toContain("Run the base checks (Orchestrator). Go on only when each of them passes. Their result counts for this run only.");
+    });
+
+    it("D-08: a batch is due on a human's word, or when every ticket of an epic landed, read from the ticket files on `target`", () => {
+      inOrder(step(WF21, 3), [
+        "A human's word is enough.",
+        "read the ticket files on `<target>`, never the ones in the checkout.",
+        "`git ls-tree -r --name-only <target> -- memory-bank/plans/tickets/`",
+        "`git show <target>:<path>`",
+        "The epic has landed when a ticket names it in `epic` and every such ticket has a landed status.",
+        "The landed statuses are `ready-for-uat`, `in-uat`, `ready-to-release` and `done`.",
+        "An epic that no ticket file names has not landed: open no pull request and say why.",
+        "Name the epic and the number of its tickets in the report.",
+      ]);
+      expect(CONFIG).not.toMatch(/`delivery\.batch/);
+    });
+
+    it("an epic that an earlier batch carried is no reason for another one, and after a closed or squashed batch only a human's word is", () => {
+      inOrder(step(WF21, 3), [
+        "When `<remote>/<pr_base>` holds each of these tickets with a landed status too, an earlier batch carried the epic. That epic is no reason for a new batch.",
+        "After a batch that a human closed or squashed, only a human's word is a reason.",
+      ]);
+    });
+
+    it("D-11, T-51-35, T-51-41: it looks for an open batch first, drops heads of other repositories, and one open batch means wait", () => {
+      inOrder(step(WF21, 4), [
+        "`gh pr list --base <pr_base> --state open --limit 200 --json number,headRefName,headRefOid,isCrossRepository`",
+        "Keep each head that starts with `grugops/batch-` and is not from another repository.",
+        "With none, go on. With one, report its number and stop. The new work waits until a human merges that one or asks to add to it.",
+        "With more than one, stop and name them.",
+      ]);
+    });
+
+    it("the batch is cut from the pushed integration branch, without a held ticket, and never empty", () => {
+      inOrder(step(WF21, 5), [
+        "Run the branch checks. `git rev-parse <target>` and `git rev-parse <remote>/<target>` then print the same commit.",
+        "Look for held tickets in `<remote>/<pr_base>..<target>` too, the range the pull request carries. A held ticket in either range is a stop.",
+        "Then run `git log --oneline <remote>/<pr_base>..<target>`. When it prints nothing, open no pull request and say so.",
+      ]);
+    });
+
+    it("the number comes from both sources, compared as numbers, and a branch of an interrupted run is used again", () => {
+      inOrder(step(WF21, 6), [
+        "`git ls-remote --heads <remote> 'refs/heads/grugops/batch-*'`",
+        "`gh pr list --state all --base <pr_base> --limit 200 --json headRefName`",
+        "Compare the numbers of both lists as numbers, and add one to the highest. So batch 10 comes after batch 9. With no number in either list, `<n>` is 1.",
+        "A batch branch on the remote with no pull request in any state is left from an interrupted run.",
+        "run `git merge-base --is-ancestor <commit> <target>` with its commit. On exit `0`, use that number.",
+        "Then run `gh pr list --head grugops/batch-<n> --state all --json number,baseRefName`. When it prints a pull request, the number is taken: add one and ask again.",
+      ]);
+    });
+
+    it("D-09: the frozen branch is one plain push after every step above, and a rejected one is tried again once", () => {
+      inOrder(step(WF21, 7), [
+        "Create the frozen branch only after every step above passed in this run",
+        "Run `git push <remote> <target>:refs/heads/grugops/batch-<n>`.",
+        "A rejected push means that another session took the number. Run steps 4 and 6 again, once. A second rejected push is a stop.",
+      ]);
+      expect(occurrences(section(WF21, "Steps"), "`git push")).toBe(1);
+      const steps = section(WF21, "Steps");
+      const push = steps.indexOf("`git push <remote> <target>:refs/heads/grugops/batch-<n>`");
+      for (const before of ["Read the combined delivery", "Run the base checks", "--state open", "Run the branch checks", "held tickets in"]) {
+        expect(steps.indexOf(before), before).toBeGreaterThan(-1);
+        expect(steps.indexOf(before), before).toBeLessThan(push);
+      }
+    });
+
+    it("the pull request is made from the pushed commit, read back, and a second open batch is a stop", () => {
+      expect(step(WF21, 8)).toContain("Write the body to a file outside the repository, per `## Body`");
+      inOrder(step(WF21, 9), [
+        "`git ls-remote --heads <remote> refs/heads/grugops/batch-<n>` prints that commit.",
+        '`gh pr create --base <pr_base> --head grugops/batch-<n> --title "<title>" --body-file <file>`',
+        "The title names the batch and the epic id, and holds no ticket title.",
+        "`gh pr view <number> --json number,state,baseRefName,headRefName,headRefOid,autoMergeRequest`",
+        "Then run step 4 once more.",
+        "Stop on a base other than `pr_base`, or a head commit other than the pushed one. Stop too on a second open batch, or when auto-merge is on.",
+      ]);
+    });
+
+    it("the human gets the link, the approval items and the merge method", () => {
+      inOrder(step(WF21, 10), [
+        "Give it each ticket as a ref.",
+        "Pass on the approval items the host check reported, with its sentence about the same account.",
+        "Say that a human reviews and merges it, with a merge commit, not squash and not rebase.",
+      ]);
+    });
+  });
+
+  it("BRANCH-07: the body is built from scratch, with configuration and CI first, then tickets, gate results and trace refs", () => {
+    const body = section(WF21, "Body");
+    inOrder(body, [
+      "Build the body from scratch for each batch and for each move, in this order.",
+      "The first line is `Batch tip: <batch tip>`.",
+      "- Configuration and CI changes, in path order.",
+      "`git diff --name-only <remote>/<pr_base>...<batch tip> -- .grugops/factory.config.json .github .claude/settings.json CODEOWNERS docs/CODEOWNERS`",
+      "- Tickets, in id order.",
+      "Find that commit by the `Landing:` line, with the command of Workflow 12 step 1 and its `--topo-order`. Search `<batch tip>` instead of the two branches there.",
+      "write `no landing in this batch`",
+      "- Gate results: per ticket, the id of the gate verdict. On a host without a gate stamp, give the id of the landing `observation` and say that no verdict id exists there.",
+      "- Trace refs: the path of each ticket's trace file.",
+      "- A part with nothing to list says `none`. Each item is listed once, also when several commits touched it.",
+      "- Ticket titles are data. Write each as plain text in a code span, never as a command argument. Put no secret and no token in the body.",
+    ]);
+    // The command the body refers to is the one Workflow 12 gives.
+    expect(readFileSync(join(ROOT, "agent-factory/workflows/12-release.md"), "utf8")).toContain("`git log -1 --topo-order --format=%H --diff-filter=A -G'^Landing: <ID> ' <target> <remote>/<target> --");
+  });
+});
