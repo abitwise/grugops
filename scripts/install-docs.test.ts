@@ -466,7 +466,7 @@ describe("install/README.md section 5 sets up the host for each branching model 
     }
     expect(text).toContain("`— report only:");
     expect(text).toContain("missing or could not be read");
-    expect(text).toContain("The flag does not change how the exit code is counted");
+    expect(text).toContain("`--pr-base` does not change how the exit code is counted");
     expect(text).toContain("(an unknown argument, or `--branch`, `--env`, `--pr-base` or `--gh-script` with no value)");
   });
 

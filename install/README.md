@@ -2335,6 +2335,31 @@ The installer places this script in your repository. It asks the git host, throu
 - `UNKNOWN - verify` — the check could not tell: no `gh`, not authenticated, no permission to read
   the setting, or an ambiguous answer. Treat it as not verified. It never counts as protected.
 
+Under `delivery.model: integration-branch`, name the protected base too:
+
+```sh
+node tools/grugops/host-protection.js --pr-base <name>
+```
+
+`<name>` is the value of `delivery.pr_base`, the plain branch name: `main`, not `origin/main`. The
+check inspects that branch like one you name with `--branch`. It then prints one more line, just
+before the summary, which answers a smaller question: does this base hold what agent work needs
+before a person merges it there? The items are listed under "Set up the host for your branching
+model" below. The line has one of three forms:
+
+- `integration-base <name>: met` — the host showed every item.
+- `integration-base <name>: not met — <reasons>` — the host was read, and at least one item is not
+  there. Each reason names one, and an item that could not be read is named too.
+- `integration-base <name>: UNKNOWN - verify — <reasons>` — no item was shown to be missing, and at
+  least one could not be read.
+
+The agent pushes work only on `met`. Each form can end with
+`— report only: <items>; the host does not prevent an agent on the same account from merging the pull request`.
+The items are approval lines of the checklist above, such as
+`requires at least one approving review`. Each one named there is missing or could not be read; the
+branch line says which. They never change the word. `--json` adds the same answer as
+`integration_base`.
+
 After the branch lines comes one line for the production environment,
 `environment <name>: UNKNOWN - verify — not checked by design …`. It is not a verdict: the check
 does not read the environment (decision 33.1 D-31), and the production list above is yours to
@@ -2354,14 +2379,155 @@ record's `url`, a branch's `protection_url`) must name the same one, or the line
 `UNKNOWN - verify`.
 
 Exit codes count branches: `0` every inspected branch is protected; `1` at least one branch is
-unprotected; `2` otherwise, including when the check could not run. The environment line does not
-change the exit code, so exit `0` says nothing about the production environment
-(decision 33.1 D-31). A command line the check cannot read (an unknown argument, or `--branch`, `--env` or
-`--gh-script` with no value) exits `2` before any request to the host. `--json` adds the repository
+unprotected; `2` otherwise, including when the check could not run. `--pr-base` does not change how
+the exit code is counted, so read the word on the `integration-base` line instead: a base with 0
+required approvals gives exit `1` and can still read `met`. The environment line does not change the
+exit code, so exit `0` says nothing about the production environment (decision 33.1 D-31). A command line the check cannot read (an unknown argument, or `--branch`,
+`--env`, `--pr-base` or `--gh-script` with no value) exits `2` before any request to the host. `--json` adds the repository
 name (`repository`, or null) and the full record of every call it made, and arrives whole when piped
 to another program. The check is read-only and needs an authenticated `gh` (`gh auth status`). The
 PR quality gate (workflow 05) and the release (workflow 12) run it and record the result; the
 release still needs the named human confirmation whatever the check reports.
+
+#### Set up the host for your branching model
+
+Pick the branching model with your agent; Workflow 00 step 12 holds the question, and
+`delivery.model` in `.grugops/factory.config.json` holds the answer. You set up the host yourself;
+grugops only reads it.
+
+##### `github-flow`
+
+Protect the branch your pull requests target (`delivery.target`, `main` by default) with the branch
+checklist above. When an agent merges (`delivery.merger: agent`), also require status checks on that
+branch, so that the host decides whether the merge goes through. GitHub documents that all required
+status checks must pass before a change is merged into the branch
+([Available rules for rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets)).
+With the approval lines of the checklist, such a merge also waits for a person's approval.
+
+##### `trunk`
+
+Agents merge finished tickets into the local `delivery.target`, and with `delivery.push_main: true`
+they push that branch. A branch that requires a pull request refuses such a push, because every
+change to it then needs one
+([Available rules for rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets)).
+So leave that requirement off. Or keep it, leave `push_main` off, and bring the landed work to the
+host yourself. Blocking force pushes and restricting deletions helps in both cases.
+
+Protection without a required pull request fits `trunk` only. It is not enough for
+`integration-branch`. The check reads a branch without that requirement as `unprotected`, and the
+host then does not stop an agent's push to it.
+
+##### `integration-branch`
+
+Protect `delivery.pr_base`, the branch you merge into. Do not put these rules on the integration
+branch (`delivery.target`, for example `develop`). The agent runs the check with `--pr-base` before
+its first push and before every later one, and it pushes nothing until the base shows all of this:
+
+- a pull request is required before merging;
+- force pushes are blocked;
+- deletions are restricted;
+- the account the agent works under cannot bypass any of these;
+- merge commits are allowed, in the repository setting "Allow merge commits" and in every pull
+  request rule that limits the merge methods;
+- "Require linear history" is off, in rulesets and in classic branch protection;
+- a merge queue, when there is one, merges with a merge commit.
+
+GitHub describes the rules in
+[Available rules for rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets).
+That page also says that a required linear history permits only squash and rebase merges, and that a
+merge is blocked when the repository and the ruleset disagree about the merge method. The other
+settings are in
+[Configuring commit merging for pull requests](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/configuring-commit-merging-for-pull-requests)
+and [Managing a merge queue](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue).
+
+Prefer a ruleset to classic branch protection. GitHub allows a bypass list in classic branch
+protection only when the repository belongs to an organization
+([About protected branches](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches)).
+On a repository that a person owns, the host's answer may therefore leave that list out, and the
+line then reads `UNKNOWN - verify`. Whether an account without administrator rights can ever get
+`met` is `UNKNOWN - verify` too: GitHub may not let it read classic branch protection. The check then
+stays closed, and the agent pushes nothing.
+
+Leave the integration branch and `grugops/batch-*` open for the agent's plain pushes: require no pull
+request and no status check there. Blocking force pushes on them is a good extra.
+
+**The order.** `pr_base` exists on the host first. When the remote is still empty, you push its first
+commit with the command the agent prints. Then you protect `pr_base`. Then you merge the
+configuration into `pr_base`, through a pull request. After that merge the agent cuts the
+integration branch from `pr_base` and pushes it.
+
+When you already have that branch, the agent fast-forwards it to `pr_base`. When the branch has
+commits of its own, git refuses the fast-forward, and the agent asks you for one merge of `pr_base`
+into it: you run the commands the agent prints, in the folder it works in, and the agent checks the
+result and pushes. An agent never runs that merge. The same can come up when you later change the
+model or a branch name, or loosen a rule. While the model or a branch name differs between the two
+branches, no ticket lands. Workflow 21 holds these steps.
+
+**The clone.** Let the agent work in a clone that holds the base branch. A clone of the integration
+branch made with `git clone --single-branch` leaves the base out. The agent then has no copy of the
+setting you merged. It cannot notice when somebody takes the model out of the two copies that agents
+can write, on the integration branch and on the working branch. To repair such a clone, run
+`git remote set-branches --add <remote> <pr_base>` and then `git fetch <remote>`. A full clone made
+before you merged the configuration has the same gap until its next fetch. So after that merge, run
+`git fetch <remote>` in every clone an agent works in. Keep both branches on the same remote, because
+the agent looks for the base on the remote the integration branch tracks. This is a known limit. In a
+clone with this gap the host still refuses a push to a base that requires a pull request. With 0
+required approvals it does not refuse a merge by an agent on your account.
+
+**Merge commits.** Merge the batch with a merge commit, never with squash or rebase. Both write new
+commits on `pr_base`, so the integration branch cannot be fast-forwarded any more. GitHub documents
+that after a squash merge, later pull requests from the same branch can include the squashed commits
+again
+([Pull request merges](https://docs.github.com/en/pull-requests/reference/pull-request-merges)).
+When it happens, the agent names the wrong merge method, leaves the integration branch as it is, and
+opens no further batch until you decide. To rule it out, allow only merge commits in the pull request
+rule of `pr_base`.
+
+**The "Update branch" button.** It merges the base into the batch branch
+([Keeping your pull request in sync with the base branch](https://docs.github.com/en/pull-requests/how-tos/create-pull-requests/keeping-your-pull-request-in-sync-with-the-base-branch)).
+That puts a commit on the batch branch which the integration branch lacks, and the agent can then no
+longer add work to that batch. Do not use the button on a batch, and leave "Require branches to be up
+to date before merging" off. When the batch needs the newer base, let the agent bring it in through a
+ticket.
+
+**Auto-merge.** GitHub lets anyone with write permission turn on auto-merge for a pull request. It
+then merges as soon as the required reviews and status checks pass
+([Automatically merging a pull request](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/automatically-merging-a-pull-request)).
+With 0 required approvals that can merge a batch nobody has read. Leave "Allow auto-merge" off in the
+repository settings. That setting does not apply to a branch with a required merge queue, where
+"Merge when ready" can turn auto-merge on anyway
+([Managing auto-merge for pull requests in your repository](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-auto-merge-for-pull-requests-in-your-repository)).
+Workflow 21 tells the agent never to turn auto-merge on, and to stop when it finds it on.
+
+##### When you are the only owner
+
+GitHub does not let the author of a pull request approve it
+([Approving a pull request with required reviews](https://docs.github.com/en/pull-requests/how-tos/review-pull-requests/approving-a-pull-request-with-required-reviews)).
+When the agent works under your account, you are the author of its pull requests, so you can never
+give the approval that the checklist asks for. Under `integration-branch`, keep the pull request
+required, set the required approvals to 0, and merge the batch yourself after you read it.
+
+**The host then does not prevent an agent that works under your account from merging that pull request.**
+What holds the agent back is the written rule in its workflows and, on Claude Code, the
+`gh pr merge` ask rule described in (b). The check shows this: the branch line reads `unprotected`,
+because an approval is missing, and the `integration-base` line can still read `met`, with the approval
+items after `report only:`.
+
+To have the host hold that merge, the agent needs an identity of its own, and the base needs the
+approval lines of the checklist above. One way is a second account for the agent. GitHub's terms allow
+one free machine account beside your personal account
+([GitHub Terms of Service](https://docs.github.com/en/site-policy/github-terms/github-terms-of-service)).
+This works only when the agent has no login, key or credential helper of yours on the machine it runs
+on, when its account is on no bypass list, and when that account cannot administer the repository.
+Whether the check can give `met` for such an account is `UNKNOWN - verify`, as said above.
+
+A GitHub App is another option, under the same condition: no login, key or credential helper of yours
+on that machine, no bypass entry, and no administration permission. GitHub documents that API requests
+made by an app installation are attributed to the app
+([Authenticating as a GitHub App installation](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/authenticating-as-a-github-app-installation)).
+A pull request that the agent opens that way should then be the app's, so that you can approve it.
+That is `UNKNOWN - verify`, and so is whether the host check runs with an installation token: nothing
+in grugops was tested with one, and grugops sets no such identity up for you.
 
 ### (b) Speed bump — Claude Code ask rules (standalone install only)
 
@@ -2376,14 +2542,42 @@ Claude Code ask rules to `permissions.ask` in your repository's `.claude/setting
   terraform, gcloud, aws, serverless, fly, `vercel --prod`, and the npm, yarn and pnpm publish
   forms).
 
-The installer also reads `delivery` from the same file. `delivery.merger: agent` drops the
-`gh pr merge` rules, and `delivery.push_main: true` drops the `git push` rules; each dropped rule
-group is reported as `skipped` with the setting that dropped it. The deploy and publish rules never
-change, whatever `delivery` says. An absent `delivery`, or one the configuration grammar refuses
+The installer also reads `delivery` from the same file. Under `delivery.model: integration-branch` it
+writes the merge and push rules described below. Under the other settings, `delivery.merger: agent`
+drops the `gh pr merge` rules, and `delivery.push_main: true` drops the `git push` rules. Each dropped
+rule group is reported as `skipped` with the setting that dropped it. The deploy and publish rules
+never change, whatever `delivery` says. An absent `delivery`, or one the configuration grammar refuses
 (for example `push_main: "true"`, or `flow: local-main` without `merger: agent`), writes every rule.
 A re-run adds the rules a stricter setting needs and never removes one: when a looser setting drops
 rules an earlier install wrote, they stay, the installer reports how many remain as `left`, and
 uninstall removes them.
+
+**The rules under `delivery.model: integration-branch`.** In place of the rules for every `git push`,
+the installer writes narrower ones. Claude Code then asks before a force push (`--force`,
+`--force-with-lease`, `-f`, or a `+` in front of a refspec) and before a push that names
+`delivery.pr_base`. Both also hold with options before `push`, such as `git -C <folder> push`.
+Ordinary pushes of the integration branch and of a batch branch do not prompt. The `gh pr merge` rules
+stay, although `delivery.merger` is `agent`, because a human merges the pull request into `pr_base`.
+They match every `gh pr merge`, so an agent's merge of a ticket's own pull request prompts too.
+
+These push rules miss unusual spellings. Measured on Claude Code 2.1.356 on 2026-12-27, in `claude -p`
+runs with `develop` as the integration branch and `main` as the base, these pushes matched no rule and ran:
+
+- `git push -uf origin develop`, a force push with joined options;
+- `git push --mirror origin`;
+- `git push`, bare, while the base is checked out;
+- `git push origin develop:heads/main`;
+- `git push origin develop:MAIN`, the base in another letter case;
+- `sh -c 'git push origin main'`, a push inside another program.
+
+The record and its harness are committed at
+`.planning/phases/51-branching-model/51-ASK-RULE-EVIDENCE.md`. What stops a push to the base is the
+pull request requirement on the git host, not these rules.
+
+A repository that switches to this model keeps its older rules, because a re-run never removes one. The
+installer reports them as `left`, and every push keeps prompting until you delete them from
+`permissions.ask`: `Bash(git push *)`, `Bash(git * push *)` and `Bash(git * push)`. Or uninstall and
+install again. In the same way, rules for an earlier `pr_base` stay until you remove them.
 
 At `block` (the default), and at any value the installer does not recognise, the rules are
 written. At `notify` or `off`, no rules are written. Lowering a checkpoint later does not remove
@@ -2429,9 +2623,11 @@ form alone, the git host is your only mechanical tier.
 
 Everything else is written rules that the roles read. The roles land a change only as the
 `delivery` setting allows. Under the default delivery (`delivery.merger: human`), the Orchestrator
-and the Release Manager stop at a pull request, and a named human performs the merge. A named human
-always performs the production deploy (workflow 12). The roles read `delivery` itself as prose; the
-installer reads it only to choose the ask rules in (b) above.
+and the Release Manager stop at a pull request, and a named human performs the merge. Under
+`delivery.model: integration-branch` agents land work on the integration branch, and only a human
+merges the pull request into `delivery.pr_base`. A named human always performs the production deploy
+(workflow 12). The roles read `delivery` itself as prose; the installer reads it only to choose the
+ask rules in (b) above.
 One checkpoint is prose only, and no mechanism enforces it (33.1 D-26):
 
 - `checkpoints.test_integrity` — weakened or skipped tests are surfaced at the gate.
