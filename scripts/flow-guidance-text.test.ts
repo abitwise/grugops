@@ -4558,6 +4558,13 @@ const AM_HOST_COPY = [
   "The Orchestrator tells the human that `target` is the base of the model and that the ticket belongs on the integration branch.",
   "No such file on that branch, or a copy that does not name `target` as `pr_base`, changes nothing here.",
 ];
+// 2026-12-27, plan 51-13 (R-51-12): the base can change during the wait, by a person or by the host, and
+// `--match-head-commit` pins only the head. So the base is read last, and once more after the merge.
+const AM_BASE_AGAIN = [
+  "Last, read the base again with `gh pr view <n> --json baseRefName`.",
+  "When it is not `delivery.target` any more, stop with `AWAITING_HUMAN_MERGE`, and never change it back.",
+  "The merge follows right after this read, because `--match-head-commit` pins the head and not the base.",
+];
 const AM_MERGE = [
   "Merge the pull request through the host with `gh pr merge <n> --match-head-commit <T>`.",
   "Add `--squash` for `squash`, `--merge` for `merge` and `--rebase` for `ff`.",
@@ -4569,9 +4576,15 @@ const AM_REFUSED = [
   "The state read below then gives the result.",
   "The Orchestrator tells the human that the host refused, and what it printed.",
 ];
-const AM_STATE_READ = "After the merge command, whatever it printed, read `gh pr view <n> --json state,headRefOid`.";
+const AM_STATE_READ = "After the merge command, whatever it printed, read `gh pr view <n> --json state,headRefOid,baseRefName`.";
 const AM_LANDED =
-  "The result is `LANDED` when, and only when, the state is `MERGED` and the head is T, even after a refusal.";
+  "The result is `LANDED` when, and only when, the state is `MERGED`, the head is T and the base is `delivery.target`, even after a refusal.";
+// 2026-12-27, plan 51-13 (R-51-12): the result for a `MERGED` state with a base other than the landing branch.
+const AM_OTHER_BASE = [
+  "When the state is `MERGED` and the base is another branch, the result is `AWAITING_HUMAN_MERGE`.",
+  "The Orchestrator tells the human at once which branch the pull request went into, and that an agent ran the merge.",
+  "A human decides what happens to that branch, and no agent reverts or pushes there.",
+];
 // The result for a `MERGED` state with a head other than T; the last three entries are the next steps, when `target`
 // holds every change of T and when it does not.
 const AM_OTHER_HEAD = [
@@ -4587,6 +4600,7 @@ const AM_STATE_HEAD = [
   AM_STATE_READ,
   AM_LANDED,
   "The landing records reached `target` with the merge.",
+  ...AM_OTHER_BASE,
   ...AM_OTHER_HEAD,
   "Any other state means no merge yet, for example a pull request waiting in a merge queue.",
   "Then read `gh pr view <n> --json autoMergeRequest --jq .autoMergeRequest`.",
@@ -4609,6 +4623,7 @@ const AGENT_MERGE = [
   AM_HEAD_AGAIN,
   AM_NOT_T,
   ...AM_HOST_COPY,
+  ...AM_BASE_AGAIN,
   ...AM_MERGE,
   ...AM_REFUSED,
   ...AM_STATE_HEAD,
@@ -4624,8 +4639,8 @@ const RB_WAIT = [
   "A first such line counts as the second only when the host refused the pause after it.",
 ];
 const RB_STATE = [
-  "It holds too when the pull request's state is not `MERGED`, or its head is not T, after the merge command.",
-  "A refused merge does not stop the landing when the state then reads `MERGED` and the head is T.",
+  "It holds too when the pull request's state is not `MERGED`, its head is not T, or its base is not `delivery.target`, after the merge command.",
+  "A refused merge does not stop the landing when the state then reads `MERGED`, the head is T and the base is `delivery.target`.",
 ];
 // 2026-12-27, plan 51-13 (R-51-02, R-51-08): the stop of the last read before the merge.
 const RB_HOST_COPY = "It holds as well when the last read of `target` before the merge fails, or shows that `target` names itself as `pr_base`.";
@@ -4741,7 +4756,7 @@ describe("the required-check wait names its pause, reads the head as T before an
     expect(first).toBeLessThan(p.indexOf("gh pr checks"));
     expect(p.indexOf("gh pr checks")).toBeLessThan(p.indexOf(AM_HEAD_AGAIN));
     expect(p.indexOf(AM_HEAD_AGAIN)).toBeLessThan(p.indexOf("gh pr merge <n>"));
-    expect(p).toContain([AM_HEAD_AGAIN, AM_NOT_T, ...AM_HOST_COPY, AM_MERGE[0]].join(" "));
+    expect(p).toContain([AM_HEAD_AGAIN, AM_NOT_T, ...AM_HOST_COPY, ...AM_BASE_AGAIN, AM_MERGE[0]].join(" "));
   });
 
   it("G-47.1-12 WR-09: a no-checks line gets one pause the host allows, inside the 10-minute limit, and no pause counts the first line as the second", () => {
@@ -4833,7 +4848,7 @@ describe("the agent merge reports LANDED only on a merged pull request, retries 
     expect(p).toContain([AM_RECORDS, AM_HEAD_READ, ...AM_RETRY, AM_WAIT_START].join(" "));
     expect(p).toContain(AM_LIMIT);
     expect(p).not.toContain("counts from the first run");
-    expect(p).toContain([AM_HEAD_AGAIN, AM_NOT_T, ...AM_HOST_COPY, AM_MERGE[0]].join(" "));
+    expect(p).toContain([AM_HEAD_AGAIN, AM_NOT_T, ...AM_HOST_COPY, ...AM_BASE_AGAIN, AM_MERGE[0]].join(" "));
     expect(occurrences(p, AM_NOT_T)).toBe(1);
     expect(occurrences(WF05, "--json headRefOid")).toBe(2);
   });
@@ -6729,7 +6744,7 @@ describe("the ways into Workflow 21 (plan 51-09; D-08, D-11, D-12, BRANCH-04)", 
 // Plan 51-13 (D-24, 2026-12-27): the fixes after the two red-team passes. Each case is named after what the attack did, and
 // the attack run again stands in .planning/phases/51-branching-model/51-13-FIXES.md. The git behavior is in
 // scripts/integration-branch-git.test.ts. RES-1 is an open residual risk, on which no human has ruled.
-describe("the red-team fixes: an agent's merge of a ticket's pull request (plan 51-13; R-51-02, R-51-08)", () => {
+describe("the red-team fixes: an agent's merge of a ticket's pull request (plan 51-13; R-51-02, R-51-08, R-51-12)", () => {
   /** The place of `text` in the agent-merge paragraph, which has to hold it. */
   const at = (text: string): number => {
     const i = agentMerge().indexOf(text);
@@ -6748,6 +6763,23 @@ describe("the red-team fixes: an agent's merge of a ticket's pull request (plan 
   it("R-51-08: an agent in a clone without the base, whose two copies were changed, still gets the base's own copy, because the fetch gives both names in full", () => {
     expect(at("`git fetch <remote> refs/heads/<target>:refs/remotes/<remote>/<target>`")).toBeLessThan(at("git show refs/remotes/<remote>/<target>:"));
     expect(at("git show refs/remotes/<remote>/<target>:")).toBeLessThan(at("gh pr merge <n>"));
+  });
+
+  it("R-51-12: a base that changed to the protected branch during the wait is read right before the merge, and stops it", () => {
+    const again = at("Last, read the base again with `gh pr view <n> --json baseRefName`.");
+    expect(again).toBeGreaterThan(at("gh pr checks"));
+    expect(again).toBeGreaterThan(agentMerge().lastIndexOf("--json headRefOid"));
+    expect(at("When it is not `delivery.target` any more, stop with `AWAITING_HUMAN_MERGE`, and never change it back.")).toBeGreaterThan(again);
+    // No other question to the host or to git stands between this read and the merge.
+    const between = agentMerge().slice(again, at("gh pr merge <n>"));
+    expect(between.match(/`(?:gh|git) [^`]*`/g)).toEqual(["`gh pr view <n> --json baseRefName`"]);
+  });
+
+  it("R-51-12: a merge that went into another branch after all is never reported as a landing", () => {
+    expect(at("`gh pr view <n> --json state,headRefOid,baseRefName`")).toBeGreaterThan(at("gh pr merge <n>"));
+    expect(at("When the state is `MERGED` and the base is another branch, the result is `AWAITING_HUMAN_MERGE`.")).toBeGreaterThan(at(AM_LANDED));
+    expect(AM_LANDED).toContain("the base is `delivery.target`");
+    expect(refusedBullet()).toContain("or its base is not `delivery.target`, after the merge command.");
   });
 
   it("D-20: in a repository that never chose the model, that read is one fetch at the merge and no new question", () => {
