@@ -5813,3 +5813,75 @@ describe("a ticket branch starts from the landing branch (plan 51-06; D-23, BRAN
     ]);
   });
 });
+
+// Plan 51-06 (D-14, D-22, BRANCH-02, BRANCH-04, 2026-12-27): who commits, merges and pushes where reads the same in the
+// commit convention, the board contract and the config reference. The hold of a ticket with `push_main: false` is a
+// planner assumption (PA-3) on which no human has ruled.
+describe("the protected base, the push permission and the ticket lines under the model (plan 51-06; D-14, D-22, PA-3)", () => {
+  /** A file with each line break and its indent read as one space, so a wrapped sentence reads whole. */
+  const flat = (path: string): string => readFileSync(join(ROOT, path), "utf8").replace(/[ \t]*\n[ \t]*/g, " ");
+  const CONVENTION = readFileSync(join(ROOT, "agent-factory/_commit-convention.md"), "utf8");
+  const part = (heading: string): string => section(CONVENTION, heading).replace(/\n[ \t]*/g, " ");
+  const BOARD = flat("agent-factory/contracts/board.md");
+
+  it("T-51-30: the protected set names `main`, `master`, the delivery target and the base, whatever its name is", () => {
+    const guard = part("(a) Branch guard");
+    for (const sentence of [
+      "`{ main, master }`",
+      "Add the delivery target as well: `delivery.target` in the same config (default `main`) is always in the set, whatever `delivery.flow` says.",
+      "Add the protected base in the same way: `delivery.pr_base` in the same config, when it is set, is always in the set too, whatever its name is.",
+    ]) {
+      expect(guard).toContain(sentence);
+    }
+    expect(guard.indexOf("`delivery.pr_base`")).toBeLessThan(guard.indexOf("If the current branch is protected, **do NOT commit.**"));
+  });
+
+  it("nobody commits on a batch branch", () => {
+    expect(part("(a) Branch guard")).toContain(
+      "A `grugops/batch-<n>` branch is a frozen copy of the integration branch, not a working branch. Nobody commits on it. It moves only as the integration-branch workflow says.",
+    );
+  });
+
+  it("D-14: the model permits the push of the integration branch and the batches and nothing else, and a human merges into the base", () => {
+    const merge = part("(c) ");
+    for (const sentence of [
+      "With `delivery.model: integration-branch`, an agent merges only into the integration branch, `delivery.target`: locally, or through a ticket's own pull request.",
+      "The model is the permission to push the integration branch and the batch branches, after the checks Workflow 05 step 8 names, and it gives no other permission to push.",
+      "An agent never merges into `delivery.pr_base` and never pushes it.",
+      "A human always merges the pull request into it, whatever `delivery.merger` says.",
+    ]) {
+      expect(merge).toContain(sentence);
+    }
+  });
+
+  it("T-51-31: the board contract keeps the four lines and says how each acts under the model", () => {
+    expect(BOARD).toContain("holds one or more of the four lines `flow: pr`, `merger: human`, `review: manual` and `push_main: false`, each at most once.");
+    for (const sentence of [
+      "Under `delivery.model: integration-branch` the four lines act as follows.",
+      "`merger: human` and `review: manual` act as always.",
+      "`flow: pr` gives the ticket its own pull request into the integration branch and never into `pr_base`, after the same base checks (Workflow 05 step 8).",
+      "`push_main: false` alone lands the ticket and holds the push.",
+      "A ticket with both `flow: pr` and `push_main: false` waits until a named human merges its pull request or releases the hold.",
+    ]) {
+      expect(BOARD).toContain(sentence);
+    }
+  });
+
+  it("PA-3: the hold covers every branch that carries the landing, until a named human says otherwise, and the contract says why", () => {
+    expect(BOARD).toContain(
+      "While the integration branch holds that landing and the remote one does not, three branches are not pushed: the integration branch, a batch branch, and a later ticket branch that carries the landing. " +
+        "The hold lasts until a named human says that this ticket may be pushed. " +
+        "To skip one push would be hollow, because the next push carries the ticket.",
+    );
+  });
+
+  it("the config reference opens the integration branch for the landing only, keeps the base protected, and names the ask rules", () => {
+    const row = CONFIG.split("\n").find((l) => l.startsWith("| `protected_branch_merge` |"));
+    expect(row).toContain("nor for either landing under `delivery.model: integration-branch`; every other protected branch is, and `delivery.pr_base` stays protected under every setting.");
+    const rules = CONFIG.split("\n").filter((l) => l.startsWith("- `protected_branch_merge` and `production_requires_human_confirmation`"));
+    expect(rules).toHaveLength(1);
+    expect(rules[0]).toContain(
+      "`delivery.model: integration-branch` keeps the `gh pr merge` rules and has rules for force pushes and for pushes that name `delivery.pr_base` in place of the `git push` rules. The deploy and publish rules never change;",
+    );
+  });
+});

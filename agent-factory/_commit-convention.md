@@ -23,7 +23,12 @@ Compare it to the **protected list**. There is no `protected_branches` key in
 `.grugops/factory.config.json` today, so the DEFAULT protected set is
 `{ main, master }`. If a project adds a `protected_branches` array to that config, union
 those names into the default set. Add the delivery target as well: `delivery.target` in
-the same config (default `main`) is always in the set, whatever `delivery.flow` says.
+the same config (default `main`) is always in the set, whatever `delivery.flow` says. Add the
+protected base in the same way: `delivery.pr_base` in the same config, when it is set, is always in
+the set too, whatever its name is.
+
+A `grugops/batch-<n>` branch is a frozen copy of the integration branch, not a working branch.
+Nobody commits on it. It moves only as the integration-branch workflow says.
 
 If the current branch is protected, **do NOT commit.** Create or switch to a working
 branch first, named `grugops/<workflow>-<id>` (for example `grugops/idea-to-epics-ABC`,
@@ -81,6 +86,11 @@ it; the commit side in §(a) stays as it is.
   `delivery.target`. It merges through the git host, never around its rules.
 - With `flow: local-main`, an agent merges only into the local `target`. It pushes `target`
   only when `delivery.push_main` is `true`.
+- With `delivery.model: integration-branch`, an agent merges only into the integration branch,
+  `delivery.target`: locally, or through a ticket's own pull request. The model is the permission
+  to push the integration branch and the batch branches, after the checks Workflow 05 step 8 names,
+  and it gives no other permission to push. An agent never merges into `delivery.pr_base` and never
+  pushes it. A human always merges the pull request into it, whatever `delivery.merger` says.
 - Under every setting, every other branch stays protected. The git host is the hard floor for
   every branch it protects.
 
