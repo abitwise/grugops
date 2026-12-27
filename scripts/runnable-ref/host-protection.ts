@@ -172,12 +172,12 @@
 // (`?per_page=100`) is part of the path, never a field flag.
 //
 // The D-12 contract (uniform across all kit-shipped runnables):
-//   node tools/grugops/host-protection.js [--json] [--branch <name>]... [--env <name>]
+//   node tools/grugops/host-protection.js [--json] [--branch <name>]... [--pr-base <name>] [--env <name>]
 //     exit 0 → every inspected branch is `protected`
 //     exit 1 → at least one branch is `unprotected`
 //     exit 2 → no branch `unprotected`, but at least one `UNKNOWN - verify`, or the check could not
-//              run (bad usage included: an unknown argument, or `--branch`, `--env` or `--gh-script`
-//              with no value, is refused before any gh call, IN-04). Exit 2 is never a pass.
+//              run (bad usage included: an unknown argument, or `--branch`, `--env`, `--pr-base` or
+//              `--gh-script` with no value, is refused before any gh call, IN-04). Exit 2 is never a pass.
 //     The environment line reads `UNKNOWN - verify` by design (33.1 D-31) and does not change the
 //     exit code: the production environment is not checked, whatever the exit code says.
 //     stdout → human-readable lines in CLEAR PROFESSIONAL VOICE (the audit trail)
@@ -261,6 +261,11 @@ interface Target {
   verdict: Verdict;
   reason: string;
   facts?: Fact[]; // present on every branch and environment target
+  // The rules this branch was judged by. Present only when branchVerdict judged the branch, so its absence
+  // means that nothing the host said counts as evidence about it. Internal: never printed or published.
+  rulesetArm?: RulesetArm;
+  // The same run's answers about this branch disagree (probeContradictsBody, probeContradictsNone). Internal.
+  disagrees?: true;
 }
 
 interface ApiResult {
@@ -271,18 +276,23 @@ interface ApiResult {
 }
 
 // --- args: one loop, every argument read or refused (IN-04, plan 33.1-41) ----------------------
-// Mirrors install/install.ts's argument loop. `--json` takes no value. `--branch`, `--env` and
-// `--gh-script` each take one, as `--flag value` or `--flag=value`. A value that is absent, empty,
-// or (in the two-token form) starts with `-` is bad usage, and so is any other argument: before this
-// loop `--brnach release` was ignored, so the run could exit 0 without inspecting the branch the
+// Mirrors install/install.ts's argument loop. `--json` takes no value. `--branch`, `--env`,
+// `--pr-base` and `--gh-script` each take one, as `--flag value` or `--flag=value`. A value that is
+// absent, empty, or (in the two-token form) starts with `-` is bad usage, and so is any other argument:
+// before this loop `--brnach release` was ignored, so the run could exit 0 without inspecting the branch the
 // caller meant, and `--env -x` dropped its value silently. A bad command line is refused with exit 2
 // before any gh call (at the bad-usage check above the main flow, where printable() is ready).
-// `--branch` repeats; a repeated `--env` or `--gh-script` keeps the last value.
-const USAGE = "node tools/grugops/host-protection.js [--json] [--branch <name>]... [--env <name>]";
-const VALUE_FLAGS = ["--branch", "--env", "--gh-script"] as const;
+// `--branch` repeats; a repeated `--env`, `--pr-base` or `--gh-script` keeps the last value.
+// `--pr-base <name>` (plan 51-02, BRANCH-03) names the branch that `integration-branch` work is merged
+// into by a human. It is judged like a `--branch` name and gets one more line, the integration-base
+// reading (integrationBase). Every flag has its own arm in the chain below, `--gh-script` too, so a flag
+// that is only added to VALUE_FLAGS can never set the test seam.
+const USAGE = "node tools/grugops/host-protection.js [--json] [--branch <name>]... [--pr-base <name>] [--env <name>]";
+const VALUE_FLAGS = ["--branch", "--env", "--pr-base", "--gh-script"] as const;
 let wantJson = false;
 const extraBranches: string[] = [];
 let envFlag: string | undefined;
+let prBase: string | undefined;
 let ghScript: string | undefined;
 let usageError: string | undefined;
 const argv = process.argv.slice(2);
@@ -305,8 +315,11 @@ for (let i = 0; i < argv.length; i++) {
   }
   if (flag === "--branch") extraBranches.push(value);
   else if (flag === "--env") envFlag = value;
-  else ghScript = value;
+  else if (flag === "--pr-base") prBase = value;
+  else if (flag === "--gh-script") ghScript = value;
 }
+// The named base is a branch target like any `--branch` name, listed once.
+if (prBase !== undefined && !extraBranches.includes(prBase)) extraBranches.push(prBase);
 
 // --- the one gh launcher ------------------------------------------------------------------------
 const calls: string[][] = [];
@@ -1518,7 +1531,7 @@ function branchVerdict(name: string): Target {
   // Two endpoints naming one fact (D-30): the probe read `protected` false or unreadable, but the
   // classic protection endpoint answered with a protection body. The same run contradicts itself.
   const probeSays = classicArm?.kind === "body" ? probeContradictsBody(name) : probeContradictsNone(name, rulesetArm, classicArm);
-  if (probeSays !== undefined) return branchUnknown(name, probeSays);
+  if (probeSays !== undefined) return { ...branchUnknown(name, probeSays), disagrees: true };
   const fromClassic = FLOOR_ITEMS.map((row): ArmReading =>
     classicArm === undefined ? plain("unknown", "not read (the ruleset arm shows every item)") : classicReading(row, classicArm),
   );
@@ -1550,6 +1563,7 @@ function branchVerdict(name: string): Target {
       verdict: "protected",
       reason: `every branch floor item is shown: ${[...shownBy, ...qualifier].join(", ")}`,
       facts,
+      rulesetArm,
     };
   }
   const verdict: Verdict = facts.some((f) => f.state === "failed") ? "unprotected" : "UNKNOWN - verify";
@@ -1557,7 +1571,82 @@ function branchVerdict(name: string): Target {
     .filter((f) => f.state !== "held")
     .map((f) => `${f.requirement}: ${f.state === "failed" ? "not shown" : "not readable"} (${f.evidence})`)
     .join("; ");
-  return { kind: "branch", name, verdict, reason, facts };
+  return { kind: "branch", name, verdict, reason, facts, rulesetArm };
+}
+
+// --- the integration base (plan 51-02, BRANCH-03, 51 D-01 to D-05) ------------------------------
+// `--pr-base <name>` asks one smaller question about one branch: may agent work be pushed under
+// `delivery.model: integration-branch` while a human merges it into this base? The answer has its own words,
+// so nobody takes it for the strict floor: `met`, `not met` or `UNKNOWN - verify`. It never changes a
+// verdict, a count or the exit code (51 D-04), and it is no second reader: every fact comes from the
+// answers branchVerdict already read for this branch.
+interface IntegrationBase {
+  name: string;
+  state: "met" | "not met" | "UNKNOWN - verify";
+  reasons: string[]; // empty exactly when the state is `met`
+  reportOnly: string[]; // never changes the state (51 D-02)
+}
+
+// One fact the reading needs: `shown`; `against` (the host was read and says otherwise); or `unread`.
+// Only `shown` lets the base read `met`.
+interface BaseFact {
+  state: "shown" | "against" | "unread";
+  reason: string;
+}
+
+// THE THREE FLOOR ITEMS OF 51 D-01, by the id of their BRANCH_FLOOR row. A row is held only when a source
+// that binds the account this check runs under shows it (bindSources), so "the account cannot bypass it"
+// is part of each item. The strict qualifier row no_bypass is not used: it also covers the approval
+// rows, which never stop the agent (51 D-02).
+const BASE_FLOOR = [
+  {
+    id: "pull_request",
+    against: "a pull request before merging is not required by any rule that binds this account",
+    unread: "whether a pull request is required before merging could not be read",
+  },
+  {
+    id: "no_force_push",
+    against: "force pushes are not blocked by any rule that binds this account",
+    unread: "whether force pushes are blocked could not be read",
+  },
+  {
+    id: "no_deletion",
+    against: "deletions are not restricted by any rule that binds this account",
+    unread: "whether deletions are restricted could not be read",
+  },
+] as const;
+
+function baseFact(state: BaseFact["state"], texts: { against: string; unread: string }): BaseFact {
+  return { state, reason: state === "against" ? texts.against : state === "unread" ? texts.unread : "" };
+}
+
+function floorFacts(target: Target): BaseFact[] {
+  return BASE_FLOOR.map((row) => {
+    const state = target.facts?.find((f) => f.id === row.id)?.state;
+    return baseFact(state === "held" ? "shown" : state === "failed" ? "against" : "unread", row);
+  });
+}
+
+// Until the merge facts are read, each one counts as unread, so no base can read `met`.
+const MERGE_FACTS_UNREAD: readonly BaseFact[] = [
+  "whether the repository allows merge commits could not be read",
+  "whether the rules of the base allow merge commits could not be read",
+].map((reason) => ({ state: "unread", reason }));
+
+function integrationBase(name: string): IntegrationBase {
+  const target = targets.find((t) => t.kind === "branch" && t.name === name);
+  if (target?.rulesetArm === undefined) {
+    const why = target === undefined ? "this branch was not read" : target.disagrees ? "the host's own answers about this branch disagree, see its branch line" : target.reason;
+    return { name, state: "UNKNOWN - verify", reasons: [why], reportOnly: [] };
+  }
+  const facts = [...floorFacts(target), ...MERGE_FACTS_UNREAD];
+  const state = facts.every((f) => f.state === "shown") ? "met" : facts.some((f) => f.state === "against") ? "not met" : "UNKNOWN - verify";
+  return { name, state, reasons: facts.filter((f) => f.state !== "shown").map((f) => f.reason), reportOnly: [] };
+}
+
+function integrationBaseLine(base: IntegrationBase): string {
+  const reasons = base.reasons.length === 0 ? "" : ` — ${printable(base.reasons.join("; "), REASON_MAX)}`;
+  return `integration-base ${printable(base.name)}: ${base.state}${reasons}`;
 }
 
 // --- the environment line: its name only (33.1 D-31 Q4) ----------------------------------------
@@ -1837,6 +1926,10 @@ for (const t of targets) {
   }
   console.log(`${t.kind} ${printable(t.name)}: ${t.verdict} — ${printable(t.reason, REASON_MAX)}`);
 }
+// The integration-base line (plan 51-02), only with `--pr-base`. It is not a target: it is not counted, and
+// the exit code below does not read it (51 D-04).
+const base = prBase === undefined ? undefined : integrationBase(prBase);
+if (base !== undefined) console.log(integrationBaseLine(base));
 console.log(`HOST-PROTECTION: ${p} protected, ${u} unprotected, ${k} UNKNOWN - verify; production environment not checked (UNKNOWN - verify by design)`);
 // A run with no branch target answered nothing, so it is never exit 0 (it cannot happen while the
 // default branch is always a target; the check stays fail-closed if that ever changes).
@@ -1867,6 +1960,16 @@ if (wantJson) {
                 })),
               }),
         })),
+        ...(base === undefined
+          ? {}
+          : {
+              integration_base: {
+                name: printable(base.name),
+                state: base.state,
+                reasons: base.reasons.map((why) => printable(why, REASON_MAX)),
+                report_only: base.reportOnly,
+              },
+            }),
         calls,
       },
       null,
