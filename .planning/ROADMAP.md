@@ -358,7 +358,7 @@ Plans:
   4. Under `integration-branch`, Workflow 05's stricter-of-two delivery read takes the fetched base branch as a third input, and an agent never lands a branch that changes `model`, `pr_base` or `target` (BRANCH-02, BRANCH-06)
   5. `install/README.md` §5 gives the git-host setup for each model, including the solo-owner approval limit and the ask rules that still cover pushes to `pr_base`; Workflows 00 and 20 say who fills a bootstrap `UNKNOWN - verify` stack item after a named human lifts the floor stop and how it is recorded, and Workflow 00 drafts `greenfield-plan.md` before writing into it (BRANCH-09, TIDY-02)
 
-**Plans:** 5/14 plans executed
+**Plans:** 6/14 plans executed
 
 Plans:
 **Wave 1**
@@ -377,7 +377,7 @@ Plans:
 - [x] 51-05-PLAN.md — Workflow 05 step 8: the same base checks before every landing, push and merge on both routes, the upstream trap, the hold, base changes with their history (BRANCH-03, BRANCH-05)
 
 **Wave 6** *(blocked on Wave 5 completion)*
-- [ ] 51-06-PLAN.md — ticket branches start from the landing branch, `pr_base` joins the protected set, the ticket lines under the model, the release check per ticket (BRANCH-02, BRANCH-03, BRANCH-04)
+- [x] 51-06-PLAN.md — ticket branches start from the landing branch, `pr_base` joins the protected set, the ticket lines under the model, the release check per ticket (BRANCH-02, BRANCH-03, BRANCH-04)
 
 **Wave 7** *(blocked on Wave 6 completion)*
 - [ ] 51-07-PLAN.md — the text of Workflow 21 as a draft: the frozen batch branch, find before create, the rebuilt body, a move with the checks of a creation, the sync after the merge (BRANCH-03, BRANCH-04, BRANCH-05, BRANCH-07)
@@ -445,7 +445,7 @@ Plans:
 |-------|-----------|----------------|--------|-----------|
 | 49. Safe runs, recovery and claim check | v3.2 | 24/24 | Closed by human decision D-35 (verification gaps_found 27/29, no override; round-5 review rows to backlog 999.19) | 2026-12-19 |
 | 50. Windows CI green | v3.2 | 24/24 | Complete    | 2026-12-25 |
-| 51. Branching model | v3.2 | 5/14 | In Progress | - |
+| 51. Branching model | v3.2 | 6/14 | In Progress | - |
 | 52. Host roadmap | v3.2 | 0/0 | Not started | - |
 | 53. Dynamic role, multi-host red-team and release 3.2.0 | v3.2 | 0/0 | Not started | - |
 

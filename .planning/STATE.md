@@ -5,16 +5,16 @@ milestone_name: Branching, safe runs and roadmap
 current_phase: 51
 current_phase_name: Branching model
 status: executing
-stopped_at: Completed 51-05-PLAN.md
-last_updated: "2026-12-27T13:28:23.288Z"
+stopped_at: Completed 51-06-PLAN.md
+last_updated: "2026-12-27T13:54:54.031Z"
 last_activity: 2026-12-27
 last_activity_desc: Phase 51 execution started
-state_head: e7f1c8be9c96f5c843b711eaac6af8030fbaf796
+state_head: e1c72cedd7426e12bd4a2757534b802c3d55e240
 progress:
   total_phases: 5
   completed_phases: 1
   total_plans: 62
-  completed_plans: 53
+  completed_plans: 54
   percent: 20
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-25 after Phase 50)
 ## Current Position
 
 Phase: 51 (Branching model) — EXECUTING
-Plan: 6 of 14
+Plan: 7 of 14
 Status: Ready to execute
 Last activity: 2026-12-27 — Phase 51 execution started
 
@@ -1097,6 +1097,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 51 P03 | 18 min | 3 tasks | 12 files |
 | Phase 51 P04 | 29 min | 2 tasks | 6 files |
 | Phase 51 P05 | 18 min | 2 tasks | 4 files |
+| Phase 51 P06 | 25 min | 3 tasks | 10 files |
 
 ## Accumulated Context
 
@@ -3176,6 +3177,8 @@ Recent decisions affecting current work:
 - [Phase 51]: 51-04: step 8 keeps model, pr_base, target and merge_style of the merge base, and an added or removed key counts as changed under every model
 - [Phase 51]: 51-05: under integration-branch every landing, push and pull request command of Workflow 05 comes after the three base checks of the same landing; the integration branch is pushed by its full ref name without push_main
 - [Phase 51]: 51-05: a branch that brings base changes lands with a merge commit or a fast-forward on both routes and is never rebased; PA-1, PA-2 and PA-3 are in the kit text as rules and still wait for a human ruling
+- [Phase 51]: 51-06: Workflow 04 checks before the first commit that a ticket branch holds the landing branch, for every host; the first push gives its full destination, and under integration-branch it comes after the base checks and the look for another held ticket
+- [Phase 51]: 51-06: Workflow 12 takes a ticket into a release only when the commit that landed it is in the release commit; the search uses --topo-order. PA-1 and PA-3 are in the kit text as rules and still wait for a human ruling
 
 ### Pending Todos
 
@@ -3633,8 +3636,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-27T13:28:21.852Z
-Stopped at: Completed 51-05-PLAN.md
+Last session: 2026-12-27T13:54:52.594Z
+Stopped at: Completed 51-06-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
