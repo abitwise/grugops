@@ -358,14 +358,14 @@ Plans:
   4. Under `integration-branch`, Workflow 05's stricter-of-two delivery read takes the fetched base branch as a third input, and an agent never lands a branch that changes `model`, `pr_base` or `target` (BRANCH-02, BRANCH-06)
   5. `install/README.md` §5 gives the git-host setup for each model, including the solo-owner approval limit and the ask rules that still cover pushes to `pr_base`; Workflows 00 and 20 say who fills a bootstrap `UNKNOWN - verify` stack item after a named human lifts the floor stop and how it is recorded, and Workflow 00 drafts `greenfield-plan.md` before writing into it (BRANCH-09, TIDY-02)
 
-**Plans:** 1/14 plans executed
+**Plans:** 2/14 plans executed
 
 Plans:
 **Wave 1**
 - [x] 51-01-PLAN.md — tracer: `delivery.model` and `delivery.pr_base` from the grammar through the validator to the config reference, all named refusals, the clean-clone helper and the phase baseline (BRANCH-01, BRANCH-02)
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 51-02-PLAN.md — `host-protection.js --pr-base`: one integration-base line with the D-01 floor, the merge-method facts and the approval note, exit codes unchanged (BRANCH-03)
+- [x] 51-02-PLAN.md — `host-protection.js --pr-base`: one integration-base line with the D-01 floor, the merge-method facts and the approval note, exit codes unchanged (BRANCH-03)
 
 **Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 51-03-PLAN.md — the ask rules of the model (force pushes, pushes that name `pr_base`, `gh pr merge` kept), installer and uninstaller reports, measured evidence (BRANCH-09)
@@ -445,7 +445,7 @@ Plans:
 |-------|-----------|----------------|--------|-----------|
 | 49. Safe runs, recovery and claim check | v3.2 | 24/24 | Closed by human decision D-35 (verification gaps_found 27/29, no override; round-5 review rows to backlog 999.19) | 2026-12-19 |
 | 50. Windows CI green | v3.2 | 24/24 | Complete    | 2026-12-25 |
-| 51. Branching model | v3.2 | 1/14 | In Progress | - |
+| 51. Branching model | v3.2 | 2/14 | In Progress | - |
 | 52. Host roadmap | v3.2 | 0/0 | Not started | - |
 | 53. Dynamic role, multi-host red-team and release 3.2.0 | v3.2 | 0/0 | Not started | - |
 
