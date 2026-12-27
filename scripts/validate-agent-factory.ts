@@ -977,9 +977,10 @@ function checkConfigForm(rel: string, raw: string, requireBaseKeys: boolean, bas
   // ── The `delivery` setting — form-checked through the IMPORTED grammar (Plan 47.1-01, DLV-01, 47.1 D-10, D-11) ────
   // ACTIVE-WHEN-PRESENT and LENIENT-WHEN-ABSENT, like the `consult` arm above. A config with no `delivery` key is
   // today's posture: a pull request a human merges (D-11); that is never a finding. Only a PRESENT setting is judged,
-  // and an unknown key or value is refused by name with the allowed set quoted back. No rule is written here: the six
-  // keys, their closed values, the target branch-name rule and the `local-main` needs `merger: agent` rule live in
-  // install/delivery.ts. No `mode` or `compliance_regime` check is made (D-16): no mode limits the setting.
+  // and an unknown key or value is refused by name with the allowed set quoted back. No rule is written here: the
+  // eight keys, their closed values, the branch-name rule of `target` and `pr_base`, the `local-main` needs
+  // `merger: agent` rule and the check of the `model` label against the other keys (Plan 51-01, BRANCH-01, BRANCH-02)
+  // live in install/delivery.ts. No `mode` or `compliance_regime` check is made (D-16): no mode limits the setting.
   if ("delivery" in cfgObj) {
     const declared = parseDeliveryConfig(cfgObj);
     if (declared.kind === "invalid") {

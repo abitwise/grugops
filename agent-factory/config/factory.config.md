@@ -32,7 +32,7 @@ This document is the human-readable twin of the JSON. Each top-level field has o
 | `blocked_escalation_days` | integer | `2` | Days a work item may stay blocked before it is escalated. A `## Blocked` bullet that names an open or carried build request waits on `upstream.escalation_days` instead (Workflow 20). |
 | `upstream` | object (keys: `sources`, `escalation_days`) | absent (no upstream source) | Read-only upstream design sources outside this repository, each pinned by a commit and by the blob of its entry manifest, and read only through `node tools/grugops/upstream.js`. See *`upstream` sub-fields* below. |
 | `consult` | object (keys: `mode`, `lenses`); `consult.mode` is `single` or `panel` | absent (`single`, on request only) | How a consult runs. A consult runs only when a role or a human asks for one with a `Consult:` observation (CON-02). `single` (the lean default) seats one consultant. `panel` (the enterprise setting) runs one routing pass, independent lenses and one synthesis, as Workflow 19 (`agent-factory/workflows/19-consult.md`) describes (CON-06). See *`consult` sub-fields* below. |
-| `delivery` | object (keys: `flow`, `merger`, `review`, `merge_style`, `push_main`, `target`) | absent (a pull request, a human merge, an agent review) | How finished work lands. With no `delivery` key, work lands as a pull request that a human merges, after an agent code review in the gate. See *delivery sub-fields* below. |
+| `delivery` | object (keys: `model`, `flow`, `merger`, `review`, `merge_style`, `push_main`, `target`, `pr_base`) | absent (a pull request, a human merge, an agent review) | How finished work lands. With no `delivery` key, work lands as a pull request that a human merges, after an agent code review in the gate. See *delivery sub-fields* below. |
 | `bounded_run` | object (keys: `time_default_seconds`, `time_ceiling_seconds`, `memory_default_percent`, `memory_ceiling_percent`) | absent (600 s, at most 3600 s; 25% of total RAM, at most 50%) | Bounds for `tools/grugops/run-bounded.js`, the runner an agent uses for every probe, fuzzer, stress loop, benchmark or one-off script, and for any command that might outlast the host's tool timeout. See *bounded_run sub-fields* below. |
 
 ### `default_stack` sub-fields
@@ -341,12 +341,14 @@ The `delivery` object sets how finished work lands. Every key is optional; any o
 
 | Key | Allowed values | Default | Meaning |
 |-----|----------------|---------|---------|
+| `model` | `trunk`, `github-flow`, `integration-branch` | none | The branching model, a label that is checked against the other keys. It never fills in or changes a key. |
 | `flow` | `pr`, `local-main` | `pr` | `pr` lands work as a pull request. `local-main` has the agent merge the working branch into the local `target` branch. |
 | `merger` | `human`, `agent` | `human` | Who merges. With `agent`, the agent merges once the gate and the review pass, where the git host allows it. |
 | `review` | `agent`, `manual` | `agent` | `agent` is the agent code review alone. `manual` adds a named-human review stop after the agent review passes, in either flow. |
 | `merge_style` | `squash`, `merge`, `ff` | `squash` | How the branch is merged: one squashed commit, a merge commit (`--no-ff`), or a fast-forward only. |
 | `push_main` | `true`, `false` | `false` | Whether the agent pushes the `target` branch to the remote after a local merge. |
 | `target` | a branch name | `main` | The branch work lands on. 1 to 200 characters from A-Z, a-z, 0-9, `.`, `_`, `/` and `-`; it does not start with `-` or `/`, does not end with `/`, `.` or `.lock`, holds no `..` or `//`, has no part that starts with `.` or ends with `.lock`, and is not `HEAD`. The rule is narrower than git's own, so a value can never read as a command option or a revision expression. |
+| `pr_base` | a branch name | none | The branch the git host protects, into which agents never merge. Only `model: integration-branch` uses it. The name rule is the one of `target`. |
 
 The setting changes only how finished work lands. Agents still work on a `grugops/<workflow>-<id>` branch, and Workflow 05 runs the gate and the agent code review before any merge.
 

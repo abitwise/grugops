@@ -1,17 +1,23 @@
 // install/delivery.ts — the one grammar of the `delivery` setting: how finished work lands (phase 47.1, plan 47.1-01,
-// DLV-01; 47.1 D-10, D-11, D-16).
+// DLV-01; 47.1 D-10, D-11, D-16; the keys `model` and `pr_base`, plan 51-01, BRANCH-01, BRANCH-02; 51 D-14, D-17, D-20,
+// D-21).
 //
-// WHAT IT IS. `delivery` is an optional top-level object in .grugops/factory.config.json with six keys (D-10):
+// WHAT IT IS. `delivery` is an optional top-level object in .grugops/factory.config.json with eight keys (D-10, 51 D-17,
+// 51 D-21):
+//   - `model`: `trunk`, `github-flow` or `integration-branch`, a label with no default. It is checked against the other
+//     keys and never fills in or changes one (51 D-21);
 //   - `flow`: `pr` (a pull request, the default) or `local-main` (the agent merges the working branch into the local
 //     target branch);
 //   - `merger`: `human` (the default) or `agent`;
 //   - `review`: `agent` (the default) or `manual`;
 //   - `merge_style`: `squash` (the default), `merge` or `ff`;
 //   - `push_main`: `false` (the default) or `true`;
-//   - `target`: a branch name, `main` by default.
+//   - `target`: a branch name, `main` by default;
+//   - `pr_base`: a branch name with no default, the branch the git host protects, under the name rule of `target`
+//     (51 D-17).
 // `flow: local-main` needs `merger: agent`: with a human merger it is only a manual local merge, so the pairing is
 // refused (D-10). A config with no `delivery` key is today's posture (D-11). No mode and no compliance setting limits
-// any value (D-16), so nothing here reads `mode` or `compliance_regime`. The three predicates at the end read only a
+// any value (D-16), so nothing here reads `mode` or `compliance_regime`. The predicates at the end read only a
 // parsed-ok result, so an absent or invalid setting is never permissive (threat T-47.1-02).
 //
 // WHY THIS LIVES IN install/. The installer (plan 47.1-03) decides which ask rules to write from this setting, and
@@ -36,8 +42,20 @@
 
 // ── Constants ───────────────────────────────────────────────────────────────────────────────────────────
 
-/** The keys of the `delivery` object, a closed set (D-10). Every key is optional. */
-export const DELIVERY_KEYS = Object.freeze(["flow", "merger", "review", "merge_style", "push_main", "target"] as const);
+/** The keys of the `delivery` object, a closed set (D-10; 51 D-17, D-21). Every key is optional. */
+export const DELIVERY_KEYS = Object.freeze([
+  "model",
+  "flow",
+  "merger",
+  "review",
+  "merge_style",
+  "push_main",
+  "target",
+  "pr_base",
+] as const);
+
+/** The closed set of branching models (51 D-21). A model is a label that is checked; it grants nothing by itself. */
+export const DELIVERY_MODELS = Object.freeze(["trunk", "github-flow", "integration-branch"] as const);
 
 /** The closed set of flows (D-10): a pull request, or a merge into the local target branch. */
 export const DELIVERY_FLOWS = Object.freeze(["pr", "local-main"] as const);
@@ -51,34 +69,42 @@ export const DELIVERY_REVIEWS = Object.freeze(["agent", "manual"] as const);
 /** The closed set of merge styles (D-10, D-07): a squash, a merge commit (`--no-ff`), or a fast-forward only. */
 export const DELIVERY_MERGE_STYLES = Object.freeze(["squash", "merge", "ff"] as const);
 
-/** The longest legal `target`, in characters. */
+/** The longest legal `target` or `pr_base`, in characters. */
 export const DELIVERY_TARGET_MAX = 200;
 
 // ── Types ───────────────────────────────────────────────────────────────────────────────────────────────
 
+export type DeliveryModel = (typeof DELIVERY_MODELS)[number];
 export type DeliveryFlow = (typeof DELIVERY_FLOWS)[number];
 export type DeliveryMerger = (typeof DELIVERY_MERGERS)[number];
 export type DeliveryReview = (typeof DELIVERY_REVIEWS)[number];
 export type DeliveryMergeStyle = (typeof DELIVERY_MERGE_STYLES)[number];
 
-/** A whole `delivery` reading, every key filled in. */
+/** A whole `delivery` reading: every key filled in, except `model` and `pr_base`, which are null when absent. */
 export interface Delivery {
+  readonly model: DeliveryModel | null;
   readonly flow: DeliveryFlow;
   readonly merger: DeliveryMerger;
   readonly review: DeliveryReview;
   readonly merge_style: DeliveryMergeStyle;
   readonly push_main: boolean;
   readonly target: string;
+  readonly pr_base: string | null;
 }
 
-/** The reading when `delivery` or one of its keys is absent: today's posture (D-11). */
+/**
+ * The reading when `delivery` or one of its keys is absent: today's posture (D-11). For `model` and `pr_base`, null
+ * means that the key is absent and nothing else: no reader may treat it as a choice somebody made (51 D-20, D-21).
+ */
 export const DELIVERY_DEFAULTS: Delivery = Object.freeze({
+  model: null,
   flow: "pr",
   merger: "human",
   review: "agent",
   merge_style: "squash",
   push_main: false,
   target: "main",
+  pr_base: null,
 });
 
 /**
@@ -119,13 +145,14 @@ function deliveryHas(obj: Record<string, unknown>, key: string): boolean {
 
 /**
  * The value of one closed-set key, or the default when the key is absent. A value outside the set adds one finding that
- * names the key and the value and quotes the allowed set back, and gives null.
+ * names the key and the value and quotes the allowed set back, and gives null. The comparison is exact: letter case
+ * counts and nothing is trimmed.
  */
 function deliveryEnum<T extends string>(
   delivery: Record<string, unknown>,
   key: string,
   allowed: readonly T[],
-  fallback: T,
+  fallback: T | null,
   noun: string,
   nouns: string,
   findings: string[],
@@ -139,17 +166,17 @@ function deliveryEnum<T extends string>(
   return null;
 }
 
-/** The characters a `target` may hold. */
+/** The characters a `target` or a `pr_base` may hold. */
 const DELIVERY_TARGET_CHARS = /^[A-Za-z0-9._/-]+$/;
 
-/** The target rule, stated once for every target finding. */
+/** The branch-name rule of `target` and `pr_base`, stated once for every finding of either key. */
 const DELIVERY_TARGET_RULE =
   `A target is 1 to ${DELIVERY_TARGET_MAX} characters from A-Z, a-z, 0-9, ".", "_", "/" and "-"; it does not start ` +
   `with "-" or "/", does not end with "/", "." or ".lock", holds no ".." or "//", has no part that starts with "." ` +
   `or ends with ".lock", and is not "HEAD"`;
 
 /**
- * Why `value` is not a legal `target`, or null when it is.
+ * Why `value` is not a legal `target` or `pr_base`, or null when it is. Both keys use this one rule (51 D-17).
  *
  * WHY THE SUBSET IS NARROWER THAN GIT'S OWN RULE (threat T-47.1-01). Later plans pass `target` into git and gh
  * commands. A value that could read as an option (a leading `-`) or as a revision expression (`..`, `~`, `^`, `@{`,
@@ -202,6 +229,15 @@ export function parseDeliveryConfig(config: unknown): DeliveryConfigResult {
     }
   }
 
+  const model = deliveryEnum(
+    delivery,
+    "model",
+    DELIVERY_MODELS,
+    DELIVERY_DEFAULTS.model,
+    "model",
+    "models",
+    findings,
+  );
   const flow = deliveryEnum(delivery, "flow", DELIVERY_FLOWS, DELIVERY_DEFAULTS.flow, "flow", "flows", findings);
   const merger = deliveryEnum(
     delivery,
@@ -255,6 +291,20 @@ export function parseDeliveryConfig(config: unknown): DeliveryConfigResult {
     }
   }
 
+  // `pr_base` has no default: null means absent (51 D-17).
+  let prBase = DELIVERY_DEFAULTS.pr_base;
+  if (deliveryHas(delivery, "pr_base")) {
+    const value = delivery.pr_base;
+    const problem = deliveryTargetProblem(value);
+    if (problem === null) {
+      prBase = value as string;
+    } else {
+      findings.push(
+        `delivery.pr_base ${deliveryQuote(value)} is not an allowed branch name: ${problem}. ${DELIVERY_TARGET_RULE}`,
+      );
+    }
+  }
+
   // The cross-key rule (D-10). An absent merger counts as `human`, so `{flow: "local-main"}` alone is refused. A flow or
   // merger already refused above gives no second finding here.
   if (flow === "local-main" && merger === "human") {
@@ -264,6 +314,15 @@ export function parseDeliveryConfig(config: unknown): DeliveryConfigResult {
     findings.push(
       `delivery.flow "local-main" needs delivery.merger "agent", but ${what}; with a human merger, local-main is ` +
         `only a manual local merge. Set delivery.merger to "agent", or set delivery.flow to "pr"`,
+    );
+  }
+
+  // The label against the keys (51 D-21). The label is only compared: it never fills in a key.
+  if (model === "integration-branch" && pushMain) {
+    findings.push(
+      `delivery.model "integration-branch" does not go with delivery.push_main true: choosing integration-branch is ` +
+        `already the permission to push the integration branch and the batch branches, and nothing else. Remove ` +
+        `delivery.push_main, or set it to false`,
     );
   }
 
@@ -278,7 +337,16 @@ export function parseDeliveryConfig(config: unknown): DeliveryConfigResult {
   }
   return {
     kind: "ok",
-    value: Object.freeze({ flow, merger, review, merge_style: mergeStyle, push_main: pushMain, target }),
+    value: Object.freeze({
+      model,
+      flow,
+      merger,
+      review,
+      merge_style: mergeStyle,
+      push_main: pushMain,
+      target,
+      pr_base: prBase,
+    }),
   };
 }
 
@@ -302,6 +370,15 @@ export function deliveryPushesTarget(result: DeliveryConfigResult): boolean {
 /** True only when the setting parsed ok and names `flow: "local-main"`: work lands by a local merge (D-01). */
 export function deliveryFlowIsLocalMain(result: DeliveryConfigResult): boolean {
   return result.kind === "ok" && result.value.flow === "local-main";
+}
+
+/**
+ * True only when the setting parsed ok and names `model: "integration-branch"`: the checked keys then hold the whole
+ * shape that model needs, so an agent may push the integration branch and the batch branches, and nothing else
+ * (51 D-14).
+ */
+export function deliveryIsIntegrationBranch(result: DeliveryConfigResult): boolean {
+  return result.kind === "ok" && result.value.model === "integration-branch";
 }
 
 // ── The ticket route: a `## Delivery` section that only tightens (plan 47.1-09, DLV-09; 47.1 D-14) ─────────

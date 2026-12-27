@@ -4829,11 +4829,12 @@ describe("delivery config arm (47.1-01)", () => {
     expect(lines[0]).toContain("delivery.push_main");
   });
 
-  it("refuses an unknown delivery key by name and quotes the six allowed keys", () => {
+  // (2026-12-27, plan 51-01) the quoted list grew from six keys to eight: `model` first, `pr_base` last.
+  it("refuses an unknown delivery key by name and quotes the eight allowed keys", () => {
     const r = runFixture(kitWithDelivery({ flow: "pr", flow_mode: "fast" }));
     expect(r.status).not.toBe(0);
     expect(out(r)).toContain(
-      "delivery.flow_mode is not a known key; the allowed keys are: flow, merger, review, merge_style, push_main, target",
+      "delivery.flow_mode is not a known key; the allowed keys are: model, flow, merger, review, merge_style, push_main, target, pr_base",
     );
   });
 

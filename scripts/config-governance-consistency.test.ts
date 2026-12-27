@@ -239,7 +239,7 @@ describe("the `checkpoints` matrix — the twin documents the roster the module 
 
 // ─────────────────────────────────────────────────────────────────────────────────────────────
 // (Plan 47.1-01, DLV-01, 47.1 D-10, D-11, D-28) THE `delivery` OBJECT — the twin documents the grammar the module
-// declares. install/delivery.ts is the one authority on the six keys, their closed values and their defaults; the
+// declares. install/delivery.ts is the one authority on the eight keys, their closed values and their defaults; the
 // `### delivery sub-fields` table in the twin is compared to it in both directions, so a key, a value or a default
 // added on one side alone is red here. The slice is bounded by an explicit closing heading and checked non-vacuous,
 // the Phase 29 lesson the roster comparison above also follows.
@@ -296,30 +296,42 @@ describe("the delivery object — the twin documents the grammar the module decl
     expect(rows.size).toBe(dl.DELIVERY_KEYS.length);
   });
 
-  it("every documented default is DELIVERY_DEFAULTS for that key", () => {
+  // (2026-12-27, plan 51-01) `model` and `pr_base` have no default: the module says null and the table says none, with
+  // no code mark, because `none` is not a value either key takes. Every other key is still compared with its default.
+  it("every documented default is DELIVERY_DEFAULTS for that key, and model and pr_base have none", () => {
     for (const key of dl.DELIVERY_KEYS) {
+      if (key === "model" || key === "pr_base") {
+        expect(rows.get(key)?.def, `documented default for ${key}`).toBe("none");
+        expect(dl.DELIVERY_DEFAULTS[key], `module default for ${key}`).toBeNull();
+        continue;
+      }
       expect(ticked(rows.get(key)?.def ?? ""), `documented default for ${key}`).toEqual([
         String(dl.DELIVERY_DEFAULTS[key]),
       ]);
     }
   });
 
+  // (2026-12-27, plan 51-01) `model` has the closed set DELIVERY_MODELS; `pr_base` is open like `target`.
   it("every allowed-values cell names exactly the module's closed set", () => {
     const sets: Record<string, readonly string[]> = {
+      model: dl.DELIVERY_MODELS,
       flow: dl.DELIVERY_FLOWS,
       merger: dl.DELIVERY_MERGERS,
       review: dl.DELIVERY_REVIEWS,
       merge_style: dl.DELIVERY_MERGE_STYLES,
       push_main: ["true", "false"],
     };
-    // Every key but `target` has a closed set; the denominator is the module's key list, not the rows parsed.
-    expect(Object.keys(sets).sort()).toEqual(dl.DELIVERY_KEYS.filter((k) => k !== "target").sort());
+    // Every key but the two branch names has a closed set; the denominator is the module's key list, not the rows parsed.
+    const open = ["target", "pr_base"];
+    expect(Object.keys(sets).sort()).toEqual(dl.DELIVERY_KEYS.filter((k) => !open.includes(k)).sort());
     for (const [key, set] of Object.entries(sets)) {
       expect(ticked(rows.get(key)?.allowed ?? ""), `allowed values for ${key}`).toEqual([...set]);
     }
-    const target = rows.get("target")?.allowed ?? "";
-    expect(target).toContain("a branch name");
-    expect(ticked(target)).toEqual([]);
+    for (const key of open) {
+      const cell = rows.get(key)?.allowed ?? "";
+      expect(cell, `allowed values for ${key}`).toContain("a branch name");
+      expect(ticked(cell), `allowed values for ${key}`).toEqual([]);
+    }
   });
 
   it("the section names the cross-key rule, the one module, and no mode limit (D-10, D-16)", () => {

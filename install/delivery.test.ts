@@ -36,6 +36,7 @@ import {
   DELIVERY_KEYS,
   DELIVERY_MERGE_STYLES,
   DELIVERY_MERGERS,
+  DELIVERY_MODELS,
   DELIVERY_OPEN_PR_RETIRED,
   DELIVERY_REVIEWS,
   DELIVERY_TARGET_MAX,
@@ -43,6 +44,7 @@ import {
   TICKET_DELIVERY_LINES,
   deliveryAgentMerges,
   deliveryFlowIsLocalMain,
+  deliveryIsIntegrationBranch,
   deliveryPushesTarget,
   parseDeliveryConfig,
   ticketDeliveryFindings,
@@ -57,20 +59,35 @@ function findingsOf(config: unknown): readonly string[] {
 }
 
 describe("delivery: the closed grammar and its defaults (D-10, D-11)", () => {
-  it("the six keys, the flows and the mergers are the D-10 spellings", () => {
-    expect([...DELIVERY_KEYS]).toEqual(["flow", "merger", "review", "merge_style", "push_main", "target"]);
+  // (2026-12-27, plan 51-01) six keys became eight: `model` first and `pr_base` last (51 D-17, D-21).
+  it("the eight keys, the models, the flows and the mergers are the D-10 and 51 D-21 spellings", () => {
+    expect([...DELIVERY_KEYS]).toEqual([
+      "model",
+      "flow",
+      "merger",
+      "review",
+      "merge_style",
+      "push_main",
+      "target",
+      "pr_base",
+    ]);
+    expect([...DELIVERY_MODELS]).toEqual(["trunk", "github-flow", "integration-branch"]);
+    expect(Object.isFrozen(DELIVERY_MODELS)).toBe(true);
     expect([...DELIVERY_FLOWS]).toEqual(["pr", "local-main"]);
     expect([...DELIVERY_MERGERS]).toEqual(["human", "agent"]);
   });
 
-  it("the defaults are today's posture: pr, human merge, agent review, squash, no push, main", () => {
+  // (2026-12-27, plan 51-01) `model` and `pr_base` joined the object as null, which means absent (51 D-20).
+  it("the defaults are today's posture: pr, human merge, agent review, squash, no push, main, no model, no pr_base", () => {
     expect({ ...DELIVERY_DEFAULTS }).toEqual({
+      model: null,
       flow: "pr",
       merger: "human",
       review: "agent",
       merge_style: "squash",
       push_main: false,
       target: "main",
+      pr_base: null,
     });
     expect(Object.isFrozen(DELIVERY_DEFAULTS)).toBe(true);
     expect(Object.isFrozen(DELIVERY_KEYS)).toBe(true);
@@ -106,7 +123,7 @@ describe("delivery: local-main needs an agent merger (D-10)", () => {
     expect(findings[0]).toContain('Set delivery.merger to "agent", or set delivery.flow to "pr"');
   });
 
-  it("flow local-main with merger agent is ok, with the other four keys at their defaults", () => {
+  it("flow local-main with merger agent is ok, with the other keys at their defaults", () => {
     expect(parseDeliveryConfig({ delivery: { flow: "local-main", merger: "agent" } })).toEqual({
       kind: "ok",
       value: { ...DELIVERY_DEFAULTS, flow: "local-main", merger: "agent" },
@@ -140,7 +157,23 @@ describe("delivery: every key has a closed set (D-10)", () => {
     expect([...DELIVERY_MERGE_STYLES]).toEqual(["squash", "merge", "ff"]);
   });
 
+  // (2026-12-27, plan 51-01) the whole setting now carries `model` and `pr_base`. `push_main` is false in it, because
+  // integration-branch refuses true (51 D-14); the case below keeps the six older keys, with `push_main` true.
   it("a whole valid setting reads as ok, every key as written", () => {
+    const value = {
+      model: "integration-branch",
+      flow: "local-main",
+      merger: "agent",
+      review: "manual",
+      merge_style: "ff",
+      push_main: false,
+      target: "develop",
+      pr_base: "main",
+    } as const;
+    expect(parseDeliveryConfig({ delivery: value })).toEqual({ kind: "ok", value });
+  });
+
+  it("the same setting with no model and no pr_base reads as before, with both null (51 D-20)", () => {
     const value = {
       flow: "local-main",
       merger: "agent",
@@ -149,7 +182,10 @@ describe("delivery: every key has a closed set (D-10)", () => {
       push_main: true,
       target: "develop",
     } as const;
-    expect(parseDeliveryConfig({ delivery: value })).toEqual({ kind: "ok", value });
+    expect(parseDeliveryConfig({ delivery: value })).toEqual({
+      kind: "ok",
+      value: { model: null, ...value, pr_base: null },
+    });
   });
 
   for (const review of ["agent", "manual"]) {
@@ -187,9 +223,10 @@ describe("delivery: every key has a closed set (D-10)", () => {
     });
   }
 
-  it("an unknown key is refused by name with the six allowed keys quoted", () => {
+  // (2026-12-27, plan 51-01) the quoted list grew from six keys to eight.
+  it("an unknown key is refused by name with the eight allowed keys quoted", () => {
     expect(findingsOf({ delivery: { flow_mode: "pr" } })).toEqual([
-      "delivery.flow_mode is not a known key; the allowed keys are: flow, merger, review, merge_style, push_main, target",
+      "delivery.flow_mode is not a known key; the allowed keys are: model, flow, merger, review, merge_style, push_main, target, pr_base",
     ]);
   });
 
@@ -201,7 +238,7 @@ describe("delivery: every key has a closed set (D-10)", () => {
   ] as const) {
     it(`a non-object delivery (${why}) is refused`, () => {
       expect(findingsOf({ delivery: value })).toEqual([
-        "delivery must be an object with the optional keys: flow, merger, review, merge_style, push_main, target",
+        "delivery must be an object with the optional keys: model, flow, merger, review, merge_style, push_main, target, pr_base",
       ]);
     });
   }
@@ -350,11 +387,21 @@ describe("delivery: the predicates fail closed (D-11; threat T-47.1-02)", () => 
     expect(deliveryFlowIsLocalMain(parseDeliveryConfig({ delivery: { flow: "local-main" } }))).toBe(false);
   });
 
+  it("deliveryIsIntegrationBranch is true only for an ok reading with model integration-branch (51-01)", () => {
+    const shape = { model: "integration-branch", flow: "local-main", merger: "agent", target: "develop", pr_base: "main" };
+    expect(deliveryIsIntegrationBranch(parseDeliveryConfig({ delivery: shape }))).toBe(true);
+    expect(deliveryIsIntegrationBranch(parseDeliveryConfig({ delivery: { ...shape, push_main: true } }))).toBe(false);
+    expect(deliveryIsIntegrationBranch(permissive)).toBe(false);
+    expect(deliveryIsIntegrationBranch(absent)).toBe(false);
+    expect(deliveryIsIntegrationBranch(invalidAgent)).toBe(false);
+  });
+
   it("a hand-built result that is not ok never reads as permissive", () => {
     const forged = { kind: "invalid", findings: [] } as DeliveryConfigResult;
     expect(deliveryAgentMerges(forged)).toBe(false);
     expect(deliveryPushesTarget(forged)).toBe(false);
     expect(deliveryFlowIsLocalMain(forged)).toBe(false);
+    expect(deliveryIsIntegrationBranch(forged)).toBe(false);
   });
 });
 
