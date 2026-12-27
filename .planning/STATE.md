@@ -5,16 +5,16 @@ milestone_name: Branching, safe runs and roadmap
 current_phase: 51
 current_phase_name: Branching model
 status: executing
-stopped_at: Completed 51-11-PLAN.md
-last_updated: "2026-12-27T15:50:29.763Z"
+stopped_at: Completed 51-12-PLAN.md
+last_updated: "2026-12-27T16:35:54.743Z"
 last_activity: 2026-12-27
 last_activity_desc: Phase 51 execution started
-state_head: 832cb15f8411e72cf03893c3de4ddff7cd256403
+state_head: b536f658a21ed07c66218f8d65e14c4b561d1612
 progress:
   total_phases: 5
   completed_phases: 1
   total_plans: 62
-  completed_plans: 59
+  completed_plans: 60
   percent: 20
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-25 after Phase 50)
 ## Current Position
 
 Phase: 51 (Branching model) — EXECUTING
-Plan: 12 of 14
+Plan: 13 of 14
 Status: Ready to execute
 Last activity: 2026-12-27 — Phase 51 execution started
 
@@ -1103,6 +1103,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 51 P09 | 25 min | 3 tasks | 8 files |
 | Phase 51 P10 | 36 min | 2 tasks | 13 files |
 | Phase 51 P11 | 11 min | 2 tasks | 1 files |
+| Phase 51 P12 | 15 min | 2 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -3193,6 +3194,8 @@ Recent decisions affecting current work:
 - [Phase 51]: 51-10: the host setup guide pairs an agent identity of its own with all approval lines of the checklist; RES-1 and PA-4 stand in it as a known limit and as an option, open to a human
 - [Phase 51]: 51-10: a red ticket-reader census was answered by rewording one sentence of Workflow 21, not by a new exemption
 - [Phase 51]: Plan 51-11: findings stand in 51-11-RED-TEAM.md only, so that plan 51-12 works alone first; counts of pass 1: 47 held, 24 gaps (2 high), 8 residuals (1 high)
+- [Phase 51]: Red-team pass 2: R-51-01 goes to the human in 51-14 and not to the fix slot, because D-15 itself asks for the sentence that the finding questions
+- [Phase 51]: Red-team pass 2: when the two passes differ, the merged list takes the higher severity; every disposition in it is a proposal
 
 ### Pending Todos
 
@@ -3650,8 +3653,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-27T15:50:27.532Z
-Stopped at: Completed 51-11-PLAN.md
+Last session: 2026-12-27T16:35:52.646Z
+Stopped at: Completed 51-12-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
