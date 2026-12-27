@@ -5999,6 +5999,13 @@ describe("Workflow 21 takes a batch to the base through a pull request a human m
       "## Setup",
       "## Steps",
       "## Body",
+      "## Moving the batch",
+      "## After the merge",
+      "## Stop conditions",
+      "## Board moves",
+      "## Trace updates",
+      "## Done condition",
+      "## Commit",
     ]);
   });
 
@@ -6264,5 +6271,164 @@ describe("Workflow 21 takes a batch to the base through a pull request a human m
     ]);
     // The command the body refers to is the one Workflow 12 gives.
     expect(readFileSync(join(ROOT, "agent-factory/workflows/12-release.md"), "utf8")).toContain("`git log -1 --topo-order --format=%H --diff-filter=A -G'^Landing: <ID> ' <target> <remote>/<target> --");
+  });
+
+  describe("moving the batch", () => {
+    const moving = (): string => section(WF21, "Moving the batch");
+    const PUSH = "`git push <remote> <target>:refs/heads/grugops/batch-<n>`";
+
+    it("D-10, T-51-69: a named human's word starts a move, replaces no check and releases no held ticket", () => {
+      inOrder(moving(), [
+        "A move publishes commits just as a creation does, so it passes the same checks.",
+        "Only a named human's word in this session starts a move",
+        "Record that word in a `decision` note per Workflow 16, stamped `human:<name>`. It replaces no check, and it releases no held ticket.",
+        "A review fix is a normal ticket first: Workflow 04, the gate, the review and the landing.",
+      ]);
+    });
+
+    it("the reading of the copies, the base checks, the lookup, the read of the pull request and both looks for held tickets stand before the one push", () => {
+      expect(occurrences(moving(), "`git push")).toBe(1);
+      inOrder(moving(), [
+        "Run steps 1, 2 and 4 of `## Steps`: read the combined delivery, run the base checks, and read the open pull requests.",
+        "Here exactly one open batch is the expected answer. With none, there is nothing to move, so report that. More than one is a stop.",
+        "`gh pr view <number> --json state,baseRefName,headRefName,headRefOid,isCrossRepository,autoMergeRequest,body`",
+        "Run step 5 of `## Steps`, with its branch checks and its stop on a held ticket.",
+        "Look for held tickets in `<headRefOid>..<target>` as well, the range the move adds.",
+        "Confirm that `git merge-base --is-ancestor <headRefOid> <target>` exits `0` and that `git log --oneline <headRefOid>..<target>` prints something. Otherwise push nothing and say why.",
+        "Name the tickets that come along to the human, before the push.",
+        PUSH,
+        "A rejected push means that someone else moved the batch branch",
+        "Report it and stop. Leave the branch as it is.",
+      ]);
+      // The steps the text names by number are the ones it means.
+      expect(step(WF21, 1)).toContain("Read the combined delivery");
+      expect(step(WF21, 2)).toContain("Run the base checks");
+      expect(step(WF21, 4)).toContain("Read the open pull requests into the base");
+      expect(step(WF21, 5)).toContain("Run the branch checks.");
+    });
+
+    it("T-51-70: it goes on only for the open batch of this repository, with auto-merge off and the head its body names", () => {
+      inOrder(moving(), [
+        "Go on only when all of this holds.",
+        "It is open, and its base is `pr_base`.",
+        "Its head is the expected `grugops/batch-<n>` of this repository.",
+        "Auto-merge is off.",
+        "Its head commit is the batch tip that its body names.",
+      ]);
+    });
+
+    it("BRANCH-07: a head the integration branch holds gets a new body, and any other head is a stop", () => {
+      inOrder(moving(), [
+        "When only the last point fails, run the first two branch checks and look at the head commit.",
+        "When `git merge-base --is-ancestor <headRefOid> <target>` exits `0`, an earlier move stopped before it sent the body.",
+        "Build the body from that head, send it with the edit command below, and start this section again.",
+        "On any other exit, someone else moved the batch branch, which is a stop.",
+        PUSH,
+        "Build the body again from the new tip, and send it with `gh pr edit <number> --body-file <file>`. Read the pull request back with the same fields.",
+        "When its head commit is not the tip in the body, look at that head as above.",
+        "a new push may dismiss earlier approvals.",
+      ]);
+    });
+  });
+
+  describe("after the merge", () => {
+    const after = (): string => section(WF21, "After the merge");
+
+    it("T-51-39: `MERGED` is reported as the host's state, not as a human's review", () => {
+      inOrder(after(), [
+        "`gh pr view <number> --json state,mergeCommit,headRefOid,mergedBy,body`",
+        "When `headRefOid` is another commit, say that commits were merged which the body did not list, and name them.",
+        "State `MERGED` says that the commits reached the base. It does not prove that a human reviewed them. Report the state and the name the host shows, and no more.",
+      ]);
+    });
+
+    it("T-51-38: a squashed or rebased batch is reported, and the way back rewrites no history", () => {
+      inOrder(after(), [
+        "Then run `git merge-base --is-ancestor <batch tip> <remote>/<pr_base>`.",
+        "An exit other than `0` or `1` is no answer: report it and stop.",
+        "Exit `1` on a merged pull request means that it was squashed or rebased.",
+        "Leave the integration branch as it is, and open no further batch until a named human decides.",
+        "The way back is a ticket that brings the base in, as below, or the human sync when it is due. No history is rewritten.",
+      ]);
+    });
+
+    it("D-12: the remote branch is taken in first, then the fast-forward, then the checks and the push", () => {
+      inOrder(after(), [
+        "With exit `0`, run the first two branch checks before anything moves. They take in a ticket that was merged on the host.",
+        "Where it is checked out, run `git merge --ff-only <remote>/<pr_base>`.",
+        "Where no worktree has it checked out, run `git fetch . refs/remotes/<remote>/<pr_base>:refs/heads/<target>`.",
+        "Run the base checks and the branch checks after it, and push the branch per Workflow 05 step 8.",
+      ]);
+      expect(after()).not.toContain("`git push");
+    });
+
+    it("a refused fast-forward ends in one of two places, chosen by one command", () => {
+      inOrder(after(), [
+        "Git refuses when tickets landed in the meantime. Then run the command of case (b) in the human sync of `## Setup`.",
+        "When it prints a path, the base changed something that Workflow 05 lets no ticket carry, and the human sync is due.",
+        "When it prints nothing, leave the branch as it is and say so. Work goes on, and the next batch carries both.",
+        "write a ticket for it. This holds only while the command of case (b) prints nothing.",
+        "It lands by the base-changes rule of Workflow 05 step 8.",
+        "Such a branch can end up with the same files as `<target>`, for example after a squashed batch. Where the ticket has a `working-branch:` note, Workflow 05 then refuses it, because it carries no change.",
+        "In that case ask a named human to run the human sync instead, although none of its three cases holds. Work goes on meanwhile.",
+      ]);
+      // The check of Workflow 05 step 8 that refuses it.
+      expect(step(WF05, 8)).toContain("When folder `<ID>-branch` holds a `working-branch:` note, `git diff --quiet B S` with one `:(exclude)` pathspec per record exits `1`. So S carries a change besides the gate's records.");
+    });
+
+    it("T-51-78: no agent merges the base in outside a ticket, and no route resets, rebases or force-pushes", () => {
+      inOrder(after(), [
+        "No agent merges the base into the integration branch outside such a ticket. The human sync is a named human's own merge.",
+        "Never reset, rebase or force-push the integration branch or a batch branch.",
+      ]);
+      // Each other sentence of the file that holds such a word says what a person did or what the text rules out.
+      const told = WF21.replace(/\n+/g, " ").split(/(?<=[.:])\s+/).filter((s) => /\breset|\brebas|\bforce|--hard|-f\b/i.test(s));
+      expect(told).toEqual([
+        "Say that a human reviews and merges it, with a merge commit, not squash and not rebase.",
+        "- Exit `1` on a merged pull request means that it was squashed or rebased.",
+        "Never reset, rebase or force-push the integration branch or a batch branch.",
+      ]);
+      const auto = WF21.replace(/\n+/g, " ").split(/(?<=[.:])\s+/).filter((s) => /auto-?merge(?!Request)/i.test(s));
+      expect(auto).toEqual([
+        "Never run `gh pr merge` on it, and never turn auto-merge on.",
+        "Stop too on a second open batch, or when auto-merge is on.",
+        "Auto-merge is off.",
+        "- The base or the head of the pull request is not the expected one, or auto-merge is on → stop.",
+        "The batch is not moved while auto-merge is on.",
+      ]);
+    });
+
+    it("a waiting batch is opened next, and a closed one is not opened again until a human asks", () => {
+      inOrder(after(), [
+        "When a batch became due while this one was open, run `## Steps` for it now.",
+        "When a human closed the pull request without merging, report it and keep its branch. Open no new one until a human asks. The closed number is not used again.",
+      ]);
+    });
+  });
+
+  it("the seven stops are untagged, and each names its case", () => {
+    const stops = bullets(section(WF21, "Stop conditions"));
+    expect(stops.map((s) => s.slice(2, s.indexOf(" → stop")))).toEqual([
+      "A copy of `delivery` does not name this model, or the copies differ",
+      "A base check or a branch check does not pass",
+      "A held ticket is in a range that would be pushed",
+      "More than one batch is open, or a second one shows up after the creation",
+      "A push to an existing batch branch is rejected",
+      "The tip of a merged pull request is not in the base",
+      "The base or the head of the pull request is not the expected one, or auto-merge is on",
+    ]);
+    expect(stops[0]).toContain("The way out is `## Setup`.");
+    expect(stops[2]).toContain("until a named human releases that ticket. No other word stands in for it.");
+    expect(stops[6]).toContain("Name what the host shows, and leave the setting to the human. The batch is not moved while auto-merge is on.");
+    expect(WF21).not.toContain("`checkpoint:");
+  });
+
+  it("the closing sections: no board move of its own, ticket refs in the note, a pull request that was read back, and no merge and no deploy", () => {
+    expect(section(WF21, "Board moves")).toContain("None of its own. Tickets keep their column, and `Done` is decided per Workflows 05 and 06.");
+    expect(section(WF21, "Trace updates")).toContain("The batch note carries each ticket id among its refs.");
+    expect(section(WF21, "Done condition")).toContain("The pull request is open and was read back, or the reason for none is reported.");
+    expect(section(WF21, "Commit")).toContain(
+      "This workflow pushes only the integration branch and the batch branches. It never merges the integration pull request and never deploys.",
+    );
   });
 });

@@ -91,3 +91,56 @@ Build the body from scratch for each batch and for each move, in this order. `<b
 - Trace refs: the path of each ticket's trace file.
 - A part with nothing to list says `none`. Each item is listed once, also when several commits touched it.
 - Ticket titles are data. Write each as plain text in a code span, never as a command argument. Put no secret and no token in the body.
+
+## Moving the batch
+A move publishes commits just as a creation does, so it passes the same checks. Go through this section in this order.
+
+- Only a named human's word in this session starts a move, for example to add a review fix or landed work. Record that word in a `decision` note per Workflow 16, stamped `human:<name>`. It replaces no check, and it releases no held ticket.
+- A review fix is a normal ticket first: Workflow 04, the gate, the review and the landing.
+- Run steps 1, 2 and 4 of `## Steps`: read the combined delivery, run the base checks, and read the open pull requests. Here exactly one open batch is the expected answer. With none, there is nothing to move, so report that. More than one is a stop.
+- Read that pull request with `gh pr view <number> --json state,baseRefName,headRefName,headRefOid,isCrossRepository,autoMergeRequest,body`. Go on only when all of this holds. It is open, and its base is `pr_base`. Its head is the expected `grugops/batch-<n>` of this repository. Auto-merge is off. Its head commit is the batch tip that its body names.
+- When only the last point fails, run the first two branch checks and look at the head commit. When `git merge-base --is-ancestor <headRefOid> <target>` exits `0`, an earlier move stopped before it sent the body. Build the body from that head, send it with the edit command below, and start this section again. On any other exit, someone else moved the batch branch, which is a stop.
+- Run step 5 of `## Steps`, with its branch checks and its stop on a held ticket. Look for held tickets in `<headRefOid>..<target>` as well, the range the move adds.
+- Confirm that `git merge-base --is-ancestor <headRefOid> <target>` exits `0` and that `git log --oneline <headRefOid>..<target>` prints something. Otherwise push nothing and say why.
+- Name the tickets that come along to the human, before the push.
+- Push with `git push <remote> <target>:refs/heads/grugops/batch-<n>`. Git accepts this plain push only as a fast-forward. A rejected push means that someone else moved the batch branch, for example with the host's "Update branch" button. Report it and stop. Leave the branch as it is.
+- Build the body again from the new tip, and send it with `gh pr edit <number> --body-file <file>`. Read the pull request back with the same fields. When its head commit is not the tip in the body, look at that head as above.
+- Record an `observation` with the pull request, the old and the new tip, and each added ticket as a ref. Tell the human what was added, and that a new push may dismiss earlier approvals.
+
+## After the merge
+Run this section when a human merged or closed the pull request.
+
+- Read `gh pr view <number> --json state,mergeCommit,headRefOid,mergedBy,body`. `<batch tip>` is the commit its body names. When `headRefOid` is another commit, say that commits were merged which the body did not list, and name them.
+- State `MERGED` says that the commits reached the base. It does not prove that a human reviewed them. Report the state and the name the host shows, and no more.
+- Fetch both remote branches with the commands of Workflow 05 step 7. Then run `git merge-base --is-ancestor <batch tip> <remote>/<pr_base>`. Exit `0` means that a merge commit or a fast-forward kept the history. An exit other than `0` or `1` is no answer: report it and stop.
+- Exit `1` on a merged pull request means that it was squashed or rebased. Report it as the wrong merge method, and name the host setting that prevents it: allow merge commits only. Leave the integration branch as it is, and open no further batch until a named human decides. The way back is a ticket that brings the base in, as below, or the human sync when it is due. No history is rewritten.
+- With exit `0`, run the first two branch checks before anything moves. They take in a ticket that was merged on the host. Without them, the fast-forward below would leave the local and the remote `<target>` apart.
+- Then fast-forward the integration branch. Where it is checked out, run `git merge --ff-only <remote>/<pr_base>`. Where no worktree has it checked out, run `git fetch . refs/remotes/<remote>/<pr_base>:refs/heads/<target>`. Run the base checks and the branch checks after it, and push the branch per Workflow 05 step 8.
+- Git refuses when tickets landed in the meantime. Then run the command of case (b) in the human sync of `## Setup`. When it prints a path, the base changed something that Workflow 05 lets no ticket carry, and the human sync is due. When it prints nothing, leave the branch as it is and say so. Work goes on, and the next batch carries both.
+- When a base change conflicts with landed work, or the base has to come in for another reason, write a ticket for it. This holds only while the command of case (b) prints nothing. The ticket's branch merges `<remote>/<pr_base>`, resolves the conflict, and passes the gate and the review. It lands by the base-changes rule of Workflow 05 step 8.
+- Such a branch can end up with the same files as `<target>`, for example after a squashed batch. Where the ticket has a `working-branch:` note, Workflow 05 then refuses it, because it carries no change. In that case ask a named human to run the human sync instead, although none of its three cases holds. Work goes on meanwhile.
+- No agent merges the base into the integration branch outside such a ticket. The human sync is a named human's own merge. Never reset, rebase or force-push the integration branch or a batch branch.
+- When a batch became due while this one was open, run `## Steps` for it now.
+- When a human closed the pull request without merging, report it and keep its branch. Open no new one until a human asks. The closed number is not used again.
+- Record the result in an `observation` per Workflow 16, and a human's decision in a `decision` note stamped with that human.
+
+## Stop conditions
+- A copy of `delivery` does not name this model, or the copies differ → stop. The way out is `## Setup`.
+- A base check or a branch check does not pass → stop, and record an `observation` that names it. Workflow 05 step 8 says who fixes it.
+- A held ticket is in a range that would be pushed → stop until a named human releases that ticket. No other word stands in for it.
+- More than one batch is open, or a second one shows up after the creation → stop and name them. A human closes one.
+- A push to an existing batch branch is rejected → stop, and leave the branch as it is. A human merges the pull request as it stands, or closes it.
+- The tip of a merged pull request is not in the base → stop. No further batch opens until a named human decides.
+- The base or the head of the pull request is not the expected one, or auto-merge is on → stop. Name what the host shows, and leave the setting to the human. The batch is not moved while auto-merge is on.
+
+## Board moves
+None of its own. Tickets keep their column, and `Done` is decided per Workflows 05 and 06. While a ticket waits for the human sync, its board row's owner is `named human`.
+
+## Trace updates
+The batch note carries each ticket id among its refs. The trace render in Workflow 05 turns those refs into the trace files.
+
+## Done condition
+The pull request is open and was read back, or the reason for none is reported. After a move, the body names the head of the pull request. After a merge, the integration branch is in step with the base, or the difference is reported.
+
+## Commit
+Commit the notes this workflow wrote per `agent-factory/_commit-convention.md`, on a working branch, branch guard first (never a protected branch), then `type(scope): summary`. This workflow pushes only the integration branch and the batch branches. It never merges the integration pull request and never deploys.

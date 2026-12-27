@@ -13,7 +13,10 @@
 // - the two checks of the integration branch itself, and the first push of one the remote does not have yet (51-05);
 // - the look for held tickets in the range a push would carry, and in its history (51-05);
 // - the start of a ticket branch, and its first push while it still tracks the base (51-06);
-// - the release check, which asks for each ticket whether the commit that landed it is in the release commit (51-06).
+// - the release check, which asks for each ticket whether the commit that landed it is in the release commit (51-06);
+// - every way to set the model up or to change it later, walked until the copies agree, with the commands a human runs
+//   (51-07; planner assumption PA-6, on which no human has ruled);
+// - the move of a batch, the reading behind its body, and the order of the checks after the human's merge (51-07).
 //
 // Git itself is under test here, not code of this repository, so no case was red before some code existed.
 //
@@ -145,6 +148,53 @@ const COMMANDS = {
     workflow: "21-integration-branch.md",
     plan: "51-07",
   },
+  /** The local integration branch of a clone in which only the remote has it. */
+  cutFromRemote: { text: "git switch --no-track -c <target> <remote>/<target>", workflow: "21-integration-branch.md", plan: "51-07" },
+  /** Whether the integration branch holds the base. */
+  baseInTarget: { text: "git merge-base --is-ancestor <remote>/<pr_base> <target>", workflow: "21-integration-branch.md", plan: "51-07" },
+  /** Whether git refused a fast-forward for commits of the integration branch (1) or for something else (0). */
+  targetInBase: { text: "git merge-base --is-ancestor <target> <remote>/<pr_base>", workflow: "21-integration-branch.md", plan: "51-07" },
+  /** Case (b) of the human sync: whether the base changed a file that no ticket carries. */
+  baseChanged: {
+    text: "git diff --name-only <target>...<remote>/<pr_base> -- .grugops/factory.config.json .grugops/test-skips.md",
+    workflow: "21-integration-branch.md",
+    plan: "51-07",
+  },
+  /** The commands a named human runs in the human sync, in the order the text gives them. */
+  humanFetch: { text: "git fetch <remote>", workflow: "21-integration-branch.md", plan: "51-07" },
+  humanSwitch: { text: "git switch <target>", workflow: "21-integration-branch.md", plan: "51-07" },
+  humanMergeTarget: { text: "git merge <remote>/<target>", workflow: "21-integration-branch.md", plan: "51-07" },
+  humanMergeBase: { text: "git merge <remote>/<pr_base>", workflow: "21-integration-branch.md", plan: "51-07" },
+  humanTakeTheirs: { text: "git checkout --theirs -- .grugops/factory.config.json", workflow: "21-integration-branch.md", plan: "51-07" },
+  humanTakeBack: {
+    text: "git checkout <remote>/<pr_base> -- .grugops/factory.config.json",
+    workflow: "21-integration-branch.md",
+    plan: "51-07",
+  },
+  ticketsOnTarget: {
+    text: "git ls-tree -r --name-only <target> -- memory-bank/plans/tickets/",
+    workflow: "21-integration-branch.md",
+    plan: "51-07",
+  },
+  /** What a pull request from the integration branch would carry. */
+  batchList: { text: "git log --oneline <remote>/<pr_base>..<target>", workflow: "21-integration-branch.md", plan: "51-07" },
+  batchBranches: {
+    text: "git ls-remote --heads <remote> 'refs/heads/grugops/batch-*'",
+    workflow: "21-integration-branch.md",
+    plan: "51-07",
+  },
+  /** Whether a batch branch without a pull request is one of this repository's own landings. */
+  leftoverInTarget: { text: "git merge-base --is-ancestor <commit> <target>", workflow: "21-integration-branch.md", plan: "51-07" },
+  batchHead: { text: "git ls-remote --heads <remote> refs/heads/grugops/batch-<n>", workflow: "21-integration-branch.md", plan: "51-07" },
+  /** The configuration and CI changes that stand first in the body. */
+  readFirst: {
+    text: "git diff --name-only <remote>/<pr_base>...<batch tip> -- .grugops/factory.config.json .github .claude/settings.json CODEOWNERS docs/CODEOWNERS",
+    workflow: "21-integration-branch.md",
+    plan: "51-07",
+  },
+  headInTarget: { text: "git merge-base --is-ancestor <headRefOid> <target>", workflow: "21-integration-branch.md", plan: "51-07" },
+  /** What a move adds to the open pull request. */
+  moveList: { text: "git log --oneline <headRefOid>..<target>", workflow: "21-integration-branch.md", plan: "51-07" },
 } as const satisfies Readonly<Record<string, GitCommand>>;
 
 type CommandName = keyof typeof COMMANDS;
@@ -376,6 +426,12 @@ const TICKET = readFileSync(join(import.meta.dirname, "..", "agent-factory", "wo
 /** The text of the release workflow. */
 const RELEASE = readFileSync(join(import.meta.dirname, "..", "agent-factory", "workflows", "12-release.md"), "utf8");
 
+/**
+ * The text of the integration-branch workflow. It is a draft in the phase folder until plan 51-08 moves it into the kit;
+ * that plan changes this path.
+ */
+const BATCHES = readFileSync(join(import.meta.dirname, "..", ".planning", "phases", "51-branching-model", "21-integration-branch.md"), "utf8");
+
 describe("the commands these cases run stand in the workflow text (51-04)", () => {
   const entries: readonly GitCommand[] = Object.values(COMMANDS);
 
@@ -418,6 +474,15 @@ describe("the commands these cases run stand in the workflow text (51-04)", () =
     for (const { text, plan } of here) {
       expect(plan).toBe("51-06");
       expect(RELEASE, `Workflow 12 does not hold \`${text}\``).toContain(`\`${text}\``);
+    }
+  });
+
+  it("Workflow 21 holds the commands of the setup, the human sync, the batch, its body, its move and the sync after the merge (51-07)", () => {
+    const here = entries.filter((c) => c.workflow === "21-integration-branch.md");
+    expect(here).toHaveLength(24);
+    for (const { text, plan } of here) {
+      expect(plan).toBe("51-07");
+      expect(BATCHES, `Workflow 21 does not hold \`${text}\``).toContain(`\`${text}\``);
     }
   });
 });
@@ -1033,5 +1098,338 @@ describe("the release check asks for the landing of each ticket (51-06; T-51-32,
     expect(newestLanding(world, work, "T-1"), "T-1 landed with no note").toBe("");
     const { status } = world.run(work, "landingInRelease", { "<landing-commit>": "0".repeat(40), "<release-commit>": release });
     expect([0, 1]).not.toContain(status);
+  });
+});
+
+// ── Workflow 21 ──────────────────────────────────────────────────────────────────────────────
+
+describe("every way to set the model up or to change it ends with equal copies (51-07; D-12, D-22, T-51-77, planner assumption PA-6)", () => {
+  /** A setting from before the model: none of the three keys. */
+  const OLD = { flow: "local-main", merger: "agent" };
+  const MODEL = SETTING.delivery;
+  const config = (delivery: object): string => `${JSON.stringify({ delivery }, null, 2)}\n`;
+  /** `delivery` in the copy at `ref`. */
+  const copyAt = (world: World, dir: string, ref: string): Record<string, unknown> =>
+    (JSON.parse(world.show(dir, ref, CONFIG)) as { delivery: Record<string, unknown> }).delivery;
+  /** The keys of the three that must agree, in which two copies differ. */
+  const differing = (a: Record<string, unknown>, b: Record<string, unknown>): string[] => ["model", "pr_base", "target"].filter((k) => a[k] !== b[k]);
+  const branchesDiffer = (world: World, dir: string): string[] => differing(copyAt(world, dir, "develop"), copyAt(world, dir, "origin/main"));
+
+  /** A person merges `files` into `main` from another clone, and `work` fetches the base as step 7 does. */
+  const changeBase = (world: World, work: string, files: Readonly<Record<string, string>>, name = "human"): void => {
+    const human = world.clone(name);
+    world.commit(human, files, "a change a person merged into the base");
+    world.git(human, "push", "-q", "origin", "main:refs/heads/main");
+    expect(world.run(work, "fetchBase").status).toBe(0);
+  };
+
+  /** A repository from before the model, with a `develop` on the host, and a clone that has both. */
+  const before = (): { readonly world: World; readonly work: string } => {
+    const world = new World({ "readme.txt": "start\n", [CONFIG]: config(OLD) });
+    const work = world.clone("work");
+    expect(world.run(work, "cut").status).toBe(0);
+    expect(world.run(work, "firstPush").status).toBe(0);
+    return { world, work };
+  };
+
+  /** A repository under the model in which the base and `develop` agree and one ticket landed since. */
+  const under = (): { readonly world: World; readonly work: string } => {
+    const { world, work } = withModel();
+    expect(branchesDiffer(world, work)).toEqual([]);
+    return { world, work };
+  };
+
+  /** The human sync without case (c), run in the folder `cwd` as the text gives it. Returns the answer of the last merge. */
+  const humanSync = (world: World, cwd: string): Answer => {
+    expect(world.run(cwd, "humanFetch").status).toBe(0);
+    expect(world.run(cwd, "humanSwitch").status).toBe(0);
+    return world.run(cwd, "humanMergeBase");
+  };
+
+  /** What the agent asks after the human sync, before it pushes. */
+  const agentChecks = (world: World, work: string): void => {
+    expect(world.run(work, "fetchBase").status).toBe(0);
+    expect(world.run(work, "fetchTarget").status).toBe(0);
+    expect(world.run(work, "baseInTarget").status).toBe(0);
+    expect(world.run(work, "targetInStep").status).toBe(0);
+    expect(branchesDiffer(world, work)).toEqual([]);
+    expect(world.run(work, "pushTarget").status).toBe(0);
+  };
+
+  it("an existing `develop` without commits of its own fast-forwards, and its copy then equals the base's", () => {
+    const { world, work } = before();
+    expect(world.run(work, "baseInTarget").status).toBe(0);
+    changeBase(world, work, { [CONFIG]: WITH_MODEL });
+    expect(world.run(work, "baseInTarget").status).toBe(1);
+    expect(branchesDiffer(world, work)).toEqual(["model", "pr_base", "target"]);
+    expect(world.run(work, "forwardHere").status).toBe(0);
+    expect(world.show(work, "develop", CONFIG)).toBe(world.show(work, "origin/main", CONFIG));
+    agentChecks(world, work);
+  });
+
+  it("a `develop` that only the host has: the local one is made without tracking, also in a clone made with `--single-branch`", () => {
+    const { world, work } = before();
+    changeBase(world, work, { [CONFIG]: WITH_MODEL });
+    const narrow = world.clone("narrow", "--single-branch", "-b", "main");
+    expect(world.run(narrow, "askTarget").status).toBe(0);
+    expect(world.run(narrow, "fetchTarget").status).toBe(0);
+    expect(world.ask(narrow, "switch", "--track", "-c", "tracking", "origin/develop").status, "git tracks no branch it does not fetch").not.toBe(0);
+    expect(world.run(narrow, "cutFromRemote").status).toBe(0);
+    expect(world.run(narrow, "tracked")).toEqual({ status: 0, out: "" });
+    expect(world.run(narrow, "forwardHere").status).toBe(0);
+    agentChecks(world, narrow);
+  });
+
+  it("an existing `develop` with a commit of its own: git refuses, a ticket that brings the base in changes all three keys, and the human sync ends it", () => {
+    const { world, work } = before();
+    const own = world.commit(work, { "own.txt": "a commit of its own\n" }, "work from before the model");
+    expect(world.run(work, "pushTarget").status).toBe(0);
+    changeBase(world, work, { [CONFIG]: WITH_MODEL });
+    expect(world.run(work, "forwardHere").status).not.toBe(0);
+    expect(world.run(work, "targetInBase").status).toBe(1);
+
+    // The ticket that would repair it, and what step 8 of Workflow 05 compares.
+    world.git(work, "switch", "-q", "--no-track", "-c", "grugops/ticket-to-pr-T-2", "develop");
+    expect(world.ask(work, "merge", "--no-edit", "origin/main").status).toBe(0);
+    const B = world.git(work, "merge-base", "develop", "HEAD");
+    expect(B).toBe(own);
+    expect(differing(copyAt(world, work, B), copyAt(world, work, "HEAD"))).toEqual(["model", "pr_base", "target"]);
+
+    expect(humanSync(world, work).status).toBe(0);
+    agentChecks(world, work);
+    const branch = startTicket(world, work, "T-3", false);
+    expect(world.show(work, branch, CONFIG)).toBe(world.show(work, "origin/main", CONFIG));
+  });
+
+  it("a changed file in the way refuses the fast-forward too, and the second question tells it from commits of the branch's own", () => {
+    const { world, work } = before();
+    changeBase(world, work, { [CONFIG]: WITH_MODEL });
+    writeFileSync(join(work, ...CONFIG.split("/")), "not committed\n");
+    expect(world.run(work, "forwardHere").status).not.toBe(0);
+    expect(world.run(work, "targetInBase").status).toBe(0);
+    world.git(work, "checkout", "-q", "--", CONFIG);
+    expect(world.run(work, "forwardHere").status).toBe(0);
+  });
+
+  for (const [key, changed] of [
+    ["target", { ...MODEL, target: "integration" }],
+    ["merge_style", { ...MODEL, merge_style: "merge" }],
+  ] as const) {
+    it(`the base changes \`${key}\` after a ticket landed: the command of case (b) prints the configuration, and the human sync brings \`develop\` in step`, () => {
+      const { world, work } = under();
+      startTicket(world, work, "T-2", false);
+      land(world, work, "T-2", "--squash");
+      const old = startTicket(world, work, "T-3", false);
+      changeBase(world, work, { [CONFIG]: config(changed) });
+      world.git(work, "switch", "-q", "develop");
+      expect(world.run(work, "forwardHere").status).not.toBe(0);
+      expect(world.run(work, "baseChanged")).toEqual({ status: 0, out: CONFIG });
+
+      expect(humanSync(world, work).status).toBe(0);
+      expect(copyAt(world, work, "develop")[key]).toBe(changed[key as keyof typeof changed]);
+      agentChecks(world, work);
+      expect(world.run(work, "baseChanged")).toEqual({ status: 0, out: "" });
+
+      // The ticket branch from before the change holds the old copy until it takes `develop` in.
+      expect(world.show(work, old, CONFIG)).not.toBe(world.show(work, "develop", CONFIG));
+      world.git(work, "switch", "-q", old);
+      world.git(work, "rebase", "-q", "develop");
+      expect(world.show(work, old, CONFIG)).toBe(world.show(work, "develop", CONFIG));
+    });
+  }
+
+  it("both sides changed the configuration: the human's last merge stops on it, and the human's command takes the base's copy", () => {
+    const { world, work } = under();
+    world.commit(work, { [CONFIG]: config({ ...MODEL, target: "elsewhere" }) }, "change the setting on develop");
+    changeBase(world, work, { [CONFIG]: config({ ...MODEL, target: "integration" }) });
+    expect(humanSync(world, work).status).not.toBe(0);
+    expect(world.run(work, "humanTakeTheirs").status).toBe(0);
+    world.git(work, "add", "--", CONFIG);
+    world.git(work, "commit", "-q", "--no-edit");
+    expect(world.show(work, "develop", CONFIG)).toBe(world.show(work, "origin/main", CONFIG));
+    agentChecks(world, work);
+  });
+
+  it("the base changes another file after a ticket landed: the same command prints nothing, and the copies agree without a sync", () => {
+    const { world, work } = under();
+    changeBase(world, work, { "other.txt": "a change of the base\n" });
+    expect(world.run(work, "forwardHere").status).not.toBe(0);
+    expect(world.run(work, "baseChanged")).toEqual({ status: 0, out: "" });
+    expect(branchesDiffer(world, work)).toEqual([]);
+  });
+
+  it("the change stands on `develop` only: the command prints nothing, a merge of the base leaves the keys different, and the base's copy taken back makes them equal", () => {
+    const { world, work } = under();
+    world.commit(work, { [CONFIG]: config({ ...MODEL, target: "elsewhere" }) }, "change the setting on develop");
+    expect(world.run(work, "baseChanged")).toEqual({ status: 0, out: "" });
+    expect(branchesDiffer(world, work)).toEqual(["target"]);
+    expect(humanSync(world, work).status).toBe(0);
+    expect(branchesDiffer(world, work)).toEqual(["target"]);
+
+    expect(world.run(work, "humanSwitch").status).toBe(0);
+    expect(world.run(work, "humanTakeBack").status).toBe(0);
+    world.git(work, "commit", "-q", "-m", "take the base's copy of the setting back");
+    expect(world.show(work, "develop", CONFIG)).toBe(world.show(work, "origin/main", CONFIG));
+    expect(world.run(work, "targetInStep").status).toBe(0);
+    agentChecks(world, work);
+  });
+
+  it("the same while the base changed the skip registry: the command prints that file only, and the merge still leaves the keys different", () => {
+    const { world, work } = under();
+    world.commit(work, { [CONFIG]: config({ ...MODEL, target: "elsewhere" }) }, "change the setting on develop");
+    changeBase(world, work, { ".grugops/test-skips.md": "a skip a person allowed\n" });
+    expect(world.run(work, "baseChanged")).toEqual({ status: 0, out: ".grugops/test-skips.md" });
+    expect(humanSync(world, work).status).toBe(0);
+    expect(world.run(work, "baseInTarget").status).toBe(0);
+    expect(branchesDiffer(world, work)).toEqual(["target"]);
+    expect(world.run(work, "baseChanged"), "the second look leads to the other way out").toEqual({ status: 0, out: "" });
+  });
+
+  it("the local and the remote `develop` went apart: the human merges the remote one, then the base, and the push goes through", () => {
+    const { world, work } = under();
+    const other = world.clone("other", "-b", "develop");
+    const theirs = world.commit(other, { "t-2.txt": "ticket 2\n" }, "merge T-2 on the host");
+    expect(world.run(other, "pushTarget").status).toBe(0);
+    const mine = world.commit(work, { "t-3.txt": "ticket 3\n" }, "land T-3");
+    changeBase(world, work, { "other.txt": "a change of the base\n" });
+    expect(world.run(work, "fetchTarget").status).toBe(0);
+    expect(world.run(work, "targetInStep").status).toBe(1);
+    expect(world.run(work, "takeTargetHere").status).not.toBe(0);
+
+    expect(world.run(work, "humanFetch").status).toBe(0);
+    expect(world.run(work, "humanSwitch").status).toBe(0);
+    expect(world.run(work, "humanMergeTarget").status).toBe(0);
+    expect(world.run(work, "humanMergeBase").status).toBe(0);
+    agentChecks(world, work);
+    for (const commit of [theirs, mine]) expect(world.ask(work, "merge-base", "--is-ancestor", commit, "origin/develop").status).toBe(0);
+  });
+});
+
+describe("a batch, its move and its merge (51-07; D-09 to D-12, BRANCH-04, BRANCH-05, BRANCH-07)", () => {
+  const first = { "<n>": "1" };
+
+  it("T-51-69: a held ticket that landed after the batch was cut is in the range from the batch tip, and a move without that look publishes it", () => {
+    const world = new World();
+    const { work, ticket } = withDevelop(world);
+    expect(world.run(work, "pushBatch", first).status).toBe(0);
+    const head = { "<headRefOid>": ticket };
+    const range = "<headRefOid>..<target>";
+    expect(changedTickets(world, work, range, head)).toEqual([]);
+    expect(world.run(work, "moveList", head)).toEqual({ status: 0, out: "" });
+
+    startTicket(world, work, "T-2", true);
+    land(world, work, "T-2", "--squash");
+    expect(world.run(work, "headInTarget", head).status).toBe(0);
+    expect(world.run(work, "moveList", head).out).toMatch(/^[0-9a-f]+ land T-2$/);
+    expect(changedTickets(world, work, range, head)).toEqual([ticketFile("T-2")]);
+    expect(holdCommits(world, work, ticketFile("T-2"), range, head)).toBeGreaterThan(0);
+
+    expect(world.ask(world.host, "cat-file", "-e", `${BATCH}:T-2.txt`).status).not.toBe(0);
+    expect(world.run(work, "pushBatch", first).status, "git itself does not stop the move").toBe(0);
+    expect(world.show(world.host, BATCH, "T-2.txt")).toBe("work of T-2");
+  });
+
+  it("the list of batch branches holds each number, and a second push of the same commit to a batch branch changes nothing", () => {
+    const world = new World();
+    const { work, ticket } = withDevelop(world);
+    for (const n of ["9", "10"]) expect(world.run(work, "pushBatch", { "<n>": n }).status).toBe(0);
+    const numbers = world.run(work, "batchBranches").out.split(/\r?\n/).map((l) => Number(/grugops\/batch-(\d+)$/.exec(l)?.[1]));
+    expect(numbers.sort((a, b) => a - b)).toEqual([9, 10]);
+    expect(world.run(work, "pushBatch", { "<n>": "10" }).status).toBe(0);
+    expect(world.run(work, "batchHead", { "<n>": "10" }).out.split(/\s+/)[0]).toBe(ticket);
+    expect(world.run(work, "leftoverInTarget", { "<commit>": ticket }).status).toBe(0);
+  });
+
+  it("an integration branch with nothing over the base prints no commit, and with a ticket it prints one and lists the ticket file", () => {
+    const world = new World();
+    const work = world.clone("work");
+    expect(world.run(work, "cut").status).toBe(0);
+    expect(world.run(work, "batchList")).toEqual({ status: 0, out: "" });
+    expect(world.run(work, "ticketsOnTarget")).toEqual({ status: 0, out: "" });
+    startTicket(world, work, "T-1", false);
+    land(world, work, "T-1", "--squash");
+    expect(world.run(work, "batchList").out).toMatch(/^[0-9a-f]+ land T-1$/);
+    expect(world.run(work, "ticketsOnTarget").out).toBe(ticketFile("T-1"));
+  });
+
+  it("T-51-36: the files a reviewer reads first come from the batch commit, once each, in path order; the name of the batch branch is not known in the clone", () => {
+    const world = new World({ "readme.txt": "start\n", [CONFIG]: WITH_MODEL });
+    const { work } = withDevelop(world);
+    world.commit(work, { ".github/workflows/ci.yml": "one\n", CODEOWNERS: "* @someone\n" }, "land T-2");
+    const tip = world.commit(work, { ".github/workflows/ci.yml": "two\n", "t-3.txt": "ticket 3\n" }, "land T-3");
+    expect(world.run(work, "pushBatch", first).status).toBe(0);
+    world.commit(work, { "docs/CODEOWNERS": "* @someone\n" }, "land T-4 after the batch");
+    expect(world.run(work, "readFirst", { "<batch tip>": tip })).toEqual({ status: 0, out: ".github/workflows/ci.yml\nCODEOWNERS" });
+    expect(world.run(work, "readFirst", { "<batch tip>": "grugops/batch-1" }).status).not.toBe(0);
+  });
+
+  it("the search for a landing over the batch tip finds the landing the batch holds, not a later one", () => {
+    const world = new World();
+    const { work } = withDevelop(world);
+    const landing = (n: number): string => {
+      world.commit(work, { [`.grugops/context/T-2/notes/landing-${n}.md`]: `Landing: T-2 ${"a".repeat(40)}\n` }, `land T-2, time ${n}`);
+      return world.at(work, "develop");
+    };
+    const tip = landing(1);
+    const second = landing(2);
+    const overTip = COMMANDS.newestLanding.text.replace("<target> <remote>/<target>", "<batch tip>");
+    expect(world.ask(work, ...argsOf(overTip, { "<ID>": "T-2", "<batch tip>": tip })).out).toBe(tip);
+    expect(world.run(work, "newestLanding", { "<ID>": "T-2" }).out).toBe(second);
+  });
+
+  it("a ticket merged on the host while the batch was open: the second branch check before the fast-forward keeps both `develop` branches together, the other order sets them apart", () => {
+    const world = new World();
+    const { work } = withDevelop(world);
+    expect(world.run(work, "pushBatch", first).status).toBe(0);
+    const other = world.clone("other", "-b", "develop");
+    const onHost = world.commit(other, { "t-2.txt": "ticket 2\n" }, "merge T-2 on the host");
+    expect(world.run(other, "pushTarget").status).toBe(0);
+    const human = world.clone("human");
+    world.git(human, "merge", "-q", "--no-ff", "-m", "merge batch 1", "origin/grugops/batch-1");
+    world.git(human, "push", "-q", "origin", "main:refs/heads/main");
+    expect(world.run(work, "fetchBase").status).toBe(0);
+    expect(world.run(work, "fetchTarget").status).toBe(0);
+
+    // The other order, on a copy of the branch.
+    world.git(work, "switch", "-q", "-c", "hasty", "develop");
+    expect(world.run(work, "forwardHere").status).toBe(0);
+    expect(world.run(work, "targetInStep", { "<target>": "develop" }).status).toBe(1);
+    for (const [a, b] of [["origin/develop", "hasty"], ["hasty", "origin/develop"]] as const) {
+      expect(world.ask(work, "merge-base", "--is-ancestor", a, b).status).toBe(1);
+    }
+
+    // The order of the text: git refuses the fast-forward afterwards, and the branch stays as it is.
+    world.git(work, "switch", "-q", "develop");
+    expect(world.run(work, "takeTargetHere").status).toBe(0);
+    expect(world.run(work, "forwardHere").status).not.toBe(0);
+    expect(world.at(work, "develop")).toBe(onHost);
+    expect(world.run(work, "targetInStep").status).toBe(0);
+    expect(world.run(work, "baseChanged")).toEqual({ status: 0, out: "" });
+  });
+
+  it("after a squashed batch, a ticket that merges the base carries no change over `develop`, which step 8 can refuse; the human's merge joins the branches", () => {
+    const world = new World({ "shared.txt": "start\n" });
+    const work = world.clone("work");
+    expect(world.run(work, "cut").status).toBe(0);
+    const tip = world.commit(work, { "shared.txt": "ticket 1\n" }, "land T-1");
+    expect(world.run(work, "firstPush").status).toBe(0);
+    expect(world.run(work, "pushBatch", first).status).toBe(0);
+    const human = world.clone("human");
+    world.git(human, "merge", "-q", "--squash", "origin/grugops/batch-1");
+    world.git(human, "commit", "-q", "-m", "squash batch 1");
+    world.git(human, "push", "-q", "origin", "main:refs/heads/main");
+    expect(world.run(work, "fetchBase").status).toBe(0);
+    expect(world.run(work, "batchInBase", { "<batch tip>": tip }).status).toBe(1);
+    expect(world.run(work, "baseChanged")).toEqual({ status: 0, out: "" });
+
+    world.git(work, "switch", "-q", "--no-track", "-c", "grugops/ticket-to-pr-T-2", "develop");
+    expect(world.ask(work, "merge", "--no-edit", "origin/main").status).toBe(0);
+    expect(world.at(work, "HEAD")).not.toBe(tip);
+    expect(world.ask(work, "diff", "--quiet", world.git(work, "merge-base", "develop", "HEAD"), "HEAD").status).toBe(0);
+
+    for (const name of ["humanFetch", "humanSwitch", "humanMergeBase"] as const) expect(world.run(work, name).status, name).toBe(0);
+    expect(world.run(work, "baseInTarget").status).toBe(0);
+    expect(world.run(work, "pushTarget").status).toBe(0);
+    expect(world.show(world.host, DEVELOP, "shared.txt")).toBe("ticket 1");
   });
 });
