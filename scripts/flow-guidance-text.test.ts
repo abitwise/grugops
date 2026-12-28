@@ -7620,6 +7620,7 @@ describe("the gap round: the release and the two ends of the setup (plan 51-18; 
     return found[0] as string;
   };
   const LOOK = "git log --oneline -i --grep=revert <landing-commit>..<release-commit>";
+  const STANDS = "git grep -q '^Landing: <ID> <S>' <release-commit> -- ':(glob).grugops/context/*/notes/*.md'";
 
   it("R-51-20: the release looks for a commit that took the work back, leaves such a ticket out, and names the limit of that look", () => {
     const said =
@@ -7627,7 +7628,10 @@ describe("the gap round: the release and the two ends of the setup (plan 51-18; 
       `Run \`${LOOK}\`, and read what each commit it prints took back. ` +
       "When one took back the ticket, its landing or the merge that carried it, leave the ticket out and name both. " +
       "Do the same when you cannot tell. A named human then decides. " +
-      "A revert whose message does not use that word is not found. Without such a commit, the ticket is in the scope. Exit `1`";
+      "A revert whose message does not use that word is not found. " +
+      // Re-pinned 2026-12-28, plan 51-20 (R-51-20, R-51-40).
+      `So \`${STANDS}\` exits \`0\` too, with the S of that landing, or the ticket stays out. ` +
+      "Without such a commit, the ticket is in the scope. Exit `1`";
     const scope = read("agent-factory/workflows/12-release.md");
     expect(scope.includes(said), "the look for a revert after exit `0`").toBe(true);
     expect(scope.includes("Exit `0` puts the ticket in the scope."), "the old sentence").toBe(false);
@@ -7656,5 +7660,27 @@ describe("the gap round: the release and the two ends of the setup (plan 51-18; 
       "Keep the bootstrap's own branch then. Name its other commits to the human, and do not carry them into this pull request. " +
       "They wait on that branch until the human says how they come over.";
     expect(text.includes(said), "what happens to the other commits").toBe(true);
+  });
+});
+
+// Plan 51-20 (2026-12-28): the last red-team pass. Each case holds the one sentence that answers an attack which got through
+// the text of plans 51-15 to 51-19 (51-20-RED-TEAM.md). R-51-20 and R-51-40 are re-pinned in the cases above.
+describe("the last red-team pass: one sentence for each attack that got through (plan 51-20)", () => {
+  const read = (path: string): string => readFileSync(join(ROOT, path), "utf8");
+  const NOTES = "':(glob).grugops/context/*/notes/*.md'";
+  const line = (text: string, start: string): string => {
+    const found = text.split("\n").filter((l) => l.trimStart().startsWith(start));
+    expect(found, `one line starts with ${start}`).toHaveLength(1);
+    return found[0] as string;
+  };
+  const model = (): string => line(WF05, "**`delivery.model: integration-branch`.**");
+  const setup = (): string => section(read(WF21_PATH), "Setup");
+  const holds = (text: string, said: string): void => expect(text.includes(said), said).toBe(true);
+
+  it("R-51-20, R-51-40: the release check asks whether the landing line still stands in the release", () => {
+    holds(
+      line(read("agent-factory/workflows/12-release.md"), "**The scope under the integration-branch model.**"),
+      `So \`git grep -q '^Landing: <ID> <S>' <release-commit> -- ${NOTES}\` exits \`0\` too, with the S of that landing, or the ticket stays out.`,
+    );
   });
 });
