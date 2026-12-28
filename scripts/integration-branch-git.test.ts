@@ -35,7 +35,8 @@
 // - the rule that finds the landing branch without a written setting, in clones of many states, and the commands that make it
 //   in a clone that lacks it (51-22; 51-CR-01, 51 D-25);
 // - a new clone under the model, in which a ticket and a fresh worktree start from the integration branch once the clone has made
-//   it (51-22; 51-WR-03).
+//   it (51-22; 51-WR-03);
+// - the question whether a ticket brings base changes, also when the base moved on after the ticket took it in (51-23; 51-WR-01).
 //
 // Git itself is under test here, not code of this repository, so no case was red before some code existed.
 //
@@ -66,7 +67,7 @@ interface GitCommand {
   /** The workflow that has to hold `text`. */
   readonly workflow: Workflow;
   /** The plan that puts `text` there and adds the check for it; "before 51" was there already. */
-  readonly plan: "before 51" | "51-04" | "51-05" | "51-06" | "51-07" | "51-13" | "51-14" | "51-15" | "51-16" | "51-17" | "51-18" | "51-19" | "51-22";
+  readonly plan: "before 51" | "51-04" | "51-05" | "51-06" | "51-07" | "51-13" | "51-14" | "51-15" | "51-16" | "51-17" | "51-18" | "51-19" | "51-22" | "51-23";
 }
 
 const COMMANDS = {
@@ -172,6 +173,10 @@ const COMMANDS = {
   /** The push of the landing records to the ticket's own branch. */
   pushTip: { text: "git push <remote> HEAD:refs/heads/<branch>", workflow: "05-pr-quality-gate.md", plan: "51-05" },
   baseInTip: { text: "git merge-base --is-ancestor refs/remotes/<remote>/<pr_base> T", workflow: "05-pr-quality-gate.md", plan: "51-05" },
+  /** The newest commits that the base and a ticket share. Without `--all` git prints one of them, also when there are more. */
+  sharedWithBase: { text: "git merge-base --all refs/remotes/<remote>/<pr_base> T", workflow: "05-pr-quality-gate.md", plan: "51-23" },
+  /** Whether the landing branch holds one of those commits: 1 means that the ticket brings it, a base change. */
+  sharedInTarget: { text: "git merge-base --is-ancestor <shared> refs/heads/<target>", workflow: "05-pr-quality-gate.md", plan: "51-23" },
   /** Whether a ticket branch holds everything on the landing branch, before its first commit. */
   startHoldsTarget: { text: "git merge-base --is-ancestor refs/heads/<target> HEAD", workflow: "04-ticket-to-pr.md", plan: "51-06" },
   startList: { text: "git log --oneline refs/heads/<target>..HEAD", workflow: "04-ticket-to-pr.md", plan: "51-06" },
@@ -571,6 +576,27 @@ function land(world: World, cwd: string, id: string, style: "--squash" | "--no-f
   }
 }
 
+/** The branch that the question on base changes is about: the local landing branch, or on the pull request route the host's. */
+type LandsOn = "refs/heads/<target>" | "refs/remotes/<remote>/<target>";
+
+/** Whether the ticket at `T` brings base changes, by the question as Workflow 05 step 8 asks it. */
+function baseChanges(world: World, cwd: string, T: string, landsOn: LandsOn = "refs/heads/<target>"): "brings base changes" | "no base changes" | "missing check" {
+  const landing = (name: CommandName, more: Readonly<Record<string, string>>): number =>
+    world.ask(cwd, ...argsOf(COMMANDS[name].text.replace("refs/heads/<target>", landsOn), more)).status;
+  if (GATE.includes(COMMANDS.baseInTip.text)) {
+    // The question before plan 51-23: whether T holds the newest commit of the base.
+    const inTip = world.run(cwd, "baseInTip", { T }).status;
+    const inTarget = world.ask(cwd, ...argsOf(COMMANDS.baseInTip.text.replace(/ T$/, ` ${landsOn}`))).status;
+    if ([inTip, inTarget].some((status) => status !== 0 && status !== 1)) return "missing check";
+    return inTip === 0 && inTarget === 1 ? "brings base changes" : "no base changes";
+  }
+  const shared = world.run(cwd, "sharedWithBase", { T });
+  if (shared.status !== 0 || shared.out === "") return "missing check";
+  const held = shared.out.split(/\r?\n/).map((commit) => landing("sharedInTarget", { "<shared>": commit }));
+  if (held.some((status) => status !== 0 && status !== 1)) return "missing check";
+  return held.includes(1) ? "brings base changes" : "no base changes";
+}
+
 /** Cuts a ticket branch from `develop` and commits the ticket's file and its work there. */
 function startTicket(world: World, cwd: string, id: string, held: boolean): string {
   const branch = `grugops/ticket-to-pr-${id}`;
@@ -627,9 +653,10 @@ describe("the commands these cases run stand in the workflow text (51-04)", () =
     for (const { text } of here) expect(GATE, `Workflow 05 does not hold \`${text}\``).toContain(text);
   });
 
-  it("Workflow 05 holds the commands of the base checks, the branch checks, the pushes, the hold and the base changes (51-05)", () => {
+  it("Workflow 05 holds the commands of the base checks, the branch checks, the pushes and the hold (51-05)", () => {
     const here = entries.filter((c) => c.plan === "51-05");
-    expect(here).toHaveLength(10);
+    // 10 before plan 51-23 (2026-12-28), which asks about base changes with two commands of its own (51-WR-01).
+    expect(here).toHaveLength(9);
     for (const { text, workflow } of here) {
       expect(workflow).toBe("05-pr-quality-gate.md");
       expect(GATE, `Workflow 05 does not hold \`${text}\``).toContain(`\`${text}\``);
@@ -712,6 +739,11 @@ describe("the commands these cases run stand in the workflow text (51-04)", () =
     expect(here.filter((c) => c.workflow === "17-task-claim.md")).toHaveLength(1);
     expect(here).toHaveLength(11);
     asWritten((Object.keys(COMMANDS) as CommandName[]).filter((name) => COMMANDS[name].plan === "51-22"));
+  });
+
+  it("51-WR-01: Workflow 05 holds the two commands that say whether a ticket brings base changes (51-23)", () => {
+    expect(entries.filter((c) => c.plan === "51-23")).toHaveLength(2);
+    asWritten(["sharedWithBase", "sharedInTarget"]);
   });
 
   it("Workflow 12 holds the search for a ticket's landing and both tests of the release check (51-06)", () => {
@@ -842,7 +874,9 @@ describe("the integration branch after the human's merge (51-04; D-12, BRANCH-05
     expect(world.ask(work, "merge", "--no-edit", "origin/main").status).not.toBe(0);
     expect(conflicts()).toBe("shared.txt");
     const T = world.commit(work, { "shared.txt": "from both\n" }, "take the base in");
-    expect(world.run(work, "baseInTip", { T }).status).toBe(0);
+    // 2026-12-28, plan 51-23 (51-WR-01): the three questions of this case are the two commands of that plan now.
+    expect(baseChanges(world, work, T)).toBe("brings base changes");
+    const shared = { "<shared>": world.run(work, "sharedWithBase", { T }).out };
 
     // The same ticket lands twice, on two branches cut from the same commit.
     world.git(work, "switch", "-q", "develop");
@@ -851,8 +885,8 @@ describe("the integration branch after the human's merge (51-04; D-12, BRANCH-05
     world.git(work, "switch", "-q", "--no-track", "-c", "develop-with-history", before);
     world.git(work, "merge", "-q", "--no-ff", "-m", "land T-2 with a merge commit", T);
     expect(world.show(work, "develop", "shared.txt")).toBe(world.show(work, "develop-with-history", "shared.txt"));
-    expect(world.run(work, "baseInTip", { T: "develop" }).status).toBe(1);
-    expect(world.run(work, "baseInTip", { T: "develop-with-history" }).status).toBe(0);
+    expect(world.run(work, "sharedInTarget", shared).status).toBe(1);
+    expect(world.run(work, "sharedInTarget", { ...shared, "<target>": "develop-with-history" }).status).toBe(0);
 
     // The base then changes another file, and is merged once more.
     world.commit(human, { "other.txt": "another change of the base\n" }, "change another file on the base");
@@ -882,6 +916,135 @@ describe("the integration branch after the human's merge (51-04; D-12, BRANCH-05
     expect(world.run(work, "fetchBase").status).toBe(0);
     expect(world.run(work, "forwardElsewhere").status).not.toBe(0);
     expect(world.at(work, DEVELOP)).toBe(next);
+  });
+});
+
+// Plan 51-23 (2026-12-28; G-51-02 of 51-VERIFICATION.md): the old question was whether the ticket holds the newest commit of the
+// base. A base that moved on after the ticket took it in answered no, and the ticket was squashed like any other one.
+describe("a ticket that took the base in while the base moves on (51-23; 51-WR-01, D-12, BRANCH-05, T-51-118)", () => {
+  /** A person changes the base on the host, and `work` fetches it. */
+  const moveBase = (world: World, work: string, files: Readonly<Record<string, string>>): void => {
+    const human = join(world.base, "human");
+    if (!existsSync(human)) world.clone("human");
+    world.commit(human, files, `change ${Object.keys(files).join(" and ")} on the base`);
+    world.git(human, "push", "-q", "origin", "main:refs/heads/main");
+    expect(world.run(work, "fetchBase").status).toBe(0);
+  };
+  const conflicts = (world: World, work: string): string => world.git(work, "diff", "--name-only", "--diff-filter=U");
+
+  /** T-1 landed and was pushed, the base changed the same file, and T-2 took the base in and resolved the conflict. */
+  const resolved = (): { readonly world: World; readonly work: string; readonly T: string } => {
+    const world = new World({ "shared.txt": "start\n" });
+    const work = world.clone("work");
+    expect(world.run(work, "cut").status).toBe(0);
+    world.commit(work, { "shared.txt": "from the integration branch\n" }, "land T-1");
+    world.firstPush(work);
+    moveBase(world, work, { "shared.txt": "from the base\n" });
+    world.git(work, "switch", "-q", "--no-track", "-c", "grugops/ticket-to-pr-T-2", "develop");
+    expect(world.ask(work, "merge", "--no-edit", "origin/main").status).not.toBe(0);
+    expect(conflicts(world, work)).toBe("shared.txt");
+    return { world, work, T: world.commit(work, { "shared.txt": "from both\n" }, "take the base in") };
+  };
+
+  it("51-WR-01: the base moves again before the landing: the ticket still brings base changes, its history lands, and the next merge of the base is clean; a squash of the same ticket gives the conflict again", () => {
+    const { world, work, T } = resolved();
+    expect(baseChanges(world, work, T)).toBe("brings base changes");
+    moveBase(world, work, { "other.txt": "a later change of the base\n" });
+    expect(baseChanges(world, work, T)).toBe("brings base changes");
+
+    // The same ticket lands twice, on two branches cut from the same commit.
+    world.git(work, "switch", "-q", "--no-track", "-c", "develop-squashed", "develop");
+    world.git(work, "merge", "-q", "--squash", T);
+    world.git(work, "commit", "-q", "-m", "land T-2 as a squash");
+    world.git(work, "switch", "-q", "develop");
+    world.git(work, "merge", "-q", "--no-ff", "-m", "land T-2 with a merge commit", T);
+    expect(world.show(work, "develop-squashed", "shared.txt")).toBe(world.show(work, "develop", "shared.txt"));
+
+    expect(world.ask(work, "merge", "--no-edit", "origin/main").status).toBe(0);
+    expect(world.show(work, "HEAD", "shared.txt")).toBe("from both");
+    expect(world.show(work, "HEAD", "other.txt")).toBe("a later change of the base");
+    world.git(work, "switch", "-q", "develop-squashed");
+    expect(world.ask(work, "merge", "--no-edit", "origin/main").status).not.toBe(0);
+    expect(conflicts(world, work)).toBe("shared.txt");
+  });
+
+  it("51-WR-01: the same answer when the ticket then took a moved `target` in as well", () => {
+    const { world, work } = resolved();
+    moveBase(world, work, { "other.txt": "a later change of the base\n" });
+    world.git(work, "switch", "-q", "develop");
+    world.commit(work, { "t-3.txt": "ticket 3\n" }, "land T-3");
+    world.git(work, "switch", "-q", "grugops/ticket-to-pr-T-2");
+    world.git(work, "merge", "-q", "--no-edit", "develop");
+    expect(baseChanges(world, work, world.at(work, "HEAD"))).toBe("brings base changes");
+  });
+
+  it("51-WR-01: a plain ticket brings none, whether the base moved or not, and neither does a ticket cut after `target` took the base in", () => {
+    const { world, work, T } = resolved();
+    world.git(work, "switch", "-q", "--no-track", "-c", "grugops/ticket-to-pr-T-3", "develop");
+    const plain = world.commit(work, { "t-3.txt": "ticket 3\n" }, "work on T-3");
+    expect(baseChanges(world, work, plain)).toBe("no base changes");
+
+    world.git(work, "switch", "-q", "develop");
+    world.git(work, "merge", "-q", "--no-ff", "-m", "land T-2", T);
+    world.git(work, "switch", "-q", "--no-track", "-c", "grugops/ticket-to-pr-T-4", "develop");
+    const later = world.commit(work, { "t-4.txt": "ticket 4\n" }, "work on T-4");
+    expect(baseChanges(world, work, later)).toBe("no base changes");
+    moveBase(world, work, { "other.txt": "a later change of the base\n" });
+    expect(baseChanges(world, work, later)).toBe("no base changes");
+    expect(baseChanges(world, work, plain)).toBe("no base changes");
+  });
+
+  it("51-WR-01: a person merged an older batch into the base: the first command prints two commits, and `target` lacks one of them", () => {
+    const { world, work } = withModel();
+    expect(world.run(work, "pushBatch", { "<n>": "1" }).status).toBe(0);
+    moveBase(world, work, { "base.txt": "a change of the base\n" });
+    const ofBase = world.at(work, "origin/main");
+    const ofBatch = world.at(work, "develop");
+    world.commit(work, { "t-3.txt": "ticket 3\n" }, "land T-3 after the batch");
+    world.git(work, "switch", "-q", "--no-track", "-c", "grugops/ticket-to-pr-T-4", "develop");
+    world.git(work, "merge", "-q", "--no-edit", "origin/main");
+    const T = world.at(work, "HEAD");
+    const human = join(world.base, "human");
+    world.git(human, "fetch", "-q", "origin");
+    world.git(human, "merge", "-q", "--no-ff", "-m", "merge batch 1", "origin/grugops/batch-1");
+    world.git(human, "push", "-q", "origin", "main:refs/heads/main");
+    expect(world.run(work, "fetchBase").status).toBe(0);
+
+    const printed = world.run(work, "sharedWithBase", { T });
+    expect(printed.status).toBe(0);
+    expect(printed.out.split(/\r?\n/).sort()).toEqual([ofBase, ofBatch].sort());
+    // Without `--all` git prints one of the two, and which one it is decides the answer.
+    expect(world.ask(work, ...argsOf(COMMANDS.sharedWithBase.text.replace(" --all", ""), { T })).out).toMatch(/^[0-9a-f]{40}$/);
+    expect(world.run(work, "sharedInTarget", { "<shared>": ofBatch }).status).toBe(0);
+    expect(world.run(work, "sharedInTarget", { "<shared>": ofBase }).status).toBe(1);
+    expect(baseChanges(world, work, T)).toBe("brings base changes");
+  });
+
+  it("51-WR-01: on the pull request route the question goes to the host's `develop`: yes before the merge there and no after it, also while the base moves", () => {
+    const { world, work, T } = resolved();
+    const branch = "grugops/ticket-to-pr-T-2";
+    expect(world.run(work, "pushTicket", { "<branch>": branch }).status).toBe(0);
+    moveBase(world, work, { "other.txt": "a later change of the base\n" });
+    expect(world.run(work, "fetchTarget").status).toBe(0);
+    expect(baseChanges(world, work, T, "refs/remotes/<remote>/<target>")).toBe("brings base changes");
+
+    const reviewer = world.clone("reviewer", "-b", "develop");
+    world.git(reviewer, "merge", "-q", "--no-ff", "-m", "merge the pull request of T-2", `origin/${branch}`);
+    world.git(reviewer, "push", "-q", "origin", "develop:refs/heads/develop");
+    expect(world.run(work, "fetchTarget").status).toBe(0);
+    expect(baseChanges(world, work, T, "refs/remotes/<remote>/<target>")).toBe("no base changes");
+    // The local branch is behind the host's now, so the other question would still say yes.
+    expect(baseChanges(world, work, T)).toBe("brings base changes");
+  });
+
+  it("51-WR-01: with no shared commit the first command prints nothing, and that is a missing check, as a missing ref is", () => {
+    const { world, work } = withModel();
+    world.git(work, "switch", "-q", "--orphan", "unrelated");
+    const T = world.commit(work, { "alone.txt": "no history in common\n" }, "start again");
+    expect(world.run(work, "sharedWithBase", { T }).out).toBe("");
+    expect(baseChanges(world, work, T)).toBe("missing check");
+    world.git(work, "switch", "-q", "develop");
+    expect(baseChanges(world, work, "refs/heads/no-such-branch")).toBe("missing check");
   });
 });
 
@@ -2922,7 +3085,7 @@ describe("a ticket that changes what asks the human (51-16; R-51-18)", () => {
     expect(compare(world, work, plain)).toEqual([0, 1]);
     startAt(world, work, "T-5");
     world.git(work, "merge", "-q", "--no-edit", "refs/remotes/origin/main");
-    expect(world.run(work, "baseInTip", { T: world.at(work, "HEAD") }).status).toBe(0);
+    expect(baseChanges(world, work, world.at(work, "HEAD"))).toBe("brings base changes");
     expect(compare(world, work, world.at(work, "HEAD"))).toEqual([1, 0]);
 
     // The same ticket with a change of its own on top is found again.

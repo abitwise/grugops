@@ -5852,9 +5852,10 @@ describe("step 8 lands under the integration-branch model only behind the base c
 
   it("D-12: a branch that brings base changes lands with a merge commit or a fast-forward on both routes, and has no other way", () => {
     inOrder(route(), [
-      "A branch brings base changes when `git merge-base --is-ancestor refs/remotes/<remote>/<pr_base> T` exits `0` and the same check against `target` exits `1`.",
-      "On the pull request route, make that second check against `refs/remotes/<remote>/<target>`.",
-      "An exit other than `0` or `1` is a missing check.",
+      // Re-pinned 2026-12-28, plan 51-23 (51-WR-01): the old question was about the newest commit of the base, which can move.
+      "A branch brings base changes when it shares a commit with `pr_base` that `target` lacks.",
+      "On the pull request route, ask about `refs/remotes/<remote>/<target>` instead.",
+      "So is an exit other than `0` or `1`.",
       "Such a branch keeps its history on both routes, whatever `delivery.merge_style` says.",
       "Locally, land it with `git merge --no-ff`, or with `git merge --ff-only` when that is possible.",
       "Through a pull request, merge it with `gh pr merge <n> --merge --match-head-commit <T>`.",
@@ -6558,7 +6559,8 @@ describe("Workflow 21 takes a batch to the base through a pull request a human m
         "When it prints a path, the base changed something that Workflow 05 lets no ticket carry, and the human sync is due.",
         "When it prints nothing, leave the branch as it is and say so. Work goes on, and the next batch carries both.",
         "write a ticket for it. This holds only while the command of case (b) prints nothing.",
-        "It lands by the base-changes rule of Workflow 05 step 8.",
+        // Re-pinned 2026-12-28, plan 51-23 (51-WR-01): the ending is new.
+        "It lands by the base-changes rule of Workflow 05 step 8, also when the base moved again before the landing.",
         "Such a branch can end up with the same files as `<target>`, for example after a squashed batch. Where the ticket has a `working-branch:` note, Workflow 05 then refuses it, because it carries no change.",
         "In that case ask a named human to run the human sync instead, although none of its three cases holds. Work goes on meanwhile.",
       ]);
@@ -7910,5 +7912,45 @@ describe("the second gap round: which branch `<target>` is (plan 51-22; 51-CR-01
     ]);
     // Only the opening of the step names the key.
     expect(occurrences(WF04, "delivery.target")).toBe(1);
+  });
+});
+
+// Plan 51-23 (2026-12-28; G-51-01 and G-51-02 of 51-VERIFICATION.md, WR-05 of 51-REVIEW.md, 51 D-26): a resolved conflict stays
+// resolved, the last ticket of an epic makes the batch due wherever it was merged, and a merge is not the word for a held ticket.
+// The git behavior stands in integration-branch-git.test.ts.
+describe("the second gap round: base changes, the epic trigger and a held ticket (plan 51-23; BRANCH-03 to BRANCH-05)", () => {
+  const WF21 = readFileSync(join(ROOT, WF21_PATH), "utf8");
+  /** The one paragraph of Workflow 05 that opens with `lead`. */
+  const paragraph = (lead: string): string => {
+    const found = WF05.split("\n").filter((l) => l.startsWith(`   **${lead}`));
+    expect(found, `paragraphs opening with "${lead}"`).toHaveLength(1);
+    return found[0] as string;
+  };
+  const route = (): string => paragraph("`delivery.model: integration-branch`, the pull request route and base changes.**");
+  /** `text` holds every one of `sentences`, in this order. */
+  const inOrder = (text: string, sentences: readonly string[]): void => {
+    let at = -1;
+    for (const sentence of sentences) {
+      const next = text.indexOf(sentence, at + 1);
+      expect(next, `the text does not say "${sentence}" after the sentence before it`).toBeGreaterThan(at);
+      at = next;
+    }
+  };
+
+  it("51-WR-01: the question on base changes goes to each newest shared commit, on both routes, and an unclear answer is a missing check (T-51-118)", () => {
+    inOrder(route(), [
+      "A branch brings base changes when it shares a commit with `pr_base` that `target` lacks.",
+      "`git merge-base --all refs/remotes/<remote>/<pr_base> T` prints the newest commits they share.",
+      "For each of them, run `git merge-base --is-ancestor <shared> refs/heads/<target>`.",
+      "Exit `1` for one of them is enough, also when the base moved on since.",
+      "On the pull request route, ask about `refs/remotes/<remote>/<target>` instead.",
+      "When the first command prints nothing, that is a missing check. So is an exit other than `0` or `1`.",
+      "Such a branch keeps its history on both routes, whatever `delivery.merge_style` says.",
+    ]);
+    // The question about the newest commit of the base is the one that a moved base defeats.
+    expect(WF05).not.toMatch(/--is-ancestor refs\/remotes\/<remote>\/<pr_base> T`/);
+    expect(section(WF21, "After the merge")).toContain(
+      "It lands by the base-changes rule of Workflow 05 step 8, also when the base moved again before the landing.",
+    );
   });
 });
