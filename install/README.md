@@ -2461,9 +2461,12 @@ local branch for, and no ask rule matches that command. With it, a merged batch 
 host until you remove it yourself.
 
 **The order.** `pr_base` exists on the host first. When the remote is still empty, you push its first
-commit with the command the agent prints. Then you protect `pr_base`. Then you merge the
-configuration into `pr_base`, through a pull request. After that merge the agent cuts the
-integration branch from `pr_base` and pushes it.
+commit with the command the agent prints. Then you protect `pr_base`. Then comes the configuration, on
+a branch of its own. When you use Claude Code, run the installer again on that branch, because the ask
+rules follow the setting. The agent commits what the installer changed, such as
+`.claude/settings.json` and `.grugops/install.json`, together with the configuration. You merge both
+into `pr_base`, through one pull request. No ticket lands a change of the ask rules later. After that
+merge the agent cuts the integration branch from `pr_base` and pushes it.
 
 When you already have that branch, the agent fast-forwards it to `pr_base`. When the branch has
 commits of its own, git refuses the fast-forward, and the agent asks you for one merge of `pr_base`
