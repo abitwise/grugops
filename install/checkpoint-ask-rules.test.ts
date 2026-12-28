@@ -177,6 +177,22 @@ describe("checkpoint ask rules: the delivery gate (47.1 D-13)", () => {
     expect(plan.omitted).toEqual([]);
   });
 
+  // Plan 51-24 (2026-12-28, 51 D-25): the workflows can find another branch than `main` when no `target` is written. The rules
+  // name no landing branch without the integration-branch model, so they do not depend on it.
+  it("51-CR-01: the ask rules are the same with `target` absent, `main`, `master` and `trunk`, for each of three shapes", () => {
+    for (const [shape, count] of [
+      [{}, 55],
+      [{ flow: "local-main", merger: "agent" }, 52],
+      [{ flow: "local-main", merger: "agent", push_main: true }, 49],
+    ] as const) {
+      const without = rulesToWrite({ delivery: shape });
+      expect(without.rules.length, JSON.stringify(shape)).toBe(count);
+      for (const target of ["main", "master", "trunk"]) {
+        expect(rulesToWrite({ delivery: { ...shape, target } }), `${JSON.stringify(shape)} with ${target}`).toEqual(without);
+      }
+    }
+  });
+
   it("no delivery, and a wrong-case merger, give all 55 rules in allAskRules order and omit nothing", () => {
     for (const cfg of [undefined, {}, { checkpoints: {} }, { delivery: { merger: "Agent" } }]) {
       const plan = rulesToWrite(cfg);
@@ -243,12 +259,15 @@ describe("checkpoint ask rules: the integration-branch model (51 D-14, D-15, D-1
         (name) => [`pr_base ${JSON.stringify(name)}`, { ...setting("main"), pr_base: name }] as const,
       ),
       ["pr_base that is not a string", { ...setting("main"), pr_base: ["main"] }],
+      // 16 before plan 51-24 (2026-12-28, 51-IN-01), which refuses two names that git cannot hold together (threat T-51-123).
+      ["51-IN-01: target main/next with pr_base main", { ...setting("main"), target: "main/next" }],
+      ["51-IN-01: target develop with pr_base develop/base", { ...setting("develop/base"), target: "develop" }],
     ];
-    expect(refused.length).toBe(16);
+    expect(refused.length).toBe(18);
     for (const [why, delivery] of refused) {
       const plan = rulesToWrite({ delivery });
-      expect(plan.rules, why).toEqual(allAskRules());
       expect(plan.rules.length, why).toBe(55);
+      expect(plan.rules, why).toEqual(allAskRules());
       expect(plan.omitted, why).toEqual([]);
     }
   });

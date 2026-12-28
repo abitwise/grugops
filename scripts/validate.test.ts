@@ -4851,6 +4851,19 @@ describe("delivery config arm (47.1-01)", () => {
     for (const key of keys) expect(lines[0]).toContain(key);
   });
 
+  // (2026-12-28, plan 51-24) A person who picks these names hears it here, and not from git in the middle of the setup.
+  it("51-IN-01: refuses a target that starts with the protected base and a slash by one line naming both keys", () => {
+    const r = runFixture(
+      kitWithDelivery({ model: "integration-branch", flow: "local-main", merger: "agent", target: "main/next", pr_base: "main" }),
+    );
+    expect(r.status, "exit code of the validator").not.toBe(0);
+    const lines = out(r)
+      .split("\n")
+      .filter((l) => l.includes("agent-factory/config/factory.config.json:") && l.includes("delivery."));
+    expect(lines, out(r)).toHaveLength(1);
+    for (const text of ['delivery.pr_base "main"', 'delivery.target is "main/next"']) expect(lines[0]).toContain(text);
+  });
+
   // (2026-12-27, plan 51-01) the quoted list grew from six keys to eight: `model` first, `pr_base` last.
   it("refuses an unknown delivery key by name and quotes the eight allowed keys", () => {
     const r = runFixture(kitWithDelivery({ flow: "pr", flow_mode: "fast" }));

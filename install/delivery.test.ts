@@ -23,7 +23,9 @@
 //   - `model` is a checked label: each model has one accepted shape, every setting that does not fit it is refused by a
 //     finding that names both keys, and the label never fills in a key (plan 51-01, BRANCH-01);
 //   - `pr_base` belongs to integration-branch alone, differs from `target` in more than letter case, and neither name
-//     may read as another git ref there (plan 51-01, BRANCH-02).
+//     may read as another git ref there (plan 51-01, BRANCH-02);
+//   - `pr_base` and `target` are two names that git can hold together: neither starts with the other one and a slash
+//     (plan 51-24, 51-IN-01).
 // The validator arm that reports these findings is driven in scripts/validate.test.ts, `delivery config arm (47.1-01)`,
 // and the ticket check in `ticket delivery section (47.1-09)`.
 //
@@ -568,6 +570,41 @@ describe("delivery: the model label is checked against the other keys (51-01, BR
       });
     }
   }
+
+  // Plan 51-24 (2026-12-28, 51-IN-01): beside a branch `main`, git holds no branch `main/next`. That git refuses such a pair
+  // stands in scripts/integration-branch-git.test.ts.
+  /** The setting with these two names; null leaves `target` out. */
+  const pair = (target: string | null, prBase: string): Setting => ({
+    ...(target === null ? without(integration, "target") : { ...integration, target }),
+    pr_base: prBase,
+  });
+  for (const [target, prBase, effective] of [
+    ["main/next", "main", 'delivery.target is "main/next"'],
+    ["develop", "develop/base", 'delivery.target is "develop"'],
+    ["Main/next", "main", 'delivery.target is "Main/next"'],
+    ["develop", "DEVELOP/base", 'delivery.target is "develop"'],
+    [null, "main/next", 'delivery.target is absent, which reads as "main"'],
+  ] as const) {
+    it(`51-IN-01: refuses target ${target ?? "absent"} with pr_base ${prBase} by one finding that names both keys`, () => {
+      const parsed = parseDeliveryConfig({ delivery: pair(target, prBase) });
+      const findings = parsed.kind === "invalid" ? parsed.findings : [];
+      expect(findings.length, "findings").toBe(1);
+      for (const text of [`delivery.pr_base ${JSON.stringify(prBase)}`, effective, "git cannot hold both branches"]) {
+        expect(findings[0]?.includes(text), `the finding does not hold: ${text}`).toBe(true);
+      }
+      expect(findings[0]).not.toContain("\n");
+      expect(findings[0]).not.toMatch(/D-[0-9]|IN-[0-9]|BRANCH-|\b51\b/);
+    });
+  }
+
+  it("51-IN-01: near names that git can hold together stay allowed, and two equal names give the finding on equality alone", () => {
+    for (const [target, prBase] of [["develop2", "develop"], ["develop", "develop2"], ["main-next", "main"], ["a/b", "a/c"], ["develop", "main"]] as const) {
+      expect(parseDeliveryConfig({ delivery: pair(target, prBase) }).kind, `${target} and ${prBase}`).toBe("ok");
+    }
+    const equal = findingsOf({ delivery: pair("main", "main") });
+    expect(equal).toHaveLength(1);
+    expect(equal[0]).toContain("name the same branch");
+  });
 
   for (const value of ["", null, 1, true, "Trunk", "trunk ", " trunk", "GitHub-Flow", "gitflow"] as const) {
     it(`refuses model ${JSON.stringify(value)}, quoting the three allowed words`, () => {
