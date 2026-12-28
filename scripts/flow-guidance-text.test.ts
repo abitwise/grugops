@@ -6818,7 +6818,14 @@ describe("the ways into Workflow 21 (plan 51-09; D-08, D-11, D-12, BRANCH-04)", 
   it("D-11, D-12: the sweep report names the open pull request, an epic that waits, held tickets and a sync that is due", () => {
     const report = step(WF09, 9);
     expect(report.endsWith(
-      `Under \`delivery.model: integration-branch\`, run the lookups of \`${WF21_PATH}\` steps 3 and 4 for the report. ` +
+      // Re-pinned 2026-12-28, plan 51-23 (51-WR-02): the sweep fetches first, reads both copies, and starts the workflow.
+      "Under `delivery.model: integration-branch`, first fetch both remote branches, and make a missing local `<target>`, as Workflow 05 step 7 says. " +
+        "When that fails, say that the report knows this clone only. " +
+        `Then run the lookups of \`${WF21_PATH}\` steps 3 and 4 for the report. ` +
+        "Read the ticket files on `refs/remotes/<remote>/<target>` too. " +
+        "A ticket has landed when one of the two copies says so. " +
+        "Run that workflow after the sweep when step 3 there gives a reason and step 4 finds no open batch. " +
+        "An epic that an earlier batch carried, or one behind a closed or squashed batch, is no reason there. " +
         // Re-pinned 2026-12-27, plan 51-18 (R-51-11): auto-merge is read together with the age and reported first.
         "Read `createdAt` and `autoMergeRequest` of the open pull request. " +
         "When `autoMergeRequest` is not `null`, report that before anything else about the batch. " +
@@ -7952,5 +7959,44 @@ describe("the second gap round: base changes, the epic trigger and a held ticket
     expect(section(WF21, "After the merge")).toContain(
       "It lands by the base-changes rule of Workflow 05 step 8, also when the base moved again before the landing.",
     );
+  });
+
+  it("51-WR-02: Workflow 21 takes in a ticket that was merged on the host before step 3 reads the ticket files, and again in step 5", () => {
+    expect(bullets(section(WF21, "When to use"))[0]).toBe(
+      "- The last ticket of an epic landed, also when a human or an agent merged its own pull request on the host.",
+    );
+    inOrder(section(WF21, "Steps"), [
+      "2. Run the base checks (Orchestrator).",
+      "Then run the first two branch checks. They take in a ticket that was merged on the host, before step 3 reads the ticket files.",
+      "3. Identify why the batch is due (Orchestrator).",
+      "When `<remote>/<pr_base>` holds each of these tickets with a landed status too, an earlier batch carried the epic.",
+      "5. Confirm that the integration branch is pushed (Orchestrator). Run the first two branch checks.",
+    ]);
+  });
+
+  it("51-WR-02: Workflow 05 says who runs the integration-branch workflow after a merge on the host, and when", () => {
+    expect(route()).toContain(
+      "After a merge on the host, the remote `target` is ahead. The second branch check takes that in before the next local landing. " +
+        "That ticket can be the last of its epic. " +
+        "So the Orchestrator runs the integration-branch workflow after such a merge too. " +
+        "It does so once a human says that the merge is done, or after the agent merged it. " +
+        "The daily sweep finds one that nobody mentioned.",
+    );
+  });
+
+  it("51-WR-02, 51-WR-03: the sweep fetches, makes a missing local branch, reads both copies, and goes by the reasons of step 3; it pushes and merges nothing (T-51-119, T-51-133)", () => {
+    const report = step(readFileSync(join(ROOT, "agent-factory/workflows/09-daily-sweep.md"), "utf8"), 9);
+    inOrder(report, [
+      "Under `delivery.model: integration-branch`, first fetch both remote branches,",
+      "and make a missing local `<target>`, as Workflow 05 step 7 says.",
+      "When that fails, say that the report knows this clone only.",
+      `Then run the lookups of \`${WF21_PATH}\` steps 3 and 4 for the report.`,
+      "Read the ticket files on `refs/remotes/<remote>/<target>` too.",
+      "A ticket has landed when one of the two copies says so.",
+      "Run that workflow after the sweep when step 3 there gives a reason and step 4 finds no open batch.",
+      "An epic that an earlier batch carried, or one behind a closed or squashed batch, is no reason there.",
+      "Read `createdAt` and `autoMergeRequest` of the open pull request.",
+    ]);
+    expect(report).not.toMatch(/`(?:git (?:push|merge)|gh pr (?:merge|create))\b/);
   });
 });

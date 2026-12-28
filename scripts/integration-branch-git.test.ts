@@ -36,7 +36,9 @@
 //   in a clone that lacks it (51-22; 51-CR-01, 51 D-25);
 // - a new clone under the model, in which a ticket and a fresh worktree start from the integration branch once the clone has made
 //   it (51-22; 51-WR-03);
-// - the question whether a ticket brings base changes, also when the base moved on after the ticket took it in (51-23; 51-WR-01).
+// - the question whether a ticket brings base changes, also when the base moved on after the ticket took it in (51-23; 51-WR-01);
+// - an epic whose last ticket was merged on the host, one whose tickets landed in two places, and one that an earlier batch
+//   carried (51-23; 51-WR-02).
 //
 // Git itself is under test here, not code of this repository, so no case was red before some code existed.
 //
@@ -289,6 +291,8 @@ const COMMANDS = {
     workflow: "21-integration-branch.md",
     plan: "51-07",
   },
+  /** One ticket file on the integration branch, as step 3 reads it. */
+  ticketOnTarget: { text: "git show refs/heads/<target>:<path>", workflow: "21-integration-branch.md", plan: "51-07" },
   /** What a pull request from the integration branch would carry. */
   batchList: { text: "git log --oneline refs/remotes/<remote>/<pr_base>..<push-tip>", workflow: "21-integration-branch.md", plan: "51-07" },
   batchBranches: {
@@ -755,8 +759,9 @@ describe("the commands these cases run stand in the workflow text (51-04)", () =
 
   it("Workflow 21 holds the commands of the setup, the human sync, the batch, its body, its move and the sync after the merge (51-07)", () => {
     const here = entries.filter((c) => c.workflow === "21-integration-branch.md" && c.plan !== "51-17" && c.plan !== "51-18");
-    // 24 before plan 51-18, which took out the test of a batch branch from an interrupted run (R-51-07).
-    expect(here).toHaveLength(23);
+    // 24 before plan 51-18, which took out the test of a batch branch from an interrupted run (R-51-07). 24 again since plan
+    // 51-23 (2026-12-28), which added the read of a ticket file; that command stood in step 3 since plan 51-07.
+    expect(here).toHaveLength(24);
     for (const { text, plan } of here) {
       expect(plan).toBe("51-07");
       expect(BATCHES, `Workflow 21 does not hold \`${text}\``).toContain(`\`${text}\``);
@@ -2907,6 +2912,159 @@ describe("a batch, its move and its merge (51-07; D-09 to D-12, BRANCH-04, BRANC
     expect(world.run(work, "baseInTarget").status).toBe(0);
     expect(world.run(work, "pushTarget").status).toBe(0);
     expect(world.show(world.host, DEVELOP, "shared.txt")).toBe("ticket 1");
+  });
+});
+
+// Plan 51-23 (2026-12-28; G-51-01 of 51-VERIFICATION.md): step 3 of Workflow 21 read the local branch before anything had taken in a
+// ticket that was merged on the host. The cases do what the text of step 2 and of the daily sweep says, so they fail without it.
+describe("the last ticket of an epic makes the batch due, wherever it was merged (51-23; 51-WR-02, BRANCH-04, T-51-133)", () => {
+  const SWEEP = readFileSync(join(import.meta.dirname, "..", "agent-factory", "workflows", "09-daily-sweep.md"), "utf8");
+  const HERE = "refs/heads/<target>";
+  const ON_HOST = "refs/remotes/<remote>/<target>";
+  const ON_BASE = "refs/remotes/<remote>/<pr_base>";
+  type Copy = typeof HERE | typeof ON_HOST | typeof ON_BASE;
+  /** The landed statuses of step 3. */
+  const LANDED = ["ready-for-uat", "in-uat", "ready-to-release", "done"];
+  const epicTicket = (epic: string, status: string): string => `---\nepic: ${epic}\nstatus: ${status}\n---\n## Acceptance criteria\n- it works\n`;
+
+  /** The status of each ticket of `epic` on one copy, by the list and the read of step 3: `T-1 ready, T-2 ready-for-uat`. */
+  const statuses = (world: World, cwd: string, epic: string, copy: Copy = HERE): string => {
+    asWritten(["ticketsOnTarget", "ticketOnTarget"]);
+    const command = (name: "ticketsOnTarget" | "ticketOnTarget", more: Readonly<Record<string, string>> = {}): string => {
+      const answer = world.read(cwd, ...argsOf(COMMANDS[name].text.replace(HERE, copy), more));
+      expect(answer.status, answer.out).toBe(0);
+      return answer.out;
+    };
+    return command("ticketsOnTarget")
+      .split(/\r?\n/)
+      .filter((path) => path !== "")
+      .map((path) => ({ path, text: command("ticketOnTarget", { "<path>": path }) }))
+      .filter(({ text }) => text.includes(`\nepic: ${epic}\n`))
+      .map(({ path, text }) => `${/([^/]+)\.md$/.exec(path)?.[1]} ${/^status: (.+)$/m.exec(text)?.[1]}`)
+      .join(", ");
+  };
+  /** The tickets of `epic` that one of `copies` gives a landed status, and all of its tickets there. */
+  const tickets = (world: World, cwd: string, epic: string, copies: readonly Copy[]): { readonly landed: Set<string>; readonly all: Set<string> } => {
+    const rows = copies.flatMap((copy) => statuses(world, cwd, epic, copy).split(", ")).filter((row) => row !== "").map((row) => row.split(" ") as [string, string]);
+    return { landed: new Set(rows.filter(([, status]) => LANDED.includes(status)).map(([id]) => id)), all: new Set(rows.map(([id]) => id)) };
+  };
+  /** Whether every ticket of `epic` landed. An epic that no ticket names has not. */
+  const finished = (world: World, cwd: string, epic: string, copies: readonly Copy[]): boolean => {
+    const { landed, all } = tickets(world, cwd, epic, copies);
+    return all.size > 0 && landed.size === all.size;
+  };
+  /** Whether step 3 gives a reason: the epic landed, and the base does not hold each of its tickets with a landed status. */
+  const isReason = (world: World, cwd: string, epic: string, copies: readonly Copy[]): boolean => {
+    expect(BATCHES).toContain("When `<remote>/<pr_base>` holds each of these tickets with a landed status too, an earlier batch carried the epic. That epic is no reason for a new batch.");
+    const onBase = tickets(world, cwd, epic, [ON_BASE]).landed;
+    return finished(world, cwd, epic, copies) && ![...tickets(world, cwd, epic, copies).all].every((id) => onBase.has(id));
+  };
+
+  /** A clone under the model whose `develop` holds the two planned tickets of E-1, here and on the host. */
+  const planned = (): { readonly world: World; readonly work: string } => {
+    const { world, work } = withModel();
+    world.commit(work, { [ticketFile("T-1")]: epicTicket("E-1", "ready"), [ticketFile("T-2")]: epicTicket("E-1", "ready") }, "plan E-1");
+    expect(world.run(work, "pushTarget").status).toBe(0);
+    return { world, work };
+  };
+  /** Works on a ticket on its own branch, which stays checked out, and gives it the status of a landed one. */
+  const workOn = (world: World, cwd: string, id: string, epic: string): string => {
+    const branch = `grugops/ticket-to-pr-${id}`;
+    world.git(cwd, "switch", "-q", "--no-track", "-c", branch, "develop");
+    world.commit(cwd, { [ticketFile(id)]: epicTicket(epic, "ready-for-uat"), [`${id}.txt`]: `work of ${id}\n` }, `work on ${id}`);
+    return branch;
+  };
+  const landHere = (world: World, cwd: string, id: string, epic: string): void => {
+    workOn(world, cwd, id, epic);
+    land(world, cwd, id, "--squash");
+  };
+  /** Pushes the ticket's branch and merges its pull request on the host. A human's merge and an agent's look the same in git. */
+  const mergeOnHost = (world: World, cwd: string, id: string, epic: string): void => {
+    const branch = workOn(world, cwd, id, epic);
+    expect(world.run(cwd, "pushTicket", { "<branch>": branch }).status).toBe(0);
+    const host = world.clone(`merge-${id}`, "-b", "develop");
+    world.git(host, "merge", "-q", "--squash", `origin/${branch}`);
+    world.git(host, "commit", "-q", "-m", `merge the pull request of ${id}`);
+    world.git(host, "push", "-q", "origin", "develop:refs/heads/develop");
+  };
+
+  /** The fetches of the base checks. */
+  const fetchBoth = (world: World, cwd: string): void => {
+    for (const name of ["fetchBase", "fetchTarget"] as const) expect(world.run(cwd, name).status, name).toBe(0);
+  };
+  /** Step 2 of Workflow 21 as its text gives it: the base checks, and the first two branch checks when it names them. */
+  const step2 = (world: World, cwd: string): void => {
+    fetchBoth(world, cwd);
+    const text = BATCHES.split("\n").find((l) => l.startsWith("2. Run the base checks")) ?? "";
+    if (!text.includes("Then run the first two branch checks.")) return;
+    asWritten(["tracked", "targetInStep", "takeTargetElsewhere"]);
+    expect(world.run(cwd, "tracked").out).toBe(DEVELOP);
+    if (world.run(cwd, "targetInStep").status === 1) expect(world.run(cwd, "takeTargetElsewhere").status).toBe(0);
+  };
+  /** The copies that step 9 of the daily sweep reads after its fetch. */
+  const sweepCopies = (): readonly Copy[] => (SWEEP.includes("Read the ticket files on `refs/remotes/<remote>/<target>` too.") ? [HERE, ON_HOST] : [HERE]);
+
+  it("51-WR-02: a human or an agent merges the last ticket's own pull request on the host: after step 2 the reads of step 3 give a landed status for each ticket of the epic", () => {
+    const { world, work } = planned();
+    landHere(world, work, "T-1", "E-1");
+    expect(world.run(work, "pushTarget").status).toBe(0);
+    mergeOnHost(world, work, "T-2", "E-1");
+    expect(statuses(world, work, "E-1")).toBe("T-1 ready-for-uat, T-2 ready");
+
+    // The fetch alone changes the remote copy only. The second branch check sees the difference.
+    fetchBoth(world, work);
+    expect(world.run(work, "targetInStep").status).toBe(1);
+    expect(statuses(world, work, "E-1")).toBe("T-1 ready-for-uat, T-2 ready");
+    expect(statuses(world, work, "E-1", ON_HOST)).toBe("T-1 ready-for-uat, T-2 ready-for-uat");
+
+    step2(world, work);
+    expect(statuses(world, work, "E-1")).toBe("T-1 ready-for-uat, T-2 ready-for-uat");
+    expect(isReason(world, work, "E-1", [HERE])).toBe(true);
+    // The step moved the local branch only: the host keeps its commit, and no batch branch exists.
+    expect(world.at(work, DEVELOP)).toBe(world.at(world.host, DEVELOP));
+    expect(world.has(world.host, BATCH)).toBe(false);
+  });
+
+  it("51-WR-02: one ticket landed only in this clone and the other one only on the host: no copy alone shows the epic as finished, and the sweep, which reads both, does", () => {
+    const { world, work } = planned();
+    landHere(world, work, "T-1", "E-1");
+    // T-2 was cut before T-1 landed here, so nothing of T-1 goes out with it.
+    const other = world.clone("other", "-b", "develop");
+    mergeOnHost(world, other, "T-2", "E-1");
+    fetchBoth(world, work);
+    expect(statuses(world, work, "E-1")).toBe("T-1 ready-for-uat, T-2 ready");
+    expect(statuses(world, work, "E-1", ON_HOST)).toBe("T-1 ready, T-2 ready-for-uat");
+    for (const copy of [HERE, ON_HOST] as const) expect(finished(world, work, "E-1", [copy]), copy).toBe(false);
+    expect(finished(world, work, "E-1", sweepCopies())).toBe(true);
+    expect(isReason(world, work, "E-1", sweepCopies())).toBe(true);
+    // The workflow that the sweep leads to still stops at its second branch check: neither branch holds the other one.
+    expect(world.run(work, "targetInStep").status).toBe(1);
+    expect(world.run(work, "takeTargetHere").status).not.toBe(0);
+  });
+
+  it("51-WR-02: an epic that an earlier batch carried looks finished without an open batch and is no reason, and an epic that landed afterwards is one", () => {
+    const { world, work } = planned();
+    for (const id of ["T-1", "T-2"]) landHere(world, work, id, "E-1");
+    expect(world.run(work, "pushTarget").status).toBe(0);
+    expect(world.run(work, "pushBatch", { "<n>": "1" }).status).toBe(0);
+    const human = world.clone("human");
+    world.git(human, "merge", "-q", "--no-ff", "-m", "merge batch 1", "origin/grugops/batch-1");
+    world.git(human, "push", "-q", "origin", "main:refs/heads/main");
+    landHere(world, work, "T-3", "E-2");
+    expect(world.run(work, "pushTarget").status).toBe(0);
+    fetchBoth(world, work);
+
+    expect(statuses(world, work, "E-1", ON_BASE)).toBe("T-1 ready-for-uat, T-2 ready-for-uat");
+    expect(statuses(world, work, "E-2", ON_BASE)).toBe("");
+    const table = ["E-1", "E-2"].map((epic) => ({
+      epic,
+      finished: finished(world, work, epic, sweepCopies()),
+      reason: isReason(world, work, epic, sweepCopies()),
+    }));
+    expect(table).toEqual([
+      { epic: "E-1", finished: true, reason: false },
+      { epic: "E-2", finished: true, reason: true },
+    ]);
   });
 });
 
