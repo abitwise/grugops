@@ -16,7 +16,7 @@
 //     the repository's default branch (Workflow 05 step 7, 51 D-25). No program looks for it, because this module reads
 //     no repository;
 //   - `pr_base`: a branch name with no default, the branch the git host protects, under the name rule of `target`
-//     (51 D-17).
+//     (51 D-17). Neither of the two names starts with the other one and a slash, because git cannot hold both.
 // `flow: local-main` needs `merger: agent`: with a human merger it is only a manual local merge, so the pairing is
 // refused (D-10). A config with no `delivery` key is today's posture (D-11). No mode and no compliance setting limits
 // any value (D-16), so nothing here reads `mode` or `compliance_regime`. The predicates at the end read only a
@@ -401,7 +401,8 @@ export function parseDeliveryConfig(config: unknown): DeliveryConfigResult {
     }
   }
 
-  // The protected base (51 D-17): its presence, then its equality with `target`, then the names git reads otherwise.
+  // The protected base (51 D-17): its presence, then its equality with `target`, then a pair that git cannot hold together,
+  // then the names git reads otherwise.
   if (model === DELIVERY_PR_BASE_MODEL) {
     if (!deliveryHas(delivery, "pr_base")) {
       findings.push(
@@ -417,6 +418,18 @@ export function parseDeliveryConfig(config: unknown): DeliveryConfigResult {
           `${deliveryEffective(delivery, "target", target)}, and letter case makes no difference here. Agents push ` +
           `delivery.target and never merge into delivery.pr_base, so set one of the two to another branch`,
       );
+    }
+    // git keeps a branch as a path, so beside `main` there is no room for `main/next` (51-IN-01). Compared in lower case for
+    // the reason above. Equal names do not match here, because neither has a slash after the other one.
+    if (prBase !== null && target !== null) {
+      const [base, landing] = [prBase.toLowerCase(), target.toLowerCase()];
+      if (base.startsWith(`${landing}/`) || landing.startsWith(`${base}/`)) {
+        findings.push(
+          `delivery.pr_base ${deliveryQuote(prBase)} does not fit beside delivery.target: ` +
+            `${deliveryEffective(delivery, "target", target)}; one name starts with the other one and a slash, and git ` +
+            `cannot hold both branches. Letter case makes no difference here. Set one of the two to another name`,
+        );
+      }
     }
     for (const [key, name] of [
       ["target", target],
