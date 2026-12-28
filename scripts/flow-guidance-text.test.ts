@@ -16,6 +16,7 @@
 // shipped file and asserts a stated phrase, an absence or an ordering.
 
 import { describe, it, expect } from "vitest";
+import { spawnSync } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { APPROVED_STEP_VERBS } from "./check-imperative-lexicon.js";
@@ -3532,11 +3533,16 @@ describe("asking and changing delivery (47.1-08)", () => {
   });
 
   // Moved 2026-12-27, plan 51-09 (D-18): the suggestion stands in the paragraphs below the step, its commands unchanged.
-  it("suggests the repository's default branch as `target` (D-19)", () => {
+  // Re-pinned 2026-12-28, plan 51-24 (51-CR-01, 51 D-25): the two commands that found the default branch here are gone. The one
+  // rule stands in Workflow 05 step 7, and this paragraph points to it.
+  it("suggests the repository's default branch as `target` (D-19; 51 D-25)", () => {
     expect(after("After answer 2, `trunk`.")).toContain("Suggest the repository's default branch as `target`.");
     const s = after("The suggested branch and the keys.");
-    expect(s).toContain("`git symbolic-ref --short refs/remotes/origin/HEAD`");
-    expect(s).toContain("`git config init.defaultBranch`");
+    const rule = "The paragraph on `<target>` under Workflow 05 step 7 says how to find the repository's default branch.";
+    expect(s.includes(rule), `the paragraph does not say "${rule}"`).toBe(true);
+    for (const own of ["refs/remotes/origin/HEAD", "init.defaultBranch"]) {
+      expect(s.includes(own), `the paragraph still holds ${own}`).toBe(false);
+    }
   });
 
   it("writes nothing on no answer, and does not ask when `delivery` is already set (D-19)", () => {
@@ -4086,13 +4092,16 @@ describe("the ticket route reaches Workflow 04, and the working branch is pushed
 
   // Moved 2026-12-27, plan 51-09 (D-18): the check stands in the paragraph on the suggested branch below step 12, after the
   // commands that give the suggestion and before the keys are written. Its two sentences are unchanged.
+  // Re-pinned 2026-12-28, plan 51-24 (51-CR-01): the suggestion ends with a question to the human now, not with "else `main`.".
   it("IN-01: step 12 checks the suggested branch against the `target` rule", () => {
     const s = section(WF00, "Steps").split("\n").find((l) => l.startsWith("   **The suggested branch and the keys.**")) ?? "";
     const check = "When the suggestion breaks the `target` rule in `factory.config.md`, tell the human.";
     const ask = "Then ask the human for a branch name that meets the rule.";
     expect(s).toContain(check);
     expect(s).toContain(ask);
-    expect(s.indexOf(check)).toBeGreaterThan(s.indexOf("else `main`."));
+    const last = s.indexOf("Else ask the human for the name.");
+    expect(last, "the paragraph does not end its suggestion with a question").toBeGreaterThanOrEqual(0);
+    expect(s.indexOf(check)).toBeGreaterThan(last);
     expect(s.indexOf(check)).toBeLessThan(s.indexOf(ask));
     expect(s.indexOf(ask)).toBeLessThan(s.indexOf("write every key named here"));
   });
@@ -5986,10 +5995,12 @@ describe("the protected base, the push permission and the ticket lines under the
     const guard = part("(a) Branch guard");
     for (const sentence of [
       "`{ main, master }`",
-      "Add the delivery target as well: `delivery.target` in the same config (default `main`) is always in the set, whatever `delivery.flow` says.",
+      // Re-pinned 2026-12-28, plan 51-24 (51-CR-01, 51 D-25): "(default `main`)" was the only answer without the key.
+      "Add the delivery target as well: `delivery.target` in the same config is always in the set, whatever `delivery.flow` says.",
+      "Without that key it is the branch Workflow 05 step 7 finds: `main`, or the repository's default branch where no local `main` exists.",
       "Add the protected base in the same way: `delivery.pr_base` in the same config, when it is set, is always in the set too, whatever its name is.",
     ]) {
-      expect(guard).toContain(sentence);
+      expect(guard.includes(sentence), `the convention does not say "${sentence}"`).toBe(true);
     }
     expect(guard.indexOf("`delivery.pr_base`")).toBeLessThan(guard.indexOf("If the current branch is protected, **do NOT commit.**"));
   });
@@ -8035,5 +8046,111 @@ describe("the second gap round: base changes, the epic trigger and a held ticket
     const tied = board.split(/(?<=\.) /).filter((sentence) => sentence.startsWith("While the integration branch holds that landing"));
     expect(tied).toHaveLength(1);
     expect(tied[0]).not.toContain("batch");
+  });
+});
+
+// Plan 51-24 (2026-12-28; 51 D-25): what holds without a written `delivery.target` is one answer in every text of the kit. The setup
+// asks a human for the first commit of a repository that has none; that is a planner's reading (PA-20), which no human has ruled on.
+describe("the second gap round: every text gives one answer without a setting (plan 51-24; 51-CR-01, 51 D-25, BRANCH-02, BRANCH-08)", () => {
+  const WF00 = readFileSync(join(ROOT, "agent-factory/workflows/00-bootstrap-greenfield.md"), "utf8");
+  const CONVENTION = readFileSync(join(ROOT, "agent-factory/_commit-convention.md"), "utf8");
+  /** The one paragraph below step 12 of Workflow 00 that opens with `lead`. */
+  const setup = (lead: string): string => {
+    const found = section(WF00, "Steps").split("\n").filter((l) => l.startsWith(`   **${lead}**`));
+    expect(found.length, `paragraphs of Workflow 00 opening with "${lead}"`).toBe(1);
+    return found[0] as string;
+  };
+  /** `text` holds every one of `sentences`, in this order. */
+  const inOrder = (text: string, sentences: readonly string[]): void => {
+    let at = -1;
+    for (const sentence of sentences) {
+      const next = text.indexOf(sentence, at + 1);
+      expect(next, `the text does not say "${sentence}" after the sentence before it`).toBeGreaterThan(at);
+      at = next;
+    }
+  };
+  /** The line of the config reference that opens with `lead`. */
+  const configLine = (lead: string): string => {
+    const found = CONFIG.split("\n").filter((l) => l.startsWith(lead));
+    expect(found.length, `lines of the config reference opening with "${lead}"`).toBe(1);
+    return found[0] as string;
+  };
+
+  it("51-CR-01: Workflow 00, the commit convention and the config reference each say what holds without a local `main`", () => {
+    inOrder(step(WF00, 12), [
+      "No answer means the default, so write nothing.",
+      "Without a local `main`, work then lands on the repository's default branch, as Workflow 05 step 7 says.",
+      "Write `delivery` only from a named human's answer.",
+    ]);
+    inOrder(section(CONVENTION, "(a) Branch guard").replace(/\s+/g, " "), [
+      "Without that key it is the branch Workflow 05 step 7 finds: `main`, or the repository's default branch where no local `main` exists.",
+      "If the current branch is protected, **do NOT commit.**",
+      "Under the integration-branch model an agent also creates the local `target`",
+      "Without the model, an agent makes only a missing local default branch from its remote copy, as Workflow 05 step 7 says.",
+    ]);
+    expect(configLine("| `target` |").split(" | ")[2]).toBe("`main`, or the default branch where no local `main` exists");
+    inOrder(configLine("A missing `delivery` object means today's posture"), [
+      "`flow: pr`, `merger: human`, `review: agent`, `merge_style: squash`, `push_main: false` and `target: main`, so work lands as a pull request that a human merges.",
+      "In a clone without a local `main`, the repository's default branch takes the place of `main`, as *delivery sub-fields* above says.",
+    ]);
+  });
+
+  it("51-CR-01: no tracked text of the kit and no line of the guide gives `main` as the only answer (T-51-134)", () => {
+    const listed = spawnSync("git", ["ls-files", "-z", "--", "agent-factory", "install/README.md"], { cwd: ROOT, encoding: "utf8" });
+    expect(listed.status, listed.stderr).toBe(0);
+    const files = listed.stdout.split("\0").filter((f) => f !== "");
+    expect(files).toContain("agent-factory/config/factory.config.md");
+    expect(files).toContain("install/README.md");
+    const texts = files.map((file) => ({ file, text: readFileSync(join(ROOT, file), "utf8") }));
+
+    const named = texts.flatMap(({ file, text }) => text.split("\n").filter((l) => l.includes("target: main")).map((line) => ({ file, line })));
+    expect(named.length, "a text gives `target: main`, so the check below reads something").toBeGreaterThan(0);
+    const alone = named.filter(({ line }) => !line.includes("In a clone without a local `main`")).map(({ file }) => file);
+    expect(alone.join(", "), "files that give `target: main` without the exception").toBe("");
+
+    // A text can wrap in the middle of a spelling, so each one is read with its line breaks as spaces.
+    const old = ["(default `main`)", "else `main`", "`main` by default"];
+    const still = texts.flatMap(({ file, text }) => old.filter((o) => text.replace(/\s+/g, " ").includes(o)).map((o) => `${file}: ${o}`));
+    expect(still.join(", "), "texts that give `main` as the only default").toBe("");
+  });
+
+  it("51-CR-01: the setup finds the default branch by the one rule of Workflow 05, also beside a local `main`, and makes it before it is written", () => {
+    inOrder(setup("The suggested branch and the keys."), [
+      "The paragraph on `<target>` under Workflow 05 step 7 says how to find the repository's default branch.",
+      "Look for it here also when a local `main` exists.",
+      "When this clone lacks that default branch, make it as that step says, before you write it as `target`.",
+      "Without an answer there, suggest `main` when `git show-ref --verify --quiet refs/heads/main` exits `0`.",
+      "Else ask the human for the name.",
+    ]);
+  });
+
+  it("51-CR-01: before the first commit the setup suggests the unborn branch, a human makes that commit, and only then the setting is written (T-51-137; PA-20, open)", () => {
+    inOrder(setup("A repository with no commit yet."), [
+      "`git rev-list --all --max-count=1` prints nothing there, and no branch exists.",
+      "Suggest the name that `git symbolic-ref --short HEAD` prints, because the first commit goes onto that branch.",
+      "Here no ticket exists yet, and a human confirms the name.",
+      "A name that starts with `grugops/` is no suggestion, so ask the human for one.",
+      "Your own commits go onto a working branch, and they never make the confirmed branch.",
+      "So after answer 1 or 2, give the human two commands, to run before your first commit.",
+      '`git switch -c <name>` and `git commit --allow-empty -m "chore: first commit"`',
+      "Write the setting once `git show-ref --verify --quiet refs/heads/<name>` exits `0`.",
+      "After answer 3, the setup order below makes the branch on the host.",
+    ]);
+    const steps = section(WF00, "Steps");
+    expect(steps.indexOf(setup("The suggested branch and the keys."))).toBeLessThan(steps.indexOf(setup("A repository with no commit yet.")));
+    expect(steps.indexOf(setup("A repository with no commit yet."))).toBeLessThan(steps.indexOf("**The setup order after answer 3: first the host.**"));
+  });
+
+  it("51-CR-01: the config reference says what a missing `target` means with `merger: agent` and with `push_main: true`, before the paragraph on `pr_base` (T-51-134)", () => {
+    const text = configLine("Without a `target`, work lands on `main`.");
+    inOrder(text, [
+      "In a clone that has no local branch `main`, it lands on the repository's own default branch.",
+      "Workflow 05 step 7 says how that branch is found. When it cannot be told, the agent stops and asks for `target`.",
+      "Each clone gives its own answer, and one with a local `main` uses `main`.",
+      "With `merger: agent` and no `target`, agents merge into the branch found this way, and with `push_main: true` they push it.",
+      "Under `model: integration-branch` the default branch never fills in for a missing `target`.",
+    ]);
+    expect(CONFIG.indexOf(text)).toBeLessThan(CONFIG.indexOf("\n`pr_base` is the branch the git host protects,"));
+    expect(CONFIG.indexOf(text)).toBeGreaterThan(CONFIG.indexOf("### delivery sub-fields"));
   });
 });

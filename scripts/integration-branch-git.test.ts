@@ -40,7 +40,9 @@
 // - an epic whose last ticket was merged on the host, one whose tickets landed in two places, and one that an earlier batch
 //   carried (51-23; 51-WR-02);
 // - a held ticket whose own pull request a human merged: free for the integration branch, still held for a batch (51-23;
-//   51-WR-05, 51 D-26).
+//   51-WR-05, 51 D-26);
+// - a repository without a commit, in which the setup suggests the branch of the first commit, and a human makes that commit
+//   (51-24; 51-CR-01; planner's reading PA-20, open).
 //
 // Git itself is under test here, not code of this repository, so no case was red before some code existed.
 //
@@ -62,8 +64,8 @@ import { fixtureEnv, fixtureGit } from "./runnable-ref/upstream-fixture.test-sup
 
 // ── The commands, once ───────────────────────────────────────────────────────────────────────
 
-/** The workflow whose text has to hold a command: the ticket, the gate, the release, the claim or the integration-branch workflow. */
-type Workflow = "04-ticket-to-pr.md" | "05-pr-quality-gate.md" | "12-release.md" | "17-task-claim.md" | "21-integration-branch.md";
+/** The workflow whose text has to hold a command: the setup, the ticket, the gate, the release, the claim or the integration-branch workflow. */
+type Workflow = "00-bootstrap-greenfield.md" | "04-ticket-to-pr.md" | "05-pr-quality-gate.md" | "12-release.md" | "17-task-claim.md" | "21-integration-branch.md";
 
 interface GitCommand {
   /** The command as the workflow text gives it, with its placeholders. */
@@ -71,7 +73,7 @@ interface GitCommand {
   /** The workflow that has to hold `text`. */
   readonly workflow: Workflow;
   /** The plan that puts `text` there and adds the check for it; "before 51" was there already. */
-  readonly plan: "before 51" | "51-04" | "51-05" | "51-06" | "51-07" | "51-13" | "51-14" | "51-15" | "51-16" | "51-17" | "51-18" | "51-19" | "51-22" | "51-23";
+  readonly plan: "before 51" | "51-04" | "51-05" | "51-06" | "51-07" | "51-13" | "51-14" | "51-15" | "51-16" | "51-17" | "51-18" | "51-19" | "51-22" | "51-23" | "51-24";
 }
 
 const COMMANDS = {
@@ -314,6 +316,15 @@ const COMMANDS = {
   headInTip: { text: "git merge-base --is-ancestor <headRefOid> <push-tip>", workflow: "21-integration-branch.md", plan: "51-17" },
   /** What a move adds to the open pull request. */
   moveList: { text: "git log --oneline <headRefOid>..<push-tip>", workflow: "21-integration-branch.md", plan: "51-07" },
+  /** Whether the repository has a commit at all; no output means that it has none, and so no branch either. */
+  anyCommit: { text: "git rev-list --all --max-count=1", workflow: "00-bootstrap-greenfield.md", plan: "51-24" },
+  /** The branch the first commit goes onto, which exists only after that commit. */
+  firstBranch: { text: "git symbolic-ref --short HEAD", workflow: "00-bootstrap-greenfield.md", plan: "51-24" },
+  /** The two commands of the human who makes the confirmed branch with a commit that holds no file. */
+  humanGoToFirst: { text: "git switch -c <name>", workflow: "00-bootstrap-greenfield.md", plan: "51-24" },
+  humanFirstCommit: { text: 'git commit --allow-empty -m "chore: first commit"', workflow: "00-bootstrap-greenfield.md", plan: "51-24" },
+  /** Whether the confirmed branch exists, asked before the setting that names it is written. */
+  confirmedIsThere: { text: "git show-ref --verify --quiet refs/heads/<name>", workflow: "00-bootstrap-greenfield.md", plan: "51-24" },
 } as const satisfies Readonly<Record<string, GitCommand>>;
 
 type CommandName = keyof typeof COMMANDS;
@@ -325,13 +336,13 @@ const NAMES: Readonly<Record<string, string>> = { "<remote>": "origin", "<pr_bas
 function argsOf(text: string, more: Readonly<Record<string, string>> = {}): string[] {
   const names = { ...NAMES, ...more };
   const filled = (word: string): string =>
-    word.replaceAll("'", "").replace(/<[^>]+>|^[BT]$/g, (slot) => {
+    word.replace(/'([^']*)'|"([^"]*)"/g, (_, single?: string, double?: string) => single ?? double ?? "").replace(/<[^>]+>|^[BT]$/g, (slot) => {
       const value = names[slot];
       if (value === undefined) throw new Error(`no value for ${slot} in "${text}"`);
       return value;
     });
   // A placeholder and a quoted part can hold a space, as `<batch tip>` does, so a word ends only at a space outside both.
-  const words = (text.match(/(?:'[^']*'|<[^>]*>|[^\s<'])+/g) ?? []).map(filled);
+  const words = (text.match(/(?:'[^']*'|"[^"]*"|<[^>]*>|[^\s<'"])+/g) ?? []).map(filled);
   if (words[0] !== "git") throw new Error(`not a git command: "${text}"`);
   return words.slice(1);
 }
@@ -605,6 +616,8 @@ function startTicket(world: World, cwd: string, id: string, held: boolean): stri
 
 // ── The cases ────────────────────────────────────────────────────────────────────────────────
 
+/** The text of the setup workflow. */
+const SETUP = readFileSync(join(import.meta.dirname, "..", "agent-factory", "workflows", "00-bootstrap-greenfield.md"), "utf8");
 /** The text of the gate workflow, which has to hold the commands of its own that these cases run. */
 const GATE = readFileSync(join(import.meta.dirname, "..", "agent-factory", "workflows", "05-pr-quality-gate.md"), "utf8");
 /** The text of the workflow that makes a ticket's branch. */
@@ -618,6 +631,7 @@ const RELEASE = readFileSync(join(import.meta.dirname, "..", "agent-factory", "w
 const BATCHES = readFileSync(join(import.meta.dirname, "..", "agent-factory", "workflows", "21-integration-branch.md"), "utf8");
 
 const TEXTS: Readonly<Record<Workflow, string>> = {
+  "00-bootstrap-greenfield.md": SETUP,
   "04-ticket-to-pr.md": TICKET,
   "05-pr-quality-gate.md": GATE,
   "12-release.md": RELEASE,
@@ -742,6 +756,13 @@ describe("the commands these cases run stand in the workflow text (51-04)", () =
   it("51-WR-01: Workflow 05 holds the two commands that say whether a ticket brings base changes (51-23)", () => {
     expect(entries.filter((c) => c.plan === "51-23")).toHaveLength(2);
     asWritten(["sharedWithBase", "sharedInTarget"]);
+  });
+
+  it("51-CR-01: Workflow 00 holds the commands of a repository without a first commit (51-24)", () => {
+    const here = (Object.keys(COMMANDS) as CommandName[]).filter((name) => COMMANDS[name].plan === "51-24");
+    expect(here).toHaveLength(5);
+    expect(here.filter((name) => COMMANDS[name].workflow === "00-bootstrap-greenfield.md")).toHaveLength(5);
+    asWritten(here);
   });
 
   it("Workflow 12 holds the search for a ticket's landing and both tests of the release check (51-06)", () => {
@@ -2214,6 +2235,58 @@ describe("the landing branch of a repository without a setting (51-22; 51-CR-01,
     expect(world.run(fresh, "setUpstream", MASTER).status).toBe(0);
     expect(world.ask(fresh, ...argsOf(TRACKED_REMOTE, MASTER))).toEqual({ status: 0, out: "origin" });
     expect(world.run(fresh, "tracked", MASTER)).toEqual({ status: 0, out: "refs/heads/master" });
+  });
+
+  // Plan 51-24 (2026-12-28). That a human makes the first commit, and not the agent, is a planner's reading (PA-20). It is open.
+  it("51-CR-01: in a repository with no commit yet the unborn `HEAD` names the branch, an agent's first commit never makes it, and after the human's empty commit the first ticket starts", () => {
+    asWritten(["anyCommit", "firstBranch", "humanGoToFirst", "humanFirstCommit", "confirmedIsThere"]);
+    const world = onMaster();
+    world.git(world.base, "config", "--global", "init.defaultBranch", "master");
+    const TRUNK = { "<target>": "trunk", "<name>": "trunk", "<branch>": branch };
+    const guard = "grugops/bootstrap-greenfield-1";
+    /** A repository made with `git init -b trunk`, in which the setup wrote its files and committed nothing. */
+    const fresh = (name: string): string => {
+      fixtureGit(world.base, ["init", "-q", "-b", "trunk", name], world.env);
+      const dir = join(world.base, name);
+      mkdirSync(join(dir, "memory-bank"));
+      writeFileSync(join(dir, "AGENTS.md"), "rules\n");
+      writeFileSync(join(dir, "memory-bank", "plan.md"), "plan\n");
+      expect(world.run(dir, "anyCommit")).toEqual({ status: 0, out: "" });
+      expect(world.run(dir, "firstBranch")).toEqual({ status: 0, out: "trunk" });
+      // What git would name a new repository on this machine is another name, so it is no suggestion here.
+      expect(world.run(dir, "initDefault")).toEqual({ status: 0, out: "master" });
+      expect(find(world, dir).name).toBeNull();
+      expect(world.run(dir, "confirmedIsThere", TRUNK).status).toBe(1);
+      return dir;
+    };
+
+    // The branch guard of the commit convention and a commit, without the human's two commands before them.
+    const alone = fresh("alone");
+    world.git(alone, "switch", "-q", "-c", guard);
+    world.commit(alone, { "AGENTS.md": "rules\n" }, "chore: set the factory up");
+    expect(world.run(alone, "confirmedIsThere", TRUNK).status).toBe(1);
+    expect(world.git(alone, "for-each-ref", "--format=%(refname)")).toBe(`refs/heads/${guard}`);
+
+    // With them, also when the human picks another name than the one that was suggested.
+    for (const [dir, picked] of [[fresh("asked"), "trunk"], [fresh("renamed"), "stable"]] as const) {
+      const names = { ...TRUNK, "<target>": picked, "<name>": picked };
+      for (const name of ["humanGoToFirst", "humanFirstCommit"] as const) {
+        const answer = world.run(dir, name, names);
+        expect(answer.status, answer.out).toBe(0);
+      }
+      expect(world.run(dir, "confirmedIsThere", names).status).toBe(0);
+      const first = world.at(dir, `refs/heads/${picked}`);
+      expect(world.git(dir, "ls-tree", "-r", "--name-only", first)).toBe("");
+      expect(world.git(dir, "status", "--porcelain", "-uall").split(/\r?\n/)).toEqual(["?? AGENTS.md", "?? memory-bank/plan.md"]);
+
+      // The setup goes on as before: its commit goes to a working branch, and the confirmed branch stays where the human put it.
+      world.git(dir, "switch", "-q", "-c", guard);
+      world.commit(dir, { "AGENTS.md": "rules\n", "memory-bank/plan.md": "plan\n" }, "chore: set the factory up");
+      expect(world.at(dir, `refs/heads/${picked}`)).toBe(first);
+      expect(world.run(dir, "hasTarget", names).status).toBe(0);
+      expect(world.run(dir, "startTicketBranch", names).status).toBe(0);
+      expect(world.run(dir, "startHoldsTarget", names).status).toBe(0);
+    }
   });
 });
 
