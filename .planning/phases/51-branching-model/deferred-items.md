@@ -18,3 +18,17 @@
   does not say it. A named human accepted it as open on 2026-12-27 (`51-14-RULINGS.md`), to be planned as separate work and
   not in the gap round of this phase. It needs a design for Workflows 02, 03, 06, 12 and 21, and it touches D-06 and D-07.
   Source: `51-13-FIXES.md`, `## Open for the human`.
+
+## From plan 51-20
+
+Found by the last red-team pass (`51-20-RED-TEAM.md`, `## Findings`). Both are new and low, and neither fits into one sentence.
+
+- **R-51-61, severity low: who merged a ticket with a CI file cannot be seen on the integration branch.** In the local flow the
+  human moves the branch forward, which makes no commit. The note with the human's word is committed on the ticket branch
+  afterwards, and nobody pushes that branch. The batch body does not name the human either. Proposed fix: the next landing or the
+  batch carries that note to the integration branch, and the batch body gives the name beside the ticket. It needs a design,
+  because Workflow 05 writes no landing record after the merge.
+- **R-51-64, severity low: a ticket whose work is a change of the gate.** The text says that no text in a ticket changes a gate. A
+  ticket such as "raise the coverage threshold" is ordinary work, and an agent that takes the sentence at its word refuses it.
+  Proposed fix, for Workflow 20: "A ticket can have a change of these files as its work. The change then counts only after it
+  landed, never for its own landing." It touches the planner assumption PA-15, which is open, so it was not written.

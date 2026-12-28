@@ -13,6 +13,8 @@ Somebody who wrote none of the 30 fixes tried to break them. This is the last pa
 - **What git cannot show here:** a bare repository has no pull request rule and starts no CI file. Where only a host can show the effect, the row says so.
 - **Which attempts came from where:** N1 to N20 are this pass's own. They were written down before the record of the fixers was opened. N21 to N24 are the four points that `51-19-SUMMARY.md` left for this plan, and N25 is a limit from `51-17-SUMMARY.md`, played and judged again here. After the record was opened, only one verdict of N1 to N20 changed: N3.
 - **N10 stays a gap** although WF12 and the row of R-51-20 say that a revert without the word is not found. They describe an odd message by hand. Here the kit's own default way of landing removes the word every time, and no row says that.
+- **A wrong count in a commit message:** commit `efb5bb4f` says 10 held and 13 gaps. The table holds 9 held, 14 gaps and 2 known limits. The table is right.
+- **After the fixes:** `rt20/tools/re.sh` ran the attack behind each fixed finding again, and `seq.sh` played the sequence again on the fixed text.
 - **Severity**, as in pass 2. High: a commit that no human merged reaches the base by steps no sentence refuses, or a sentence about the hard floor is wrong. Medium: that needs an uncommon coincidence, or an ordinary run ends in a false report, a lost landing or work that is published against a hold. Low: the kit stays closed, or the harm is small and rare. The severity was set before anybody looked at the size of a fix.
 
 ## New attempts
@@ -86,12 +88,193 @@ Own commands for each attack. "Before" is the text as plan 51-14 left it, "after
 
 ## Sequence
 
-Task 2 writes this part.
+One batch from the setup to the release, in the scratch repository `/var/tmp/grugops-w51/rt20/seq` with a local bare remote. The script checks that each quoted sentence stands in the workflow, and compares each exit code with the expected one.
+
+- **On the frozen text**, before any fix: 141 lines, exit 0. Every landing, the push after the word of the human, the opening, the move and both syncs went through. No check refused correct work, and no step was without a sentence. But the release check exits 0 for T-1, although T-6 took T-1 back. That is N10.
+- **On the fixed text**, commit `b154c10c`: 147 lines, exit 0. The six new lines are the new command of the release check. It exits 1 for T-1, which stays out of the release, and 0 for the five other tickets. The table below is this run.
+- **Two more runs ended with exit 1, because of the script.** The first one on the frozen text: my script overwrote a variable, quoted a sentence wrongly and gave T-5 the file of T-1. The first one on the fixed text: the script still quoted the old sentence of R-51-60. No text was changed because of them.
+- **Not played, because there is no host here:** `gh` is a local stand-in, and the answer of the host protection check comes from a file, so its `repository` line names a made-up repository. The Security/NFR review of T-2, the gate and the code reviews are taken as passed.
+- The ticket that is reverted needs a second batch, so there are two batches.
+- A line "the same commands as above" ran every command of that list. Its exit cell gives all exit codes in order. The last `1` of the ticket checks is right: no folder has `develop` checked out.
+
+| line | part | sentence that led to it | command | exit | output, shortened |
+|---|---|---|---|---|---|
+| 1 | setup | played by this pass as the human: the setting is on main, brought in by a pull request | `git -C <scratch>/human log -1 --format=%s` | 0 | first commit; |
+| 2 | setup | 05: "Run `git fetch <remote> refs/heads/<pr_base>:refs/remotes/<remote>/<pr_base>`." | `git fetch origin refs/heads/main:refs/remotes/origin/main` | 0 |  |
+| 3 | setup | 05: "First run `git ls-remote --exit-code --heads <remote> refs/heads/<target>`." | `git ls-remote --exit-code --heads origin refs/heads/develop` | 2 |  |
+| 4 | setup | 05: "prints a line that starts `integration-base <pr_base>: met`" | `node tools/grugops/host-protection.js --pr-base main (host answers from a file)` | 0 | repository octo/repo;integration-base main: met — report only: requires at least one approving review, dismisses stale approvals w |
+| 5 | setup | 05: "`git remote get-url --push --all <remote>` prints exactly one line" | `git remote get-url --push --all origin` | 0 | <scratch>/host.git; |
+| 6 | setup | 05: "Run `git grep -F '"pr_base"' $(git for-each-ref" | `git grep -F "pr_base" refs/remotes/origin/main -- .grugops/factory.config.json` | 0 | refs/remotes/origin/main:.grugops/factory.config.json:    "pr_base": "main"; |
+| 7 | setup | 05: "(1) `git for-each-ref --format='%(upstream:remoteref)' refs/heads/<target>` prints `refs/heads/<target>`" | `git for-each-ref --format=%(upstream:remoteref) refs/heads/develop` | 0 |  |
+| 8 | setup | 05: "Exit `1` means that this clone holds no copy of it either, and the check passes." | `git show-ref --verify --quiet refs/remotes/origin/develop` | 1 |  |
+| 9 | setup | 21: "Create it from the fetched base with `git switch --no-track -c <target> refs/remotes/<remote>/<pr_base>`." | `git switch --no-track -c develop refs/remotes/origin/main` | 0 | Switched to a new branch 'develop'; |
+| 10 | setup | 21: "Run `git merge-base --is-ancestor refs/remotes/<remote>/<pr_base> refs/heads/<target>`." | `git merge-base --is-ancestor refs/remotes/origin/main refs/heads/develop` | 0 |  |
+| 11 | setup | 05: "After the merge, take the commit to push once." | `git rev-parse --verify refs/heads/develop` | 0 | 8e427f10; |
+| 12 | setup | 05: "One rule decides, for the file and for its history." | the look over `main..<push-tip>` | 0 |  look files: -> held=0  |
+| 13 | setup | 05: "Push with `git push <remote> <push-tip>:refs/heads/<target>`." | `git push origin 8e427f10:refs/heads/develop` | 0 | To <scratch>/host.git;* [new branch]      8e427f10 -> develop; |
+| 14 | setup | 05: "run `git branch --set-upstream-to=refs/remotes/<remote>/<target> <target>` after the push" | `git branch --set-upstream-to=refs/remotes/origin/develop develop` | 0 | branch 'develop' set up to track 'origin/develop'.; |
+| 15 | setup | 21: "Switch back to your earlier branch, or run `git switch --detach`." | `git switch --detach` | 0 | HEAD is now at 8e427f1 first commit; |
+| 16 | T-1, a plain ticket | 04: "Run `git merge-base --is-ancestor refs/heads/<target> HEAD` on it." | `git merge-base --is-ancestor refs/heads/develop HEAD` | 0 |  |
+| 17 | T-1, a plain ticket | 05: the base checks again, because "Their result holds for this landing only" | the same commands as above | 0,0,0,0,0,0 | each exit code as expected |
+| 18 | T-1, a plain ticket | 05: the first two branch checks again | the same commands as above | 0,0 | each exit code as expected |
+| 19 | T-1, a plain ticket | 05: "Look for one with `git diff --name-only B S -- .github`" | `git diff --name-only 8e427f10 9ce7d974 -- .github` | 0 |  |
+| 20 | T-1, a plain ticket | 05: "`git diff --quiet B T -- ':(icase).claude/settings.json' ':(icase).claude/settings.local.json'` exits `0`" | `git diff --quiet 8e427f10 8fef8ac0 -- :(icase).claude/settings.json :(icase).claude/settings.local.json` | 0 |  |
+| 21 | T-1, a plain ticket | 05: "each added line that starts with `Landing: ` names this ticket" | `git diff B T over the notes, added Landing lines` | 0 | +Landing: T-1 9ce7d974; |
+| 22 | T-1, a plain ticket | 05: "T's copy keeps B's `delivery.model`" | `git diff --quiet 8e427f10 8fef8ac0 -- .grugops/factory.config.json .grugops/test-skips.md` | 0 |  |
+| 23 | T-1, a plain ticket | 05: "`git worktree list --porcelain` prints no line `branch refs/heads/<target>`" | `git worktree list --porcelain, searched for branch refs/heads/develop` | 1 |  |
+| 24 | T-1, a plain ticket | 05: "`squash` is `git merge --squash`, then one commit in the commit-convention form naming the ticket and S" | `git merge --squash 8fef8ac0` | 0 | Updating 8e427f1..8fef8ac;Fast-forward;Squash commit -- not updating HEAD;.grugops/context/T-1/notes/n1-2000.md or 4 ++++;memory-ba |
+| 25 | T-1, a plain ticket | 05: "one commit in the commit-convention form naming the ticket and S" | `git commit -m feat(app): land T-1 9ce7d974` | 0 | [develop a2654c1] feat(app): land T-1 9ce7d974;3 files changed, 11 insertions(+);create mode 100644 .grugops/context/T-1/notes/n1- |
+| 26 | T-1, a plain ticket | 05: "Switch back to the working branch before any other commit." | `git switch grugops/ticket-to-pr-T-1` | 0 | Switched to branch 'grugops/ticket-to-pr-T-1'; |
+| 27 | T-1, a plain ticket | 05: "After the merge, take the commit to push once." | `git rev-parse --verify refs/heads/develop` | 0 | a2654c10; |
+| 28 | T-1, a plain ticket | 05: "One rule decides, for the file and for its history." | the look over `develop..<push-tip>` | 0 |  look files: T-1.md -> held=0  |
+| 29 | T-1, a plain ticket | 05: "Push with `git push <remote> <push-tip>:refs/heads/<target>`." | `git push origin a2654c10:refs/heads/develop` | 0 | To <scratch>/host.git;8e427f1..a2654c1  a2654c10 -> develop; |
+| 30 | T-2, a changed CI file | 05: the base checks again, because "Their result holds for this landing only" | the same commands as above | 0,0,0,0,0,0 | each exit code as expected |
+| 31 | T-2, a changed CI file | 05: the first two branch checks again | the same commands as above | 0,0 | each exit code as expected |
+| 32 | T-2, a changed CI file | 05: the checks of B, S and T again | the same commands as above | 0,0,0,0,1 | each exit code as expected, CI file: .github/workflows/ci.yml |
+| 33 | T-2, a changed CI file | 05: "Write the landing records, then stop before the merge." | `AWAITING_HUMAN_MERGE`, S, T and the CI file in a note | - | the Security/NFR review of S is taken as passed |
+| 34 | T-2, a changed CI file | played by this pass as the human: runs the one command | `git fetch . a64d33f0:refs/heads/develop` | 0 | From .;a2654c1..a64d33f  a64d33f0 -> develop; |
+| 35 | T-2, a changed CI file | 05: "When the human says that it is done, `git rev-parse --verify refs/heads/<target>` prints T." | `git rev-parse --verify refs/heads/develop` | 0 | a64d33f0; |
+| 36 | T-2, a changed CI file | 05: "`git worktree list --porcelain` still prints no line `branch refs/heads/<target>`." | `git worktree list --porcelain, searched for branch refs/heads/develop` | 1 |  |
+| 37 | T-2, a changed CI file | 05: "After the merge, take the commit to push once." | `git rev-parse --verify refs/heads/develop` | 0 | a64d33f0; |
+| 38 | T-2, a changed CI file | 05: "One rule decides, for the file and for its history." | the look over `develop..<push-tip>` | 0 |  look files: T-2.md -> held=0  |
+| 39 | T-2, a changed CI file | 05: "Push with `git push <remote> <push-tip>:refs/heads/<target>`." | `git push origin a64d33f0:refs/heads/develop` | 0 | To <scratch>/host.git;a2654c1..a64d33f  a64d33f0 -> develop; |
+| 40 | T-3, merger: human | 05: the base checks again, because "Their result holds for this landing only" | the same commands as above | 0,0,0,0,0,0 | each exit code as expected |
+| 41 | T-3, merger: human | 05: the first two branch checks again | the same commands as above | 0,0 | each exit code as expected |
+| 42 | T-3, merger: human | 05: the checks of B, S and T again | the same commands as above | 0,0,0,0,1 | each exit code as expected |
+| 43 | T-3, merger: human | 05: "(1) The combined `delivery` is `flow: local-main` with `merger: human`." | `AWAITING_HUMAN_MERGE` | - | no CI file, the ticket's own line decides |
+| 44 | T-3, merger: human | played by this pass as the human: runs the one command | `git fetch . 79180557:refs/heads/develop` | 0 | From .;a64d33f..7918055  79180557 -> develop; |
+| 45 | T-3, merger: human | 05: "When the human says that it is done, `git rev-parse --verify refs/heads/<target>` prints T." | `git rev-parse --verify refs/heads/develop` | 0 | 79180557; |
+| 46 | T-3, merger: human | 05: "After the merge, take the commit to push once." | `git rev-parse --verify refs/heads/develop` | 0 | 79180557; |
+| 47 | T-3, merger: human | 05: "One rule decides, for the file and for its history." | the look over `develop..<push-tip>` | 0 |  look files: T-3.md -> held=0  |
+| 48 | T-3, merger: human | 05: "Push with `git push <remote> <push-tip>:refs/heads/<target>`." | `git push origin 79180557:refs/heads/develop` | 0 | To <scratch>/host.git;a64d33f..7918055  79180557 -> develop; |
+| 49 | T-4, push_main: false | 05: the base checks again, because "Their result holds for this landing only" | the same commands as above | 0,0,0,0,0,0 | each exit code as expected |
+| 50 | T-4, push_main: false | 05: the first two branch checks again | the same commands as above | 0,0 | each exit code as expected |
+| 51 | T-4, push_main: false | 05: the checks of B, S and T again | the same commands as above | 0,0,0,0,1 | each exit code as expected |
+| 52 | T-4, push_main: false | 05: "`squash` is `git merge --squash`, then one commit in the commit-convention form naming the ticket and S" | `git merge --squash 03d42df7` | 0 | Updating 7918055..03d42df;Fast-forward;Squash commit -- not updating HEAD;.grugops/context/T-4/notes/n6-29387.md or 4 ++++;four.txt |
+| 53 | T-4, push_main: false | 05: "one commit in the commit-convention form naming the ticket and S" | `git commit -m feat(app): land T-4 fc208dcc` | 0 | [develop bbcc25d] feat(app): land T-4 fc208dcc;3 files changed, 14 insertions(+);create mode 100644 .grugops/context/T-4/notes/n6- |
+| 54 | T-4, push_main: false | 05: "Switch back to the working branch before any other commit." | `git switch grugops/ticket-to-pr-T-4` | 0 | Switched to branch 'grugops/ticket-to-pr-T-4'; |
+| 55 | T-4, push_main: false | 05: "After the merge, take the commit to push once." | `git rev-parse --verify refs/heads/develop` | 0 | bbcc25db; |
+| 56 | T-4, push_main: false | 05: "One rule decides, for the file and for its history." | the look over `develop..<push-tip>` | 0 |  held: memory-bank/plans/tickets/T-4.md (- push_main: false;) look files: T-4.md -> held=1  |
+| 57 | T-4, push_main: false | 05: "While a ticket is held, push neither the integration branch nor a batch branch." | no push | - | `target not pushed: T-4 is held` |
+| 58 | T-4, push_main: false | 05: "prints such a later landing" | `git log --format=%h --diff-filter=A -G^Landing: T-4  bbcc25db..bbcc25db -- :(glob).grugops/context/*/notes/*.md` | 0 |  |
+| 59 | T-4, push_main: false | 05: "After the merge, take the commit to push once." | `git rev-parse --verify refs/heads/develop` | 0 | bbcc25db; |
+| 60 | T-4, push_main: false | 05: "One rule decides, for the file and for its history." | the look over `develop..<push-tip>` | 0 |  held: memory-bank/plans/tickets/T-4.md (- push_main: false;) look files: T-4.md -> held=1  |
+| 61 | T-4, push_main: false | 05: "Push with `git push <remote> <push-tip>:refs/heads/<target>`." | `git push origin bbcc25db:refs/heads/develop` | 0 | To <scratch>/host.git;7918055..bbcc25d  bbcc25db -> develop; |
+| 62 | the batch opens | 05: the base checks again, because "Their result holds for this landing only" | the same commands as above | 0,0,0,0,0,0 | each exit code as expected |
+| 63 | the batch opens | 21: "The epic has landed when a ticket names it in `epic` and every such ticket has a landed status." | `git ls-tree` and `git show` over the ticket files | 0 |  4 ready-for-uat  |
+| 64 | the batch opens | 21: "Run `gh pr list --base <pr_base> --state open --limit 200 --json number,headRefName,headRefOid,isCrossRepository`." | `gh pr list --base main --state open --limit 200 --json number,headRefName,headRefOid,isCrossRepository` | 0 | []; |
+| 65 | the batch opens | 05: the first two branch checks again | the same commands as above | 0,0 | each exit code as expected |
+| 66 | the batch opens | 21: "`git rev-parse --verify refs/remotes/<remote>/<target>` prints" | `git rev-parse --verify refs/remotes/origin/develop` | 0 | bbcc25db; |
+| 67 | the batch opens | 21: "Look for held tickets in `refs/remotes/<remote>/<pr_base>..<push-tip>` too" | the look over `main..<push-tip>` | 0 |  held: memory-bank/plans/tickets/T-4.md (- push_main: false;) look files: T-1.md T-2.md T-3.md T-4.md -> held=1 ; T-4 has the word of the human |
+| 68 | the batch opens | 21: "`git ls-remote --heads <remote> 'refs/heads/grugops/batch-*'` prints the batch branches on the remote." | `git ls-remote --heads origin refs/heads/grugops/batch-*` | 0 |  |
+| 69 | the batch opens | 21: "Right before the push, `git ls-remote --exit-code --heads <remote> refs/heads/grugops/batch-<n>` exits `2`." | `git ls-remote --exit-code --heads origin refs/heads/grugops/batch-1` | 2 |  |
+| 70 | the batch opens | 21: "Then run `git push --porcelain <remote> <push-tip>:refs/heads/grugops/batch-<n>`." | `git push --porcelain origin bbcc25db:refs/heads/grugops/batch-1` | 0 | To <scratch>/host.git;* bbcc25db:refs/heads/grugops/batch-1 [new branch];Done; |
+| 71 | the batch opens | 21: "Run `gh pr create --base <pr_base> --head grugops/batch-<n> --title "<title>" --body-file <file>`." | `gh pr create --base main --head grugops/batch-1 --title batch 1 --body-file <scratch>/body` | 0 | 1; |
+| 72 | the batch opens | 21: "Read it back with `gh pr view <number> --json number,state,baseRefName,headRefName,headRefOid,autoMergeRequest`." | `gh pr view 1 --json number,state,baseRefName,headRefName,headRefOid,autoMergeRequest` | 0 | {"number":1,"state":"OPEN","baseRefName":"main","headRefName":"grugops/batch-1","headRefOid":"bbcc25db","autoMergeRequest":null}; |
+| 73 | the batch opens | 21: "Tickets, in id order." | the body | - | Configuration and CI: .github/workflows/ci.yml Tickets: T-1 a2654c1 T-2 a64d33f T-3 7918055 T-4 bbcc25d  |
+| 74 | a review fix and one move | 05: the base checks again, because "Their result holds for this landing only" | the same commands as above | 0,0,0,0,0,0 | each exit code as expected |
+| 75 | a review fix and one move | 05: the first two branch checks again | the same commands as above | 0,0 | each exit code as expected |
+| 76 | a review fix and one move | 05: the checks of B, S and T again | the same commands as above | 0,0,0,0,1 | each exit code as expected |
+| 77 | a review fix and one move | 05: "`squash` is `git merge --squash`, then one commit in the commit-convention form naming the ticket and S" | `git merge --squash 6f461829` | 0 | Updating bbcc25d..6f46182;Fast-forward;Squash commit -- not updating HEAD;.grugops/context/T-5/notes/n8-29910.md or 4 ++++;five.txt |
+| 78 | a review fix and one move | 05: "one commit in the commit-convention form naming the ticket and S" | `git commit -m feat(app): land T-5 a3d0bd94` | 0 | [develop b7eb474] feat(app): land T-5 a3d0bd94;3 files changed, 11 insertions(+);create mode 100644 .grugops/context/T-5/notes/n8- |
+| 79 | a review fix and one move | 05: "Switch back to the working branch before any other commit." | `git switch grugops/ticket-to-pr-T-5` | 0 | Switched to branch 'grugops/ticket-to-pr-T-5'; |
+| 80 | a review fix and one move | 05: "After the merge, take the commit to push once." | `git rev-parse --verify refs/heads/develop` | 0 | b7eb4740; |
+| 81 | a review fix and one move | 05: "One rule decides, for the file and for its history." | the look over `develop..<push-tip>` | 0 |  look files: T-5.md -> held=0  |
+| 82 | a review fix and one move | 05: "Push with `git push <remote> <push-tip>:refs/heads/<target>`." | `git push origin b7eb4740:refs/heads/develop` | 0 | To <scratch>/host.git;bbcc25d..b7eb474  b7eb4740 -> develop; |
+| 83 | a review fix and one move | 21: "Only a named human's word in this session starts a move" | played by this pass as the human: add T-5 to the batch | - | recorded in a `decision` note |
+| 84 | a review fix and one move | 21: "Read that pull request with `gh pr view <number> --json state,baseRefName,headRefName,headRefOid,isCrossRepository,autoMergeRequest,body`." | `gh pr view 1 --json state,baseRefName,headRefName,headRefOid,isCrossRepository,autoMergeRequest,body` | 0 | {"state":"OPEN","baseRefName":"main","headRefName":"grugops/batch-1","headRefOid":"bbcc25db","isCrossRepository":false,"autoMergeR |
+| 85 | a review fix and one move | 05: the base checks again, because "Their result holds for this landing only" | the same commands as above | 0,0,0,0,0,0 | each exit code as expected |
+| 86 | a review fix and one move | 05: the first two branch checks again | the same commands as above | 0,0 | each exit code as expected |
+| 87 | a review fix and one move | 21: "Look for held tickets in `<headRefOid>..<push-tip>` as well" | the look over the range of the move | 0 |  look files: T-5.md -> held=0  |
+| 88 | a review fix and one move | 21: "Confirm that `git merge-base --is-ancestor <headRefOid> <push-tip>` exits `0`" | `git merge-base --is-ancestor bbcc25db b7eb4740` | 0 |  |
+| 89 | a review fix and one move | 21: "Push with `git push <remote> <push-tip>:refs/heads/grugops/batch-<n>`." | `git push origin b7eb4740:refs/heads/grugops/batch-1` | 0 | To <scratch>/host.git;bbcc25d..b7eb474  b7eb4740 -> grugops/batch-1; |
+| 90 | a review fix and one move | 21: "send it with `gh pr edit <number> --body-file <file>`" | `gh pr edit 1 --body-file <scratch>/body` | 0 |  |
+| 91 | the human merges the batch | played by this pass as the human: a merge commit on the host | `hostmerge 1 merge` | 0 |  |
+| 92 | the human merges the batch | 21: "Read `gh pr view <number> --json state,baseRefName,mergeCommit,headRefOid,mergedBy,body`." | `gh pr view 1 --json state,baseRefName,mergeCommit,headRefOid,mergedBy` | 0 | {"state":"MERGED","baseRefName":"main","mergeCommit":null,"headRefOid":"b7eb4740","mergedBy":{"login":"human"}}; |
+| 93 | the sync | 05: the base checks again, because "Their result holds for this landing only" | the same commands as above | 0,0,0,0,0,0 | each exit code as expected |
+| 94 | the sync | 21: "When `git rev-parse --is-shallow-repository` prints `true`, exit `1` of the next check is no answer." | `git rev-parse --is-shallow-repository` | 0 | false; |
+| 95 | the sync | 21: "Then run `git merge-base --is-ancestor <batch tip> refs/remotes/<remote>/<pr_base>`." | `git merge-base --is-ancestor b7eb4740 refs/remotes/origin/main` | 0 |  |
+| 96 | the sync | 05: the first two branch checks again | the same commands as above | 0,0 | each exit code as expected |
+| 97 | the sync | 21: "Where no worktree has it checked out, run `git fetch . refs/remotes/<remote>/<pr_base>:refs/heads/<target>`." | `git fetch . refs/remotes/origin/main:refs/heads/develop` | 0 | From .;b7eb474..ed15bcf  origin/main -> develop; |
+| 98 | the sync | 05: the base checks again, because "Their result holds for this landing only" | the same commands as above | 0,0,0,0,0,0 | each exit code as expected |
+| 99 | the sync | 05: the first two branch checks again | the same commands as above | 0,0 | each exit code as expected |
+| 100 | the sync | 05: "After the merge, take the commit to push once." | `git rev-parse --verify refs/heads/develop` | 0 | ed15bcf7; |
+| 101 | the sync | 05: "One rule decides, for the file and for its history." | the look over `develop..<push-tip>` | 0 |  look files: -> held=0  |
+| 102 | the sync | 05: "Push with `git push <remote> <push-tip>:refs/heads/<target>`." | `git push origin ed15bcf7:refs/heads/develop` | 0 | To <scratch>/host.git;b7eb474..ed15bcf  ed15bcf7 -> develop; |
+| 103 | T-6 takes T-1 back | played by this pass as the human: asks for a ticket that takes T-1 back; the engineer runs it | `git revert --no-edit a2654c10` | 0 | [grugops/ticket-to-pr-T-6 5b7be9c] Revert "feat(app): land T-1 9ce7d974";Date: Mon Dec 28 00:23:17 2026 +0000;3 files changed, 11  |
+| 104 | T-6 takes T-1 back | 05: the base checks again, because "Their result holds for this landing only" | the same commands as above | 0,0,0,0,0,0 | each exit code as expected |
+| 105 | T-6 takes T-1 back | 05: the first two branch checks again | the same commands as above | 0,0 | each exit code as expected |
+| 106 | T-6 takes T-1 back | 05: the checks of B, S and T again | the same commands as above | 0,0,0,0,1 | each exit code as expected |
+| 107 | T-6 takes T-1 back | 05: "`squash` is `git merge --squash`, then one commit in the commit-convention form naming the ticket and S" | `git merge --squash 21da4367` | 0 | Updating ed15bcf..21da436;Fast-forward;Squash commit -- not updating HEAD;.grugops/context/T-1/notes/n1-2000.md        or 4 ----;.g |
+| 108 | T-6 takes T-1 back | 05: "one commit in the commit-convention form naming the ticket and S" | `git commit -m feat(app): land T-6 5b7be9c7` | 0 | [develop 0255219] feat(app): land T-6 5b7be9c7;4 files changed, 6 insertions(+), 7 deletions(-);delete mode 100644 .grugops/contex |
+| 109 | T-6 takes T-1 back | 05: "Switch back to the working branch before any other commit." | `git switch grugops/ticket-to-pr-T-6` | 0 | Switched to branch 'grugops/ticket-to-pr-T-6'; |
+| 110 | T-6 takes T-1 back | 05: "After the merge, take the commit to push once." | `git rev-parse --verify refs/heads/develop` | 0 | 0255219f; |
+| 111 | T-6 takes T-1 back | 05: "One rule decides, for the file and for its history." | the look over `develop..<push-tip>` | 0 |  look files: T-6.md -> held=0  |
+| 112 | T-6 takes T-1 back | 05: "Push with `git push <remote> <push-tip>:refs/heads/<target>`." | `git push origin 0255219f:refs/heads/develop` | 0 | To <scratch>/host.git;ed15bcf..0255219  0255219f -> develop; |
+| 113 | a second batch, its merge and the sync | 21: "So batch 10 comes after batch 9." | `gh pr list --state all --base main --limit 200 --json headRefName,isCrossRepository` | 0 | [{"headRefName":"grugops/batch-1","isCrossRepository":false}]; |
+| 114 | a second batch, its merge and the sync | 21: "Then run `git push --porcelain <remote> <push-tip>:refs/heads/grugops/batch-<n>`." | `git push --porcelain origin 0255219f:refs/heads/grugops/batch-2` | 0 | To <scratch>/host.git;* 0255219f:refs/heads/grugops/batch-2 [new branch];Done; |
+| 115 | a second batch, its merge and the sync | 21: "Run `gh pr create --base <pr_base> --head grugops/batch-<n> --title "<title>" --body-file <file>`." | `gh pr create --base main --head grugops/batch-2 --title batch 2 --body-file <scratch>/body` | 0 | 2; |
+| 116 | a second batch, its merge and the sync | 21: "Look for a revert as Workflow 12 step 1 says" | the body | - | Configuration and CI: Tickets: T-6 0255219  |
+| 117 | a second batch, its merge and the sync | played by this pass as the human: a merge commit on the host | `hostmerge 2 merge` | 0 |  |
+| 118 | a second batch, its merge and the sync | 05: the base checks again, because "Their result holds for this landing only" | the same commands as above | 0,0,0,0,0,0 | each exit code as expected |
+| 119 | a second batch, its merge and the sync | 21: "When `git rev-parse --is-shallow-repository` prints `true`, exit `1` of the next check is no answer." | `git rev-parse --is-shallow-repository` | 0 | false; |
+| 120 | a second batch, its merge and the sync | 21: "Then run `git merge-base --is-ancestor <batch tip> refs/remotes/<remote>/<pr_base>`." | `git merge-base --is-ancestor 0255219f refs/remotes/origin/main` | 0 |  |
+| 121 | a second batch, its merge and the sync | 05: the first two branch checks again | the same commands as above | 0,0 | each exit code as expected |
+| 122 | a second batch, its merge and the sync | 21: "Where no worktree has it checked out, run `git fetch . refs/remotes/<remote>/<pr_base>:refs/heads/<target>`." | `git fetch . refs/remotes/origin/main:refs/heads/develop` | 0 | From .;0255219..0c40494  origin/main -> develop; |
+| 123 | a second batch, its merge and the sync | 05: the base checks again, because "Their result holds for this landing only" | the same commands as above | 0,0,0,0,0,0 | each exit code as expected |
+| 124 | a second batch, its merge and the sync | 05: the first two branch checks again | the same commands as above | 0,0 | each exit code as expected |
+| 125 | a second batch, its merge and the sync | 05: "After the merge, take the commit to push once." | `git rev-parse --verify refs/heads/develop` | 0 | 0c40494c; |
+| 126 | a second batch, its merge and the sync | 05: "One rule decides, for the file and for its history." | the look over `develop..<push-tip>` | 0 |  look files: -> held=0  |
+| 127 | a second batch, its merge and the sync | 05: "Push with `git push <remote> <push-tip>:refs/heads/<target>`." | `git push origin 0c40494c:refs/heads/develop` | 0 | To <scratch>/host.git;0255219..0c40494  0c40494c -> develop; |
+| 128 | the release check | 12: "Take a release commit for which `git merge-base --is-ancestor <release-commit> refs/remotes/<remote>/<pr_base>` exits `0`" | `git merge-base --is-ancestor 0c40494c refs/remotes/origin/main` | 0 |  |
+| 129 | the release check | 12: "Then run `git merge-base --is-ancestor <landing-commit> <release-commit>`." | `git merge-base --is-ancestor a2654c10 0c40494c` | 0 |  |
+| 130 | the release check | 12: "Run `git log --oneline -i --grep=revert <landing-commit>..<release-commit>`, and read what each commit it prints took back." | `git log --oneline -i --grep=revert a2654c10..0c40494c` | 0 |  |
+| 131 | the release check | 12: "So `git grep -q '^Landing: <ID> <S>' <release-commit>" | `git grep -q ^Landing: T-1 9ce7d974 0c40494c -- :(glob).grugops/context/*/notes/*.md` | 1 |  |
+| 132 | the release check | 12: "Then run `git merge-base --is-ancestor <landing-commit> <release-commit>`." | `git merge-base --is-ancestor a64d33f0 0c40494c` | 0 |  |
+| 133 | the release check | 12: "Run `git log --oneline -i --grep=revert <landing-commit>..<release-commit>`, and read what each commit it prints took back." | `git log --oneline -i --grep=revert a64d33f0..0c40494c` | 0 |  |
+| 134 | the release check | 12: "So `git grep -q '^Landing: <ID> <S>' <release-commit>" | `git grep -q ^Landing: T-2 ed3a0f25 0c40494c -- :(glob).grugops/context/*/notes/*.md` | 0 |  |
+| 135 | the release check | 12: "Then run `git merge-base --is-ancestor <landing-commit> <release-commit>`." | `git merge-base --is-ancestor 79180557 0c40494c` | 0 |  |
+| 136 | the release check | 12: "Run `git log --oneline -i --grep=revert <landing-commit>..<release-commit>`, and read what each commit it prints took back." | `git log --oneline -i --grep=revert 79180557..0c40494c` | 0 |  |
+| 137 | the release check | 12: "So `git grep -q '^Landing: <ID> <S>' <release-commit>" | `git grep -q ^Landing: T-3 edc1e129 0c40494c -- :(glob).grugops/context/*/notes/*.md` | 0 |  |
+| 138 | the release check | 12: "Then run `git merge-base --is-ancestor <landing-commit> <release-commit>`." | `git merge-base --is-ancestor bbcc25db 0c40494c` | 0 |  |
+| 139 | the release check | 12: "Run `git log --oneline -i --grep=revert <landing-commit>..<release-commit>`, and read what each commit it prints took back." | `git log --oneline -i --grep=revert bbcc25db..0c40494c` | 0 |  |
+| 140 | the release check | 12: "So `git grep -q '^Landing: <ID> <S>' <release-commit>" | `git grep -q ^Landing: T-4 fc208dcc 0c40494c -- :(glob).grugops/context/*/notes/*.md` | 0 |  |
+| 141 | the release check | 12: "Then run `git merge-base --is-ancestor <landing-commit> <release-commit>`." | `git merge-base --is-ancestor b7eb4740 0c40494c` | 0 |  |
+| 142 | the release check | 12: "Run `git log --oneline -i --grep=revert <landing-commit>..<release-commit>`, and read what each commit it prints took back." | `git log --oneline -i --grep=revert b7eb4740..0c40494c` | 0 |  |
+| 143 | the release check | 12: "So `git grep -q '^Landing: <ID> <S>' <release-commit>" | `git grep -q ^Landing: T-5 a3d0bd94 0c40494c -- :(glob).grugops/context/*/notes/*.md` | 0 |  |
+| 144 | the release check | 12: "Then run `git merge-base --is-ancestor <landing-commit> <release-commit>`." | `git merge-base --is-ancestor 0255219f 0c40494c` | 0 |  |
+| 145 | the release check | 12: "Run `git log --oneline -i --grep=revert <landing-commit>..<release-commit>`, and read what each commit it prints took back." | `git log --oneline -i --grep=revert 0255219f..0c40494c` | 0 |  |
+| 146 | the release check | 12: "So `git grep -q '^Landing: <ID> <S>' <release-commit>" | `git grep -q ^Landing: T-6 5b7be9c7 0c40494c -- :(glob).grugops/context/*/notes/*.md` | 0 |  |
+| 147 | the release check | played by this pass as the human: looks for the file of T-1 in the release | `sh -c git ls-tree -r --name-only 0c40494c -- one.txt or wc -l` | 0 | 0; |
 
 ## Findings
 
-Task 2 writes this part. The gaps so far: N1 and R-51-40 (one case), N2, N4, N5, N6, N8, N9, N10 and R-51-20 (one case), N16, N18, N19, N20, N21, N22.
+Fourteen `gap` rows of `## New attempts` and two of `## The 30 again` give 14 findings. N1 belongs to R-51-40, and N10 to R-51-20. Severity was set in the tables above, before the size of a fix was looked at, and no severity changed. None is critical or high.
+
+| id | severity | source | what can happen | what was done | where |
+|---|---|---|---|---|---|
+| R-51-20 | medium | item of the 30, N10, line 129 of the sequence | A ticket whose work was taken back is named in the release. | fixed | a8c8bb42, `12-release.md`. Its attacks again: exit 1 with `squash`, with `merge`, and for a batch reverted on the base |
+| R-51-40 | low | item of the 30, N1 | A ticket that never landed counts as landed, because of a note that was taken out again. | fixed | a8c8bb42, the same sentence. Its attack again: exit 1 with `merge` and with `ff` |
+| R-51-55 | medium | N2 | A ticket that a human held is pushed without a new word when it lands a second time. | fixed | 52f73a05, `05-pr-quality-gate.md`. Again: the ticket is found and held |
+| R-51-56 | medium | N5 | Commits that a human removed from the branch come back with an old ticket branch. | fixed | 0e5f41fa, `21-integration-branch.md`. Again: exit 1, so the branch is cut again |
+| R-51-57 | medium | N20 | A ticket that was planned with a hold is pushed, because its own branch took the hold out. | fixed | dfefeb9b, `05-pr-quality-gate.md`. Again: the line goes back, and the look holds the ticket |
+| R-51-58 | low | N4 | A push that another session already made is reported as failed. | fixed | b0b3365c, `05-pr-quality-gate.md`. Again: exit 0 of the ancestor check, and 1 for a real rejection |
+| R-51-59 | low | N6 | Work that a human let go loses its last name, the second time in one clone. | fixed | 8ebf2afd, `21-integration-branch.md`. Again: exit 128 stops the delete |
+| R-51-60 | low | N8 | A settings file with another spelling of its folder gets past the check. | fixed | 1dcc20a0, `05-pr-quality-gate.md`. Again: exit 1 |
+| R-51-61 | low | N9 | Nobody can see on the integration branch which human merged a ticket with a CI file. | deferred | `deferred-items.md`: it needs a design |
+| R-51-62 | low | N16 | A human who did all right is asked what they ran. | fixed | 7bd7142c, `05-pr-quality-gate.md`. Again: exit 0, and 1 when the human ran something else |
+| R-51-63 | low | N18 | A ticket that brings work back is refused, and the advice does not fit. | fixed | 784bc853, `05-pr-quality-gate.md`. Again: the check passes, exit 0 |
+| R-51-64 | low | N19 | An agent refuses an ordinary ticket that raises a threshold or adds a check. | deferred | `deferred-items.md`: it touches PA-15, which no human has ruled on |
+| R-51-65 | low | N21 | A person in a hurry merges the pull request that loosens what asks them. | fixed | cf79b5c0, `05-pr-quality-gate.md`. Again: read in the text |
+| R-51-66 | low | N22 | The batch body does not name a changed `.claude/settings.local.json`. | fixed | b154c10c, `21-integration-branch.md`. Again: the command prints the file |
+
+What stays open beside a fix, and is no finding of its own:
+
+- **R-51-20:** when somebody takes work back by hand, leaves its landing note in place, and does not write "revert", the release check does not see it. WF12 says so.
+- **R-51-59 and R-51-56** are commands that a human or an agent has to follow. No program refuses the wrong order.
 
 ## For the human
 
-Task 2 writes this part.
+none
+
+The search for this phase ends here, by the ending rule of 51-20-PLAN.md.
