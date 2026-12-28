@@ -358,7 +358,7 @@ Plans:
   4. Under `integration-branch`, Workflow 05's stricter-of-two delivery read takes the fetched base branch as a third input, and an agent never lands a branch that changes `model`, `pr_base` or `target` (BRANCH-02, BRANCH-06)
   5. `install/README.md` §5 gives the git-host setup for each model, including the solo-owner approval limit and the ask rules that still cover pushes to `pr_base`; Workflows 00 and 20 say who fills a bootstrap `UNKNOWN - verify` stack item after a named human lifts the floor stop and how it is recorded, and Workflow 00 drafts `greenfield-plan.md` before writing into it (BRANCH-09, TIDY-02)
 
-**Plans:** 22/26 plans executed
+**Plans:** 23/26 plans executed
 
 Plans:
 **Wave 1**
@@ -428,7 +428,7 @@ Plans:
 - [x] 51-22-PLAN.md — tracer: without `delivery.target` and without a local `main` a ticket lands on the repository's own default branch (D-25), and in a new clone every route makes the landing branch before its first command reads it or starts from it (BRANCH-02, BRANCH-03, BRANCH-09)
 
 **Wave 23** *(blocked on Wave 22 completion)*
-- [ ] 51-23-PLAN.md — the two verification gaps: a resolved conflict stays resolved when the base moves again, and an epic whose last ticket was merged on the host makes the batch due; the merge of a held ticket is not the word for the batch (D-26) (BRANCH-03, BRANCH-04, BRANCH-05)
+- [x] 51-23-PLAN.md — the two verification gaps: a resolved conflict stays resolved when the base moves again, and an epic whose last ticket was merged on the host makes the batch due; the merge of a held ticket is not the word for the batch (D-26) (BRANCH-03, BRANCH-04, BRANCH-05)
 
 **Wave 24** *(blocked on Wave 23 completion)*
 - [ ] 51-24-PLAN.md — every text that says what holds without a setting names the default branch (D-25), and a `target` and `pr_base` that git cannot hold together are refused by name (BRANCH-02, BRANCH-08)
@@ -481,7 +481,7 @@ Plans:
 |-------|-----------|----------------|--------|-----------|
 | 49. Safe runs, recovery and claim check | v3.2 | 24/24 | Closed by human decision D-35 (verification gaps_found 27/29, no override; round-5 review rows to backlog 999.19) | 2026-12-19 |
 | 50. Windows CI green | v3.2 | 24/24 | Complete    | 2026-12-25 |
-| 51. Branching model | v3.2 | 22/26 | In Progress | - |
+| 51. Branching model | v3.2 | 23/26 | In Progress | - |
 | 52. Host roadmap | v3.2 | 0/0 | Not started | - |
 | 53. Dynamic role, multi-host red-team and release 3.2.0 | v3.2 | 0/0 | Not started | - |
 

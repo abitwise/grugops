@@ -5,16 +5,16 @@ milestone_name: Branching, safe runs and roadmap
 current_phase: 51
 current_phase_name: Branching model
 status: executing
-stopped_at: Completed 51-22-PLAN.md
-last_updated: "2026-12-28T22:48:41.890Z"
+stopped_at: Completed 51-23-PLAN.md
+last_updated: "2026-12-28T23:22:22.800Z"
 last_activity: 2026-12-28
 last_activity_desc: Phase 51 execution started
-state_head: c98e6cd21b71e15d503906bdfc17eb86440b56d4
+state_head: b96c6543743267e28269af1c467bd52268745d47
 progress:
   total_phases: 5
   completed_phases: 1
   total_plans: 74
-  completed_plans: 70
+  completed_plans: 71
   percent: 20
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-25 after Phase 50)
 ## Current Position
 
 Phase: 51 (Branching model) — EXECUTING
-Plan: 23 of 26
+Plan: 24 of 26
 Status: Ready to execute
 Last activity: 2026-12-28 — Phase 51 execution started
 
@@ -1114,6 +1114,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 51 P20 | 34min | 2 tasks | 8 files |
 | Phase 51 P21 | 53min | 2 tasks | 1 files |
 | Phase 51 P22 | 34min | 3 tasks | 11 files |
+| Phase 51 P23 | 33 min | 3 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -3231,6 +3232,9 @@ Recent decisions affecting current work:
 - [Phase 51]: Plan 51-21: nothing is asked of a human now; PA-7 to PA-17 stay open and go to the phase UAT, together with the two manual checks
 - [Phase 51]: Plan 51-22: without a written delivery.target and without a local main, <target> is the repository's own default branch; Workflow 05 step 7 holds the one rule (51-CR-01, D-25 of the user)
 - [Phase 51]: Plan 51-22: a clone that lacks the landing branch makes it from the remote copy before anything reads it or starts from it; PA-18 and PA-19 are open planner's readings (51-WR-03)
+- [Phase 51]: Plan 51-23: a ticket brings base changes when it shares a commit with the base that the landing branch lacks, asked for each commit of git merge-base --all, so a moved base no longer leads to a squash (51-WR-01, G-51-02)
+- [Phase 51]: Plan 51-23: Workflow 21 takes in a ticket merged on the host in step 2, and the daily sweep fetches, reads both copies and starts it for a reason of step 3 (51-WR-02, G-51-01)
+- [Phase 51]: Plan 51-23: a human's merge of a held ticket's own pull request ends the hold for the integration branch only; the batch waits for the word (51-WR-05, D-26 of the user)
 
 ### Pending Todos
 
@@ -3688,8 +3692,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-28T22:48:39.332Z
-Stopped at: Completed 51-22-PLAN.md
+Last session: 2026-12-28T23:22:20.362Z
+Stopped at: Completed 51-23-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
