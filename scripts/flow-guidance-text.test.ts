@@ -7725,4 +7725,12 @@ describe("the last red-team pass: one sentence for each attack that got through 
         "Only after its exit `0`, the human runs `git update-ref -d refs/remotes/<remote>/<target>`. When the name is taken, add a number to it.",
     );
   });
+
+  it("R-51-62: another landing after the human's merge is no reason to ask what was run", () => {
+    holds(
+      line(WF05, "**A landing that a named human merges.**"),
+      "prints T. A later commit is right too when `git merge-base --is-ancestor <T> refs/heads/<target>` exits `0` and only landings of other tickets came after T. " +
+        "When it prints anything else, push nothing and ask the human what was run.",
+    );
+  });
 });
