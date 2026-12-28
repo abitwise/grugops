@@ -7358,7 +7358,8 @@ describe("the gap round: one commit for the look and the push (plan 51-17; R-51-
       "In the diff that `git diff B T -- ':(glob).grugops/context/*/notes/*.md'` prints, each added line that starts with `Landing: ` names this ticket.",
       "Look at the T that lands, with its landing records in it.",
       "Another ticket's line is a missing check, because the release check would take it for a landing.",
-      "Commit that note on the branch of its own ticket instead.",
+      // Re-pinned 2026-12-28, plan 51-20 (R-51-63).
+      "Take that note out in a new commit, and commit it on the branch of its own ticket when it is missing there.",
       "After the merge, take the commit to push once.",
     ]);
   });
