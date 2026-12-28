@@ -7491,7 +7491,9 @@ describe("the gap round: one push address, and a remote branch that is gone or w
     const own = part(DELETED, "**Later changes.**");
     expect(own).not.toMatch(/git push|git reset|--force|--hard/);
     // Each new sentence of Workflow 05 stands in a paragraph that applies only while the model is in force.
-    for (const mark of ["show-ref", "get-url --push --all", "non-fast-forward"]) {
+    // 2026-12-28, plan 51-22 (51 D-25): the first mark was "show-ref". Two paragraphs for every repository hold that word now, so the
+    // mark is the whole command of plan 51-17.
+    for (const mark of ["git show-ref --verify --quiet refs/remotes/<remote>/<target>", "get-url --push --all", "non-fast-forward"]) {
       const holders = WF05.split("\n").filter((l) => l.includes(mark));
       expect(holders.length, mark).toBe(1);
       expect(holders[0], mark).toMatch(/^ {3}\*\*(`delivery\.model: integration-branch`\.|The third copy, while the model is in force\.)\*\*/);
