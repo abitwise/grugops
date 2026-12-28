@@ -47,6 +47,11 @@ A named human picks how the project branches: `trunk`, `github-flow` or `integra
 - **D-23 [informational]:** Claude Code starts `isolation: worktree` from the default branch, so Workflow 04 checks the merge-base against the integration branch before the first commit. The other five hosts are `UNKNOWN - verify`.
 - **D-24 [informational]:** No role byte budget line is raised. New procedure goes into workflows, contracts and docs. Budget the phase like 47.1, with at least two independent red-team passes on getting agent work onto the base without a human merge.
 
+### Second gap round (answered by the user in the planning dialog on 2026-12-28)
+- **D-25:** A repository with no written `delivery.target` and no local branch `main` uses the repository's own default branch as the target, so its tickets start and land without a setting. Every reader (workflows, validator, installer, ask rules) follows one and the same rule. A written `delivery.target` always wins, and a repository that has `main` keeps today's behavior. This answers CR-01 of `51-REVIEW.md`; the user chose it over a stop that asks for the setting.
+- **D-26:** When a named human merges a held ticket's own pull request into the integration branch, the hold ends for the integration branch only. The batch into `pr_base` still waits until a named human releases that ticket. All texts say the same. This answers WR-05 of `51-REVIEW.md`.
+- **D-27 [informational]:** The round covers the two verification gaps G-51-01 and G-51-02, the open review findings CR-01, WR-03, WR-04, WR-05 and IN-01, and the two untested passages of `install/README.md` section 5 that `51-VALIDATION.md` names. The four `accept` threats, PA-7 to PA-17 and the deferred items are not part of it and stay open.
+
 ### Claude's Discretion
 - How the D-01 reading is exposed (a flag, extra output lines or workflow text over the printed rows) without changing the existing verdict or exit codes.
 - The batch branch name format, how `<n>` is chosen, and how "every ticket of an epic has landed" is read from the state files.
