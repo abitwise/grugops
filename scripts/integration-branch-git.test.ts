@@ -172,7 +172,6 @@ const COMMANDS = {
   notesOfTip: { text: "git diff B T -- ':(glob).grugops/context/*/notes/*.md'", workflow: "05-pr-quality-gate.md", plan: "51-17" },
   /** The push of the landing records to the ticket's own branch. */
   pushTip: { text: "git push <remote> HEAD:refs/heads/<branch>", workflow: "05-pr-quality-gate.md", plan: "51-05" },
-  baseInTip: { text: "git merge-base --is-ancestor refs/remotes/<remote>/<pr_base> T", workflow: "05-pr-quality-gate.md", plan: "51-05" },
   /** The newest commits that the base and a ticket share. Without `--all` git prints one of them, also when there are more. */
   sharedWithBase: { text: "git merge-base --all refs/remotes/<remote>/<pr_base> T", workflow: "05-pr-quality-gate.md", plan: "51-23" },
   /** Whether the landing branch holds one of those commits: 1 means that the ticket brings it, a base change. */
@@ -581,18 +580,11 @@ type LandsOn = "refs/heads/<target>" | "refs/remotes/<remote>/<target>";
 
 /** Whether the ticket at `T` brings base changes, by the question as Workflow 05 step 8 asks it. */
 function baseChanges(world: World, cwd: string, T: string, landsOn: LandsOn = "refs/heads/<target>"): "brings base changes" | "no base changes" | "missing check" {
-  const landing = (name: CommandName, more: Readonly<Record<string, string>>): number =>
-    world.ask(cwd, ...argsOf(COMMANDS[name].text.replace("refs/heads/<target>", landsOn), more)).status;
-  if (GATE.includes(COMMANDS.baseInTip.text)) {
-    // The question before plan 51-23: whether T holds the newest commit of the base.
-    const inTip = world.run(cwd, "baseInTip", { T }).status;
-    const inTarget = world.ask(cwd, ...argsOf(COMMANDS.baseInTip.text.replace(/ T$/, ` ${landsOn}`))).status;
-    if ([inTip, inTarget].some((status) => status !== 0 && status !== 1)) return "missing check";
-    return inTip === 0 && inTarget === 1 ? "brings base changes" : "no base changes";
-  }
+  asWritten(["sharedWithBase", "sharedInTarget"]);
+  const question = COMMANDS.sharedInTarget.text.replace("refs/heads/<target>", landsOn);
   const shared = world.run(cwd, "sharedWithBase", { T });
   if (shared.status !== 0 || shared.out === "") return "missing check";
-  const held = shared.out.split(/\r?\n/).map((commit) => landing("sharedInTarget", { "<shared>": commit }));
+  const held = shared.out.split(/\r?\n/).map((commit) => world.ask(cwd, ...argsOf(question, { "<shared>": commit })).status);
   if (held.some((status) => status !== 0 && status !== 1)) return "missing check";
   return held.includes(1) ? "brings base changes" : "no base changes";
 }
