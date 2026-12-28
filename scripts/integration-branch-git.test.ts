@@ -33,7 +33,9 @@
 //   out after the setup (51-18; planner assumption PA-14, open);
 // - a mirror push, which deletes an open batch branch, and a remote that refuses deletions (51-19);
 // - the rule that finds the landing branch without a written setting, in clones of many states, and the commands that make it
-//   in a clone that lacks it (51-22; 51-CR-01, 51 D-25).
+//   in a clone that lacks it (51-22; 51-CR-01, 51 D-25);
+// - a new clone under the model, in which a ticket and a fresh worktree start from the integration branch once the clone has made
+//   it (51-22; 51-WR-03).
 //
 // Git itself is under test here, not code of this repository, so no case was red before some code existed.
 //
@@ -45,7 +47,7 @@
 
 import { describe, it, expect, afterAll } from "vitest";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -55,8 +57,8 @@ import { fixtureEnv, fixtureGit } from "./runnable-ref/upstream-fixture.test-sup
 
 // ── The commands, once ───────────────────────────────────────────────────────────────────────
 
-/** The workflow whose text has to hold a command: the ticket, the gate, the release or the integration-branch workflow. */
-type Workflow = "04-ticket-to-pr.md" | "05-pr-quality-gate.md" | "12-release.md" | "21-integration-branch.md";
+/** The workflow whose text has to hold a command: the ticket, the gate, the release, the claim or the integration-branch workflow. */
+type Workflow = "04-ticket-to-pr.md" | "05-pr-quality-gate.md" | "12-release.md" | "17-task-claim.md" | "21-integration-branch.md";
 
 interface GitCommand {
   /** The command as the workflow text gives it, with its placeholders. */
@@ -186,6 +188,10 @@ const COMMANDS = {
   /** Whether this clone has the landing branch, and the command that makes it from the remote copy. */
   hasTarget: { text: "git show-ref --verify --quiet refs/heads/<target>", workflow: "05-pr-quality-gate.md", plan: "51-22" },
   makeTarget: { text: "git branch <target> refs/remotes/<remote>/<target>", workflow: "05-pr-quality-gate.md", plan: "51-22" },
+  /** What a clone of a single branch needs before git lets a branch track one that this clone did not fetch. */
+  fetchToo: { text: "git remote set-branches --add <remote> <target>", workflow: "05-pr-quality-gate.md", plan: "51-22" },
+  /** The fresh worktree of a new agent. `<start>` is a full name, `refs/heads/<branch>`, for every start but `HEAD`. */
+  freshWorktree: { text: "git worktree add -b <new-branch> .claude/worktrees/<name> <start>", workflow: "17-task-claim.md", plan: "51-22" },
   /** The creation of a ticket's working branch, from the full name. */
   startTicketBranch: { text: "git switch -c <branch> refs/heads/<target>", workflow: "04-ticket-to-pr.md", plan: "51-22" },
   /** The first push of a ticket branch. */
@@ -579,11 +585,29 @@ function startTicket(world: World, cwd: string, id: string, held: boolean): stri
 const GATE = readFileSync(join(import.meta.dirname, "..", "agent-factory", "workflows", "05-pr-quality-gate.md"), "utf8");
 /** The text of the workflow that makes a ticket's branch. */
 const TICKET = readFileSync(join(import.meta.dirname, "..", "agent-factory", "workflows", "04-ticket-to-pr.md"), "utf8");
+/** The text of the claim workflow, which makes a fresh worktree. */
+const CLAIM = readFileSync(join(import.meta.dirname, "..", "agent-factory", "workflows", "17-task-claim.md"), "utf8");
 /** The text of the release workflow. */
 const RELEASE = readFileSync(join(import.meta.dirname, "..", "agent-factory", "workflows", "12-release.md"), "utf8");
 
 /** The text of the integration-branch workflow. */
 const BATCHES = readFileSync(join(import.meta.dirname, "..", "agent-factory", "workflows", "21-integration-branch.md"), "utf8");
+
+const TEXTS: Readonly<Record<Workflow, string>> = {
+  "04-ticket-to-pr.md": TICKET,
+  "05-pr-quality-gate.md": GATE,
+  "12-release.md": RELEASE,
+  "17-task-claim.md": CLAIM,
+  "21-integration-branch.md": BATCHES,
+};
+
+/** Each command that a case runs stands in its workflow's text, so the case fails without that text. */
+function asWritten(used: readonly CommandName[]): void {
+  for (const name of used) {
+    const { text, workflow } = COMMANDS[name];
+    expect(TEXTS[workflow].includes(`\`${text}\``), `${workflow} does not hold \`${text}\``).toBe(true);
+  }
+}
 
 describe("the commands these cases run stand in the workflow text (51-04)", () => {
   const entries: readonly GitCommand[] = Object.values(COMMANDS);
@@ -681,14 +705,13 @@ describe("the commands these cases run stand in the workflow text (51-04)", () =
     }
   });
 
-  it("51-CR-01: Workflows 04 and 05 hold the commands that find the landing branch, make it and start a ticket from it (51-22)", () => {
+  it("51-CR-01: Workflows 04, 05 and 17 hold the commands that find the landing branch, make it and start a ticket or a worktree from it (51-22)", () => {
     const here = entries.filter((c) => c.plan === "51-22");
-    expect(here.filter((c) => c.workflow === "05-pr-quality-gate.md")).toHaveLength(8);
+    expect(here.filter((c) => c.workflow === "05-pr-quality-gate.md")).toHaveLength(9);
     expect(here.filter((c) => c.workflow === "04-ticket-to-pr.md")).toHaveLength(1);
-    for (const { text, workflow } of here) {
-      const file = workflow === "05-pr-quality-gate.md" ? GATE : TICKET;
-      expect(file.includes(`\`${text}\``), `${workflow} does not hold \`${text}\``).toBe(true);
-    }
+    expect(here.filter((c) => c.workflow === "17-task-claim.md")).toHaveLength(1);
+    expect(here).toHaveLength(11);
+    asWritten((Object.keys(COMMANDS) as CommandName[]).filter((name) => COMMANDS[name].plan === "51-22"));
   });
 
   it("Workflow 12 holds the search for a ticket's landing and both tests of the release check (51-06)", () => {
@@ -1854,6 +1877,12 @@ function makeDefault(world: World, cwd: string, target: string): void {
   expect(world.run(cwd, "hasTarget", more).status).toBe(0);
 }
 
+/** A clone of a `master` repository, made with `-b feature`: git makes no local `master` there. */
+function cloneOfFeature(world: World): string {
+  world.git(join(world.base, "seed"), "push", "-q", "origin", "master:refs/heads/feature");
+  return world.clone("fresh", "-b", "feature");
+}
+
 /** Workflow 04's read of the remote that gets a ticket's pull request. */
 const TRACKED_REMOTE = "git for-each-ref --format='%(upstream:remotename)' refs/heads/<target>";
 
@@ -1865,13 +1894,6 @@ describe("the landing branch of a repository without a setting (51-22; 51-CR-01,
   const MASTER = { "<target>": "master" };
   const TICKET_1 = { ...MASTER, "<branch>": branch };
   const onMaster = (): World => new World(undefined, "master");
-  /** Every new command that a case runs stands in the workflow text, so a case that runs one fails without that text. */
-  const asWritten = (used: readonly CommandName[]): void => {
-    for (const name of used) {
-      const { text, workflow } = COMMANDS[name];
-      expect((workflow === "04-ticket-to-pr.md" ? TICKET : GATE).includes(`\`${text}\``), `${workflow} does not hold \`${text}\``).toBe(true);
-    }
-  };
   /** The answer of the rule, with the commands it ran read back from the text. */
   const find = (world: World, cwd: string, given: { readonly written?: string | null; readonly own?: string | null } = {}): Found => {
     const found = landingBranch(world, cwd, given);
@@ -2004,15 +2026,9 @@ describe("the landing branch of a repository without a setting (51-22; 51-CR-01,
     expect(find(world, solo(world, "e")).name).toBeNull();
   });
 
-  /** A clone made with `-b feature`: git makes no local `master` there. */
-  const newClone = (world: World): string => {
-    world.git(join(world.base, "seed"), "push", "-q", "origin", "master:refs/heads/feature");
-    return world.clone("fresh", "-b", "feature");
-  };
-
   it("51-CR-01: a new clone without the default branch: git refuses to start the ticket and makes nothing; after `git branch` from the remote copy the ticket starts, and nothing was checked out", () => {
     const world = onMaster();
-    const fresh = newClone(world);
+    const fresh = cloneOfFeature(world);
     expect(find(world, fresh).name).toBe("master");
     asWritten(["startTicketBranch", "hasTarget", "makeTarget", "setUpstream"]);
     expect(world.run(fresh, "startTicketBranch", TICKET_1).status).not.toBe(0);
@@ -2028,7 +2044,7 @@ describe("the landing branch of a repository without a setting (51-22; 51-CR-01,
 
   it("51-CR-01: with `branch.autoSetupMerge` set to `false` the new branch tracks nothing until the command after it, and then Workflow 04 finds the remote for the pull request", () => {
     const world = onMaster();
-    const fresh = newClone(world);
+    const fresh = cloneOfFeature(world);
     asWritten(["makeTarget", "setUpstream"]);
     world.git(fresh, "config", "branch.autoSetupMerge", "false");
     expect(world.run(fresh, "makeTarget", MASTER).status).toBe(0);
@@ -2036,6 +2052,170 @@ describe("the landing branch of a repository without a setting (51-22; 51-CR-01,
     expect(world.run(fresh, "setUpstream", MASTER).status).toBe(0);
     expect(world.ask(fresh, ...argsOf(TRACKED_REMOTE, MASTER))).toEqual({ status: 0, out: "origin" });
     expect(world.run(fresh, "tracked", MASTER)).toEqual({ status: 0, out: "refs/heads/master" });
+  });
+});
+
+/** `delivery` as the file text `config` gives it, or null when the parser refuses it or it holds none. */
+function deliveryOf(config: string): { readonly target: string; readonly pr_base: string | null } | null {
+  const parsed = parseDeliveryConfig(JSON.parse(config));
+  return parsed.kind === "ok" ? parsed.value : null;
+}
+
+/**
+ * Workflow 05 step 7, "When `<target>` is not in this clone", case (2): the integration-branch model. The name comes from the
+ * working branch's copy of the setting. "stop" and "setup" are the two answers of the text that make no branch.
+ */
+function makeUnderModel(world: World, cwd: string): "made" | "setup" | "stop" {
+  const target = deliveryOf(readFileSync(join(cwd, ...CONFIG.split("/")), "utf8"))?.target ?? "";
+  const more = { "<target>": target };
+  expect(world.run(cwd, "hasTarget", more).status, "the branch is missing here").toBe(1);
+  // The model is in force when one remote branch names itself, and the base's own copy has to name the same `target`.
+  const [base, ...others] = lookup(world, cwd).count;
+  if (base === undefined || others.length > 0) return "stop";
+  const copy = world.run(cwd, "showBase", { "<pr_base>": base.slice("origin/".length) });
+  if (copy.status !== 0 || deliveryOf(copy.out)?.target !== target) return "stop";
+
+  const question = world.run(cwd, "askTarget", more).status;
+  if (question !== 0) return question === 2 ? "setup" : "stop";
+  if (world.run(cwd, "fetchTarget", more).status !== 0) return "stop";
+  world.run(cwd, "makeTarget", more);
+  if (world.run(cwd, "setUpstream", more).status !== 0) {
+    expect(world.run(cwd, "fetchToo", more).status).toBe(0);
+    expect(world.run(cwd, "setUpstream", more).status).toBe(0);
+  }
+  return world.run(cwd, "hasTarget", more).status === 0 ? "made" : "stop";
+}
+
+describe("a new clone that lacks the landing branch (51-22; 51-WR-03, BRANCH-03, T-51-115, T-51-131, T-51-136)", () => {
+  const branch = "grugops/ticket-to-pr-T-9";
+  const NEW = "grugops/work/T-8";
+  const FOLDER = ".claude/worktrees/T-8";
+  const names = (target: string): Record<string, string> => ({
+    "<target>": target,
+    "<branch>": branch,
+    "<new-branch>": NEW,
+    "<name>": "T-8",
+    // Workflow 17: "Write each `<start>` but `HEAD` as a full name".
+    "<start>": `refs/heads/${target}`,
+  });
+  const checkedOut = (world: World, cwd: string): string => world.git(cwd, "symbolic-ref", "HEAD");
+  const single = ["--single-branch", "-b", "main"] as const;
+
+  // The full name is the rule because of what git does with a short one. Measured with git 2.53.0: in a clone in which only the
+  // remote has `develop`, `git worktree add -b <new-branch> <folder> develop` exits 0, makes the local `develop`, checks it out
+  // in the folder, and makes no `<new-branch>`. An agent there would commit on the landing branch. That is git's own behavior,
+  // and another version can answer in another way, so no case asserts it.
+  /** Both commands that create something are refused and leave nothing behind. */
+  const bothRefused = (world: World, cwd: string, target: string): void => {
+    asWritten(["startTicketBranch", "freshWorktree"]);
+    for (const name of ["startTicketBranch", "freshWorktree"] as const) expect(world.run(cwd, name, names(target)).status, name).not.toBe(0);
+    for (const ref of [branch, NEW, target]) expect(world.has(cwd, `refs/heads/${ref}`), ref).toBe(false);
+    expect(existsSync(join(cwd, ...FOLDER.split("/")))).toBe(false);
+  };
+  /** Both commands work, and each gives a branch of its own at the commit of the landing branch. */
+  const bothStart = (world: World, cwd: string, target: string): void => {
+    expect(world.run(cwd, "startTicketBranch", names(target)).status).toBe(0);
+    expect(world.run(cwd, "startHoldsTarget", names(target)).status).toBe(0);
+    const added = world.run(cwd, "freshWorktree", names(target));
+    expect(added.status, added.out).toBe(0);
+    const tree = join(cwd, ...FOLDER.split("/"));
+    expect(checkedOut(world, tree)).toBe(`refs/heads/${NEW}`);
+    expect(world.at(tree, "HEAD")).toBe(world.at(cwd, `refs/heads/${target}`));
+    expect(world.git(cwd, "worktree", "list", "--porcelain").split(/\r?\n/)).not.toContain(`branch refs/heads/${target}`);
+  };
+
+  for (const [kind, options] of [["a full clone", []], ["a clone of a single branch", single]] as const) {
+    it(`51-WR-03: ${kind} under the model: git refuses both creation commands; after the clone made \`develop\` from the remote one, a ticket and a fresh worktree start from it`, () => {
+      const { world } = withModel();
+      const fresh = world.clone("fresh", ...options);
+      bothRefused(world, fresh, "develop");
+
+      expect(makeUnderModel(world, fresh)).toBe("made");
+      asWritten(["hasTarget", "makeTarget", "setUpstream", "fetchToo"]);
+      expect(checkedOut(world, fresh)).toBe(MAIN);
+      expect(world.at(fresh, DEVELOP)).toBe(world.at(world.host, DEVELOP));
+      bothStart(world, fresh, "develop");
+    });
+  }
+
+  it("51-WR-03: in a clone of a single branch git sets the upstream only after the clone fetches that branch too; then a ticket branch goes out, and `main` and `develop` on the host stay", () => {
+    const { world } = withModel();
+    const fresh = world.clone("fresh", ...single);
+    const before = [MAIN, DEVELOP].map((ref) => world.at(world.host, ref));
+    asWritten(["makeTarget", "setUpstream", "fetchToo", "startTicketBranch"]);
+    for (const name of ["askTarget", "fetchTarget", "makeTarget"] as const) expect(world.run(fresh, name).status, name).toBe(0);
+    expect(world.run(fresh, "setUpstream").status).not.toBe(0);
+    expect(world.run(fresh, "fetchToo").status).toBe(0);
+    expect(world.run(fresh, "setUpstream").status).toBe(0);
+
+    expect(world.ask(fresh, ...argsOf(TRACKED_REMOTE))).toEqual({ status: 0, out: "origin" });
+    expect(world.run(fresh, "tracked")).toEqual({ status: 0, out: DEVELOP });
+    expect(world.run(fresh, "startTicketBranch", names("develop")).status).toBe(0);
+    const T = world.commit(fresh, { "t-9.txt": "ticket 9\n" }, "work on T-9");
+    expect(world.run(fresh, "pushTicket", names("develop")).status).toBe(0);
+    expect(world.at(world.host, `refs/heads/${branch}`)).toBe(T);
+    expect([MAIN, DEVELOP].map((ref) => world.at(world.host, ref))).toEqual(before);
+  });
+
+  it("51-WR-03: the same two commands in a new clone that lacks the default branch `master`", () => {
+    const world = new World(undefined, "master");
+    const fresh = cloneOfFeature(world);
+    bothRefused(world, fresh, "master");
+    makeDefault(world, fresh, "master");
+    expect(checkedOut(world, fresh)).toBe("refs/heads/feature");
+    bothStart(world, fresh, "master");
+  });
+
+  it("51-WR-03: inside a worktree that a host started from `origin/HEAD` the branch is made too; the start check then asks for a new start, and the main checkout stays on its branch", () => {
+    const { world } = withModel();
+    const fresh = world.clone("fresh");
+    const tree = join(world.base, "tree");
+    world.git(fresh, "worktree", "add", "-q", "-b", branch, tree, "origin/HEAD");
+    asWritten(["hasTarget", "makeTarget", "setUpstream"]);
+    expect(makeUnderModel(world, tree)).toBe("made");
+    expect(world.run(tree, "startHoldsTarget").status).toBe(1);
+    expect(world.run(tree, "recreate", names("develop")).status).toBe(0);
+    expect(world.run(tree, "startHoldsTarget").status).toBe(0);
+    expect(checkedOut(world, tree)).toBe(`refs/heads/${branch}`);
+    expect(world.has(fresh, DEVELOP)).toBe(true);
+    expect(checkedOut(world, fresh)).toBe(MAIN);
+  });
+
+  it("51-WR-03: a second agent that makes the branch gets a refusal, the look finds the branch, and the ticket starts", () => {
+    const { world } = withModel();
+    const fresh = world.clone("fresh");
+    asWritten(["hasTarget", "makeTarget", "startTicketBranch"]);
+    expect(makeUnderModel(world, fresh)).toBe("made");
+    const made = world.at(fresh, DEVELOP);
+    expect(world.run(fresh, "makeTarget").status).not.toBe(0);
+    expect(world.run(fresh, "hasTarget").status).toBe(0);
+    expect(world.at(fresh, DEVELOP)).toBe(made);
+    expect(world.run(fresh, "startTicketBranch", names("develop")).status).toBe(0);
+  });
+
+  it("51-WR-03: no branch is made when the remote has none, when only the working branch names that `target`, and when a written name stands without the model (PA-19, open)", () => {
+    asWritten(["hasTarget"]);
+    // The model is chosen, and nobody has pushed `develop` yet: the setup of the integration-branch workflow comes next.
+    const early = new World({ "readme.txt": "start\n", [CONFIG]: WITH_MODEL });
+    const first = early.clone("fresh");
+    expect(early.run(first, "askTarget").status).toBe(2);
+    expect(makeUnderModel(early, first)).toBe("setup");
+    expect(early.has(first, DEVELOP)).toBe(false);
+
+    // An agent writes the working branch's copy, and the host has a branch of the name it gives.
+    const { world } = withModel();
+    world.git(join(world.base, "seed"), "push", "-q", "origin", "main:refs/heads/other");
+    const fresh = world.clone("fresh");
+    world.git(fresh, "switch", "-q", "-c", branch);
+    world.commit(fresh, { [CONFIG]: WITH_MODEL.replace('"develop"', '"other"') }, "name another target");
+    expect(makeUnderModel(world, fresh)).toBe("stop");
+    for (const ref of ["refs/heads/other", DEVELOP]) expect(world.has(fresh, ref), ref).toBe(false);
+
+    const plain = new World({ "readme.txt": "start\n", [CONFIG]: WITHOUT_MODEL });
+    plain.git(join(plain.base, "seed"), "push", "-q", "origin", "main:refs/heads/develop");
+    const without = plain.clone("fresh");
+    expect(makeUnderModel(plain, without)).toBe("stop");
+    expect(plain.has(without, DEVELOP)).toBe(false);
   });
 });
 

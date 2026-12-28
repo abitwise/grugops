@@ -5250,7 +5250,8 @@ describe("Workflow 17 recovery routine (D-24, D-29, D-30, CR-02, WR-12; plan 49-
     // 2026-12-19, plan 49-22 (CR-01, D-34): which branch `<start>` is, in the order step 6 reads its sources.
     // 2026-12-19, plan 49-22 (D-34): the Architect's `working-branch:` note is the third source, checked like the second.
     // 2026-12-27, plan 51-06 (51 D-23): a ticket with no known branch starts from `<target>`, not from the main checkout.
-    "`<start>` is the ticket's working branch. It is the branch the newest `worktree:` note in the ticket's task folders names. Without such a note, it is `grugops/ticket-to-pr-<id>`, when `git rev-parse --verify -q refs/heads/grugops/ticket-to-pr-<id>` exits `0`. Without either, it is the branch the newest `working-branch:` note in folder `<id>-branch` names. Use that branch only when the same `rev-parse` check exits `0` for it. A task of no ticket starts from `HEAD`. A task of a ticket starts from `<target>` when the newest `working-branch:` note names `none`, or a branch that check refuses. `<target>` is the branch finished work lands on, as Workflow 05 step 7 names it.",
+    // 2026-12-28, plan 51-22 (51-WR-03): the last four sentences make a missing `<target>` first and ask for a full name.
+    "`<start>` is the ticket's working branch. It is the branch the newest `worktree:` note in the ticket's task folders names. Without such a note, it is `grugops/ticket-to-pr-<id>`, when `git rev-parse --verify -q refs/heads/grugops/ticket-to-pr-<id>` exits `0`. Without either, it is the branch the newest `working-branch:` note in folder `<id>-branch` names. Use that branch only when the same `rev-parse` check exits `0` for it. A task of no ticket starts from `HEAD`. A task of a ticket starts from `<target>` when the newest `working-branch:` note names `none`, or a branch that check refuses. `<target>` is the branch finished work lands on, as Workflow 05 step 7 names it. When this clone lacks `<target>`, make it first, as that step says. When that step stops, treat it as git not making the worktree. Write each `<start>` but `HEAD` as a full name, `refs/heads/<branch>`. With a short name that only the remote has, git checks out that branch and makes no new one.",
     // 2026-12-19, plan 49-22 (D-34, the user's decision of 2026-12-19): a ticket with no known branch asks the Architect.
     // 2026-12-27, plan 51-06 (51 D-23): the Architect's search starts from `<target>` too.
     "When a ticket has none of these, make no worktree for its task yet. Ask the Architect for that branch, not a human. Record an `observation` note in folder `<id>-branch`, its body opening `find-branch: <id> <task>`. Queue subtask `<id>-branch` per `## Steps` step 1, its `ref:` naming that folder. Dispatch it to `grugops-architect-design` per `## Steps` steps 3 and 4. Its worktree starts from `<target>`. Folder `<id>-branch` is not one of the ticket's task folders, so its `worktree:` note is not the ticket's. Leave the waiting task's claim in place. Once that subtask is in `done/`, make the task's worktree per these sub-bullets.",
@@ -7817,6 +7818,41 @@ describe("the second gap round: which branch `<target>` is (plan 51-22; 51-CR-01
       "Go on when the first command then exits `0`, also when another agent made the branch.",
       "In every other case stop and name `<target>`.",
       "Start a branch or a worktree from the full name, `refs/heads/<target>`.",
+    ]);
+  });
+
+  it("51-WR-03: the branch is made in two cases, and under the model the base's own copy decides before any branch is made (T-51-115)", () => {
+    inOrder(missing(), [
+      "Make it from the remote copy in two cases.",
+      "(1) The paragraph above found the default branch.",
+      "(2) The integration-branch model is in force, and the base's own copy names the same `target`.",
+      "In case (2), first ask the remote for the branch and fetch it, with the two commands of the third copy below.",
+      "On exit `2` of the question, go on with `## Setup` of the integration-branch workflow.",
+      "Then run `git branch <target> refs/remotes/<remote>/<target>`.",
+      "A clone of a single branch refuses that.",
+      "There, run `git remote set-branches --add <remote> <target>` first, so that the clone fetches this branch too.",
+      "Go on when the first command then exits `0`, also when another agent made the branch.",
+    ]);
+  });
+
+  it("51-WR-03: the gate makes the branch before it reads the skip registry on it", () => {
+    const line = WF05.split("\n").find((l) => l.startsWith("   - Run test-integrity **after** unit and e2e"));
+    expect(line).toBeDefined();
+    inOrder(line as string, [
+      "`<target>` is the branch step 7 names.",
+      "When this clone lacks that branch, make it first, as step 7 says.",
+      "When `target` lacks the file, make `<copy>` an empty file, which justifies no skip.",
+    ]);
+  });
+
+  it("51-WR-03: a fresh worktree makes `<target>` first, starts from a full name, and treats a stop as git not making the worktree (T-51-131)", () => {
+    const bullet = WF17.split("\n").find((l) => l.startsWith("   - `<start>` is the ticket's working branch."));
+    expect(bullet).toBeDefined();
+    inOrder(bullet as string, [
+      "`<target>` is the branch finished work lands on, as Workflow 05 step 7 names it.",
+      "When this clone lacks `<target>`, make it first, as that step says.",
+      "When that step stops, treat it as git not making the worktree.",
+      "Write each `<start>` but `HEAD` as a full name, `refs/heads/<branch>`.",
     ]);
   });
 
