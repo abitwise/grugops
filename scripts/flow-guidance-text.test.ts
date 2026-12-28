@@ -6756,6 +6756,7 @@ describe("setup asks for the branching model (plan 51-09; D-18 to D-20, D-22, BR
   });
 
   it("T-51-46, T-51-47: the configuration reaches the base through a pull request a human merges, and only then Workflow 21 sets the branch up", () => {
+    // Re-pinned 2026-12-28, plan 51-25 (51-WR-04): the installer runs before the commit, and its files are in it.
     inOrder(whole(), [
       "**The setup order after answer 3: first the host.**",
       "**Then the configuration.** Fetch the base with the command of Workflow 05 step 7.",
@@ -6763,6 +6764,9 @@ describe("setup asks for the branching model (plan 51-09; D-18 to D-20, D-22, BR
       "`git merge-base --is-ancestor refs/remotes/<remote>/<pr_base> <branch>` then exits `0`",
       "Otherwise cut a new one with `git switch --no-track -c grugops/<workflow>-<id> refs/remotes/<remote>/<pr_base>`.",
       "Never use a branch that was cut from an existing `develop`.",
+      "Before the commit, the human re-runs the installer on this branch.",
+      "Commit the whole configuration file and its note there.",
+      "Commit each file the installer changed with them,",
       "Push it with `git push <remote> <branch>:refs/heads/<branch>`.",
       "Open a pull request from that branch into `<pr_base>`. A human merges it.",
       "**Last the integration branch.** After that merge, follow `## Setup` of `agent-factory/workflows/21-integration-branch.md`.",
@@ -7244,11 +7248,14 @@ describe("the gap round: what asks the human, and whose word counts (plan 51-16;
 
   it("R-51-18: \"Later changes\" of Workflow 21 names the way such a change takes", () => {
     const setup = section(read("21-integration-branch.md"), "Setup");
-    expect(setup.slice(setup.indexOf("**Later changes.**"))).toContain(
+    // Re-pinned 2026-12-28, plan 51-25 (51-WR-04): two sentences on the installer stand before the last one.
+    const said =
       "A human merges a pull request with it into `pr_base`. " +
-        "A looser value of `checkpoints` goes the same way, and so does any change of `.claude/settings.json` or `.claude/settings.local.json`. " +
-        "Then run this section again,",
-    );
+      "A looser value of `checkpoints` goes the same way, and so does any change of `.claude/settings.json` or `.claude/settings.local.json`. " +
+      "After a change of `delivery`, the human re-runs the installer on the branch of that pull request, before its commit. " +
+      "Each file the installer changed goes into the same pull request. " +
+      "Then run this section again,";
+    expect(setup.slice(setup.indexOf("**Later changes.**")).includes(said), "the way of a later change").toBe(true);
   });
 
   it("R-51-17: the one rule names comments, leaves the ticket its work, names what no text changes, and holds in every repository", () => {
@@ -8170,5 +8177,58 @@ describe("the second gap round: every text gives one answer without a setting (p
       "one of the two that starts with the other one and a `/`,",
       "and a `target` or `pr_base` that is `grugops` or starts with",
     ]);
+  });
+});
+
+// Plan 51-25 (2026-12-28): the setup re-runs the installer, which changes the ask rules, and no ticket lands such a change. So the
+// files travel with the setting. The git behavior is in scripts/integration-branch-git.test.ts.
+describe("the second gap round: the ask rules arrive in the pull request of the setting (plan 51-25; 51-WR-04, BRANCH-08)", () => {
+  const read = (file: string): string => readFileSync(join(ROOT, "agent-factory/workflows", file), "utf8");
+  /** `text` holds every one of `sentences`, in this order. */
+  const inOrder = (text: string, sentences: readonly string[]): void => {
+    let at = -1;
+    for (const sentence of sentences) {
+      const next = text.indexOf(sentence, at + 1);
+      expect(next, `the text does not say "${sentence}" after the sentence before it`).toBeGreaterThan(at);
+      at = next;
+    }
+  };
+  /** The one line of `text` that opens with `lead`. */
+  const lineOf = (text: string, lead: string): string => {
+    const found = text.split("\n").filter((l) => l.trimStart().startsWith(lead));
+    expect(found.length, `lines opening with "${lead}"`).toBe(1);
+    return found[0] as string;
+  };
+
+  it("51-WR-04: in \"Then the configuration\" the human runs the installer before the commit, and the commit with its files stands before the push (T-51-124)", () => {
+    inOrder(lineOf(read("00-bootstrap-greenfield.md"), "**Then the configuration.**"), [
+      "Choose a working branch that holds nothing the base does not need.",
+      "Before the commit, the human re-runs the installer on this branch.",
+      "Commit the whole configuration file and its note there.",
+      "Commit each file the installer changed with them, such as `.claude/settings.json` and `.grugops/install.json`.",
+      "`git status --porcelain` names these files.",
+      "No ticket lands the ask rules later, so they belong in this pull request.",
+      "Push it with `git push <remote> <branch>:refs/heads/<branch>`.",
+      "A human merges it.",
+    ]);
+  });
+
+  it("51-WR-04: \"Later changes\" of Workflow 21 names the installer, the branch it runs on and the same pull request", () => {
+    inOrder(lineOf(read("21-integration-branch.md"), "**Later changes.**"), [
+      "A human merges a pull request with it into `pr_base`.",
+      "After a change of `delivery`, the human re-runs the installer on the branch of that pull request, before its commit.",
+      "Each file the installer changed goes into the same pull request.",
+      "Then run this section again,",
+    ]);
+  });
+
+  it("51-WR-04: each sentence of the two workflows that speaks of a run of the installer names the human (T-51-125)", () => {
+    const runs = ["00-bootstrap-greenfield.md", "21-integration-branch.md"].map((file) => ({
+      file,
+      sentences: read(file).split(/(?<=\.)\s+/).filter((s) => /\bre-?runs? the installer\b/.test(s)),
+    }));
+    // Workflow 00 speaks of it after each write of the setting and in the setup order, Workflow 21 for a later change.
+    expect(runs.map(({ file, sentences }) => `${file}: ${sentences.length}`).join(", ")).toBe("00-bootstrap-greenfield.md: 2, 21-integration-branch.md: 1");
+    expect(runs.flatMap(({ sentences }) => sentences).filter((s) => !s.includes("the human")).join(" | ")).toBe("");
   });
 });

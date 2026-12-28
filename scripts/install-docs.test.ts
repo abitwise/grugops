@@ -568,6 +568,22 @@ describe("install/README.md section 5 sets up the host for each branching model 
     }
   }
 
+  // Plan 51-25 (2026-12-28): the ask rules follow the setting, so the files of the installer travel with it.
+  it("51-WR-04: \"The order\" puts the installer on the branch of the configuration, and its files into the one pull request that you merge", () => {
+    const text = flatPart(modelHeading("integration-branch"));
+    const start = text.indexOf("**The order.**");
+    expect(start).toBeGreaterThan(-1);
+    inOrder(text.slice(start, text.indexOf("When you already have that branch,", start)), [
+      "Then you protect `pr_base`.",
+      "Then comes the configuration, on a branch of its own.",
+      "When you use Claude Code, run the installer again on that branch, because the ask rules follow the setting.",
+      "The agent commits what the installer changed, such as `.claude/settings.json` and `.grugops/install.json`, together with the configuration.",
+      "You merge both into `pr_base`, through one pull request.",
+      "No ticket lands a change of the ask rules later.",
+      "After that merge the agent cuts the integration branch from `pr_base` and pushes it.",
+    ]);
+  });
+
   // Plan 51-19 (2026-12-27): four claims that promised more than the host or the rules hold. A named human ruled that they are
   // fixed (51-14-RULINGS.md).
   it("R-51-14: right after the list of the base, the guide says that the check speaks for the login of `gh`, and that git can push with another key", () => {

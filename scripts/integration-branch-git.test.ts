@@ -43,7 +43,9 @@
 //   51-WR-05, 51 D-26);
 // - a repository without a commit, in which the setup suggests the branch of the first commit, and a human makes that commit
 //   (51-24; 51-CR-01; planner's reading PA-20, open);
-// - two branch names of which one starts with the other one and a slash, which git cannot hold together (51-24; 51-IN-01).
+// - two branch names of which one starts with the other one and a slash, which git cannot hold together (51-24; 51-IN-01);
+// - the files that the installer changes for the setting, left out of the configuration's pull request and carried by it (51-25;
+//   51-WR-04).
 //
 // Git itself is under test here, not code of this repository, so no case was red before some code existed.
 //
@@ -74,7 +76,7 @@ interface GitCommand {
   /** The workflow that has to hold `text`. */
   readonly workflow: Workflow;
   /** The plan that puts `text` there and adds the check for it; "before 51" was there already. */
-  readonly plan: "before 51" | "51-04" | "51-05" | "51-06" | "51-07" | "51-13" | "51-14" | "51-15" | "51-16" | "51-17" | "51-18" | "51-19" | "51-22" | "51-23" | "51-24";
+  readonly plan: "before 51" | "51-04" | "51-05" | "51-06" | "51-07" | "51-13" | "51-14" | "51-15" | "51-16" | "51-17" | "51-18" | "51-19" | "51-22" | "51-23" | "51-24" | "51-25";
 }
 
 const COMMANDS = {
@@ -326,6 +328,8 @@ const COMMANDS = {
   humanFirstCommit: { text: 'git commit --allow-empty -m "chore: first commit"', workflow: "00-bootstrap-greenfield.md", plan: "51-24" },
   /** Whether the confirmed branch exists, asked before the setting that names it is written. */
   confirmedIsThere: { text: "git show-ref --verify --quiet refs/heads/<name>", workflow: "00-bootstrap-greenfield.md", plan: "51-24" },
+  /** The files that a run of the installer changed and that no commit holds yet. */
+  uncommitted: { text: "git status --porcelain", workflow: "00-bootstrap-greenfield.md", plan: "51-25" },
 } as const satisfies Readonly<Record<string, GitCommand>>;
 
 type CommandName = keyof typeof COMMANDS;
@@ -764,6 +768,11 @@ describe("the commands these cases run stand in the workflow text (51-04)", () =
     expect(here).toHaveLength(5);
     expect(here.filter((name) => COMMANDS[name].workflow === "00-bootstrap-greenfield.md")).toHaveLength(5);
     asWritten(here);
+  });
+
+  it("51-WR-04: Workflow 00 holds the command that names the files the installer changed (51-25)", () => {
+    expect(entries.filter((c) => c.plan === "51-25")).toHaveLength(1);
+    asWritten(["uncommitted"]);
   });
 
   it("Workflow 12 holds the search for a ticket's landing and both tests of the release check (51-06)", () => {
@@ -3427,6 +3436,65 @@ describe("a ticket that changes what asks the human (51-16; R-51-18)", () => {
     expect(looser(withCells("T-5", { exceed_wip_limit: "block" }))).toEqual([]);
     expect(looser(withCells("T-6", {}))).toEqual([]);
     expect(looser(withCells("T-7", { exceed_wip_limit: "off" }))).toEqual(["exceed_wip_limit"]);
+  });
+
+  // Plan 51-25 (2026-12-28): the setup changes these files itself, because the ask rules follow the setting. The case writes them as
+  // the installer would and starts no installer. Their content does not matter to git, so it is not the installer's own.
+  it("51-WR-04: with the installer's files left out of the configuration's pull request they stay uncommitted and the first ticket that carries them fails the look; with them in it the folder is clean and the first ticket lands", () => {
+    const LEDGER = ".grugops/install.json";
+    const FILES = [SETTINGS, LEDGER];
+    const written = { [SETTINGS]: `${JSON.stringify({ permissions: { ask: ["Bash(gh pr merge *)", "Bash(git push * main)"] } }, null, 2)}\n`, [LEDGER]: '{ "rules": 2 }\n' };
+    const branch = "grugops/bootstrap-greenfield-1";
+    /** The paths that the command of the text names, on one line, or "nothing". */
+    const left = (world: World, work: string): string => {
+      const answer = world.read(work, ...argsOf("git status --porcelain"));
+      expect(answer.status).toBe(0);
+      return answer.out.split(/\r?\n/).filter((l) => l !== "").map((l) => l.trim().replace(/^\S+\s+/, "")).join(", ") || "nothing";
+    };
+
+    /** The setup up to the pushed integration branch; the configuration's commit holds the setting and `carried`. */
+    const setUp = (carried: readonly string[]): { readonly world: World; readonly work: string; readonly left: string } => {
+      const world = new World({ "readme.txt": "start\n", [CONFIG]: "{}\n", [SETTINGS]: rule("ask"), [LEDGER]: '{ "rules": 1 }\n' });
+      const work = world.clone("work");
+      world.git(work, "switch", "-q", "--no-track", "-c", branch, "refs/remotes/origin/main");
+      for (const [path, text] of Object.entries({ [CONFIG]: WITH_MODEL, ...written })) writeFileSync(join(work, ...path.split("/")), text);
+      expect(left(world, work)).toBe([SETTINGS, CONFIG, LEDGER].join(", "));
+      world.git(work, "add", "--", CONFIG, ...carried);
+      world.git(work, "commit", "-q", "-m", "chore: set the branching model");
+      const uncommitted = left(world, work);
+
+      expect(world.run(work, "pushTicket", { "<branch>": branch }).status).toBe(0);
+      const human = world.clone("human");
+      world.git(human, "merge", "-q", "--no-ff", "-m", "merge the configuration", `origin/${branch}`);
+      world.git(human, "push", "-q", "origin", "main:refs/heads/main");
+      expect(world.run(work, "fetchBase").status).toBe(0);
+      const cut = world.run(work, "cut");
+      expect(cut.status, cut.out).toBe(0);
+      world.firstPush(work);
+      expect(left(world, work), "the merge and the setup change nothing in the folder").toBe(uncommitted);
+      return { world, work, left: uncommitted };
+    };
+
+    // Left out: the status of the first ticket is not empty, and a commit that takes the files in is a change of the ask rules.
+    const without = setUp([]);
+    expect(without.left).toBe(FILES.join(", "));
+    startAt(without.world, without.work, "T-1");
+    expect(left(without.world, without.work)).toBe(FILES.join(", "));
+    expect(compare(without.world, without.work, without.world.commit(without.work, { ...written, "t-1.txt": "ticket 1\n" }, "work on T-1"))).toEqual([1, 1]);
+
+    // The files that the text of today puts into that commit.
+    const text = SETUP.split("\n").filter((l) => l.startsWith("   **Then the configuration.**")).join("\n");
+    const named = setUp(FILES.filter((file) => text.includes(`\`${file}\``)));
+    expect(named.left, "files of the installer that no commit holds after the configuration's own one").toBe("nothing");
+    const { world, work } = named;
+    startAt(world, work, "T-1");
+    const T = world.commit(work, { "t-1.txt": "ticket 1\n" }, "work on T-1");
+    expect(left(world, work)).toBe("nothing");
+    expect(compare(world, work, T)).toEqual([0, 0]);
+    land(world, work, "T-1", "--squash");
+    expect(world.run(work, "pushTarget").status).toBe(0);
+    expect(world.show(world.host, DEVELOP, "t-1.txt")).toBe("ticket 1");
+    for (const file of FILES) expect(world.show(world.host, DEVELOP, file), file).toBe(world.show(world.host, MAIN, file));
   });
 });
 
