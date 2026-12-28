@@ -8154,4 +8154,21 @@ describe("the second gap round: every text gives one answer without a setting (p
     expect(CONFIG.indexOf(text)).toBeLessThan(CONFIG.indexOf("\n`pr_base` is the branch the git host protects,"));
     expect(CONFIG.indexOf(text)).toBeGreaterThan(CONFIG.indexOf("### delivery sub-fields"));
   });
+
+  it("51-IN-01: Workflow 00, Workflow 21 and the config reference name the rule on two names that git cannot hold beside the rule on equal names (T-51-122)", () => {
+    inOrder(setup("The suggested branch and the keys."), [
+      "The same rule holds for `pr_base`.",
+      "Neither of the two names starts with the other one and a slash, because git cannot hold both.",
+      "`model` fills no key in, so write every key named here.",
+    ]);
+    inOrder(section(readFileSync(join(ROOT, WF21_PATH), "utf8"), "Setup"), [
+      "Two equal names are a stop.",
+      "So is a name that starts with the other one and a slash, because git cannot hold both.",
+    ]);
+    inOrder(configLine("| `model: integration-branch` |"), [
+      "a `pr_base` that is `target` in any letter case,",
+      "one of the two that starts with the other one and a `/`,",
+      "and a `target` or `pr_base` that is `grugops` or starts with",
+    ]);
+  });
 });

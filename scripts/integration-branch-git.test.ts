@@ -42,7 +42,8 @@
 // - a held ticket whose own pull request a human merged: free for the integration branch, still held for a batch (51-23;
 //   51-WR-05, 51 D-26);
 // - a repository without a commit, in which the setup suggests the branch of the first commit, and a human makes that commit
-//   (51-24; 51-CR-01; planner's reading PA-20, open).
+//   (51-24; 51-CR-01; planner's reading PA-20, open);
+// - two branch names of which one starts with the other one and a slash, which git cannot hold together (51-24; 51-IN-01).
 //
 // Git itself is under test here, not code of this repository, so no case was red before some code existed.
 //
@@ -2288,6 +2289,29 @@ describe("the landing branch of a repository without a setting (51-22; 51-CR-01,
       expect(world.run(dir, "startHoldsTarget", names).status).toBe(0);
     }
   });
+});
+
+/** The two names a human picks at the setup, for a base and an integration branch; the grammar in install/delivery.ts refuses these. */
+describe("a base and an integration branch of which one is a path prefix of the other (51-24; 51-IN-01, BRANCH-02, T-51-122)", () => {
+  for (const [there, wanted, near] of [["main", "main/next", "main-next"], ["develop/base", "develop", "develop2"]] as const) {
+    it(`51-IN-01: beside \`${there}\` git makes no local \`${wanted}\`, and the host refuses its push`, () => {
+      const parsed = parseDeliveryConfig({ delivery: { ...SETTING.delivery, target: wanted, pr_base: there } });
+      expect(parsed.kind, "the grammar's answer to the pair").toBe("invalid");
+      expect(TEXTS["21-integration-branch.md"].includes("So is a name that starts with the other one and a slash, because git cannot hold both."), "Workflow 21 does not name the rule").toBe(true);
+
+      const world = new World(undefined, there);
+      const work = world.clone("work");
+      const before = world.git(world.host, "for-each-ref", "--format=%(refname) %(objectname)");
+      // Exit 128 for the branch and 1 for the push with git 2.53.0.
+      expect(world.ask(work, "branch", wanted).status).not.toBe(0);
+      expect(world.has(work, `refs/heads/${wanted}`)).toBe(false);
+      expect(world.ask(work, "push", "origin", `HEAD:refs/heads/${wanted}`).status).not.toBe(0);
+      expect(world.git(world.host, "for-each-ref", "--format=%(refname) %(objectname)")).toBe(before);
+
+      // A near name is no such pair.
+      expect(world.ask(work, "branch", near).status).toBe(0);
+    });
+  }
 });
 
 /** `delivery` as the file text `config` gives it, or null when the parser refuses it or it holds none. */
