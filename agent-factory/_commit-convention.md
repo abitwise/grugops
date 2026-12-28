@@ -23,9 +23,10 @@ Compare it to the **protected list**. There is no `protected_branches` key in
 `.grugops/factory.config.json` today, so the DEFAULT protected set is
 `{ main, master }`. If a project adds a `protected_branches` array to that config, union
 those names into the default set. Add the delivery target as well: `delivery.target` in
-the same config (default `main`) is always in the set, whatever `delivery.flow` says. Add the
-protected base in the same way: `delivery.pr_base` in the same config, when it is set, is always in
-the set too, whatever its name is.
+the same config is always in the set, whatever `delivery.flow` says. Without that key it is the
+branch Workflow 05 step 7 finds: `main`, or the repository's default branch where no local `main`
+exists. Add the protected base in the same way: `delivery.pr_base` in the same config, when it is
+set, is always in the set too, whatever its name is.
 
 A `grugops/batch-<n>` branch is a frozen copy of the integration branch, not a working branch.
 Nobody commits on it. It moves only as the integration-branch workflow
@@ -52,6 +53,8 @@ step 8 (`agent-factory/workflows/05-pr-quality-gate.md`), and only when `deliver
 before that merge, so they land with it (Workflow 05 step 8). From a fresh worktree, they reach the
 working branch through that worktree first. Under the integration-branch model an agent also creates
 the local `target` and fast-forwards it, as Workflows 05 and 21 say; neither makes a commit.
+Without the model, an agent makes only a missing local default branch from its remote copy, as
+Workflow 05 step 7 says.
 
 ## (b) Commit message format
 

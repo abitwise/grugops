@@ -8088,7 +8088,8 @@ describe("the second gap round: every text gives one answer without a setting (p
       "Under the integration-branch model an agent also creates the local `target`",
       "Without the model, an agent makes only a missing local default branch from its remote copy, as Workflow 05 step 7 says.",
     ]);
-    expect(configLine("| `target` |").split(" | ")[2]).toBe("`main`, or the default branch where no local `main` exists");
+    // One code mark only: config-governance-consistency.test.ts reads the marks of this cell as the defaults of the grammar.
+    expect(configLine("| `target` |").split(" | ")[2]).toBe("`main`, or the default branch where no local branch of that name exists");
     inOrder(configLine("A missing `delivery` object means today's posture"), [
       "`flow: pr`, `merger: human`, `review: agent`, `merge_style: squash`, `push_main: false` and `target: main`, so work lands as a pull request that a human merges.",
       "In a clone without a local `main`, the repository's default branch takes the place of `main`, as *delivery sub-fields* above says.",
