@@ -5,16 +5,16 @@ milestone_name: Branching, safe runs and roadmap
 current_phase: 51
 current_phase_name: Branching model
 status: executing
-stopped_at: Completed 51-19-PLAN.md
-last_updated: "2026-12-27T23:59:14.826Z"
+stopped_at: Completed 51-20-PLAN.md
+last_updated: "2026-12-28T00:36:21.489Z"
 last_activity: 2026-12-27
 last_activity_desc: Phase 51 execution started
-state_head: 6aefde0e122bd9a6b47d47e36c2dd97fc84a2969
+state_head: c57c9d25deeb43110fc07d5085f0f2da0478cf4b
 progress:
   total_phases: 5
   completed_phases: 1
   total_plans: 69
-  completed_plans: 67
+  completed_plans: 68
   percent: 20
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-25 after Phase 50)
 ## Current Position
 
 Phase: 51 (Branching model) — EXECUTING
-Plan: 20 of 21
+Plan: 21 of 21
 Status: Ready to execute
 Last activity: 2026-12-27 — Phase 51 execution started
 
@@ -1111,6 +1111,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 51 P17 | 29min | 2 tasks | 6 files |
 | Phase 51 P18 | 38min | 3 tasks | 10 files |
 | Phase 51 P19 | 19min | 2 tasks | 9 files |
+| Phase 51 P20 | 34min | 2 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -3222,6 +3223,8 @@ Recent decisions affecting current work:
 - [Phase 51]: Plan 51-18: a release looks for the word revert after each landing, because the ancestor check passes for reverted work (PA-14 stays open)
 - [Phase 51]: Plan 51-19: the guide says that the git host holds a rule only as long as the agent's account cannot change it, and that no ask rule matches such a call (R-51-16)
 - [Phase 51]: Plan 51-19: the guide asks for a host rule against force pushes and deletions on the integration branch and the batch branches; no ask rule was added, because D-15 settles them (R-51-15)
+- [Phase 51]: The release check also asks whether the landing line stands in the release; this closes what was left of R-51-20 and R-51-40 (51-20)
+- [Phase 51]: The last red-team pass found 14 gaps, none critical or high: 12 fixed, R-51-61 and R-51-64 deferred, none for the human (51-20)
 
 ### Pending Todos
 
@@ -3679,8 +3682,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-27T23:59:13.395Z
-Stopped at: Completed 51-19-PLAN.md
+Last session: 2026-12-28T00:36:19.976Z
+Stopped at: Completed 51-20-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
