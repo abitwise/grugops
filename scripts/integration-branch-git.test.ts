@@ -273,7 +273,7 @@ const COMMANDS = {
   batchHead: { text: "git ls-remote --heads <remote> refs/heads/grugops/batch-<n>", workflow: "21-integration-branch.md", plan: "51-07" },
   /** The configuration and CI changes that stand first in the body. */
   readFirst: {
-    text: "git diff --name-only refs/remotes/<remote>/<pr_base>...<batch tip> -- .grugops/factory.config.json .github .claude/settings.json CODEOWNERS docs/CODEOWNERS",
+    text: "git diff --name-only refs/remotes/<remote>/<pr_base>...<batch tip> -- .grugops/factory.config.json .github .claude/settings.json .claude/settings.local.json CODEOWNERS docs/CODEOWNERS",
     workflow: "21-integration-branch.md",
     plan: "51-07",
   },

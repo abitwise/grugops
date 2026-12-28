@@ -6428,7 +6428,7 @@ describe("Workflow 21 takes a batch to the base through a pull request a human m
       "Build the body from scratch for each batch and for each move, in this order.",
       "The first line is `Batch tip: <batch tip>`.",
       "- Configuration and CI changes, in path order.",
-      "`git diff --name-only refs/remotes/<remote>/<pr_base>...<batch tip> -- .grugops/factory.config.json .github .claude/settings.json CODEOWNERS docs/CODEOWNERS`",
+      "`git diff --name-only refs/remotes/<remote>/<pr_base>...<batch tip> -- .grugops/factory.config.json .github .claude/settings.json .claude/settings.local.json CODEOWNERS docs/CODEOWNERS`",
       "- Tickets, in id order.",
       "Find that commit by the `Landing:` line, with the command of Workflow 12 step 1 and its `--topo-order`. Search `<batch tip>` instead of the two branches there.",
       "write `no landing in this batch`",
