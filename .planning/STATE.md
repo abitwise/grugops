@@ -5,16 +5,16 @@ milestone_name: Branching, safe runs and roadmap
 current_phase: 51
 current_phase_name: Branching model
 status: executing
-stopped_at: Completed 51-23-PLAN.md
-last_updated: "2026-12-28T23:22:22.800Z"
+stopped_at: Completed 51-24-PLAN.md
+last_updated: "2026-12-28T23:51:07.596Z"
 last_activity: 2026-12-28
 last_activity_desc: Phase 51 execution started
-state_head: b96c6543743267e28269af1c467bd52268745d47
+state_head: 4ec0e5d60b5e2eca1c896927ff26e194e72cee9a
 progress:
   total_phases: 5
   completed_phases: 1
   total_plans: 74
-  completed_plans: 71
+  completed_plans: 72
   percent: 20
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-25 after Phase 50)
 ## Current Position
 
 Phase: 51 (Branching model) — EXECUTING
-Plan: 24 of 26
+Plan: 25 of 26
 Status: Ready to execute
 Last activity: 2026-12-28 — Phase 51 execution started
 
@@ -1115,6 +1115,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 51 P21 | 53min | 2 tasks | 1 files |
 | Phase 51 P22 | 34min | 3 tasks | 11 files |
 | Phase 51 P23 | 33 min | 3 tasks | 8 files |
+| Phase 51 P24 | 28 min | 3 tasks | 13 files |
 
 ## Accumulated Context
 
@@ -3235,6 +3236,9 @@ Recent decisions affecting current work:
 - [Phase 51]: Plan 51-23: a ticket brings base changes when it shares a commit with the base that the landing branch lacks, asked for each commit of git merge-base --all, so a moved base no longer leads to a squash (51-WR-01, G-51-02)
 - [Phase 51]: Plan 51-23: Workflow 21 takes in a ticket merged on the host in step 2, and the daily sweep fetches, reads both copies and starts it for a reason of step 3 (51-WR-02, G-51-01)
 - [Phase 51]: Plan 51-23: a human's merge of a held ticket's own pull request ends the hold for the integration branch only; the batch waits for the word (51-WR-05, D-26 of the user)
+- [Phase 51]: Plan 51-24: the setup, the commit convention and the config reference point to the one rule of Workflow 05 step 7 for a missing delivery.target, and the branch that was found is in the protected set (51-CR-01, D-25 of the user)
+- [Phase 51]: Plan 51-24: in a repository with no commit yet the setup suggests the unborn HEAD and writes the setting once that branch exists; that a human makes the empty first commit is PA-20, an open planner's reading
+- [Phase 51]: Plan 51-24: the grammar refuses a target and a pr_base of which one starts with the other one and a slash, by one finding that names both keys (51-IN-01)
 
 ### Pending Todos
 
@@ -3692,8 +3696,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-28T23:22:20.362Z
-Stopped at: Completed 51-23-PLAN.md
+Last session: 2026-12-28T23:51:05.374Z
+Stopped at: Completed 51-24-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
