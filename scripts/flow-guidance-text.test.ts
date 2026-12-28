@@ -7768,6 +7768,7 @@ describe("the second gap round: which branch `<target>` is (plan 51-22; 51-CR-01
     return found[0] as string;
   };
   const which = (): string => paragraph("Which branch `<target>` is.");
+  const read12 = (): string => readFileSync(join(ROOT, "agent-factory/workflows/12-release.md"), "utf8");
   const missing = (): string => paragraph("When `<target>` is not in this clone.");
   /** `text` holds every one of `sentences`, in this order. */
   const inOrder = (text: string, sentences: readonly string[]): void => {
@@ -7854,6 +7855,34 @@ describe("the second gap round: which branch `<target>` is (plan 51-22; 51-CR-01
       "When that step stops, treat it as git not making the worktree.",
       "Write each `<start>` but `HEAD` as a full name, `refs/heads/<branch>`.",
     ]);
+  });
+
+  it("51-WR-03: the release check makes the branch before its search, and a batch before any section but its setup reads it", () => {
+    const scope = read12().split("\n").find((l) => l.startsWith("   **The scope under the integration-branch model.**"));
+    expect(scope).toBeDefined();
+    inOrder(scope as string, [
+      "The search reads the local `<target>` too.",
+      "When this clone has none, make it first, as Workflow 05 step 7 says.",
+      "find its newest landing with `git log -1 --topo-order",
+    ]);
+    const wf21 = readFileSync(join(ROOT, WF21_PATH), "utf8");
+    expect(bullets(section(wf21, "Inputs required"))[0]).toContain(
+      "It also makes the local `<target>` when this clone lacks it, before any section but `## Setup` reads it.",
+    );
+    inOrder(section(wf21, "Setup"), [
+      "Run this section for the first use, and after every later change of the configuration.",
+      "A new clone of a repository that is set up needs none of it: Workflow 05 step 7 makes the local `<target>`.",
+      "Go through it in this order.",
+    ]);
+  });
+
+  it("51-CR-01: Workflows 04, 12, 17 and 21 take `<target>` from Workflow 05 step 7", () => {
+    expect(step(WF04, 5)).toContain("First find `<target>` as Workflow 05 step 7 says");
+    expect(read12()).toContain("The search reads the local `<target>` too. When this clone has none, make it first, as Workflow 05 step 7 says.");
+    expect(WF17).toContain("`<target>` is the branch finished work lands on, as Workflow 05 step 7 names it.");
+    expect(bullets(section(readFileSync(join(ROOT, WF21_PATH), "utf8"), "Inputs required"))[0]).toMatch(
+      /^- The combined `delivery` of Workflow 05 step 7, from all three copies\. `<remote>`, `<target>` and `<pr_base>` are the names that step gives\. It also makes/,
+    );
   });
 
   it("51-CR-01: neither paragraph holds a command that commits, merges or pushes", () => {

@@ -2181,6 +2181,23 @@ describe("a new clone that lacks the landing branch (51-22; 51-WR-03, BRANCH-03,
     expect(checkedOut(world, fresh)).toBe(MAIN);
   });
 
+  it("51-WR-03: in a new clone the search of the release check and the list of a batch cannot answer; after the clone made `develop` both find the landed ticket", () => {
+    const { world, work } = withModel();
+    const landing = world.commit(
+      work,
+      { [ticketFile("T-2")]: ticketText("ready-for-uat", false), ".grugops/context/T-2/notes/n-1.md": "Landing: T-2 0123abc\n" },
+      "land T-2",
+    );
+    expect(world.run(work, "pushTarget").status).toBe(0);
+    const fresh = world.clone("fresh");
+    // Exit 128 with git 2.53.0: a missing branch, and no answer about the ticket.
+    for (const name of ["newestLanding", "ticketsOnTarget"] as const) expect(world.run(fresh, name, { "<ID>": "T-2" }).status, name).not.toBe(0);
+
+    expect(makeUnderModel(world, fresh)).toBe("made");
+    expect(world.run(fresh, "newestLanding", { "<ID>": "T-2" })).toEqual({ status: 0, out: landing });
+    expect(world.run(fresh, "ticketsOnTarget")).toEqual({ status: 0, out: ticketFile("T-2") });
+  });
+
   it("51-WR-03: a second agent that makes the branch gets a refusal, the look finds the branch, and the ticket starts", () => {
     const { world } = withModel();
     const fresh = world.clone("fresh");

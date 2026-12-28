@@ -384,6 +384,22 @@ describe("install/README.md section 5 sets up the host for each branching model 
     expect([...headings].sort()).toEqual([...DELIVERY_MODELS.map(modelHeading), OWNER].sort());
   });
 
+  // Plan 51-22 (2026-12-28, 51 D-25): the branch without a setting, and a new clone under the model.
+  it("51-CR-01: the `github-flow` part says which branch to protect, also when `delivery.target` is not set", () => {
+    expect(flatPart(modelHeading("github-flow"))).toContain(
+      "Protect the branch your pull requests target with the branch checklist above. It is `delivery.target`. " +
+        "Without that key it is `main`, or your default branch where no local `main` exists.",
+    );
+  });
+
+  it("51-WR-03: the guide says that a new clone has no local integration branch, and that the agent makes it", () => {
+    expect(flatPart(modelHeading("integration-branch"))).toContain(
+      "**The clone.** A new clone has no local integration branch yet. " +
+        "The agent makes it from the one on the host before its first ticket, and you do nothing for it. " +
+        "Let the agent work in a clone that holds the base branch.",
+    );
+  });
+
   it("no line of the setup part is a checkbox, so the drift test of the host check still compares the two floor lists", () => {
     expect(part(SETUP).filter((l) => /^\s*- \[[ x]\]/.test(l))).toEqual([]);
   });
