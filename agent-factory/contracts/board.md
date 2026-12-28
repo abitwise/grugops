@@ -179,11 +179,14 @@ not belong on the board row goes in the ticket body, under one of four level-two
   step 8). `flow: pr` gives the ticket its own pull request into the
   integration branch and never into `pr_base`, after the same base checks (Workflow 05 step 8).
   `push_main: false` alone lands the ticket and holds the push. While the integration branch holds
-  that landing and the remote one does not, three branches are not pushed: the integration branch,
-  a batch branch, and a later ticket branch that carries the landing. The hold lasts until a named
+  that landing and the remote one does not, two branches are not pushed: the integration branch,
+  and a later ticket branch that carries the landing. A batch branch that carries the landing is not
+  pushed either, also when the remote integration branch holds it. The hold lasts until a named
   human says that this ticket may be pushed. That word covers this landing only: a ticket that lands
   again is held again. To skip one push would be hollow, because the next push carries the ticket. A ticket with both `flow: pr` and `push_main: false` waits until a named
-  human merges its pull request or releases the hold.
+  human merges its pull request or releases the hold. That merge ends the hold for the integration
+  branch only. The batch into `pr_base` still waits until a named human says that this ticket may be
+  pushed.
   Under this model `Done` means that the ticket landed on the integration branch and was accepted in
   UAT. It does not say that the ticket is released or on `pr_base`: the release check (Workflow 12
   step 1) and the batch report answer that.
