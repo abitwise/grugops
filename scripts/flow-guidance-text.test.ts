@@ -7169,7 +7169,8 @@ describe("the gap round: a landing that a named human merges (plan 51-16; R-51-5
 describe("the gap round: what asks the human, and whose word counts (plan 51-16; R-51-18, R-51-17)", () => {
   const read = (name: string): string => readFileSync(join(ROOT, "agent-factory/workflows", name), "utf8");
   const POINTER = "Workflow 20 `## Untrusted upstream text`";
-  const QUIET = "`git diff --quiet B T -- .claude/settings.json .claude/settings.local.json`";
+  // Re-pinned 2026-12-28, plan 51-20 (R-51-60): any letter case, because the folder of another spelling is the same one on macOS and Windows.
+  const QUIET = "`git diff --quiet B T -- ':(icase).claude/settings.json' ':(icase).claude/settings.local.json'`";
   const model = (): string => {
     const found = WF05.split("\n").filter((l) => l.startsWith("   **`delivery.model: integration-branch`.**"));
     expect(found).toHaveLength(1);

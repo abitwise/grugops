@@ -2409,7 +2409,7 @@ describe("a ticket that a named human merges (51-16; R-51-52, R-51-10)", () => {
 describe("a ticket that changes what asks the human (51-16; R-51-18)", () => {
   const SETTINGS = ".claude/settings.json";
   const rule = (kind: "ask" | "allow"): string => `${JSON.stringify({ permissions: { [kind]: ["Bash(gh pr merge *)"] } }, null, 2)}\n`;
-  const QUIET = "git diff --quiet B T -- .claude/settings.json .claude/settings.local.json";
+  const QUIET = "git diff --quiet B T -- ':(icase).claude/settings.json' ':(icase).claude/settings.local.json'";
   const BASE = "refs/remotes/<remote>/<pr_base>";
 
   /** A host whose `main` holds the model and the owner's ask rule, and a clone with `develop` cut from it and pushed. */
@@ -2437,6 +2437,10 @@ describe("a ticket that changes what asks the human (51-16; R-51-18)", () => {
 
     startAt(world, work, "T-3");
     expect(compare(world, work, world.commit(work, { ".claude/settings.local.json": rule("allow") }, "work on T-3"))).toEqual([1, 1]);
+
+    // Plan 51-20 (R-51-60): another spelling of the folder is the same folder on macOS and Windows.
+    startAt(world, work, "T-6");
+    expect(compare(world, work, world.commit(work, { ".Claude/settings.json": rule("allow") }, "work on T-6"))).toEqual([1, 1]);
 
     startAt(world, work, "T-4");
     const plain = world.commit(work, { "t-4.txt": "ticket 4\n" }, "work on T-4");
