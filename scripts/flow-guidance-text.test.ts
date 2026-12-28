@@ -7734,4 +7734,11 @@ describe("the last red-team pass: one sentence for each attack that got through 
         "When it prints anything else, push nothing and ask the human what was run.",
     );
   });
+
+  it("R-51-65: the human hears not to merge the pull request of a ticket that changes what asks them", () => {
+    holds(
+      model(),
+      "with a pull request into `pr_base`. The Orchestrator tells the human not to merge the ticket's own pull request.",
+    );
+  });
 });
