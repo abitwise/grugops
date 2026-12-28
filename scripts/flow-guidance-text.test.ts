@@ -3277,7 +3277,8 @@ describe("the landing closes the 47.1 red-team residuals (47.1-14)", () => {
   it("R-06: Workflow 04 step 5 opens the pull request against `delivery.target` and says what `gh pr create` picks without `--base`", () => {
     const implement = step(WF04, 5);
     expect(implement).toContain("gh pr create --base <target>");
-    expect(implement).toContain("where `<target>` is `delivery.target`");
+    // 2026-12-28, plan 51-22 (51 D-25): this read "where `<target>` is `delivery.target`". The step finds `<target>` once, at its start.
+    expect(implement).toContain("`gh pr create --base <target> --head <branch>`, with the same `<target>`.");
     expect(implement).toContain("Without `--base`, `gh pr create` picks a base itself, by default the repository's default branch.");
   });
 
@@ -4115,12 +4116,18 @@ describe("the gate verdict on a host, and `delivery` read from `target` (47.1-21
   });
 
   // G-47.1-4 (CR-01, ruling "4 fix"): the eight sentences step 7 adds, in order.
+  // 2026-12-28, plan 51-22 (51 D-25): three groups of sentences on finding `<target>` stand among them.
   const TWO_COPIES = [
+    "First find `<target>`, and make it when this clone lacks it.",
+    "The two paragraphs on it below this step say how.",
     "Read both inputs on `target` and on the working branch.",
     "On `target`, run `git show refs/heads/<target>:memory-bank/plans/tickets/<ID>.md` and `git show refs/heads/<target>:.grugops/factory.config.json`.",
     "A ticket file `target` lacks gives no lines.",
     "A configuration file `target` lacks gives the default posture.",
+    "A branch that this clone lacks is no such case.",
+    "Git exits `128` for both, so look for the branch first.",
     "`<target>` is `delivery.target` as the working branch's copy names it.",
+    "When that copy names none, the paragraph on `<target>` below this step finds it.",
     "A ticket line in either copy applies.",
     "When the two copies of a `delivery` key differ, use the stricter value.",
     "`delivery.merge_style` has no stricter value, so take it from `target`'s copy.",
@@ -5467,10 +5474,11 @@ describe("step 7 reads the base's copy as a third one, and step 8 keeps four key
   });
 
   it("D-20: a repository in which no copy names the model goes on as before, with no fetch, no question and no change", () => {
+    // 2026-12-28, plan 51-22 (51 D-25): "this step" became "this lookup", because the step can ask the remote for `<target>` now.
     expect(inForce()).toContain(
       "No line counts, and neither copy names `delivery.model: integration-branch`: the model is not in force. " +
         "Go on with the two copies as before. " +
-        "Every repository without the model is such a case: this step then fetches nothing, asks nothing and changes no file.",
+        "Every repository without the model is such a case: this lookup then fetches nothing, asks nothing and changes no file.",
     );
     // The paragraph that decides this holds no fetch to run; the fetches stand in the next one.
     expect(inForce()).not.toContain("git fetch <remote> ");
@@ -5910,8 +5918,10 @@ describe("a ticket branch starts from the landing branch (plan 51-06; D-23, BRAN
   };
 
   it("step 5 checks the start of the branch before its first commit, whatever made it, and names the four outcomes", () => {
+    // 2026-12-28, plan 51-22 (51 D-25): the creation names the full ref, and the last stop names the exit. A missing branch ends
+    // at the start of the step now.
     inOrder(implement(), [
-      "Create the working branch from `<target>`, the branch `delivery.target` names, as Workflow 05 step 7 reads it.",
+      "Create the working branch from the full name of `<target>`, with `git switch -c <branch> refs/heads/<target>`.",
       "Whatever tool made the branch, check its start before the first commit.",
       "Run `git merge-base --is-ancestor refs/heads/<target> HEAD` on it.",
       "Exit `0` means that the branch holds everything on `target`, so go on.",
@@ -5920,7 +5930,7 @@ describe("a ticket branch starts from the landing branch (plan 51-06; D-23, BRAN
       "When the list holds a commit of this ticket, keep the branch.",
       "Workflow 05 step 8 brings it up to date at the landing.",
       "When it holds none, run `git status --porcelain`.",
-      "On any other exit of the check, stop and name `<target>`: the branch does not exist here.",
+      "On any other exit of the check, stop. Name `<target>` and the exit.",
       PUSH,
     ]);
   });
@@ -7038,7 +7048,8 @@ describe("the gap round: the lookup for the base (plan 51-15; R-51-25, R-51-26, 
 
   it("D-20: a repository without the model still ends the lookup without a fetch, a question or a stop of these three items", () => {
     const text = inForce();
-    const out = text.indexOf("Every repository without the model is such a case: this step then fetches nothing, asks nothing and changes no file.");
+    // 2026-12-28, plan 51-22 (51 D-25): "this step" became "this lookup".
+    const out = text.indexOf("Every repository without the model is such a case: this lookup then fetches nothing, asks nothing and changes no file.");
     expect(out).toBeGreaterThan(text.indexOf("Exit `1` means that no copy holds the key."));
     expect(text.slice(0, out)).not.toMatch(/git fetch <remote> |ask (the|a) human/i);
     // The stop for a setting that stands twice is one of the paragraph that applies to the three copies of the model.
@@ -7740,5 +7751,97 @@ describe("the last red-team pass: one sentence for each attack that got through 
       model(),
       "with a pull request into `pr_base`. The Orchestrator tells the human not to merge the ticket's own pull request.",
     );
+  });
+});
+
+// Plan 51-22 (2026-12-28, 51 D-25): a repository without a written `delivery.target` and without a local `main` lands on its own
+// default branch. One paragraph of Workflow 05 step 7 holds the rule. The git behavior stands in integration-branch-git.test.ts.
+// Its last two sentences are a planner's reading (PA-18), which no human has ruled on.
+describe("the second gap round: which branch `<target>` is (plan 51-22; 51-CR-01, 51 D-25, BRANCH-02)", () => {
+  const WF04 = readFileSync(join(ROOT, "agent-factory/workflows/04-ticket-to-pr.md"), "utf8");
+  const paragraph = (title: string): string => {
+    const found = WF05.split("\n").filter((l) => l.startsWith(`   **${title}**`));
+    expect(found, `paragraphs titled "${title}"`).toHaveLength(1);
+    return found[0] as string;
+  };
+  const which = (): string => paragraph("Which branch `<target>` is.");
+  const missing = (): string => paragraph("When `<target>` is not in this clone.");
+  /** `text` holds every one of `sentences`, in this order. */
+  const inOrder = (text: string, sentences: readonly string[]): void => {
+    let at = -1;
+    for (const sentence of sentences) {
+      const next = text.indexOf(sentence, at + 1);
+      expect(next, `the text does not say "${sentence}" after the sentence before it`).toBeGreaterThan(at);
+      at = next;
+    }
+  };
+
+  it("51-CR-01: one paragraph gives the branch, in the order written value, local `main`, remote `HEAD`, question to the remote, no remote, no answer, model", () => {
+    inOrder(which(), [
+      "Each workflow that says `<target>` or `delivery.target` means the branch this paragraph gives.",
+      "A written `delivery.target` always wins.",
+      "Without one, run `git show-ref --verify --quiet refs/heads/main`.",
+      "Exit `0` means that `<target>` is `main`, and nothing more is asked.",
+      "On exit `1`, `<target>` is the repository's own default branch.",
+      "In a repository with a remote, `<remote>` is `origin` here, else the only remote.",
+      "`git symbolic-ref --quiet refs/remotes/<remote>/HEAD` prints `refs/remotes/<remote>/<name>`.",
+      "When it prints nothing, or this clone holds no copy of that branch, run `git ls-remote --symref <remote> HEAD`.",
+      "In a repository without a remote, two names count: `master`, and the one `git config --get init.defaultBranch` prints.",
+      "Two found branches are no answer, and neither are several remotes without an `origin`.",
+      "A branch this clone holds no copy of is no answer.",
+      "Without an answer, make no branch, land nothing and push nothing.",
+      "The Orchestrator tells the human that a named human sets `delivery.target`, and work then goes on.",
+      "While that model is in force, the default branch never fills in for a missing `target`: it is a missing check.",
+    ]);
+    expect(WF05.indexOf(which())).toBeLessThan(WF05.indexOf(missing()));
+    expect(WF05.indexOf(missing())).toBeLessThan(WF05.indexOf("   **Whether the integration-branch model is in force.**"));
+  });
+
+  it("51-CR-01: a ticket branch is never the answer, whether it is checked out, named so, or the host's default (T-51-112)", () => {
+    inOrder(which(), [
+      "The same goes for a name that breaks the `target` rule in `factory.config.md`, and for one that starts with `grugops/`.",
+      "The ticket's own working branch is no answer either, because a host takes the first pushed branch as its default.",
+      "Never take a branch because it is checked out.",
+    ]);
+  });
+
+  it("51-CR-01: a missing local branch is looked for first and made from the remote copy, and the start point is a full name (T-51-131, T-51-136)", () => {
+    inOrder(missing(), [
+      "Look for it first, before any command of any workflow reads `<target>` or starts from it.",
+      "`git show-ref --verify --quiet refs/heads/<target>` exits `1` when it is missing, as in a new clone.",
+      "run `git branch <target> refs/remotes/<remote>/<target>`.",
+      "It checks nothing out and makes no commit.",
+      "Then run `git branch --set-upstream-to=refs/remotes/<remote>/<target> <target>`, because Workflow 04 reads there which remote gets a ticket's pull request.",
+      "Go on when the first command then exits `0`, also when another agent made the branch.",
+      "In every other case stop and name `<target>`.",
+      "Start a branch or a worktree from the full name, `refs/heads/<target>`.",
+    ]);
+  });
+
+  it("51-CR-01: neither paragraph holds a command that commits, merges or pushes", () => {
+    for (const text of [which(), missing()]) expect(text).not.toMatch(/`git (?:commit|merge|push|rebase|reset)\b|`gh /);
+  });
+
+  it("51-CR-01: Workflow 05 step 7 finds the branch before it reads a copy on it (T-51-132)", () => {
+    const line = step(WF05, 7);
+    inOrder(line, [
+      "First find `<target>`, and make it when this clone lacks it.",
+      "`git show refs/heads/<target>:memory-bank/plans/tickets/<ID>.md`",
+      "A branch that this clone lacks is no such case.",
+    ]);
+    expect(line.indexOf("First find `<target>`")).toBeLessThan(line.indexOf("git show refs/heads/<target>"));
+  });
+
+  it("51-CR-01: Workflow 04 step 5 finds the branch before it reads the two copies, and reads them before it creates the working branch", () => {
+    const line = step(WF04, 5);
+    inOrder(line, [
+      "First find `<target>` as Workflow 05 step 7 says, also when `delivery.target` is not set.",
+      "When this clone lacks that branch, make it as that step says, or stop there.",
+      "Read it, and the project `delivery`, on `target` and on the working branch.",
+      "Create the working branch from the full name of `<target>`, with `git switch -c <branch> refs/heads/<target>`.",
+      "Run `git merge-base --is-ancestor refs/heads/<target> HEAD` on it.",
+    ]);
+    // Only the opening of the step names the key.
+    expect(occurrences(WF04, "delivery.target")).toBe(1);
   });
 });
