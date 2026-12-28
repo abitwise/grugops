@@ -75,7 +75,7 @@ In (a) and (c) no ticket lands until the sync is done. In (b) alone work goes on
 - The old history holds: the human puts it back on the host. Then the human runs the first command below, and this section runs again.
 - The new history holds: the human runs four commands in this folder. The first two are `git fetch <remote> +refs/heads/<target>:refs/remotes/<remote>/<target>` and `git switch --detach`. Then come `git branch -m <target> <target>-before-rewrite` and `git switch --no-track -c <target> refs/remotes/<remote>/<target>`.
 - Nothing is lost. `git log --oneline refs/heads/<target>..refs/heads/<target>-before-rewrite` prints what only the old branch holds. Name the tickets among these commits. The human says for each whether it lands again, as a ticket through Workflow 05.
-- An agent runs none of these commands. Record a `decision` note, stamped with that human, with both commits. Then run this section again.
+- An agent runs none of these commands. Record a `decision` note, stamped with that human, with both commits. Then run this section again. Then cut each working branch again for which `git merge-base --is-ancestor $(git merge-base <branch> refs/heads/<target>-before-rewrite) refs/heads/<target>` exits `1`, and carry over only its own commits.
 
 **Later changes.** A change of `delivery` goes the way of the first one, never as a ticket into `<target>`. A human merges a pull request with it into `pr_base`. A looser value of `checkpoints` goes the same way, and so does any change of `.claude/settings.json` or `.claude/settings.local.json`. Then run this section again, which ends in the fast-forward or the human sync.
 

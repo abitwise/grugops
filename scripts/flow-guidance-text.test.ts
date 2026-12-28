@@ -7691,4 +7691,13 @@ describe("the last red-team pass: one sentence for each attack that got through 
         `Add the file of each ticket whose \`Landing: \` line \`git diff refs/remotes/<remote>/<target>...<push-tip> -- ${NOTES}\` adds.`,
     );
   });
+
+  it("R-51-56: after a rewrite, a working branch that still holds a removed commit is cut again", () => {
+    holds(
+      setup(),
+      "Then run this section again. Then cut each working branch again for which " +
+        "`git merge-base --is-ancestor $(git merge-base <branch> refs/heads/<target>-before-rewrite) refs/heads/<target>` exits `1`, " +
+        "and carry over only its own commits.",
+    );
+  });
 });
