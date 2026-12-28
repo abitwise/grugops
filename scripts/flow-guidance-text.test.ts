@@ -5708,7 +5708,8 @@ describe("step 8 lands under the integration-branch model only behind the base c
       "Push with `git push <remote> <push-tip>:refs/heads/<target>`.",
       "The full name decides where the push goes, whatever the branch tracks.",
       "Choosing the model is the permission for this push, and `delivery.push_main` stays `false`.",
-      "A rejected push is handled as the `local-main` paragraph says.",
+      // Re-pinned 2026-12-28, plan 51-20 (R-51-58): the sentence goes on with the one case that is no rejection.
+      "A rejected push is handled as the `local-main` paragraph says, unless",
     ]);
     expect(model().indexOf("git push")).toBeGreaterThan(model().indexOf("The base checks come before every landing"));
     expect(model()).toContain("Never force-push, in any form.");
@@ -7705,6 +7706,13 @@ describe("the last red-team pass: one sentence for each attack that got through 
     holds(
       model(),
       "Put back each `push_main` line that `git log -p -U0 --format=%h -i -G'push_main' B..T -- memory-bank/plans/tickets/<ID>.md` shows as removed, because a squash hides it.",
+    );
+  });
+
+  it("R-51-58: a push that another session already made counts as pushed", () => {
+    holds(
+      model(),
+      "A rejected push is handled as the `local-main` paragraph says, unless a new fetch shows that `<remote>/<target>` holds `<push-tip>`: then it is pushed.",
     );
   });
 });
