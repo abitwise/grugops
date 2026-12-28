@@ -4,17 +4,17 @@ milestone: v3.2
 milestone_name: Branching, safe runs and roadmap
 current_phase: 51
 current_phase_name: Branching model
-status: executing
-stopped_at: Completed 51-20-PLAN.md
-last_updated: "2026-12-28T00:36:21.489Z"
+status: verifying
+stopped_at: Completed 51-21-PLAN.md
+last_updated: "2026-12-28T01:30:34.367Z"
 last_activity: 2026-12-27
 last_activity_desc: Phase 51 execution started
-state_head: c57c9d25deeb43110fc07d5085f0f2da0478cf4b
+state_head: 9b52eb3ba652743cb23f43779dccbebcdfed8f68
 progress:
   total_phases: 5
   completed_phases: 1
   total_plans: 69
-  completed_plans: 68
+  completed_plans: 69
   percent: 20
 ---
 
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-12-25 after Phase 50)
 
 Phase: 51 (Branching model) — EXECUTING
 Plan: 21 of 21
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-12-27 — Phase 51 execution started
 
 
@@ -1112,6 +1112,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 51 P18 | 38min | 3 tasks | 10 files |
 | Phase 51 P19 | 19min | 2 tasks | 9 files |
 | Phase 51 P20 | 34min | 2 tasks | 8 files |
+| Phase 51 P21 | 53min | 2 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -3225,6 +3226,8 @@ Recent decisions affecting current work:
 - [Phase 51]: Plan 51-19: the guide asks for a host rule against force pushes and deletions on the integration branch and the batch branches; no ask rule was added, because D-15 settles them (R-51-15)
 - [Phase 51]: The release check also asks whether the landing line stands in the release; this closes what was left of R-51-20 and R-51-40 (51-20)
 - [Phase 51]: The last red-team pass found 14 gaps, none critical or high: 12 fixed, R-51-61 and R-51-64 deferred, none for the human (51-20)
+- [Phase 51]: Plan 51-21: the closing run on the gap round's text has 17171 tests, 0 failed and no new failure against the baseline; every requirement has a proof from that run
+- [Phase 51]: Plan 51-21: nothing is asked of a human now; PA-7 to PA-17 stay open and go to the phase UAT, together with the two manual checks
 
 ### Pending Todos
 
@@ -3682,8 +3685,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-28T00:36:19.976Z
-Stopped at: Completed 51-20-PLAN.md
+Last session: 2026-12-28T01:30:32.890Z
+Stopped at: Completed 51-21-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
