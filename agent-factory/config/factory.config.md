@@ -356,7 +356,7 @@ The `delivery` object sets how finished work lands. Every key is optional; any o
 |-------|------------------|-----------------|------------------------------------------------------|
 | `model: trunk` | `flow: local-main` and `merger: agent` | `flow: pr`, `merger: human` and any `pr_base` | The `target` branch, only with `push_main: true`. |
 | `model: github-flow` | Nothing more. An absent `flow` counts as `pr`. | `flow: local-main`, `push_main: true` and any `pr_base` | Nothing. |
-| `model: integration-branch` | `flow: local-main`, `merger: agent` and `pr_base`, with `target` as the integration branch | `flow: pr`, `merger: human`, `push_main: true`, no `pr_base`, a `pr_base` that is `target` in any letter case, and a `target` or `pr_base` that is `grugops` or starts with `refs/`, `heads/`, `remotes/` or `grugops/` | The `target` branch and the batch branches, which carry landed work to `pr_base`. |
+| `model: integration-branch` | `flow: local-main`, `merger: agent` and `pr_base`, with `target` as the integration branch | `flow: pr`, `merger: human`, `push_main: true`, no `pr_base`, a `pr_base` that is `target` in any letter case, one of the two that starts with the other one and a `/`, and a `target` or `pr_base` that is `grugops` or starts with `refs/`, `heads/`, `remotes/` or `grugops/` | The `target` branch and the batch branches, which carry landed work to `pr_base`. |
 
 `model` is a label that is checked and never fills in a key. With no `model` the setting works as before, and it describes a model by its flow: `flow: local-main` reads as trunk and `flow: pr` as github-flow. No permission comes from that description.
 
