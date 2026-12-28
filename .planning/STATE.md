@@ -5,7 +5,7 @@ milestone_name: Branching, safe runs and roadmap
 current_phase: 51
 current_phase_name: Branching model
 status: executing
-stopped_at: context exhaustion at 75% (2026-12-28)
+stopped_at: Phase 51 second gap round planned (51-22 to 51-26); next: execute-phase 51 --gaps-only
 last_updated: "2026-12-28T20:31:27.830Z"
 last_activity: 2026-12-27
 last_activity_desc: Phase 51 execution started
@@ -3686,7 +3686,7 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 ## Session Continuity
 
 Last session: 2026-12-28T20:31:25.717Z
-Stopped at: context exhaustion at 75% (2026-12-28)
+Stopped at: Phase 51 second gap round planned (51-22 to 51-26); next: execute-phase 51 --gaps-only
 Resume file: None
 
 ## Operator Next Steps
