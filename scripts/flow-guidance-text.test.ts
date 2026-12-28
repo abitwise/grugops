@@ -7683,4 +7683,12 @@ describe("the last red-team pass: one sentence for each attack that got through 
       `So \`git grep -q '^Landing: <ID> <S>' <release-commit> -- ${NOTES}\` exits \`0\` too, with the S of that landing, or the ticket stays out.`,
     );
   });
+
+  it("R-51-55: the look for held tickets takes in a ticket whose file the range does not change", () => {
+    holds(
+      model(),
+      "It finds a file that only a merge commit changed. " +
+        `Add the file of each ticket whose \`Landing: \` line \`git diff refs/remotes/<remote>/<target>...<push-tip> -- ${NOTES}\` adds.`,
+    );
+  });
 });
