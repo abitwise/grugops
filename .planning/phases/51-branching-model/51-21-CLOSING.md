@@ -123,3 +123,56 @@ The text cases show what the workflows say, not that an agent follows them. The 
 ## Manual checks for the phase UAT
 
 Status of both: **open**. No agent ran them, and no result is written here. The steps stand in `51-14-CLOSING.md` under the same heading. The programs that they call have not changed since that file was written: the installer, the ask rules, the reading of `delivery` and the host check (`git diff --quiet 5a4afc24 b154c10c` on these files, exit 0).
+
+## New since the ruling
+
+**No answer is needed now.** The 30 items that you wanted fixed first are fixed, some with a limit below. The last search for ways around the rules found 14 points: none critical or high, 12 fixed, 2 deferred. Your ruling of 2026-12-27 stands in `51-14-RULINGS.md`.
+
+Two checks that only a person can do wait for the phase's acceptance test: a real merge of a batch, and the prompts in a live session.
+
+Words used here: "this model" is `integration-branch`. A batch is a group of finished tickets that goes to the protected branch in one pull request. The git host runs a CI file by itself.
+
+### Needs your answer
+
+none
+
+### Choices the planner made for you
+
+All eleven are open, and nobody has accepted them. The texts follow the first choice. Only PA-10 and PA-15 also hold without this model.
+
+- PA-7: every file under `.github`, and every other path that CI runs from, counts as a CI file. Other choice: only the workflow files.
+- PA-8: a ticket with its own pull request that changes a CI file waits for you twice, before the push and at the merge. Other choice: only at the merge.
+- PA-9: when you merge a ticket on your machine, you land exactly the commit that was checked. Other choice: your usual merge style, unchecked.
+- PA-10: `merger: human` in a ticket means that you run the local merge, in every repository that merges locally. Other choice: such a ticket gets a pull request.
+- PA-11: no agent lands a ticket that changes the Claude Code settings or loosens a checkpoint. You bring it in by a pull request to the protected branch. Other choice: you merge the ticket.
+- PA-12: a batch branch without a pull request is never used again. The agent asks you once and takes the next number. Other choice: use it when it holds only landed work.
+- PA-13: other commits from the setup wait on their own branch until you say how they come over. Other choice: put them into the first pull request.
+- PA-14: work that was taken back is found by the word "revert" in a commit message, and its ticket stays out of the release until you decide. Other choice: compare the files, with more false alarms.
+- PA-15: text in a ticket or a comment changes no gate, no setting and no merger, in every repository. Other choice: only under this model.
+- PA-16: a setting that stands twice in the configuration stops the landing. Other choice: the last one counts.
+- PA-17: any line in a ticket file that names `push_main` holds the ticket back. Other choice: only a line under `## Delivery`.
+
+### Limits that stay
+
+- These fixes are text that an agent has to follow. Nobody tested whether an agent does, and nothing ran on a real git host (all 30 items).
+- A changed script that an existing CI file calls is not found. An agent can land it, and it can run on the host (R-51-52).
+- Work that was taken back by hand, without the word "revert" and with its landing note left in place, is still named in the release (R-51-20).
+- A landing note that came in with the wrong ticket before the fix stays (R-51-40).
+- A key written with an escape sequence, such as `pr_\u0062ase`, is not found (R-51-26).
+- The validator does not report a setting that stands twice (R-51-25).
+- Somebody deleted the integration branch on the host. A clone does not notice lost work if a pruning fetch (`git fetch --prune`) removed its old copy, or if it never fetched after the merge on the host. When nothing is lost, the next push makes the branch again without a word (R-51-19).
+- Somebody only took commits off that branch on the host. After a plain fetch, the next push can bring them back without a word (R-51-29).
+- Between the look for a free batch number and the push, another session can make that branch. The push then moves it, and the agent stops only afterwards (R-51-07).
+- A line that only talks about `push_main`, anywhere in a ticket file, also holds the ticket until you say a word. Only a plain `push_main: true` does not (R-51-41).
+- A hold that one merge brings and the next one removes, both before a push, is not found (R-51-28).
+- Auto-merge on a batch is reported once per daily sweep. The host can merge before that (R-51-11).
+- Only the check after a batch merge notices a clone without the full history (R-51-24).
+- An agent on an administrator account can switch the host's rules off (R-51-16).
+- The host check does not see which key git pushes with (R-51-14).
+- `git push --mirror` still writes extra entries to the host without a prompt. The host rule against deletions was tried only on a local copy (R-51-15).
+- Three spellings of a merge get no prompt, such as `gh api`. This was read, not measured (R-51-42).
+
+### Deferred
+
+- Nobody can see on the integration branch which person merged a ticket with a CI file (R-51-61, low).
+- An agent can refuse an ordinary ticket that changes a gate, such as "raise the coverage threshold" (R-51-64, low). It touches PA-15.
