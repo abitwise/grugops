@@ -66,7 +66,7 @@ In (a) and (c) no ticket lands until the sync is done. In (b) alone work goes on
 
 - Record the `observation` and name the owner as in the human sync. Show the human the list of the second branch check, and ask whether that work stays or goes. Without a local `<target>`, start that list at `refs/remotes/<remote>/<pr_base>`. Run no `git fetch <remote>` before the answer, because it can remove the old copy.
 - The work stays: the human runs `git switch <target>` and `git merge refs/remotes/<remote>/<target>`. Without a local `<target>`, `git switch --no-track -c <target> refs/remotes/<remote>/<target>` is enough.
-- The work goes: the human runs `git branch --no-track <target>-dropped refs/remotes/<remote>/<target>`, which keeps the commits under another name. Then the human runs `git update-ref -d refs/remotes/<remote>/<target>`. The second branch check then passes.
+- The work goes: the human runs `git branch --no-track <target>-dropped refs/remotes/<remote>/<target>`, which keeps the commits under another name. Only after its exit `0`, the human runs `git update-ref -d refs/remotes/<remote>/<target>`. When the name is taken, add a number to it. The second branch check then passes.
 - An agent runs none of these commands.
 - Record a `decision` note, stamped with that human, with the answer and both commits. Then run this section again.
 

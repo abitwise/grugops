@@ -7434,7 +7434,8 @@ describe("the gap round: one push address, and a remote branch that is gone or w
       "- The work stays: the human runs `git switch <target>` and `git merge refs/remotes/<remote>/<target>`.",
       "Without a local `<target>`, `git switch --no-track -c <target> refs/remotes/<remote>/<target>` is enough.",
       "- The work goes: the human runs `git branch --no-track <target>-dropped refs/remotes/<remote>/<target>`, which keeps the commits under another name.",
-      "Then the human runs `git update-ref -d refs/remotes/<remote>/<target>`.",
+      // Re-pinned 2026-12-28, plan 51-20 (R-51-59): the copy goes only after the other name exists.
+      "Only after its exit `0`, the human runs `git update-ref -d refs/remotes/<remote>/<target>`. When the name is taken, add a number to it.",
       "The second branch check then passes.",
       "- An agent runs none of these commands.",
       "- Record a `decision` note, stamped with that human, with the answer and both commits. Then run this section again.",
@@ -7713,6 +7714,14 @@ describe("the last red-team pass: one sentence for each attack that got through 
     holds(
       model(),
       "A rejected push is handled as the `local-main` paragraph says, unless a new fetch shows that `<remote>/<target>` holds `<push-tip>`: then it is pushed.",
+    );
+  });
+
+  it("R-51-59: the old copy goes only after its commits have another name", () => {
+    holds(
+      setup(),
+      "which keeps the commits under another name. " +
+        "Only after its exit `0`, the human runs `git update-ref -d refs/remotes/<remote>/<target>`. When the name is taken, add a number to it.",
     );
   });
 });
