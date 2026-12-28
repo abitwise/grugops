@@ -7700,4 +7700,11 @@ describe("the last red-team pass: one sentence for each attack that got through 
         "and carry over only its own commits.",
     );
   });
+
+  it("R-51-57: a hold that the ticket's own branch took out goes back in before the landing", () => {
+    holds(
+      model(),
+      "Put back each `push_main` line that `git log -p -U0 --format=%h -i -G'push_main' B..T -- memory-bank/plans/tickets/<ID>.md` shows as removed, because a squash hides it.",
+    );
+  });
 });
