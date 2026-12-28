@@ -358,7 +358,7 @@ Plans:
   4. Under `integration-branch`, Workflow 05's stricter-of-two delivery read takes the fetched base branch as a third input, and an agent never lands a branch that changes `model`, `pr_base` or `target` (BRANCH-02, BRANCH-06)
   5. `install/README.md` §5 gives the git-host setup for each model, including the solo-owner approval limit and the ask rules that still cover pushes to `pr_base`; Workflows 00 and 20 say who fills a bootstrap `UNKNOWN - verify` stack item after a named human lifts the floor stop and how it is recorded, and Workflow 00 drafts `greenfield-plan.md` before writing into it (BRANCH-09, TIDY-02)
 
-**Plans:** 21/21 plans executed
+**Plans:** 21/26 plans executed
 
 Plans:
 **Wave 1**
@@ -423,6 +423,21 @@ Plans:
 
 **Wave 21** *(blocked on Wave 20 completion)*
 - [x] 51-21-PLAN.md — the closing run against the baseline, the proof per requirement, and one short list for the human (BRANCH-01 to BRANCH-09, TIDY-02)
+
+**Wave 22** *(blocked on Wave 21 completion; gap closure round 2: 51-VERIFICATION, the open findings of 51-REVIEW, and two missing pins)*
+- [ ] 51-22-PLAN.md — tracer: without `delivery.target` and without a local `main` a ticket lands on the repository's own default branch (D-25), and in a new clone every route makes the landing branch before its first command reads it or starts from it (BRANCH-02, BRANCH-03, BRANCH-09)
+
+**Wave 23** *(blocked on Wave 22 completion)*
+- [ ] 51-23-PLAN.md — the two verification gaps: a resolved conflict stays resolved when the base moves again, and an epic whose last ticket was merged on the host makes the batch due; the merge of a held ticket is not the word for the batch (D-26) (BRANCH-03, BRANCH-04, BRANCH-05)
+
+**Wave 24** *(blocked on Wave 23 completion)*
+- [ ] 51-24-PLAN.md — every text that says what holds without a setting names the default branch (D-25), and a `target` and `pr_base` that git cannot hold together are refused by name (BRANCH-02, BRANCH-08)
+
+**Wave 25** *(blocked on Wave 24 completion)*
+- [ ] 51-25-PLAN.md — the ask rules arrive in the pull request of the setting, the two missing pins of the guide, and the changelog (BRANCH-08, BRANCH-09)
+
+**Wave 26** *(blocked on Wave 25 completion)*
+- [ ] 51-26-PLAN.md — the closing run against plan 51-21, the list of added commands, the fix report and the review disposition (BRANCH-02 to BRANCH-05, BRANCH-08, BRANCH-09)
 
 **Notes**: The maintainer's open pain and the milestone's safety-invariant phase; budget 47.1-scale review. `model` is a checked label over `flow`, `merger`, `target` and `push_main` in `install/delivery.ts`, which stays the single `delivery` grammar authority, never a second source of behaviour. Never reuse `push_main: true` for this (it drops every `git push` ask row); the pull request to the base is human-merged by fixed rule, not by a `merger` value. Under `integration-branch` both stricter-read inputs are agent-writable, hence the fetched base as a third input. A squash-only or linear-history base is reported as a conflict, because squash merges break a long-lived integration branch and the usual "fix" is a force push. `host-protection.js` reports `unprotected`, never `protected`, for a private repository on GitHub Free. Claude Code starts `isolation: worktree` from the default branch, not the integration branch, so Workflow 04 checks the merge-base before the first commit; the other five hosts are `UNKNOWN - verify`. WR-10 and WR-04 ride here because they edit the same Workflow 00 text. Decide in discuss-phase: the protected-base field name (`pr_base` recommended, matching `target`) and the integration pull request head while under review (default: recommend the host's "dismiss stale approvals" and "require last push approval", and cut a `grugops/batch-<n>` branch only if a freeze proves necessary). GitFlow stays out (BRANCH-F1). Research flag: the squash-merge hazard on a long-lived integration branch, ruleset and merge-method facts, how each host picks a worktree base, the solo-owner approval limit (whether a bot or GitHub App identity is the fix is `UNKNOWN - verify`), and the three-input stricter read.
 
