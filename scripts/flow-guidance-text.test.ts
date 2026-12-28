@@ -6029,7 +6029,10 @@ describe("the protected base, the push permission and the ticket lines under the
 
   it("PA-3: the hold covers every branch that carries the landing, until a named human says otherwise, and the contract says why", () => {
     expect(BOARD).toContain(
-      "While the integration branch holds that landing and the remote one does not, three branches are not pushed: the integration branch, a batch branch, and a later ticket branch that carries the landing. " +
+      // Re-pinned 2026-12-28, plan 51-23 (51-WR-05, 51 D-26): a batch branch stood among three branches that were free after a
+      // human's merge on the host.
+      "While the integration branch holds that landing and the remote one does not, two branches are not pushed: the integration branch, and a later ticket branch that carries the landing. " +
+        "A batch branch that carries the landing is not pushed either, also when the remote integration branch holds it. " +
         // 2026-12-27, plan 51-14 (R-51-21): how far that word reaches.
         "The hold lasts until a named human says that this ticket may be pushed. " +
         "That word covers this landing only: a ticket that lands again is held again. " +
@@ -6613,7 +6616,8 @@ describe("Workflow 21 takes a batch to the base through a pull request a human m
       "The base or the head of the pull request is not the expected one, or auto-merge is on",
     ]);
     expect(stops[0]).toContain("The way out is `## Setup`.");
-    expect(stops[2]).toContain("until a named human releases that ticket. No other word stands in for it.");
+    // Re-pinned 2026-12-28, plan 51-23 (51-WR-05, 51 D-26): the merge of its own pull request is no such word either.
+    expect(stops[2]).toContain("until a named human releases that ticket. No other word stands in for it, and neither does the merge of its own pull request.");
     expect(stops[6]).toContain("Name what the host shows, and leave the setting to the human. The batch is not moved while auto-merge is on.");
     expect(WF21).not.toContain("`checkpoint:");
   });
@@ -7998,5 +8002,38 @@ describe("the second gap round: base changes, the epic trigger and a held ticket
       "Read `createdAt` and `autoMergeRequest` of the open pull request.",
     ]);
     expect(report).not.toMatch(/`(?:git (?:push|merge)|gh pr (?:merge|create))\b/);
+  });
+
+  it("51-WR-05: the board contract, Workflow 05 and Workflow 21 each say that a human's merge of a held ticket ends the hold for the integration branch only, and that the batch waits for the word (51 D-26, T-51-117)", () => {
+    const board = readFileSync(join(ROOT, "agent-factory/contracts/board.md"), "utf8").replace(/\s+/g, " ");
+    inOrder(board, [
+      "A ticket with both `flow: pr` and `push_main: false` waits until a named human merges its pull request or releases the hold.",
+      "That merge ends the hold for the integration branch only.",
+      "The batch into `pr_base` still waits until a named human says that this ticket may be pushed.",
+    ]);
+    inOrder(paragraph("`delivery.model: integration-branch`.**"), [
+      "For a ticket with its own pull request, the word covers that pull request.",
+      "A human's merge of that pull request is not this word.",
+      "It ends the hold for the integration branch only, and the batch still waits for the word.",
+      "The word covers only this landing, never later work of the same ticket.",
+    ]);
+    inOrder(route(), [
+      "The ticket waits as `AWAITING_HUMAN_MERGE` until a named human merges it or releases the hold.",
+      "The Orchestrator tells the human that the merge alone does not let the ticket into a batch.",
+      "After a merge on the host, the remote `target` is ahead.",
+    ]);
+    inOrder(step(WF21, 5), [
+      "A held ticket in either range is a stop.",
+      "A ticket whose own pull request a human merged is still held in this second range.",
+      "Name it to the human, and ask for the word that releases it.",
+    ]);
+  });
+
+  it("51-WR-05: the board contract does not tie a batch branch to the state of the remote integration branch", () => {
+    const board = readFileSync(join(ROOT, "agent-factory/contracts/board.md"), "utf8").replace(/\s+/g, " ");
+    expect(board).not.toContain("three branches are not pushed");
+    const tied = board.split(/(?<=\.) /).filter((sentence) => sentence.startsWith("While the integration branch holds that landing"));
+    expect(tied).toHaveLength(1);
+    expect(tied[0]).not.toContain("batch");
   });
 });

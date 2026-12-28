@@ -38,7 +38,9 @@
 //   it (51-22; 51-WR-03);
 // - the question whether a ticket brings base changes, also when the base moved on after the ticket took it in (51-23; 51-WR-01);
 // - an epic whose last ticket was merged on the host, one whose tickets landed in two places, and one that an earlier batch
-//   carried (51-23; 51-WR-02).
+//   carried (51-23; 51-WR-02);
+// - a held ticket whose own pull request a human merged: free for the integration branch, still held for a batch (51-23;
+//   51-WR-05, 51 D-26).
 //
 // Git itself is under test here, not code of this repository, so no case was red before some code existed.
 //
@@ -3065,6 +3067,64 @@ describe("the last ticket of an epic makes the batch due, wherever it was merged
       { epic: "E-1", finished: true, reason: false },
       { epic: "E-2", finished: true, reason: true },
     ]);
+  });
+});
+
+// Plan 51-23 (2026-12-28; WR-05 of 51-REVIEW.md): the user decided in 51 D-26 that a human's merge of a held ticket's own pull
+// request ends the hold for the integration branch only. The looks answered that way before; the board contract did not.
+describe("a human merged the own pull request of a held ticket (51-23; 51-WR-05, 51 D-26, T-51-117)", () => {
+  const FROM_BASE = "refs/remotes/<remote>/<pr_base>..<push-tip>";
+  const LATER = "grugops/ticket-to-pr-T-3";
+  const CONTRACT = readFileSync(join(import.meta.dirname, "..", "agent-factory", "contracts", "board.md"), "utf8").replace(/\s+/g, " ");
+
+  /** T-2 asks for its own pull request and holds the push. A human merged that pull request, and this clone took it in. */
+  const merged = (): { readonly world: World; readonly work: string } => {
+    const { world, work } = withModel();
+    const branch = "grugops/ticket-to-pr-T-2";
+    world.git(work, "switch", "-q", "--no-track", "-c", branch, "develop");
+    const S = world.commit(work, { [ticketFile("T-2")]: `${ticketText("ready-for-uat", false)}\n## Delivery\nflow: pr\n${HOLD}\n`, "T-2.txt": "work of T-2\n" }, "work on T-2");
+    world.commit(work, { ".grugops/context/T-2/notes/landing.md": `Landing: T-2 ${S}\n` }, "landing records of T-2");
+    expect(world.run(work, "pushTicket", { "<branch>": branch }).status).toBe(0);
+    const human = world.clone("human", "-b", "develop");
+    world.git(human, "merge", "-q", "--no-ff", "-m", "merge the pull request of T-2", `origin/${branch}`);
+    world.git(human, "push", "-q", "origin", "develop:refs/heads/develop");
+    for (const name of ["fetchBase", "fetchTarget", "takeTargetElsewhere"] as const) expect(world.run(work, name).status, name).toBe(0);
+    return { world, work };
+  };
+
+  it("51-WR-05: the look up to the host's `develop` finds nothing, the look up to `main` still finds the ticket, and only a human's word that covers the commit of the push releases it", () => {
+    const { world, work } = merged();
+    asWritten(["ticketFiles", "ticketDiff", "holdHistory", "laterLanding"]);
+    const tip = { "<push-tip>": world.pushTip(work) };
+    expect(heldTickets(world, work, RANGE, tip)).toEqual([]);
+    expect(changedTickets(world, work, FROM_BASE, tip)).toEqual([ticketFile("T-2")]);
+    expect(heldTickets(world, work, FROM_BASE, tip)).toEqual([ticketFile("T-2")]);
+
+    // The word covers the commit that the look read. No landing of T-2 stands after it, so the ticket is not held again.
+    const later = (covered: string): Answer => world.run(work, "laterLanding", { "<ID>": "T-2", "<covered-tip>": covered, ...tip });
+    expect(later(tip["<push-tip>"])).toEqual({ status: 0, out: "" });
+    // The merge alone is no such word: from the commit before it, the landing is a later one.
+    expect(later(world.at(work, "origin/main")).out).toMatch(/^[0-9a-f]+$/);
+  });
+
+  it("51-WR-05: the board contract and the looks give one answer for each branch: the integration branch and a later ticket branch are free after the merge, a batch branch is not", () => {
+    const { world, work } = merged();
+    world.git(work, "switch", "-q", "--no-track", "-c", LATER, "develop");
+    world.commit(work, { [ticketFile("T-3")]: ticketText("ready-for-uat", false), "T-3.txt": "work of T-3\n" }, "work on T-3");
+    const look = (range: string): string => (heldTickets(world, work, range, { "<branch>": LATER }).includes(ticketFile("T-2")) ? "not pushed" : "free");
+    /** The contract keeps a branch back while the remote integration branch lacks the landing, or names it for afterwards too. */
+    const afterwards = CONTRACT.includes("A batch branch that carries the landing is not pushed either, also when the remote integration branch holds it.");
+    const table = [
+      { branch: "the integration branch", look: look(RANGE), contract: "free" },
+      { branch: "a later ticket branch", look: look("refs/remotes/<remote>/<target>..<branch>"), contract: "free" },
+      { branch: "a batch branch", look: look(FROM_BASE), contract: afterwards ? "not pushed" : "free" },
+    ];
+    expect(table.map(({ branch, look: found }) => `${branch}: ${found}`)).toEqual([
+      "the integration branch: free",
+      "a later ticket branch: free",
+      "a batch branch: not pushed",
+    ]);
+    for (const { branch, look: found, contract } of table) expect(`${branch}: ${contract}`).toBe(`${branch}: ${found}`);
   });
 });
 
