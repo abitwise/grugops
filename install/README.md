@@ -2398,8 +2398,9 @@ grugops only reads it.
 
 ##### `github-flow`
 
-Protect the branch your pull requests target (`delivery.target`, `main` by default) with the branch
-checklist above. When an agent merges (`delivery.merger: agent`), also require status checks on that
+Protect the branch your pull requests target with the branch checklist above. It is
+`delivery.target`. Without that key it is `main`, or your default branch where no local `main`
+exists. When an agent merges (`delivery.merger: agent`), also require status checks on that
 branch, so that the host decides whether the merge goes through. GitHub documents that all required
 status checks must pass before a change is merged into the branch
 ([Available rules for rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets)).
@@ -2481,10 +2482,11 @@ do not say, and grugops has not tried it on a host. No grugops text gives an age
 push. On Claude Code the ask rules described in (b) cover its usual spellings, and they are not a
 security boundary. To know the answer for your settings, try it in a scratch repository.
 
-**The clone.** Let the agent work in a clone that holds the base branch. A clone of the integration
-branch made with `git clone --single-branch` leaves the base out. So does one made with
-`git clone --depth`, which leaves out the older history too. The agent then has no copy of the
-setting you merged. It cannot notice when somebody takes the model out of the two copies that agents
+**The clone.** A new clone has no local integration branch yet. The agent makes it from the one on the
+host before its first ticket, and you do nothing for it. Let the agent work in a clone that holds the
+base branch. A clone of the integration branch made with `git clone --single-branch` leaves the base
+out. So does one made with `git clone --depth`, which leaves out the older history too. The agent then
+has no copy of the setting you merged. It cannot notice when somebody takes the model out of the two copies that agents
 can write, on the integration branch and on the working branch. To repair such a clone, run
 `git remote set-branches --add <remote> <pr_base>` and then `git fetch <remote>`. After `--depth`, run
 `git fetch --unshallow <remote>` as well. A full clone made
