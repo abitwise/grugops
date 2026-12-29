@@ -5997,7 +5997,8 @@ describe("the protected base, the push permission and the ticket lines under the
       "`{ main, master }`",
       // Re-pinned 2026-12-28, plan 51-24 (51-CR-01, 51 D-25): "(default `main`)" was the only answer without the key.
       "Add the delivery target as well: `delivery.target` in the same config is always in the set, whatever `delivery.flow` says.",
-      "Without that key it is the branch Workflow 05 step 7 finds: `main`, or the repository's default branch where no local `main` exists.",
+      // Re-pinned 2026-12-29, plan 51-27 (51-W-2, 51 D-28): the remote's `main` counts too.
+      "Without that key it is the branch Workflow 05 step 7 finds: `main`, or the repository's default branch where neither this clone nor its remote has a `main`.",
       "Add the protected base in the same way: `delivery.pr_base` in the same config, when it is set, is always in the set too, whatever its name is.",
     ]) {
       expect(guard.includes(sentence), `the convention does not say "${sentence}"`).toBe(true);
@@ -8157,23 +8158,24 @@ describe("the second gap round: every text gives one answer without a setting (p
     return found[0] as string;
   };
 
+  // The cases of this describe were re-pinned 2026-12-29, plan 51-27 (51-W-2, 51 D-28): the remote's `main` comes before the default branch.
   it("51-CR-01: Workflow 00, the commit convention and the config reference each say what holds without a local `main`", () => {
     inOrder(step(WF00, 12), [
       "No answer means the default, so write nothing.",
-      "Without a local `main`, work then lands on the repository's default branch, as Workflow 05 step 7 says.",
+      "Work then lands on the branch that Workflow 05 step 7 finds.",
       "Write `delivery` only from a named human's answer.",
     ]);
     inOrder(section(CONVENTION, "(a) Branch guard").replace(/\s+/g, " "), [
-      "Without that key it is the branch Workflow 05 step 7 finds: `main`, or the repository's default branch where no local `main` exists.",
+      "Without that key it is the branch Workflow 05 step 7 finds: `main`, or the repository's default branch where neither this clone nor its remote has a `main`.",
       "If the current branch is protected, **do NOT commit.**",
       "Under the integration-branch model an agent also creates the local `target`",
-      "Without the model, an agent makes only a missing local default branch from its remote copy, as Workflow 05 step 7 says.",
+      "Without the model, an agent makes only a missing local branch, from its fresh remote copy, while no `delivery.target` is written.",
     ]);
     // One code mark only: config-governance-consistency.test.ts reads the marks of this cell as the defaults of the grammar.
-    expect(configLine("| `target` |").split(" | ")[2]).toBe("`main`, or the default branch where no local branch of that name exists");
+    expect(configLine("| `target` |").split(" | ")[2]).toBe("`main`, or the default branch where neither the clone nor its remote has a branch of that name");
     inOrder(configLine("A missing `delivery` object means today's posture"), [
       "`flow: pr`, `merger: human`, `review: agent`, `merge_style: squash`, `push_main: false` and `target: main`, so work lands as a pull request that a human merges.",
-      "In a clone without a local `main`, the repository's default branch takes the place of `main`, as *delivery sub-fields* above says.",
+      "In a repository without a `main`, its default branch takes the place of `main`, as *delivery sub-fields* above says.",
     ]);
   });
 
@@ -8187,11 +8189,12 @@ describe("the second gap round: every text gives one answer without a setting (p
 
     const named = texts.flatMap(({ file, text }) => text.split("\n").filter((l) => l.includes("target: main")).map((line) => ({ file, line })));
     expect(named.length, "a text gives `target: main`, so the check below reads something").toBeGreaterThan(0);
-    const alone = named.filter(({ line }) => !line.includes("In a clone without a local `main`")).map(({ file }) => file);
+    const alone = named.filter(({ line }) => !line.includes("In a repository without a `main`, its default branch")).map(({ file }) => file);
     expect(alone.join(", "), "files that give `target: main` without the exception").toBe("");
 
-    // A text can wrap in the middle of a spelling, so each one is read with its line breaks as spaces.
-    const old = ["(default `main`)", "else `main`", "`main` by default"];
+    // A text can wrap in the middle of a spelling, so each one is read with its line breaks as spaces. The last two gave the answer
+    // of before plan 51-27, which did not look at the remote's `main`.
+    const old = ["(default `main`)", "else `main`", "`main` by default", "where no local `main`", "has no local branch `main`"];
     const still = texts.flatMap(({ file, text }) => old.filter((o) => text.replace(/\s+/g, " ").includes(o)).map((o) => `${file}: ${o}`));
     expect(still.join(", "), "texts that give `main` as the only default").toBe("");
   });
@@ -8199,11 +8202,47 @@ describe("the second gap round: every text gives one answer without a setting (p
   it("51-CR-01: the setup finds the default branch by the one rule of Workflow 05, also beside a local `main`, and makes it before it is written", () => {
     inOrder(setup("The suggested branch and the keys."), [
       "The paragraph on `<target>` under Workflow 05 step 7 says how to find the repository's default branch.",
-      "Look for it here also when a local `main` exists.",
-      "When this clone lacks that default branch, make it as that step says, before you write it as `target`.",
+      "Look for the default branch itself here, also when a `main` exists in this clone or on the remote.",
+      "When this clone lacks that branch, make it as that step says for a missing `<target>` in case (1), before you write it as `target`.",
       "Without an answer there, suggest `main` when `git show-ref --verify --quiet refs/heads/main` exits `0`.",
       "Else ask the human for the name.",
     ]);
+  });
+
+  it("51-W-2: the setup looks for the default branch itself and sends to case (1) of the making, also when Workflow 05 finds a `main`; the convention and the config reference name the remote's `main` before the default branch", () => {
+    const keys = setup("The suggested branch and the keys.");
+    inOrder(keys, [
+      "Look for the default branch itself here, also when a `main` exists in this clone or on the remote.",
+      "make it as that step says for a missing `<target>` in case (1), before you write it as `target`.",
+      "That holds also when the step itself finds a `main`.",
+      "Without an answer there, suggest `main` when",
+    ]);
+    const guard = section(CONVENTION, "(a) Branch guard").replace(/\s+/g, " ");
+    expect(guard).toContain("`main`, or the repository's default branch where neither this clone nor its remote has a `main`.");
+    inOrder(configLine("Without a `target`, work lands on `main`,"), [
+      "when this clone or its remote has a branch of that name.",
+      "Otherwise it lands on the repository's own default branch.",
+      "A clone that has a local `main` asks nothing and uses it, also when the remote has no `main` any more.",
+    ]);
+  });
+
+  it("51-W-2: without the model an agent makes the branch that step 7 found or the default branch of the setup, and no other: case (1) of Workflow 05, the convention and the setup pointer say the same (T-51-156)", () => {
+    const making = WF05.split("\n").filter((l) => l.startsWith("   **When `<target>` is not in this clone.**"));
+    expect(making).toHaveLength(1);
+    const text = making[0] as string;
+    const from = text.indexOf("(1) ");
+    const caseOne = text.slice(from, text.indexOf(" (2) ", from));
+    expect(caseOne).toBe(
+      "(1) No `delivery.target` is written, the integration-branch model is not in force, and the paragraph above or setup (Workflow 00 step 12) found the name.",
+    );
+    // The convention, sentence by sentence to its end: a dropped or an added branch is red.
+    const guard = section(CONVENTION, "(a) Branch guard").replace(/\s+/g, " ").trim();
+    expect(occurrences(guard, "Without the model,")).toBe(1);
+    expect(guard.slice(guard.indexOf("Without the model,")).split(/(?<=\.) (?=[A-Z])/)).toEqual([
+      "Without the model, an agent makes only a missing local branch, from its fresh remote copy, while no `delivery.target` is written.",
+      "It is the branch Workflow 05 step 7 found, or the default branch setup looks up (Workflow 00 step 12).",
+    ]);
+    expect(occurrences(setup("The suggested branch and the keys."), "for a missing `<target>` in case (1)")).toBe(1);
   });
 
   it("51-CR-01: before the first commit the setup suggests the unborn branch, a human makes that commit, and only then the setting is written (T-51-137; PA-20, open)", () => {
@@ -8224,13 +8263,13 @@ describe("the second gap round: every text gives one answer without a setting (p
   });
 
   it("51-CR-01: the config reference says what a missing `target` means with `merger: agent` and with `push_main: true`, before the paragraph on `pr_base` (T-51-134)", () => {
-    const text = configLine("Without a `target`, work lands on `main`.");
+    const text = configLine("Without a `target`, work lands on `main`, when this clone or its remote has a branch of that name.");
     inOrder(text, [
-      "In a clone that has no local branch `main`, it lands on the repository's own default branch.",
-      "Workflow 05 step 7 says how that branch is found. When it cannot be told, the agent stops and asks for `target`.",
-      "Each clone gives its own answer, and one with a local `main` uses `main`.",
+      "Otherwise it lands on the repository's own default branch.",
+      "Workflow 05 step 7 finds that branch, and asks the remote each time. When no branch can be told, the agent stops and asks for `target`.",
+      "So write `target` when your work lands on another branch, such as `develop` beside a `main` for releases.",
       "With `merger: agent` and no `target`, agents merge into the branch found this way, and with `push_main: true` they push it.",
-      "Under `model: integration-branch` the default branch never fills in for a missing `target`.",
+      "Under `model: integration-branch` neither the remote's `main` nor the default branch fills in for a missing `target`.",
     ]);
     expect(CONFIG.indexOf(text)).toBeLessThan(CONFIG.indexOf("\n`pr_base` is the branch the git host protects,"));
     expect(CONFIG.indexOf(text)).toBeGreaterThan(CONFIG.indexOf("### delivery sub-fields"));

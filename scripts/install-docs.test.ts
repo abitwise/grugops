@@ -388,8 +388,16 @@ describe("install/README.md section 5 sets up the host for each branching model 
   it("51-CR-01: the `github-flow` part says which branch to protect, also when `delivery.target` is not set", () => {
     expect(flatPart(modelHeading("github-flow"))).toContain(
       "Protect the branch your pull requests target with the branch checklist above. It is `delivery.target`. " +
-        "Without that key it is `main`, or your default branch where no local `main` exists.",
+        // Re-pinned 2026-12-29, plan 51-27 (51-W-2, 51 D-28): "where no local `main` exists" left out the `main` on the host.
+        "Without that key it is `main`, or your default branch where your repository has no `main`.",
     );
+  });
+
+  it("51-W-2: the `github-flow` part names `main` first, and the default branch only for a repository without one", () => {
+    const text = flatPart(modelHeading("github-flow"));
+    expect(text.split("default branch")).toHaveLength(2);
+    expect(text).toContain("it is `main`, or your default branch where your repository has no `main`.");
+    expect(text).not.toContain("no local `main`");
   });
 
   it("51-WR-03: the guide says that a new clone has no local integration branch, and that the agent makes it", () => {
