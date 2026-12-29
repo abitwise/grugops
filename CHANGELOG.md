@@ -93,10 +93,12 @@ and this project aims to follow [Semantic Versioning 2.0.0](https://semver.org/s
 
 ### Changed
 
-- In a repository without `delivery.target` and without a local branch `main`, a ticket starts from
-  and lands on its own default branch. Before, `main` was taken. With `merger: agent`, agents merge
-  into that branch, and with `push_main: true` they push it. With a local `main` nothing changes. When
-  the default branch cannot be told, the agent stops and asks for `delivery.target`.
+- In a repository without `delivery.target` and without a local branch `main`, the agent asks the
+  remote. A ticket starts from and lands on the remote's `main`, or on the default branch where the
+  remote has no `main`. The answer is the remote's own one of that moment, so a clone follows when the
+  default branch changes on the host. Before, `main` was taken. With `merger: agent`, agents merge into
+  that branch, and with `push_main: true` they push it. With a local `main` nothing changes. When no
+  branch can be told, the agent stops and asks for `delivery.target`.
 - With `delivery.push_main: true`, the agent no longer pushes `target` when that branch tracks another
   protected branch. Before, a `develop` cut from `origin/main` could send its work to `main`. The
   ticket still lands locally, and the agent prints the command that makes the branch track itself.
