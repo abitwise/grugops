@@ -5,16 +5,16 @@ milestone_name: Branching, safe runs and roadmap
 current_phase: 51
 current_phase_name: Branching model
 status: executing
-stopped_at: "Phase 51 third gap round planned (51-27 to 51-29); next: execute-phase 51 --gaps-only"
-last_updated: "2026-12-29T23:21:08.201Z"
+stopped_at: Completed 51-27-PLAN.md
+last_updated: "2026-12-29T23:52:13.261Z"
 last_activity: 2026-12-29
 last_activity_desc: Phase 51 execution started
-state_head: a94a27d8e20cc6ee1c3a2dbfd9398d2676da5dd4
+state_head: 858f66ff7eff2d05f98cb292faed7942c4281db8
 progress:
   total_phases: 5
   completed_phases: 1
   total_plans: 77
-  completed_plans: 74
+  completed_plans: 75
   percent: 20
 ---
 
@@ -30,8 +30,8 @@ See: .planning/PROJECT.md (updated 2026-12-25 after Phase 50)
 ## Current Position
 
 Phase: 51 (Branching model) — EXECUTING
-Plan: 27 of 29
-Status: Executing Phase 51
+Plan: 28 of 29
+Status: Ready to execute
 Last activity: 2026-12-29 — Phase 51 execution started
 
 
@@ -1118,6 +1118,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 51 P24 | 28 min | 3 tasks | 13 files |
 | Phase 51 P25 | 18 min | 2 tasks | 9 files |
 | Phase 51 P26 | 51 min | 2 tasks | 3 files |
+| Phase 51 P27 | 29 min | 3 tasks | 14 files |
 
 ## Accumulated Context
 
@@ -3245,6 +3246,8 @@ Recent decisions affecting current work:
 - [Phase 51]: Plan 51-25: the changelog tells a user what D-25 means for merger agent and push_main true without a target; nobody has asked the human about that consequence by name
 - [Phase 51]: Plan 51-26: the closing run after the second gap round has 17246 tests, 0 failed and 20 skipped, no added command pushes, merges on the host or writes pr_base, and the review disposition shows seven fixed findings
 - [Phase 51]: Plan 51-26: PA-18, PA-19, PA-20, what D-25 means for merger agent and push_main true, and the batch start by the daily sweep are named to the human as open; no human has ruled on them
+- [Phase 51]: Plan 51-27: without a written delivery.target and without a local main, Workflow 05 asks the remote first: its main, else its default branch (D-25, D-28). Copies in the clone count only when the remote does not answer. PA-21 stays open.
+- [Phase 51]: Plan 51-27: a branch name from a remote is checked against the target rule before a command holds it (51-W-1).
 
 ### Pending Todos
 
@@ -3702,8 +3705,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-29T22:23:13.430Z
-Stopped at: Phase 51 third gap round planned (51-27 to 51-29); next: execute-phase 51 --gaps-only
+Last session: 2026-12-29T23:52:11.129Z
+Stopped at: Completed 51-27-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
