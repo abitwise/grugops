@@ -3,6 +3,22 @@ phase: 51
 review: 51-REVIEW.md
 titles: json
 findings:
+  - id: WR-06
+    severity: warning
+    disposition: open
+    title: "The setup commits `.grugops/install.json`, which the install guide says to keep out of git"
+  - id: WR-07
+    severity: warning
+    disposition: open
+    title: "An old clone takes the former default branch, because the rule trusts a stale `origin/HEAD`"
+  - id: WR-08
+    severity: warning
+    disposition: open
+    title: "A new repository without an answer at setup still stops at its first ticket, and the way out it names does not work"
+  - id: IN-02
+    severity: info
+    disposition: open
+    title: "A word given before the merge does not release a held ticket when its pull request is squashed"
   - id: CR-01
     severity: critical
     disposition: fixed
@@ -31,22 +47,26 @@ findings:
     severity: info
     disposition: fixed
     title: "The setting accepts a `target` and a `pr_base` that git cannot hold together"
-open: 0
-total: 7
-recorded: 2026-12-29T01:00:27.091Z
+open: 4
+total: 11
+recorded: 2026-12-29T01:08:55.415Z
 ---
 
 # Phase 51: Code Review Disposition
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
-| CR-01 | critical | fixed | 51-REVIEW-FIX.md |
-| WR-01 | warning | fixed | 51-REVIEW-FIX.md |
-| WR-02 | warning | fixed | 51-REVIEW-FIX.md |
-| WR-03 | warning | fixed | 51-REVIEW-FIX.md |
-| WR-04 | warning | fixed | 51-REVIEW-FIX.md |
-| WR-05 | warning | fixed | 51-REVIEW-FIX.md |
-| IN-01 | info | fixed | 51-REVIEW-FIX.md |
+| WR-06 | warning | open | - |
+| WR-07 | warning | open | - |
+| WR-08 | warning | open | - |
+| IN-02 | info | open | - |
+| CR-01 | critical | fixed | 51-REVIEW-FIX.md (not in the current review) |
+| WR-01 | warning | fixed | 51-REVIEW-FIX.md (not in the current review) |
+| WR-02 | warning | fixed | 51-REVIEW-FIX.md (not in the current review) |
+| WR-03 | warning | fixed | 51-REVIEW-FIX.md (not in the current review) |
+| WR-04 | warning | fixed | 51-REVIEW-FIX.md (not in the current review) |
+| WR-05 | warning | fixed | 51-REVIEW-FIX.md (not in the current review) |
+| IN-01 | info | fixed | 51-REVIEW-FIX.md (not in the current review) |
 
 Dispositions: `open` (recorded, not yet triaged), `fixed`, `skipped`, `deferred`.
 Set `deferred` by hand and put the reason in the Source cell; both are preserved. A `|` in the reason is kept as prose and escaped on the next run.
