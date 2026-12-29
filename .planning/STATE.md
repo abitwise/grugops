@@ -4,17 +4,17 @@ milestone: v3.2
 milestone_name: Branching, safe runs and roadmap
 current_phase: 51
 current_phase_name: Branching model
-status: executing
-stopped_at: Completed 51-25-PLAN.md
-last_updated: "2026-12-29T00:10:42.920Z"
+status: verifying
+stopped_at: Completed 51-26-PLAN.md
+last_updated: "2026-12-29T01:02:30.069Z"
 last_activity: 2026-12-28
 last_activity_desc: Phase 51 execution started
-state_head: ae25d8ddbb3800589afc8b81cc1ed2b4776dad1a
+state_head: cc333683583fb32a4fa7858737bc8968aca3fa30
 progress:
   total_phases: 5
   completed_phases: 1
   total_plans: 74
-  completed_plans: 73
+  completed_plans: 74
   percent: 20
 ---
 
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-12-25 after Phase 50)
 
 Phase: 51 (Branching model) — EXECUTING
 Plan: 26 of 26
-Status: Ready to execute
+Status: All plans executed — ready for verification
 Last activity: 2026-12-28 — Phase 51 execution started
 
 
@@ -1117,6 +1117,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 51 P23 | 33 min | 3 tasks | 8 files |
 | Phase 51 P24 | 28 min | 3 tasks | 13 files |
 | Phase 51 P25 | 18 min | 2 tasks | 9 files |
+| Phase 51 P26 | 51 min | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -3242,6 +3243,8 @@ Recent decisions affecting current work:
 - [Phase 51]: Plan 51-24: the grammar refuses a target and a pr_base of which one starts with the other one and a slash, by one finding that names both keys (51-IN-01)
 - [Phase 51]: Plan 51-25: the human re-runs the installer on the branch of the setting before the commit, and the changed files, such as .claude/settings.json and .grugops/install.json, go into that pull request; the look of Workflow 05 step 8 is unchanged (51-WR-04)
 - [Phase 51]: Plan 51-25: the changelog tells a user what D-25 means for merger agent and push_main true without a target; nobody has asked the human about that consequence by name
+- [Phase 51]: Plan 51-26: the closing run after the second gap round has 17246 tests, 0 failed and 20 skipped, no added command pushes, merges on the host or writes pr_base, and the review disposition shows seven fixed findings
+- [Phase 51]: Plan 51-26: PA-18, PA-19, PA-20, what D-25 means for merger agent and push_main true, and the batch start by the daily sweep are named to the human as open; no human has ruled on them
 
 ### Pending Todos
 
@@ -3699,8 +3702,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-29T00:10:40.964Z
-Stopped at: Completed 51-25-PLAN.md
+Last session: 2026-12-29T01:02:28.131Z
+Stopped at: Completed 51-26-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
