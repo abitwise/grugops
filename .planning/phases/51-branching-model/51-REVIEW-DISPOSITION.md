@@ -5,48 +5,48 @@ titles: json
 findings:
   - id: CR-01
     severity: critical
-    disposition: open
+    disposition: fixed
     title: "A repository without the setting and without a local `main` can no longer start a ticket"
   - id: WR-01
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "A ticket that brings the base in is squashed when the base moves before it lands"
   - id: WR-02
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "The last ticket of an epic that lands through its own pull request does not make the batch due"
   - id: WR-03
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "A new clone under the model stops at its first ticket, and no text leads on"
   - id: WR-04
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "The setup leaves the changed ask rules out of the configuration pull request, and they block the first landing"
   - id: WR-05
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "Two texts disagree on whether merging a held ticket's own pull request ends its hold"
   - id: IN-01
     severity: info
-    disposition: open
+    disposition: fixed
     title: "The setting accepts a `target` and a `pr_base` that git cannot hold together"
-open: 7
+open: 0
 total: 7
-recorded: 2026-12-28T01:42:07.049Z
+recorded: 2026-12-29T01:00:27.091Z
 ---
 
 # Phase 51: Code Review Disposition
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
-| CR-01 | critical | open | - |
-| WR-01 | warning | open | - |
-| WR-02 | warning | open | - |
-| WR-03 | warning | open | - |
-| WR-04 | warning | open | - |
-| WR-05 | warning | open | - |
-| IN-01 | info | open | - |
+| CR-01 | critical | fixed | 51-REVIEW-FIX.md |
+| WR-01 | warning | fixed | 51-REVIEW-FIX.md |
+| WR-02 | warning | fixed | 51-REVIEW-FIX.md |
+| WR-03 | warning | fixed | 51-REVIEW-FIX.md |
+| WR-04 | warning | fixed | 51-REVIEW-FIX.md |
+| WR-05 | warning | fixed | 51-REVIEW-FIX.md |
+| IN-01 | info | fixed | 51-REVIEW-FIX.md |
 
 Dispositions: `open` (recorded, not yet triaged), `fixed`, `skipped`, `deferred`.
 Set `deferred` by hand and put the reason in the Source cell; both are preserved. A `|` in the reason is kept as prose and escaped on the next run.
