@@ -568,6 +568,20 @@ describe("install/README.md section 5 sets up the host for each branching model 
     }
   }
 
+  // Plan 51-25 (2026-12-28): two parts of the guide that no test read (51-VALIDATION.md, "Open Gaps"). Both texts were right before
+  // these cases stood here, so each case was run once with its sentence taken out of the guide, and it failed (51-GAP-FIXES.md).
+  it("BRANCH-09: the github-flow part names the protected branch, and status checks when an agent merges", () => {
+    inOrder(flatPart(modelHeading("github-flow")), [
+      "Protect the branch your pull requests target with the branch checklist above.",
+      "When an agent merges (`delivery.merger: agent`), also require status checks on that branch",
+      "With the approval lines of the checklist, such a merge also waits for a person's approval.",
+    ]);
+  });
+
+  it("BRANCH-09: the ask-rule part says that force pushes and pushes that name the base still prompt", () => {
+    inOrder(flatPart(ASK_RULES), ["Claude Code then asks before a force push", "before a push that names `delivery.pr_base`"]);
+  });
+
   // Plan 51-25 (2026-12-28): the ask rules follow the setting, so the files of the installer travel with it.
   it("51-WR-04: \"The order\" puts the installer on the branch of the configuration, and its files into the one pull request that you merge", () => {
     const text = flatPart(modelHeading("integration-branch"));

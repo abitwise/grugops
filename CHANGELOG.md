@@ -41,16 +41,25 @@ and this project aims to follow [Semantic Versioning 2.0.0](https://semver.org/s
   and that work reaches the protected main branch through one pull request at a time, which a human
   merges. `delivery.pr_base` names that protected branch. Only `integration-branch` uses it, and it is
   required there. The structure validator checks `model` against the other `delivery` keys and refuses
-  a setting that does not fit, by name. A setting without `model` keeps its meaning.
+  a setting that does not fit, by name. A `delivery.target` and a `delivery.pr_base` of which one
+  starts with the other one and a slash, such as `main/next` and `main`, are refused by name too,
+  because git cannot hold both branches. A setting without `model` keeps its meaning.
 - Workflow 21, the integration-branch workflow. When every ticket of an epic has landed, or when a
   human asks, the agent freezes the landed work on a batch branch, `grugops/batch-<n>`, and opens one
-  pull request from it into `delivery.pr_base`. Later landings do not change that pull request. It
-  moves only on a named human's word. After the human's merge, the integration branch follows with a
-  fast-forward when it can. A release then takes in only tickets whose landing commit is in the
-  release commit (Workflow 12). Before each push the agent checks that the host requires a pull request
-  on `delivery.pr_base`, blocks force pushes and deletions there, holds the agent's own account to
-  these rules, and takes a merge commit. When the check cannot tell, nothing is pushed. No agent has
-  run this workflow against a live git host yet, so a live run is `UNKNOWN - verify`.
+  pull request from it into `delivery.pr_base`. The pull request of an epic also opens after the last
+  of its tickets was merged on the host, by a human or an agent. The daily sweep finds such an epic
+  too. Later landings do not change that pull request. It moves only on a named human's word. After
+  the human's merge, the integration branch follows with a fast-forward when it can. A release then
+  takes in only tickets whose landing commit is in the release commit (Workflow 12). Before each push
+  the agent checks that the host requires a pull request on `delivery.pr_base`, blocks force pushes
+  and deletions there, holds the agent's own account to these rules, and takes a merge commit. When
+  the check cannot tell, nothing is pushed. No agent has run this workflow against a live git host
+  yet, so a live run is `UNKNOWN - verify`.
+- Under `integration-branch` a new clone gets its local integration branch from the one on the host
+  before the first ticket, the first worktree or the first report.
+- Under `integration-branch` a ticket that brings changes of `delivery.pr_base` in, for example to
+  resolve a conflict, lands with its history. This also holds when the base moved on before the ticket
+  lands. A squash would bring the same conflict back at the next merge of the base.
 - Under `integration-branch` a human merges every ticket that changes a CI file. In the local flow the
   agent prints one command for that merge. The branch of a ticket with its own pull request is pushed
   only on a human's word, because the push alone can start such a file. The agent looks at the paths a
@@ -64,7 +73,8 @@ and this project aims to follow [Semantic Versioning 2.0.0](https://semver.org/s
 - Under `integration-branch` a ticket is held back from the push when any line of its file names
   `push_main`, in any letter case. Only a line that reads `push_main: true` and nothing else holds
   nothing. While a ticket is held, no push of the integration branch or of a batch branch goes out,
-  until a human says that this ticket may be pushed.
+  until a human says that this ticket may be pushed. A human's merge of a held ticket's own pull
+  request ends the hold for the integration branch only. The batch still waits for a human's word.
 - `tools/grugops/host-protection.js --pr-base <name>` prints one more line,
   `integration-base <name>: met`, `not met` or `UNKNOWN - verify`, with the reasons. The branch is
   also inspected like one named with `--branch`. What the exit codes mean does not change.
@@ -77,9 +87,16 @@ and this project aims to follow [Semantic Versioning 2.0.0](https://semver.org/s
 - Setup asks which branching model the project follows (Workflow 00 step 12, which Workflow 01 uses
   too). A repository that has a `delivery` setting without `model` is not asked. At session start the
   Orchestrator mentions once that the models exist, and leaves the configuration file as it is.
+  Under `integration-branch` the files the installer changes for the setting go into the same pull
+  request as the setting. In a repository with no commit yet, setup asks a human for an empty first
+  commit when the answer is `github-flow` or `trunk`, so that the branch the setting names exists.
 
 ### Changed
 
+- In a repository without `delivery.target` and without a local branch `main`, a ticket starts from
+  and lands on its own default branch. Before, `main` was taken. With `merger: agent`, agents merge
+  into that branch, and with `push_main: true` they push it. With a local `main` nothing changes. When
+  the default branch cannot be told, the agent stops and asks for `delivery.target`.
 - With `delivery.push_main: true`, the agent no longer pushes `target` when that branch tracks another
   protected branch. Before, a `develop` cut from `origin/main` could send its work to `main`. The
   ticket still lands locally, and the agent prints the command that makes the branch track itself.
