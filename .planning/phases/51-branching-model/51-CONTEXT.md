@@ -52,6 +52,10 @@ A named human picks how the project branches: `trunk`, `github-flow` or `integra
 - **D-26:** When a named human merges a held ticket's own pull request into the integration branch, the hold ends for the integration branch only. The batch into `pr_base` still waits until a named human releases that ticket. All texts say the same. This answers WR-05 of `51-REVIEW.md`.
 - **D-27 [informational]:** The round covers the two verification gaps G-51-01 and G-51-02, the open review findings CR-01, WR-03, WR-04, WR-05 and IN-01, and the two untested passages of `install/README.md` section 5 that `51-VALIDATION.md` names. The four `accept` threats, PA-7 to PA-17 and the deferred items are not part of it and stay open.
 
+### Third gap round (answered by the user in the planning dialog on 2026-12-29)
+- **D-28:** Without a written `delivery.target` and without a local branch `main`, a clone uses `main` when the remote has a branch `main`. The host's default branch counts only when there is no `main`, neither here nor on the remote. So every clone of a repository gives the same answer. The user chose this over the host's default branch and over a stop that asks for the setting. It settles how to read D-25 for the case W-2 of `51-SECURITY.md`; the rest of D-25 stands. The known drawback was named in the dialog: a repository that works on `develop` and keeps `main` for releases gets its tickets on `main` until someone writes `delivery.target`.
+- **D-29 [informational]:** The round covers the verification gap G-51-03 (WR-07), W-2 as D-28 answers it, and the open findings WR-06, WR-08, W-1 and IN-02. The `accept` threats, PA-7 to PA-20 and the deferred items R-51-45, R-51-61 and R-51-64 are not part of it and stay open.
+
 ### Claude's Discretion
 - How the D-01 reading is exposed (a flag, extra output lines or workflow text over the printed rows) without changing the existing verdict or exit codes.
 - The batch branch name format, how `<n>` is chosen, and how "every ticket of an epic has landed" is read from the state files.
