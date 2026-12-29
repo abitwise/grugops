@@ -7811,25 +7811,68 @@ describe("the second gap round: which branch `<target>` is (plan 51-22; 51-CR-01
     }
   };
 
-  it("51-CR-01: one paragraph gives the branch, in the order written value, local `main`, remote `HEAD`, question to the remote, no remote, no answer, model", () => {
+  // Re-pinned 2026-12-29, plan 51-27 (51-WR-07, 51-W-2, 51 D-28): the remote is asked first, and the copies in this clone come after it.
+  it("51-CR-01: one paragraph gives the branch, in the order written value, local `main`, question to the remote, the copies in this clone, no remote, no answer, model", () => {
     inOrder(which(), [
       "Each workflow that says `<target>` or `delivery.target` means the branch this paragraph gives.",
       "A written `delivery.target` always wins.",
       "Without one, run `git show-ref --verify --quiet refs/heads/main`.",
       "Exit `0` means that `<target>` is `main`, and nothing more is asked.",
-      "On exit `1`, `<target>` is the repository's own default branch.",
-      "In a repository with a remote, `<remote>` is `origin` here, else the only remote.",
-      "`git symbolic-ref --quiet refs/remotes/<remote>/HEAD` prints `refs/remotes/<remote>/<name>`.",
-      "When it prints nothing, or this clone holds no copy of that branch, run `git ls-remote --symref <remote> HEAD`.",
+      "On exit `1`, a repository with a remote goes by what the remote has now.",
+      "`<remote>` is `origin` here, else the only remote.",
+      "Run `git ls-remote --symref <remote> HEAD refs/heads/main`.",
+      "On any other exit the remote did not answer, and the copies in this clone count.",
       "In a repository without a remote, two names count: `master`, and the one `git config --get init.defaultBranch` prints.",
+      "`<target>` is the one of them that `git show-ref --verify --quiet refs/heads/<name>` finds.",
       "Two found branches are no answer, and neither are several remotes without an `origin`.",
-      "A branch this clone holds no copy of is no answer.",
       "Without an answer, make no branch, land nothing and push nothing.",
       "The Orchestrator tells the human that a named human sets `delivery.target`, and work then goes on.",
-      "While that model is in force, the default branch never fills in for a missing `target`: it is a missing check.",
+      "While that model is in force, neither the remote's `main` nor the default branch fills in for a missing `target`: it is a missing check.",
     ]);
+    // The next paragraph fetches a branch that this clone holds no copy of, so such a branch is an answer now.
+    expect(which()).not.toContain("holds no copy of");
     expect(WF05.indexOf(which())).toBeLessThan(WF05.indexOf(missing()));
     expect(WF05.indexOf(missing())).toBeLessThan(WF05.indexOf("   **Whether the integration-branch model is in force.**"));
+  });
+
+  it("51-WR-07: the remote's own answer comes first, and the copies in this clone count only when the remote does not answer (T-51-138, T-51-142)", () => {
+    inOrder(which(), [
+      "Run `git ls-remote --symref <remote> HEAD refs/heads/main`.",
+      "On exit `0` the remote answered, and only its answer counts.",
+      "the `<name>` in its line `ref: refs/heads/<name>` for `HEAD`.",
+      "With neither line, as on an empty host, there is no answer.",
+      "On any other exit the remote did not answer, and the copies in this clone count.",
+      "`<target>` is `main` when `git show-ref --verify --quiet refs/remotes/<remote>/main` exits `0`.",
+      "Else `git symbolic-ref --quiet refs/remotes/<remote>/HEAD` prints `refs/remotes/<remote>/<name>`.",
+      "That copy can be old, because `git fetch` does not move it.",
+      "In a repository without a remote,",
+    ]);
+  });
+
+  it("51-W-2: the remote's `main` comes before its default branch, by its exact name, and neither fills in while the integration-branch model is in force (51 D-28, T-51-140, T-51-143)", () => {
+    inOrder(which(), [
+      "A written `delivery.target` always wins.",
+      "Exit `0` means that `<target>` is `main`, and nothing more is asked.",
+      "A line with exactly `refs/heads/main` after the commit id means that `<target>` is `main`.",
+      "Git also prints a longer name that ends the same way, and that one does not count.",
+      "Without a `main` there, `<target>` is the remote's default branch,",
+      "While that model is in force, neither the remote's `main` nor the default branch fills in for a missing `target`: it is a missing check.",
+    ]);
+  });
+
+  it("51-WR-07: a missing branch is made without the model only for the name that step 7 or the setup found, after two exits `0`, and a written `delivery.target` is a stop (T-51-141, T-51-156; PA-19 and PA-21, open)", () => {
+    inOrder(missing(), [
+      "(1) No `delivery.target` is written, the integration-branch model is not in force, and the paragraph above or setup (Workflow 00 step 12) found the name.",
+      "In both cases, first ask the remote for the branch and fetch it, with the two commands of the third copy below.",
+      "Otherwise any exit but `0` of either command is a stop that names `<target>`, so no old copy becomes a branch.",
+      "After both exits `0`, run `git branch <target> refs/remotes/<remote>/<target>`.",
+      "In every other case stop and name `<target>`. A written `delivery.target` without that model is such a case.",
+    ]);
+    // The two commands to the remote, where the text sends the reader for them.
+    inOrder(paragraph("The third copy, while the model is in force."), [
+      "run `git ls-remote --exit-code --heads <remote> refs/heads/<target>`.",
+      "run `git fetch <remote> refs/heads/<target>:refs/remotes/<remote>/<target>`.",
+    ]);
   });
 
   it("51-CR-01: a ticket branch is never the answer, whether it is checked out, named so, or the host's default (T-51-112)", () => {
@@ -7853,14 +7896,15 @@ describe("the second gap round: which branch `<target>` is (plan 51-22; 51-CR-01
     ]);
   });
 
+  // Re-pinned 2026-12-29, plan 51-27 (51-WR-07): both cases ask the remote and fetch before a branch is made.
   it("51-WR-03: the branch is made in two cases, and under the model the base's own copy decides before any branch is made (T-51-115)", () => {
     inOrder(missing(), [
       "Make it from the remote copy in two cases.",
-      "(1) The paragraph above found the default branch.",
-      "(2) The integration-branch model is in force, and the base's own copy names the same `target`.",
-      "In case (2), first ask the remote for the branch and fetch it, with the two commands of the third copy below.",
-      "On exit `2` of the question, go on with `## Setup` of the integration-branch workflow.",
-      "Then run `git branch <target> refs/remotes/<remote>/<target>`.",
+      "(1) No `delivery.target` is written,",
+      "(2) That model is in force, and the base's own copy names the same `target`.",
+      "In both cases, first ask the remote for the branch and fetch it, with the two commands of the third copy below.",
+      "On exit `2` of the question, case (2) goes on with `## Setup` of the integration-branch workflow.",
+      "After both exits `0`, run `git branch <target> refs/remotes/<remote>/<target>`.",
       "A clone of a single branch refuses that.",
       "There, run `git remote set-branches --add <remote> <target>` first, so that the clone fetches this branch too.",
       "Go on when the first command then exits `0`, also when another agent made the branch.",

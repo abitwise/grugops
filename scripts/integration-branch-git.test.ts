@@ -45,7 +45,10 @@
 //   (51-24; 51-CR-01; planner's reading PA-20, open);
 // - two branch names of which one starts with the other one and a slash, which git cannot hold together (51-24; 51-IN-01);
 // - the files that the installer changes for the setting, left out of the configuration's pull request and carried by it (51-25;
-//   51-WR-04).
+//   51-WR-04);
+// - the rule for the landing branch in a clone whose host renamed or changed its default branch after the clone was made, beside a
+//   `main` that is not the default, and with a remote that does not answer (51-27; 51-WR-07, 51-W-2, 51 D-28; planner's
+//   reading PA-21, open).
 //
 // Git itself is under test here, not code of this repository, so no case was red before some code existed.
 //
@@ -76,7 +79,7 @@ interface GitCommand {
   /** The workflow that has to hold `text`. */
   readonly workflow: Workflow;
   /** The plan that puts `text` there and adds the check for it; "before 51" was there already. */
-  readonly plan: "before 51" | "51-04" | "51-05" | "51-06" | "51-07" | "51-13" | "51-14" | "51-15" | "51-16" | "51-17" | "51-18" | "51-19" | "51-22" | "51-23" | "51-24" | "51-25";
+  readonly plan: "before 51" | "51-04" | "51-05" | "51-06" | "51-07" | "51-13" | "51-14" | "51-15" | "51-16" | "51-17" | "51-18" | "51-19" | "51-22" | "51-23" | "51-24" | "51-25" | "51-27";
 }
 
 const COMMANDS = {
@@ -191,10 +194,11 @@ const COMMANDS = {
   recreate: { text: "git switch -C <branch> refs/heads/<target>", workflow: "04-ticket-to-pr.md", plan: "51-06" },
   /** The rule for `<target>` without a written setting: first the local `main`, and nothing more when it is there. */
   localMain: { text: "git show-ref --verify --quiet refs/heads/main", workflow: "05-pr-quality-gate.md", plan: "51-22" },
-  /** The default branch as this clone knows it, then as the remote answers, and whether this clone holds a copy of it. */
+  /** What the remote has now: its default branch, and whether it has a `main`. */
+  askRemote: { text: "git ls-remote --symref <remote> HEAD refs/heads/main", workflow: "05-pr-quality-gate.md", plan: "51-27" },
+  /** The copies in this clone, read only when the remote does not answer: one of `main`, then the default branch of the clone's day. */
+  copyOfMain: { text: "git show-ref --verify --quiet refs/remotes/<remote>/main", workflow: "05-pr-quality-gate.md", plan: "51-27" },
   remoteHead: { text: "git symbolic-ref --quiet refs/remotes/<remote>/HEAD", workflow: "05-pr-quality-gate.md", plan: "51-22" },
-  askHead: { text: "git ls-remote --symref <remote> HEAD", workflow: "05-pr-quality-gate.md", plan: "51-22" },
-  hasCopy: { text: "git show-ref --verify --quiet refs/remotes/<remote>/<name>", workflow: "05-pr-quality-gate.md", plan: "51-22" },
   /** Without a remote: the name that git gives a new repository, and whether a branch of that name is here. */
   initDefault: { text: "git config --get init.defaultBranch", workflow: "05-pr-quality-gate.md", plan: "51-22" },
   hasBranch: { text: "git show-ref --verify --quiet refs/heads/<name>", workflow: "05-pr-quality-gate.md", plan: "51-22" },
@@ -751,10 +755,11 @@ describe("the commands these cases run stand in the workflow text (51-04)", () =
 
   it("51-CR-01: Workflows 04, 05 and 17 hold the commands that find the landing branch, make it and start a ticket or a worktree from it (51-22)", () => {
     const here = entries.filter((c) => c.plan === "51-22");
-    expect(here.filter((c) => c.workflow === "05-pr-quality-gate.md")).toHaveLength(9);
+    // 9 and 11 before plan 51-27 (2026-12-29), which asks the remote for its `main` too and needs no copy of another branch (51-WR-07).
+    expect(here.filter((c) => c.workflow === "05-pr-quality-gate.md")).toHaveLength(7);
     expect(here.filter((c) => c.workflow === "04-ticket-to-pr.md")).toHaveLength(1);
     expect(here.filter((c) => c.workflow === "17-task-claim.md")).toHaveLength(1);
-    expect(here).toHaveLength(11);
+    expect(here).toHaveLength(9);
     asWritten((Object.keys(COMMANDS) as CommandName[]).filter((name) => COMMANDS[name].plan === "51-22"));
   });
 
@@ -773,6 +778,11 @@ describe("the commands these cases run stand in the workflow text (51-04)", () =
   it("51-WR-04: Workflow 00 holds the command that names the files the installer changed (51-25)", () => {
     expect(entries.filter((c) => c.plan === "51-25")).toHaveLength(1);
     asWritten(["uncommitted"]);
+  });
+
+  it("51-WR-07: Workflow 05 holds the question to the remote and the look for a copy of its `main` (51-27)", () => {
+    expect(entries.filter((c) => c.plan === "51-27")).toHaveLength(2);
+    asWritten(["askRemote", "copyOfMain"]);
   });
 
   it("Workflow 12 holds the search for a ticket's landing and both tests of the release check (51-06)", () => {
@@ -2021,8 +2031,9 @@ interface Found {
 }
 
 /**
- * The rule of Workflow 05 step 7, "Which branch `<target>` is", step by step (51 D-25). `written` is `delivery.target`, or null
- * when no copy holds it. `own` is the ticket's own working branch. A null name is the text's "no answer".
+ * The rule of Workflow 05 step 7, "Which branch `<target>` is", step by step (51 D-25, D-28). `written` is `delivery.target`, or null
+ * when no copy holds it. `own` is the ticket's own working branch. A null name is the text's "no answer". The last sentence of the
+ * text, on the integration-branch model, is in `makeDefault` below, which runs the lookup.
  */
 function landingBranch(world: World, cwd: string, { written = null, own = null }: { readonly written?: string | null; readonly own?: string | null } = {}): Found {
   const used: CommandName[] = [];
@@ -2051,23 +2062,63 @@ function landingBranch(world: World, cwd: string, { written = null, own = null }
   const remote = remotes.includes("origin") ? "origin" : remotes.length === 1 ? (remotes[0] as string) : null;
   if (remote === null) return answer(null);
   const at = { "<remote>": remote };
-  const hasCopy = (name: string): boolean => ask("hasCopy", { ...at, "<name>": name }).status === 0;
-
+  const told = ask("askRemote", at);
+  if (told.status === 0) {
+    // The remote answered, so nothing in this clone counts. Git also prints a longer name that ends the same way.
+    const lines = told.out.split(/\r?\n/);
+    if (lines.some((l) => /^[0-9a-f]{40,64}\trefs\/heads\/main$/.test(l))) return answer("main");
+    return answer(lines.flatMap((l) => /^ref: refs\/heads\/(.+)\tHEAD$/.exec(l)?.[1] ?? [])[0] ?? null);
+  }
+  if (ask("copyOfMain", at).status === 0) return answer("main");
   const start = `refs/remotes/${remote}/`;
   const known = ask("remoteHead", at).out;
-  if (known.startsWith(start) && hasCopy(known.slice(start.length))) return answer(known.slice(start.length));
-  const told = /^ref: refs\/heads\/(\S+)\s+HEAD$/m.exec(ask("askHead", at).out);
-  const name = told === null ? null : (told[1] as string);
-  return answer(name !== null && hasCopy(name) ? name : null);
+  return answer(known.startsWith(start) ? known.slice(start.length) : null);
 }
 
-/** Workflow 05 step 7, "When `<target>` is not in this clone", for a default branch that the rule above found. */
-function makeDefault(world: World, cwd: string, target: string): void {
-  const more = { "<target>": target };
-  expect(world.run(cwd, "hasTarget", more).status, "the branch is missing here").toBe(1);
-  expect(world.run(cwd, "makeTarget", more).status).toBe(0);
-  expect(world.run(cwd, "setUpstream", more).status).toBe(0);
-  expect(world.run(cwd, "hasTarget", more).status).toBe(0);
+/** The rule's answer, with the commands it ran read back from the text. */
+function find(world: World, cwd: string, given: { readonly written?: string | null; readonly own?: string | null } = {}): Found {
+  const found = landingBranch(world, cwd, given);
+  asWritten(found.used);
+  return found;
+}
+
+/** Whether the branch was made, and the commands of the table that ran for it, in order. */
+interface Making {
+  readonly made: boolean;
+  readonly used: readonly CommandName[];
+}
+
+/** What the text says about the two answers that `makeDefault` reads and about the setting it is given. */
+const MAKING = [
+  "Otherwise any exit but `0` of either command is a stop that names `<target>`",
+  "After both exits `0`, run `git branch <target> refs/remotes/<remote>/<target>`.",
+  "A written `delivery.target` without that model is such a case.",
+] as const;
+
+/**
+ * Workflow 05 step 7, "When `<target>` is not in this clone", case (1): a branch that the rule above or the setup found. A false
+ * `made` is the text's stop. `written` is `delivery.target`, or null when no copy holds it. Case (2) is `makeUnderModel` below.
+ */
+function makeDefault(world: World, cwd: string, target: string, { written = null }: { readonly written?: string | null } = {}): Making {
+  for (const sentence of MAKING) expect(GATE.includes(sentence), `Workflow 05 does not say "${sentence}"`).toBe(true);
+  const used: CommandName[] = [];
+  const run = (name: CommandName): number => {
+    used.push(name);
+    return world.run(cwd, name, { "<target>": target }).status;
+  };
+  expect(run("hasTarget"), "the branch is missing here").toBe(1);
+  used.push("lookup");
+  const found = lookup(world, cwd);
+  const noModel = (found.status === 0 || found.status === 1) && found.count.length === 0;
+  if (!noModel || written !== null) return { made: false, used };
+
+  if (run("askTarget") !== 0 || run("fetchTarget") !== 0) return { made: false, used };
+  run("makeTarget");
+  if (run("setUpstream") !== 0) {
+    expect(run("fetchToo")).toBe(0);
+    expect(run("setUpstream")).toBe(0);
+  }
+  return { made: run("hasTarget") === 0, used };
 }
 
 /** A clone of a `master` repository, made with `-b feature`: git makes no local `master` there. */
@@ -2087,12 +2138,6 @@ describe("the landing branch of a repository without a setting (51-22; 51-CR-01,
   const MASTER = { "<target>": "master" };
   const TICKET_1 = { ...MASTER, "<branch>": branch };
   const onMaster = (): World => new World(undefined, "master");
-  /** The answer of the rule, with the commands it ran read back from the text. */
-  const find = (world: World, cwd: string, given: { readonly written?: string | null; readonly own?: string | null } = {}): Found => {
-    const found = landingBranch(world, cwd, given);
-    asWritten(found.used);
-    return found;
-  };
   /** A repository without a remote, with one commit on each of `branches`. */
   const solo = (world: World, name: string, ...branches: readonly string[]): string => {
     fixtureGit(world.base, ["init", "-q", "-b", branches[0] ?? "master", name], world.env);
@@ -2129,15 +2174,14 @@ describe("the landing branch of a repository without a setting (51-22; 51-CR-01,
     for (const dir of [world.host, work, human]) expect(refNames(world, dir)).not.toContain("main");
   });
 
-  it("51-CR-01: a local `main` ends the rule at its first command, also beside another default branch on the host; a written target needs no command", () => {
-    const world = new World();
-    const seed = join(world.base, "seed");
-    world.git(seed, "push", "-q", "origin", "main:refs/heads/develop");
-    world.git(world.host, "symbolic-ref", "HEAD", DEVELOP);
+  // Until plan 51-27 (2026-12-29) this case gave the host's default branch in a clone without a local `main`. 51 D-28 answers the other way.
+  it("51-W-2: the host's default is `production` and it has a `main` too: a new clone, which has `production` only, and a clone with a local `main` both give `main`, the second one with one command; a written target needs none", () => {
+    const world = new World(undefined, "production");
+    world.git(join(world.base, "seed"), "push", "-q", "origin", "production:refs/heads/main");
     const work = world.clone("work");
+    expect(world.has(work, "refs/heads/production")).toBe(true);
     expect(world.has(work, MAIN)).toBe(false);
-    // The answer belongs to the clone: without a local `main` it is the host's default branch.
-    expect(find(world, work).name).toBe("develop");
+    expect(find(world, work)).toEqual({ name: "main", used: ["localMain", "askRemote"] });
     world.git(work, "branch", "main", "refs/remotes/origin/main");
     expect(find(world, work)).toEqual({ name: "main", used: ["localMain"] });
     expect(find(world, work, { written: "release" })).toEqual({ name: "release", used: [] });
@@ -2146,8 +2190,9 @@ describe("the landing branch of a repository without a setting (51-22; 51-CR-01,
   it("51-CR-01: without `refs/remotes/origin/HEAD`, or with one that holds a commit id, the remote names the default branch", () => {
     const world = onMaster();
     const work = world.clone("work");
-    expect(find(world, work)).toEqual({ name: "master", used: ["localMain", "remoteHead", "hasCopy"] });
-    const asked = { name: "master", used: ["localMain", "remoteHead", "askHead", "hasCopy"] };
+    // Plan 51-27 (2026-12-29, 51-WR-07): the remote is asked in each state, also when this clone has an answer of its own.
+    const asked = { name: "master", used: ["localMain", "askRemote"] };
+    expect(find(world, work)).toEqual(asked);
 
     world.git(work, "remote", "set-head", "origin", "--delete");
     expect(find(world, work)).toEqual(asked);
@@ -2188,7 +2233,7 @@ describe("the landing branch of a repository without a setting (51-22; 51-CR-01,
     const silent = world.clone("silent");
     world.git(silent, "remote", "set-head", "origin", "--delete");
     world.git(silent, "remote", "set-url", "origin", join(world.base, "gone.git"));
-    expect(find(world, silent)).toEqual({ name: null, used: ["localMain", "remoteHead", "askHead"] });
+    expect(find(world, silent)).toEqual({ name: null, used: ["localMain", "askRemote", "copyOfMain", "remoteHead"] });
 
     const two = world.clone("two");
     world.git(two, "remote", "rename", "origin", "a");
@@ -2197,8 +2242,13 @@ describe("the landing branch of a repository without a setting (51-22; 51-CR-01,
     world.git(two, "remote", "add", "b", world.host);
     expect(find(world, two)).toEqual({ name: null, used: ["localMain"] });
 
+    // The remote answers with neither line, so an old clone does not go back to its own copies.
+    const old = world.clone("old");
     world.git(world.host, "symbolic-ref", "HEAD", "refs/heads/gone");
-    expect(find(world, world.clone("lost")).name).toBeNull();
+    for (const dir of [old, world.clone("lost")]) expect(find(world, dir)).toEqual({ name: null, used: ["localMain", "askRemote"] });
+    fixtureGit(world.base, ["init", "-q", "--bare", "-b", "master", "empty.git"], world.env);
+    fixtureGit(world.base, ["clone", "-q", join(world.base, "empty.git"), "first"], world.env);
+    expect(find(world, join(world.base, "first"))).toEqual({ name: null, used: ["localMain", "askRemote"] });
   });
 
   it("51-CR-01: without a remote, `master` or the branch of `init.defaultBranch` counts when it is the one of the two that is there", () => {
@@ -2228,7 +2278,7 @@ describe("the landing branch of a repository without a setting (51-22; 51-CR-01,
     expect(world.has(fresh, `refs/heads/${branch}`)).toBe(false);
     expect(world.has(fresh, "refs/heads/master")).toBe(false);
 
-    makeDefault(world, fresh, "master");
+    expect(makeDefault(world, fresh, "master").made).toBe(true);
     expect(world.git(fresh, "symbolic-ref", "HEAD")).toBe("refs/heads/feature");
     expect(world.at(fresh, "refs/heads/master")).toBe(world.at(world.host, "refs/heads/master"));
     expect(world.run(fresh, "startTicketBranch", TICKET_1).status).toBe(0);
@@ -2297,6 +2347,199 @@ describe("the landing branch of a repository without a setting (51-22; 51-CR-01,
       expect(world.run(dir, "startTicketBranch", names).status).toBe(0);
       expect(world.run(dir, "startHoldsTarget", names).status).toBe(0);
     }
+  });
+});
+
+// Plan 51-27 (2026-12-29; G-51-03 of 51-VERIFICATION.md, WR-07 of 51-REVIEW.md, W-2 of 51-SECURITY.md, 51 D-25 and D-28). That a
+// branch is made only after a fetch in the same run, and is a stop when the remote does not answer, is a planner's reading (PA-21). It
+// is open. What a plain `git fetch` leaves in `refs/remotes/origin/HEAD` was seen with git 2.53.0.
+describe("a clone whose host changed after the clone was made, and a host with a `main` beside its default (51-27; 51-WR-07, 51-W-2, G-51-03, 51 D-28, T-51-138 to T-51-143, T-51-156)", () => {
+  const branch = "grugops/ticket-to-pr-T-1";
+  const MASTER = "refs/heads/master";
+  const PRODUCTION = "refs/heads/production";
+  const ASKED = ["localMain", "askRemote"] as const;
+  /** What a making runs up to its two answers from the remote, and the rest of it. */
+  const UP_TO_FETCH = ["hasTarget", "lookup", "askTarget", "fetchTarget"] as const;
+  const ALL = [...UP_TO_FETCH, "makeTarget", "setUpstream", "hasTarget"] as const;
+  const names = (target: string): Record<string, string> => ({ "<target>": target, "<branch>": branch });
+
+  /** The host's default branch `master` gets the name `main`, as on a git host: no `master` stays there. */
+  const rename = (world: World): void => {
+    world.git(world.host, "update-ref", MAIN, world.at(world.host, MASTER));
+    world.git(world.host, "symbolic-ref", "HEAD", MAIN);
+    world.git(world.host, "update-ref", "-d", MASTER);
+  };
+  /** The host takes a new branch `develop`, with a commit that `master` lacks, as its default. `master` stays. */
+  const moveDefault = (world: World): void => {
+    const seed = join(world.base, "seed");
+    world.git(seed, "switch", "-q", "-c", "develop");
+    world.commit(seed, { "next.txt": "next\n" }, "work on develop");
+    world.git(seed, "push", "-q", "origin", "develop:refs/heads/develop");
+    world.git(world.host, "symbolic-ref", "HEAD", DEVELOP);
+  };
+  /** A host with the default `production` and a `main` that is one commit behind it. */
+  const withProduction = (): World => {
+    const world = new World();
+    const seed = join(world.base, "seed");
+    world.git(seed, "switch", "-q", "-c", "production");
+    world.commit(seed, { "live.txt": "live\n" }, "work on production");
+    world.git(seed, "push", "-q", "origin", "production:refs/heads/production");
+    world.git(world.host, "symbolic-ref", "HEAD", PRODUCTION);
+    return world;
+  };
+  const silence = (world: World, cwd: string): string => world.git(cwd, "remote", "set-url", "origin", join(world.base, "gone.git"));
+  /** The ticket's branch starts from `target` and passes the start check; the answer is the commit it starts at. */
+  const start = (world: World, cwd: string, target: string): string => {
+    asWritten(["startTicketBranch", "startHoldsTarget"]);
+    expect(world.run(cwd, "startTicketBranch", names(target)).status).toBe(0);
+    expect(world.run(cwd, "startHoldsTarget", names(target)).status).toBe(0);
+    return world.at(cwd, `refs/heads/${branch}`);
+  };
+
+  it("51-WR-07: the host renames `master` to `main` after the clone was made: after a fetch `origin/HEAD` still names `master`, the rule gives `main`, and a ticket starts, is pushed and lands there", () => {
+    const world = new World(undefined, "master");
+    const old = world.clone("old");
+    rename(world);
+    world.git(old, "fetch", "-q", "origin");
+    expect(world.git(old, "symbolic-ref", "refs/remotes/origin/HEAD")).toBe("refs/remotes/origin/master");
+
+    expect(find(world, old, { own: branch })).toEqual({ name: "main", used: ASKED });
+    expect(makeDefault(world, old, "main")).toEqual({ made: true, used: ALL });
+    asWritten(ALL);
+    expect(start(world, old, "main")).toBe(world.at(world.host, MAIN));
+    const T = world.commit(old, { "t-1.txt": "ticket 1\n" }, "work on T-1");
+    expect(world.run(old, "pushTicket", names("main")).status).toBe(0);
+
+    const human = world.clone("human");
+    world.git(human, "merge", "-q", "--no-ff", "-m", "merge T-1", `origin/${branch}`);
+    world.git(human, "push", "-q", "origin", "main:refs/heads/main");
+    expect(world.ask(world.host, "merge-base", "--is-ancestor", T, MAIN).status).toBe(0);
+    expect(world.has(world.host, MASTER)).toBe(false);
+  });
+
+  it("51-WR-07: the host's default moves from `master` to `develop` and both stay: the old clone and a new one both give `develop`, and a ticket of the old clone starts at the host's `develop`", () => {
+    const world = new World(undefined, "master");
+    const old = world.clone("old");
+    moveDefault(world);
+    world.git(old, "fetch", "-q", "origin");
+    expect(world.git(old, "symbolic-ref", "refs/remotes/origin/HEAD")).toBe("refs/remotes/origin/master");
+    for (const dir of [old, world.clone("fresh")]) expect(find(world, dir)).toEqual({ name: "develop", used: ASKED });
+
+    expect(makeDefault(world, old, "develop")).toEqual({ made: true, used: ALL });
+    const at = start(world, old, "develop");
+    expect(at).toBe(world.at(world.host, DEVELOP));
+    expect(at).not.toBe(world.at(world.host, MASTER));
+  });
+
+  it("51-WR-07: both changes in a clone that fetched nothing: the answers are the same, and the fetch of the making brings the branch", () => {
+    for (const [change, target] of [[rename, "main"], [moveDefault, "develop"]] as const) {
+      const world = new World(undefined, "master");
+      const old = world.clone("old");
+      change(world);
+      expect(world.has(old, `refs/remotes/origin/${target}`)).toBe(false);
+      expect(find(world, old)).toEqual({ name: target, used: ASKED });
+      expect(makeDefault(world, old, target)).toEqual({ made: true, used: ALL });
+      expect(start(world, old, target)).toBe(world.at(world.host, `refs/heads/${target}`));
+    }
+  });
+
+  it("51-WR-07: a written `delivery.target` without the model, in a clone that lacks that branch while the host has it and a `main`: no branch is made, and neither the question nor the fetch runs (PA-19, open)", () => {
+    const world = new World({ "readme.txt": "start\n", [CONFIG]: WITHOUT_MODEL });
+    world.git(join(world.base, "seed"), "push", "-q", "origin", "main:refs/heads/develop");
+    const fresh = world.clone("fresh");
+    expect(find(world, fresh, { written: "develop" })).toEqual({ name: "develop", used: [] });
+    expect(makeDefault(world, fresh, "develop", { written: "develop" })).toEqual({ made: false, used: ["hasTarget", "lookup"] });
+    expect(world.has(fresh, DEVELOP)).toBe(false);
+  });
+
+  it("51-WR-07: the host deleted its `main` and an old copy is here: the rule gives the default branch, and asked for `main` itself the question exits 2 and nothing is made", () => {
+    const world = withProduction();
+    const old = world.clone("old");
+    world.git(world.host, "update-ref", "-d", MAIN);
+    expect(world.has(old, "refs/remotes/origin/main")).toBe(true);
+    expect(find(world, old)).toEqual({ name: "production", used: ASKED });
+
+    expect(world.run(old, "askTarget", names("main")).status).toBe(2);
+    expect(makeDefault(world, old, "main")).toEqual({ made: false, used: ["hasTarget", "lookup", "askTarget"] });
+    expect(world.has(old, MAIN)).toBe(false);
+  });
+
+  it("51-WR-07: the remote does not answer: a clone of a `master` repository gives `master` from its own copies and a ticket starts; with an old copy of `main` alone no branch is made (PA-21, open)", () => {
+    const world = new World(undefined, "master");
+    const work = world.clone("work");
+    silence(world, work);
+    expect(find(world, work)).toEqual({ name: "master", used: [...ASKED, "copyOfMain", "remoteHead"] });
+    expect(start(world, work, "master")).toBe(world.at(work, "refs/remotes/origin/master"));
+
+    const other = withProduction();
+    const lacks = other.clone("lacks");
+    silence(other, lacks);
+    expect(find(other, lacks)).toEqual({ name: "main", used: [...ASKED, "copyOfMain"] });
+    // Exit 128 with git 2.53.0.
+    expect([0, 2]).not.toContain(other.run(lacks, "askTarget", names("main")).status);
+    expect(makeDefault(other, lacks, "main")).toEqual({ made: false, used: ["hasTarget", "lookup", "askTarget"] });
+    expect(other.has(lacks, MAIN)).toBe(false);
+  });
+
+  it("51-WR-07: an old copy of `main` is here and the question exits 0 while the fetch does not: the host's `main` has another history, or the host has `x/refs/heads/main` only; no branch is made", () => {
+    const rewritten = withProduction();
+    const first = rewritten.clone("old");
+    const seed = join(rewritten.base, "seed");
+    rewritten.git(seed, "switch", "-q", "--orphan", "again");
+    rewritten.commit(seed, { "again.txt": "again\n" }, "a new start");
+    rewritten.git(seed, "push", "-q", "--force", "origin", "again:refs/heads/main");
+
+    const longer = withProduction();
+    const second = longer.clone("old");
+    longer.git(longer.host, "update-ref", "refs/heads/x/refs/heads/main", longer.at(longer.host, MAIN));
+    longer.git(longer.host, "update-ref", "-d", MAIN);
+
+    for (const [world, old] of [[rewritten, first], [longer, second]] as const) {
+      expect(world.has(old, "refs/remotes/origin/main")).toBe(true);
+      expect(world.run(old, "askTarget", names("main")).status).toBe(0);
+      expect(makeDefault(world, old, "main")).toEqual({ made: false, used: UP_TO_FETCH });
+      expect(world.has(old, MAIN)).toBe(false);
+    }
+    // A plain fetch takes the new history, and then the same commands make the branch from it.
+    rewritten.git(first, "fetch", "-q", "origin");
+    expect(makeDefault(rewritten, first, "main").made).toBe(true);
+    expect(rewritten.at(first, MAIN)).toBe(rewritten.at(rewritten.host, MAIN));
+  });
+
+  it("51-WR-07: a host with the branches `x/refs/heads/main` and `foo/HEAD` and the default `develop` gives `develop`", () => {
+    const world = new World(undefined, "develop");
+    const tip = world.at(world.host, DEVELOP);
+    for (const name of ["x/refs/heads/main", "foo/HEAD"]) world.git(world.host, "update-ref", `refs/heads/${name}`, tip);
+    const work = world.clone("work");
+    // Git prints both names, so the text asks for the exact one.
+    const printed = world.run(work, "askRemote").out;
+    for (const name of ["x/refs/heads/main", "foo/HEAD"]) expect(printed).toContain(`\trefs/heads/${name}`);
+    expect(find(world, work)).toEqual({ name: "develop", used: ASKED });
+  });
+
+  it("51-W-2: the model is in force on the base `trunk` without a `target`, and the host also has a `main`: no local `main` is made, and that is a stop (PA-18, open)", () => {
+    expect(GATE.includes("While that model is in force, neither the remote's `main` nor the default branch fills in for a missing `target`: it is a missing check."), "Workflow 05 does not say it").toBe(true);
+    const { target: _none, ...rest } = SETTING.delivery;
+    const config = `${JSON.stringify({ delivery: { ...rest, pr_base: "trunk" } }, null, 2)}\n`;
+    const world = new World({ "readme.txt": "start\n", [CONFIG]: config }, "trunk");
+    world.git(join(world.base, "seed"), "push", "-q", "origin", "trunk:refs/heads/main");
+    const work = world.clone("work");
+    expect(lookup(world, work).count).toEqual(["origin/trunk"]);
+    expect(makeDefault(world, work, "main")).toEqual({ made: false, used: ["hasTarget", "lookup"] });
+    expect(world.has(work, MAIN)).toBe(false);
+  });
+
+  it("51-W-2: the setup on a host with the default `production` and a `main`: a clone that holds neither makes `production` by the same commands, and a ticket starts from it", () => {
+    const world = withProduction();
+    world.git(join(world.base, "seed"), "push", "-q", "origin", "main:refs/heads/feature");
+    const fresh = world.clone("fresh", "-b", "feature");
+    for (const ref of [MAIN, PRODUCTION]) expect(world.has(fresh, ref), ref).toBe(false);
+    // Step 7 finds `main` there. The setup looks for the default branch itself, which the same question names.
+    expect(find(world, fresh)).toEqual({ name: "main", used: ASKED });
+    expect(world.run(fresh, "askRemote").out.split(/\r?\n/)).toContain("ref: refs/heads/production\tHEAD");
+    expect(makeDefault(world, fresh, "production")).toEqual({ made: true, used: ALL });
+    expect(world.has(fresh, MAIN)).toBe(false);
+    expect(start(world, fresh, "production")).toBe(world.at(world.host, PRODUCTION));
   });
 });
 
@@ -2429,7 +2672,7 @@ describe("a new clone that lacks the landing branch (51-22; 51-WR-03, BRANCH-03,
     const world = new World(undefined, "master");
     const fresh = cloneOfFeature(world);
     bothRefused(world, fresh, "master");
-    makeDefault(world, fresh, "master");
+    expect(makeDefault(world, fresh, "master").made).toBe(true);
     expect(checkedOut(world, fresh)).toBe("refs/heads/feature");
     bothStart(world, fresh, "master");
   });
