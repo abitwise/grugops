@@ -12,9 +12,9 @@
 //   - `review`: `agent` (the default) or `manual`;
 //   - `merge_style`: `squash` (the default), `merge` or `ff`;
 //   - `push_main`: `false` (the default) or `true`;
-//   - `target`: a branch name; an absent one reads as `main` here. Where a clone has no local `main`, the workflows use
-//     the repository's default branch (Workflow 05 step 7, 51 D-25). No program looks for it, because this module reads
-//     no repository;
+//   - `target`: a branch name; an absent one reads as `main` here. Where a clone has no local `main`, the workflows ask
+//     the remote for its `main`, else for its default branch (Workflow 05 step 7, 51 D-25, D-28). No program looks for
+//     either one, because this module reads no repository;
 //   - `pr_base`: a branch name with no default, the branch the git host protects, under the name rule of `target`
 //     (51 D-17). Neither of the two names starts with the other one and a slash, because git cannot hold both.
 // `flow: local-main` needs `merger: agent`: with a human merger it is only a manual local merge, so the pairing is
@@ -105,8 +105,8 @@ export interface Delivery {
 /**
  * The reading when `delivery` or one of its keys is absent: today's posture (D-11). For `model` and `pr_base`, null
  * means that the key is absent and nothing else: no reader may treat it as a choice somebody made (51 D-20, D-21).
- * `target: "main"` is the reading of the setting alone: in a clone without a local `main`, the workflows use the
- * repository's default branch (51 D-25), and no program looks for it.
+ * `target: "main"` is the reading of the setting alone: in a clone without a local `main`, the workflows ask the remote
+ * for its `main`, else for its default branch (51 D-25, D-28), and no program looks for either one.
  */
 export const DELIVERY_DEFAULTS: Delivery = Object.freeze({
   model: null,
