@@ -77,7 +77,7 @@ coverage:
     human_judgment: true
     rationale: "A text check finds five phrases; whether the entries are clear to a user is a matter of reading"
 
-duration: 20 min
+duration: 18 min
 completed: 2026-12-29
 ---
 
@@ -87,9 +87,9 @@ completed: 2026-12-29
 
 ## Performance
 
-- **Duration:** 20 min
+- **Duration:** 18 min
 - **Started:** 2026-12-28T23:52Z
-- **Completed:** 2026-12-29T00:12Z
+- **Completed:** 2026-12-29T00:10Z
 - **Tasks:** 2 of 2
 - **Files modified:** 9
 

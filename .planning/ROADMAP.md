@@ -358,7 +358,7 @@ Plans:
   4. Under `integration-branch`, Workflow 05's stricter-of-two delivery read takes the fetched base branch as a third input, and an agent never lands a branch that changes `model`, `pr_base` or `target` (BRANCH-02, BRANCH-06)
   5. `install/README.md` §5 gives the git-host setup for each model, including the solo-owner approval limit and the ask rules that still cover pushes to `pr_base`; Workflows 00 and 20 say who fills a bootstrap `UNKNOWN - verify` stack item after a named human lifts the floor stop and how it is recorded, and Workflow 00 drafts `greenfield-plan.md` before writing into it (BRANCH-09, TIDY-02)
 
-**Plans:** 24/26 plans executed
+**Plans:** 25/26 plans executed
 
 Plans:
 **Wave 1**
@@ -434,7 +434,7 @@ Plans:
 - [x] 51-24-PLAN.md — every text that says what holds without a setting names the default branch (D-25), and a `target` and `pr_base` that git cannot hold together are refused by name (BRANCH-02, BRANCH-08)
 
 **Wave 25** *(blocked on Wave 24 completion)*
-- [ ] 51-25-PLAN.md — the ask rules arrive in the pull request of the setting, the two missing pins of the guide, and the changelog (BRANCH-08, BRANCH-09)
+- [x] 51-25-PLAN.md — the ask rules arrive in the pull request of the setting, the two missing pins of the guide, and the changelog (BRANCH-08, BRANCH-09)
 
 **Wave 26** *(blocked on Wave 25 completion)*
 - [ ] 51-26-PLAN.md — the closing run against plan 51-21, the list of added commands, the fix report and the review disposition (BRANCH-02 to BRANCH-05, BRANCH-08, BRANCH-09)
@@ -481,7 +481,7 @@ Plans:
 |-------|-----------|----------------|--------|-----------|
 | 49. Safe runs, recovery and claim check | v3.2 | 24/24 | Closed by human decision D-35 (verification gaps_found 27/29, no override; round-5 review rows to backlog 999.19) | 2026-12-19 |
 | 50. Windows CI green | v3.2 | 24/24 | Complete    | 2026-12-25 |
-| 51. Branching model | v3.2 | 24/26 | In Progress | - |
+| 51. Branching model | v3.2 | 25/26 | In Progress | - |
 | 52. Host roadmap | v3.2 | 0/0 | Not started | - |
 | 53. Dynamic role, multi-host red-team and release 3.2.0 | v3.2 | 0/0 | Not started | - |
 
