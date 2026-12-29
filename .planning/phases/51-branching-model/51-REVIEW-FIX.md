@@ -1,0 +1,58 @@
+---
+phase: 51-branching-model
+fixed_at: 2026-12-29T01:00:19Z
+review_path: .planning/phases/51-branching-model/51-REVIEW.md
+iteration: 1
+findings_in_scope: 7
+fixed: 7
+skipped: 0
+status: all_fixed
+---
+
+# Phase 51: Code Review Fix Report
+
+The seven findings were fixed by plans 51-22 to 51-25. Each commit id below comes from the table "Fixes of the second gap round" in `51-GAP-FIXES.md`, which also holds each attack before and after the fix. "Fixed" means that the text or the code changed and that the attack was repeated with git, the parser or the installer. No agent was seen to follow the new texts.
+
+## Fixed Issues
+
+### CR-01: A repository without the setting and without a local `main` can no longer start a ticket
+
+**Files modified:** `agent-factory/workflows/00-bootstrap-greenfield.md`, `agent-factory/workflows/04-ticket-to-pr.md`, `agent-factory/workflows/05-pr-quality-gate.md`, `agent-factory/workflows/12-release.md`, `agent-factory/workflows/21-integration-branch.md`, `agent-factory/_commit-convention.md`, `agent-factory/config/factory.config.md`, `install/README.md`
+**Commit:** d5be401b, 02453443, 25b965a6 (tests: a1b3aabb, 966a96d2, f7f1d620)
+**Applied fix:** Without a written `delivery.target` and without a local `main`, `<target>` is the repository's own default branch, by one rule in Workflow 05 step 7 (the user's answer D-25). When that branch cannot be told, the agent stops and names `delivery.target` as the way out.
+
+### WR-01: A ticket that brings the base in is squashed when the base moves before it lands
+
+**Files modified:** `agent-factory/workflows/05-pr-quality-gate.md`, `agent-factory/workflows/21-integration-branch.md`
+**Commit:** 489c0a66 (test: 2aee6299)
+**Applied fix:** Workflow 05 asks about each newest commit that the base and the ticket share, and no longer about the newest commit of the base. A ticket that resolved a base conflict keeps its history also when the base moved on.
+
+### WR-02: The last ticket of an epic that lands through its own pull request does not make the batch due
+
+**Files modified:** `agent-factory/workflows/05-pr-quality-gate.md`, `agent-factory/workflows/09-daily-sweep.md`, `agent-factory/workflows/21-integration-branch.md`
+**Commit:** 9c9cfc99 (test: 770523c0)
+**Applied fix:** Workflow 21 runs the first two branch checks before step 3 reads the ticket files, so a merge on the host counts. The daily sweep reads both copies and starts Workflow 21 when its step 3 gives a reason and no batch is open.
+
+### WR-03: A new clone under the model stops at its first ticket, and no text leads on
+
+**Files modified:** `agent-factory/workflows/05-pr-quality-gate.md`, `agent-factory/workflows/12-release.md`, `agent-factory/workflows/17-task-claim.md`, `agent-factory/workflows/21-integration-branch.md`, `install/README.md`
+**Commit:** 99546a2f, 02453443 (tests: dcde4f3d, 966a96d2)
+**Applied fix:** A clone that lacks the local integration branch makes it from the remote copy before anything reads it or starts from it. Branches and worktrees start from the full name, so git refuses a missing branch and does not check it out.
+
+### WR-04: The setup leaves the changed ask rules out of the configuration pull request, and they block the first landing
+
+**Files modified:** `agent-factory/workflows/00-bootstrap-greenfield.md`, `agent-factory/workflows/21-integration-branch.md`, `install/README.md`
+**Commit:** 4ed02855 (test: e32a87c9)
+**Applied fix:** The human re-runs the installer on the branch of the setting, before the commit. The files that the installer changed go into the same pull request, at the setup and at a later change.
+
+### WR-05: Two texts disagree on whether merging a held ticket's own pull request ends its hold
+
+**Files modified:** `agent-factory/contracts/board.md`, `agent-factory/workflows/05-pr-quality-gate.md`, `agent-factory/workflows/21-integration-branch.md`
+**Commit:** d64ec153 (test: 1235b7f8)
+**Applied fix:** All three texts now say that the merge ends the hold for the integration branch only, and that the batch waits for a named human's word (the user's answer D-26).
+
+### IN-01: The setting accepts a `target` and a `pr_base` that git cannot hold together
+
+**Files modified:** `install/delivery.ts`, `install/delivery.js`, `agent-factory/config/factory.config.md`, `agent-factory/workflows/00-bootstrap-greenfield.md`, `agent-factory/workflows/21-integration-branch.md`
+**Commit:** 24c02ff5, 69cfb5d0 (tests: 9ed0d77c, 170c3bbb)
+**Applied fix:** The parser refuses the pair when one name starts with the other one and a slash, in both directions and in any letter case. The texts in which a human picks the names say the same rule.
