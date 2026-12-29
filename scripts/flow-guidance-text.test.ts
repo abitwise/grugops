@@ -8238,10 +8238,12 @@ describe("the second gap round: every text gives one answer without a setting (p
     // The convention, sentence by sentence to its end: a dropped or an added branch is red.
     const guard = section(CONVENTION, "(a) Branch guard").replace(/\s+/g, " ").trim();
     expect(occurrences(guard, "Without the model,")).toBe(1);
-    expect(guard.slice(guard.indexOf("Without the model,")).split(/(?<=\.) (?=[A-Z])/)).toEqual([
-      "Without the model, an agent makes only a missing local branch, from its fresh remote copy, while no `delivery.target` is written.",
-      "It is the branch Workflow 05 step 7 found, or the default branch setup looks up (Workflow 00 step 12).",
-    ]);
+    const sentences = guard.slice(guard.indexOf("Without the model,")).split(/(?<=\.) (?=[A-Z])/);
+    // One line, so that a report of a failure stays readable for the tools that parse it.
+    expect(sentences.join(" | ")).toBe(
+      "Without the model, an agent makes only a missing local branch, from its fresh remote copy, while no `delivery.target` is written. | " +
+        "It is the branch Workflow 05 step 7 found, or the default branch setup looks up (Workflow 00 step 12).",
+    );
     expect(occurrences(setup("The suggested branch and the keys."), "for a missing `<target>` in case (1)")).toBe(1);
   });
 
