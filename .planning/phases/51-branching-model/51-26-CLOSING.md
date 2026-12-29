@@ -144,3 +144,38 @@ None of the three merges into `pr_base` or pushes it. A human still merges the b
 ## Manual checks for the phase UAT
 
 Status of both: **open**. No agent ran them, and no result is written here. The steps stand in `51-14-CLOSING.md` under the same heading. Of the four programs that they rest on, the installer, the ask rules and the host check have not changed since that file was written. The reading of `delivery` changed in `install/delivery.ts` (plan 51-24): it now refuses two names that git cannot hold together, and the names in the steps, `develop` and `main`, are no such pair.
+
+## New since the second gap round
+
+**No answer is needed now.** The full test run found nothing, and the phase can go on to its verification. "The base" is the protected branch. "The model" is `integration-branch`.
+
+### What changed for you
+
+- CR-01: a repository whose main branch has another name, such as `master`, can start and land tickets again without a setting.
+- WR-01: a conflict with the base that a ticket solved stays solved, also when the base moves on.
+- WR-02: an epic gets its batch also when its last ticket was merged on the git host.
+- WR-03: a new clone makes its own copy of the integration branch. You do nothing.
+- WR-04: at the setup of the model you run the installer before the commit, so the approval rules arrive in the same pull request as the setting.
+- WR-05: when you merge a held ticket, it is free for the integration branch. The batch still waits for your word.
+- IN-01: two branch names that git cannot hold together, such as `main` and `main/next`, are refused at once.
+
+### The default branch
+
+Without a setting, each clone gives its own answer: `main` where the clone has it, else the repository's default branch. If your work lands on another branch than `main`, write `target`.
+
+### Choices that nobody has ruled on
+
+None of these blocks the phase. You can answer them at the acceptance test. The texts follow the first choice.
+
+- PA-18: under the model, the default branch does not fill in for a missing `target`, and the agent stops. The answer to CR-01 named no exception. Other choice: it fills in there too.
+- With `merger: agent` and no `target`, agents merge into the default branch that was found. With `push_main: true` they also push it. Before, both meant `main`. Other choice: ask for `target` first.
+- PA-19: without the model, a written `target` that a clone lacks still ends in a stop. Other choice: make the branch from its remote copy.
+- PA-20: in a repository with no commit yet, the setup asks you for an empty first commit on the branch you confirmed, because agents never commit there. Other choice: the agent makes that branch from its own first commit.
+- The daily sweep only reported before. It can now start a batch when an epic is finished, and so open a pull request that you merge. This follows from an earlier decision (D-08), but nobody asked you about the sweep by name. Other choice: it only reports.
+
+### Still open, not part of this round
+
+- Four accepted-risk threats wait for a human: T-51-SC, T-51-83, T-51-13, T-51-109. T-51-SC is rated high and keeps the security check of the phase open.
+- The planner's assumptions PA-7 to PA-17.
+- R-51-45, R-51-61 and R-51-64.
+- The two manual checks on a git host and in a live session, for the acceptance test.
