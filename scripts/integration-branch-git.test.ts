@@ -48,7 +48,9 @@
 //   51-WR-04);
 // - the rule for the landing branch in a clone whose host renamed or changed its default branch after the clone was made, beside a
 //   `main` that is not the default, and with a remote that does not answer (51-27; 51-WR-07, 51-W-2, 51 D-28; planner's
-//   reading PA-21, open).
+//   reading PA-21, open);
+// - a branch name from a remote or from the machine's git setting that holds shell text, which no command may hold: in the rule,
+//   in the lookup and in the number of the next batch (51-27; 51-W-1).
 //
 // Git itself is under test here, not code of this repository, so no case was red before some code existed.
 //
@@ -525,6 +527,9 @@ function parseLookupLine(line: string): LookupLine {
   return at === 0 ? { from: null, ref: null, names } : { from: full.slice("refs/remotes/".length), ref: full, names };
 }
 
+/** Whether the rule for `target` in the config reference admits `name`; the parser holds that rule. */
+const isAllowedName = (name: string): boolean => parseDeliveryConfig({ delivery: { flow: "pr", target: name } }).kind === "ok";
+
 /** Runs the lookup without a shell: first the inner command, then the outer one with its output as arguments. */
 function lookup(world: World, cwd: string, remote: string | null = "origin"): Answer & { readonly lines: LookupLine[]; readonly count: string[] } {
   const text = remote === null ? COMMANDS.lookup.text.replace("refs/remotes/<remote>/", "refs/remotes/") : COMMANDS.lookup.text;
@@ -535,8 +540,12 @@ function lookup(world: World, cwd: string, remote: string | null = "origin"): An
   const branches = world.git(cwd, ...argsOf(inner, names)).split(/\r?\n/).filter((b) => b !== "");
   const answer = world.read(cwd, ...argsOf(outer, names), ...branches, ...tail.split(" "));
   const lines = answer.status === 0 ? answer.out.split(/\r?\n/).filter((l) => l !== "").map(parseLookupLine) : [];
-  // The branch without the remote's name is the branch the line gives as the base.
-  const count = lines.flatMap(({ from, names: base }) => (from !== null && from.slice(from.indexOf("/") + 1) === base ? [from] : []));
+  // The branch without the remote's name is the branch the line gives as the base. A line whose branch breaks the rule for names is
+  // left out, so no later command holds that name (51-W-1).
+  const count = lines.flatMap(({ from, names: base }) => {
+    const branch = from === null ? null : from.slice(from.indexOf("/") + 1);
+    return from !== null && branch !== null && branch === base && isAllowedName(branch) ? [from] : [];
+  });
   return { ...answer, lines, count };
 }
 
@@ -2044,9 +2053,7 @@ function landingBranch(world: World, cwd: string, { written = null, own = null }
   };
   /** A name that the rule for `target` in the config reference refuses, and two kinds of ticket branches, are no answer. */
   const answer = (name: string | null): Found => {
-    const refused =
-      name === null || name === own || name.startsWith("grugops/") || parseDeliveryConfig({ delivery: { flow: "pr", target: name } }).kind !== "ok";
-    return { name: refused ? null : name, used };
+    return { name: name === null || name === own || name.startsWith("grugops/") || !isAllowedName(name) ? null : name, used };
   };
   if (written !== null) return { name: written, used };
 
@@ -2055,7 +2062,8 @@ function landingBranch(world: World, cwd: string, { written = null, own = null }
 
   const remotes = world.git(cwd, "remote").split(/\r?\n/).filter((r) => r !== "");
   if (remotes.length === 0) {
-    const names = new Set(["master", ask("initDefault").out].filter((n) => n !== ""));
+    // The name is checked before the next command holds it (51-W-1).
+    const names = new Set(["master", ask("initDefault").out].filter(isAllowedName));
     const here = [...names].filter((name) => ask("hasBranch", { "<name>": name }).status === 0);
     return answer(here.length === 1 ? (here[0] as string) : null);
   }
@@ -2540,6 +2548,82 @@ describe("a clone whose host changed after the clone was made, and a host with a
     expect(makeDefault(world, fresh, "production")).toEqual({ made: true, used: ALL });
     expect(world.has(fresh, MAIN)).toBe(false);
     expect(start(world, fresh, "production")).toBe(world.at(world.host, PRODUCTION));
+  });
+});
+
+// Plan 51-27 (2026-12-29; W-1 of 51-SECURITY.md). Git admits `$`, `(` and `)` in a branch name. These cases run git without a shell, so
+// no text of a name is run here. They show which commands would hold such a name.
+describe("a branch name that holds shell text (51-27; 51-W-1, T-51-139)", () => {
+  const ODD = "x$(id)";
+  /** Every argument list that git gets from `world.read` while `act` runs, which is each command of the rule. */
+  const ranWhile = <T>(world: World, act: () => T): { readonly result: T; readonly ran: readonly string[] } => {
+    const ran: string[] = [];
+    const read = world.read.bind(world);
+    world.read = (cwd, ...args) => {
+      ran.push(args.join(" "));
+      return read(cwd, ...args);
+    };
+    try {
+      return { result: act(), ran };
+    } finally {
+      world.read = read;
+    }
+  };
+
+  it("51-W-1: git accepts a branch `x$(id)` and the host has it as its default: the rule gives no answer, and none of the commands it ran holds the name", () => {
+    expect(
+      GATE.includes("Check each `<name>` before a command holds it, because anyone who pushes a branch chooses its name. A name that breaks the `target` rule in `factory.config.md` is no answer, and no command holds it."),
+      "Workflow 05 does not say that a name is checked first",
+    ).toBe(true);
+    const world = new World(undefined, ODD);
+    expect(world.has(world.host, `refs/heads/${ODD}`)).toBe(true);
+    const work = world.clone("work");
+    expect(world.run(work, "askRemote").out).toContain(`ref: refs/heads/${ODD}\tHEAD`);
+    const asked = ranWhile(world, () => find(world, work));
+    expect(asked.result.name).toBeNull();
+
+    // The same name from the copy in this clone, and from the machine's own setting in a repository without a remote.
+    world.git(work, "remote", "set-url", "origin", join(world.base, "gone.git"));
+    const copied = ranWhile(world, () => find(world, work));
+    expect(copied.result).toEqual({ name: null, used: ["localMain", "askRemote", "copyOfMain", "remoteHead"] });
+    fixtureGit(world.base, ["init", "-q", "-b", ODD, "solo"], world.env);
+    const solo = join(world.base, "solo");
+    world.commit(solo, { "readme.txt": "start\n" }, "first commit");
+    world.git(solo, "config", "init.defaultBranch", ODD);
+    const alone = ranWhile(world, () => find(world, solo));
+    expect(alone.result.name).toBeNull();
+
+    const all = [...asked.ran, ...copied.ran, ...alone.ran];
+    expect(all.length).toBeGreaterThan(0);
+    expect(all.filter((command) => command.includes("$"))).toEqual([]);
+  });
+
+  it("51-W-1: a pushed branch `x$(id)` whose own copy names it as `pr_base`: the lookup prints its line and the line does not count, alone and beside a real base", () => {
+    expect(
+      GATE.includes("A line whose branch breaks the `target` rule does not count either, and no command holds that name."),
+      "Workflow 05 does not say that such a line does not count",
+    ).toBe(true);
+    /** Somebody who may push makes the branch and its copy of the setting. */
+    const attack = (world: World): void => {
+      const other = world.clone("other");
+      world.git(other, "switch", "-q", "-c", ODD);
+      world.commit(other, { [CONFIG]: WITH_MODEL.replace('"pr_base": "main"', `"pr_base": "${ODD}"`) }, "name this branch as the base");
+      world.git(other, "push", "-q", "origin", `HEAD:refs/heads/${ODD}`);
+    };
+    const printed = { from: `origin/${ODD}`, ref: `refs/remotes/origin/${ODD}`, names: ODD };
+
+    const plain = new World();
+    attack(plain);
+    const found = lookup(plain, plain.clone("work"));
+    expect(found.lines).toEqual([printed]);
+    expect(found.count, "the model is not in force").toEqual([]);
+
+    const { world, work } = withModel();
+    attack(world);
+    world.git(work, "fetch", "-q", "origin");
+    const beside = lookup(world, work);
+    expect(beside.lines).toContainEqual(printed);
+    expect(beside.count).toEqual(["origin/main"]);
   });
 });
 
@@ -3749,7 +3833,8 @@ describe("a new batch branch that somebody else may have made (51-18; R-51-07)",
   const batch = (n: string): string => `refs/heads/grugops/batch-${n}`;
   /** The number of the next batch, from the branches on the host alone. */
   const nextNumber = (world: World, cwd: string): string => {
-    const numbers = world.run(cwd, "batchBranches").out.split(/\r?\n/).flatMap((l) => /grugops\/batch-(\d+)$/.exec(l)?.[1] ?? []);
+    // The whole name counts, not one that only ends or starts like it (51-W-1).
+    const numbers = world.run(cwd, "batchBranches").out.split(/\r?\n/).flatMap((l) => /\trefs\/heads\/grugops\/batch-(\d+)$/.exec(l)?.[1] ?? []);
     return String(Math.max(0, ...numbers.map(Number)) + 1);
   };
 
@@ -3776,6 +3861,20 @@ describe("a new batch branch that somebody else may have made (51-18; R-51-07)",
     expect(world.run(work, "askBatch", { "<n>": "3" }).status).toBe(2);
     expect(line(world.run(work, "pushNewBatch", { "<n>": "3" }), batch("3")).startsWith("*")).toBe(true);
     expect(world.at(world.host, batch("3"))).toBe(later);
+  });
+
+  it("51-W-1: beside `grugops/batch-3` the host has `grugops/batch-7$(id)`, `grugops/batch-x9` and a longer name that ends in `grugops/batch-9`: the next number is 4", () => {
+    expect(
+      BATCHES.includes("In both lists, count only a name that is `grugops/batch-` and digits, and put no other one into a command."),
+      "Workflow 21 does not say which names count",
+    ).toBe(true);
+    const world = new World();
+    const { work } = withDevelop(world);
+    const odd = ["grugops/batch-7$(id)", "grugops/batch-x9", "x/refs/heads/grugops/batch-9"];
+    for (const name of ["grugops/batch-3", ...odd]) world.git(world.host, "update-ref", `refs/heads/${name}`, world.at(world.host, DEVELOP));
+    const printed = world.run(work, "batchBranches").out;
+    for (const name of odd) expect(printed, "git prints the name too").toContain(`\trefs/heads/${name}`);
+    expect(nextNumber(world, work)).toBe("4");
   });
 
   it("R-51-07: one human's word on a leftover branch is found once it is committed, on any branch of the clone, and not any more when that branch changed", () => {

@@ -7050,7 +7050,9 @@ describe("the gap round: the lookup for the base (plan 51-15; R-51-25, R-51-26, 
 
   it("R-51-26: a line that shows the key without a branch name is read from the whole copy, and one that cannot be read stops the landing", () => {
     expect(inForce()).toContain(
+      // Re-pinned 2026-12-29, plan 51-27 (51-W-1): the check of the branch's name stands between the two sentences.
       "A line without a remote branch in front comes from the checkout and does not count. " +
+        "A line whose branch breaks the `target` rule does not count either, and no command holds that name. " +
         "A line can show the key without a branch name beside it. " +
         "Then read that branch's copy with `git show <ref>:.grugops/factory.config.json`, and take the name from there. " +
         "`<ref>` is the full name at the start of the line. " +
@@ -7877,9 +7879,37 @@ describe("the second gap round: which branch `<target>` is (plan 51-22; 51-CR-01
 
   it("51-CR-01: a ticket branch is never the answer, whether it is checked out, named so, or the host's default (T-51-112)", () => {
     inOrder(which(), [
-      "The same goes for a name that breaks the `target` rule in `factory.config.md`, and for one that starts with `grugops/`.",
+      // Re-pinned 2026-12-29, plan 51-27 (51-W-1): the check of the name is a sentence of its own now, and it says when it runs.
+      "A name that breaks the `target` rule in `factory.config.md` is no answer, and no command holds it.",
+      "The same goes for one that starts with `grugops/`.",
       "The ticket's own working branch is no answer either, because a host takes the first pushed branch as its default.",
       "Never take a branch because it is checked out.",
+    ]);
+  });
+
+  it("51-W-1: a name is checked before a command holds it, and no command that reads the remote's answer holds one (T-51-139)", () => {
+    inOrder(which(), [
+      "the `<name>` in its line `ref: refs/heads/<name>` for `HEAD`.",
+      "Check each `<name>` before a command holds it, because anyone who pushes a branch chooses its name.",
+      "Without an answer, make no branch, land nothing and push nothing.",
+    ]);
+    expect(WF05.indexOf("Check each `<name>` before a command holds it")).toBeLessThan(WF05.indexOf(missing()));
+    // The one command of the paragraph with `<name>` is for a repository without a remote.
+    const remote = which().slice(which().indexOf("On exit `1`, a repository with a remote"), which().indexOf("In a repository without a remote,"));
+    const commands = [...remote.matchAll(/`(git [^`]*)`/g)].map((m) => m[1] as string);
+    expect(commands.length).toBeGreaterThanOrEqual(3);
+    expect(commands.filter((c) => c.includes("<name>"))).toEqual([]);
+
+    inOrder(paragraph("Whether the integration-branch model is in force."), [
+      "A line whose branch breaks the `target` rule does not count either, and no command holds that name.",
+      "Then read that branch's copy with `git show <ref>:.grugops/factory.config.json`, and take the name from there.",
+    ]);
+    const number = section(readFileSync(join(ROOT, WF21_PATH), "utf8"), "Steps").split("\n").find((l) => l.startsWith("6. "));
+    expect(number).toBeDefined();
+    inOrder(number as string, [
+      "Drop the heads of other repositories, here and below.",
+      "In both lists, count only a name that is `grugops/batch-` and digits, and put no other one into a command.",
+      "Compare the numbers of both lists as numbers, and add one to the highest.",
     ]);
   });
 
