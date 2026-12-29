@@ -50,7 +50,9 @@
 //   `main` that is not the default, and with a remote that does not answer (51-27; 51-WR-07, 51-W-2, 51 D-28; planner's
 //   reading PA-21, open);
 // - a branch name from a remote or from the machine's git setting that holds shell text, which no command may hold: in the rule,
-//   in the lookup and in the number of the next batch (51-27; 51-W-1).
+//   in the lookup and in the number of the next batch (51-27; 51-W-1);
+// - a new repository whose human gave no answer at setup, with the first commit that setup asks for and without it (51-28;
+//   51-WR-08; planner's readings PA-19 and PA-20, open).
 //
 // Git itself is under test here, not code of this repository, so no case was red before some code existed.
 //
@@ -81,7 +83,7 @@ interface GitCommand {
   /** The workflow that has to hold `text`. */
   readonly workflow: Workflow;
   /** The plan that puts `text` there and adds the check for it; "before 51" was there already. */
-  readonly plan: "before 51" | "51-04" | "51-05" | "51-06" | "51-07" | "51-13" | "51-14" | "51-15" | "51-16" | "51-17" | "51-18" | "51-19" | "51-22" | "51-23" | "51-24" | "51-25" | "51-27";
+  readonly plan: "before 51" | "51-04" | "51-05" | "51-06" | "51-07" | "51-13" | "51-14" | "51-15" | "51-16" | "51-17" | "51-18" | "51-19" | "51-22" | "51-23" | "51-24" | "51-25" | "51-27" | "51-28";
 }
 
 const COMMANDS = {
@@ -334,6 +336,8 @@ const COMMANDS = {
   humanFirstCommit: { text: 'git commit --allow-empty -m "chore: first commit"', workflow: "00-bootstrap-greenfield.md", plan: "51-24" },
   /** Whether the confirmed branch exists, asked before the setting that names it is written. */
   confirmedIsThere: { text: "git show-ref --verify --quiet refs/heads/<name>", workflow: "00-bootstrap-greenfield.md", plan: "51-24" },
+  /** The human's way out of a repository that holds only working branches: the landing branch with the commits of one of them. */
+  humanMakeFromWork: { text: "git branch <name> <working-branch>", workflow: "05-pr-quality-gate.md", plan: "51-28" },
   /** The files that a run of the installer changed and that no commit holds yet. */
   uncommitted: { text: "git status --porcelain", workflow: "00-bootstrap-greenfield.md", plan: "51-25" },
 } as const satisfies Readonly<Record<string, GitCommand>>;
@@ -792,6 +796,11 @@ describe("the commands these cases run stand in the workflow text (51-04)", () =
   it("51-WR-07: Workflow 05 holds the question to the remote and the look for a copy of its `main` (51-27)", () => {
     expect(entries.filter((c) => c.plan === "51-27")).toHaveLength(2);
     asWritten(["askRemote", "copyOfMain"]);
+  });
+
+  it("51-WR-08: Workflow 05 holds the one command that makes the landing branch from a working branch (51-28)", () => {
+    expect(entries.filter((c) => c.plan === "51-28")).toHaveLength(1);
+    asWritten(["humanMakeFromWork"]);
   });
 
   it("Workflow 12 holds the search for a ticket's landing and both tests of the release check (51-06)", () => {
@@ -2354,6 +2363,94 @@ describe("the landing branch of a repository without a setting (51-22; 51-CR-01,
       expect(world.run(dir, "hasTarget", names).status).toBe(0);
       expect(world.run(dir, "startTicketBranch", names).status).toBe(0);
       expect(world.run(dir, "startHoldsTarget", names).status).toBe(0);
+    }
+  });
+});
+
+// Plan 51-28 (2026-12-29; WR-08 of 51-REVIEW.md). That a human makes the first commit, and not the agent, is a planner's reading
+// (PA-20), and so is the stop at a written `target` that this clone lacks (PA-19). Both are open.
+describe("a new repository whose human gave no answer at setup (51-28; 51-WR-08, BRANCH-08, T-51-150, T-51-151)", () => {
+  const branch = "grugops/ticket-to-pr-T-1";
+  const guard = "grugops/bootstrap-greenfield-1";
+  const names = (name: string): Record<string, string> => ({ "<target>": name, "<name>": name, "<branch>": branch, "<working-branch>": guard });
+  /** The setup's commit goes onto a working branch, as the commit convention says. */
+  const bootstrap = (world: World, dir: string): string => {
+    world.git(dir, "switch", "-q", "-c", guard);
+    return world.commit(dir, { "AGENTS.md": "rules\n" }, "chore: set the factory up");
+  };
+  /** A new repository whose first branch was to be `first`. Nobody was asked, so the setup's commit is the only one. */
+  const notAsked = (world: World, first: string): string => {
+    fixtureGit(world.base, ["init", "-q", "-b", first, "work"], world.env);
+    const dir = join(world.base, "work");
+    bootstrap(world, dir);
+    expect(world.git(dir, "for-each-ref", "--format=%(refname)")).toBe(`refs/heads/${guard}`);
+    return dir;
+  };
+  /** The first ticket starts from `name` and passes the start check. */
+  const ticketStarts = (world: World, dir: string, name: string): void => {
+    asWritten(["startTicketBranch", "startHoldsTarget"]);
+    expect(world.run(dir, "hasTarget", names(name)).status).toBe(0);
+    expect(world.run(dir, "startTicketBranch", names(name)).status).toBe(0);
+    expect(world.run(dir, "startHoldsTarget", names(name)).status).toBe(0);
+  };
+  /** The human's command of Workflow 05. It checks nothing out, and the new branch holds the commit of the working branch. */
+  const wayOut = (world: World, dir: string, name: string): void => {
+    asWritten(["humanMakeFromWork"]);
+    const made = world.run(dir, "humanMakeFromWork", names(name));
+    expect(made.status, made.out).toBe(0);
+    expect(world.git(dir, "symbolic-ref", "HEAD")).toBe(`refs/heads/${guard}`);
+    expect(world.at(dir, `refs/heads/${name}`)).toBe(world.at(dir, `refs/heads/${guard}`));
+  };
+
+  it("51-WR-08: with the setup's commit on a working branch alone the rule has no answer, a written `target` does not help, and after the human's one command the rule gives `main` and the first ticket starts", () => {
+    const world = new World();
+    const dir = notAsked(world, "master");
+    expect(find(world, dir).name).toBeNull();
+    // The way out as the text named it before: the setting alone. No branch of that name is here, and no remote has one.
+    expect(find(world, dir, { written: "main" }).name).toBe("main");
+    expect(world.run(dir, "hasTarget", names("main")).status).toBe(1);
+    expect(makeDefault(world, dir, "main", { written: "main" }).made).toBe(false);
+    expect(world.run(dir, "startTicketBranch", names("main")).status).not.toBe(0);
+    expect(world.has(dir, `refs/heads/${branch}`)).toBe(false);
+
+    wayOut(world, dir, "main");
+    expect(find(world, dir)).toEqual({ name: "main", used: ["localMain"] });
+    ticketStarts(world, dir, "main");
+  });
+
+  it("51-WR-08: the same way out with the name `stable` gives no answer without a setting, and with `stable` written the first ticket starts", () => {
+    const world = new World();
+    const dir = notAsked(world, "master");
+    wayOut(world, dir, "stable");
+    expect(find(world, dir).name).toBeNull();
+    const { name } = find(world, dir, { written: "stable" });
+    expect(name).toBe("stable");
+    ticketStarts(world, dir, "stable");
+  });
+
+  it("51-WR-08: without an answer the two commands of the setup with the name it suggests make a branch that the rule finds without a setting, whatever the first branch was to be, and in a clone of an empty host", () => {
+    asWritten(["anyCommit", "humanGoToFirst", "humanFirstCommit"]);
+    const suggested = /Without an answer you write no setting, so suggest `([^`]+)` there\./.exec(SETUP)?.[1] ?? "no name";
+    expect(suggested, "the name that Workflow 00 suggests without an answer").toBe("main");
+    const world = new World();
+    const made = ["master", "trunk", "main"].map((first) => {
+      fixtureGit(world.base, ["init", "-q", "-b", first, `new-${first}`], world.env);
+      return join(world.base, `new-${first}`);
+    });
+    fixtureGit(world.base, ["init", "-q", "--bare", "-b", "master", "empty.git"], world.env);
+    fixtureGit(world.base, ["clone", "-q", join(world.base, "empty.git"), "of-empty"], world.env);
+    for (const dir of [...made, join(world.base, "of-empty")]) {
+      expect(world.run(dir, "anyCommit"), dir).toEqual({ status: 0, out: "" });
+      expect(find(world, dir).name, dir).toBeNull();
+      for (const name of ["humanGoToFirst", "humanFirstCommit"] as const) {
+        const answer = world.run(dir, name, names(suggested));
+        expect(answer.status, answer.out).toBe(0);
+      }
+      const first = world.at(dir, `refs/heads/${suggested}`);
+      bootstrap(world, dir);
+      expect(world.at(dir, `refs/heads/${suggested}`), dir).toBe(first);
+      expect(find(world, dir), dir).toEqual({ name: suggested, used: ["localMain"] });
+      ticketStarts(world, dir, suggested);
     }
   });
 });

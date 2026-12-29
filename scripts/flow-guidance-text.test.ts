@@ -7829,7 +7829,9 @@ describe("the second gap round: which branch `<target>` is (plan 51-22; 51-CR-01
       "`<target>` is the one of them that `git show-ref --verify --quiet refs/heads/<name>` finds.",
       "Two found branches are no answer, and neither are several remotes without an `origin`.",
       "Without an answer, make no branch, land nothing and push nothing.",
-      "The Orchestrator tells the human that a named human sets `delivery.target`, and work then goes on.",
+      // Re-pinned 2026-12-29, plan 51-28 (51-WR-08): the setting names a branch that is here, and the text says how to get one.
+      "The Orchestrator tells the human that a named human sets `delivery.target` to a branch this clone has, and work then goes on.",
+      "A branch named `main` needs no setting.",
       "While that model is in force, neither the remote's `main` nor the default branch fills in for a missing `target`: it is a missing check.",
     ]);
     // The next paragraph fetches a branch that this clone holds no copy of, so such a branch is an answer now.
@@ -7895,7 +7897,7 @@ describe("the second gap round: which branch `<target>` is (plan 51-22; 51-CR-01
       "Without an answer, make no branch, land nothing and push nothing.",
     ]);
     expect(WF05.indexOf("Check each `<name>` before a command holds it")).toBeLessThan(WF05.indexOf(missing()));
-    // The one command of the paragraph with `<name>` is for a repository without a remote.
+    // Of the commands with `<name>`, one is for a repository without a remote, and in the other one a human chooses the name (51-28).
     const remote = which().slice(which().indexOf("On exit `1`, a repository with a remote"), which().indexOf("In a repository without a remote,"));
     const commands = [...remote.matchAll(/`(git [^`]*)`/g)].map((m) => m[1] as string);
     expect(commands.length).toBeGreaterThanOrEqual(3);
@@ -8254,9 +8256,11 @@ describe("the second gap round: every text gives one answer without a setting (p
       "Here no ticket exists yet, and a human confirms the name.",
       "A name that starts with `grugops/` is no suggestion, so ask the human for one.",
       "Your own commits go onto a working branch, and they never make the confirmed branch.",
-      "So after answer 1 or 2, give the human two commands, to run before your first commit.",
+      // Re-pinned 2026-12-29, plan 51-28 (51-WR-08): a mix and no answer get the two commands too, and only an answer gives a setting.
+      "So after answer 1 or 2, after a mix that no model covers, and without an answer, give the human two commands.",
+      "The human runs them before your first commit.",
       '`git switch -c <name>` and `git commit --allow-empty -m "chore: first commit"`',
-      "Write the setting once `git show-ref --verify --quiet refs/heads/<name>` exits `0`.",
+      "After an answer, write the setting once `git show-ref --verify --quiet refs/heads/<name>` exits `0`.",
       "After answer 3, the setup order below makes the branch on the host.",
     ]);
     const steps = section(WF00, "Steps");
@@ -8345,5 +8349,53 @@ describe("the second gap round: the ask rules arrive in the pull request of the 
     // Workflow 00 speaks of it after each write of the setting and in the setup order, Workflow 21 for a later change.
     expect(runs.map(({ file, sentences }) => `${file}: ${sentences.length}`).join(", ")).toBe("00-bootstrap-greenfield.md: 2, 21-integration-branch.md: 1");
     expect(runs.flatMap(({ sentences }) => sentences).filter((s) => !s.includes("the human")).join(" | ")).toBe("");
+  });
+});
+
+// Plan 51-28 (2026-12-29): a new repository without an answer at setup reaches its first ticket. Who makes the first commit (PA-20) and
+// the stop at a written `target` that this clone lacks (PA-19) are planner's readings, and both are open. The git behavior is in
+// scripts/integration-branch-git.test.ts.
+describe("the third gap round: a setup without an answer, and the installer's record (plan 51-28; 51-WR-08, 51-WR-06, BRANCH-08, BRANCH-09)", () => {
+  const read = (file: string): string => readFileSync(join(ROOT, "agent-factory/workflows", file), "utf8");
+  /** `text` holds every one of `sentences`, in this order. */
+  const inOrder = (text: string, sentences: readonly string[]): void => {
+    let at = -1;
+    for (const sentence of sentences) {
+      const next = text.indexOf(sentence, at + 1);
+      expect(next, `the text does not say "${sentence}" after the sentence before it`).toBeGreaterThan(at);
+      at = next;
+    }
+  };
+  /** The one line of `text` that opens with `lead`. */
+  const lineOf = (text: string, lead: string): string => {
+    const found = text.split("\n").filter((l) => l.trimStart().startsWith(lead));
+    expect(found.length, `lines opening with "${lead}"`).toBe(1);
+    return found[0] as string;
+  };
+
+  it("51-WR-08: the setup gives the human the two commands after answer 1 or 2, after a mix and without an answer, and writes a name only on the human's word (T-51-151)", () => {
+    inOrder(lineOf(read("00-bootstrap-greenfield.md"), "**A repository with no commit yet.**"), [
+      "Your own commits go onto a working branch, and they never make the confirmed branch.",
+      "So after answer 1 or 2, after a mix that no model covers, and without an answer, give the human two commands.",
+      "The human runs them before your first commit.",
+      '`git switch -c <name>` and `git commit --allow-empty -m "chore: first commit"`',
+      "Without an answer you write no setting, so suggest `main` there.",
+      "Workflow 05 step 7 finds that name without a setting.",
+      "When the human picks another name, write it as `target` on that human's word.",
+      "When nobody runs the two commands, go on with the setup, and say that the first ticket stops.",
+      "Workflow 05 step 7 then names the way out.",
+      "After an answer, write the setting once",
+    ]);
+  });
+
+  it("51-WR-08: the way out names a branch this clone has, then the human's command, what the new branch holds, and that `main` needs no setting (T-51-150)", () => {
+    inOrder(lineOf(read("05-pr-quality-gate.md"), "**Which branch `<target>` is.**"), [
+      "Without an answer, make no branch, land nothing and push nothing.",
+      "The Orchestrator tells the human that a named human sets `delivery.target` to a branch this clone has, and work then goes on.",
+      "When the repository holds only working branches, that setting alone does not help.",
+      "The human first makes the branch, with `git branch <name> <working-branch>`, and it then holds the commits of that working branch.",
+      "A branch named `main` needs no setting.",
+      "The integration-branch model pushes `target`, so a human names that branch.",
+    ]);
   });
 });
