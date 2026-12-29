@@ -89,7 +89,8 @@ and this project aims to follow [Semantic Versioning 2.0.0](https://semver.org/s
   Orchestrator mentions once that the models exist, and leaves the configuration file as it is.
   Under `integration-branch` the files the installer changes for the setting go into the same pull
   request as the setting. In a repository with no commit yet, setup asks a human for an empty first
-  commit when the answer is `github-flow` or `trunk`, so that the branch the setting names exists.
+  commit, except when the answer is `integration-branch`. So the branch that tickets land on exists,
+  also when nobody answered the question.
 
 ### Changed
 
