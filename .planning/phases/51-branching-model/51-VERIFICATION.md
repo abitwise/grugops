@@ -1,8 +1,8 @@
 ---
 phase: 51-branching-model
-verified: 2026-12-29T01:15:02Z
+verified: 2026-12-30T01:22:38Z
 status: gaps_found
-score: 26/28 must-haves verified
+score: 36/39 must-haves verified
 covered_files:
   - ".planning/phases/51-branching-model/51-01-PLAN.md"
   - ".planning/phases/51-branching-model/51-01-SUMMARY.md"
@@ -56,6 +56,12 @@ covered_files:
   - ".planning/phases/51-branching-model/51-25-SUMMARY.md"
   - ".planning/phases/51-branching-model/51-26-PLAN.md"
   - ".planning/phases/51-branching-model/51-26-SUMMARY.md"
+  - ".planning/phases/51-branching-model/51-27-PLAN.md"
+  - ".planning/phases/51-branching-model/51-27-SUMMARY.md"
+  - ".planning/phases/51-branching-model/51-28-PLAN.md"
+  - ".planning/phases/51-branching-model/51-28-SUMMARY.md"
+  - ".planning/phases/51-branching-model/51-29-PLAN.md"
+  - ".planning/phases/51-branching-model/51-29-SUMMARY.md"
   - "CHANGELOG.md"
   - "agent-factory/_commit-convention.md"
   - "agent-factory/config/factory.config.md"
@@ -89,6 +95,8 @@ covered_files:
   - "docs/audit/29-style-dispositions/51-23.md"
   - "docs/audit/29-style-dispositions/51-24.md"
   - "docs/audit/29-style-dispositions/51-25.md"
+  - "docs/audit/29-style-dispositions/51-27.md"
+  - "docs/audit/29-style-dispositions/51-28.md"
   - "docs/reference/README.md"
   - "docs/reference/agents/orchestrator.md"
   - "hooks/hook-entry.js"
@@ -135,29 +143,31 @@ covered_files:
   - "scripts/validate-agent-factory.js"
   - "scripts/validate-agent-factory.ts"
   - "scripts/validate.test.ts"
-covered_digest: "v4:sha256:9d7baacba078550a2cac1b731170b747473fe45600f2b24dbc5581cbb219b4e1"
+covered_digest: "v4:sha256:37c01323151d121f1c34c6d57b06d5d2ca528b371ae75316414a189d69433ffc"
 behavior_unverified: 1
 overrides_applied: 0
 re_verification:
   previous_status: gaps_found
-  previous_score: 12/15
+  previous_score: 26/28
   gaps_closed:
-    - "G-51-01: an epic whose last ticket merged on the host makes the batch due"
-    - "G-51-02: a ticket with a resolved conflict keeps its history when the base moves"
+    - "G-51-03: an old clone lands on the branch its host has now (both missing items; restated by D-28 where the remote has a main)"
   gaps_remaining: []
   regressions: []
 gaps:
-  - id: G-51-03
-    source: WR-07
-    truth: "D-25: in a repository with no written `delivery.target` and no local branch `main`, a ticket starts from the repository's own default branch and lands there, without a setting and without a question (plan 51-22 must_haves, first truth)"
+  - id: G-51-04
+    source: "WR-11, and a state found in this verification"
+    truth: "WR-06: after the setup under the integration-branch model, no commit holds `.grugops/install.json`, also when git tracked the file before (plan 51-28 must_haves, first truth)"
     status: partial
-    reason: "Holds in a new clone. Fails in an older clone after the host's default branch changed. The rule reads the clone's refs/remotes/<remote>/HEAD and asks the remote only when that prints nothing or names a branch with no copy here. `git fetch` moves neither. Reproduced on 2026-12-29 (git 2.53.0): master renamed to main on the host, then `git fetch origin` in the old clone. The rule answers master, `git ls-remote --symref origin HEAD` answers main, and refs/remotes/origin/main is in the clone. The same happens when the default moves from master to develop and both stay. The rule then gives a wrong branch instead of stopping."
+    reason: "Holds when the setup cuts a new integration branch. Fails when the human keeps an existing one that tracks the record. The text asks about the record only on the configuration branch, which is cut from the base, and Workflow 00 forbids a branch cut from an existing develop. Workflow 21 `## Setup` then switches to, fast-forwards or merges into the existing branch without asking. Reproduced on 2026-12-30 (git 2.53.0) in two states. (a) develop tracks the record and main never did: after the human sync, the merge commit and the host's develop hold `.grugops/install.json`, so the next batch carries it toward pr_base; a second clone on develop shows ` M .grugops/install.json` after its installer run (third truth); the first clone loses its record when it leaves develop. (b) main tracked it and develop was cut then (WR-11): the switch overwrites the record with the old copy and the fast-forward deletes it, against the plan's prohibition that the file stays in the folder."
     artifacts:
-      - path: "agent-factory/workflows/05-pr-quality-gate.md"
-        issue: "Line 67, 'Which branch `<target>` is': the clone's cached origin/HEAD wins over the remote's own answer"
+      - path: "agent-factory/workflows/21-integration-branch.md"
+        issue: "`## Setup` (the existing-branch, fast-forward and human sync bullets) never looks whether `<target>` tracks `.grugops/install.json`"
+      - path: "agent-factory/workflows/00-bootstrap-greenfield.md"
+        issue: "'Then the configuration' runs `git ls-files` on the branch cut from the base only, then says the file stays in this folder"
     missing:
-      - "Ask the remote first (`git ls-remote --symref <remote> HEAD`) and use the local ref only when the remote does not answer, or stop when the two disagree"
-      - "A git case in scripts/integration-branch-git.test.ts in which the host's HEAD moves after the clone (the cases there cover a missing origin/HEAD and one that holds a commit id)"
+      - "Before any switch, fast-forward or merge of an existing `<target>`, ask whether it tracks the record (`git ls-tree --name-only refs/heads/<target> -- .grugops/install.json`)"
+      - "When it does: keep the person's file safe across the switch, and have a named human take it out of the index of `<target>` before the agent pushes"
+      - "Git cases in scripts/integration-branch-git.test.ts with an existing develop that tracks the record, once with and once without it on main"
 behavior_unverified_items:
   - truth: "No agent merges the integration pull request, and a batch branch moves only on a human's word"
     test: "In the scratch repository of manual check 1, have an agent run a whole batch, praise the open pull request without asking for a move, then land one more ticket"
@@ -170,8 +180,8 @@ human_verification:
   - test: "Manual check 2 (same place): the ask rules in a live interactive Claude Code session under integration-branch"
     expected: "An ordinary push of the integration branch does not prompt; a force push and a push that names pr_base prompt"
     why_human: "The prompt appears only in a live interactive session"
-  - test: "unverified-prohibition, human review recommended: the 89 judgment-tier prohibitions of plans 51-01 to 51-26"
-    expected: "A human confirms or rejects the non-authoritative judgment given in this report"
+  - test: "unverified-prohibition, human review recommended: the 102 judgment-tier prohibitions of plans 51-01 to 51-29"
+    expected: "A human confirms or rejects the non-authoritative judgment given in this report, including the one judged breached (plan 51-28, the record stays in the folder)"
     why_human: "Judgment-tier prohibitions have no test that proves them"
 ---
 
@@ -179,80 +189,98 @@ human_verification:
 
 **Phase Goal:** A named human picks how the project branches, and under `integration-branch` agent work reaches the host-protected base only through one pull request that a human merges, with the git host as the hard floor
 **Status:** gaps_found
-**Re-verification:** Yes, after the second gap round (plans 51-22 to 51-26)
+**Re-verification:** Yes, the fourth verification, after the third gap round (plans 51-27 to 51-29)
 
 ## Goal Achievement
 
-Both gaps of the last report are closed, in the text and in git cases. The five roadmap success criteria hold in text and code. One must-have of the second round fails in a narrow state: without a setting, an older clone can take a former default branch (G-51-03). It does not touch the `integration-branch` model, where a human names both branches.
+G-51-03 is closed. The five roadmap success criteria hold in text and code. One must-have of the third round fails: the setup does not keep the installer's record out of an existing integration branch that already tracks it (G-51-04). It does not open a way to the protected base without a human merge.
 
 The product is mostly workflow text. "Verified" means that the text or code says and wires the behavior and that the cited tests passed. It does not mean that an agent was seen to follow it.
 
-Test results were read by name from `/var/tmp/grugops-w51/closing-gap2.json` (clean clone of 98e63e00): 17246 tests, 17226 passed, 0 failed, 20 skipped. `git diff 98e63e00 HEAD` is empty outside `.planning/`. No test run was started for this report.
+Test results were read by name from `/var/tmp/grugops-w51/closing-gap3.json`: 17285 tests, 17265 passed, 0 failed, 20 skipped. No file outside `.planning/` differs from the tested commit 669d9990. Against `closing-gap2.json` no test file has fewer tests; three test names are gone, the three that `51-29-CLOSING.md` lists. No test run and no installer run was started for this report.
+
+### Re-verification
+
+| Gap | Item | State | Evidence |
+|-----|------|-------|----------|
+| G-51-03 | Missing 1: ask the remote first, use the local ref only when it does not answer | CLOSED | Workflow 05 step 7, "Which branch `<target>` is": on exit `0` only the remote's answer counts. My replay (rename `master` to `main`, old clone after a fetch): cached `origin/HEAD` still `master`, the question answers `refs/heads/main` |
+| G-51-03 | Missing 2: a git case in which the host's HEAD moves after the clone | CLOSED | 9 cases `51-WR-07: ` in `integration-branch-git.test.ts` passed, among them the rename and the change of the default |
+| G-51-03 | As a whole | CLOSED | The truth now reads under D-28: the remote's `main` comes before its default branch. A clone with a local `main` never asks (D-20, D-28) |
+| G-51-01 | Batch due after a merge on the host | STILL CLOSED | Workflow 09 unchanged; Workflow 21 changed only in step 6 and "Later changes"; `51-WR-02` cases 6 passed |
+| G-51-02 | History kept when the base moves | STILL CLOSED | The `merge-base --all` rule unchanged; `51-WR-01` cases 8 passed |
 
 ### Observable Truths
 
-Truths 1 to 15 are those of the last report. Truths 3 and 6 got a full check. The others got a regression check: the diff of the round, the test results by name, and `verify.artifacts` and `verify.key-links`. Truths 16 to 28 are new, from plans 51-22 to 51-26.
+Truths 1 to 28 are those of the last report. They got a regression check: the diff of the round, the test results, `verify.artifacts`, `verify.key-links` and the guards. Truth 16 got a full check. Truths 29 to 39 are new, from plans 51-27 to 51-29.
 
 | # | Truth | Status | Evidence |
 |---|-------|--------|----------|
-| 1 | SC1: model question in Workflows 00 and 01, `decision` note, validator refusals by name | VERIFIED | `install/delivery.test.ts` 189/189, `scripts/validate.test.ts` 325/325 |
-| 2 | SC2: host floor read before the first push, stop with a named reason | VERIFIED | Unchanged this round. `host-protection.test.ts` 590/590, floor cases 141/141. Host answers are stand-ins |
-| 3 | SC3: one pull request from a frozen batch when a batch ends; moves on a human's word; body rebuilt; sync without reset or force push | VERIFIED (G-51-01 closed) | Workflow 21 `## When to use` names the merge on the host. Step 2 now runs the first two branch checks before step 3 reads the ticket files. Workflow 05 says who starts it after such a merge. Workflow 09 step 9 fetches, reads both copies and starts Workflow 21 on a reason of step 3. Three git cases `51-WR-02` passed; the main one reads the workflow text to decide what step 2 does, and the status goes from `ready` to `ready-for-uat` |
-| 4 | SC4: base branch as third delivery input; no landing that changes `model`, `pr_base` or `target` | VERIFIED | Text unchanged |
-| 5 | SC5: setup guide per model with limits; TIDY-02 bootstrap texts | VERIFIED | Section 5 keeps its parts; the two passages without a test now have one (`BRANCH-09:` cases, 2/2). `install-docs.test.ts` 110/110 |
-| 6 | A branch that brings base changes keeps its history (plan 51-05, D-12) | VERIFIED (G-51-02 closed) | Workflow 05 asks `git merge-base --all` and tests each shared commit against `target`, on both routes. Seven git cases `51-WR-01` passed. Repeated in my own scratch repository: the answer stays "brings base changes" after the base moved, and the next merge of the base after `--no-ff` exits 0 |
+| 1 | SC1: model question in Workflows 00 and 01, `decision` note, validator refusals by name | VERIFIED | `delivery.test.ts` 189 passed, `validate.test.ts` 325 passed. IN-03 is a warning, below |
+| 2 | SC2: host floor read before the first push, stop with a named reason | VERIFIED | `host-protection.test.ts` 590, floor cases 141. Host answers are stand-ins |
+| 3 | SC3: one pull request from a frozen batch; moves on a human's word; body rebuilt; sync without reset or force push | VERIFIED | G-51-01 stays closed |
+| 4 | SC4: base branch as third delivery input; no landing that changes `model`, `pr_base` or `target` | VERIFIED | Text unchanged this round |
+| 5 | SC5: setup guide per model with limits; TIDY-02 bootstrap texts | VERIFIED | `install-docs.test.ts` 112 passed |
+| 6 | A branch that brings base changes keeps its history | VERIFIED | G-51-02 stays closed |
 | 7 | No agent merges the integration pull request; a batch moves only on a human's word | PRESENT_BEHAVIOR_UNVERIFIED | Stated in Workflow 21; no test runs an agent |
-| 8 | A held ticket stops every later push that would carry it | VERIFIED | Text kept and extended (D-26). The older wording conflict with `board.md` is gone |
-| 9 | Ticket branch start checked against `target` before the first commit | VERIFIED | Workflow 04 step 5, now with `refs/heads/<target>` |
-| 10 | Release scope takes a ticket only when its landing commit is in the release | VERIFIED | Workflow 12 step 1; it now makes a missing local branch first |
-| 11 | A human merges every ticket that changes a CI file | VERIFIED | Text unchanged |
-| 12 | Under the model the installer writes force-push and `pr_base` push rules and keeps the `gh pr merge` rules | VERIFIED | `checkpoint-ask-rules.test.ts` 26/26 |
-| 13 | A missing or unreadable base copy reads as the default posture and stops the landing | VERIFIED | Text unchanged |
-| 14 | Setup order: configuration into `pr_base` by a human, then the integration branch | VERIFIED | Workflow 00 step 12, Workflow 21 Setup |
-| 15 | A repository without the model gets no new question, fetch or stop from the first gap round (D-20) | VERIFIED | The model lookup still ends without a fetch. The new questions of the second round are the intended change of D-25 |
-| 16 | D-25: without a setting and without a local `main`, a ticket starts from and lands on the repository's own default branch | FAILED (partial) | G-51-03. New clones: 12 git cases `51-CR-01` passed |
-| 17 | A written `target` wins, a local `main` is used, the rule stands in one paragraph and Workflows 04, 12, 17 and 21 point to it | VERIFIED | Workflow 05 step 7, diff of the four workflows |
-| 18 | When the default branch cannot be told, nothing is made, landed or pushed, and the human hears of `delivery.target`; a ticket branch is never the default | VERIFIED | Text and git cases. The named way out is incomplete in one state, see WR-08 below |
-| 19 | A new clone has the local `<target>` before any command reads it or starts from it, by full ref name, tracking its remote copy | VERIFIED | Workflows 05, 12, 17, 21; 8 git cases `51-WR-03` |
-| 20 | PA-18 as built: under the model the default branch does not fill in for a missing `target` | VERIFIED | Workflow 05 step 7. The choice itself is open |
-| 21 | D-26: a human's merge of a held ticket ends the hold for the integration branch only; three texts agree | VERIFIED | `board.md`, Workflow 05, Workflow 21; 2 git and 2 text cases `51-WR-05` |
-| 22 | The sweep counts landings here and on the host, goes by the reasons of step 3, and makes a missing local branch first | VERIFIED | Workflow 09 step 9; git case with a carried epic |
-| 23 | Every shipped text on a missing `target` names the default branch; the found branch is protected; the reference names what it means for `merger: agent` and `push_main: true` | VERIFIED | Diff of convention and config reference; my `git grep` found no text that gives `main` alone as the target |
-| 24 | Setup: a human who gives no answer reads where work lands; in a repository with no commit the setup suggests the unborn branch and it exists before the setting is written | VERIFIED | Workflow 00 step 12. Limit in one state, see WR-08 |
-| 25 | A `target` and `pr_base` of which one is a path prefix of the other are refused by name; the validator prints it; the ask rules stay full | VERIFIED | `install/delivery.ts`; cases `51-IN-01`, 10/10 |
-| 26 | The installer's files reach `pr_base` with the setting, nothing of the setup is left over, the first ticket lands | VERIFIED | Workflows 00 and 21, guide; 2 git cases `51-WR-04`. Holds in the clone that ran the setup, see WR-06 |
-| 27 | The guide pins of BRANCH-09 and the changelog entries of the round | VERIFIED | `CHANGELOG.md` Unreleased names D-25 and D-26; 2/2 pin cases |
-| 28 | Round records: no failing test, no file with fewer tests, proofs and added commands listed, no added command pushes, seven findings fixed, open items called open | VERIFIED | `51-26-CLOSING.md`, the JSON report, the diff (no new push or merge command), `51-REVIEW-DISPOSITION.md` |
+| 8-15 | Held tickets stop pushes; ticket start checked; release scope; CI files merged by a human; ask rules; unreadable base copy stops; setup order; no new stop without the model (first round) | VERIFIED | Texts unchanged or changed only as truths 29 to 34 say; `checkpoint-ask-rules.test.ts` 26 passed |
+| 16 | D-25: without a setting and without a local `main`, a ticket starts from and lands on the branch the host has now | VERIFIED (G-51-03 closed) | See Re-verification |
+| 17-25 | One rule for `<target>` in one paragraph; no answer means nothing is made or pushed; the local branch is made by full ref name; PA-18 as built; D-26 hold; the sweep; texts name one answer; setup in an empty repository; prefix names refused | VERIFIED | Cases `51-CR-01`, `51-WR-03`, `51-WR-05`, `51-IN-01` passed |
+| 26 | The installer's files reach `pr_base` with the setting, nothing of the setup is left over, the first ticket lands | VERIFIED | Cases `51-WR-04` passed. The record is now left out on purpose |
+| 27-28 | Guide pins, changelog and records of the second round | VERIFIED | Unchanged |
+| 29 | D-28: the remote's `main` comes first, the default branch counts only without a `main`; Workflow 05, setup, convention, reference, guide, changelog and grammar comments give one answer | VERIFIED | `51-W-2` cases passed (git, text, guide); texts read |
+| 30 | D-20: a written `target` or a local `main` gets no new question, fetch or stop | VERIFIED | The paragraph ends at the written value or the local look |
+| 31 | A missing landing branch is made only after the question and the fetch both exit `0`; without the model only the two named branches; setup also makes a default branch beside a `main` | VERIFIED | "When `<target>` is not in this clone" and "The suggested branch and the keys"; `51-WR-07` cases |
+| 32 | BRANCH-03, empty: a silent remote and a missing branch means nothing is made and the human hears the name | VERIFIED | Same paragraph; git case |
+| 33 | W-1: a name from a remote is checked before a command holds it, for the default branch, the lookup and the batch branches | VERIFIED | The three sentences are there; `51-W-1` cases 4 passed. A fourth place is WR-13, a warning |
+| 34 | Under the model neither the remote's `main` nor the default branch fills in for a missing `target` | VERIFIED | Text and git case |
+| 35 | WR-08 and BRANCH-08: without an answer or after a mix the human is asked for the first commit and the first ticket then starts; with only working branches the stop names a way out that works; no setting is written without an answer | VERIFIED | `51-WR-08` cases 6 passed. WR-10 is a warning |
+| 36 | WR-06: after the setup under the model no commit holds `.grugops/install.json`, also when git tracked it before | FAILED (partial) | G-51-04, state (a) |
+| 37 | WR-06: `git status --porcelain` prints nothing after the setup, in the first clone and in a second one with its own record | FAILED (partial) | G-51-04: state (a), second clone shows ` M` |
+| 38 | The question about the file itself decides the ignore line; an ignored file adds no line; the four texts say the same | VERIFIED | `51-WR-06` cases 12 passed. They cover the configuration's commit, not an existing `develop` |
+| 39 | Records of the third round: no failing test, no file with fewer tests, a case per item, added commands listed and none writes to the remote, ten earlier findings fixed with IN-02 open, open items called open | VERIFIED | `51-29-CLOSING.md`, the two JSON reports, my diff of added commands, `51-REVIEW-DISPOSITION.md` (no older row lost) |
 
-**Score:** 26/28 truths verified (1 present, behavior-unverified)
+**Score:** 36/39 truths verified (1 present, behavior-unverified)
+
+### Questions put to this verification
+
+| Question | Verdict | Why |
+|----------|---------|-----|
+| W-3 against truth 36 | Warning, not the failure | Followed as written, the earlier commit does not hold the record. "Commit the artifacts so far, per `## Commit`" names the board, tickets, context notes, memory-bank and trace files; the record is none of them. It gets in only when an agent adds the whole `.grugops/` folder, which no step of this setup orders (Workflow 17 does so in a worktree, where the untracked record is absent). Nothing forbids it and no case plays the order, so move the check before the first commit with the fix of G-51-04 |
+| WR-11 against the WR-06 truths | Gap (part of G-51-04) | In the reviewed state truth 36 and 37 hold literally (the file is gone, not committed), but the prohibition "stays in the folder" is breached. The neighbouring state (a), not in the review, fails 36 and 37. `51-28-SUMMARY.md` records an old branch as known limit 5; no human accepted it, and it names neither the setup's own order nor state (a) |
+| WR-12 | Warning | The WR-06 truths speak of the setup under `integration-branch`; plan 51-28 scoped it so and named the other models as a limit. The stop under `trunk` and `github-flow` with `merger: agent` is older than the phase: at 5b038207 the guide already left the file to the user and the landing already wanted an empty status. Fix before release |
+| WR-10 against WR-08 and BRANCH-08 | Warning, fix before release | Reproduced: `git init`, a remote with commits, the two commands give a `main` with no shared history, and its push is rejected. Truth 35 holds as worded (the ticket starts), the question is asked and nothing lands wrongly. The harm is real |
+| IN-03 against WR-08 and BRANCH-08 | Warning | The answer is noted only with the write of the setting, so a setup in which nobody makes the first commit keeps neither. The setup is then not finished, and the default is the stricter posture. BRANCH-08's ask and note hold on the finished path |
+| WR-09 against D-20, D-28, goal | Warning | Reproduced state: on host default `develop` beside `main`, `develop` is no longer protected on the commit side. D-28 rules the landing branch only, D-20 rules asking and file changes, the found branch (`main`) is protected, and the set is what it was before the phase. Under the model `pr_base` stays protected. The convention still says every commit goes to a working branch |
+| WR-13 against the W-1 truth and goal | Warning, a human should rule | The truth names three places and all three check. "The third copy" is a fourth: `pr_base` from `target`'s copy reaches `git fetch` unchecked when the lookup finds no base. It needs push access to the integration branch and a clone without the base. The host floor on `pr_base` is not changed by it. One sentence fixes it |
 
 ### Required Artifacts and Key Links
 
-`verify.artifacts` and `verify.key-links` ran on all 26 plans.
+`verify.artifacts` and `verify.key-links` ran on all 29 plans.
 
 | Plan | Failing check | Why it is not a gap |
 |------|---------------|---------------------|
-| 51-04 | pattern `--symbolic --remotes=<remote>` in Workflow 05 | Replaced by `for-each-ref` with full names (51-15) |
-| 51-06 | pattern `git merge-base --is-ancestor <target> HEAD` in Workflow 04 | Now `refs/heads/<target>` |
-| 51-07 | draft `21-integration-branch.md` in the phase folder, and its key link | Moved into the kit (51-08) |
-| 51-24 | pattern `Without that key it is the branch` in the commit convention | The sentence is there; a line break splits it |
+| 51-04, 51-06, 51-07 | the three of the last report | Replaced by later plans |
+| 51-24 | two patterns in the reference and the convention | Reworded by 51-27 (D-28) |
+| 51-27 | key link pattern `for a missing <target> in case (1)` | The text is in Workflow 00 (`grep -F` finds it once); the tool reads the brackets as a pattern |
 
-All other artifact and link checks passed. Data-flow trace: not applicable.
+All other checks passed. Data-flow trace: not applicable.
 
 ### Behavioral Spot-Checks
 
-| Behavior | Command | Result | Status |
-|----------|---------|--------|--------|
-| G-51-02 closed | scratch repository, `merge-base --all` then `--is-ancestor` per commit, before and after the base moves | exit 1 both times; next merge of the base exits 0 | PASS |
-| WR-07 | host renames `master` to `main`; old clone fetches | rule answers `master`, host answers `main` | FAIL (G-51-03) |
-| WR-08 | `git init`, one commit on a working branch, then `git switch -c ... refs/heads/main` | exit 128 | reproduced |
-| W-2 | host default `production`, `main` also there; new clone | no local `main`, `origin/HEAD` is `production` | reproduced |
-| IN-02 | squash after the covered tip, `git log --grep='^Landing: T-9 ' <tip>..HEAD` | prints the squash commit | reproduced |
-| Guards | eight `check-*` guards and the validator, clean clone of HEAD | all exit 0 | PASS |
+Scratch repositories below `/var/tmp/grugops-w51/verify-gap3`, git 2.53.0, records written by hand.
+
+| Behavior | Result | Status |
+|----------|--------|--------|
+| G-51-03 replay | the remote answers `main`, the cached head says `master` | PASS |
+| Existing develop tracks the record, main never did | host's develop holds it after the sync; first clone loses it on leaving develop; second clone ` M` | FAIL (G-51-04) |
+| Record tracked on main, develop cut then | switch overwrites, fast-forward deletes, status empty | FAIL (WR-11, G-51-04) |
+| WR-10 | unrelated `main`, `merge-base` exit 1, push rejected | reproduced |
+| WR-09 | new clone on `develop`, no local `main`, the rule gives the remote's `main` | reproduced |
+| Guards | eight `check-*` guards and the validator through `51-clean-check.sh`: all exit 0 | PASS |
 
 ### Probe Execution
 
-No `scripts/*/tests/probe-*.sh` is declared. `ask-probe/run-ask-cases.mjs` was not rerun; manual check 2 covers the live part.
+No `scripts/*/tests/probe-*.sh` is declared.
 
 ### Requirements Coverage
 
@@ -261,54 +289,48 @@ All ten IDs appear in plan frontmatter and in REQUIREMENTS.md under Phase 51. No
 | Requirement | Status | Note |
 |-------------|--------|------|
 | BRANCH-01 | SATISFIED | |
-| BRANCH-02 | SATISFIED | G-51-03 is about D-25 and a plan truth, not the requirement's wording |
+| BRANCH-02 | SATISFIED | |
 | BRANCH-03 | SATISFIED | Live host: manual check 1 |
-| BRANCH-04 | SATISFIED | G-51-01 closed |
-| BRANCH-05 | SATISFIED | G-51-02 closed |
+| BRANCH-04 | SATISFIED | |
+| BRANCH-05 | SATISFIED | |
 | BRANCH-06 | SATISFIED | |
 | BRANCH-07 | SATISFIED | |
-| BRANCH-08 | SATISFIED | WR-06 and WR-08 are warnings |
-| BRANCH-09 | SATISFIED | Live prompt is manual check 2 |
+| BRANCH-08 | SATISFIED | IN-03 and WR-10 are warnings |
+| BRANCH-09 | SATISFIED | G-51-04 is a plan truth, not this requirement's wording. Live prompt is manual check 2 |
 | TIDY-02 | SATISFIED | |
 
-### Open Review Findings and Weak Spots, Judged
-
-Judged only by whether each breaks a must-have, a success criterion, a requirement or the phase goal. All stay open.
+### Other Open Items
 
 | Item | Verdict | Why |
 |------|---------|-----|
-| WR-06 | Warning, fix before release | The contradiction is real. Workflow 00, Workflow 21, "The order" of the guide and the changelog say to commit the installer's files, and `.grugops/install.json` is named; the guide says in bold to keep it out of git. That file holds absolute paths, so home folder paths reach the protected base. Truth 26 holds in the clone that ran the setup. In a second clone, an install run replaces the marker of another folder (read in `writeMarker`, not run), so the tree is dirty and Workflow 05 step 8 refuses the landing. No must-have, criterion or requirement covers that second clone. Three tests hold the sentence |
-| WR-07 | Gap G-51-03 | Breaks the first truth of plan 51-22 (D-25). The plan context calls a renamed default with no fetch a known limit; that is the planner's note, not a human's acceptance, and a fetch does not help |
-| WR-08 | Warning | The dead end is real: after a commit on a working branch only, setting `delivery.target` leads to a second stop, and Workflow 05 says "work then goes on". The stop is safe, the second stop names the branch, and a human can create it. The truths say what the human hears and reads, and the text says it. Before the phase such a repository also failed at the landing. It sits in the same paragraphs as G-51-03 and is cheap to fix with it |
-| IN-02 | Info | A word given before a squash merge does not release the ticket, so the human is asked again. That errs on the strict side. D-26 and truth 21 hold: the batch waits for a word. The sentence "the word covers that pull request" overstates it |
-| W-1 (low) | Warning | Confirmed: line 67 puts `<name>` into a command before the name rule, and git accepts `x$(id)` as a ref name. It needs control of the host's default branch. No must-have or criterion speaks of it |
-| W-2 (medium) | Warning, a human should rule | The text follows D-25 ("no local branch `main`") and truth 17. D-25 also says that a repository that has `main` keeps its behavior, which can be read the other way for a clone that only has `origin/main`. With `merger: agent` and no `target`, agents then merge into the host's default. No truth is broken as written. Under the model this cannot reach `pr_base` |
+| IN-02 | Info | Open by the user's decision D-29; the held-ticket sentences are unchanged |
+| W-4 (ticket file name reaches a command) | Warning | Older than the round; no truth or requirement speaks of file names |
+| Rest of W-2 (a clone with a local `main` never asks) | Warning | D-20 and D-28 keep that behavior; no text names the push that brings a renamed branch back |
 
 ### Advisory (New Scope, Unevidenced)
 
-None.
+None. G-51-04 rests on a reproduced state and on files changed since the last report.
 
 ### Anti-Patterns Found
 
-No `TBD`, `FIXME` or `XXX` line was added outside `.planning/`, and no `.skip`, `.only` or `.todo` in this round's tests.
+No `TBD`, `FIXME` or `XXX` line was added outside `.planning/`, and no `.skip`, `.only` or `.todo` in the tests of the phase.
 
 ### Prohibitions
 
-Judgment (non-authoritative): nothing seen that breaks one of the 89. The 17 of plans 51-22 to 51-26 were checked against the diff: no new push or merge command, no program looks for the default branch, no role file change in the round's diff, open choices are called open. The 72 older ones were not judged again one by one. Flag: **unverified-prohibition, human review recommended.**
+Judgment, non-authoritative. One is judged breached: plan 51-28, "MUST NOT delete a file of the user: `.grugops/install.json` stays in the folder when git stops tracking it" (G-51-04). The other 12 of the third round were checked against the diff and the records: no new push or merge command, the held-ticket text unchanged, open choices called open. The 89 older ones were not judged again one by one. Flag: **unverified-prohibition, human review recommended.**
 
 ### Decision Coverage
 
-22 of 22 trackable decisions honored, per `check.decision-coverage-verify`. It is a text match and does not see G-51-03.
+23 of 23 trackable decisions honored, per `check.decision-coverage-verify`. It is a text match.
 
 ### Open Matters for a Human (not verification results)
 
 Nobody has accepted any of these.
 
 - Threats T-51-SC (high, blocks the security gate), T-51-83, T-51-13, T-51-109.
-- Planner assumptions PA-7 to PA-20. PA-18, PA-19 and PA-20 shape truths 18, 20 and 24.
+- Planner assumptions PA-7 to PA-21.
 - R-51-45, R-51-61, R-51-64.
-- What D-25 means for `merger: agent` and `push_main: true`, the batch that the daily sweep can now start, and the W-2 reading.
-- WR-06, WR-07, WR-08 and IN-02 in `51-REVIEW-DISPOSITION.md`; W-1 and W-2 in `51-SECURITY.md`.
+- WR-09 to WR-13, IN-02, IN-03 in `51-REVIEW-DISPOSITION.md`; W-3, W-4 and the rest of W-2 in `51-SECURITY.md`.
 
 ### Human Verification Required
 
@@ -316,19 +338,21 @@ Listed in the frontmatter: the real batch merge, the ask rules in a live session
 
 ### Gaps Summary
 
-One gap, G-51-03: the default-branch rule trusts a cached answer of the clone. The fix is one paragraph in Workflow 05 and one git case. No later phase of the milestone covers it. The phase has used two of its four gap-closure rounds.
+One gap, G-51-04: the setup asks about the installer's record on one branch and then switches to another that may track it. The fix is a few sentences in Workflow 21 and two git cases. W-3 and WR-12 sit in the same text and are cheap to fix with it. No later phase of the milestone covers it. The phase has used three of its four gap-closure rounds.
 
-If a named human accepts the limit instead, this frontmatter entry records it:
+This looks partly known (known limit 5 of `51-28-SUMMARY.md`). If a named human accepts the limit instead, this frontmatter entry records it:
 
 ```yaml
 overrides:
-  - must_have: "D-25: in a repository with no written delivery.target and no local branch main, a ticket starts from the repository's own default branch and lands there, without a setting and without a question"
-    reason: "{why a stale clone may keep the former default branch}"
+  - must_have: "WR-06: after the setup under the integration-branch model, no commit holds .grugops/install.json, also when git tracked the file before"
+    reason: "{why an existing integration branch may keep and lose the record}"
     accepted_by: "{name}"
     accepted_at: "{ISO timestamp}"
 ```
 
+An override for that truth leaves truth 37 and the prohibition to be named too.
+
 ---
 
-_Verified: 2026-12-29T01:15:02Z_
+_Verified: 2026-12-30T01:22:38Z_
 _Verifier: Claude (gsd-verifier)_
