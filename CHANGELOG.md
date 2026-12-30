@@ -88,7 +88,8 @@ and this project aims to follow [Semantic Versioning 2.0.0](https://semver.org/s
   too). A repository that has a `delivery` setting without `model` is not asked. At session start the
   Orchestrator mentions once that the models exist, and leaves the configuration file as it is.
   Under `integration-branch` the files the installer changes for the setting go into the same pull
-  request as the setting. In a repository with no commit yet, setup asks a human for an empty first
+  request as the setting, but never `.grugops/install.json`: it holds the paths of your machine, and
+  setup lets git ignore it. In a repository with no commit yet, setup asks a human for an empty first
   commit, except when the answer is `integration-branch`. So the branch that tickets land on exists,
   also when nobody answered the question.
 

@@ -1714,7 +1714,11 @@ machine or folder names another `target`, so it is not used, and the next instal
 Where the `target` happens to match, `--check` names a recorded `kitRoot` that does not resolve and a
 re-install replaces it: a run that writes the Claude Code kit always records its own kit root, and a
 run that does not keeps the recorded one only while its `roles/orchestrator.md` can be read. Leaving the file out of git also avoids publishing the path of
-your home folder. Install writes no ignore rule for it, so add one yourself if you want it.
+your home folder. Install writes no ignore rule for it. The setup under `integration-branch` adds the
+line `.grugops/install.json` to `.gitignore` (section 5); otherwise add it yourself. When git tracks
+the file already, also run `git rm --cached .grugops/install.json`. Another clone then loses the
+tracked copy with its next pull, so run the installer there again. When git refuses that pull because
+the file changed there, move the file aside, pull, and put it back.
 
 The marker is removed only when it is install's marker for this directory, its install ledger is
 well-formed, and nothing it records is left (see the next paragraph). It is never read through a symbolic link: a link at
@@ -2464,9 +2468,10 @@ host until you remove it yourself.
 commit with the command the agent prints. Then you protect `pr_base`. Then comes the configuration, on
 a branch of its own. When you use Claude Code, run the installer again on that branch, because the ask
 rules follow the setting. The agent commits what the installer changed, such as
-`.claude/settings.json` and `.grugops/install.json`, together with the configuration. You merge both
-into `pr_base`, through one pull request. No ticket lands a change of the ask rules later. After that
-merge the agent cuts the integration branch from `pr_base` and pushes it.
+`.claude/settings.json`, together with the configuration. It leaves `.grugops/install.json` out, and
+adds an ignore rule for it where git has none. You merge both into `pr_base`, through one pull
+request. No ticket lands a change of the ask rules later. After that merge the agent cuts the
+integration branch from `pr_base` and pushes it.
 
 When you already have that branch, the agent fast-forwards it to `pr_base`. When the branch has
 commits of its own, git refuses the fast-forward, and the agent asks you for one merge of `pr_base`
