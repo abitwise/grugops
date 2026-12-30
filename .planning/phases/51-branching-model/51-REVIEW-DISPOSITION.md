@@ -3,6 +3,26 @@ phase: 51
 review: 51-REVIEW.md
 titles: json
 findings:
+  - id: WR-14
+    severity: warning
+    disposition: open
+    title: "A record that is only staged reads as tracked, and the setup commits it"
+  - id: WR-15
+    severity: warning
+    disposition: open
+    title: "The commit guard passes while no branch is checked out, and the new steps leave the folder in that state"
+  - id: WR-16
+    severity: warning
+    disposition: open
+    title: "With a deleted integration branch that tracks the record, \"as in case (d)\" fetches first, and a pruning fetch removes the work it is to save"
+  - id: IN-02
+    severity: info
+    disposition: open
+    title: "A word given before the merge does not release a held ticket when its pull request is squashed"
+  - id: IN-03
+    severity: info
+    disposition: open
+    title: "The human's answer at setup is lost when nobody makes the first commit"
   - id: WR-09
     severity: warning
     disposition: fixed
@@ -23,14 +43,6 @@ findings:
     severity: warning
     disposition: fixed
     title: "`pr_base` from the integration branch's own copy reaches `git fetch` without a check of the name"
-  - id: IN-02
-    severity: info
-    disposition: open
-    title: "A word given before the merge does not release a held ticket when its pull request is squashed"
-  - id: IN-03
-    severity: info
-    disposition: open
-    title: "The human's answer at setup is lost when nobody makes the first commit"
   - id: WR-06
     severity: warning
     disposition: fixed
@@ -71,22 +83,25 @@ findings:
     severity: info
     disposition: fixed
     title: "The setting accepts a `target` and a `pr_base` that git cannot hold together"
-open: 2
-total: 17
-recorded: 2026-12-30T15:33:02.185Z
+open: 5
+total: 20
+recorded: 2026-12-30T15:53:43.446Z
 ---
 
 # Phase 51: Code Review Disposition
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
-| WR-09 | warning | fixed | 51-REVIEW-FIX.md |
-| WR-10 | warning | fixed | 51-REVIEW-FIX.md |
-| WR-11 | warning | fixed | 51-REVIEW-FIX.md |
-| WR-12 | warning | fixed | 51-REVIEW-FIX.md |
-| WR-13 | warning | fixed | 51-REVIEW-FIX.md |
+| WR-14 | warning | open | - |
+| WR-15 | warning | open | - |
+| WR-16 | warning | open | - |
 | IN-02 | info | open | - |
 | IN-03 | info | open | - |
+| WR-09 | warning | fixed | 51-REVIEW-FIX.md (not in the current review) |
+| WR-10 | warning | fixed | 51-REVIEW-FIX.md (not in the current review) |
+| WR-11 | warning | fixed | 51-REVIEW-FIX.md (not in the current review) |
+| WR-12 | warning | fixed | 51-REVIEW-FIX.md (not in the current review) |
+| WR-13 | warning | fixed | 51-REVIEW-FIX.md (not in the current review) |
 | WR-06 | warning | fixed | 51-REVIEW-FIX.md (not in the current review) |
 | WR-07 | warning | fixed | 51-REVIEW-FIX.md (not in the current review) |
 | WR-08 | warning | fixed | 51-REVIEW-FIX.md (not in the current review) |
