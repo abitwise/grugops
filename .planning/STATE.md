@@ -4,17 +4,17 @@ milestone: v3.2
 milestone_name: Branching, safe runs and roadmap
 current_phase: 51
 current_phase_name: Branching model
-status: executing
-stopped_at: Completed 51-28-PLAN.md
-last_updated: "2026-12-30T00:19:46.987Z"
+status: verifying
+stopped_at: Completed 51-29-PLAN.md
+last_updated: "2026-12-30T01:10:45.172Z"
 last_activity: 2026-12-29
 last_activity_desc: Phase 51 execution started
-state_head: a2b4cb487aed40fd16c88eea28e3eac5e63592a7
+state_head: c52d13d669a4323587c62e151729584005752674
 progress:
   total_phases: 5
   completed_phases: 1
   total_plans: 77
-  completed_plans: 76
+  completed_plans: 77
   percent: 20
 ---
 
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-12-25 after Phase 50)
 
 Phase: 51 (Branching model) — EXECUTING
 Plan: 29 of 29
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-12-29 — Phase 51 execution started
 
 
@@ -1120,6 +1120,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 51 P26 | 51 min | 2 tasks | 3 files |
 | Phase 51 P27 | 29 min | 3 tasks | 14 files |
 | Phase 51 P28 | 25 min | 2 tasks | 10 files |
+| Phase 51 P29 | 49 min | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -3251,6 +3252,8 @@ Recent decisions affecting current work:
 - [Phase 51]: Plan 51-27: a branch name from a remote is checked against the target rule before a command holds it (51-W-1).
 - [Phase 51]: Plan 51-28: setup asks a human for the first commit after every answer but integration-branch, also after a mix and without an answer; without an answer it writes no setting and suggests main (51-WR-08). PA-19 and PA-20 stay open.
 - [Phase 51]: Plan 51-28: under integration-branch the setup keeps .grugops/install.json out of the commit, and git check-ignore on that very file decides on the ignore line (51-WR-06). The installed Claude Code adapters still hold a machine's kit path.
+- [Phase 51]: 51-29: nothing is asked of a human before the verification; the closing run has no failing test, and no added command changes the remote or writes pr_base
+- [Phase 51]: 51-29: PA-21, IN-02, three states without a landing record, and the overwritten installer record are named to the human as open
 
 ### Pending Todos
 
@@ -3708,8 +3711,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-30T00:19:44.822Z
-Stopped at: Completed 51-28-PLAN.md
+Last session: 2026-12-30T01:10:43.022Z
+Stopped at: Completed 51-29-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
