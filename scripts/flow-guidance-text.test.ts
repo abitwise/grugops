@@ -7494,7 +7494,9 @@ describe("the gap round: one push address, and a remote branch that is gone or w
       "Run no `git fetch <remote>` before the answer, because it can remove the old copy.",
       "- The work stays: the human runs `git switch <target>` and `git merge refs/remotes/<remote>/<target>`.",
       // Re-pinned 2026-12-30, plan 51-30 (51-WR-11): the person's file stays, and the local branch is made without a checkout.
-      "When one of the two tracks the installer's record, they do it in a new folder, as in case (d).",
+      // Re-pinned 2026-12-30, plan 51-34 (51-WR-16): the commands of case (d) start with a fetch, so the text names its own.
+      "They run no `git fetch` before that merge, because it can remove the old copy.",
+      "When one of the two tracks the installer's record, they work in a new folder outside the repository instead.",
       "Without a local `<target>`, `git branch --no-track <target> refs/remotes/<remote>/<target>` is enough.",
       "- The work goes: the human runs `git branch --no-track <target>-dropped refs/remotes/<remote>/<target>`, which keeps the commits under another name.",
       // Re-pinned 2026-12-28, plan 51-20 (R-51-59): the copy goes only after the other name exists.
@@ -8556,7 +8558,9 @@ describe("the fourth gap round: an existing integration branch that tracks the i
     expect(start).toBeGreaterThan(-1);
     inOrder(lineOf(text, "- The work stays:"), [
       "- The work stays: the human runs `git switch <target>` and `git merge refs/remotes/<remote>/<target>`.",
-      "When one of the two tracks the installer's record, they do it in a new folder, as in case (d).",
+      // Re-pinned 2026-12-30, plan 51-34 (51-WR-16): the commands of case (d) start with a fetch, so the text names its own.
+      "They run no `git fetch` before that merge, because it can remove the old copy.",
+      "When one of the two tracks the installer's record, they work in a new folder outside the repository instead.",
       "Without a local `<target>`, `git branch --no-track <target> refs/remotes/<remote>/<target>` is enough.",
     ]);
     // No route of the section makes the local branch from the remote one with a checkout any more.
@@ -8845,5 +8849,23 @@ describe("the fourth gap round: names from a branch's copy, and the default bran
     expect(guard).not.toContain("Before you open another branch");
     expect(older).not.toBe("");
     for (const text of [older, toWorkflow05, toStep7]) expect(text).not.toMatch(/git (push|reset)|--force|force-|(^|\s)-f\b|--hard/);
+  });
+
+  it("51-WR-16: in \"A deleted integration branch\" the sentence against a fetch stands directly after the merge it guards, and the new folder, the way off a checked-out `<target>` and the commands stand before the case without a local one (plan 51-34; T-51-182)", () => {
+    const setup = section(read("workflows/21-integration-branch.md"), "Setup");
+    const deleted = setup.slice(setup.indexOf("**A deleted integration branch.**"), setup.indexOf("**A rewritten integration branch.**"));
+    const stays = deleted.split("\n").find((l) => l.startsWith("- The work stays:")) ?? "";
+    expect(stays).toContain("`git merge refs/remotes/<remote>/<target>`. They run no `git fetch` before that merge, because it can remove the old copy. When one of the two");
+    inOrder(stays, [
+      "- The work stays: the human runs `git switch <target>` and `git merge refs/remotes/<remote>/<target>`.",
+      "When one of the two tracks the installer's record, they work in a new folder outside the repository instead.",
+      "When `<target>` is checked out here, they leave it first, as `## Setup` says.",
+      "They run `git worktree add <folder> <target>`, then the same merge in that folder, and `git worktree remove <folder>` here.",
+      "When this section runs again, case (d) takes the file out if `<target>` still holds it.",
+      "Without a local `<target>`, `git branch --no-track <target> refs/remotes/<remote>/<target>` is enough.",
+    ]);
+    expect(deleted).not.toContain("as in case (d)");
+    expect(deleted).toContain("- An agent runs none of these commands.");
+    expect(stays).not.toMatch(/git (push|reset)|--force/);
   });
 });

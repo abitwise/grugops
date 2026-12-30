@@ -73,7 +73,8 @@
 // - the look at the index before each commit, in a project that was set up before the setup kept the record out (51-33; 51-W-5;
 //   planner's reading PA-29, open);
 // - a ticket branch from before the setup, which still tracks the installer's record: opened, left, cut beside and brought up to
-//   date without a loss of the person's file, up to its landing (51-34; 51-T-175, T-51-175; planner's readings PA-30 and PA-31, open).
+//   date without a loss of the person's file, up to its landing (51-34; 51-T-175, T-51-175; planner's readings PA-30 and PA-31, open);
+// - the human's commands that keep the work of a deleted integration branch, also with `fetch.prune` (51-34; 51-WR-16).
 //
 // Git itself is under test here, not code of this repository, so no case was red before some code existed.
 //
@@ -5137,7 +5138,8 @@ describe("the installer's record stays out of git (51-28; 51-WR-06, BRANCH-09, T
       expect(tracks(world, work, DEVELOP) || tracks(world, work, ON_REMOTE)).toBe(true);
       const before = standsOn(world, work);
 
-      expect(BATCHES.includes("When one of the two tracks the installer's record, they do it in a new folder, as in case (d)."), "Workflow 21 names the new folder").toBe(true);
+      // Re-pinned 2026-12-30, plan 51-34 (51-WR-16): the text names the commands, because those of case (d) start with a fetch.
+      expect(BATCHES.includes("When one of the two tracks the installer's record, they work in a new folder outside the repository instead."), "Workflow 21 names the new folder").toBe(true);
       const names = { "<folder>": join(world.base, "sync") };
       expect(world.run(work, "humanOpenTarget", names).status).toBe(0);
       expect(world.run(names["<folder>"], "humanMergeTarget").status).toBe(0);
@@ -5150,6 +5152,111 @@ describe("the installer's record stays out of git (51-28; 51-WR-06, BRANCH-09, T
       checksAndPush(world, work);
       expect(world.show(world.host, DEVELOP, "t-2.txt")).toBe("ticket 2");
       firstTicket(world, work);
+    });
+
+    // Plan 51-34 (2026-12-30; WR-16 of 51-REVIEW.md): the older text sent the human to "case (d)", whose commands start with a fetch. With
+    // `fetch.prune` that fetch removes the old copy, and no branch holds the landed work any more.
+    /**
+     * The host's `develop` is deleted, and the old copy here holds T-2, which the local one lacks. `tracked` says which copies hold the
+     * record, and `here` that this folder has `develop` checked out.
+     */
+    const deletedOnHost = ({ prune, tracked, here = false }: { readonly prune: boolean; readonly tracked: "none" | "the old copy" | "both"; readonly here?: boolean }): { readonly world: World; readonly work: string } => {
+      const { world, work } = existing({
+        own: tracked === "both" ? [OLD_RECORD, OWN] : [OWN],
+        first: (w, dir) => {
+          w.git(dir, "config", "fetch.prune", String(prune));
+          expect(w.run(dir, "cutFromRemote").status).toBe(0);
+          const old = join(w.base, "old");
+          w.commit(old, { ...(tracked === "the old copy" ? OLD_RECORD : {}), "t-2.txt": "ticket 2\n" }, "merge T-2 on the host");
+          w.git(old, "push", "-q", "origin", `develop:${DEVELOP}`);
+          expect(w.run(dir, "fetchTarget").status).toBe(0);
+          w.git(w.host, "update-ref", "-d", DEVELOP);
+        },
+      });
+      if (here) aside(world, work, () => world.git(work, "switch", "-q", "develop"));
+      expect(world.run(work, "askTarget").status, "the host has no `develop`").toBe(2);
+      expect(world.run(work, "targetInStep").status, "the old copy holds more").toBe(1);
+      return { world, work };
+    };
+    /** The human's commands of the bullet "The work stays", in the order of the text. The person's file is compared after each one. */
+    const humanKeepsTheWork = (world: World, work: string): readonly string[] => {
+      const bullet = BATCHES.split(/\r?\n/).find((l) => l.startsWith("- The work stays:")) ?? "";
+      const did: string[] = [];
+      const names = { "<folder>": join(world.base, "keep") };
+      const runs = (cwd: string, name: CommandName): void => {
+        expect(bullet.includes(`\`${COMMANDS[name].text}\``) || bullet.includes("as in case (d)"), `the bullet names ${name}`).toBe(true);
+        const answer = world.run(cwd, name, names);
+        expect(answer.status, `${COMMANDS[name].text}: ${answer.out}`).toBe(0);
+        holdsText(work, recordOf("a"), COMMANDS[name].text);
+        did.push(name);
+      };
+      if (!tracks(world, work, DEVELOP) && !tracks(world, work, ON_REMOTE)) {
+        for (const name of ["humanSwitch", "humanMergeTarget"] as const) runs(work, name);
+        return did;
+      }
+      // Case (d) starts with the fetch.
+      if (bullet.includes("they do it in a new folder, as in case (d).")) runs(work, "humanFetch");
+      if (bullet.includes("When `<target>` is checked out here, they leave it first, as `## Setup` says.") && world.ask(work, "symbolic-ref", "--quiet", "HEAD").out === DEVELOP) {
+        leave(world, work);
+        holdsText(work, recordOf("a"), "the way off `develop`");
+        did.push("left develop");
+      }
+      runs(work, "humanOpenTarget");
+      runs(names["<folder>"], "humanMergeTarget");
+      runs(work, "humanCloseFolder");
+      return did;
+    };
+    /** The section runs again: its fetches name both sides, so the old copy is still there, and the human ends case (d). Then the push. */
+    const againUpToThePush = (world: World, work: string, prune: boolean): void => {
+      expect(upToTheSync(world, work)).toEqual({ named: [DEVELOP, ON_REMOTE], apart: false, due: true });
+      expect(world.has(work, ON_REMOTE), "the old copy after the section's own fetches").toBe(true);
+      expect(humanTakesItOut(world, work)).toBe("by the two commands");
+      expect(world.has(work, ON_REMOTE), "the old copy after the fetch of case (d)").toBe(!prune);
+      kept(world, work);
+      fetchBoth(world, work);
+      expect(world.run(work, "baseInTarget").status).toBe(0);
+      expect(world.show(work, DEVELOP, CONFIG)).toBe(world.show(work, BASE, CONFIG));
+      expect(tracks(world, work, DEVELOP)).toBe(false);
+      world.firstPush(work);
+      hostIsClean(world);
+      expect(world.show(world.host, DEVELOP, "t-2.txt")).toBe("ticket 2");
+      expect(world.show(world.host, DEVELOP, "own.txt")).toBe("work from before the model");
+      firstTicket(world, work);
+    };
+
+    for (const prune of [true, false]) {
+      it(`51-WR-16: the host's \`develop\` was deleted, the old copy tracks the record, and \`fetch.prune\` is ${prune}: the human's commands keep the work and the person's file, and after case (d) the pushed \`develop\` holds the work and no record (T-51-182)`, () => {
+        const { world, work } = deletedOnHost({ prune, tracked: "the old copy" });
+        const before = standsOn(world, work);
+        expect(humanKeepsTheWork(world, work)).toEqual(["humanOpenTarget", "humanMergeTarget", "humanCloseFolder"]);
+        expect(world.show(work, DEVELOP, "t-2.txt")).toBe("ticket 2");
+        expect(standsOn(world, work)).toBe(before);
+        againUpToThePush(world, work, prune);
+      });
+    }
+
+    it("51-WR-16: the same while `develop` is checked out here and tracks the record: git makes no second folder for it, so the human leaves it first with the file moved aside", () => {
+      const { world, work } = deletedOnHost({ prune: true, tracked: "both", here: true });
+      expect(world.run(work, "humanOpenTarget", { "<folder>": join(world.base, "too-early") }).status).toBe(128);
+      expect(humanKeepsTheWork(world, work)).toEqual(["left develop", "humanOpenTarget", "humanMergeTarget", "humanCloseFolder"]);
+      againUpToThePush(world, work, true);
+    });
+
+    it("51-WR-16: neither copy tracks the record: the human stays in this folder with the switch and the merge, and the work stays with `fetch.prune` too", () => {
+      const { world, work } = deletedOnHost({ prune: true, tracked: "none" });
+      expect(humanKeepsTheWork(world, work)).toEqual(["humanSwitch", "humanMergeTarget"]);
+      expect(world.show(work, DEVELOP, "t-2.txt")).toBe("ticket 2");
+      holdsText(work, recordOf("a"), "after the human's commands");
+    });
+
+    it("51-WR-16: the attack: with `fetch.prune` a `git fetch` before the merge removes the old copy, the merge exits 1, and no branch holds the work (T-51-182)", () => {
+      const { world, work } = deletedOnHost({ prune: true, tracked: "the old copy" });
+      expect(world.run(work, "humanFetch").status).toBe(0);
+      expect(world.has(work, ON_REMOTE)).toBe(false);
+      const folder = join(world.base, "keep");
+      expect(world.run(work, "humanOpenTarget", { "<folder>": folder }).status).toBe(0);
+      expect(world.run(folder, "humanMergeTarget").status).toBe(1);
+      expect(world.git(work, "log", "--all", "--format=%h", "--", "t-2.txt")).toBe("");
     });
 
     it("51-WR-11: the same without a local `develop`: one command makes it, nothing is checked out, and the section then finds case (d)", () => {
