@@ -7721,8 +7721,11 @@ describe("the gap round: the release and the two ends of the setup (plan 51-18; 
 
   it("R-51-30: the bootstrap's own branch is kept, and its other commits are named and not carried into the pull request", () => {
     const text = lineWith(read("agent-factory/workflows/00-bootstrap-greenfield.md"), "**Then the configuration.**");
+    // Re-pinned 2026-12-30, plan 51-30 (51-WR-11): two sentences on the installer's record stand between them now.
     const said =
       "Otherwise cut a new one with `git switch --no-track -c grugops/<workflow>-<id> refs/remotes/<remote>/<pr_base>`. " +
+      "Before that switch, move `.grugops/install.json` out of the repository, and put it back after it. " +
+      "Git replaces or deletes the file when one of the two branches tracks it. " +
       "Keep the bootstrap's own branch then. Name its other commits to the human, and do not carry them into this pull request. " +
       "They wait on that branch until the human says how they come over.";
     expect(text.includes(said), "what happens to the other commits").toBe(true);

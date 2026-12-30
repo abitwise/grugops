@@ -69,7 +69,7 @@ In (a), (c) and (d) no ticket lands until the sync is done. In (b) alone work go
 **A deleted integration branch.** It holds when the remote has no `<target>`, and this clone still holds an old copy with commits the local branch lacks. Until a named human answers, no ticket lands and nothing is pushed.
 
 - Record the `observation` and name the owner as in the human sync. Show the human the list of the second branch check, and ask whether that work stays or goes. Without a local `<target>`, start that list at `refs/remotes/<remote>/<pr_base>`. Run no `git fetch <remote>` before the answer, because it can remove the old copy.
-- The work stays: the human runs `git switch <target>` and `git merge refs/remotes/<remote>/<target>`. Without a local `<target>`, `git switch --no-track -c <target> refs/remotes/<remote>/<target>` is enough.
+- The work stays: the human runs `git switch <target>` and `git merge refs/remotes/<remote>/<target>`. When one of the two tracks the installer's record, they do it in a new folder, as in case (d). Without a local `<target>`, `git branch --no-track <target> refs/remotes/<remote>/<target>` is enough.
 - The work goes: the human runs `git branch --no-track <target>-dropped refs/remotes/<remote>/<target>`, which keeps the commits under another name. Only after its exit `0`, the human runs `git update-ref -d refs/remotes/<remote>/<target>`. When the name is taken, add a number to it. The second branch check then passes.
 - An agent runs none of these commands.
 - Record a `decision` note, stamped with that human, with the answer and both commits. Then run this section again.
@@ -77,7 +77,7 @@ In (a), (c) and (d) no ticket lands until the sync is done. In (b) alone work go
 **A rewritten integration branch.** It holds when git refused the fetch of `<target>` as `non-fast-forward`. It holds too when the human says that a `forced-update` line shows a rewrite nobody has settled. Until a named human says which history holds, no ticket lands, no batch opens and nothing is pushed. Record the `observation` and the owner as above.
 
 - The old history holds: the human puts it back on the host. Then the human runs the first command below, and this section runs again.
-- The new history holds: the human runs four commands in this folder. The first two are `git fetch <remote> +refs/heads/<target>:refs/remotes/<remote>/<target>` and `git switch --detach`. Then come `git branch -m <target> <target>-before-rewrite` and `git switch --no-track -c <target> refs/remotes/<remote>/<target>`.
+- The new history holds: the human runs four commands in this folder. The first two are `git fetch <remote> +refs/heads/<target>:refs/remotes/<remote>/<target>` and `git switch --detach`. Then come `git branch -m <target> <target>-before-rewrite` and `git branch --no-track <target> refs/remotes/<remote>/<target>`.
 - Nothing is lost. `git log --oneline refs/heads/<target>..refs/heads/<target>-before-rewrite` prints what only the old branch holds. Name the tickets among these commits. The human says for each whether it lands again, as a ticket through Workflow 05.
 - An agent runs none of these commands. Record a `decision` note, stamped with that human, with both commits. Then run this section again. Then cut each working branch again for which `git merge-base --is-ancestor $(git merge-base <branch> refs/heads/<target>-before-rewrite) refs/heads/<target>` exits `1`, and carry over only its own commits.
 

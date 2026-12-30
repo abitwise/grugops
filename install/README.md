@@ -1718,7 +1718,9 @@ your home folder. Install writes no ignore rule for it. The setup under `integra
 line `.grugops/install.json` to `.gitignore` (section 5); otherwise add it yourself. When git tracks
 the file already, also run `git rm --cached .grugops/install.json`. Another clone then loses the
 tracked copy with its next pull, so run the installer there again. When git refuses that pull because
-the file changed there, move the file aside, pull, and put it back.
+the file changed there, move the file aside, pull, and put it back. An older branch can still track the
+file. Git then replaces yours without a word when you check that branch out, and deletes it when you
+leave. So open such a branch in a folder of its own, with `git worktree add <folder> <branch>`.
 
 The marker is removed only when it is install's marker for this directory, its install ledger is
 well-formed, and nothing it records is left (see the next paragraph). It is never read through a symbolic link: a link at
@@ -2476,9 +2478,11 @@ integration branch from `pr_base` and pushes it.
 When you already have that branch, the agent fast-forwards it to `pr_base`. When the branch has
 commits of its own, git refuses the fast-forward, and the agent asks you for one merge of `pr_base`
 into it: you run the commands the agent prints, in the folder it works in, and the agent checks the
-result and pushes. An agent never runs that merge. The same can come up when you later change the
-model or a branch name, or loosen a rule. While the model or a branch name differs between the two
-branches, no ticket lands. Workflow 21 holds these steps.
+result and pushes. An agent never runs that merge. When that branch still tracks
+`.grugops/install.json`, you run the commands in a new folder, and one of them takes the file out of
+the branch. Its older commits keep the paths. The same can come up when you later change the model or a
+branch name, or loosen a rule. While the model or a branch name differs between the two branches, no
+ticket lands. Workflow 21 holds these steps.
 
 **A direct push to the base.** GitHub documents that a change of such a branch has to belong to a pull
 request, so it refuses a push that belongs to none. It also says: "The pull request doesn't
