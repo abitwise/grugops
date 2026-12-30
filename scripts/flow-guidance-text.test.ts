@@ -8642,7 +8642,8 @@ describe("the fourth gap round: the installer's record after every answer (plan 
     inOrder(record(), [
       "Never commit it or a change of it, whatever the answer is and also without one.",
       "Settle this before your first commit, and again on each branch you cut new from the base.",
-      "Skip the rest when the file is not here.",
+      // Re-pinned 2026-12-30, plan 51-34 (51-WR-14): a file that was staged and then deleted from the folder is still in the index.
+      "Skip the rest when the file is neither here nor staged.",
       "When git tracks the file, `git ls-files .grugops/install.json` prints its name.",
       "Only \"Then the configuration\" below takes such a file out, after answer 3.",
       "Otherwise leave it tracked, because a landing that switches to an older `<target>` would replace and then delete the file here.",

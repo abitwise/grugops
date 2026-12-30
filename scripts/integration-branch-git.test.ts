@@ -4324,7 +4324,13 @@ describe("the installer's record stays out of git (51-28; 51-WR-06, BRANCH-09, T
     asWritten(["recordTracked", "recordIgnored"]);
     const line = /On exit `1`, add the line `([^`]+)` to `\.gitignore`, outside the block/.exec(paragraphOf(ABOUT_RECORD))?.[1] ?? "";
     expect(line, "the line that the paragraph on the installer's record adds").not.toBe("");
-    if (!existsSync(join(work, ...RECORD.split("/")))) return { did: ["no file"], mayCommit: true };
+    // Which files the paragraph is about stands in its own sentence. A staged removal is no staged file.
+    const skip = /Skip the rest when the file is ([^.]+)\./.exec(paragraphOf(ABOUT_RECORD))?.[1];
+    const here = existsSync(join(work, ...RECORD.split("/")));
+    const isStaged = world.git(work, "diff", "--cached", "--name-only", "--diff-filter=d", "--", RECORD) !== "";
+    const skips: Readonly<Record<string, boolean>> = { "not here": !here, "neither here nor staged": !here && !isStaged };
+    if (skip === undefined || skips[skip] === undefined) throw new Error(`the case does not know when the paragraph is skipped: "${skip}"`);
+    if (skips[skip]) return { did: ["no file"], mayCommit: true };
     const did: string[] = [];
     if (unstage(world, work, did)) return { did: [...did, "left tracked"], mayCommit: true };
     const ignored = (): number => {
@@ -5751,6 +5757,40 @@ describe("the installer's record stays out of git (51-28; 51-WR-06, BRANCH-09, T
         expect(look, "the look at the index names no removal").toBe("");
         expect(textOf(work, RECORD)).toBe(recordOf("a"));
       });
+
+      // Plan 51-34 (2026-12-30; found by plan 51-33): the person staged the record and then deleted it. The index still holds it.
+      for (const [state, inHead, stages, did, holds] of [
+        ["in a repository without a commit", null, true, SETTLED, false],
+        ["beside a `HEAD` that does not hold it", false, true, SETTLED, false],
+        ["after a change of the copy that `main` tracks", true, true, ["change taken back", "left tracked"], true],
+        ["and nothing of it is staged, while `main` tracks it", true, false, ["no file"], true],
+        ["and it was never staged", false, false, ["no file"], false],
+      ] as const) {
+        it(`51-WR-14: the record is gone from the folder, ${state}: after the paragraph the look at the index is empty, and the commit holds ${holds ? "the old copy" : "no record"}`, () => {
+          const world = new World({ "readme.txt": "start\n", ...INSTALLED, ...(inHead === true ? OLD_RECORD : {}) });
+          const dir = inHead === null ? folder(world, "main", null) : world.clone("work");
+          if (inHead !== null) world.git(dir, "switch", "-q", "--no-track", "-c", guard, BASE);
+          put(dir, "AGENTS.md", "rules\n");
+          if (stages) put(dir, RECORD, recordOf("a"));
+          world.git(dir, "add", "-A");
+          if (stages || inHead === true) rmSync(join(dir, ...RECORD.split("/")));
+          expect(indexLook(world, dir), "the guard names it before the way out").toBe(stages ? RECORD : "");
+
+          const settled = settle(world, dir);
+          const look = indexLook(world, dir);
+          // What is staged goes into the next commit, whoever makes it: the human's first one in a new repository, else the agent's.
+          if (inHead === null) {
+            for (const name of ["humanGoToFirst", "humanFirstCommit"] as const) expect(world.run(dir, name, names).status, name).toBe(0);
+          } else {
+            world.git(dir, "commit", "-q", "-m", "chore: set the factory up");
+          }
+          expect(world.git(dir, "ls-tree", "-r", "--name-only", "HEAD", "--", "AGENTS.md")).toBe("AGENTS.md");
+          expect(world.ask(dir, "grep", "-q", "/home/a/", "HEAD").status, "no commit holds the person's paths").toBe(1);
+          expect(tracks(world, dir, "HEAD")).toBe(holds);
+          expect(look, "the look at the index after the paragraph").toBe("");
+          expect(settled).toEqual({ did, mayCommit: true });
+        });
+      }
 
       it("51-WR-14: no record and nothing staged: no command that changes the index runs, and `git rm` on an empty index would exit 128 (BRANCH-08)", () => {
         const world = new World(PROJECT);
