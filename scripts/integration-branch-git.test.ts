@@ -62,7 +62,9 @@
 //   folder, and a record that git tracks already stays tracked except under the integration-branch model (51-31; 51-W-3, 51-WR-12;
 //   planner's reading PA-25, open);
 // - a folder without a commit beside a remote that has commits: the setup continues those, and no line of the project goes (51-31;
-//   51-WR-10; planner's reading PA-26, open).
+//   51-WR-10; planner's reading PA-26, open);
+// - a `target` or a `pr_base` from a branch's own copy that breaks the rule for names, which no command may hold (51-31; 51-WR-13);
+// - the commit guard on the host's default branch while tickets land on another one (51-31; 51-WR-09; planner's reading PA-24, open).
 //
 // Git itself is under test here, not code of this repository, so no case was red before some code existed.
 //
@@ -683,6 +685,8 @@ function startTicket(world: World, cwd: string, id: string, held: boolean): stri
 const SETUP = readFileSync(join(import.meta.dirname, "..", "agent-factory", "workflows", "00-bootstrap-greenfield.md"), "utf8");
 /** The text of the gate workflow, which has to hold the commands of its own that these cases run. */
 const GATE = readFileSync(join(import.meta.dirname, "..", "agent-factory", "workflows", "05-pr-quality-gate.md"), "utf8");
+/** The text of the commit convention on one line, because its sentences run over the ends of lines. */
+const CONVENTION = readFileSync(join(import.meta.dirname, "..", "agent-factory", "_commit-convention.md"), "utf8").replace(/\s+/g, " ");
 /** The text of the workflow that makes a ticket's branch. */
 const TICKET = readFileSync(join(import.meta.dirname, "..", "agent-factory", "workflows", "04-ticket-to-pr.md"), "utf8");
 /** The text of the claim workflow, which makes a fresh worktree. */
@@ -2119,6 +2123,9 @@ interface Found {
   readonly used: readonly CommandName[];
 }
 
+/** The sentence on a written name that breaks the rule for names (plan 51-31, 51-WR-13). Without it a written name counts as it is. */
+const WRITTEN_BREAKS_RULE = "A written `delivery.target` always wins, but one that breaks the `target` rule in `factory.config.md` is a stop, and no command holds it.";
+
 /**
  * The rule of Workflow 05 step 7, "Which branch `<target>` is", step by step (51 D-25, D-28). `written` is `delivery.target`, or null
  * when no copy holds it. `own` is the ticket's own working branch. A null name is the text's "no answer". The last sentence of the
@@ -2135,7 +2142,7 @@ function landingBranch(world: World, cwd: string, { written = null, own = null }
   const answer = (name: string | null): Found => {
     return { name: name === null || name === own || name.startsWith("grugops/") || !isAllowedName(name) ? null : name, used };
   };
-  if (written !== null) return { name: written, used };
+  if (written !== null) return { name: GATE.includes(WRITTEN_BREAKS_RULE) && !isAllowedName(written) ? null : written, used };
 
   const main = ask("localMain").status;
   if (main !== 1) return { name: main === 0 ? "main" : null, used };
@@ -2723,18 +2730,24 @@ describe("a clone whose host changed after the clone was made, and a host with a
 // no text of a name is run here. They show which commands would hold such a name.
 describe("a branch name that holds shell text (51-27; 51-W-1, T-51-139)", () => {
   const ODD = "x$(id)";
-  /** Every argument list that git gets from `world.read` while `act` runs, which is each command of the rule. */
+  /** Every argument list that git gets from `world.read` and `world.ask` while `act` runs, which is each command of the rule. */
   const ranWhile = <T>(world: World, act: () => T): { readonly result: T; readonly ran: readonly string[] } => {
     const ran: string[] = [];
     const read = world.read.bind(world);
+    const ask = world.ask.bind(world);
     world.read = (cwd, ...args) => {
       ran.push(args.join(" "));
       return read(cwd, ...args);
+    };
+    world.ask = (cwd, ...args) => {
+      ran.push(args.join(" "));
+      return ask(cwd, ...args);
     };
     try {
       return { result: act(), ran };
     } finally {
       world.read = read;
+      world.ask = ask;
     }
   };
 
@@ -2792,6 +2805,127 @@ describe("a branch name that holds shell text (51-27; 51-W-1, T-51-139)", () => 
     const beside = lookup(world, work);
     expect(beside.lines).toContainEqual(printed);
     expect(beside.count).toEqual(["origin/main"]);
+  });
+
+  // Plan 51-31 (2026-12-30; WR-13 of 51-REVIEW.md): two more names come from a file that anyone may write who pushes that branch.
+  const BASE_BREAKS_RULE = "So is a `pr_base` that breaks the `target` rule, and no command holds it.";
+
+  /**
+   * "The third copy, while the model is in force" of Workflow 05 step 7, up to the read of the base's own copy. The base is the branch
+   * the lookup found, else the one that `develop`'s copy names. Without the sentence on the rule every name goes on.
+   */
+  const thirdCopy = (world: World, cwd: string): string => {
+    const named = (JSON.parse(world.show(cwd, DEVELOP, CONFIG)) as { delivery: { pr_base: string } }).delivery.pr_base;
+    const found = lookup(world, cwd).count[0]?.slice("origin/".length);
+    if (found !== undefined && found !== named) return "a missing check: the copies differ";
+    if (GATE.includes(BASE_BREAKS_RULE) && !isAllowedName(named)) return "a missing check: the name breaks the rule";
+    if (world.run(cwd, "fetchBase", { "<pr_base>": named }).status !== 0) return "a missing check: the fetch";
+    return world.run(cwd, "showBase", { "<pr_base>": named }).status === 0 ? `goes on with ${named}` : "a missing check: no copy";
+  };
+  /** A host whose `develop` names `base`, which somebody who may push there wrote, and a clone of `develop` alone or a whole one. */
+  const withBaseName = (base: string, ...options: string[]): { readonly world: World; readonly work: string } => {
+    const { world } = withModel();
+    const other = world.clone("other", "-b", "develop");
+    world.commit(other, { [CONFIG]: WITH_MODEL.replace('"pr_base": "main"', () => `"pr_base": "${base}"`) }, "name another base");
+    world.git(other, "push", "-q", "origin", `HEAD:${DEVELOP}`);
+    return { world, work: world.clone("alone", "-b", "develop", ...options) };
+  };
+
+  it("51-WR-13: a clone of `develop` alone, whose copy names `x$(id)` as `pr_base`: the name breaks the rule, the run stops, and no command that git got holds it", () => {
+    const { world, work } = withBaseName(ODD, "--single-branch");
+    const { result, ran } = ranWhile(world, () => thirdCopy(world, work));
+    expect(lookup(world, work).lines.map(({ from, names }) => `${from}: ${names}`)).toEqual([`origin/develop: ${ODD}`]);
+    expect(lookup(world, work).count).toEqual([]);
+    expect(ran.length).toBeGreaterThan(0);
+    expect(ran.filter((command) => command.includes("$")).join(" | "), "commands that hold the name").toBe("");
+    expect(result).toBe("a missing check: the name breaks the rule");
+  });
+
+  it("51-WR-13: a written `target` with that name, here or in the base's copy at the setup, is a stop too, and no command holds it", () => {
+    const world = new World();
+    const work = world.clone("work");
+    const { result, ran } = ranWhile(world, () => {
+      const { name } = find(world, work, { written: ODD });
+      if (name !== null) world.run(work, "hasTarget", { "<target>": name });
+      return name;
+    });
+    expect(ran.filter((command) => command.includes("$")).join(" | "), "commands that hold the name").toBe("");
+    expect(result).toBeNull();
+    expect(find(world, work, { written: "develop" }).name).toBe("develop");
+    expect(BATCHES.includes("So is a name that breaks the `target` rule in `factory.config.md`."), "Workflow 21 does not check the two names of the base's copy").toBe(true);
+  });
+
+  it("51-WR-13: a `pr_base` that meets the rule goes on to the fetch as before, and one that differs from the branch the lookup found is still a difference between the copies (BRANCH-06)", () => {
+    expect(GATE.includes(BASE_BREAKS_RULE), "Workflow 05 does not check the name").toBe(true);
+    const alone = withBaseName("main", "--single-branch");
+    expect(alone.world.has(alone.work, "refs/remotes/origin/main")).toBe(false);
+    expect(thirdCopy(alone.world, alone.work)).toBe("goes on with main");
+    expect(alone.world.has(alone.work, "refs/remotes/origin/main")).toBe(true);
+
+    const whole = withBaseName("trunk");
+    expect(lookup(whole.world, whole.work).count).toEqual(["origin/main"]);
+    expect(thirdCopy(whole.world, whole.work)).toBe("a missing check: the copies differ");
+  });
+});
+
+// Plan 51-31 (2026-12-30; WR-09 of 51-REVIEW.md, 51 D-28). That the guard reads the default branch from the copy in the clone, and asks
+// no remote for it, is a planner's reading (PA-24). It is open.
+describe("the commit guard on the host's default branch (51-31; 51-WR-09, T-51-169, T-51-170)", () => {
+  const OWN = "claude/x";
+  /** The names the commit convention protects in a clone without a setting. The default branch counts only when the text names it. */
+  const protectedSet = (world: World, cwd: string, own: string | null = null): readonly string[] => {
+    const set = new Set(["main", "master"]);
+    const { name: target } = find(world, cwd, { own });
+    if (target !== null) set.add(target);
+    if (CONVENTION.includes("Add the repository's default branch too, also when work lands on another branch.")) {
+      expect(CONVENTION.includes(`\`${COMMANDS.remoteHead.text}\``), "the convention holds the command").toBe(true);
+      for (const remote of world.git(cwd, "remote").split(/\r?\n/).filter((r) => r !== "")) {
+        const copy = world.read(cwd, ...argsOf(COMMANDS.remoteHead.text, { "<remote>": remote }));
+        const name = copy.status === 0 ? copy.out.slice(`refs/remotes/${remote}/`.length) : null;
+        if (name !== null && name !== own && !name.startsWith("grugops/")) set.add(name);
+      }
+    }
+    return [...set].sort();
+  };
+  /** A host with a `main` and the default branch `name`. */
+  const withDefault = (name: string): World => {
+    const world = new World();
+    world.git(join(world.base, "seed"), "push", "-q", "origin", `main:refs/heads/${name}`);
+    world.git(world.host, "symbolic-ref", "HEAD", `refs/heads/${name}`);
+    return world;
+  };
+
+  it("51-WR-09: the host's default is `develop` beside a `main`: in a new clone without a setting tickets land on `main`, the guard holds `develop` too, and the commit goes onto a new working branch", () => {
+    const world = withDefault("develop");
+    const work = world.clone("work");
+    expect(world.git(work, "rev-parse", "--abbrev-ref", "HEAD")).toBe("develop");
+    expect(find(world, work).name).toBe("main");
+    expect(protectedSet(world, work).join(", ")).toBe("develop, main, master");
+
+    const before = world.at(work, DEVELOP);
+    world.git(work, "switch", "-q", "-c", "grugops/idea-to-epics-1");
+    world.commit(work, { "memory-bank/plan.md": "plan\n" }, "docs: plan the work");
+    expect(world.at(work, DEVELOP)).toBe(before);
+
+    // The remote does not answer: the guard reads the copy in this clone, so the name is still in the set.
+    world.git(work, "remote", "set-url", "origin", join(world.base, "gone.git"));
+    expect(protectedSet(world, work).join(", ")).toBe("develop, main, master");
+  });
+
+  it("51-WR-09: a clone without `refs/remotes/<remote>/HEAD` adds nothing, and neither does a default that starts with `grugops/` or that is the ticket's own working branch (T-51-170)", () => {
+    expect(CONVENTION.includes("The ticket's own working branch and a name that starts with `grugops/` do not count, because a host takes the first pushed branch as its default."), "the two exceptions").toBe(true);
+    const world = withDefault("develop");
+    const bare = world.clone("bare");
+    world.git(bare, "remote", "set-head", "origin", "-d");
+    expect(world.read(bare, ...argsOf(COMMANDS.remoteHead.text)).status).toBe(1);
+    expect(protectedSet(world, bare).join(", ")).toBe("main, master");
+
+    for (const [name, own] of [["grugops/ticket-to-pr-T-1", null], [OWN, OWN]] as const) {
+      const other = withDefault(name);
+      const work = other.clone("work");
+      expect(other.read(work, ...argsOf(COMMANDS.remoteHead.text)).out).toBe(`refs/remotes/origin/${name}`);
+      expect(protectedSet(other, work, own).join(", "), name).toBe("main, master");
+    }
   });
 });
 

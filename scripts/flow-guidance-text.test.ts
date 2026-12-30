@@ -7835,7 +7835,8 @@ describe("the second gap round: which branch `<target>` is (plan 51-22; 51-CR-01
   it("51-CR-01: one paragraph gives the branch, in the order written value, local `main`, question to the remote, the copies in this clone, no remote, no answer, model", () => {
     inOrder(which(), [
       "Each workflow that says `<target>` or `delivery.target` means the branch this paragraph gives.",
-      "A written `delivery.target` always wins.",
+      // Re-pinned 2026-12-30, plan 51-31 (51-WR-13): a written name that breaks the rule for names is a stop.
+      "A written `delivery.target` always wins, but one that breaks the `target` rule in `factory.config.md` is a stop, and no command holds it.",
       "Without one, run `git show-ref --verify --quiet refs/heads/main`.",
       "Exit `0` means that `<target>` is `main`, and nothing more is asked.",
       "On exit `1`, a repository with a remote goes by what the remote has now.",
@@ -7873,7 +7874,8 @@ describe("the second gap round: which branch `<target>` is (plan 51-22; 51-CR-01
 
   it("51-W-2: the remote's `main` comes before its default branch, by its exact name, and neither fills in while the integration-branch model is in force (51 D-28, T-51-140, T-51-143)", () => {
     inOrder(which(), [
-      "A written `delivery.target` always wins.",
+      // Re-pinned 2026-12-30, plan 51-31 (51-WR-13): a written name that breaks the rule for names is a stop.
+      "A written `delivery.target` always wins, but one that breaks the `target` rule in `factory.config.md` is a stop, and no command holds it.",
       "Exit `0` means that `<target>` is `main`, and nothing more is asked.",
       "A line with exactly `refs/heads/main` after the commit id means that `<target>` is `main`.",
       "Git also prints a longer name that ends the same way, and that one does not count.",
@@ -8675,5 +8677,62 @@ describe("the fourth gap round: the installer's record after every answer (plan 
       ]);
     }
     expect(section(read("01-bootstrap-brownfield.md"), "Steps")).toContain("7. Confirm how finished work lands, per Workflow 00 step 12.");
+  });
+});
+
+// Plan 51-31 (2026-12-30; WR-13 and WR-09 of 51-REVIEW.md): the names that a branch's copy gives, and the default branch in the commit
+// guard. That the guard reads the copy in the clone is a planner's reading (PA-24). It is open. The git behavior is in
+// scripts/integration-branch-git.test.ts.
+describe("the fourth gap round: names from a branch's copy, and the default branch in the commit guard (plan 51-31; 51-WR-13, 51-WR-09, BRANCH-02, BRANCH-06)", () => {
+  const read = (file: string): string => readFileSync(join(ROOT, "agent-factory", file), "utf8");
+  /** `text` holds every one of `sentences`, in this order. */
+  const inOrder = (text: string, sentences: readonly string[]): void => {
+    let at = -1;
+    for (const sentence of sentences) {
+      const next = text.indexOf(sentence, at + 1);
+      expect(next, `the text does not say "${sentence}" after the sentence before it`).toBeGreaterThan(at);
+      at = next;
+    }
+  };
+  /** The one line of `text` that opens with `lead`. */
+  const lineOf = (text: string, lead: string): string => {
+    const found = text.split("\n").filter((l) => l.trimStart().startsWith(lead));
+    expect(found.length, `lines opening with "${lead}"`).toBe(1);
+    return found[0] as string;
+  };
+
+  it("51-WR-13: Workflow 05 checks a written `target` and a `pr_base` from a copy before the first command that holds the name, and Workflow 21 checks both names before the setup moves anything (T-51-168)", () => {
+    const gate = read("workflows/05-pr-quality-gate.md");
+    inOrder(lineOf(gate, "**Which branch `<target>` is.**"), [
+      "A written `delivery.target` always wins, but one that breaks the `target` rule in `factory.config.md` is a stop, and no command holds it.",
+      "Without one, run `git show-ref",
+    ]);
+    const third = lineOf(gate, "**The third copy, while the model is in force.**");
+    inOrder(third, [
+      "the copies differ, which is a missing check.",
+      "So is a `pr_base` that breaks the `target` rule, and no command holds it.",
+      "Fetch the base with both full names:",
+      "Run `git fetch <remote> refs/heads/<pr_base>:refs/remotes/<remote>/<pr_base>`.",
+    ]);
+    expect(third.indexOf("So is a `pr_base` that breaks")).toBeLessThan(third.indexOf("`git "));
+    inOrder(section(read("workflows/21-integration-branch.md"), "Setup"), [
+      "Two equal names are a stop.",
+      "So is a name that breaks the `target` rule in `factory.config.md`.",
+      "The branch is new when",
+    ]);
+  });
+
+  it("51-WR-09: the commit convention adds the default branch before the rule on a protected branch, from the copy in the clone, with two exceptions, and the changelog says it (T-51-169, T-51-170)", () => {
+    const guard = section(read("_commit-convention.md"), "(a) Branch guard").replace(/\s+/g, " ");
+    inOrder(guard, [
+      "Add the protected base in the same way:",
+      "Add the repository's default branch too, also when work lands on another branch.",
+      "For each remote, `git symbolic-ref --quiet refs/remotes/<remote>/HEAD` prints its name from the copy in this clone.",
+      "The ticket's own working branch and a name that starts with `grugops/` do not count, because a host takes the first pushed branch as its default.",
+      "If the current branch is protected, **do NOT commit.**",
+    ]);
+    // The guard runs before every commit, so it asks no remote.
+    expect(guard).not.toMatch(/git (ls-remote|fetch)/);
+    expect(readFileSync(join(ROOT, "CHANGELOG.md"), "utf8").replace(/\s+/g, " ")).toContain("The commit guard names the default branch too, also when work lands on another one.");
   });
 });
