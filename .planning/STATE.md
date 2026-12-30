@@ -5,16 +5,16 @@ milestone_name: Branching, safe runs and roadmap
 current_phase: 51
 current_phase_name: Branching model
 status: executing
-stopped_at: Completed 51-30-PLAN.md
-last_updated: "2026-12-30T13:55:58.453Z"
+stopped_at: Completed 51-31-PLAN.md
+last_updated: "2026-12-30T14:40:17.535Z"
 last_activity: 2026-12-30
 last_activity_desc: Phase 51 execution started
-state_head: fa8131d2a8d5c7521a999cbf8eb216807ff36b20
+state_head: ad7c4ca1eca0aea522327cc7fadf29368a6ae43e
 progress:
   total_phases: 5
   completed_phases: 1
   total_plans: 80
-  completed_plans: 78
+  completed_plans: 79
   percent: 20
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-25 after Phase 50)
 ## Current Position
 
 Phase: 51 (Branching model) — EXECUTING
-Plan: 31 of 32
+Plan: 32 of 32
 Status: Ready to execute
 Last activity: 2026-12-30 — Phase 51 execution started
 
@@ -1122,6 +1122,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 51 P28 | 25 min | 2 tasks | 10 files |
 | Phase 51 P29 | 49 min | 2 tasks | 3 files |
 | Phase 51 P30 | 23min | 2 tasks | 9 files |
+| Phase 51 P31 | 40 min | 3 tasks | 12 files |
 
 ## Accumulated Context
 
@@ -3257,6 +3258,9 @@ Recent decisions affecting current work:
 - [Phase 51]: 51-29: PA-21, IN-02, three states without a landing record, and the overwritten installer record are named to the human as open
 - [Phase 51]: 51-30: Workflow 21 asks each branch whether it tracks the installer's record before anything moves, and makes the local integration branch without a checkout (51-WR-11, G-51-04)
 - [Phase 51]: 51-30: when the fast-forward does not take the record out, a named human does it in a new folder; PA-22, PA-23 and the limit T-51-175 are open, and no human has ruled on them
+- [Phase 51]: Workflow 00 settles the installer's record before the first commit and after every answer; that a tracked record is taken out after answer 3 only (PA-25) is an open planner's reading
+- [Phase 51]: In a folder without a commit the setup asks the remote first and continues its commits (PA-26, an open planner's reading)
+- [Phase 51]: A target or pr_base that breaks the name rule is a stop, and the commit guard adds the default branch from the copy in the clone (PA-24, an open planner's reading)
 
 ### Pending Todos
 
@@ -3714,8 +3718,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-30T13:55:56.254Z
-Stopped at: Completed 51-30-PLAN.md
+Last session: 2026-12-30T14:40:15.090Z
+Stopped at: Completed 51-31-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
