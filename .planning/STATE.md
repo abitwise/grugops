@@ -5,16 +5,16 @@ milestone_name: Branching, safe runs and roadmap
 current_phase: 51
 current_phase_name: Branching model
 status: executing
-stopped_at: "Phase 51 fourth gap round planned (51-30 to 51-32); next: execute-phase 51 --gaps-only"
-last_updated: "2026-12-30T13:28:32.361Z"
+stopped_at: Completed 51-30-PLAN.md
+last_updated: "2026-12-30T13:55:58.453Z"
 last_activity: 2026-12-30
 last_activity_desc: Phase 51 execution started
-state_head: b09207dd46fbbe97dbe4428635c2052c13d7d23d
+state_head: fa8131d2a8d5c7521a999cbf8eb216807ff36b20
 progress:
   total_phases: 5
   completed_phases: 1
   total_plans: 80
-  completed_plans: 77
+  completed_plans: 78
   percent: 20
 ---
 
@@ -30,8 +30,8 @@ See: .planning/PROJECT.md (updated 2026-12-25 after Phase 50)
 ## Current Position
 
 Phase: 51 (Branching model) — EXECUTING
-Plan: 30 of 32
-Status: Executing Phase 51
+Plan: 31 of 32
+Status: Ready to execute
 Last activity: 2026-12-30 — Phase 51 execution started
 
 
@@ -1121,6 +1121,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 51 P27 | 29 min | 3 tasks | 14 files |
 | Phase 51 P28 | 25 min | 2 tasks | 10 files |
 | Phase 51 P29 | 49 min | 2 tasks | 3 files |
+| Phase 51 P30 | 23min | 2 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -3254,6 +3255,8 @@ Recent decisions affecting current work:
 - [Phase 51]: Plan 51-28: under integration-branch the setup keeps .grugops/install.json out of the commit, and git check-ignore on that very file decides on the ignore line (51-WR-06). The installed Claude Code adapters still hold a machine's kit path.
 - [Phase 51]: 51-29: nothing is asked of a human before the verification; the closing run has no failing test, and no added command changes the remote or writes pr_base
 - [Phase 51]: 51-29: PA-21, IN-02, three states without a landing record, and the overwritten installer record are named to the human as open
+- [Phase 51]: 51-30: Workflow 21 asks each branch whether it tracks the installer's record before anything moves, and makes the local integration branch without a checkout (51-WR-11, G-51-04)
+- [Phase 51]: 51-30: when the fast-forward does not take the record out, a named human does it in a new folder; PA-22, PA-23 and the limit T-51-175 are open, and no human has ruled on them
 
 ### Pending Todos
 
@@ -3711,8 +3714,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-30T12:38:11.738Z
-Stopped at: Phase 51 fourth gap round planned (51-30 to 51-32); next: execute-phase 51 --gaps-only
+Last session: 2026-12-30T13:55:56.254Z
+Stopped at: Completed 51-30-PLAN.md
 Resume file: None
 
 ## Operator Next Steps

@@ -358,7 +358,7 @@ Plans:
   4. Under `integration-branch`, Workflow 05's stricter-of-two delivery read takes the fetched base branch as a third input, and an agent never lands a branch that changes `model`, `pr_base` or `target` (BRANCH-02, BRANCH-06)
   5. `install/README.md` §5 gives the git-host setup for each model, including the solo-owner approval limit and the ask rules that still cover pushes to `pr_base`; Workflows 00 and 20 say who fills a bootstrap `UNKNOWN - verify` stack item after a named human lifts the floor stop and how it is recorded, and Workflow 00 drafts `greenfield-plan.md` before writing into it (BRANCH-09, TIDY-02)
 
-**Plans:** 29/32 plans executed
+**Plans:** 30/32 plans executed
 
 Plans:
 **Wave 1**
@@ -449,7 +449,7 @@ Plans:
 - [x] 51-29-PLAN.md — the closing run against plan 51-26, the list of added commands, the fix report and the review disposition (BRANCH-02, BRANCH-03, BRANCH-04, BRANCH-06, BRANCH-08, BRANCH-09)
 
 **Wave 30** *(blocked on Wave 29 completion; gap closure round 4: G-51-04 of 51-VERIFICATION with WR-11, W-3 of 51-SECURITY, and WR-09, WR-10, WR-12 and WR-13 of 51-REVIEW; IN-02, IN-03, W-4 and the rest of W-2 stay open, D-30)*
-- [ ] 51-30-PLAN.md — tracer: the setup with an existing integration branch that tracks the installer's record no longer costs a person that file: it asks first, checks nothing out, and a human takes the file out in a new folder (BRANCH-05, BRANCH-08, BRANCH-09)
+- [x] 51-30-PLAN.md — tracer: the setup with an existing integration branch that tracks the installer's record no longer costs a person that file: it asks first, checks nothing out, and a human takes the file out in a new folder (BRANCH-05, BRANCH-08, BRANCH-09)
 
 **Wave 31** *(blocked on Wave 30 completion)*
 - [ ] 51-31-PLAN.md — the record is settled before the first commit after every answer, one that git tracks already is taken out of git after answer 3 only, a folder without a commit starts from the remote's commits, names from a branch's copy are checked, and the commit guard names the default branch (BRANCH-02, BRANCH-06, BRANCH-08, BRANCH-09)
@@ -499,7 +499,7 @@ Plans:
 |-------|-----------|----------------|--------|-----------|
 | 49. Safe runs, recovery and claim check | v3.2 | 24/24 | Closed by human decision D-35 (verification gaps_found 27/29, no override; round-5 review rows to backlog 999.19) | 2026-12-19 |
 | 50. Windows CI green | v3.2 | 24/24 | Complete    | 2026-12-25 |
-| 51. Branching model | v3.2 | 29/29 | In Progress | - |
+| 51. Branching model | v3.2 | 30/32 | In Progress | - |
 | 52. Host roadmap | v3.2 | 0/0 | Not started | - |
 | 53. Dynamic role, multi-host red-team and release 3.2.0 | v3.2 | 0/0 | Not started | - |
 
