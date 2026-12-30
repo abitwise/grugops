@@ -7252,11 +7252,13 @@ describe("the gap round: what asks the human, and whose word counts (plan 51-16;
   it("R-51-18: \"Later changes\" of Workflow 21 names the way such a change takes", () => {
     const setup = section(read("21-integration-branch.md"), "Setup");
     // Re-pinned 2026-12-28, plan 51-25 (51-WR-04): two sentences on the installer stand before the last one.
+    // Re-pinned 2026-12-29, plan 51-28 (51-WR-06): the installer's record stays out, and one sentence more says where that is explained.
     const said =
       "A human merges a pull request with it into `pr_base`. " +
       "A looser value of `checkpoints` goes the same way, and so does any change of `.claude/settings.json` or `.claude/settings.local.json`. " +
       "After a change of `delivery`, the human re-runs the installer on the branch of that pull request, before its commit. " +
-      "Each file the installer changed goes into the same pull request. " +
+      "Each file the installer changed goes into the same pull request, but never `.grugops/install.json`. " +
+      "Workflow 00 step 12 says how git comes to ignore that file. " +
       "Then run this section again,";
     expect(setup.slice(setup.indexOf("**Later changes.**")).includes(said), "the way of a later change").toBe(true);
   });
@@ -8324,7 +8326,8 @@ describe("the second gap round: the ask rules arrive in the pull request of the 
       "Choose a working branch that holds nothing the base does not need.",
       "Before the commit, the human re-runs the installer on this branch.",
       "Commit the whole configuration file and its note there.",
-      "Commit each file the installer changed with them, such as `.claude/settings.json` and `.grugops/install.json`.",
+      // Re-pinned 2026-12-29, plan 51-28 (51-WR-06): `.grugops/install.json` is one of the changed files, and it never goes into a commit.
+      "Commit each file the installer changed with them, such as `.claude/settings.json`.",
       "`git status --porcelain` names these files.",
       "No ticket lands the ask rules later, so they belong in this pull request.",
       "Push it with `git push <remote> <branch>:refs/heads/<branch>`.",
@@ -8336,7 +8339,8 @@ describe("the second gap round: the ask rules arrive in the pull request of the 
     inOrder(lineOf(read("21-integration-branch.md"), "**Later changes.**"), [
       "A human merges a pull request with it into `pr_base`.",
       "After a change of `delivery`, the human re-runs the installer on the branch of that pull request, before its commit.",
-      "Each file the installer changed goes into the same pull request.",
+      // Re-pinned 2026-12-29, plan 51-28 (51-WR-06).
+      "Each file the installer changed goes into the same pull request, but never `.grugops/install.json`.",
       "Then run this section again,",
     ]);
   });
@@ -8396,6 +8400,36 @@ describe("the third gap round: a setup without an answer, and the installer's re
       "The human first makes the branch, with `git branch <name> <working-branch>`, and it then holds the commits of that working branch.",
       "A branch named `main` needs no setting.",
       "The integration-branch model pushes `target`, so a human names that branch.",
+    ]);
+  });
+
+  it("51-WR-06: the setup takes the installer's record out of the index, asks git about that very file, adds the ignore line on exit 1, and commits only after exit 0, all before the push (T-51-145, T-51-157)", () => {
+    const text = lineOf(read("00-bootstrap-greenfield.md"), "**Then the configuration.**");
+    inOrder(text, [
+      "Before the commit, the human re-runs the installer on this branch.",
+      "Commit each file the installer changed with them, such as `.claude/settings.json`.",
+      "One of them never goes into a commit: `.grugops/install.json` holds the paths of this machine.",
+      "When git tracks the file, `git ls-files .grugops/install.json` prints its name.",
+      "Then run `git rm --cached .grugops/install.json`, which keeps the file in this folder.",
+      "Tell the human that another clone loses its copy with the next pull, and that the installer writes a new one there.",
+      "Next run `git check-ignore -q .grugops/install.json`, because `git status` can name the folder alone.",
+      "On exit `1` git does not ignore the file.",
+      "Add the line `.grugops/install.json` to `.gitignore` in this commit, outside the block that install marks as its own.",
+      "Commit only once that command exits `0`, else stop and tell the human.",
+      "No ticket lands the ask rules later, so they belong in this pull request.",
+      "Push it with `git push <remote> <branch>:refs/heads/<branch>`.",
+    ]);
+    // The status names the changed files and never decides on the ignore line.
+    const sentences = text.split(/(?<=\.) (?=[A-Z`])/);
+    expect(sentences.filter((s) => s.includes("git status") && s.includes(".gitignore")).join(" | ")).toBe("");
+    expect(sentences.findIndex((s) => s.startsWith("Add the line")) - sentences.findIndex((s) => s.startsWith("Next run `git check-ignore"))).toBe(2);
+  });
+
+  it("51-WR-06: \"Later changes\" of Workflow 21 leaves the record out and sends the reader to step 12 of the setup", () => {
+    inOrder(lineOf(read("21-integration-branch.md"), "**Later changes.**"), [
+      "Each file the installer changed goes into the same pull request, but never `.grugops/install.json`.",
+      "Workflow 00 step 12 says how git comes to ignore that file.",
+      "Then run this section again,",
     ]);
   });
 });

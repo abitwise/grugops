@@ -599,10 +599,33 @@ describe("install/README.md section 5 sets up the host for each branching model 
       "Then you protect `pr_base`.",
       "Then comes the configuration, on a branch of its own.",
       "When you use Claude Code, run the installer again on that branch, because the ask rules follow the setting.",
-      "The agent commits what the installer changed, such as `.claude/settings.json` and `.grugops/install.json`, together with the configuration.",
+      // Re-pinned 2026-12-29, plan 51-28 (51-WR-06): the installer's record stays out of the commit.
+      "The agent commits what the installer changed, such as `.claude/settings.json`, together with the configuration.",
       "You merge both into `pr_base`, through one pull request.",
       "No ticket lands a change of the ask rules later.",
       "After that merge the agent cuts the integration branch from `pr_base` and pushes it.",
+    ]);
+  });
+
+  // Plan 51-28 (2026-12-29): the record holds the paths of one machine. The git behavior is in scripts/integration-branch-git.test.ts.
+  it("51-WR-06: \"The order\" leaves the installer's record out, the part on the marker names the ignore line, `git rm --cached` and what other clones do, and the changelog says the same", () => {
+    const order = flatPart(modelHeading("integration-branch"));
+    inOrder(order.slice(order.indexOf("**The order.**")), [
+      "The agent commits what the installer changed, such as `.claude/settings.json`, together with the configuration.",
+      "It leaves `.grugops/install.json` out, and adds an ignore rule for it where git has none.",
+      "You merge both into `pr_base`, through one pull request.",
+    ]);
+    const guide = lines.join(" ").replace(/\s+/g, " ");
+    const marker = guide.slice(guide.indexOf("**Keep `.grugops/install.json` out of git.**"));
+    inOrder(marker.slice(0, marker.indexOf("The marker is removed only when")), [
+      "Install writes no ignore rule for it.",
+      "The setup under `integration-branch` adds the line `.grugops/install.json` to `.gitignore` (section 5); otherwise add it yourself.",
+      "When git tracks the file already, also run `git rm --cached .grugops/install.json`.",
+      "Another clone then loses the tracked copy with its next pull, so run the installer there again.",
+      "When git refuses that pull because the file changed there, move the file aside, pull, and put it back.",
+    ]);
+    inOrder(read("CHANGELOG.md").replace(/\s+/g, " "), [
+      "Under `integration-branch` the files the installer changes for the setting go into the same pull request as the setting, but never `.grugops/install.json`: it holds the paths of your machine, and setup lets git ignore it.",
     ]);
   });
 

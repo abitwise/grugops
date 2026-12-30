@@ -52,7 +52,9 @@
 // - a branch name from a remote or from the machine's git setting that holds shell text, which no command may hold: in the rule,
 //   in the lookup and in the number of the next batch (51-27; 51-W-1);
 // - a new repository whose human gave no answer at setup, with the first commit that setup asks for and without it (51-28;
-//   51-WR-08; planner's readings PA-19 and PA-20, open).
+//   51-WR-08; planner's readings PA-19 and PA-20, open);
+// - the installer's record, which holds the paths of one machine: kept out of the setup's commit and ignored by git, whatever git
+//   knew about it before, in the clone that ran the setup and in a second one (51-28; 51-WR-06).
 //
 // Git itself is under test here, not code of this repository, so no case was red before some code existed.
 //
@@ -64,7 +66,7 @@
 
 import { describe, it, expect, afterAll } from "vitest";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -340,6 +342,10 @@ const COMMANDS = {
   humanMakeFromWork: { text: "git branch <name> <working-branch>", workflow: "05-pr-quality-gate.md", plan: "51-28" },
   /** The files that a run of the installer changed and that no commit holds yet. */
   uncommitted: { text: "git status --porcelain", workflow: "00-bootstrap-greenfield.md", plan: "51-25" },
+  /** Whether git tracks the installer's record, the command that takes it out of the index, and whether git ignores that very file. */
+  recordTracked: { text: "git ls-files .grugops/install.json", workflow: "00-bootstrap-greenfield.md", plan: "51-28" },
+  untrackRecord: { text: "git rm --cached .grugops/install.json", workflow: "00-bootstrap-greenfield.md", plan: "51-28" },
+  recordIgnored: { text: "git check-ignore -q .grugops/install.json", workflow: "00-bootstrap-greenfield.md", plan: "51-28" },
 } as const satisfies Readonly<Record<string, GitCommand>>;
 
 type CommandName = keyof typeof COMMANDS;
@@ -799,8 +805,13 @@ describe("the commands these cases run stand in the workflow text (51-04)", () =
   });
 
   it("51-WR-08: Workflow 05 holds the one command that makes the landing branch from a working branch (51-28)", () => {
-    expect(entries.filter((c) => c.plan === "51-28")).toHaveLength(1);
+    expect(entries.filter((c) => c.plan === "51-28")).toHaveLength(4);
     asWritten(["humanMakeFromWork"]);
+  });
+
+  it("51-WR-06: Workflow 00 holds the three commands about the installer's record (51-28)", () => {
+    expect(entries.filter((c) => c.plan === "51-28" && c.workflow === "00-bootstrap-greenfield.md")).toHaveLength(3);
+    asWritten(["recordTracked", "untrackRecord", "recordIgnored"]);
   });
 
   it("Workflow 12 holds the search for a ticket's landing and both tests of the release check (51-06)", () => {
@@ -3864,10 +3875,11 @@ describe("a ticket that changes what asks the human (51-16; R-51-18)", () => {
 
   // Plan 51-25 (2026-12-28): the setup changes these files itself, because the ask rules follow the setting. The case writes them as
   // the installer would and starts no installer. Their content does not matter to git, so it is not the installer's own.
-  it("51-WR-04: with the installer's files left out of the configuration's pull request they stay uncommitted and the first ticket that carries them fails the look; with them in it the folder is clean and the first ticket lands", () => {
-    const LEDGER = ".grugops/install.json";
-    const FILES = [SETTINGS, LEDGER];
-    const written = { [SETTINGS]: `${JSON.stringify({ permissions: { ask: ["Bash(gh pr merge *)", "Bash(git push * main)"] } }, null, 2)}\n`, [LEDGER]: '{ "rules": 2 }\n' };
+  // Re-pinned 2026-12-29, plan 51-28 (51-WR-06): `.grugops/install.json` left this case, because it never goes into a commit. The cases
+  // on that file are in the describe below.
+  it("51-WR-04: with the ask rules left out of the configuration's pull request they stay uncommitted and the first ticket that carries them fails the look; with them in it the folder is clean and the first ticket lands", () => {
+    const FILES = [SETTINGS];
+    const written = { [SETTINGS]: `${JSON.stringify({ permissions: { ask: ["Bash(gh pr merge *)", "Bash(git push * main)"] } }, null, 2)}\n` };
     const branch = "grugops/bootstrap-greenfield-1";
     /** The paths that the command of the text names, on one line, or "nothing". */
     const left = (world: World, work: string): string => {
@@ -3878,11 +3890,11 @@ describe("a ticket that changes what asks the human (51-16; R-51-18)", () => {
 
     /** The setup up to the pushed integration branch; the configuration's commit holds the setting and `carried`. */
     const setUp = (carried: readonly string[]): { readonly world: World; readonly work: string; readonly left: string } => {
-      const world = new World({ "readme.txt": "start\n", [CONFIG]: "{}\n", [SETTINGS]: rule("ask"), [LEDGER]: '{ "rules": 1 }\n' });
+      const world = new World({ "readme.txt": "start\n", [CONFIG]: "{}\n", [SETTINGS]: rule("ask") });
       const work = world.clone("work");
       world.git(work, "switch", "-q", "--no-track", "-c", branch, "refs/remotes/origin/main");
       for (const [path, text] of Object.entries({ [CONFIG]: WITH_MODEL, ...written })) writeFileSync(join(work, ...path.split("/")), text);
-      expect(left(world, work)).toBe([SETTINGS, CONFIG, LEDGER].join(", "));
+      expect(left(world, work)).toBe([SETTINGS, CONFIG].join(", "));
       world.git(work, "add", "--", CONFIG, ...carried);
       world.git(work, "commit", "-q", "-m", "chore: set the branching model");
       const uncommitted = left(world, work);
@@ -3919,6 +3931,225 @@ describe("a ticket that changes what asks the human (51-16; R-51-18)", () => {
     expect(world.run(work, "pushTarget").status).toBe(0);
     expect(world.show(world.host, DEVELOP, "t-1.txt")).toBe("ticket 1");
     for (const file of FILES) expect(world.show(world.host, DEVELOP, file), file).toBe(world.show(world.host, MAIN, file));
+  });
+});
+
+// Plan 51-28 (2026-12-29; WR-06 of 51-REVIEW.md): the installer's record holds the paths of one machine. The cases write it by hand
+// and start no installer. Two states have no case: a `.grugops` that is a link, for which the question exits 128, and a rule that only
+// one machine has, which another clone does not know. 51-GAP-FIXES.md names both.
+describe("the installer's record stays out of git (51-28; 51-WR-06, BRANCH-09, T-51-145 to T-51-147, T-51-157)", () => {
+  const RECORD = ".grugops/install.json";
+  const SETTINGS = ".claude/settings.json";
+  const IGNORE = ".gitignore";
+  const guard = "grugops/bootstrap-greenfield-1";
+  const askRule = (rule: string): string => `${JSON.stringify({ permissions: { ask: [rule] } }, null, 2)}\n`;
+  const recordOf = (person: string, more = ""): string => `{ "target": "/home/${person}/work"${more} }\n`;
+  const put = (dir: string, path: string, text: string): void => {
+    mkdirSync(dirname(join(dir, ...path.split("/"))), { recursive: true });
+    writeFileSync(join(dir, ...path.split("/")), text);
+  };
+  const textOf = (dir: string, path: string): string => readFileSync(join(dir, ...path.split("/")), "utf8");
+  /** What `git status --porcelain` prints, on one line, or "nothing". */
+  const status = (world: World, dir: string): string => {
+    const answer = world.read(dir, ...argsOf(COMMANDS.uncommitted.text));
+    expect(answer.status).toBe(0);
+    return answer.out.split(/\r?\n/).filter((l) => l !== "").map((l) => l.trim()).join("; ") || "nothing";
+  };
+
+  /** A host whose `main` holds `base`, and a clone on a branch cut from it, after the setting and the second run of the installer. */
+  const configured = (base: Readonly<Record<string, string>>, record = recordOf("a")): { readonly world: World; readonly work: string } => {
+    const world = new World({ "readme.txt": "start\n", ...base });
+    const work = world.clone("work");
+    world.git(work, "switch", "-q", "--no-track", "-c", guard, "refs/remotes/origin/main");
+    for (const [path, text] of Object.entries({ [CONFIG]: WITH_MODEL, [SETTINGS]: askRule("Bash(git push * main)"), [RECORD]: record })) put(work, path, text);
+    return { world, work };
+  };
+  const INSTALLED = { [CONFIG]: "{}\n", [SETTINGS]: askRule("Bash(gh pr merge *)") } as const;
+
+  /** Commits what the folder holds and no commit does, as far as git does not ignore it. */
+  const commitAll = (world: World, work: string): void => {
+    const paths = world.git(work, "ls-files", "--modified", "--others", "--exclude-standard").split(/\r?\n/).filter((l) => l !== "");
+    if (paths.length > 0) world.git(work, "add", "--", ...paths);
+    world.git(work, "commit", "-q", "-m", "chore: set the branching model");
+  };
+
+  /**
+   * The text of Workflow 00 on the record, step by step, with the line it names. The commit is made only after exit 0 of the
+   * question. The answer is what was done, and whether the commit was made.
+   */
+  const keepOut = (world: World, work: string): { readonly did: string; readonly committed: boolean } => {
+    asWritten(["recordTracked", "untrackRecord", "recordIgnored"]);
+    const line = /On exit `1` git does not ignore the file\. Add the line `([^`]+)` to `\.gitignore` in this commit,/.exec(SETUP)?.[1] ?? "";
+    expect(line, "the line that Workflow 00 adds").not.toBe("");
+    const did: string[] = [];
+    if (world.run(work, "recordTracked").out !== "") {
+      expect(world.run(work, "untrackRecord").status).toBe(0);
+      did.push("untracked");
+    }
+    const ignored = (): number => {
+      const exit = world.run(work, "recordIgnored").status;
+      did.push(`question ${exit}`);
+      return exit;
+    };
+    let exit = ignored();
+    if (exit === 1) {
+      appendFileSync(join(work, IGNORE), `${line}\n`);
+      did.push("line added");
+      exit = ignored();
+    }
+    if (exit === 0) commitAll(world, work);
+    return { did: did.join(", "), committed: exit === 0 };
+  };
+
+  /** After the commit: the folder is clean, the record is here with its text, git ignores it, and the commit does not hold it. */
+  const isOut = (world: World, work: string, record = recordOf("a")): void => {
+    expect(status(world, work)).toBe("nothing");
+    expect(textOf(work, RECORD)).toBe(record);
+    expect(world.run(work, "recordIgnored").status).toBe(0);
+    expect(world.git(work, "ls-tree", "-r", "--name-only", "HEAD", "--", RECORD)).toBe("");
+    for (const path of [CONFIG, SETTINGS]) expect(world.git(work, "ls-tree", "-r", "--name-only", "HEAD", "--", path)).toBe(path);
+  };
+
+  /** The rest of the setup: the pull request that a human merges, the integration branch cut from the base, and its first push. */
+  const finish = (world: World, work: string): void => {
+    expect(world.run(work, "pushTicket", { "<branch>": guard }).status).toBe(0);
+    const human = world.clone("human");
+    world.git(human, "merge", "-q", "--no-ff", "-m", "merge the configuration", `origin/${guard}`);
+    world.git(human, "push", "-q", "origin", "main:refs/heads/main");
+    expect(world.run(work, "fetchBase").status).toBe(0);
+    const cut = world.run(work, "cut");
+    expect(cut.status, cut.out).toBe(0);
+    world.firstPush(work);
+  };
+  /** No branch of the host holds the record. */
+  const hostIsClean = (world: World): void => {
+    for (const ref of [MAIN, DEVELOP]) expect(world.git(world.host, "ls-tree", "-r", "--name-only", ref, "--", RECORD), ref).toBe("");
+  };
+  /** A ticket's branch and its landing; Workflow 05 step 8 wants the status before it to print nothing. */
+  const ticketLands = (world: World, dir: string, id: string): void => {
+    world.git(dir, "switch", "-q", "--no-track", "-c", `grugops/ticket-to-pr-${id}`, DEVELOP);
+    world.commit(dir, { [`${id}.txt`]: `work of ${id}\n` }, `work on ${id}`);
+    expect(status(world, dir)).toBe("nothing");
+    land(world, dir, id, "--squash");
+    expect(world.run(dir, "pushTarget").status).toBe(0);
+    expect(world.show(world.host, DEVELOP, `${id}.txt`)).toBe(`work of ${id}`);
+  };
+
+  it("51-WR-06: nothing below `.grugops/` is tracked: `git status --porcelain` names the folder alone, the question about the file exits 1, and after the ignore line the commit leaves the record out", () => {
+    const { world, work } = configured({ [SETTINGS]: INSTALLED[SETTINGS] });
+    expect(status(world, work)).toBe(`M ${SETTINGS}; ?? .grugops/`);
+    expect(status(world, work)).not.toContain(RECORD);
+    expect(keepOut(world, work)).toEqual({ did: "question 1, line added, question 0", committed: true });
+    isOut(world, work);
+    expect(textOf(work, IGNORE)).toBe(`${RECORD}\n`);
+    finish(world, work);
+    hostIsClean(world);
+    ticketLands(world, work, "T-1");
+  });
+
+  for (const [state, record, before] of [
+    ["changed", recordOf("a", ', "rules": 2'), `M ${SETTINGS}; M ${CONFIG}; M ${RECORD}`],
+    ["unchanged", recordOf("a"), `M ${SETTINGS}; M ${CONFIG}`],
+  ] as const) {
+    it(`51-WR-06: git tracked the record, and it is ${state}: it leaves the index and stays in the folder, and after the merge no branch of the host holds it`, () => {
+      const { world, work } = configured({ ...INSTALLED, [RECORD]: recordOf("a") }, record);
+      expect(status(world, work)).toBe(before);
+      expect(keepOut(world, work)).toEqual({ did: "untracked, question 1, line added, question 0", committed: true });
+      isOut(world, work, record);
+      finish(world, work);
+      expect(status(world, work)).toBe("nothing");
+      expect(textOf(work, RECORD)).toBe(record);
+      hostIsClean(world);
+      ticketLands(world, work, "T-1");
+    });
+  }
+
+  it("51-WR-06: git did not track the record beside tracked files: the question whether it does prints nothing, no `git rm` runs, and the commit leaves it out", () => {
+    const { world, work } = configured(INSTALLED);
+    expect(status(world, work)).toBe(`M ${SETTINGS}; M ${CONFIG}; ?? ${RECORD}`);
+    expect(world.run(work, "recordTracked")).toEqual({ status: 0, out: "" });
+    expect(keepOut(world, work)).toEqual({ did: "question 1, line added, question 0", committed: true });
+    isOut(world, work);
+    finish(world, work);
+    hostIsClean(world);
+    ticketLands(world, work, "T-1");
+  });
+
+  it("51-WR-06: in a second clone the record of another machine shows as changed when the setup committed it, and shows nothing when the setup kept it out; there the first ticket lands", () => {
+    const old = configured(INSTALLED);
+    commitAll(old.world, old.work);
+    finish(old.world, old.work);
+    const colleague = old.world.clone("second");
+    put(colleague, RECORD, recordOf("b"));
+    expect(status(old.world, colleague)).toBe(`M ${RECORD}`);
+
+    const { world, work } = configured(INSTALLED);
+    expect(keepOut(world, work).committed).toBe(true);
+    finish(world, work);
+    const second = world.clone("second");
+    expect(existsSync(join(second, ...RECORD.split("/")))).toBe(false);
+    put(second, RECORD, recordOf("b"));
+    expect(status(world, second)).toBe("nothing");
+    for (const name of ["makeTarget", "setUpstream"] as const) expect(world.run(second, name).status).toBe(0);
+    ticketLands(world, second, "T-1");
+    hostIsClean(world);
+  });
+
+  it("51-WR-06: a repository that ignores the record already: no line is added, also when git tracks the file beside that rule, and the first ticket lands", () => {
+    const rule = `# our own\n${RECORD}\n`;
+    const plain = configured({ ...INSTALLED, [IGNORE]: rule });
+    expect(keepOut(plain.world, plain.work)).toEqual({ did: "question 0", committed: true });
+
+    // The file is written before the rule, so git takes it in. Git calls no tracked file ignored.
+    const both = configured({ ...INSTALLED, [RECORD]: recordOf("a"), [IGNORE]: rule });
+    expect(both.world.run(both.work, "recordIgnored").status).toBe(1);
+    expect(keepOut(both.world, both.work)).toEqual({ did: "untracked, question 0", committed: true });
+
+    for (const { world, work } of [plain, both]) {
+      isOut(world, work);
+      expect(textOf(work, IGNORE)).toBe(rule);
+      finish(world, work);
+      hostIsClean(world);
+      ticketLands(world, work, "T-1");
+    }
+  });
+
+  it("51-WR-06: a rule in `.grugops/.gitignore` takes the file back in, or `.gitignore` ends without a line break: with the line the question still exits 1, so nothing is committed", () => {
+    for (const base of [
+      { ...INSTALLED, ".grugops/.gitignore": "*\n!factory.config.json\n!install.json\n!.gitignore\n" },
+      { ...INSTALLED, [IGNORE]: "# our own\nbuild/" },
+    ]) {
+      const { world, work } = configured(base);
+      const before = world.at(work, "HEAD");
+      expect(keepOut(world, work)).toEqual({ did: "question 1, line added, question 1", committed: false });
+      expect(world.at(work, "HEAD")).toBe(before);
+      expect(status(world, work)).toContain(`?? ${RECORD}`);
+    }
+  });
+
+  it("51-WR-06: another clone that has the tracked copy loses it with its next pull, and git refuses that pull while the file is changed there, until it is moved aside (T-51-147)", () => {
+    const { world, work } = configured({ ...INSTALLED, [RECORD]: recordOf("a") });
+    const unchanged = world.clone("unchanged");
+    const changed = world.clone("changed");
+    put(changed, RECORD, recordOf("c"));
+    expect(keepOut(world, work).committed).toBe(true);
+    finish(world, work);
+
+    const file = (dir: string): string => join(dir, ...RECORD.split("/"));
+    expect(world.ask(unchanged, "pull", "-q", "--ff-only").status).toBe(0);
+    expect(existsSync(file(unchanged))).toBe(false);
+    put(unchanged, RECORD, recordOf("b"));
+    expect(status(world, unchanged)).toBe("nothing");
+
+    expect(world.ask(changed, "pull", "-q", "--ff-only").status).not.toBe(0);
+    expect(textOf(changed, RECORD)).toBe(recordOf("c"));
+    const aside = join(world.base, "aside.json");
+    renameSync(file(changed), aside);
+    expect(world.ask(changed, "pull", "-q", "--ff-only").status).toBe(0);
+    mkdirSync(dirname(file(changed)), { recursive: true });
+    renameSync(aside, file(changed));
+    expect(status(world, changed)).toBe("nothing");
+    expect(textOf(changed, RECORD)).toBe(recordOf("c"));
   });
 });
 
