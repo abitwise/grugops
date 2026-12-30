@@ -1714,13 +1714,17 @@ machine or folder names another `target`, so it is not used, and the next instal
 Where the `target` happens to match, `--check` names a recorded `kitRoot` that does not resolve and a
 re-install replaces it: a run that writes the Claude Code kit always records its own kit root, and a
 run that does not keeps the recorded one only while its `roles/orchestrator.md` can be read. Leaving the file out of git also avoids publishing the path of
-your home folder. Install writes no ignore rule for it. The setup under `integration-branch` adds the
-line `.grugops/install.json` to `.gitignore` (section 5); otherwise add it yourself. When git tracks
-the file already, also run `git rm --cached .grugops/install.json`. Another clone then loses the
-tracked copy with its next pull, so run the installer there again. When git refuses that pull because
-the file changed there, move the file aside, pull, and put it back. An older branch can still track the
-file. Git then replaces yours without a word when you check that branch out, and deletes it when you
-leave. So open such a branch in a folder of its own, with `git worktree add <folder> <branch>`.
+your home folder. Install writes no ignore rule for it. The setup that an agent runs (Workflow 00 or
+01) adds the line `.grugops/install.json` to `.gitignore`, whatever you answer there. In a project
+that was set up before that, add it yourself. When git tracks the file already, the setup takes it
+out under `integration-branch` only. Otherwise do it yourself while no ticket is open: on the branch
+that tickets land on, run `git rm --cached .grugops/install.json`, add the line and commit both.
+When that branch takes only pull requests, move the file out of the folder before you switch back to
+it, and put it back after the pull. Another clone then loses the tracked copy with its next pull, so
+run the installer there again. When git refuses that pull because the file changed there, move the
+file aside, pull, and put it back. An older branch can still track the file. Git then replaces yours
+without a word when you check that branch out, and deletes it when you leave. So open such a branch
+in a folder of its own, with `git worktree add <folder> <branch>`.
 
 The marker is removed only when it is install's marker for this directory, its install ledger is
 well-formed, and nothing it records is left (see the next paragraph). It is never read through a symbolic link: a link at
