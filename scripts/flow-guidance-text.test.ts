@@ -6248,7 +6248,8 @@ describe("Workflow 21 takes a batch to the base through a pull request a human m
     it("D-19: an existing branch is used only on a human's word, and is brought in step before anything else", () => {
       inOrder(first(), [
         "Use an existing branch of that name only when a named human said so, in Workflow 00 step 12 or with a later change.",
-        "When only the remote has it, create the local one with `git switch --no-track -c <target> refs/remotes/<remote>/<target>`. Then run the first two branch checks.",
+        // Re-pinned 2026-12-30, plan 51-30 (51-WR-11): nothing is checked out, so an old copy of the installer's record replaces no file here.
+        "When only the remote has it, create the local one with `git branch --no-track <target> refs/remotes/<remote>/<target>`, which checks nothing out. Then run the first two branch checks.",
         "Run `git merge-base --is-ancestor refs/remotes/<remote>/<pr_base> refs/heads/<target>`. Exit `0` means that the branch holds the base.",
         "Exit `1` means that it lacks a commit of the base, so fast-forward it.",
         "Where `<target>` is checked out, run `git merge --ff-only refs/remotes/<remote>/<pr_base>`.",
@@ -6262,7 +6263,8 @@ describe("Workflow 21 takes a batch to the base through a pull request a human m
         "Git refuses the fast-forward when `<target>` has commits of its own. `git merge-base --is-ancestor refs/heads/<target> refs/remotes/<remote>/<pr_base>` exits `1` then.",
         "When it exits `0`, something else is in the way, such as a changed file. Clear that and run the fast-forward again.",
         "Compare `<target>`'s copy of `delivery` with the base's, whatever git answered.",
-        "When they differ, or git refused the fast-forward, see whether the human sync below is due.",
+        // Re-pinned 2026-12-30, plan 51-30 (51-WR-11): case (d) is due as long as the branch tracks the record, also when no fast-forward was needed.
+        "When they differ, git refused the fast-forward, or `refs/heads/<target>` still prints the record's name, see whether the human sync below is due.",
       ]);
     });
 
@@ -6278,15 +6280,18 @@ describe("Workflow 21 takes a batch to the base through a pull request a human m
   });
 
   describe("the human sync (planner assumption PA-6)", () => {
-    it("is due in three cases, and says in which of them nothing lands", () => {
+    // Re-pinned 2026-12-30, plan 51-30 (51-WR-11): case (d) is new. That nothing lands in it is PA-22, a planner's reading that is open.
+    it("is due in four cases, and says in which of them nothing lands", () => {
       inOrder(sync(), [
+        "The sync is due in four cases:",
         "- (a) `<target>`'s copy differs from the base's in `model`, `pr_base` or `target`.",
         "- (b) Git refused the fast-forward, and the base changed the configuration or the skip registry.",
         "`git diff --name-only refs/heads/<target>...refs/remotes/<remote>/<pr_base> -- .grugops/factory.config.json .grugops/test-skips.md` prints a path.",
         "- (c) The second branch check found that the local and the remote `<target>` went apart.",
-        "In (a) and (c) no ticket lands until the sync is done.",
+        "- (d) The local `<target>` still tracks the installer's record after the fast-forward. In case (c), the remote one counts too.",
+        "In (a), (c) and (d) no ticket lands until the sync is done.",
         "In (b) alone work goes on, and only the base's change waits.",
-        "When git refused and none of the three holds, leave the branch as it is and say so.",
+        "When git refused and none of the four holds, leave the branch as it is and say so.",
       ]);
     });
 
@@ -6304,7 +6309,8 @@ describe("Workflow 21 takes a batch to the base through a pull request a human m
         "Before asking, record an `observation` per Workflow 16.",
         "Make a named human the owner of those tickets, and commit both on a working branch. Then check that `git status --porcelain` prints nothing here.",
         "Tell the human which case it is, which keys or files differ, and what waits.",
-        "In (a) and (c) no ticket lands, no batch opens and nothing is pushed. Tickets go on up to their gate and review.",
+        // Re-pinned 2026-12-30, plan 51-30 (51-WR-11).
+        "In (a), (c) and (d) no ticket lands, no batch opens and nothing is pushed. Tickets go on up to their gate and review.",
         "Say it again when the next ticket reaches its landing. Look for no other way to land it.",
       ]);
     });
@@ -6322,6 +6328,8 @@ describe("Workflow 21 takes a batch to the base through a pull request a human m
       inOrder(sync(), [
         "Go on when the human says that it is done, and only after your own checks.",
         "Fetch both remote branches again. The ancestor check of the base exits `0`. The second branch check holds. The three copies agree.",
+        // Added 2026-12-30, plan 51-30 (51-WR-11).
+        "`refs/heads/<target>` no longer prints the record's name.",
         "Then record a `decision` note per Workflow 16, stamped `human:<name>`, with the commit of `<target>` before and after. Push as above.",
         "When one of those checks fails, name it and start this paragraph again.",
       ]);
@@ -6577,7 +6585,8 @@ describe("Workflow 21 takes a batch to the base through a pull request a human m
         // Re-pinned 2026-12-28, plan 51-23 (51-WR-01): the ending is new.
         "It lands by the base-changes rule of Workflow 05 step 8, also when the base moved again before the landing.",
         "Such a branch can end up with the same files as `<target>`, for example after a squashed batch. Where the ticket has a `working-branch:` note, Workflow 05 then refuses it, because it carries no change.",
-        "In that case ask a named human to run the human sync instead, although none of its three cases holds. Work goes on meanwhile.",
+        // Re-pinned 2026-12-30, plan 51-30 (51-WR-11): the sync has a fourth case.
+        "In that case ask a named human to run the human sync instead, although none of its four cases holds. Work goes on meanwhile.",
       ]);
       // The check of Workflow 05 step 8 that refuses it.
       expect(step(WF05, 8)).toContain("When folder `<ID>-branch` holds a `working-branch:` note, `git diff --quiet B S` with one `:(exclude)` pathspec per record exits `1`. So S carries a change besides the gate's records.");
@@ -8431,5 +8440,97 @@ describe("the third gap round: a setup without an answer, and the installer's re
       "Workflow 00 step 12 says how git comes to ignore that file.",
       "Then run this section again,",
     ]);
+  });
+});
+
+// Plan 51-30 (2026-12-30; G-51-04, WR-11): an integration branch from before the setup can still track the installer's record. That no
+// ticket lands until a human took it out (PA-22) and that the human works in a new folder (PA-23) are planner's readings, and both are
+// open. The git behavior is in scripts/integration-branch-git.test.ts.
+describe("the fourth gap round: an existing integration branch that tracks the installer's record (plan 51-30; 51-WR-11, G-51-04, BRANCH-05, BRANCH-09)", () => {
+  const read = (file: string): string => readFileSync(join(ROOT, "agent-factory/workflows", file), "utf8");
+  /** `text` holds every one of `sentences`, in this order. */
+  const inOrder = (text: string, sentences: readonly string[]): void => {
+    let at = -1;
+    for (const sentence of sentences) {
+      const next = text.indexOf(sentence, at + 1);
+      expect(next, `the text does not say "${sentence}" after the sentence before it`).toBeGreaterThan(at);
+      at = next;
+    }
+  };
+  /** The one line of `text` that opens with `lead`. */
+  const lineOf = (text: string, lead: string): string => {
+    const found = text.split("\n").filter((l) => l.trimStart().startsWith(lead));
+    expect(found.length, `lines opening with "${lead}"`).toBe(1);
+    return found[0] as string;
+  };
+  const setup = (): string => section(read("21-integration-branch.md"), "Setup");
+
+  it("51-WR-11: the question about the record and the rule on the checkout stand before the bullet on a new branch, and before every command that moves a branch (T-51-158, T-51-161)", () => {
+    inOrder(setup(), [
+      "because git cannot hold both.",
+      "- An older branch can still track `.grugops/install.json`, the installer's record.",
+      "A checkout of it replaces this folder's record without a word, and the next switch or merge can delete it.",
+      "`git ls-tree --full-tree --name-only <ref> -- .grugops/install.json` prints the name for such a branch, and any exit but `0` is a stop.",
+      "Ask it for `HEAD`, for `refs/remotes/<remote>/<pr_base>`, and for each of `refs/heads/<target>` and `refs/remotes/<remote>/<target>` that exists.",
+      "- Never check out any other branch in this folder that prints the name.",
+      "Work on an old ticket branch in a new folder outside the repository, with `git worktree add <folder> <branch>`.",
+      "When `HEAD` prints it, or `<target>` is checked out here and either copy of it prints it, leave that branch first.",
+      "Move the file out of the repository, run `git switch --detach refs/remotes/<remote>/<pr_base>`, and put the file back.",
+      "When another folder has such a `<target>` checked out, a human does that there.",
+      "The branch is new when there is no local `<target>`",
+      "git switch --no-track -c <target>",
+      "git branch --no-track <target>",
+      "git merge --ff-only",
+    ]);
+    const before = setup().slice(0, setup().indexOf("- An older branch can still track"));
+    expect(before).not.toMatch(/git (switch|checkout|branch|merge) /);
+  });
+
+  it("51-WR-11: a base that tracks the record loses it by the paragraph of the setup that holds the command", () => {
+    inOrder(setup(), [
+      "When the base prints it, the file leaves the base first, through a pull request as \"Then the configuration\" in Workflow 00 step 12 says.",
+      "The branch is new when",
+    ]);
+    // Step 12 is the last one, and its paragraphs stand below its first line.
+    const steps = section(read("00-bootstrap-greenfield.md"), "Steps");
+    const step12 = steps.slice(steps.indexOf("\n12. "));
+    expect(lineOf(step12, "**Then the configuration.**")).toContain("`git rm --cached .grugops/install.json`");
+  });
+
+  it("51-WR-11: case (d) names the new folder, the merge of case (c), the question, the two commands and when they are skipped, the last merge and the end of the folder", () => {
+    inOrder(lineOf(setup(), "- In case (d), also beside another case,"), [
+      "the human works in a new folder outside the repository, so the record here stays.",
+      "After the fetch comes `git worktree add <folder> <target>` instead of the switch,",
+      "and in that folder the merge of case (c), when it holds.",
+      "When `git ls-files .grugops/install.json` then still prints the name there,",
+      '`git rm .grugops/install.json` and `git commit -m "chore: stop tracking the install record"` come next.',
+      "Otherwise that merge took the file out already, so the human skips both.",
+      "The last merge follows, and `git worktree remove <folder>` ends it here.",
+    ]);
+  });
+
+  it("51-WR-11: the human hears before they act that the older commits keep the paths and travel on, and what another clone sees (T-51-159)", () => {
+    inOrder(lineOf(setup(), "- In case (d), also beside another case,"), [
+      "Say first that the older commits still hold the paths of a machine, and that the push and the batch carry them on.",
+      "Another clone loses its copy with its next pull, as Workflow 00 step 12 says.",
+    ]);
+    expect(lineOf(read("00-bootstrap-greenfield.md"), "**Then the configuration.**")).toContain("Tell the human that another clone loses its copy with the next pull");
+  });
+
+  it("51-WR-11: no agent runs one of these commands: the bullet that keeps them a named human's act stands before case (d), and nothing there forces, resets or pushes (T-51-160)", () => {
+    inOrder(setup(), [
+      "- (d) The local `<target>` still tracks the installer's record after the fast-forward.",
+      "Every command here that changes `<target>` or its copy of the setting is a named human's act.",
+      "That covers the merges, the resolved conflicts, and the commit that takes the base's copy back.",
+      "An agent never runs one of them.",
+      "- In case (d), also beside another case, the human works",
+      "The human pushes nothing. The agent pushes after its checks, so a held ticket stays held.",
+    ]);
+    const own = lineOf(setup(), "- In case (d), also beside another case,");
+    expect(own).not.toMatch(/--force|\s-f\b|git reset|git push|--hard/);
+    // Both commands that take the file out stand there once and nowhere else in this workflow.
+    for (const command of ["`git rm .grugops/install.json`", "`git commit -m \"chore: stop tracking the install record\"`"]) {
+      expect(occurrences(read("21-integration-branch.md"), command), command).toBe(1);
+    }
   });
 });
