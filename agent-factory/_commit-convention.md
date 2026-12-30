@@ -26,7 +26,11 @@ those names into the default set. Add the delivery target as well: `delivery.tar
 the same config is always in the set, whatever `delivery.flow` says. Without that key it is the
 branch Workflow 05 step 7 finds: `main`, or the repository's default branch where neither this
 clone nor its remote has a `main`. Add the protected base in the same way: `delivery.pr_base` in
-the same config, when it is set, is always in the set too, whatever its name is.
+the same config, when it is set, is always in the set too, whatever its name is. Add the
+repository's default branch too, also when work lands on another branch. For each remote,
+`git symbolic-ref --quiet refs/remotes/<remote>/HEAD` prints its name from the copy in this
+clone. The ticket's own working branch and a name that starts with `grugops/` do not count,
+because a host takes the first pushed branch as its default.
 
 A `grugops/batch-<n>` branch is a frozen copy of the integration branch, not a working branch.
 Nobody commits on it. It moves only as the integration-branch workflow
