@@ -137,3 +137,42 @@ Three known commands have a new place:
 ## Manual checks for the phase UAT
 
 Status of both: **open**. No agent ran them, and no result is written here. The steps stand in `51-14-CLOSING.md` under the same heading.
+
+## New since the fourth gap round
+
+**No answer is needed to go on to the verification.** The full test run found nothing. "The record" is `.grugops/install.json`, the installer's file with your machine's paths. "The model" is `integration-branch`.
+
+### What changed for you
+
+- G-51-04 (WR-11): you set up the model with an existing `develop` that tracks the record. Your file now stays. When the agent cannot take it out of `develop` by a fast-forward, you do it in a new folder.
+- W-3: the first commit of a new project leaves the record out.
+- WR-12: setup makes git ignore the record after every answer, so it no longer stops your first ticket.
+- WR-10: in a folder without a commit, setup continues the commits that the remote already has.
+- WR-13: a `target` or `pr_base` that is no allowed branch name stops the run before a command holds it.
+- WR-09: the commit guard also protects the host's default branch when tickets land on `main`. A local landing also no longer pushes a `target` that tracks that branch under another name.
+
+### Four facts to know
+
+- The older commits of an old branch keep the paths of a machine. The push and the batch carry them on.
+- Another clone loses its tracked copy with its next pull. The installer writes a new one there.
+- A project that was set up earlier adds the ignore line itself.
+- A record that git tracks already stays tracked after any answer but `integration-branch`. While it differs, a landing from that folder stops, until you take the file out as the guide says.
+
+### Choices nobody has ruled on
+
+- PA-22: no ticket lands until you took the record out of `develop`, and setup waits while the base tracks it. Other choice: only the batch waits, and tickets land in a folder of their own.
+- PA-23: you take it out in a new folder. Other choice: you copy the file out, switch in your folder, and put it back after the merge.
+- PA-24: the guard reads the default branch from the clone's copy, which can be old. Then it protects one branch too many. Other choices: ask the remote before each commit, or allow commits on `grugops/` branches only.
+- PA-25: setup takes a tracked record out after the answer `integration-branch` only. Other choice: under every model, which needs one more guard at a landing.
+- PA-26: in a folder without a commit, the agent starts from the remote's branch and keeps the project's version of a file. Other choice: a human decides each time.
+- PA-7 to PA-21 are open as before. PA-20 was touched and not ruled: a human makes the first commit, now only when no remote has commits.
+
+### Still open
+
+- **T-51-175, rated high (D-31).** A ticket branch that was cut before the setup landed still tracks the record. Tickets in flight when a project adopts the model are the ordinary case. When an agent opens such a branch in your folder, git replaces your file, and the switch back deletes it. Nothing warns, except the setup text while an agent follows it. The installer writes a new record, without the older ledger, so an uninstall can leave files behind. No human has ruled on it, so it holds the security gate, as T-51-SC does. Until then, open such a branch in a folder of its own, as the guide says. Other choice: a guard that stops that switch.
+- No text says from which branch a planning branch starts.
+- A ticket branch cut from a `target` without the setup's commit lacks the ignore line. Its landing stops until it takes the new `target` in.
+- IN-02 and IN-03: a held ticket can need a second word after a squash, and an answer at setup is lost when nobody makes the first commit.
+- W-4: a ticket's file name reaches a command unchecked. The rest of W-2: a clone with an old local `main` can push that branch back to a host that renamed it.
+- In some states the agent asks for no new word although work came back without a landing record. `51-29-CLOSING.md` names them, and the other older points that stay open.
+- Threats waiting for a human: T-51-SC, T-51-83, T-51-13, T-51-109. Also open: R-51-45, R-51-61, R-51-64, and the manual checks for the phase UAT.
