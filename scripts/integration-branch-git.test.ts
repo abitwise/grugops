@@ -2826,7 +2826,8 @@ describe("a branch name that holds shell text (51-27; 51-W-1, T-51-139)", () => 
   const withBaseName = (base: string, ...options: string[]): { readonly world: World; readonly work: string } => {
     const { world } = withModel();
     const other = world.clone("other", "-b", "develop");
-    world.commit(other, { [CONFIG]: WITH_MODEL.replace('"pr_base": "main"', () => `"pr_base": "${base}"`) }, "name another base");
+    // The marker file keeps the commit from being empty when `base` is the real one.
+    world.commit(other, { "marker.txt": "by somebody else\n", [CONFIG]: WITH_MODEL.replace('"pr_base": "main"', () => `"pr_base": "${base}"`) }, "name a base");
     world.git(other, "push", "-q", "origin", `HEAD:${DEVELOP}`);
     return { world, work: world.clone("alone", "-b", "develop", ...options) };
   };
