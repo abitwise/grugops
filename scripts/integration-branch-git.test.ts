@@ -64,7 +64,10 @@
 // - a folder without a commit beside a remote that has commits: the setup continues those, and no line of the project goes (51-31;
 //   51-WR-10; planner's reading PA-26, open);
 // - a `target` or a `pr_base` from a branch's own copy that breaks the rule for names, which no command may hold (51-31; 51-WR-13);
-// - the commit guard on the host's default branch while tickets land on another one (51-31; 51-WR-09; planner's reading PA-24, open).
+// - the commit guard on the host's default branch while tickets land on another one (51-31; 51-WR-09; planner's reading PA-24, open);
+// - files that the person staged before the agent started, among them the installer's record: no commit holds it, and in a folder
+//   without a commit the setup empties the index and keeps each file and each staged text (51-33; 51-WR-14, G-51-05; planner's
+//   reading PA-27, open).
 //
 // Git itself is under test here, not code of this repository, so no case was red before some code existed.
 //
@@ -76,9 +79,9 @@
 
 import { describe, it, expect, afterAll } from "vitest";
 import { spawnSync } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseDeliveryConfig } from "../install/delivery.js";
 import { CHECKPOINT_DEFAULTS, DISPOSITIONS, type Checkpoint, type Disposition } from "./checkpoints.js";
@@ -95,7 +98,7 @@ interface GitCommand {
   /** The workflow that has to hold `text`. */
   readonly workflow: Workflow;
   /** The plan that puts `text` there and adds the check for it; "before 51" was there already. */
-  readonly plan: "before 51" | "51-04" | "51-05" | "51-06" | "51-07" | "51-09" | "51-13" | "51-14" | "51-15" | "51-16" | "51-17" | "51-18" | "51-19" | "51-22" | "51-23" | "51-24" | "51-25" | "51-27" | "51-28" | "51-30" | "51-31";
+  readonly plan: "before 51" | "51-04" | "51-05" | "51-06" | "51-07" | "51-09" | "51-13" | "51-14" | "51-15" | "51-16" | "51-17" | "51-18" | "51-19" | "51-22" | "51-23" | "51-24" | "51-25" | "51-27" | "51-28" | "51-30" | "51-31" | "51-33";
 }
 
 const COMMANDS = {
@@ -366,8 +369,21 @@ const COMMANDS = {
   headHasCommit: { text: "git rev-parse --verify --quiet HEAD", workflow: "00-bootstrap-greenfield.md", plan: "51-31" },
   /** Whether a remote has a branch, and so commits. */
   askHeads: { text: "git ls-remote --heads <remote>", workflow: "00-bootstrap-greenfield.md", plan: "51-31" },
-  /** The setup's working branch in such a folder, cut from the fetched copy of the branch that Workflow 05 step 7 finds. */
-  cutFromFetched: { text: "git switch --no-track -c grugops/<workflow>-<id> refs/remotes/<remote>/<name>", workflow: "00-bootstrap-greenfield.md", plan: "51-31" },
+  /**
+   * The setup's working branch in such a folder, cut from the fetched copy of the branch that Workflow 05 step 7 finds. Plan 51-33
+   * added `--no-overwrite-ignore`: without it git replaces a file that an ignore rule names, exit 0 and without a word.
+   */
+  cutFromFetched: { text: "git switch --no-overwrite-ignore --no-track -c grugops/<workflow>-<id> refs/remotes/<remote>/<name>", workflow: "00-bootstrap-greenfield.md", plan: "51-31" },
+  /** In that folder: the top folder, what is staged, which staged texts no file holds, the copy of the staged texts, and the empty index. */
+  topFolder: { text: "git rev-parse --show-toplevel", workflow: "00-bootstrap-greenfield.md", plan: "51-33" },
+  staged: { text: "git ls-files", workflow: "00-bootstrap-greenfield.md", plan: "51-33" },
+  stagedDiffers: { text: "git diff --name-only", workflow: "00-bootstrap-greenfield.md", plan: "51-33" },
+  saveStaged: { text: "git checkout-index -a --prefix=<folder>/", workflow: "00-bootstrap-greenfield.md", plan: "51-33" },
+  emptyIndex: { text: "git rm -r -q -f --cached .", workflow: "00-bootstrap-greenfield.md", plan: "51-33" },
+  /** Whether a commit holds the record that the index holds, the way out for one that is staged only, and the one for a staged change. */
+  recordInHead: { text: "git ls-tree --name-only HEAD -- .grugops/install.json", workflow: "00-bootstrap-greenfield.md", plan: "51-33" },
+  unstageRecord: { text: "git rm -f --cached .grugops/install.json", workflow: "00-bootstrap-greenfield.md", plan: "51-33" },
+  restoreRecord: { text: "git restore --staged .grugops/install.json", workflow: "00-bootstrap-greenfield.md", plan: "51-33" },
   /** The way off the branch of the setting after its push, when that branch took the record out. The file is moved aside before it and put back after it. */
   leaveSettingBranch: { text: "git switch --detach refs/remotes/<remote>/<pr_base>", workflow: "00-bootstrap-greenfield.md", plan: "51-31" },
   /** Whether the branch `<ref>` tracks the installer's record: it prints the name, or nothing. Any folder of the repository gives the same answer. */
@@ -872,6 +888,12 @@ describe("the commands these cases run stand in the workflow text (51-04)", () =
 
   it("51-WR-10: Workflow 00 holds the question about a first commit, the one to the remote, and the cut from the fetched branch (51-31)", () => {
     asWritten(["headHasCommit", "askHeads", "cutFromFetched"]);
+  });
+
+  it("51-WR-14: Workflow 00 holds the commands for the files that the person staged in a folder without a commit, and for a record that is staged only or has a staged change (51-33)", () => {
+    const here = (Object.keys(COMMANDS) as CommandName[]).filter((name) => COMMANDS[name].plan === "51-33");
+    expect(here).toHaveLength(8);
+    asWritten(here);
   });
 
   it("Workflow 12 holds the search for a ticket's landing and both tests of the release check (51-06)", () => {
@@ -4184,6 +4206,41 @@ describe("the installer's record stays out of git (51-28; 51-WR-06, BRANCH-09, T
   const ABOUT_RECORD = "The installer's record.";
 
   /**
+   * The part of that paragraph on a file that git names: a file that is staged only leaves the index, and a staged change of a
+   * committed one is taken back. The question on `HEAD` and the condition of each command come from the text. True means that git
+   * tracks the file, so the paragraph leaves it tracked.
+   */
+  const unstage = (world: World, work: string, did: string[]): boolean => {
+    const about = paragraphOf(ABOUT_RECORD);
+    const inIndex = world.run(work, "recordTracked").out !== "";
+    if (!about.includes("It also prints a file that is only staged, and git does not track that one yet.")) return inIndex;
+
+    const question = /`(git ls-tree [^`]+)` prints nothing then, or `HEAD` has no commit\. Run `([^`]+)`/.exec(about);
+    const takeBack = /(When [^,.]+), `(git restore [^`]+)` takes a staged change back/.exec(about);
+    if (question === null || takeBack === null) throw new Error("the paragraph has no way out for a staged file");
+    const [, ask, takeOut] = question as unknown as [string, string, string];
+    const [, when, restore] = takeBack as unknown as [string, string, string];
+    const head = world.read(work, ...argsOf(ask));
+    if (head.status !== 0) expect([head.status, world.run(work, "headHasCommit").status], "no exit but the one without a commit").toEqual([128, 1]);
+    const inHead = head.status === 0 && head.out !== "";
+    // "then" is the state of the sentence before it: `git ls-files` prints the file.
+    if (inIndex && !inHead) {
+      expect(world.run(work, "unstageRecord").status, takeOut).toBe(0);
+      expect(argsOf(takeOut)).toEqual(argsOf(COMMANDS.unstageRecord.text));
+      did.push("unstaged");
+    }
+    const conditions: Readonly<Record<string, boolean>> = { "When both commands print it": inIndex && inHead, "When `HEAD` holds the file": inHead };
+    const holdsNow = conditions[when];
+    if (holdsNow === undefined) throw new Error(`the case does not know the condition "${when}"`);
+    if (holdsNow) {
+      const change = world.git(work, "diff", "--cached", "--name-only", "--", RECORD) !== "";
+      expect(world.ask(work, ...argsOf(restore)).status, restore).toBe(0);
+      if (change) did.push("change taken back");
+    }
+    return world.run(work, "recordTracked").out !== "";
+  };
+
+  /**
    * That paragraph, step by step, with the line it names. It takes a tracked record out of nothing. The answer is what was done, and
    * whether the text allows a commit now.
    */
@@ -4192,8 +4249,8 @@ describe("the installer's record stays out of git (51-28; 51-WR-06, BRANCH-09, T
     const line = /On exit `1`, add the line `([^`]+)` to `\.gitignore`, outside the block/.exec(paragraphOf(ABOUT_RECORD))?.[1] ?? "";
     expect(line, "the line that the paragraph on the installer's record adds").not.toBe("");
     if (!existsSync(join(work, ...RECORD.split("/")))) return { did: ["no file"], mayCommit: true };
-    if (world.run(work, "recordTracked").out !== "") return { did: ["left tracked"], mayCommit: true };
     const did: string[] = [];
+    if (unstage(world, work, did)) return { did: [...did, "left tracked"], mayCommit: true };
     const ignored = (): number => {
       const exit = world.run(work, "recordIgnored").status;
       did.push(`question ${exit}`);
@@ -5142,6 +5199,7 @@ describe("the installer's record stays out of git (51-28; 51-WR-06, BRANCH-09, T
       return dir;
     };
     const movedTo = (dir: string): string => `${dir}-moved`;
+    const savedTo = (dir: string): string => `${dir}-saved`;
 
     /** Moves `path` from one folder to another. */
     const move = (from: string, to: string, path: string): void => {
@@ -5157,7 +5215,9 @@ describe("the installer's record stays out of git (51-28; 51-WR-06, BRANCH-09, T
         world.git(dir, "switch", "-q", "-c", guard);
         return "the two commands";
       }
-      asWritten(["headHasCommit", "askHeads", "cutFromFetched"]);
+      asWritten(["headHasCommit", "askHeads"]);
+      // The switch is run as the paragraph gives it, so a case without its option shows what git then does.
+      const cut = /with `(git switch [^`]+)`/.exec(paragraphOf(FOLDER))?.[1] ?? "no switch";
       if (world.run(dir, "headHasCommit").status !== 1) return "it has a commit";
       const remotes = world.git(dir, "remote").split(/\r?\n/).filter((r) => r !== "");
       const withCommits: string[] = [];
@@ -5174,21 +5234,37 @@ describe("the installer's record stays out of git (51-28; 51-WR-06, BRANCH-09, T
       const { name } = find(world, dir);
       expect(name, "the branch that Workflow 05 step 7 finds").toBe("main");
       const record = existsSync(join(dir, ...RECORD.split("/")));
+      // Git names the files in the way from the top folder. That is `dir`, except when the kit is in a subfolder.
+      const top = world.git(dir, "rev-parse", "--show-toplevel");
+      if (paragraphOf(FOLDER).includes("Git refuses that switch while files of the same names are staged, also when you move them out.")) {
+        const there = paragraphOf(FOLDER).includes("Run the next four commands in the top folder, which `git rev-parse --show-toplevel` prints.") ? world.run(dir, "topFolder").out : dir;
+        if (world.run(there, "staged").out !== "") {
+          const differs = world.read(there, ...argsOf(COMMANDS.stagedDiffers.text)).out;
+          if (differs !== "") {
+            expect(existsSync(savedTo(dir)), "the folder for the staged texts is new").toBe(false);
+            const saved = world.run(there, "saveStaged", { "<folder>": savedTo(dir) });
+            expect(saved.status, saved.out).toBe(0);
+            did.push(`saved ${differs.split(/\r?\n/).join(", ")}`);
+          }
+          expect(world.run(there, "emptyIndex").status).toBe(0);
+          did.push("index emptied");
+        }
+      }
       if (record) move(dir, movedTo(dir), RECORD);
-      const refused = world.run(dir, "cutFromFetched", names);
+      const refused = world.ask(dir, ...argsOf(cut, names));
+      const inTheWay = refused.status === 0 ? [] : refused.out.split(/\r?\n/).filter((l) => l.startsWith("\t")).map((l) => l.trim());
       if (refused.status !== 0) {
-        const inTheWay = refused.out.split(/\r?\n/).filter((l) => l.startsWith("\t")).map((l) => l.trim());
-        for (const path of inTheWay) move(dir, movedTo(dir), path);
+        for (const path of inTheWay) move(top, movedTo(dir), path);
         did.push(`moved ${inTheWay.sort().join(", ")}`);
-        const answer = world.run(dir, "cutFromFetched", names);
+        const answer = world.ask(dir, ...argsOf(cut, names));
         expect(answer.status, answer.out).toBe(0);
       }
       if (record) move(movedTo(dir), dir, RECORD);
       // The project's version stays, and only lines that it lacks come in. A `.json` file waits for the installer.
-      for (const path of ["AGENTS.md", IGNORE]) {
-        const there = textOf(dir, path);
+      for (const path of inTheWay.filter((p) => !p.endsWith(".json"))) {
+        const there = textOf(top, path);
         const lacks = textOf(movedTo(dir), path).split("\n").filter((l) => l !== "" && !there.split("\n").includes(l));
-        appendFileSync(join(dir, path), lacks.map((l) => `${l}\n`).join(""));
+        appendFileSync(join(top, ...path.split("/")), lacks.map((l) => `${l}\n`).join(""));
       }
       return did.join("; ");
     };
@@ -5292,6 +5368,247 @@ describe("the installer's record stays out of git (51-28; 51-WR-06, BRANCH-09, T
       const work = world.clone("work");
       world.git(work, "remote", "set-url", "origin", join(world.base, "gone.git"));
       expect(begin(world, work)).toBe("it has a commit");
+    });
+
+    // Plan 51-33 (2026-12-30; G-51-05 of 51-VERIFICATION.md, WR-14 of 51-REVIEW.md): the ordinary first step of a person is `git add -A`
+    // after the install and before the agent starts. That the agent empties the index of a folder without a commit by itself, and
+    // saves the staged texts first, is a planner's reading (PA-27). It is open, and no human has ruled on it.
+    describe("files that the person staged before the agent started (51-33; 51-WR-14, G-51-05, BRANCH-08, T-51-176, T-51-177, T-51-187)", () => {
+      const TRUNK = `${JSON.stringify({ delivery: { model: "trunk", flow: "local-main", merger: "agent", target: "main" } }, null, 2)}\n`;
+      const NEWER = recordOf("a", ', "rules": 2');
+      const SETTLED = ["unstaged", "question 1", "line added", "question 0"];
+      const push = "git push <remote> <commit>:refs/heads/<pr_base>";
+
+      /** Every file below `dir` with its text, without git's own folder. */
+      const textsIn = (dir: string): Map<string, string> => {
+        const found = readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile());
+        const paths = found.map((e) => relative(dir, join(e.parentPath, e.name)).split("\\").join("/")).filter((p) => !p.startsWith(".git/"));
+        return new Map(paths.map((p) => [p, textOf(dir, p)]));
+      };
+      /** The commits, on any branch of `dir`, that hold the record or a change of it. */
+      const commitsWithRecord = (world: World, dir: string, path = RECORD): string => world.git(dir, "log", "--all", "--format=%h", "--", path);
+      const emptyHost = (world: World): string => {
+        fixtureGit(world.base, ["init", "-q", "--bare", "-b", "main", "empty.git"], world.env);
+        return join(world.base, "empty.git");
+      };
+      /**
+       * The look at the index before a commit, with the command of the commit convention. An empty answer lets the commit through, and
+       * so does a convention without that command.
+       */
+      const indexLook = (world: World, dir: string): string => {
+        const command = /Before each commit, run `(git diff [^`]+)`\./.exec(CONVENTION)?.[1];
+        return command === undefined ? "" : world.git(dir, ...argsOf(command));
+      };
+
+      it("51-WR-14: state A: a new repository, an empty host, `git add -A` and answer 3: no commit on the host or here holds the record after the human's push of the base, and the file is here and ignored", () => {
+        const world = new World();
+        const empty = emptyHost(world);
+        const dir = folder(world, "main", empty);
+        world.git(dir, "add", "-A");
+        const before = textsIn(dir);
+
+        // The paragraphs in the order in which the text has them.
+        const steps = [
+          { title: FOLDER, act: () => expect(begin(world, dir)).toBe("no remote has a commit") },
+          { title: ABOUT_RECORD, act: () => settle(world, dir) },
+          {
+            title: "The setup order after answer 3: first the host.",
+            act: () => {
+              expect(paragraphOf("The setup order after answer 3: first the host.").includes(`\`${push}\``), "the human's push of the base").toBe(true);
+              world.git(dir, "switch", "-q", "-c", guard);
+              commitAll(world, dir);
+              expect(world.ask(dir, ...argsOf(push, { "<commit>": world.at(dir, "HEAD") })).status).toBe(0);
+            },
+          },
+        ].sort((a, b) => SETUP.indexOf(`   **${a.title}**`) - SETUP.indexOf(`   **${b.title}**`));
+        for (const { act } of steps) act();
+
+        expect(world.git(empty, "ls-tree", "-r", "--name-only", MAIN).split(/\r?\n/)).toContain("AGENTS.md");
+        expect(commitsWithRecord(world, empty), "any commit on the host").toBe("");
+        expect(commitsWithRecord(world, dir), "any commit here").toBe("");
+        expect(world.run(dir, "recordIgnored").status).toBe(0);
+        expect(status(world, dir)).toBe("nothing");
+        for (const [path, text] of before) if (path !== IGNORE) expect(textOf(dir, path), path).toBe(text);
+      });
+
+      it("51-WR-14: state B: a new repository, `git add -A` and no answer: the human's two commands commit the other staged files without the record, and the first ticket's branch is cut from the name that Workflow 05 step 7 finds", () => {
+        asWritten(["humanGoToFirst", "humanFirstCommit"]);
+        const suggested = /Without an answer you write no setting, so suggest `([^`]+)` there\./.exec(SETUP)?.[1] ?? "no name";
+        const world = new World();
+        for (const first of ["master", "main"]) {
+          const dir = folder(world, first, null);
+          world.git(dir, "add", "-A");
+          expect(begin(world, dir)).toBe("no remote has a commit");
+          const { did } = settle(world, dir);
+          for (const name of ["humanGoToFirst", "humanFirstCommit"] as const) expect(world.run(dir, name, { ...names, "<name>": suggested }).status, name).toBe(0);
+          expect(world.git(dir, "ls-tree", "-r", "--name-only", "HEAD", "--", "AGENTS.md"), "the human's commit takes what is staged").toBe("AGENTS.md");
+          expect(commitsWithRecord(world, dir), "the human's commit").toBe("");
+          expect(did).toEqual(SETTLED);
+          world.git(dir, "switch", "-q", "-c", guard);
+          commitSetup(world, dir);
+          expect(commitsWithRecord(world, dir)).toBe("");
+          const { name } = find(world, dir);
+          expect(name).toBe(suggested);
+          expect(world.run(dir, "startTicketBranch", { ...names, "<target>": name ?? "" }).status).toBe(0);
+          expect(textOf(dir, RECORD)).toBe(recordOf("a"));
+        }
+      });
+
+      it("51-WR-14: state C: a clone with commits, `git add .` and `trunk`: no commit holds the record, and the file keeps its text after the switch to `main`", () => {
+        const world = new World({ "readme.txt": "start\n", ...INSTALLED });
+        const work = world.clone("work");
+        for (const [path, text] of Object.entries({ "AGENTS.md": "rules\n", [RECORD]: recordOf("a") })) put(work, path, text);
+        world.git(work, "add", ".");
+        expect(begin(world, work)).toBe("it has a commit");
+        world.git(work, "switch", "-q", "--no-track", "-c", guard, BASE);
+        put(work, CONFIG, TRUNK);
+        const { did } = settle(world, work);
+        commitSetup(world, work);
+        expect(commitsWithRecord(world, work)).toBe("");
+        expect(did).toEqual(SETTLED);
+        expect(status(world, work)).toBe("nothing");
+        expect(world.ask(work, "switch", "-q", "main").status).toBe(0);
+        expect(existsSync(join(work, ...RECORD.split("/"))), "the file after the switch").toBe(true);
+        expect(textOf(work, RECORD)).toBe(recordOf("a"));
+      });
+
+      it("51-WR-14: state D: a folder without a commit beside a remote with commits, and `git add -A`: the switch exits 0, the setup's commit continues the host's history without the record, and each file and both staged texts that no file holds are kept (PA-27, open)", () => {
+        const world = new World(PROJECT);
+        for (const first of ["master", "trunk", "main"]) {
+          const dir = folder(world, first, world.host, { [RECORD]: recordOf("a"), "changed.txt": "the staged text\n", "gone.txt": "a text that only the index holds\n" });
+          world.git(dir, "add", "-A");
+          put(dir, "changed.txt", "the newer text\n");
+          rmSync(join(dir, "gone.txt"));
+          const before = textsIn(dir);
+
+          expect(begin(world, dir)).toBe(`the remote has commits; saved changed.txt, gone.txt; index emptied; moved ${SAME_NAME.join(", ")}`);
+          expect(world.git(dir, "symbolic-ref", "HEAD")).toBe(`refs/heads/${guard}`);
+          for (const [path, text] of before) expect(textOf(SAME_NAME.includes(path) ? movedTo(dir) : dir, path), path).toBe(text);
+          expect(textOf(savedTo(dir), "changed.txt")).toBe("the staged text\n");
+          expect(textOf(savedTo(dir), "gone.txt")).toBe("a text that only the index holds\n");
+
+          expect(settle(world, dir).did).toEqual(["question 1", "line added", "question 0"]);
+          commitSetup(world, dir);
+          expect(world.ask(dir, "merge-base", "--is-ancestor", BASE, "HEAD").status, "the host's history goes on").toBe(0);
+          expect(removed(world, dir)).toBe(0);
+          expect(commitsWithRecord(world, dir)).toBe("");
+          expect(textOf(dir, RECORD)).toBe(recordOf("a"));
+        }
+      });
+
+      it("51-WR-14: state D with the kit in a subfolder and a file of the project's name staged in the top folder: from the kit's folder the setup empties the whole index, and the switch exits 0", () => {
+        const world = new World(PROJECT);
+        const top = folder(world, "master", world.host, { [`kit/${RECORD}`]: recordOf("a"), [`kit/${CONFIG}`]: "{}\n" });
+        world.git(top, "add", "-A");
+        const kit = join(top, "kit");
+        // Read from the kit's folder, the index looks as if it held the kit alone.
+        expect(world.git(kit, "ls-files").split(/\r?\n/).sort()).toEqual([CONFIG, RECORD]);
+        const before = textsIn(top);
+        expect(begin(world, kit)).toBe(`the remote has commits; index emptied; moved ${SAME_NAME.join(", ")}`);
+        for (const [path, text] of before) expect(textOf(SAME_NAME.includes(path) ? movedTo(kit) : top, path), path).toBe(text);
+        expect(settle(world, kit).did).toEqual(["question 1", "line added", "question 0"]);
+        commitSetup(world, kit);
+        expect(commitsWithRecord(world, kit)).toBe("");
+        expect(world.ask(kit, "merge-base", "--is-ancestor", BASE, "HEAD").status).toBe(0);
+      });
+
+      for (const staged of [true, false]) {
+        it(`51-WR-14: the folder's \`.gitignore\` names a file that the project tracks, and the person ${staged ? "staged it by force" : "did not stage it"}: git names it instead of replacing it, and its text is kept`, () => {
+          const world = new World({ "src.txt": "source\n", "notes.local": "the project's notes\n" });
+          const dir = folder(world, "master", world.host);
+          put(dir, IGNORE, "*.local\n");
+          put(dir, "notes.local", "my notes\n");
+          if (staged) {
+            world.git(dir, "add", "-A");
+            world.git(dir, "add", "-f", "--", "notes.local");
+          }
+          expect(begin(world, dir)).toBe(`the remote has commits; ${staged ? "index emptied; " : ""}moved notes.local`);
+          expect(textOf(movedTo(dir), "notes.local")).toBe("my notes\n");
+        });
+      }
+
+      it("51-WR-14: the record changed after it was staged: git wants `-f` before it takes the file out of the index, and the newer text stays in the folder", () => {
+        const world = new World();
+        const dir = folder(world, "main", null);
+        world.git(dir, "add", "-A");
+        put(dir, RECORD, NEWER);
+        expect(world.run(dir, "untrackRecord").status, "without `-f`").toBe(1);
+        expect(settle(world, dir).did).toEqual(SETTLED);
+        expect(textOf(dir, RECORD)).toBe(NEWER);
+      });
+
+      for (const answer of ["trunk", "answer 3"] as const) {
+        it(`51-WR-14: \`main\` tracks the record, the person staged a change of it, ${answer}: the change is taken back${answer === "trunk" ? ", and the setup's commit keeps the old copy" : ", and \"Then the configuration\" still takes the file out with its own command"}`, () => {
+          const world = new World({ "readme.txt": "start\n", ...INSTALLED, ...OLD_RECORD });
+          const work = world.clone("work");
+          put(work, RECORD, recordOf("a"));
+          world.git(work, "add", "-A");
+          world.git(work, "switch", "-q", "--no-track", "-c", guard, BASE);
+          put(work, CONFIG, answer === "trunk" ? TRUNK : WITH_MODEL);
+          expect(settle(world, work)).toEqual({ did: ["change taken back", "left tracked"], mayCommit: true });
+          expect(textOf(work, RECORD)).toBe(recordOf("a"));
+          if (answer === "trunk") {
+            commitSetup(world, work);
+            expect(world.git(work, "diff", "--name-only", BASE, "HEAD")).toBe(CONFIG);
+            expect(status(world, work)).toBe(`M ${RECORD}`);
+          } else {
+            expect(keepOut(world, work)).toEqual({ did: "untracked, question 1, line added, question 0", committed: true });
+            isOut(world, work);
+          }
+          expect(world.ask(work, "grep", "-q", "/home/a/", "HEAD").status, "no commit holds the person's paths").toBe(1);
+          expect(textOf(work, RECORD)).toBe(recordOf("a"));
+        });
+      }
+
+      for (const committed of [false, true]) {
+        it(`51-WR-14: the kit in a subfolder, and its record is ${committed ? "committed there with a staged change: the change is taken back, and the file stays tracked" : "staged only: it leaves the index and stays in the folder"}`, () => {
+          const path = `kit/${RECORD}`;
+          const world = new World({ "readme.txt": "start\n", ...(committed ? { [path]: recordOf("old") } : {}) });
+          const work = world.clone("work");
+          const kit = join(work, "kit");
+          put(work, path, recordOf("a"));
+          world.git(work, "add", "-A");
+          world.git(work, "switch", "-q", "--no-track", "-c", guard, BASE);
+          put(kit, "AGENTS.md", "rules\n");
+          expect(settle(world, kit).did).toEqual(committed ? ["change taken back", "left tracked"] : SETTLED);
+          commitSetup(world, kit);
+          expect(world.git(work, "ls-tree", "-r", "--name-only", "HEAD", "--", path)).toBe(committed ? path : "");
+          if (committed) expect(world.show(work, "HEAD", path)).toBe(recordOf("old").trim());
+          expect(textOf(work, path)).toBe(recordOf("a"));
+        });
+      }
+
+      it("51-WR-14: a removal stays: `main` tracks the record, answer 3: after \"Then the configuration\" the paragraph on the record and the look at the index leave the removal alone, and the commit holds it (T-51-187)", () => {
+        const world = new World({ "readme.txt": "start\n", ...INSTALLED, ...OLD_RECORD });
+        const work = world.clone("work");
+        put(work, RECORD, recordOf("a"));
+        world.git(work, "switch", "-q", "--no-track", "-c", guard, BASE);
+        put(work, CONFIG, WITH_MODEL);
+        settle(world, work);
+        expect(world.run(work, "untrackRecord").status).toBe(0);
+        const again = settle(world, work);
+        const look = indexLook(world, work);
+        if (look !== "") settle(world, work);
+        commitAll(world, work);
+        expect(world.git(work, "diff", "--name-status", BASE, "HEAD", "--", RECORD)).toBe(`D\t${RECORD}`);
+        expect(again).toEqual({ did: ["question 1", "line added", "question 0"], mayCommit: true });
+        expect(look, "the look at the index names no removal").toBe("");
+        expect(textOf(work, RECORD)).toBe(recordOf("a"));
+      });
+
+      it("51-WR-14: no record and nothing staged: no command that changes the index runs, and `git rm` on an empty index would exit 128 (BRANCH-08)", () => {
+        const world = new World(PROJECT);
+        const dir = folder(world, "master", world.host, {});
+        expect(world.run(dir, "emptyIndex").status).toBe(128);
+        expect(begin(world, dir)).toBe(`the remote has commits; moved ${SAME_NAME.join(", ")}`);
+        expect(settle(world, dir).did).toEqual(["no file"]);
+        expect(existsSync(savedTo(dir))).toBe(false);
+
+        const alone = folder(world, "trunk", null);
+        expect(begin(world, alone)).toBe("no remote has a commit");
+        expect(settle(world, alone).did).toEqual(["question 1", "line added", "question 0"]);
+        expect(world.git(alone, "ls-files")).toBe("");
+      });
     });
   });
 });

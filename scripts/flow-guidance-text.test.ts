@@ -8610,7 +8610,9 @@ describe("the fourth gap round: the installer's record after every answer (plan 
       "On any exit but `0`, ask the human whether that remote has commits, and commit nothing before the answer.",
       "When it prints a branch, the project has commits already, and nobody makes a first one.",
       "Run `git fetch <remote>`.",
-      "Cut your working branch from the branch that Workflow 05 step 7 finds, with `git switch --no-track -c grugops/<workflow>-<id> refs/remotes/<remote>/<name>`.",
+      // Re-pinned 2026-12-30, plan 51-33 (51-WR-14): with `--no-overwrite-ignore` git names a file that an ignore rule covers. Without
+      // it git replaces such a file, exit 0.
+      "Cut your working branch from the branch that Workflow 05 step 7 finds, with `git switch --no-overwrite-ignore --no-track -c grugops/<workflow>-<id> refs/remotes/<remote>/<name>`.",
       "Make no local `<name>` before that switch, because your commit would then delete the project's files.",
       "Before the switch, move `.grugops/install.json` out of the folder, and put it back after it.",
       "When git names other files in the way, move them out too, and tell the human where they are.",
@@ -8636,7 +8638,7 @@ describe("the fourth gap round: the installer's record after every answer (plan 
     ]);
   });
 
-  it("51-WR-12: the paragraph holds the question, the one place that takes a tracked file out, what the human hears, the ignore line and the wait for exit `0`, and no command that takes the file out (T-51-165, T-51-166; PA-25, open)", () => {
+  it("51-WR-12: the paragraph holds the question, the one place that takes a tracked file out, what the human hears, the ignore line and the wait for exit `0`, and no command that takes a tracked file out (T-51-165, T-51-166; PA-25, open)", () => {
     inOrder(record(), [
       "Never commit it or a change of it, whatever the answer is and also without one.",
       "Settle this before your first commit, and again on each branch you cut new from the base.",
@@ -8651,8 +8653,36 @@ describe("the fourth gap round: the installer's record after every answer (plan 
       "It goes into your next commit.",
       "Commit only once that command exits `0`, else stop and tell the human.",
     ]);
-    expect(record()).not.toContain("git rm");
+    // Re-pinned 2026-12-30, plan 51-33 (51-WR-14): the paragraph had no `git rm` at all. It has one now, for a file that is staged only.
+    // It stands after the question on `HEAD`. The command for a tracked file, without `-f`, still stands in "Then the configuration" alone.
+    expect(record()).not.toContain("git rm --cached");
+    expect(occurrences(record(), "git rm")).toBe(1);
+    inOrder(record(), ["`git ls-tree --name-only HEAD -- .grugops/install.json` prints nothing then, or `HEAD` has no commit.", "Run `git rm -f --cached .grugops/install.json`,"]);
     expect(occurrences(setup(), "git rm --cached")).toBe(1);
+  });
+
+  it("51-WR-14: the paragraph on the record tells a staged file from a tracked one before it names the one place that takes a tracked file out, and the one on a folder without a commit empties the index before the first file is moved (plan 51-33; G-51-05, T-51-176, T-51-177, T-51-187; PA-27, open)", () => {
+    inOrder(record(), [
+      "When git tracks the file, `git ls-files .grugops/install.json` prints its name.",
+      "It also prints a file that is only staged, and git does not track that one yet.",
+      "`git ls-tree --name-only HEAD -- .grugops/install.json` prints nothing then, or `HEAD` has no commit.",
+      "Run `git rm -f --cached .grugops/install.json`, which keeps the file here, and go on as for a file that git does not track.",
+      "When both commands print it, `git restore --staged .grugops/install.json` takes a staged change back and keeps the file here too.",
+      "Only \"Then the configuration\" below takes such a file out, after answer 3.",
+    ]);
+    // With `--full-tree` git would look at the top folder, and a committed record of a kit in a subfolder would read as staged only.
+    expect(record()).not.toContain("--full-tree");
+    inOrder(lineOf(setup(), "**A folder without a commit.**"), [
+      "Make no local `<name>` before that switch, because your commit would then delete the project's files.",
+      "Git refuses that switch while files of the same names are staged, also when you move them out.",
+      "Run the next four commands in the top folder, which `git rev-parse --show-toplevel` prints.",
+      "When `git ls-files` prints a name, empty the index first.",
+      "`git diff --name-only` names each file whose staged text is not the one here.",
+      "When it prints a name, save the staged texts with `git checkout-index -a --prefix=<folder>/`, where `<folder>` is new and outside the repository.",
+      "Tell the human where they are.",
+      "Then run `git rm -r -q -f --cached .`, which keeps every file here.",
+      "Before the switch, move `.grugops/install.json` out of the folder, and put it back after it.",
+    ]);
   });
 
   it("51-WR-12: \"Then the configuration\" holds the removal, sends back to the paragraph, and names the switch away after the push with the file moved aside (T-51-166)", () => {
