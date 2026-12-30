@@ -1,56 +1,55 @@
 ---
 phase: 51-branching-model
-reviewed: 2026-12-30T01:20:00Z
+reviewed: 2026-12-30T15:55:00Z
 depth: standard
-files_reviewed: 14
+files_reviewed: 12
 files_reviewed_list:
   - CHANGELOG.md
   - agent-factory/_commit-convention.md
-  - agent-factory/config/factory.config.md
   - agent-factory/workflows/00-bootstrap-greenfield.md
+  - agent-factory/workflows/01-bootstrap-brownfield.md
   - agent-factory/workflows/05-pr-quality-gate.md
   - agent-factory/workflows/21-integration-branch.md
-  - docs/audit/29-style-dispositions/51-27.md
-  - docs/audit/29-style-dispositions/51-28.md
+  - docs/audit/29-style-dispositions/51-30.md
+  - docs/audit/29-style-dispositions/51-31.md
   - install/README.md
-  - install/delivery.js
-  - install/delivery.ts
   - scripts/flow-guidance-text.test.ts
   - scripts/install-docs.test.ts
   - scripts/integration-branch-git.test.ts
 findings:
   critical: 0
-  warning: 5
+  warning: 3
   info: 2
-  total: 7
+  total: 5
   necessity: 0
 status: issues_found
 ---
 
-# Phase 51: Code Review Report, third gap round
+# Phase 51: Code Review Report, fourth gap round
 
-**Reviewed:** 2026-12-30T01:20:00Z
+**Reviewed:** 2026-12-30T15:55:00Z
 **Depth:** standard
-**Files Reviewed:** 14
+**Files Reviewed:** 12
 **Status:** issues_found
 
 ## Summary
 
-**Scope: the third gap round only**, plans 51-27 to 51-29, `a94a27d8..HEAD` without `.planning`. The review of the second gap round is the version of this file at commit `6f1b3f9c`. The ids go on from there: CR-01, WR-01 to WR-08, IN-01 and IN-02 always mean the findings of the earlier reviews.
+**Scope: the fourth gap round only**, plans 51-30 to 51-32, `24d279f7..HEAD` without `.planning`. The review of the third gap round is the version of this file at commit `24d279f7`. The ids go on from there: CR-01, WR-01 to WR-13 and IN-01 to IN-03 always mean the findings of the earlier reviews.
 
-The fixes do what they say in the case each finding described. I found no blocker, five warnings and one new info item. IN-02 is carried over as open (D-29). I found no new path on which an agent merges into `pr_base` or pushes it, and none on which it writes a setting without a human's word.
+Each fix holds in the state that its finding described. I found no blocker and three new warnings. IN-02 and IN-03 are carried over as open (D-29, D-30). I found no new path on which an agent merges into `pr_base` or pushes it.
 
-Two warnings come from the changed text itself: the branch guard lost the host's default branch in one state (WR-09), and the first-commit question now also misleads a human who gave no answer (WR-10). Three are cases next to a fix that the fix leaves open (WR-11, WR-12, WR-13).
+- **WR-14:** the question whether git tracks the installer's record also says yes to a file that is only staged. The text then lets the setup commit it.
+- **WR-15:** the changed text leaves the folder without a branch while the pull request waits, and the commit guard lets a commit through there.
+- **WR-16:** in one state, "as in case (d)" puts a fetch before the merge of work that only this clone holds.
+
+Known limits are not repeated as findings: T-51-175, W-4 to W-6, the rest of W-2, and PA-7 to PA-26. Nobody has ruled on them.
 
 How the files were read:
 
-- **In full, or the whole steps concerned:** Workflow 21, Workflow 05 step 7 and step 8 up to the `local-main` paragraph, Workflow 00 from step 4 to its end, step 5 of Workflow 04, section (a) of the commit convention.
-- **By the diff, with context where a sentence depended on it:** the config reference, the changelog, `install/README.md`, `install/delivery.ts` and `.js`, `scripts/integration-branch-git.test.ts`.
-- **Partly:** the diff of `flow-guidance-text.test.ts` without its last cases, the start of the diff of `install-docs.test.ts`, and the tables of the two disposition records with long cells cut. Of Workflows 09, 12 and 17 only the lines that name `<target>`.
+- **In full, or the whole steps concerned:** Workflow 00, `## Setup` and `## After the merge` of Workflow 21, the paragraphs of Workflow 05 step 7, section (a) of the commit convention, the diffs of Workflow 01, the changelog and the guide, and the diff of `scripts/integration-branch-git.test.ts`.
+- **Partly:** Workflow 05 steps 6 and 8 with long lines cut, the added and removed lines of `flow-guidance-text.test.ts`, the start of those of `install-docs.test.ts`, and the tables of the two disposition records with long cells cut. Of Workflows 04 and 12 only the lines that name `<target>`, `<pr_base>` or the guard.
 
-What was run: git experiments in scratch repositories (git 2.53.0, no network), one call of the pure function `parseDeliveryConfig`, one `tsc` build into a scratch folder, and four text guards. No test and no installer ran.
-
-`install/delivery.js` is byte for byte what `tsc` makes of `install/delivery.ts`.
+What was run: git experiments in scratch repositories with local bare remotes (git of this machine, no network), below `/var/tmp/grugops-w51/rev4`. No test and no installer ran.
 
 The necessity rubric was read. No necessity finding.
 
@@ -58,170 +57,129 @@ The necessity rubric was read. No necessity finding.
 
 | Item | Verdict | Reason |
 |---|---|---|
-| WR-07 (G-51-03) | Closed | The remote is asked first. A copy in the clone counts only when the remote does not answer, and never becomes a branch. |
-| W-2 (D-28) | Closed for the landing branch | Every text gives the same order. The commit convention takes its protected set from the same rule, and that has a side effect (WR-09). |
-| W-1 | Closed for the three places it changed | One more name reaches a command unchecked: `pr_base` from the integration branch's own copy (WR-13). |
-| WR-08 | Closed for a new repository without a remote or with an empty one | With a remote that already has commits, the two commands do harm (WR-10). |
-| WR-06 | Closed for the commit | The record stays out of the pull request. The setup's next step can still destroy it (WR-11), and the other two models get no ignore line (WR-12). |
+| G-51-04 with WR-11 | Closed | Tried with the record on the base and without it, and with and without own commits of `develop`. The person's file keeps its text through the setup and the first landing, and `develop` no longer tracks it. A deleted `develop` works too, except with `fetch.prune` (WR-16). |
+| W-3 | Closed for a record that is not staged | Empty host, answer 3, `git add -A` after the new paragraph: no commit on the host holds the file. When the person staged the file before, the old harm is back (WR-14). |
+| WR-09 | Closed | In a clone that stands on the host's default `develop`, `git symbolic-ref` prints that branch, so it is in the protected set. A clone without that copy adds nothing. A folder without a branch passes the guard (WR-15). |
+| WR-10 | Closed for files that are not staged | First branches `master`, `main` and `trunk`: the setup's commit shares its history with the host's `main` and removes no line. A silent remote exits `128`, an empty one `0` with no output. With staged files the switch stays refused (WR-14). |
+| WR-12 | Closed for a record that is not staged | Under `trunk`, an untracked record is ignored and the first ticket lands. A tracked one, unchanged, keeps its text through the landing. A changed one stops the landing and keeps its text. |
+| WR-13 | Closed | The lookup prints the odd name, the rule refuses it, and no command holds it. The sentence stands before the fetch. |
 
-**The test helpers.** `landingBranch` and `makeDefault` follow the text step by step, including the exact match of `refs/heads/main` and the two exits `0`. `keepOut` follows the text on the record. I found no place where they follow something easier than the text. They have no case for the states of WR-09 to WR-13.
+**The test helpers.** `settle`, `keepOut`, `upToTheSync`, `humanTakesItOut`, `begin` and `protectedSet` follow the text step by step. Two places are easier than the text or than the ordinary state:
+
+- No case starts with a staged file, so `settle` never meets the state of WR-14.
+- The case on a deleted `develop` goes straight to `git worktree add`. The text it follows says "as in case (d)", and that list starts with `git fetch <remote>` (WR-16).
 
 ## Narrative Findings (AI reviewer)
 
 ## Warnings
 
-### WR-09: The branch guard no longer protects the host's default branch when the remote also has a `main`
+### WR-14: A record that is only staged reads as tracked, and the setup commits it
 
-**File:** `agent-factory/_commit-convention.md:26-28`
+**File:** `agent-factory/workflows/00-bootstrap-greenfield.md:43`
+**Also:** `agent-factory/workflows/00-bootstrap-greenfield.md:41`, `agent-factory/workflows/00-bootstrap-greenfield.md:57`
 
-**Failure:** The guard compares the current branch with a protected set. Without a written `delivery.target`, that set is `main`, `master` and the branch that Workflow 05 step 7 finds. Before this round, step 7 gave the default branch in a clone without a local `main`, so the default branch was in the set. Since D-28 it gives the remote's `main`, and the default branch dropped out.
+**Failure:** The paragraph asks `git ls-files .grugops/install.json`. That command reads the index, so it also prints a file that somebody added and no commit holds. The state is ordinary: a person runs the installer, then `git add .` or `git add -A`, and starts the agent.
 
-The state is the one D-28 is about: the host's default is `develop` or `production`, it has a `main` too, and no setting is written.
+1. The question prints the name. The text says to leave the file tracked, and it skips the ignore line.
+2. The next commit takes in everything that is staged, also when the agent adds its own files by name. In a repository without a commit, the human's own `git commit --allow-empty` does it already.
+3. The paths of the machine are in the history. After answer 3 on an empty host, the human pushes that commit as the base. This is the harm of W-3.
+4. After another answer, the setup's branch tracks the file and `main` does not. The switch to `main` at the first landing deletes the person's file.
 
-1. A new clone has the default branch checked out, for example `develop`.
-2. An agent plans work and wants to commit tickets or notes. It compares `develop` with `{ main, master }` and finds no match, so the guard does not stop it.
-3. The commit goes straight onto the local copy of the repository's default branch. Tickets start from `main`, which does not hold it.
+The paragraph also says "Never commit it", so the text gives two answers, and the check gives the wrong one.
 
-Later sentences of the same section say that every commit goes to a working branch. So the text gives two answers, and the check that is meant to be mechanical gives the wrong one.
+Staged files break two neighbours as well:
 
-**Evidence:** experiment, in a new clone of such a host:
+- **"A folder without a commit":** git refuses the switch and names the files. The text says to move them out. Git then refuses again with the same words, because the index still holds them. The text names no way on.
+- **"Then the configuration":** when the installer changed the record after it was staged, `git rm --cached` exits `1` and asks for `-f`.
 
-```
-git rev-parse --abbrev-ref HEAD                          -> develop
-git show-ref --verify --quiet refs/heads/main            -> 1
-git ls-remote --symref origin HEAD refs/heads/main       -> ref: refs/heads/develop HEAD, and a line for refs/heads/main
-protected set at a94a27d8: main, master, develop         protected set now: main, master
-```
-
-D-28 decides where work lands. It says nothing about the protected set. The records of the round do not name this effect.
-
-**Fix:** put the default branch into the set by itself:
+**Evidence:** experiments `e1.sh` and `e4.sh`:
 
 ```
-Add the repository's default branch too, also when work lands on another branch.
+git init; git add -A
+git ls-files .grugops/install.json                 -> .grugops/install.json
+git switch -c main; git commit --allow-empty ...   -> the commit holds .grugops/install.json
+
+clone with commits, git add ., setup's commit of another file by name
+git ls-tree --name-only HEAD -- <record>, before   -> nothing
+the same after the commit                          -> .grugops/install.json
+git switch main                                    -> exit 0, the file is gone
+
+empty host, answer 3: log of the record on the host -> chore: setup
+folder without a commit, files staged, then moved aside: the second switch -> exit 1, same refusal
 ```
 
-Or turn the check around, so that it does not depend on a list: commit only when the current branch starts with `grugops/` or is the ticket's `working-branch:`.
-
-### WR-10: The first-commit question makes a `main` with no shared history when the remote already has commits
-
-**File:** `agent-factory/workflows/00-bootstrap-greenfield.md:49`
-
-**Failure:** The paragraph runs when `git rev-list --all --max-count=1` prints nothing. That only says that this clone holds no commit. It does not ask the remote. A person who creates the repository on the host with a README, then runs `git init` and `git remote add origin <url>` locally, is in exactly this state.
-
-1. The human gives no answer. The new text tells the human to run `git switch -c main` and make an empty first commit.
-2. That local `main` shares no commit with the host's `main`. It also tracks no remote.
-3. A local `main` ends the rule for `<target>` at its first command, so the remote is never asked. Every ticket starts from the unrelated branch.
-4. Because `target` tracks no remote, Workflow 04 step 5 pushes nothing and opens no pull request. A push of `main` is refused.
-
-Without the two commands, the new rule of this round handles the state correctly: it asks the remote, fetches its `main`, and makes the local branch from it. So here the question breaks what the rule would do right. For answers 1 and 2 the same trap was there before; this round extends it to a mix and to no answer.
-
-**Evidence:** experiment, `git init -b master`, a remote with commits, nothing fetched:
+**Fix:** ask the commit, not only the index. Add this before "When git tracks the file":
 
 ```
-after the two commands:
-git merge-base HEAD refs/remotes/origin/main             -> nothing, exit 1
-upstream of refs/heads/main                              -> empty
-git push origin main                                     -> rejected (non-fast-forward)
-without them, with the commands of Workflow 05 step 7:
-question 0, fetch 0, git branch main 0, start of the ticket 0
+A file that is only staged is not tracked yet. When `git ls-files .grugops/install.json` prints the
+name and no commit here holds it, run `git rm -f --cached .grugops/install.json`, which keeps the
+file. `git ls-tree --full-tree --name-only HEAD -- .grugops/install.json` prints nothing then, and
+`HEAD` has no commit in a new folder. Go on as for a file that git does not track.
 ```
 
-**Fix:** ask the remote before the two commands:
+In "A folder without a commit", before the switch: "When files are staged, run `git rm -r -q --cached .` first, which keeps them all in the folder." I tried both, and the files stay. Add a git case that starts with `git add -A`.
+
+### WR-15: The commit guard passes while no branch is checked out, and the new steps leave the folder in that state
+
+**File:** `agent-factory/_commit-convention.md:18-40`
+**Also:** `agent-factory/workflows/00-bootstrap-greenfield.md:57`, `agent-factory/workflows/21-integration-branch.md:35`
+
+**Failure:** The guard compares what `git rev-parse --abbrev-ref HEAD` prints with the protected set. Without a branch it prints `HEAD`, which is in no set. The hole is older, because Workflow 21 could already end in `git switch --detach`. This round makes the state an ordered step: after the push of the setting when the record was taken out, before the setup when `HEAD` tracks the record, and after a rewritten `develop`.
+
+1. The agent pushes the branch of the setting and runs `git switch --detach refs/remotes/<remote>/<pr_base>`. The pull request can wait for days.
+2. A later request plans work and commits tickets or notes. The guard finds no protected branch, so the commit goes onto no branch.
+3. The next ticket starts with `git switch -c <branch> refs/heads/<target>`. The commit is left behind, and its files are gone from the folder. Git prints a warning with the commit id. After that only the reflog holds it.
+
+A later sentence says that agents commit to a working branch only. So the text gives two answers, as it did in WR-09.
+
+**Evidence:** experiment `e2.sh`:
 
 ```
-When `git remote` prints a remote, first run `git ls-remote --heads <remote>`. When it prints a
-branch, the repository has commits already. Run `git fetch <remote>`, and do not give the two
-commands: Workflow 05 step 7 finds the branch. On any exit but `0`, say so and ask the human.
+git switch --detach refs/remotes/origin/main; git rev-parse --abbrev-ref HEAD   -> HEAD
+git commit -m "docs: plan the work"                                              -> exit 0
+git switch --no-track -c grugops/ticket-to-pr-T-1 refs/heads/main                -> "you are leaving 1 commit behind"
+git branch --contains <commit>                                                   -> nothing
 ```
 
-Add a git case with a host that has commits and a clone that fetched nothing.
-
-### WR-11: The setup's own last step overwrites and deletes the installer's record when an existing `develop` tracks it
-
-**File:** `agent-factory/workflows/21-integration-branch.md:36`
-**Also:** `agent-factory/workflows/21-integration-branch.md:54`, `agent-factory/workflows/00-bootstrap-greenfield.md:53`
-
-**Relation to the known limit:** It is recorded that `git switch` to an old branch that tracks `.grugops/install.json` overwrites and then deletes the ignored copy. The records give an old local `main` or a kept bootstrap branch as examples. New here: the shipped setup order orders that switch itself, right after it promised that the file stays in the folder.
-
-**Failure:** The repository tracked the record, and a `develop` cut at that time exists on the host. A named human says to use it.
-
-1. Workflow 00 takes the record out of git on the branch of the setting. A human merges that.
-2. Workflow 21 `## Setup` then runs `git switch --no-track -c <target> refs/remotes/<remote>/<target>`. Git replaces the ignored record with the old tracked copy and says nothing.
-3. The next bullet runs `git merge --ff-only` with the base. The base no longer tracks the file, so git deletes it.
-4. `AGENTS.md:42` finds the kit through the `kitRoot` field of that file. In a repository with a scripted install, that route is gone in the middle of the setup. The install ledger is gone too, so a later uninstall leaves files behind.
-
-The human sync takes the same way when `develop` has commits of its own: `git switch <target>`, then the merge of the base. Workflow 00 tells the human only that *another* clone loses its copy.
-
-**Evidence:** experiment, with the commands in the order of the two workflows:
+**Fix:** one sentence in section (a), before "If the current branch is protected":
 
 ```
-after the commit of the setting       record: {"target":"/home/me/w", ...}   status: empty
-git switch --no-track -c develop ...  exit 0, record: {"target":"/home/old", ...}
-git merge --ff-only origin/main       exit 0, .grugops/install.json: No such file
-human sync, develop with own commits  the same end
+When the command prints `HEAD`, no branch is checked out. Treat that like a protected branch.
 ```
 
-**Fix:** for the fast-forward case, make the branch without a checkout. I tried it, and the record stays:
+The command that stands there, `git switch -c grugops/<workflow>-<id>`, then makes the branch. I tried it, and the commit is on it.
+
+### WR-16: With a deleted integration branch that tracks the record, "as in case (d)" fetches first, and a pruning fetch removes the work it is to save
+
+**File:** `agent-factory/workflows/21-integration-branch.md:72`
+**Also:** `agent-factory/workflows/21-integration-branch.md:58`
+
+**Failure:** Somebody deleted `develop` on the host. This clone still holds the old copy with landed work that the local branch lacks. One of the two tracks the record, and the human says that the work stays. The new sentence sends them to a new folder, "as in case (d)". The commands of case (d) start with `git fetch <remote>`, and `git worktree add` comes "after the fetch".
+
+With `fetch.prune` set to `true`, a common setting, that fetch deletes `refs/remotes/<remote>/<target>`. The merge then fails, and no branch holds the work any more. The section forbids the fetch only "before the answer", and here the answer was given. Before this round the human's two commands held no fetch.
+
+The state is narrow, and the failed merge shows it. The commit can still be found by the id in the list that the human saw, until git cleans up. But the text destroys what the step is there to keep. When the human stops there and this section runs again, no old copy is left that would name the lost work.
+
+**Evidence:** experiment `e3.sh`, with `fetch.prune` on:
 
 ```
-git branch --no-track <target> refs/remotes/<remote>/<target>
-git fetch . refs/remotes/<remote>/<pr_base>:refs/heads/<target>
+git log --oneline refs/heads/develop..refs/remotes/origin/develop   -> land T-2
+git fetch origin                                                    -> [deleted] origin/develop
+git merge refs/remotes/origin/develop                               -> not something we can merge, exit 1
+git log --oneline --all -- t2.txt                                   -> nothing
 ```
 
-For the human sync, ask `git ls-tree --name-only refs/heads/<target> -- .grugops/install.json` first. When it prints the name, the human copies the file outside the repository before the switch and puts it back after the merge.
+With `fetch.prune` off the same commands keep the ticket.
 
-### WR-12: Under `github-flow`, `trunk` and without an answer, the unignored record is a missing check at the landing
-
-**File:** `agent-factory/workflows/00-bootstrap-greenfield.md:38`
-**Also:** `agent-factory/workflows/05-pr-quality-gate.md:76`, `install/README.md:1717`
-
-**Relation to the known limit:** `51-28-SUMMARY.md` records that setup adds no ignore line under these models. It does not record what follows from that.
-
-**Failure:** Install writes `.grugops/install.json` and no ignore rule for it. Step 12 of Workflow 00 handles the file only in the paragraph for answer 3. After any other answer the file stays untracked. Workflow 05 step 8 wants `git status --porcelain` to print nothing before a landing, for every model.
-
-- **`trunk`:** the first ticket ends `BLOCKED_NEEDS_FIX`.
-- **`github-flow` with `merger: agent`:** the agent does not merge, and the ticket waits as `AWAITING_HUMAN_MERGE`.
-- An agent that wants the status to be empty can also commit the file. That publishes the paths of the machine, which WR-06 was about. No workflow text for these models forbids it.
-
-Only a person who read one paragraph of the install guide adds the line. This is the stop of WR-06 for the models that most users pick. The default, a human merger, waits for a human anyway.
-
-**Evidence:** experiment, with the setting committed, the record left out, and a ticket committed on its branch:
+**Fix:** name the commands instead of the case:
 
 ```
-git status --porcelain    -> ?? .grugops/install.json
+When one of the two tracks the installer's record, they do it in a new folder and run no fetch:
+`git worktree add <folder> <target>`, there `git merge refs/remotes/<remote>/<target>`, and here
+`git worktree remove <folder>`. This section then runs again and finds case (d).
 ```
 
-**Fix:** move the sentences on the record out of "Then the configuration" into a paragraph of their own that holds after every answer and without one. The commit that carries the ignore line is then the bootstrap's own commit, or that of the setting. Change the guide's sentence "The setup under `integration-branch` adds the line" with it.
-
-### WR-13: `pr_base` from the integration branch's own copy reaches `git fetch` without a check of the name
-
-**File:** `agent-factory/workflows/05-pr-quality-gate.md:73`
-**Part of:** W-1 of `51-SECURITY.md`, which this case leaves open
-
-**Failure:** The round checks the names of remote branches before a command holds them. "The third copy" takes one more name from a file: the base is "the branch the lookup found, else the one `target`'s copy names". The next command is `git fetch <remote> refs/heads/<pr_base>:refs/remotes/<remote>/<pr_base>`. No sentence checks that value. It is free text in a JSON file, so git's own rules for branch names do not limit it either.
-
-The state needs two things:
-
-1. The lookup finds no base. That happens in a clone that holds no copy of it, such as one made with `git clone --single-branch -b develop`.
-2. Somebody who may push to the integration branch wrote the value there. That branch need not be protected on the host.
-
-With a normal clone the lookup finds the real base, the names differ, and the landing stops. So the state is narrow, but the result is a command that runs text chosen by another person. The structure validator refuses the value, and no step runs it at this point.
-
-**Evidence:** experiment with `"pr_base": "x$(touch${IFS}PWNED)"` in the copy of `develop`:
-
-```
-single-branch clone: the lookup prints the line of origin/develop only, and it does not count
-the fetch, pasted into a shell with the value in it   -> the file PWNED exists
-parseDeliveryConfig of the same setting               -> invalid, "is not an allowed branch name"
-```
-
-**Fix:** add one sentence to "The third copy", before the fetch, that also covers a written `target`:
-
-```
-Check each name that a copy gives, `target` and `pr_base`, against the `target` rule before a
-command holds it. A name that breaks the rule is a missing check.
-```
+That is what the git case of plan 51-30 plays. I tried it with `fetch.prune` on, and the ticket is on `develop`.
 
 ## Info
 
@@ -229,17 +187,17 @@ command holds it. A name that breaks the rule is a missing check.
 
 **File:** `agent-factory/workflows/05-pr-quality-gate.md:82`
 
-**Issue:** Open by the user's decision (D-29). The text did not change in this round. A named human says that a held ticket may be pushed, and then its pull request is squashed. The command that looks for a later landing prints the squash commit, so the released ticket reads as held again. The batch asks for a second word. In this case the error is on the safe side.
+**Issue:** Open by the user's decision (D-29, D-30). The text did not change in this round. A named human says that a held ticket may be pushed, and then its pull request is squashed. The command that looks for a later landing prints the squash commit, so the released ticket reads as held again. The batch asks for a second word. In this case the error is on the safe side.
 
-**Evidence:** the experiment of the earlier review. It was not repeated here.
+**Evidence:** the experiment of an earlier review. It was not repeated here.
 
 **Fix:** when the point is taken up again: a commit that this command prints is no later landing when its `Landing: <ID> <S>` line names the same S as the landing the word covered.
 
 ### IN-03: The human's answer at setup is lost when nobody makes the first commit
 
-**File:** `agent-factory/workflows/00-bootstrap-greenfield.md:49`
+**File:** `agent-factory/workflows/00-bootstrap-greenfield.md:53`
 
-**Issue:** In a repository with no commit yet, the human answers `trunk` or `github-flow`, and nobody runs the two commands. The new text says to go on with the setup. It also says to write the setting only once the branch exists. So the setup ends without the setting, and the `decision` note is written only with the setting. Later the first ticket stops, and the human makes `main` with the command of Workflow 05. Work then goes on under the default posture, and no text brings the answer back. When the human sets `delivery.target` instead, a `delivery` key exists, and step 12 never asks again. The default is the stricter posture, so this is only an info item.
+**Issue:** Open by the user's decision (D-30). The paragraph did not change in this round; only its line number did. In a repository with no commit yet, the human answers `trunk` or `github-flow`, and nobody runs the two commands. The text says to go on with the setup. It also says to write the setting only once the branch exists. So the setup ends without the setting, and the `decision` note is written only with the setting. Later the first ticket stops, and the human makes `main` with the command of Workflow 05. Work then goes on under the default posture, and no text brings the answer back. The default is the stricter posture, so this is only an info item. Since this round the state comes up only when no remote has commits.
 
 **Evidence:** by reading. No other sentence of Workflow 00 or 05 writes the answer later.
 
@@ -247,6 +205,6 @@ command holds it. A name that breaks the rule is a missing check.
 
 ---
 
-_Reviewed: 2026-12-30T01:20:00Z_
+_Reviewed: 2026-12-30T15:55:00Z_
 _Reviewer: Claude (gsd-code-reviewer)_
 _Depth: standard_
