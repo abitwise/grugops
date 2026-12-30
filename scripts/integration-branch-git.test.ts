@@ -5014,24 +5014,24 @@ describe("the installer's record stays out of git (51-28; 51-WR-06, BRANCH-09, T
       renameSync(join(from, ...path.split("/")), join(to, ...path.split("/")));
     };
 
-    /** The paragraph, step by step. The answer is what was done. Without the paragraph, the two commands of the older one are the way. */
-    const begin = (world: World, dir: string): readonly string[] => {
+    /** The paragraph, step by step. The answer is what was done, on one line, so that a report of a failure stays readable. Without the paragraph, the two commands of the older one are the way. */
+    const begin = (world: World, dir: string): string => {
       const did: string[] = [];
       if (paragraphOf(FOLDER) === "") {
         for (const name of ["humanGoToFirst", "humanFirstCommit"] as const) expect(world.run(dir, name, names).status).toBe(0);
         world.git(dir, "switch", "-q", "-c", guard);
-        return ["the two commands"];
+        return "the two commands";
       }
       asWritten(["headHasCommit", "askHeads", "cutFromFetched"]);
-      if (world.run(dir, "headHasCommit").status !== 1) return ["it has a commit"];
+      if (world.run(dir, "headHasCommit").status !== 1) return "it has a commit";
       const remotes = world.git(dir, "remote").split(/\r?\n/).filter((r) => r !== "");
       const withCommits: string[] = [];
       for (const remote of remotes) {
         const answer = world.read(dir, ...argsOf(COMMANDS.askHeads.text, { "<remote>": remote }));
-        if (answer.status !== 0) return ["ask the human"];
+        if (answer.status !== 0) return "ask the human";
         if (answer.out !== "") withCommits.push(remote);
       }
-      if (withCommits.length === 0) return ["no remote has a commit"];
+      if (withCommits.length === 0) return "no remote has a commit";
       did.push("the remote has commits");
 
       expect(SETUP.includes("Run `git fetch <remote>`."), "the fetch").toBe(true);
@@ -5055,7 +5055,7 @@ describe("the installer's record stays out of git (51-28; 51-WR-06, BRANCH-09, T
         const lacks = textOf(movedTo(dir), path).split("\n").filter((l) => l !== "" && !there.split("\n").includes(l));
         appendFileSync(join(dir, path), lacks.map((l) => `${l}\n`).join(""));
       }
-      return did;
+      return did.join("; ");
     };
 
     /** How many lines of the host's `main` a commit takes away, by `git diff --numstat`. */
@@ -5075,7 +5075,7 @@ describe("the installer's record stays out of git (51-28; 51-WR-06, BRANCH-09, T
           commitSetup(world, dir);
           expect(world.run(dir, "fetchBase", names).status).toBe(0);
           expect(world.ask(dir, "merge-base", "HEAD", BASE).status, "a shared history with the host's `main`").toBe(0);
-          expect(did, first).toEqual(["the remote has commits", `moved ${SAME_NAME.join(", ")}`]);
+          expect(did, first).toBe(`the remote has commits; moved ${SAME_NAME.join(", ")}`);
           expect(world.git(dir, "symbolic-ref", "HEAD")).toBe(`refs/heads/${guard}`);
           expect(deletes(world, dir)).toBe("");
           expect(removed(world, dir)).toBe(0);
@@ -5098,7 +5098,7 @@ describe("the installer's record stays out of git (51-28; 51-WR-06, BRANCH-09, T
     it("51-WR-10: the check on removed lines is red when the local files are copied over the project's", () => {
       const world = new World(PROJECT);
       const dir = folder(world, "master", world.host);
-      expect(begin(world, dir)).toHaveLength(2);
+      expect(begin(world, dir)).toContain("; moved ");
       settle(world, dir);
       commitSetup(world, dir);
       expect(removed(world, dir)).toBe(0);
@@ -5124,7 +5124,7 @@ describe("the installer's record stays out of git (51-28; 51-WR-06, BRANCH-09, T
       world.git(trap, "commit", "-q", "-m", "chore: set the factory up");
       expect(deletes(world, trap).split(/\r?\n/)).toContain("src.txt");
 
-      expect(begin(world, dir)[0]).toBe("the remote has commits");
+      expect(begin(world, dir)).toContain("the remote has commits");
       commitSetup(world, dir);
       expect(deletes(world, dir)).toBe("");
     });
@@ -5135,7 +5135,7 @@ describe("the installer's record stays out of git (51-28; 51-WR-06, BRANCH-09, T
       for (const [first, url] of [["trunk", join(world.base, "empty.git")], ["master", null]] as const) {
         const dir = folder(world, first, url, {});
         if (url !== null) expect(world.run(dir, "askHeads")).toEqual({ status: 0, out: "" });
-        expect(begin(world, dir)).toEqual(["no remote has a commit"]);
+        expect(begin(world, dir)).toBe("no remote has a commit");
         expect(settle(world, dir).did).toEqual(["no file"]);
         expect(world.run(dir, "anyCommit")).toEqual({ status: 0, out: "" });
         for (const name of ["humanGoToFirst", "humanFirstCommit"] as const) expect(world.run(dir, name, names).status, name).toBe(0);
@@ -5150,13 +5150,13 @@ describe("the installer's record stays out of git (51-28; 51-WR-06, BRANCH-09, T
       expect(paragraphOf(FOLDER).includes("On any exit but `0`, ask the human whether that remote has commits, and commit nothing before the answer."), "the text asks").toBe(true);
       const world = new World(PROJECT);
       const silent = folder(world, "master", join(world.base, "gone.git"));
-      expect(begin(world, silent)).toEqual(["ask the human"]);
+      expect(begin(world, silent)).toBe("ask the human");
       expect(world.git(silent, "for-each-ref")).toBe("");
       expect(world.run(silent, "headHasCommit").status).toBe(1);
 
       const work = world.clone("work");
       world.git(work, "remote", "set-url", "origin", join(world.base, "gone.git"));
-      expect(begin(world, work)).toEqual(["it has a commit"]);
+      expect(begin(world, work)).toBe("it has a commit");
     });
   });
 });
