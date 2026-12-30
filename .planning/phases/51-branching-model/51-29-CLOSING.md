@@ -129,3 +129,37 @@ Two known commands have a new route. `git ls-remote --exit-code --heads <remote>
 ## Manual checks for the phase UAT
 
 Status of both: **open**. No agent ran them, and no result is written here. The steps stand in `51-14-CLOSING.md` under the same heading.
+
+## New since the third gap round
+
+**No answer is needed to go on.** The full test run found nothing. "The model" is `integration-branch`. An agent commits a landing record when a ticket lands.
+
+### What changed for you
+
+- G-51-03 (WR-07): without a `delivery.target` or a local `main`, the agent asks the remote where work lands, so an old clone follows the host.
+- W-2 (your answer D-28): the remote's `main` comes before the host's default branch.
+- W-1: a branch name from the remote is checked before a command holds it.
+- WR-06: the model's setup keeps `.grugops/install.json`, with your machine's paths, out of git.
+- WR-08: setup asks you for the first commit also without an answer. A ticket that stops names the command that helps.
+
+A clone with a local `main` uses it, also when the host dropped it. A project on `develop` with a `main` for releases writes `delivery.target`, or its tickets land on `main`.
+
+### Choices nobody has ruled on
+
+- PA-21, new: a landing branch that a clone lacks is made only after the remote named it and a fetch brought it in the same run. When the remote does not answer, the agent stops and names it. Other choice: make it from the clone's old copy.
+- PA-7 to PA-20 are open as before; three were touched. PA-18: under the model the remote's `main` does not replace a missing `target`. PA-19: a written `target` that a clone lacks is a stop. PA-20: a human makes the first commit, now also without an answer.
+- With `merger: agent` and `push_main: true` but no `target`, agents merge into and push the branch found, now possibly the remote's `main`.
+- The daily sweep can start a batch.
+
+### Still open, not part of this round
+
+- IN-02: after a squash merge the agent can ask again for a word a human already gave. The user decided on 2026-12-29 to leave it. That text did not change.
+- In three states the agent asks for no new word, although work came back or was added without a landing record:
+  1. A person takes the work out and brings it back by hand, after a `--no-ff` merge or when the word came after the landing.
+  2. A squash was reverted, and the same branch comes in by `--no-ff` before another ticket lands.
+  3. A person adds commits to a covered pull request before a `--no-ff` merge.
+
+  The shipped text works this way today; no human has ruled on it. A landing through Workflow 05 always writes a new record, which is seen.
+- `git switch` to an older branch that still tracks `.grugops/install.json` silently overwrites your copy, and switching back deletes it. Uninstall can leave files behind. No text warns.
+- Older: installed Claude Code adapters hold one machine's kit path, so an installer run in a second clone ends with exit `3`.
+- Threats waiting for a human: T-51-SC, T-51-83, T-51-13, T-51-109. Open: R-51-45, R-51-61, R-51-64, two manual checks on a git host.
