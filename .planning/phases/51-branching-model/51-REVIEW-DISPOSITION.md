@@ -5,15 +5,15 @@ titles: json
 findings:
   - id: WR-06
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "The setup commits `.grugops/install.json`, which the install guide says to keep out of git"
   - id: WR-07
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "An old clone takes the former default branch, because the rule trusts a stale `origin/HEAD`"
   - id: WR-08
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "A new repository without an answer at setup still stops at its first ticket, and the way out it names does not work"
   - id: IN-02
     severity: info
@@ -47,18 +47,18 @@ findings:
     severity: info
     disposition: fixed
     title: "The setting accepts a `target` and a `pr_base` that git cannot hold together"
-open: 4
+open: 1
 total: 11
-recorded: 2026-12-29T01:08:55.415Z
+recorded: 2026-12-30T01:08:50.045Z
 ---
 
 # Phase 51: Code Review Disposition
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
-| WR-06 | warning | open | - |
-| WR-07 | warning | open | - |
-| WR-08 | warning | open | - |
+| WR-06 | warning | fixed | 51-REVIEW-FIX.md |
+| WR-07 | warning | fixed | 51-REVIEW-FIX.md |
+| WR-08 | warning | fixed | 51-REVIEW-FIX.md |
 | IN-02 | info | open | - |
 | CR-01 | critical | fixed | 51-REVIEW-FIX.md (not in the current review) |
 | WR-01 | warning | fixed | 51-REVIEW-FIX.md (not in the current review) |
