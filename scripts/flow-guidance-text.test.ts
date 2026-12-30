@@ -8418,26 +8418,31 @@ describe("the third gap round: a setup without an answer, and the installer's re
     ]);
   });
 
+  // Re-pinned 2026-12-30, plan 51-31 (51-W-3, 51-WR-12): the question, the ignore line and the wait for exit 0 stand in a paragraph of
+  // their own now, which holds after every answer. "Then the configuration" keeps the removal and sends the reader there.
   it("51-WR-06: the setup takes the installer's record out of the index, asks git about that very file, adds the ignore line on exit 1, and commits only after exit 0, all before the push (T-51-145, T-51-157)", () => {
-    const text = lineOf(read("00-bootstrap-greenfield.md"), "**Then the configuration.**");
-    inOrder(text, [
+    inOrder(lineOf(read("00-bootstrap-greenfield.md"), "**Then the configuration.**"), [
       "Before the commit, the human re-runs the installer on this branch.",
       "Commit each file the installer changed with them, such as `.claude/settings.json`.",
-      "One of them never goes into a commit: `.grugops/install.json` holds the paths of this machine.",
-      "When git tracks the file, `git ls-files .grugops/install.json` prints its name.",
-      "Then run `git rm --cached .grugops/install.json`, which keeps the file in this folder.",
+      "One of them never goes into a commit: `.grugops/install.json`.",
+      "When git tracks it on this branch, run `git rm --cached .grugops/install.json`, which keeps the file here.",
+      "Then do again what \"The installer's record\" says.",
       "Tell the human that another clone loses its copy with the next pull, and that the installer writes a new one there.",
-      "Next run `git check-ignore -q .grugops/install.json`, because `git status` can name the folder alone.",
-      "On exit `1` git does not ignore the file.",
-      "Add the line `.grugops/install.json` to `.gitignore` in this commit, outside the block that install marks as its own.",
-      "Commit only once that command exits `0`, else stop and tell the human.",
       "No ticket lands the ask rules later, so they belong in this pull request.",
       "Push it with `git push <remote> <branch>:refs/heads/<branch>`.",
+    ]);
+    const text = lineOf(read("00-bootstrap-greenfield.md"), "**The installer's record.**");
+    inOrder(text, [
+      "`.grugops/install.json` holds the paths of this machine.",
+      "When git tracks the file, `git ls-files .grugops/install.json` prints its name.",
+      "When git does not track it, run `git check-ignore -q .grugops/install.json`, because `git status` can name the folder alone.",
+      "On exit `1`, add the line `.grugops/install.json` to `.gitignore`, outside the block that install marks as its own.",
+      "Commit only once that command exits `0`, else stop and tell the human.",
     ]);
     // The status names the changed files and never decides on the ignore line.
     const sentences = text.split(/(?<=\.) (?=[A-Z`])/);
     expect(sentences.filter((s) => s.includes("git status") && s.includes(".gitignore")).join(" | ")).toBe("");
-    expect(sentences.findIndex((s) => s.startsWith("Add the line")) - sentences.findIndex((s) => s.startsWith("Next run `git check-ignore"))).toBe(2);
+    expect(sentences.findIndex((s) => s.startsWith("On exit `1`, add the line")) - sentences.findIndex((s) => s.includes("run `git check-ignore"))).toBe(1);
   });
 
   it("51-WR-06: \"Later changes\" of Workflow 21 leaves the record out and sends the reader to step 12 of the setup", () => {
@@ -8561,5 +8566,88 @@ describe("the fourth gap round: an existing integration branch that tracks the i
       "Never use a branch that was cut from an existing `develop`.",
       "Before the commit, the human re-runs the installer on this branch.",
     ]);
+  });
+});
+
+// Plan 51-31 (2026-12-30; W-3 of 51-SECURITY.md, WR-12 of 51-REVIEW.md): the installer's record is settled before the first commit and
+// after every answer. That only answer 3 takes a tracked record out of git is a planner's reading (PA-25). It is open. The git behavior
+// is in scripts/integration-branch-git.test.ts.
+describe("the fourth gap round: the installer's record after every answer (plan 51-31; 51-W-3, 51-WR-12, BRANCH-08, BRANCH-09)", () => {
+  const read = (file: string): string => readFileSync(join(ROOT, "agent-factory/workflows", file), "utf8");
+  /** `text` holds every one of `sentences`, in this order. */
+  const inOrder = (text: string, sentences: readonly string[]): void => {
+    let at = -1;
+    for (const sentence of sentences) {
+      const next = text.indexOf(sentence, at + 1);
+      expect(next, `the text does not say "${sentence}" after the sentence before it`).toBeGreaterThan(at);
+      at = next;
+    }
+  };
+  /** The one line of `text` that opens with `lead`. */
+  const lineOf = (text: string, lead: string): string => {
+    const found = text.split("\n").filter((l) => l.trimStart().startsWith(lead));
+    expect(found.length, `lines opening with "${lead}"`).toBe(1);
+    return found[0] as string;
+  };
+  const setup = (): string => read("00-bootstrap-greenfield.md");
+  const record = (): string => lineOf(setup(), "**The installer's record.**");
+
+  it("51-WR-12: step 12 sends to the paragraph on the record before the sentence that skips the step, and the paragraph stands before the answers and before every order of a commit (T-51-164)", () => {
+    inOrder(lineOf(setup(), "12. "), [
+      "Confirm how finished work lands (Orchestrator).",
+      "\"The installer's record\" below, also when you skip the rest.",
+      "When `.grugops/factory.config.json` already has a `delivery` key, skip this step and never ask again.",
+    ]);
+    inOrder(setup(), [
+      "> Which branching model does this project follow?",
+      "**The installer's record.**",
+      "**After answer 1, `github-flow`.**",
+      "**A repository with no commit yet.**",
+      "**The setup order after answer 3: first the host.**",
+      "**Then the configuration.**",
+    ]);
+  });
+
+  it("51-WR-12: the paragraph holds the question, the one place that takes a tracked file out, what the human hears, the ignore line and the wait for exit `0`, and no command that takes the file out (T-51-165, T-51-166; PA-25, open)", () => {
+    inOrder(record(), [
+      "Never commit it or a change of it, whatever the answer is and also without one.",
+      "Settle this before your first commit, and again on each branch you cut new from the base.",
+      "Skip the rest when the file is not here.",
+      "When git tracks the file, `git ls-files .grugops/install.json` prints its name.",
+      "Only \"Then the configuration\" below takes such a file out, after answer 3.",
+      "Otherwise leave it tracked, because a landing that switches to an older `<target>` would replace and then delete the file here.",
+      "Tell the human that no agent lands a ticket from this folder while the file differs from the tracked copy.",
+      "`install/README.md` says how they take it out.",
+      "When git does not track it, run `git check-ignore -q .grugops/install.json`",
+      "add the line `.grugops/install.json` to `.gitignore`",
+      "It goes into your next commit.",
+      "Commit only once that command exits `0`, else stop and tell the human.",
+    ]);
+    expect(record()).not.toContain("git rm");
+    expect(occurrences(setup(), "git rm --cached")).toBe(1);
+  });
+
+  it("51-WR-12: \"Then the configuration\" holds the removal, sends back to the paragraph, and names the switch away after the push with the file moved aside (T-51-166)", () => {
+    inOrder(lineOf(setup(), "**Then the configuration.**"), [
+      "run `git rm --cached .grugops/install.json`, which keeps the file here.",
+      "Then do again what \"The installer's record\" says.",
+      "Push it with `git push <remote> <branch>:refs/heads/<branch>`.",
+      "A human merges it.",
+      "When you took the record out, a plain switch between this branch and an older one replaces or deletes the file here.",
+      "So after the push, move the file out of the folder, run `git switch --detach refs/remotes/<remote>/<pr_base>`, and put the file back.",
+      "Do that around every such switch.",
+      "Tell the human to do it too, also for a local `<pr_base>` before its next pull.",
+    ]);
+  });
+
+  it("51-WR-12: both `## Commit` sections of the setup take the ignore line in and leave the record out (T-51-164)", () => {
+    for (const [file, step] of [["00-bootstrap-greenfield.md", 12], ["01-bootstrap-brownfield.md", 7]] as const) {
+      inOrder(section(read(file), "Commit"), [
+        "The artifacts are",
+        `Add \`.gitignore\` when step ${step} changed it, and never \`.grugops/install.json\`.`,
+        "This workflow never merges and never deploys.",
+      ]);
+    }
+    expect(section(read("01-bootstrap-brownfield.md"), "Steps")).toContain("7. Confirm how finished work lands, per Workflow 00 step 12.");
   });
 });

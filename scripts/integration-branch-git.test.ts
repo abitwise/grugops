@@ -57,7 +57,10 @@
 //   knew about it before, in the clone that ran the setup and in a second one (51-28; 51-WR-06);
 // - an existing integration branch that still tracks that record: the setup leaves the person's file alone, and the file leaves the
 //   branch by the fast-forward or by a human's commit in a new folder (51-30; 51-WR-11, G-51-04; planner's readings PA-22 and
-//   PA-23, open).
+//   PA-23, open);
+// - the same record before the first commit of the setup and after every answer: no commit holds it, the first landing finds a clean
+//   folder, and a record that git tracks already stays tracked except under the integration-branch model (51-31; 51-W-3, 51-WR-12;
+//   planner's reading PA-25, open).
 //
 // Git itself is under test here, not code of this repository, so no case was red before some code existed.
 //
@@ -88,7 +91,7 @@ interface GitCommand {
   /** The workflow that has to hold `text`. */
   readonly workflow: Workflow;
   /** The plan that puts `text` there and adds the check for it; "before 51" was there already. */
-  readonly plan: "before 51" | "51-04" | "51-05" | "51-06" | "51-07" | "51-09" | "51-13" | "51-14" | "51-15" | "51-16" | "51-17" | "51-18" | "51-19" | "51-22" | "51-23" | "51-24" | "51-25" | "51-27" | "51-28" | "51-30";
+  readonly plan: "before 51" | "51-04" | "51-05" | "51-06" | "51-07" | "51-09" | "51-13" | "51-14" | "51-15" | "51-16" | "51-17" | "51-18" | "51-19" | "51-22" | "51-23" | "51-24" | "51-25" | "51-27" | "51-28" | "51-30" | "51-31";
 }
 
 const COMMANDS = {
@@ -355,6 +358,8 @@ const COMMANDS = {
   recordTracked: { text: "git ls-files .grugops/install.json", workflow: "00-bootstrap-greenfield.md", plan: "51-28" },
   untrackRecord: { text: "git rm --cached .grugops/install.json", workflow: "00-bootstrap-greenfield.md", plan: "51-28" },
   recordIgnored: { text: "git check-ignore -q .grugops/install.json", workflow: "00-bootstrap-greenfield.md", plan: "51-28" },
+  /** The way off the branch of the setting after its push, when that branch took the record out. The file is moved aside before it and put back after it. */
+  leaveSettingBranch: { text: "git switch --detach refs/remotes/<remote>/<pr_base>", workflow: "00-bootstrap-greenfield.md", plan: "51-31" },
   /** Whether the branch `<ref>` tracks the installer's record: it prints the name, or nothing. Any folder of the repository gives the same answer. */
   recordAt: { text: "git ls-tree --full-tree --name-only <ref> -- .grugops/install.json", workflow: "21-integration-branch.md", plan: "51-30" },
   /** The way off a branch that tracks the record. The file is moved aside before it and put back after it. */
@@ -846,6 +851,11 @@ describe("the commands these cases run stand in the workflow text (51-04)", () =
     expect(here).toHaveLength(9);
     expect(here.filter((name) => COMMANDS[name].workflow === "21-integration-branch.md")).toHaveLength(9);
     asWritten(here);
+  });
+
+  it("51-WR-12: Workflow 00 holds the way off the branch that took the installer's record out (51-31)", () => {
+    expect(entries.filter((c) => c.plan === "51-31")).toHaveLength(1);
+    asWritten(["leaveSettingBranch"]);
   });
 
   it("Workflow 12 holds the search for a ticket's landing and both tests of the release check (51-06)", () => {
@@ -3976,6 +3986,8 @@ describe("a ticket that changes what asks the human (51-16; R-51-18)", () => {
 // Plan 51-28 (2026-12-29; WR-06 of 51-REVIEW.md): the installer's record holds the paths of one machine. The cases write it by hand
 // and start no installer. Two states have no case: a `.grugops` that is a link, for which the question exits 128, and a rule that only
 // one machine has, which another clone does not know. 51-GAP-FIXES.md names both.
+// Plan 51-31 (2026-12-30): the text on the record stands in a paragraph of its own, which holds after every answer. The cases of plan
+// 51-28 read it there.
 describe("the installer's record stays out of git (51-28; 51-WR-06, BRANCH-09, T-51-145 to T-51-147, T-51-157)", () => {
   const RECORD = ".grugops/install.json";
   const SETTINGS = ".claude/settings.json";
@@ -4012,19 +4024,21 @@ describe("the installer's record stays out of git (51-28; 51-WR-06, BRANCH-09, T
     world.git(work, "commit", "-q", "-m", "chore: set the branching model");
   };
 
+  /** The paragraph of Workflow 00 that opens with `title`, or an empty text. */
+  const paragraphOf = (title: string): string => SETUP.split(/\r?\n/).find((l) => l.startsWith(`   **${title}**`)) ?? "";
+  /** The paragraph that settles the record before a commit, after every answer. */
+  const ABOUT_RECORD = "The installer's record.";
+
   /**
-   * The text of Workflow 00 on the record, step by step, with the line it names. The commit is made only after exit 0 of the
-   * question. The answer is what was done, and whether the commit was made.
+   * That paragraph, step by step, with the line it names. It takes a tracked record out of nothing. The answer is what was done, and
+   * whether the text allows a commit now.
    */
-  const keepOut = (world: World, work: string): { readonly did: string; readonly committed: boolean } => {
-    asWritten(["recordTracked", "untrackRecord", "recordIgnored"]);
-    const line = /On exit `1` git does not ignore the file\. Add the line `([^`]+)` to `\.gitignore` in this commit,/.exec(SETUP)?.[1] ?? "";
-    expect(line, "the line that Workflow 00 adds").not.toBe("");
+  const settle = (world: World, work: string): { readonly did: readonly string[]; readonly mayCommit: boolean } => {
+    asWritten(["recordTracked", "recordIgnored"]);
+    const line = /On exit `1`, add the line `([^`]+)` to `\.gitignore`, outside the block/.exec(paragraphOf(ABOUT_RECORD))?.[1] ?? "";
+    expect(line, "the line that the paragraph on the installer's record adds").not.toBe("");
+    if (world.run(work, "recordTracked").out !== "") return { did: ["left tracked"], mayCommit: true };
     const did: string[] = [];
-    if (world.run(work, "recordTracked").out !== "") {
-      expect(world.run(work, "untrackRecord").status).toBe(0);
-      did.push("untracked");
-    }
     const ignored = (): number => {
       const exit = world.run(work, "recordIgnored").status;
       did.push(`question ${exit}`);
@@ -4036,8 +4050,22 @@ describe("the installer's record stays out of git (51-28; 51-WR-06, BRANCH-09, T
       did.push("line added");
       exit = ignored();
     }
-    if (exit === 0) commitAll(world, work);
-    return { did: did.join(", "), committed: exit === 0 };
+    return { did, mayCommit: exit === 0 };
+  };
+
+  /**
+   * "Then the configuration" of Workflow 00, after answer 3: a tracked record leaves the index there, and then the paragraph above
+   * holds again. The commit is made only after exit 0 of the question.
+   */
+  const keepOut = (world: World, work: string): { readonly did: string; readonly committed: boolean } => {
+    const tracked = world.run(work, "recordTracked").out !== "";
+    if (tracked) {
+      asWritten(["untrackRecord"]);
+      expect(world.run(work, "untrackRecord").status).toBe(0);
+    }
+    const { did, mayCommit } = settle(world, work);
+    if (mayCommit) commitAll(world, work);
+    return { did: [...(tracked ? ["untracked"] : []), ...did].join(", "), committed: mayCommit };
   };
 
   /** After the commit: the folder is clean, the record is here with its text, git ignores it, and the commit does not hold it. */
@@ -4076,6 +4104,148 @@ describe("the installer's record stays out of git (51-28; 51-WR-06, BRANCH-09, T
     land(world, dir, id, "--squash");
     expect(world.run(dir, "pushTarget").status).toBe(0);
     expect(world.show(world.host, DEVELOP, `${id}.txt`)).toBe(`work of ${id}`);
+  };
+
+  // The helpers of plan 51-30 follow `## Setup` of Workflow 21 step by step. Plan 51-31 moved them out of its describe unchanged.
+  type Files = Readonly<Record<string, string>>;
+  const BASE = "refs/remotes/origin/main";
+  const ON_REMOTE = "refs/remotes/origin/develop";
+  const OLD_RECORD: Files = { [RECORD]: recordOf("old") };
+  const OWN: Files = { "own.txt": "work from before the model\n" };
+
+  interface Before {
+    /** Whether the base tracked the record until the setup took it out. */
+    readonly onBase?: boolean;
+    /** The commits of its own that `develop` has on the host. */
+    readonly own?: readonly Files[];
+    /** Whether the setup added the ignore line for the record. */
+    readonly line?: boolean;
+    /** What the person did in their clone before the setup. */
+    readonly first?: (world: World, work: string) => void;
+  }
+
+  /** A host with a `develop` from before the model, and a clone whose setting a human merged into the base. The clone is on the branch of the setting. */
+  const existing = ({ onBase = false, own = [], line = true, first }: Before): { readonly world: World; readonly work: string } => {
+    const world = new World({ "readme.txt": "start\n", ...INSTALLED, ...(onBase ? OLD_RECORD : {}) });
+    const old = world.clone("old");
+    world.git(old, "switch", "-q", "--no-track", "-c", "develop", BASE);
+    for (const files of own) world.commit(old, files, "work from before the model");
+    world.git(old, "push", "-q", "origin", `develop:${DEVELOP}`);
+    const work = world.clone("work");
+    first?.(world, work);
+    world.git(work, "switch", "-q", "--no-track", "-c", guard, BASE);
+    for (const [path, text] of Object.entries({ [CONFIG]: WITH_MODEL, [SETTINGS]: askRule("Bash(git push * main)"), [RECORD]: recordOf("a") })) put(work, path, text);
+    if (line) {
+      expect(keepOut(world, work).committed).toBe(true);
+    } else {
+      world.git(work, "add", "--", CONFIG, SETTINGS);
+      world.git(work, "commit", "-q", "-m", "chore: set the branching model");
+    }
+    mergeSetting(world, work);
+    return { world, work };
+  };
+
+  /** The question of the text: whether the branch `ref` tracks the record. */
+  const tracks = (world: World, cwd: string, ref: string): boolean => {
+    const answer = world.read(cwd, ...argsOf(COMMANDS.recordAt.text, { "<ref>": ref }));
+    expect(answer.status, ref).toBe(0);
+    expect(["", RECORD], ref).toContain(answer.out);
+    return answer.out !== "";
+  };
+
+  /** Moves the person's file out of the repository for the time of `act`, and puts it back. */
+  const aside = (world: World, dir: string, act: () => void): void => {
+    const file = join(dir, ...RECORD.split("/"));
+    const away = join(world.base, "aside.json");
+    renameSync(file, away);
+    act();
+    mkdirSync(dirname(file), { recursive: true });
+    renameSync(away, file);
+  };
+  /** Both fetches of Workflow 05 step 7. The one of `develop` runs only when the remote has that branch. */
+  const fetchBoth = (world: World, work: string): void => {
+    expect(world.run(work, "fetchBase").status).toBe(0);
+    const there = world.run(work, "askTarget").status;
+    expect([0, 2]).toContain(there);
+    if (there === 0) expect(world.run(work, "fetchTarget").status).toBe(0);
+  };
+  /** The way off a branch that tracks the record. */
+  const leave = (world: World, dir: string): void => {
+    asWritten(["leaveForBase"]);
+    aside(world, dir, () => expect(world.run(dir, "leaveForBase").status).toBe(0));
+  };
+
+  /**
+   * The agent's part of `## Setup`, from the fetch to the look whether the human sync is due. `named` holds the branches that the
+   * question named before anything moved, `apart` is case (c), and `due` is case (d).
+   */
+  const upToTheSync = (world: World, work: string): { readonly named: readonly string[]; readonly apart: boolean; readonly due: boolean } => {
+    asWritten(["recordAt", "cutFromRemote", "baseInTarget", "forwardElsewhere"]);
+    fetchBoth(world, work);
+    const named = ["HEAD", BASE, DEVELOP, ON_REMOTE].filter((ref) => world.has(work, ref) && tracks(world, work, ref));
+    expect(named, "the file left the base first").not.toContain(BASE);
+    const targetHere = world.ask(work, "symbolic-ref", "--quiet", "HEAD").out === DEVELOP;
+    if (named.includes("HEAD") || (targetHere && named.length > 0)) leave(world, work);
+
+    if (!world.has(work, DEVELOP)) expect(world.run(work, "cutFromRemote").status).toBe(0);
+    const apart = world.run(work, "targetInStep").status !== 0 && world.run(work, "takeTargetElsewhere").status !== 0;
+    if (world.run(work, "baseInTarget").status === 1) world.run(work, "forwardElsewhere");
+    return { named, apart, due: tracks(world, work, DEVELOP) || (apart && tracks(world, work, ON_REMOTE)) };
+  };
+
+  /** The human's commands of case (d), with the merge of case (c) when it holds. `conflict` says that the last merge stops on the setting. */
+  const humanTakesItOut = (world: World, work: string, { apart = false, conflict = false } = {}): "by the two commands" | "by the merge" => {
+    asWritten(["humanFetch", "humanOpenTarget", "humanMergeTarget", "humanStillTracked", "humanTakeOut", "humanCommitTakeOut", "humanMergeBase", "humanCloseFolder", "humanTakeTheirs"]);
+    const names = { "<folder>": join(world.base, "sync") };
+    const folder = names["<folder>"];
+    const runs = (cwd: string, name: CommandName): void => {
+      const answer = world.run(cwd, name, names);
+      expect(answer.status, `${name}: ${answer.out}`).toBe(0);
+    };
+    runs(work, "humanFetch");
+    runs(work, "humanOpenTarget");
+    if (apart) runs(folder, "humanMergeTarget");
+    const still = world.run(folder, "humanStillTracked");
+    expect(still.status).toBe(0);
+    if (still.out !== "") {
+      runs(folder, "humanTakeOut");
+      runs(folder, "humanCommitTakeOut");
+    }
+    if (conflict) {
+      expect(world.run(folder, "humanMergeBase").status).not.toBe(0);
+      expect(world.git(folder, "diff", "--name-only", "--diff-filter=U")).toBe(CONFIG);
+      runs(folder, "humanTakeTheirs");
+      world.git(folder, "add", "--", CONFIG);
+      world.git(folder, "commit", "-q", "--no-edit");
+    } else {
+      runs(folder, "humanMergeBase");
+    }
+    runs(work, "humanCloseFolder");
+    expect(existsSync(folder), "the new folder is gone").toBe(false);
+    return still.out === "" ? "by the merge" : "by the two commands";
+  };
+
+  /** The agent's checks after it, and the push. Then neither branch of the host holds the record, and no folder has `develop` checked out. */
+  const checksAndPush = (world: World, work: string): void => {
+    fetchBoth(world, work);
+    for (const name of ["baseInTarget", "targetInStep"] as const) expect(world.run(work, name).status, name).toBe(0);
+    expect(world.show(work, DEVELOP, CONFIG)).toBe(world.show(work, BASE, CONFIG));
+    expect(BATCHES.includes("`refs/heads/<target>` no longer prints the record's name."), "Workflow 21 asks again after the human").toBe(true);
+    expect(tracks(world, work, DEVELOP)).toBe(false);
+    expect(world.git(work, "worktree", "list", "--porcelain").split(/\r?\n/)).not.toContain(`branch ${DEVELOP}`);
+    world.firstPush(work);
+    hostIsClean(world);
+  };
+  /** The person's file has the text it had at the start, and the folder is clean. */
+  const kept = (world: World, dir: string, record = recordOf("a")): void => {
+    expect(textOf(dir, RECORD)).toBe(record);
+    expect(status(world, dir)).toBe("nothing");
+  };
+  /** The first ticket after the setup, cut and landed in this folder. */
+  const firstTicket = (world: World, dir: string, record = recordOf("a")): void => {
+    ticketLands(world, dir, "T-1");
+    kept(world, dir, record);
+    hostIsClean(world);
   };
 
   it("51-WR-06: nothing below `.grugops/` is tracked: `git status --porcelain` names the folder alone, the question about the file exits 1, and after the ignore line the commit leaves the record out", () => {
@@ -4200,147 +4370,6 @@ describe("the installer's record stays out of git (51-28; 51-WR-06, BRANCH-09, T
   // helpers follow `## Setup` of Workflow 21 step by step. That a human works in a new folder (PA-23) and that no ticket lands until
   // they are done (PA-22) are planner's readings, and both are open.
   describe("an existing integration branch that still tracks the record (51-30; 51-WR-11, G-51-04, BRANCH-05, BRANCH-09, T-51-158 to T-51-163)", () => {
-    type Files = Readonly<Record<string, string>>;
-    const BASE = "refs/remotes/origin/main";
-    const ON_REMOTE = "refs/remotes/origin/develop";
-    const OLD_RECORD: Files = { [RECORD]: recordOf("old") };
-    const OWN: Files = { "own.txt": "work from before the model\n" };
-
-    interface Before {
-      /** Whether the base tracked the record until the setup took it out. */
-      readonly onBase?: boolean;
-      /** The commits of its own that `develop` has on the host. */
-      readonly own?: readonly Files[];
-      /** Whether the setup added the ignore line for the record. */
-      readonly line?: boolean;
-      /** What the person did in their clone before the setup. */
-      readonly first?: (world: World, work: string) => void;
-    }
-
-    /** A host with a `develop` from before the model, and a clone whose setting a human merged into the base. The clone is on the branch of the setting. */
-    const existing = ({ onBase = false, own = [], line = true, first }: Before): { readonly world: World; readonly work: string } => {
-      const world = new World({ "readme.txt": "start\n", ...INSTALLED, ...(onBase ? OLD_RECORD : {}) });
-      const old = world.clone("old");
-      world.git(old, "switch", "-q", "--no-track", "-c", "develop", BASE);
-      for (const files of own) world.commit(old, files, "work from before the model");
-      world.git(old, "push", "-q", "origin", `develop:${DEVELOP}`);
-      const work = world.clone("work");
-      first?.(world, work);
-      world.git(work, "switch", "-q", "--no-track", "-c", guard, BASE);
-      for (const [path, text] of Object.entries({ [CONFIG]: WITH_MODEL, [SETTINGS]: askRule("Bash(git push * main)"), [RECORD]: recordOf("a") })) put(work, path, text);
-      if (line) {
-        expect(keepOut(world, work).committed).toBe(true);
-      } else {
-        world.git(work, "add", "--", CONFIG, SETTINGS);
-        world.git(work, "commit", "-q", "-m", "chore: set the branching model");
-      }
-      mergeSetting(world, work);
-      return { world, work };
-    };
-
-    /** The question of the text: whether the branch `ref` tracks the record. */
-    const tracks = (world: World, cwd: string, ref: string): boolean => {
-      const answer = world.read(cwd, ...argsOf(COMMANDS.recordAt.text, { "<ref>": ref }));
-      expect(answer.status, ref).toBe(0);
-      expect(["", RECORD], ref).toContain(answer.out);
-      return answer.out !== "";
-    };
-
-    /** Moves the person's file out of the repository for the time of `act`, and puts it back. */
-    const aside = (world: World, dir: string, act: () => void): void => {
-      const file = join(dir, ...RECORD.split("/"));
-      const away = join(world.base, "aside.json");
-      renameSync(file, away);
-      act();
-      mkdirSync(dirname(file), { recursive: true });
-      renameSync(away, file);
-    };
-    /** Both fetches of Workflow 05 step 7. The one of `develop` runs only when the remote has that branch. */
-    const fetchBoth = (world: World, work: string): void => {
-      expect(world.run(work, "fetchBase").status).toBe(0);
-      const there = world.run(work, "askTarget").status;
-      expect([0, 2]).toContain(there);
-      if (there === 0) expect(world.run(work, "fetchTarget").status).toBe(0);
-    };
-    /** The way off a branch that tracks the record. */
-    const leave = (world: World, dir: string): void => {
-      asWritten(["leaveForBase"]);
-      aside(world, dir, () => expect(world.run(dir, "leaveForBase").status).toBe(0));
-    };
-
-    /**
-     * The agent's part of `## Setup`, from the fetch to the look whether the human sync is due. `named` holds the branches that the
-     * question named before anything moved, `apart` is case (c), and `due` is case (d).
-     */
-    const upToTheSync = (world: World, work: string): { readonly named: readonly string[]; readonly apart: boolean; readonly due: boolean } => {
-      asWritten(["recordAt", "cutFromRemote", "baseInTarget", "forwardElsewhere"]);
-      fetchBoth(world, work);
-      const named = ["HEAD", BASE, DEVELOP, ON_REMOTE].filter((ref) => world.has(work, ref) && tracks(world, work, ref));
-      expect(named, "the file left the base first").not.toContain(BASE);
-      const targetHere = world.ask(work, "symbolic-ref", "--quiet", "HEAD").out === DEVELOP;
-      if (named.includes("HEAD") || (targetHere && named.length > 0)) leave(world, work);
-
-      if (!world.has(work, DEVELOP)) expect(world.run(work, "cutFromRemote").status).toBe(0);
-      const apart = world.run(work, "targetInStep").status !== 0 && world.run(work, "takeTargetElsewhere").status !== 0;
-      if (world.run(work, "baseInTarget").status === 1) world.run(work, "forwardElsewhere");
-      return { named, apart, due: tracks(world, work, DEVELOP) || (apart && tracks(world, work, ON_REMOTE)) };
-    };
-
-    /** The human's commands of case (d), with the merge of case (c) when it holds. `conflict` says that the last merge stops on the setting. */
-    const humanTakesItOut = (world: World, work: string, { apart = false, conflict = false } = {}): "by the two commands" | "by the merge" => {
-      asWritten(["humanFetch", "humanOpenTarget", "humanMergeTarget", "humanStillTracked", "humanTakeOut", "humanCommitTakeOut", "humanMergeBase", "humanCloseFolder", "humanTakeTheirs"]);
-      const names = { "<folder>": join(world.base, "sync") };
-      const folder = names["<folder>"];
-      const runs = (cwd: string, name: CommandName): void => {
-        const answer = world.run(cwd, name, names);
-        expect(answer.status, `${name}: ${answer.out}`).toBe(0);
-      };
-      runs(work, "humanFetch");
-      runs(work, "humanOpenTarget");
-      if (apart) runs(folder, "humanMergeTarget");
-      const still = world.run(folder, "humanStillTracked");
-      expect(still.status).toBe(0);
-      if (still.out !== "") {
-        runs(folder, "humanTakeOut");
-        runs(folder, "humanCommitTakeOut");
-      }
-      if (conflict) {
-        expect(world.run(folder, "humanMergeBase").status).not.toBe(0);
-        expect(world.git(folder, "diff", "--name-only", "--diff-filter=U")).toBe(CONFIG);
-        runs(folder, "humanTakeTheirs");
-        world.git(folder, "add", "--", CONFIG);
-        world.git(folder, "commit", "-q", "--no-edit");
-      } else {
-        runs(folder, "humanMergeBase");
-      }
-      runs(work, "humanCloseFolder");
-      expect(existsSync(folder), "the new folder is gone").toBe(false);
-      return still.out === "" ? "by the merge" : "by the two commands";
-    };
-
-    /** The agent's checks after it, and the push. Then neither branch of the host holds the record, and no folder has `develop` checked out. */
-    const checksAndPush = (world: World, work: string): void => {
-      fetchBoth(world, work);
-      for (const name of ["baseInTarget", "targetInStep"] as const) expect(world.run(work, name).status, name).toBe(0);
-      expect(world.show(work, DEVELOP, CONFIG)).toBe(world.show(work, BASE, CONFIG));
-      expect(BATCHES.includes("`refs/heads/<target>` no longer prints the record's name."), "Workflow 21 asks again after the human").toBe(true);
-      expect(tracks(world, work, DEVELOP)).toBe(false);
-      expect(world.git(work, "worktree", "list", "--porcelain").split(/\r?\n/)).not.toContain(`branch ${DEVELOP}`);
-      world.firstPush(work);
-      hostIsClean(world);
-    };
-    /** The person's file has the text it had at the start, and the folder is clean. */
-    const kept = (world: World, dir: string, record = recordOf("a")): void => {
-      expect(textOf(dir, RECORD)).toBe(record);
-      expect(status(world, dir)).toBe("nothing");
-    };
-    /** The first ticket after the setup, cut and landed in this folder. */
-    const firstTicket = (world: World, dir: string, record = recordOf("a")): void => {
-      ticketLands(world, dir, "T-1");
-      kept(world, dir, record);
-      hostIsClean(world);
-    };
-
     for (const [state, before] of [
       ["the base never held the record and `develop` does", { own: [OLD_RECORD, OWN] }],
       ["the base held the record too, and the setting took it out", { onBase: true, own: [OWN] }],
@@ -4635,6 +4664,312 @@ describe("the installer's record stays out of git (51-28; 51-WR-06, BRANCH-09, T
       kept(world, work);
       hostIsClean(world);
     });
+  });
+
+  // Plan 51-31 (2026-12-30; W-3 of 51-SECURITY.md, WR-12 of 51-REVIEW.md): the record before the first commit, and after an answer that is
+  // not the integration-branch model. That only that model takes a tracked record out is a planner's reading (PA-25). It is open.
+  describe("the record before the first commit and after every answer (51-31; 51-W-3, 51-WR-12, BRANCH-08, BRANCH-09, T-51-164 to T-51-166)", () => {
+    const TICKET = "grugops/ticket-to-pr-T-1";
+    const TRUNK = `${JSON.stringify({ delivery: { model: "trunk", flow: "local-main", merger: "agent", target: "main" } }, null, 2)}\n`;
+    const AGENT_MERGES = `${JSON.stringify({ delivery: { model: "github-flow", flow: "pr", merger: "agent", target: "main" } }, null, 2)}\n`;
+    /** The guide of the installer, on one line. */
+    const GUIDE = readFileSync(join(import.meta.dirname, "..", "install", "README.md"), "utf8").replace(/\s+/g, " ");
+
+    /** The setup's commit: what the folder holds and no commit does, without the record, as both `## Commit` sections say. */
+    const commitSetup = (world: World, work: string): void => {
+      const paths = world.git(work, "ls-files", "--modified", "--others", "--exclude-standard").split(/\r?\n/).filter((l) => l !== "" && l !== RECORD);
+      world.git(work, "add", "--", ...paths);
+      world.git(work, "commit", "-q", "-m", "chore: set the factory up");
+    };
+    /** The person's file has this text after `step`. */
+    const holdsText = (dir: string, text: string, step: string): void => {
+      expect(existsSync(join(dir, ...RECORD.split("/"))) ? textOf(dir, RECORD) : "the file is gone", step).toBe(text);
+    };
+    /** Runs git, wants exit 0, and compares the person's file after it. */
+    const watched = (world: World, dir: string, text: string, ...args: string[]): void => {
+      const answer = world.ask(dir, ...args);
+      expect(answer.status, `git ${args.join(" ")}: ${answer.out}`).toBe(0);
+      holdsText(dir, text, `git ${args.join(" ")}`);
+    };
+    const STYLES = {
+      ff: [["merge", "-q", "--ff-only"]],
+      squash: [["merge", "-q", "--squash"], ["commit", "-q", "-m", "land the ticket"]],
+      merge: [["merge", "-q", "--no-ff", "-m", "land the ticket"]],
+    } as const;
+    type Style = keyof typeof STYLES;
+    /** The landing of the ticket that is checked out on the local `target`. The person's file is compared after each command. */
+    const landWatched = (world: World, dir: string, target: string, style: Style, text: string): void => {
+      const tip = world.at(dir, "HEAD");
+      watched(world, dir, text, "switch", "-q", target);
+      const [first, ...rest] = STYLES[style];
+      watched(world, dir, text, ...first, tip);
+      for (const args of rest) watched(world, dir, text, ...args);
+    };
+    /** A ticket's branch cut from the full name `from`, with one commit. */
+    const ticketFrom = (world: World, dir: string, id: string, from: string, text: string): void => {
+      watched(world, dir, text, "switch", "-q", "--no-track", "-c", `grugops/ticket-to-pr-${id}`, from);
+      put(dir, `${id}.txt`, `work of ${id}\n`);
+      world.git(dir, "add", "--", `${id}.txt`);
+      watched(world, dir, text, "commit", "-q", "-m", `work on ${id}`);
+    };
+    /** A human merges `branch` into `main` on the host. */
+    const humanMerges = (world: World, branch: string): void => {
+      const human = join(world.base, "human");
+      if (!existsSync(human)) world.clone("human");
+      world.git(human, "fetch", "-q", "origin");
+      world.git(human, "merge", "-q", "--no-ff", "-m", `merge ${branch}`, `origin/${branch}`);
+      world.git(human, "push", "-q", "origin", "main:refs/heads/main");
+    };
+
+    it("51-W-3: a new repository with an empty host, answer 3: the steps in the order of the text, and neither the first commit nor the host's `main` holds the record, which stays in the folder", () => {
+      const world = new World();
+      const empty = join(world.base, "empty.git");
+      fixtureGit(world.base, ["init", "-q", "--bare", "-b", "main", "empty.git"], world.env);
+      fixtureGit(world.base, ["init", "-q", "-b", "main", "work"], world.env);
+      const work = join(world.base, "work");
+      world.git(work, "remote", "add", "origin", empty);
+      for (const [path, text] of Object.entries({ "AGENTS.md": "rules\n", "memory-bank/plan.md": "plan\n", ...INSTALLED, [RECORD]: recordOf("a") })) put(work, path, text);
+
+      // The steps that the text has, in the order in which it has them. The commit takes in everything that git does not ignore.
+      const steps: readonly { readonly title: string; readonly act: () => void }[] = [
+        { title: ABOUT_RECORD, act: () => expect(settle(world, work).mayCommit).toBe(true) },
+        {
+          title: "The setup order after answer 3: first the host.",
+          act: () => {
+            const push = "git push <remote> <commit>:refs/heads/<pr_base>";
+            expect(paragraphOf("The setup order after answer 3: first the host.").includes(`\`${push}\``), "the human's push of the base").toBe(true);
+            world.git(work, "switch", "-q", "-c", guard);
+            commitAll(world, work);
+            expect(world.ask(work, ...argsOf(push, { "<commit>": world.at(work, "HEAD") })).status).toBe(0);
+          },
+        },
+      ];
+      const inText = steps.filter(({ title }) => paragraphOf(title) !== "").sort((a, b) => SETUP.indexOf(`   **${a.title}**`) - SETUP.indexOf(`   **${b.title}**`));
+      for (const { act } of inText) act();
+
+      expect(world.git(work, "ls-tree", "-r", "--name-only", "HEAD", "--", RECORD), "the first commit").toBe("");
+      expect(world.git(empty, "ls-tree", "-r", "--name-only", MAIN, "--", RECORD), "the host's main").toBe("");
+      expect(world.git(empty, "log", "--all", "--format=%h", "--", RECORD), "any commit on the host").toBe("");
+      holdsText(work, recordOf("a"), "after the first commit");
+      expect(status(world, work)).toBe("nothing");
+    });
+
+    for (const [answer, config] of [["trunk", TRUNK], ["github-flow with an agent that merges", AGENT_MERGES], ["no answer", INSTALLED[CONFIG]]] as const) {
+      it(`51-WR-12: ${answer}, and git did not track the record: the status prints nothing after the setup's commit, the commit leaves the file out, and the first ticket cut from the merged setup lands`, () => {
+        const world = new World({ "readme.txt": "start\n", ...INSTALLED });
+        const work = world.clone("work");
+        const text = recordOf("a");
+        world.git(work, "switch", "-q", "--no-track", "-c", guard, "refs/remotes/origin/main");
+        for (const [path, content] of Object.entries({ "AGENTS.md": "rules\n", [CONFIG]: config, [RECORD]: text })) put(work, path, content);
+        const settled = paragraphOf(ABOUT_RECORD) === "" ? ["no text on it"] : settle(world, work).did;
+        commitSetup(world, work);
+        expect(status(world, work)).toBe("nothing");
+        expect(settled).toEqual(["question 1", "line added", "question 0"]);
+        expect(world.git(work, "ls-tree", "-r", "--name-only", "HEAD", "--", RECORD)).toBe("");
+
+        expect(world.run(work, "pushTicket", { "<branch>": guard }).status).toBe(0);
+        humanMerges(world, guard);
+        expect(world.run(work, "fetchBase").status).toBe(0);
+        watched(world, work, text, ...argsOf(COMMANDS.takeTargetElsewhere.text, { "<target>": "main" }));
+        ticketFrom(world, work, "T-1", MAIN, text);
+        expect(status(world, work), "what Workflow 05 step 8 wants before a landing").toBe("nothing");
+        if (answer === "trunk") {
+          landWatched(world, work, "main", "squash", text);
+          expect(world.show(work, MAIN, "T-1.txt")).toBe("work of T-1");
+        } else {
+          expect(world.run(work, "pushTicket", { "<branch>": TICKET }).status).toBe(0);
+          humanMerges(world, TICKET);
+          expect(world.show(world.host, MAIN, "T-1.txt")).toBe("work of T-1");
+        }
+        expect(world.git(world.host, "log", "--all", "--format=%h", "--", RECORD)).toBe("");
+      });
+    }
+
+    /**
+     * `main` tracks an old record, and the setup under `trunk` ran in a clone whose file has the text `record`. The clone stands on the
+     * setup's branch. With `behind` the host's `main` has a commit that the local `main` lacks.
+     */
+    const trackedTrunk = (record: string, { behind = false, act = settle as (world: World, work: string) => unknown } = {}): { readonly world: World; readonly work: string; readonly did: unknown } => {
+      const world = new World({ "readme.txt": "start\n", ...INSTALLED, ...OLD_RECORD });
+      const work = world.clone("work");
+      if (behind) {
+        const other = world.clone("other");
+        world.commit(other, { "other.txt": "work of somebody else\n" }, "work on the host");
+        world.git(other, "push", "-q", "origin", "main:refs/heads/main");
+        expect(world.run(work, "fetchBase").status).toBe(0);
+        expect(world.at(work, MAIN)).not.toBe(world.at(work, BASE));
+      }
+      put(work, RECORD, record);
+      watched(world, work, record, "switch", "-q", "--no-track", "-c", guard, BASE);
+      put(work, CONFIG, TRUNK);
+      const did = act(world, work);
+      commitSetup(world, work);
+      holdsText(work, record, "after the setup's commit");
+      return { world, work, did };
+    };
+
+    for (const style of ["ff", "squash", "merge"] as const) {
+      for (const behind of [false, true]) {
+        it(`51-WR-12: \`main\` tracks the record, \`trunk\`, and the file is unchanged: the setup leaves it tracked, and the first ticket, cut from the setup's branch, lands by ${style}${behind ? " on a local `main` behind the host" : ""}; the file keeps its text after each command`, () => {
+          const text = recordOf("old");
+          const { world, work, did } = trackedTrunk(text, { behind });
+          expect(did).toEqual({ did: ["left tracked"], mayCommit: true });
+          expect(world.git(work, "diff", "--name-only", BASE, "HEAD")).toBe(CONFIG);
+          expect(world.ask(work, "merge-base", "--is-ancestor", `refs/heads/${guard}`, MAIN).status, "`main` lacks the setup").toBe(1);
+          ticketFrom(world, work, "T-1", `refs/heads/${guard}`, text);
+          expect(status(world, work)).toBe("nothing");
+          landWatched(world, work, "main", style, text);
+          expect(world.show(work, MAIN, "T-1.txt")).toBe("work of T-1");
+          expect(status(world, work)).toBe("nothing");
+        });
+      }
+    }
+
+    it("51-WR-12: the same with a changed file: the status names it before the landing, so nothing lands, and the file keeps its text", () => {
+      expect(paragraphOf(ABOUT_RECORD).includes("Tell the human that no agent lands a ticket from this folder while the file differs from the tracked copy."), "the human hears it").toBe(true);
+      const text = recordOf("a");
+      const { world, work } = trackedTrunk(text);
+      expect(world.git(work, "diff", "--name-only", BASE, "HEAD"), "the setup's commit does not touch the record").toBe(CONFIG);
+      const before = world.at(work, MAIN);
+      ticketFrom(world, work, "T-1", `refs/heads/${guard}`, text);
+      expect(status(world, work)).toBe(`M ${RECORD}`);
+      expect(world.at(work, MAIN)).toBe(before);
+      // An agent that switches all the same: both branches hold the same copy, so git keeps the change of the file.
+      expect(world.ask(work, "switch", "-q", "main").status).toBe(0);
+      holdsText(work, text, "git switch main");
+    });
+
+    it("51-WR-12: the attack: under `trunk` the setup's branch takes the record out: the status is empty, the switch of the first landing replaces the file and the merge deletes it, each with exit 0 (PA-25, open)", () => {
+      expect(paragraphOf(ABOUT_RECORD).includes("Otherwise leave it tracked, because a landing that switches to an older `<target>` would replace and then delete the file here."), "why the file stays tracked").toBe(true);
+      const { world, work } = trackedTrunk(recordOf("a"), {
+        act: (w, dir) => {
+          expect(w.run(dir, "untrackRecord").status).toBe(0);
+          return settle(w, dir);
+        },
+      });
+      ticketFrom(world, work, "T-1", `refs/heads/${guard}`, recordOf("a"));
+      const tip = world.at(work, "HEAD");
+      expect(status(world, work)).toBe("nothing");
+      expect(world.ask(work, "switch", "-q", "main")).toEqual({ status: 0, out: "" });
+      expect(textOf(work, RECORD)).toBe(recordOf("old"));
+      expect(status(world, work)).toBe("nothing");
+      expect(world.ask(work, "merge", "-q", "--ff-only", tip)).toEqual({ status: 0, out: "" });
+      expect(existsSync(join(work, ...RECORD.split("/")))).toBe(false);
+      expect(status(world, work)).toBe("nothing");
+    });
+
+    for (const [state, record] of [["changed", recordOf("a")], ["unchanged", recordOf("old")]] as const) {
+      for (const [old, own] of [["no `develop` yet", null], ["an old `develop` without a commit of its own", []], ["an old `develop` with a commit of its own", [OWN]]] as const) {
+        it(`51-WR-12: \`main\` tracks the record, answer 3, the file is ${state}, ${old}: the file has its text after each command, from the setup's commit over a ticket cut from \`main\` while the pull request waits to two landings`, () => {
+          const world = new World({ "readme.txt": "start\n", ...INSTALLED, ...OLD_RECORD });
+          if (own !== null) {
+            const other = world.clone("old");
+            world.git(other, "switch", "-q", "--no-track", "-c", "develop", BASE);
+            for (const files of own) world.commit(other, files, "work from before the model");
+            world.git(other, "push", "-q", "origin", `develop:${DEVELOP}`);
+          }
+          const work = world.clone("work");
+          put(work, RECORD, record);
+          watched(world, work, record, "switch", "-q", "--no-track", "-c", guard, BASE);
+          for (const [path, text] of Object.entries({ [CONFIG]: WITH_MODEL, [SETTINGS]: askRule("Bash(git push * main)") })) put(work, path, text);
+          expect(keepOut(world, work)).toEqual({ did: "untracked, question 1, line added, question 0", committed: true });
+          isOut(world, work, record);
+          watched(world, work, record, ...argsOf(COMMANDS.pushTicket.text, { "<branch>": guard }));
+
+          // The switch away after the push. `HEAD` tracks the file again there.
+          expect(paragraphOf("Then the configuration.").includes("So after the push, move the file out of the folder,"), "the move before the switch").toBe(true);
+          const leaveSetting = (): void => {
+            asWritten(["leaveSettingBranch"]);
+            aside(world, work, () => expect(world.run(work, "leaveSettingBranch").status).toBe(0));
+            holdsText(work, record, "the way off the branch of the setting");
+            expect(world.run(work, "recordTracked").out).toBe(RECORD);
+          };
+          leaveSetting();
+          // A review asks for one more commit on that branch, and then the folder leaves it again.
+          aside(world, work, () => world.git(work, "switch", "-q", guard));
+          holdsText(work, record, "the way back for a review");
+          world.commit(work, { "note.md": "a note\n" }, "docs: answer the review");
+          watched(world, work, record, ...argsOf(COMMANDS.pushTicket.text, { "<branch>": guard }));
+          leaveSetting();
+
+          // The pull request waits, and a ticket is cut from `main`. It is not opened again below: that is the open limit (T-51-175).
+          ticketFrom(world, work, "T-0", MAIN, record);
+
+          humanMerges(world, guard);
+          if (own === null) {
+            fetchBoth(world, work);
+            expect(tracks(world, work, "HEAD")).toBe(true);
+            leave(world, work);
+            holdsText(work, record, "the way off the waiting ticket");
+            watched(world, work, record, ...argsOf(COMMANDS.cut.text));
+            world.firstPush(work);
+          } else {
+            const { due } = upToTheSync(world, work);
+            holdsText(work, record, "the setup with an existing branch");
+            expect(due).toBe(own.length > 0);
+            if (due) expect(humanTakesItOut(world, work)).toBe("by the two commands");
+            checksAndPush(world, work);
+          }
+          holdsText(work, record, "the setup");
+
+          for (const [id, from] of [["T-1", DEVELOP], ["T-2", `refs/heads/${guard}`]] as const) {
+            ticketFrom(world, work, id, from, record);
+            expect(status(world, work)).toBe("nothing");
+            landWatched(world, work, "develop", "squash", record);
+            watched(world, work, record, ...world.args(work, COMMANDS.pushTarget.text));
+            expect(world.show(world.host, DEVELOP, `${id}.txt`)).toBe(`work of ${id}`);
+          }
+          expect(status(world, work)).toBe("nothing");
+          hostIsClean(world);
+        });
+      }
+    }
+
+    for (const [state, record] of [["changed", recordOf("a")], ["unchanged", recordOf("old")]] as const) {
+      it(`51-WR-12: the guide's way for a person under another model, the file is ${state}: on \`main\` itself and through a pull request the next ticket lands, and the file has its text`, () => {
+        for (const sentence of [
+          "Otherwise do it yourself while no ticket is open: on the branch that tickets land on, run `git rm --cached .grugops/install.json`, add the line and commit both.",
+          "When that branch takes only pull requests, move the file out of the folder before you switch back to it, and put it back after the pull.",
+        ]) expect(GUIDE.includes(sentence), `the guide does not say "${sentence}"`).toBe(true);
+        const person = (): { readonly world: World; readonly work: string } => {
+          const world = new World({ "readme.txt": "start\n", ...INSTALLED, ...OLD_RECORD, [CONFIG]: TRUNK });
+          const work = world.clone("work");
+          put(work, RECORD, record);
+          return { world, work };
+        };
+        const takeOut = (world: World, work: string): void => {
+          watched(world, work, record, "rm", "-q", "--cached", RECORD);
+          appendFileSync(join(work, IGNORE), `${RECORD}\n`);
+          world.git(work, "add", "--", IGNORE);
+          watched(world, work, record, "commit", "-q", "-m", "chore: stop tracking the install record");
+        };
+        const nextTicket = (world: World, work: string): void => {
+          expect(status(world, work)).toBe("nothing");
+          ticketFrom(world, work, "T-1", MAIN, record);
+          expect(status(world, work)).toBe("nothing");
+          landWatched(world, work, "main", "squash", record);
+          expect(world.show(work, MAIN, "T-1.txt")).toBe("work of T-1");
+        };
+
+        const direct = person();
+        takeOut(direct.world, direct.work);
+        watched(direct.world, direct.work, record, "push", "-q", "origin", "main:refs/heads/main");
+        nextTicket(direct.world, direct.work);
+
+        const { world, work } = person();
+        const branch = "stop-tracking";
+        watched(world, work, record, "switch", "-q", "-c", branch);
+        takeOut(world, work);
+        watched(world, work, record, "push", "-q", "origin", `${branch}:refs/heads/${branch}`);
+        humanMerges(world, branch);
+        aside(world, work, () => {
+          world.git(work, "switch", "-q", "main");
+          world.git(work, "pull", "-q", "--ff-only");
+        });
+        holdsText(work, record, "after the pull");
+        nextTicket(world, work);
+      });
+    }
   });
 });
 

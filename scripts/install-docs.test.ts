@@ -619,13 +619,37 @@ describe("install/README.md section 5 sets up the host for each branching model 
     const marker = guide.slice(guide.indexOf("**Keep `.grugops/install.json` out of git.**"));
     inOrder(marker.slice(0, marker.indexOf("The marker is removed only when")), [
       "Install writes no ignore rule for it.",
-      "The setup under `integration-branch` adds the line `.grugops/install.json` to `.gitignore` (section 5); otherwise add it yourself.",
-      "When git tracks the file already, also run `git rm --cached .grugops/install.json`.",
+      // Re-pinned 2026-12-30, plan 51-31 (51-WR-12): the setup adds the line after every answer, and one sentence says who takes a
+      // tracked file out.
+      "adds the line `.grugops/install.json` to `.gitignore`, whatever you answer there.",
+      "When git tracks the file already,",
+      "run `git rm --cached .grugops/install.json`,",
       "Another clone then loses the tracked copy with its next pull, so run the installer there again.",
       "When git refuses that pull because the file changed there, move the file aside, pull, and put it back.",
     ]);
     inOrder(read("CHANGELOG.md").replace(/\s+/g, " "), [
-      "Under `integration-branch` the files the installer changes for the setting go into the same pull request as the setting, but never `.grugops/install.json`: it holds the paths of your machine, and setup lets git ignore it.",
+      "Under `integration-branch` the files the installer changes for the setting go into the same pull request as the setting, but never `.grugops/install.json`: it holds the paths of your machine, and setup lets git ignore it, whatever the answer is.",
+    ]);
+  });
+
+  // Plan 51-31 (2026-12-30; WR-12): the ignore line after every answer. That only one answer takes a tracked file out is a planner's
+  // reading (PA-25). It is open.
+  it("51-WR-12: the guide says that the setup adds the ignore line whatever the answer is, what to do in an older project, and how a person takes a tracked file out under another model, and the changelog names the one setting that does it", () => {
+    const guide = lines.join(" ").replace(/\s+/g, " ");
+    const marker = guide.slice(guide.indexOf("**Keep `.grugops/install.json` out of git.**"));
+    inOrder(marker.slice(0, marker.indexOf("The marker is removed only when")), [
+      "Install writes no ignore rule for it.",
+      "The setup that an agent runs (Workflow 00 or 01) adds the line `.grugops/install.json` to `.gitignore`, whatever you answer there.",
+      "In a project that was set up before that, add it yourself.",
+      "When git tracks the file already, the setup takes it out under `integration-branch` only.",
+      "Otherwise do it yourself while no ticket is open: on the branch that tickets land on, run `git rm --cached .grugops/install.json`, add the line and commit both.",
+      "When that branch takes only pull requests, move the file out of the folder before you switch back to it, and put it back after the pull.",
+      "Another clone then loses the tracked copy with its next pull, so run the installer there again.",
+    ]);
+    inOrder(read("CHANGELOG.md").replace(/\s+/g, " "), [
+      "setup lets git ignore it, whatever the answer is.",
+      "A copy that git tracks already is taken out of git with the `integration-branch` setting only.",
+      "When an existing `develop` still holds that file,",
     ]);
   });
 
@@ -648,7 +672,8 @@ describe("install/README.md section 5 sets up the host for each branching model 
       "The same can come up when you later change the model or a branch name, or loosen a rule.",
     ]);
     inOrder(read("CHANGELOG.md").replace(/\s+/g, " "), [
-      "it holds the paths of your machine, and setup lets git ignore it.",
+      // Re-pinned 2026-12-30, plan 51-31 (51-WR-12): "whatever the answer is" follows, and a sentence on a tracked copy.
+      "it holds the paths of your machine, and setup lets git ignore it, whatever the answer is.",
       "When an existing `develop` still holds that file, setup moves the branch without a checkout, so yours stays, and a human takes the file out of the branch.",
     ]);
   });
