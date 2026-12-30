@@ -1,19 +1,43 @@
 ---
 phase: 51-branching-model
-fixed_at: 2026-12-29T01:00:19Z
+fixed_at: 2026-12-30T01:08:49Z
 review_path: .planning/phases/51-branching-model/51-REVIEW.md
 iteration: 1
-findings_in_scope: 7
-fixed: 7
+findings_in_scope: 3
+fixed: 3
 skipped: 0
 status: all_fixed
 ---
 
 # Phase 51: Code Review Fix Report
 
-The seven findings were fixed by plans 51-22 to 51-25. Each commit id below comes from the table "Fixes of the second gap round" in `51-GAP-FIXES.md`, which also holds each attack before and after the fix. "Fixed" means that the text or the code changed and that the attack was repeated with git, the parser or the installer. No agent was seen to follow the new texts.
+This report covers two rounds. The counts at the top are those of the third gap round, in which plans 51-27 and 51-28 fixed three findings. Their commit ids come from the table "Fixes of the third gap round" in `51-GAP-FIXES.md`, which also holds each attack before and after the fix. "Fixed" means that the text changed and that the attack was repeated with git or the installer. No agent was seen to follow the new texts.
+
+The same round fixed W-1 and W-2 of `51-SECURITY.md`. They are no review findings, so they have no entry here. Their rows are 51-W-1 and 51-W-2 in the same table.
+
+IN-02 is out of scope by the user's answer of 2026-12-29 (D-29) and stays open.
 
 ## Fixed Issues
+
+### WR-06: The setup commits `.grugops/install.json`, which the install guide says to keep out of git
+
+**Files modified:** `agent-factory/workflows/00-bootstrap-greenfield.md`, `agent-factory/workflows/21-integration-branch.md`, `install/README.md`, `CHANGELOG.md`
+**Commit:** 669d9990 (test: 2bb145ef)
+**Applied fix:** Under `integration-branch` the setup takes the installer's record out of the index, asks git about that very file, and adds the ignore line when git does not ignore it. It commits only once git ignores the file, so the record stays in the folder and out of the pull request.
+
+### WR-07: An old clone takes the former default branch, because the rule trusts a stale `origin/HEAD`
+
+**Files modified:** `agent-factory/workflows/05-pr-quality-gate.md`
+**Commit:** ebd60ea7 (test: fae97cda)
+**Applied fix:** Without a written `delivery.target` and without a local `main`, Workflow 05 step 7 asks the remote first, and the copies in the clone count only when it does not answer. A missing branch is made only after the question and the fetch both exit `0`.
+
+### WR-08: A new repository without an answer at setup still stops at its first ticket, and the way out it names does not work
+
+**Files modified:** `agent-factory/workflows/00-bootstrap-greenfield.md`, `agent-factory/workflows/05-pr-quality-gate.md`, `CHANGELOG.md`
+**Commit:** dc0099d2 (test: be15b5b5)
+**Applied fix:** In a repository with no commit yet, the setup gives a human the two commands for the first commit also after a mix and without an answer. The stop in Workflow 05 names a branch this clone has, and the one command that makes it.
+
+**The seven entries below are those of the second gap round.** The seven findings were fixed by plans 51-22 to 51-25. Each commit id below comes from the table "Fixes of the second gap round" in `51-GAP-FIXES.md`, which also holds each attack before and after the fix. "Fixed" means that the text or the code changed and that the attack was repeated with git, the parser or the installer. No agent was seen to follow the new texts.
 
 ### CR-01: A repository without the setting and without a local `main` can no longer start a ticket
 
