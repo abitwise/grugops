@@ -94,7 +94,7 @@ and this project aims to follow [Semantic Versioning 2.0.0](https://semver.org/s
   moves the branch without a checkout, so yours stays, and a human takes the file out of the branch.
   In a repository with no commit yet, setup asks a human for an empty first commit, except when the
   answer is `integration-branch`. So the branch that tickets land on exists, also when nobody answered
-  the question.
+  the question. When the remote has commits already, setup starts from those instead.
 
 ### Changed
 
