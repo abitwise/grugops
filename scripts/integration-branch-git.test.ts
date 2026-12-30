@@ -71,7 +71,9 @@
 // - the commit guard while no branch is checked out, in a repository without a commit, and in a rebase (51-33; 51-WR-15; planner's
 //   reading PA-28, open);
 // - the look at the index before each commit, in a project that was set up before the setup kept the record out (51-33; 51-W-5;
-//   planner's reading PA-29, open).
+//   planner's reading PA-29, open);
+// - a ticket branch from before the setup, which still tracks the installer's record: opened, left, cut beside and brought up to
+//   date without a loss of the person's file, up to its landing (51-34; 51-T-175, T-51-175; planner's readings PA-30 and PA-31, open).
 //
 // Git itself is under test here, not code of this repository, so no case was red before some code existed.
 //
@@ -102,7 +104,7 @@ interface GitCommand {
   /** The workflow that has to hold `text`. */
   readonly workflow: Workflow;
   /** The plan that puts `text` there and adds the check for it; "before 51" was there already. */
-  readonly plan: "before 51" | "51-04" | "51-05" | "51-06" | "51-07" | "51-09" | "51-13" | "51-14" | "51-15" | "51-16" | "51-17" | "51-18" | "51-19" | "51-22" | "51-23" | "51-24" | "51-25" | "51-27" | "51-28" | "51-30" | "51-31" | "51-33";
+  readonly plan: "before 51" | "51-04" | "51-05" | "51-06" | "51-07" | "51-09" | "51-13" | "51-14" | "51-15" | "51-16" | "51-17" | "51-18" | "51-19" | "51-22" | "51-23" | "51-24" | "51-25" | "51-27" | "51-28" | "51-30" | "51-31" | "51-33" | "51-34";
 }
 
 const COMMANDS = {
@@ -403,6 +405,16 @@ const COMMANDS = {
   humanCommitTakeOut: { text: 'git commit -m "chore: stop tracking the install record"', workflow: "21-integration-branch.md", plan: "51-30" },
   /** The end of that folder. */
   humanCloseFolder: { text: "git worktree remove <folder>", workflow: "21-integration-branch.md", plan: "51-30" },
+  /** Before the main checkout opens or cuts a branch: whether the checkout tracks the record, and whether `<ref>` does. */
+  checkoutTracks: { text: "git ls-files .grugops/install.json", workflow: "05-pr-quality-gate.md", plan: "51-34" },
+  refTracks: { text: "git ls-tree --name-only <ref> -- .grugops/install.json", workflow: "05-pr-quality-gate.md", plan: "51-34" },
+  /** The way off a checkout that tracks it. The file is moved aside before it and put back after it. */
+  leaveCheckout: { text: "git switch --detach <ref>", workflow: "05-pr-quality-gate.md", plan: "51-34" },
+  /** The new folder for a branch that tracks it, one for a new branch, the way out in that folder, and its end. */
+  openInFolder: { text: "git worktree add <folder> <branch>", workflow: "05-pr-quality-gate.md", plan: "51-34" },
+  cutInFolder: { text: "git worktree add -b <branch> <folder> <ref>", workflow: "05-pr-quality-gate.md", plan: "51-34" },
+  takeRecordOut: { text: "git rm .grugops/install.json", workflow: "05-pr-quality-gate.md", plan: "51-34" },
+  closeFolder: { text: "git worktree remove <folder>", workflow: "05-pr-quality-gate.md", plan: "51-34" },
 } as const satisfies Readonly<Record<string, GitCommand>>;
 
 type CommandName = keyof typeof COMMANDS;
@@ -897,6 +909,13 @@ describe("the commands these cases run stand in the workflow text (51-04)", () =
   it("51-WR-14: Workflow 00 holds the commands for the files that the person staged in a folder without a commit, and for a record that is staged only or has a staged change (51-33)", () => {
     const here = (Object.keys(COMMANDS) as CommandName[]).filter((name) => COMMANDS[name].plan === "51-33");
     expect(here).toHaveLength(8);
+    asWritten(here);
+  });
+
+  it("51-T-175: Workflow 05 holds the two questions about the installer's record, the way off a checkout, the new folder and its end, and the way out of a branch that keeps the record (51-34)", () => {
+    const here = (Object.keys(COMMANDS) as CommandName[]).filter((name) => COMMANDS[name].plan === "51-34");
+    expect(here).toHaveLength(7);
+    expect(here.filter((name) => COMMANDS[name].workflow === "05-pr-quality-gate.md")).toHaveLength(7);
     asWritten(here);
   });
 
@@ -4551,6 +4570,295 @@ describe("the installer's record stays out of git (51-28; 51-WR-06, BRANCH-09, T
     hostIsClean(world);
   };
 
+  // Plan 51-34 moved these five out of the describe of plan 51-31 unchanged.
+  /** The person's file has this text after `step`. */
+  const holdsText = (dir: string, text: string, step: string): void => {
+    expect(existsSync(join(dir, ...RECORD.split("/"))) ? textOf(dir, RECORD) : "the file is gone", step).toBe(text);
+  };
+  /** Runs git, wants exit 0, and compares the person's file after it. */
+  const watched = (world: World, dir: string, text: string, ...args: string[]): void => {
+    const answer = world.ask(dir, ...args);
+    expect(answer.status, `git ${args.join(" ")}: ${answer.out}`).toBe(0);
+    holdsText(dir, text, `git ${args.join(" ")}`);
+  };
+  const STYLES = {
+    ff: [["merge", "-q", "--ff-only"]],
+    squash: [["merge", "-q", "--squash"], ["commit", "-q", "-m", "land the ticket"]],
+    merge: [["merge", "-q", "--no-ff", "-m", "land the ticket"]],
+  } as const;
+  type Style = keyof typeof STYLES;
+  /** The landing of the ticket that is checked out on the local `target`. The person's file is compared after each command. */
+  const landWatched = (world: World, dir: string, target: string, style: Style, text: string): void => {
+    const tip = world.at(dir, "HEAD");
+    watched(world, dir, text, "switch", "-q", target);
+    const [first, ...rest] = STYLES[style];
+    watched(world, dir, text, ...first, tip);
+    for (const args of rest) watched(world, dir, text, ...args);
+  };
+
+  // Plan 51-34 (2026-12-30; T-51-175 of 51-SECURITY.md): a branch from before the setup still tracks the record. These helpers follow the
+  // paragraph on it in Workflow 05 step 7 sentence by sentence, and the person's file is compared after each command. Without the
+  // paragraph they do what the older text says: a plain switch, and `target` taken in where the branch is. That the agent takes such a
+  // branch through a new folder itself (PA-30), and that it takes the file out of a ticket that committed it (PA-31), are planner's
+  // readings. Both are open.
+  const ABOUT_OLDER = "An older branch that still tracks the installer's record.";
+  /** What the text says for each move of the agent. A sentence that is missing or worded in another way stops the case. */
+  const OLDER = {
+    first: "So ask first, before the main checkout opens an existing branch or a ticket's branch that you cut.",
+    exits: "Each prints the name when its side tracks the file, and any exit but `0` is a stop.",
+    start: "For a cut, also with `git switch -C`, it is the start.",
+    leave: "When only the checkout tracks it, commit the open work without that file. Then move the file out of the repository, run `git switch --detach <ref>`, and put the file back.",
+    folder: "When only `<ref>` tracks it, work in a new folder outside the repository, with `git worktree add <folder> <branch>`. For a new branch, that is `git worktree add -b <branch> <folder> <ref>`.",
+    compare: "In such a folder, and when the gate reaches this step, compare `refs/heads/<target>` and the ticket's branch with the second command.",
+    takeIn: "When only the branch tracks the file, take `target` into it in such a folder or in the ticket's own worktree.",
+    leaveFirst: "When the main checkout holds the branch, leave it first as above, with `refs/heads/<target>` as `<ref>`.",
+    out: "When git stops on that file, or the branch still tracks it afterwards, run `git rm .grugops/install.json` and commit, or continue the rebase.",
+    end: "Once the branch no longer tracks it, remove a folder you made with `git worktree remove <folder>`, and open the branch in the main checkout.",
+    own: "A ticket's own worktree keeps its branch.",
+  } as const;
+  type How = "merge" | "rebase";
+  interface OlderOptions {
+    /** The text of the person's file, which stays the same from here on. */
+    readonly text?: string;
+    /** The branch that tickets land on. */
+    readonly target?: string;
+    /** The kit's folder below the top folder, when it is not the top folder itself. */
+    readonly sub?: string;
+  }
+
+  /** An agent whose main checkout is `dir`, the folder with the person's record. */
+  const agentIn = (world: World, dir: string, { text = recordOf("a"), target = "develop", sub = "." }: OlderOptions = {}) => {
+    const about = GATE.split(/\r?\n/).find((l) => l.startsWith(`   **${ABOUT_OLDER}**`)) ?? "";
+    const says = (part: keyof typeof OLDER): void => {
+      if (!about.includes(OLDER[part])) throw new Error(`Workflow 05 does not say "${OLDER[part]}"`);
+    };
+    const landing = `refs/heads/${target}`;
+    const did: string[] = [];
+    const folders = new Map<string, string>();
+    let made = 0;
+
+    const answer = (cwd: string, args: readonly string[]): Answer => {
+      const got = world.ask(cwd, ...args);
+      holdsText(dir, text, `git ${args.join(" ")}`);
+      return got;
+    };
+    const wants0 = (cwd: string, ...args: string[]): void => {
+      const got = answer(cwd, args);
+      expect(got.status, `git ${args.join(" ")}: ${got.out}`).toBe(0);
+    };
+    const runs = (cwd: string, name: CommandName, more: Readonly<Record<string, string>> = {}): void => {
+      asWritten([name]);
+      wants0(cwd, ...argsOf(COMMANDS[name].text, { "<target>": target, ...more }));
+    };
+    const checkedOut = (): string => world.ask(dir, "symbolic-ref", "--quiet", "--short", "HEAD").out;
+
+    /** The two questions, with the commands that the text gives. Any exit but `0` is a stop. */
+    const commands = /Run `(git [^`]+)` and `(git [^`]+)`\. `<ref>` is the full name of the existing branch, local or remote\./.exec(about);
+    const prints = (cwd: string, which: 1 | 2, ref = ""): boolean => {
+      says("exits");
+      const command = commands?.[which];
+      if (command === undefined) throw new Error("Workflow 05 does not name the two questions");
+      const got = world.read(cwd, ...argsOf(command, { "<ref>": ref }));
+      holdsText(dir, text, command);
+      if (got.status !== 0) throw new Error(`a stop: \`${command}\` exits ${got.status}, with "${ref}" as <ref>`);
+      return got.out !== "";
+    };
+
+    /** The look of the commit convention before a commit, and its way out. */
+    const look = (cwd: string): void => {
+      if (indexLook(world, cwd) === "") return;
+      did.push("the look named the file");
+      // The ignore line that the way out can add goes into the same commit.
+      if (settle(world, cwd).did.includes("line added")) world.git(cwd, "add", "--", IGNORE);
+      holdsText(dir, text, "the way out of the look");
+      expect(indexLook(world, cwd)).toBe("");
+    };
+    /** The open work goes into a commit on its branch, or on a new working branch where section (a) of the convention wants one. */
+    const commitOpenWork = (): void => {
+      const paths = world.git(dir, "ls-files", "--modified", "--others", "--exclude-standard").split(/\r?\n/).filter((l) => l !== "" && l !== RECORD);
+      if (paths.length === 0) return;
+      if (["", "main", target].includes(checkedOut())) wants0(dir, "switch", "-q", "-c", "grugops/open-work");
+      world.git(dir, "add", "--", ...paths);
+      look(dir);
+      wants0(dir, "commit", "-q", "-m", "the open work");
+      did.push("open work committed");
+    };
+    /**
+     * The way off a checkout that tracks the file. Git removes the folder `.grugops` with its last file, so `aside` makes it again where
+     * the text says to put the file back.
+     */
+    const leaveFor = (ref: string): void => {
+      says("leave");
+      commitOpenWork();
+      asWritten(["leaveCheckout"]);
+      aside(world, dir, () => {
+        const got = world.run(dir, "leaveCheckout", { "<ref>": ref });
+        expect(got.status, got.out).toBe(0);
+      });
+      holdsText(dir, text, `git switch --detach ${ref}, with the file moved aside`);
+      did.push("left the checkout");
+    };
+    const newFolder = (branch: string): string => {
+      says("folder");
+      const folder = join(world.base, `older-${++made}`);
+      folders.set(branch, folder);
+      did.push("new folder");
+      return folder;
+    };
+
+    /** Takes the landing branch into `branch` in the folder `cwd`, with a commit for each stop. */
+    const takeTargetIn = (cwd: string, branch: string, how: How): void => {
+      const takeOut = (): void => {
+        says("out");
+        runs(cwd, "takeRecordOut");
+        did.push("taken out");
+      };
+      let got = answer(cwd, how === "rebase" ? ["rebase", "-q", landing] : ["merge", "-q", "--no-edit", landing]);
+      for (let stops = 1; got.status !== 0; stops++) {
+        const stoppedOn = new Set(world.git(cwd, "diff", "--name-only", "--relative", "--diff-filter=U").split(/\r?\n/).filter((l) => l !== ""));
+        if (stops > 5 || stoppedOn.size === 0) throw new Error(`the ${how} does not end: ${got.out}`);
+        for (const path of stoppedOn) {
+          if (path === RECORD) {
+            takeOut();
+          } else {
+            put(cwd, path, `both, after stop ${stops}\n`);
+            world.git(cwd, "add", "--", path);
+          }
+        }
+        look(cwd);
+        got = answer(cwd, how === "rebase" ? ["-c", "core.editor=true", "rebase", "--continue"] : ["commit", "-q", "--no-edit"]);
+      }
+      did.push(how === "rebase" ? "rebased" : "merged");
+      if (about !== "" && prints(cwd, 2, `refs/heads/${branch}`)) {
+        takeOut();
+        look(cwd);
+        wants0(cwd, "commit", "-q", "-m", "chore: stop tracking the install record");
+      }
+    };
+
+    /** The comparison in the new folder and at the gate. `own` is the ticket's own worktree, which Workflow 17 made. */
+    const compare = (branch: string, how: How, own?: string): void => {
+      if (about === "") {
+        takeTargetIn(folders.get(branch) ?? own ?? dir, branch, how);
+        return;
+      }
+      says("compare");
+      const [ofTarget, ofBranch] = [landing, `refs/heads/${branch}`].map((ref) => prints(dir, 2, ref));
+      if (!ofBranch || ofTarget) return;
+      says("takeIn");
+      let where = folders.get(branch) ?? own;
+      if (where === undefined) {
+        if (checkedOut() === branch) {
+          says("leaveFirst");
+          leaveFor(landing);
+        }
+        where = newFolder(branch);
+        runs(dir, "openInFolder", { "<folder>": where, "<branch>": branch });
+      }
+      takeTargetIn(join(where, sub), branch, how);
+      if (own !== undefined && about.includes(OLDER.own)) return;
+      says("end");
+      if (folders.has(branch)) {
+        runs(dir, "closeFolder", { "<folder>": where });
+        folders.delete(branch);
+        did.push("folder removed");
+      }
+      open(branch, how);
+    };
+
+    /** The main checkout opens the existing branch `branch`. `ref` is the remote copy when only the host has it. */
+    const open = (branch: string, how: How, ref = `refs/heads/${branch}`): void => {
+      if (about !== "") {
+        says("first");
+        const [here, there] = [prints(dir, 1), prints(dir, 2, ref)];
+        if (here && !there) leaveFor(ref);
+        if (!here && there) {
+          runs(dir, "openInFolder", { "<folder>": newFolder(branch), "<branch>": branch });
+          compare(branch, how);
+          return;
+        }
+      }
+      wants0(dir, "switch", "-q", branch);
+      did.push(`opened ${branch}`);
+    };
+
+    /** Workflow 04 step 5 cuts the ticket's branch `branch` from the landing branch, or cuts it again with `git switch -C`. */
+    const cut = (branch: string, name: "startTicketBranch" | "recreate" = "startTicketBranch"): void => {
+      if (about !== "" && TICKET.includes("Before you cut or open a branch here, ask for the installer's record as Workflow 05 step 7 says.")) {
+        says("first");
+        const ref = about.includes(OLDER.start) ? landing : `refs/heads/${branch}`;
+        const [here, there] = [prints(dir, 1), prints(dir, 2, ref)];
+        if (here && !there) leaveFor(ref);
+        if (!here && there) {
+          runs(dir, "cutInFolder", { "<folder>": newFolder(branch), "<branch>": branch, "<ref>": ref });
+          compare(branch, "rebase");
+          return;
+        }
+      }
+      runs(dir, name, { "<branch>": branch });
+      did.push(`cut ${branch}`);
+    };
+
+    /** The gate's records and the landing in the folder `cwd`, by default the main checkout. */
+    const lands = (branch: string, style: Style, cwd = dir): void => {
+      put(cwd, `.grugops/context/${branch.split("/").join("-")}/1.md`, "a note of the gate\n");
+      world.git(cwd, "add", "--", ".grugops");
+      look(cwd);
+      wants0(cwd, "commit", "-q", "-m", "chore: the gate's records");
+      expect(world.git(cwd, "status", "--porcelain"), "the status before the landing").toBe("");
+      if (world.ask(cwd, "merge-base", "--is-ancestor", landing, "HEAD").status !== 0) wants0(cwd, "merge", "-q", "--no-edit", landing);
+      expect(world.git(cwd, "worktree", "list", "--porcelain").split(/\r?\n/), "no folder holds the landing branch").not.toContain(`branch ${landing}`);
+      const tip = world.at(cwd, "HEAD");
+      wants0(cwd, "switch", "-q", target);
+      const [first, ...rest] = STYLES[style];
+      wants0(cwd, ...first, tip);
+      for (const args of rest) wants0(cwd, ...args);
+      wants0(cwd, "push", "-q", "origin", `${landing}:${landing}`);
+      if (target === "develop") hostIsClean(world);
+    };
+    return { did, folders, open, cut, compare, lands, commitOpenWork };
+  };
+
+  const OLDER_TICKET = "grugops/ticket-to-pr-T-0";
+  const NEW_TICKET = "grugops/ticket-to-pr-T-9";
+  interface InFlight extends Before {
+    /** What the older ticket committed, one commit for each entry. */
+    readonly commits?: readonly Files[];
+    /** Whether the older ticket is on the host already. */
+    readonly pushed?: boolean;
+    /** Whether the setup is only at case (d): `develop` still tracks the record, and the human did not act yet. */
+    readonly waits?: boolean;
+  }
+  /** A project that adopts the model while the older ticket is open. The main checkout holds the person's record, and git ignores it there. */
+  const inFlight = ({ onBase = true, own = [], commits = [{ "t-0.txt": "ticket 0\n" }], pushed = false, waits = false }: InFlight = {}): { readonly world: World; readonly work: string } => {
+    const { world, work } = existing({
+      onBase,
+      own,
+      first: (w, dir) => {
+        w.git(dir, "switch", "-q", "--no-track", "-c", OLDER_TICKET, BASE);
+        for (const files of commits) w.commit(dir, files, "work on T-0");
+        if (pushed) w.git(dir, "push", "-q", "origin", `${OLDER_TICKET}:refs/heads/${OLDER_TICKET}`);
+      },
+    });
+    expect(upToTheSync(world, work).due).toBe(waits);
+    if (!waits) checksAndPush(world, work);
+    kept(world, work);
+    return { world, work };
+  };
+  /** The main checkout stands on `branch`, as in a clone that was on it when the project took the model. `text` is null for the tracked copy. */
+  const standOn = (work: string, world: World, branch: string, text: string | null): void => {
+    rmSync(join(work, ...RECORD.split("/")));
+    world.git(work, "switch", "-q", branch);
+    if (text !== null) put(work, RECORD, text);
+  };
+  /** Another ticket that landed on `develop`, from a folder of its own. */
+  const landedBeside = (world: World, work: string, files: Files): void => {
+    const folder = join(world.base, "beside");
+    world.git(work, "worktree", "add", "-q", folder, "develop");
+    world.commit(folder, files, "land another ticket");
+    world.git(work, "worktree", "remove", folder);
+  };
+
   it("51-WR-06: nothing below `.grugops/` is tracked: `git status --porcelain` names the folder alone, the question about the file exits 1, and after the ignore line the commit leaves the record out", () => {
     const { world, work } = configured({ [SETTINGS]: INSTALLED[SETTINGS] });
     expect(status(world, work)).toBe(`M ${SETTINGS}; ?? .grugops/`);
@@ -4941,7 +5249,7 @@ describe("the installer's record stays out of git (51-28; 51-WR-06, BRANCH-09, T
         return { world, work };
       };
       // Opened here instead, which the text forbids: the old copy replaces the file, the way back deletes it, and git says nothing.
-      // Nothing stops an agent that does it all the same (T-51-175, open).
+      // Since plan 51-34 the text asks before a branch opens here (T-51-175, the cases that start with "51-T-175: ").
       const here = withTicket();
       expect(here.world.ask(here.work, "switch", "-q", branch)).toEqual({ status: 0, out: "" });
       expect(textOf(here.work, RECORD)).toBe(recordOf("old"));
@@ -4978,30 +5286,6 @@ describe("the installer's record stays out of git (51-28; 51-WR-06, BRANCH-09, T
     /** The guide of the installer, on one line. */
     const GUIDE = readFileSync(join(import.meta.dirname, "..", "install", "README.md"), "utf8").replace(/\s+/g, " ");
 
-    /** The person's file has this text after `step`. */
-    const holdsText = (dir: string, text: string, step: string): void => {
-      expect(existsSync(join(dir, ...RECORD.split("/"))) ? textOf(dir, RECORD) : "the file is gone", step).toBe(text);
-    };
-    /** Runs git, wants exit 0, and compares the person's file after it. */
-    const watched = (world: World, dir: string, text: string, ...args: string[]): void => {
-      const answer = world.ask(dir, ...args);
-      expect(answer.status, `git ${args.join(" ")}: ${answer.out}`).toBe(0);
-      holdsText(dir, text, `git ${args.join(" ")}`);
-    };
-    const STYLES = {
-      ff: [["merge", "-q", "--ff-only"]],
-      squash: [["merge", "-q", "--squash"], ["commit", "-q", "-m", "land the ticket"]],
-      merge: [["merge", "-q", "--no-ff", "-m", "land the ticket"]],
-    } as const;
-    type Style = keyof typeof STYLES;
-    /** The landing of the ticket that is checked out on the local `target`. The person's file is compared after each command. */
-    const landWatched = (world: World, dir: string, target: string, style: Style, text: string): void => {
-      const tip = world.at(dir, "HEAD");
-      watched(world, dir, text, "switch", "-q", target);
-      const [first, ...rest] = STYLES[style];
-      watched(world, dir, text, ...first, tip);
-      for (const args of rest) watched(world, dir, text, ...args);
-    };
     /** A ticket's branch cut from the full name `from`, with one commit. */
     const ticketFrom = (world: World, dir: string, id: string, from: string, text: string): void => {
       watched(world, dir, text, "switch", "-q", "--no-track", "-c", `grugops/ticket-to-pr-${id}`, from);
@@ -5189,7 +5473,8 @@ describe("the installer's record stays out of git (51-28; 51-WR-06, BRANCH-09, T
           watched(world, work, record, ...argsOf(COMMANDS.pushTicket.text, { "<branch>": guard }));
           leaveSetting();
 
-          // The pull request waits, and a ticket is cut from `main`. It is not opened again below: that is the open limit (T-51-175).
+          // The pull request waits, and a ticket is cut from `main`. It is not opened again here; the cases of plan 51-34 that start
+          // with "51-T-175: " do that.
           ticketFrom(world, work, "T-0", MAIN, record);
 
           humanMerges(world, guard);
@@ -5348,6 +5633,284 @@ describe("the installer's record stays out of git (51-28; 51-WR-06, BRANCH-09, T
         expect(world.git(work, "diff", "--cached", "--name-only")).toBe(NOTE);
         expect(indexLook(world, work)).toBe("");
       }
+    });
+  });
+
+  // Plan 51-34 (2026-12-30; T-51-175 of 51-SECURITY.md): tickets in flight are the ordinary case when a project adopts the model.
+  describe("a branch from before the setup that still tracks the record (51-34; 51-T-175, T-51-175, T-51-181, T-51-188, BRANCH-05, BRANCH-06)", () => {
+    it("51-T-175: the attack: a plain switch to an older ticket replaces the person's file, and a plain merge of `develop` or the way back deletes it, each with exit 0 and an empty status", () => {
+      for (const next of [["merge", "-q", "--no-edit", DEVELOP], ["rebase", "-q", DEVELOP], ["switch", "-q", "develop"]]) {
+        const { world, work } = inFlight();
+        expect(world.ask(work, "switch", "-q", OLDER_TICKET)).toEqual({ status: 0, out: "" });
+        expect(textOf(work, RECORD)).toBe(recordOf("old"));
+        expect(status(world, work)).toBe("nothing");
+        expect(world.ask(work, ...next).status, next.join(" ")).toBe(0);
+        expect(existsSync(join(work, ...RECORD.split("/"))), next.join(" ")).toBe(false);
+        expect(status(world, work)).toBe("nothing");
+      }
+    });
+
+    for (const [style, how, pushed] of [["ff", "rebase", false], ["squash", "merge", true], ["merge", "merge", true]] as const) {
+      it(`51-T-175: a ticket in flight that was ${pushed ? "pushed takes `develop` in with a merge" : "never pushed takes `develop` in with a rebase"} in a new folder, opens here and lands with \`${style}\`; the person's file has its text after each command (PA-30, open)`, () => {
+        const { world, work } = inFlight({ pushed });
+        const agent = agentIn(world, work);
+        agent.open(OLDER_TICKET, how);
+        expect(agent.did).toEqual(["new folder", how === "rebase" ? "rebased" : "merged", "folder removed", `opened ${OLDER_TICKET}`]);
+        kept(world, work);
+        if (pushed) expect(world.run(work, "pushTicket", { "<branch>": OLDER_TICKET }).status, "no force is needed").toBe(0);
+        agent.compare(OLDER_TICKET, how);
+        agent.lands(OLDER_TICKET, style);
+        expect(world.show(world.host, DEVELOP, "t-0.txt")).toBe("ticket 0");
+        kept(world, work);
+      });
+    }
+
+    for (const [state, text, how, style] of [
+      ["differs from the tracked copy", recordOf("a"), "merge", "squash"],
+      ["is equal to the tracked copy", null, "rebase", "merge"],
+    ] as const) {
+      it(`51-T-175: the older ticket is checked out here when the gate takes \`develop\` in, with open work and a file that ${state}: the work is committed first and lands, and the file stays`, () => {
+        const { world, work } = inFlight();
+        standOn(work, world, OLDER_TICKET, text);
+        writeFileSync(join(work, "t-0.txt"), "ticket 0, open work\n");
+        put(work, "t-0-new.txt", "a new file\n");
+        const agent = agentIn(world, work, { text: text ?? recordOf("old") });
+        // The gate runs on a commit, so the engineer's work is committed before it. The text says it again for a branch that is left.
+        agent.compare(OLDER_TICKET, how);
+        expect(agent.did).toEqual(["open work committed", "left the checkout", "new folder", how === "rebase" ? "rebased" : "merged", "folder removed", `opened ${OLDER_TICKET}`]);
+        kept(world, work, text ?? recordOf("old"));
+        agent.lands(OLDER_TICKET, style);
+        expect(world.show(world.host, DEVELOP, "t-0.txt")).toBe("ticket 0, open work");
+        expect(world.show(world.host, DEVELOP, "t-0-new.txt")).toBe("a new file");
+      });
+    }
+
+    it("51-T-175: an older branch without a commit of its own: the rebase in the new folder gives the commit of `develop`, and the branch opens here", () => {
+      const { world, work } = inFlight({ commits: [] });
+      const agent = agentIn(world, work);
+      agent.open(OLDER_TICKET, "rebase");
+      expect(world.at(work, OLDER_TICKET)).toBe(world.at(work, DEVELOP));
+      agent.lands(OLDER_TICKET, "ff");
+      kept(world, work);
+    });
+
+    it("51-T-175: only the host has the older branch: the question reads the remote copy, and the new folder makes the local branch", () => {
+      const { world, work } = inFlight({ pushed: true });
+      world.git(work, "branch", "-q", "-D", OLDER_TICKET);
+      const agent = agentIn(world, work);
+      agent.open(OLDER_TICKET, "merge", `refs/remotes/origin/${OLDER_TICKET}`);
+      expect(world.run(work, "pushTicket", { "<branch>": OLDER_TICKET }).status).toBe(0);
+      agent.lands(OLDER_TICKET, "squash");
+      expect(world.show(world.host, DEVELOP, "t-0.txt")).toBe("ticket 0");
+    });
+
+    it("51-T-175: the older ticket has a worktree of its own: `develop` goes in there, that worktree keeps the branch, and the ticket lands from it; the main checkout is not touched", () => {
+      const { world, work } = inFlight();
+      const own = join(work, ".claude", "worktrees", "T-0");
+      appendFileSync(join(work, ".git", "info", "exclude"), ".claude/worktrees/\n");
+      world.git(work, "worktree", "add", "-q", own, OLDER_TICKET);
+      const before = world.git(work, "rev-parse", "--abbrev-ref", "HEAD");
+      const agent = agentIn(world, work);
+      agent.compare(OLDER_TICKET, "merge", own);
+      expect(agent.did).toEqual(["merged"]);
+      expect(world.git(own, "rev-parse", "--abbrev-ref", "HEAD")).toBe(OLDER_TICKET);
+      expect(world.ask(work, "switch", "-q", OLDER_TICKET).status, "git holds a branch in one folder only").toBe(128);
+      agent.lands(OLDER_TICKET, "squash", own);
+      expect(world.show(world.host, DEVELOP, "t-0.txt")).toBe("ticket 0");
+      expect(world.git(work, "rev-parse", "--abbrev-ref", "HEAD")).toBe(before);
+      kept(world, work);
+    });
+
+    it("51-T-175: a new ticket is cut from `develop` while an older ticket with open work is checked out here: the work is committed on its branch, the file stays, and the older ticket opens and lands here later", () => {
+      for (const text of [recordOf("a"), recordOf("old")]) {
+        const { world, work } = inFlight();
+        standOn(work, world, OLDER_TICKET, text);
+        writeFileSync(join(work, "t-0.txt"), "ticket 0, open work\n");
+        const agent = agentIn(world, work, { text });
+        agent.cut(NEW_TICKET);
+        expect(agent.did).toEqual(["open work committed", "left the checkout", `cut ${NEW_TICKET}`]);
+        expect(world.show(work, OLDER_TICKET, "t-0.txt")).toBe("ticket 0, open work");
+        world.commit(work, { "t-9.txt": "ticket 9\n" }, "work on T-9");
+        agent.lands(NEW_TICKET, "squash");
+        agent.open(OLDER_TICKET, "merge");
+        agent.lands(OLDER_TICKET, "merge");
+        expect(world.show(world.host, DEVELOP, "t-9.txt")).toBe("ticket 9");
+        expect(world.show(world.host, DEVELOP, "t-0.txt")).toBe("ticket 0, open work");
+      }
+    });
+
+    it("51-T-175: the same while an old local `main` is checked out: the file stays, and open work goes onto a working branch, not onto `main`", () => {
+      for (const [text, open] of [[recordOf("a"), true], [recordOf("old"), false]] as const) {
+        const { world, work } = inFlight();
+        standOn(work, world, "main", text);
+        const main = world.at(work, MAIN);
+        if (open) put(work, "idea.md", "an idea\n");
+        const agent = agentIn(world, work, { text });
+        agent.cut(NEW_TICKET);
+        expect(agent.did).toEqual([...(open ? ["open work committed"] : []), "left the checkout", `cut ${NEW_TICKET}`]);
+        expect(world.at(work, MAIN)).toBe(main);
+        if (open) expect(world.show(work, "grugops/open-work", "idea.md")).toBe("an idea");
+        world.commit(work, { "t-9.txt": "ticket 9\n" }, "work on T-9");
+        agent.lands(NEW_TICKET, "ff");
+      }
+    });
+
+    it("51-T-175: `develop` still tracks the record, before the human's commands of case (d): an older and a new ticket go on in folders of their own, and after the human both open and land here", () => {
+      const { world, work } = inFlight({ own: [OWN], waits: true });
+      const agent = agentIn(world, work);
+      agent.open(OLDER_TICKET, "rebase");
+      agent.cut(NEW_TICKET);
+      expect(agent.did).toEqual(["new folder", "new folder"]);
+      const folder = agent.folders.get(NEW_TICKET) ?? "no folder";
+      world.commit(folder, { "t-9.txt": "ticket 9\n" }, "work on T-9");
+      // The gate reaches the step while `develop` still tracks the file: both sides track it, so both tickets stay where they are.
+      for (const branch of [OLDER_TICKET, NEW_TICKET]) agent.compare(branch, "rebase");
+      expect(agent.folders.size).toBe(2);
+      kept(world, work);
+
+      expect(humanTakesItOut(world, work)).toBe("by the two commands");
+      checksAndPush(world, work);
+      agent.compare(NEW_TICKET, "rebase");
+      agent.lands(NEW_TICKET, "squash");
+      agent.compare(OLDER_TICKET, "rebase");
+      agent.lands(OLDER_TICKET, "ff");
+      expect(agent.folders.size).toBe(0);
+      for (const [path, was] of [["t-9.txt", "ticket 9"], ["t-0.txt", "ticket 0"], ["own.txt", "work from before the model"]]) expect(world.show(world.host, DEVELOP, path as string)).toBe(was);
+      kept(world, work);
+    });
+
+    it("51-T-175: a tool made the ticket's branch from an older default branch, and Workflow 04 cuts it again with `git switch -C`: an equal file stays, and a file that differs shows in the status, which is a stop", () => {
+      for (const text of [recordOf("old"), recordOf("a")]) {
+        const { world, work } = inFlight({ commits: [] });
+        standOn(work, world, OLDER_TICKET, text);
+        expect(world.run(work, "startHoldsTarget").status).toBe(1);
+        expect(world.run(work, "startList")).toEqual({ status: 0, out: "" });
+        if (text === recordOf("a")) {
+          expect(TICKET.includes("When the status prints anything, keep the branch, commit nothing, and stop."), "Workflow 04 stops there").toBe(true);
+          expect(status(world, work)).toBe(`M ${RECORD}`);
+          continue;
+        }
+        expect(status(world, work)).toBe("nothing");
+        const agent = agentIn(world, work, { text });
+        agent.cut(OLDER_TICKET, "recreate");
+        expect(world.run(work, "startHoldsTarget").status).toBe(0);
+        world.commit(work, { "t-0.txt": "ticket 0\n" }, "work on T-0");
+        agent.lands(OLDER_TICKET, "squash");
+      }
+    });
+
+    it("51-T-175: the first ticket of a clean project: the questions go to the checkout and to the start, not to a branch that does not exist yet; each exits 0, no folder is made, and the ticket lands (BRANCH-06, T-51-188)", () => {
+      const { world, work } = configured(INSTALLED);
+      expect(keepOut(world, work).committed).toBe(true);
+      finish(world, work);
+      expect(world.run(work, "refTracks", { "<ref>": `refs/heads/${NEW_TICKET}` }).status, "the name of the new branch").toBe(128);
+      const agent = agentIn(world, work);
+      agent.cut(NEW_TICKET);
+      expect(agent.did).toEqual([`cut ${NEW_TICKET}`]);
+      world.commit(work, { "t-9.txt": "ticket 9\n" }, "work on T-9");
+      agent.compare(NEW_TICKET, "rebase");
+      agent.lands(NEW_TICKET, "squash");
+      expect(world.show(world.host, DEVELOP, "t-9.txt")).toBe("ticket 9");
+      expect(agent.folders.size).toBe(0);
+      kept(world, work);
+    });
+
+    it("51-T-175: no branch tracks the record: an older ticket opens here as before, without a folder (BRANCH-06)", () => {
+      const { world, work } = inFlight({ onBase: false });
+      const agent = agentIn(world, work);
+      agent.open(OLDER_TICKET, "merge");
+      expect(agent.did).toEqual([`opened ${OLDER_TICKET}`]);
+      // That branch has no ignore line yet, so the look before the commit names the file, and the ticket carries the line (PA-29, open).
+      agent.compare(OLDER_TICKET, "merge");
+      agent.lands(OLDER_TICKET, "squash");
+      expect(agent.did).toEqual([`opened ${OLDER_TICKET}`, "the look named the file"]);
+      kept(world, work);
+    });
+
+    it("51-T-175: every branch tracks the record, as under `trunk`: both answers are the same, no folder is made, and the person's text stays and shows as changed (BRANCH-06; PA-25, open)", () => {
+      const world = new World({ "readme.txt": "start\n", ...INSTALLED, ...OLD_RECORD });
+      const work = world.clone("work");
+      world.git(work, "branch", "-q", OLDER_TICKET);
+      put(work, RECORD, recordOf("a"));
+      const agent = agentIn(world, work, { target: "main" });
+      agent.open(OLDER_TICKET, "rebase");
+      agent.compare(OLDER_TICKET, "rebase");
+      agent.cut(NEW_TICKET);
+      expect(agent.did).toEqual([`opened ${OLDER_TICKET}`, `cut ${NEW_TICKET}`]);
+      expect(status(world, work)).toBe(`M ${RECORD}`);
+    });
+
+    for (const [state, onBase, first] of [
+      ["added the record itself beside a `develop` that never had it", false, { [RECORD]: recordOf("ticket") }],
+      ["changed the record while `develop` took it out", true, { [RECORD]: recordOf("ticket") }],
+    ] as const) {
+      for (const how of ["merge", "rebase"] as const) {
+        for (const conflict of [false, true]) {
+          it(`51-T-175: a ticket ${state}, with a ${how}${conflict ? " that also stops on another file" : ""}: \`git rm\` in the new folder ends it, the branch opens and lands here, and \`develop\` holds no record (PA-31, open)`, () => {
+            const { world, work } = inFlight({
+              onBase,
+              commits: [
+                { ...first, "t-0.txt": "ticket 0\n", ...(conflict ? { "readme.txt": "the ticket\n" } : {}) },
+                { [RECORD]: recordOf("ticket", ', "rules": 2') },
+              ],
+            });
+            if (conflict) landedBeside(world, work, { "readme.txt": "another ticket\n" });
+            const agent = agentIn(world, work);
+            agent.open(OLDER_TICKET, how);
+            expect(agent.did.filter((step) => step === "taken out").length, "the `git rm` of the text ran").toBeGreaterThan(0);
+            kept(world, work);
+            agent.lands(OLDER_TICKET, "squash");
+            expect(world.show(world.host, DEVELOP, "t-0.txt")).toBe("ticket 0");
+            kept(world, work);
+          });
+        }
+      }
+    }
+
+    it("51-T-175: the kit in a subfolder: both questions run in the kit's folder and find its record, and with `--full-tree` the second one finds nothing", () => {
+      const path = `kit/${RECORD}`;
+      const world = new World({ "readme.txt": "start\n", [path]: recordOf("old") });
+      const top = world.clone("work");
+      const kit = join(top, "kit");
+      world.git(top, "branch", "-q", OLDER_TICKET);
+      world.git(top, "switch", "-q", "--no-track", "-c", "develop", BASE);
+      world.git(top, "rm", "-q", "--cached", "--", path);
+      world.commit(top, { "kit/.gitignore": `${RECORD}\n` }, "chore: stop tracking the install record");
+      put(top, path, recordOf("a"));
+      expect(world.git(kit, "ls-tree", "--full-tree", "--name-only", OLDER_TICKET, "--", RECORD)).toBe("");
+      const agent = agentIn(world, kit, { sub: "kit" });
+      agent.open(OLDER_TICKET, "merge");
+      expect(agent.did).toEqual(["new folder", "merged", "folder removed", `opened ${OLDER_TICKET}`]);
+      expect(textOf(top, path)).toBe(recordOf("a"));
+      expect(status(world, top)).toBe("nothing");
+    });
+
+    it("51-T-175: under `flow: pr` the ticket is brought up to date the same way, its push needs no force, and after a human's merge on the host no branch there that work lands on holds the record", () => {
+      const { world, work } = inFlight({ pushed: true });
+      const agent = agentIn(world, work);
+      agent.open(OLDER_TICKET, "merge");
+      expect(world.run(work, "pushTicket", { "<branch>": OLDER_TICKET }).status).toBe(0);
+      const human = join(world.base, "human");
+      world.git(human, "fetch", "-q", "origin");
+      world.git(human, "switch", "-q", "-c", "develop", ON_REMOTE);
+      world.git(human, "merge", "-q", "--no-ff", "-m", "merge T-0", `origin/${OLDER_TICKET}`);
+      world.git(human, "push", "-q", "origin", `develop:${DEVELOP}`);
+      hostIsClean(world);
+      expect(world.show(world.host, DEVELOP, "t-0.txt")).toBe("ticket 0");
+      fetchBoth(world, work);
+      expect(world.run(work, "takeTargetElsewhere").status).toBe(0);
+      agent.open("develop", "merge");
+      kept(world, work);
+    });
+
+    it("51-T-175: a merge in progress in the main checkout: git refuses the way off with exit 128, and the file is put back with its text", () => {
+      const { world, work } = inFlight({ commits: [{ "readme.txt": "the ticket\n" }] });
+      landedBeside(world, work, { "readme.txt": "another ticket\n" });
+      standOn(work, world, OLDER_TICKET, recordOf("a"));
+      aside(world, work, () => expect(world.ask(work, "merge", "-q", DEVELOP).status).toBe(1));
+      asWritten(["leaveCheckout"]);
+      aside(world, work, () => expect(world.run(work, "leaveCheckout", { "<ref>": DEVELOP }).status).toBe(128));
+      expect(textOf(work, RECORD)).toBe(recordOf("a"));
     });
   });
 
@@ -5540,6 +6103,38 @@ describe("the installer's record stays out of git (51-28; 51-WR-06, BRANCH-09, T
       world.git(work, "remote", "set-url", "origin", join(world.base, "gone.git"));
       expect(begin(world, work)).toBe("it has a commit");
     });
+
+    // Plan 51-34 (2026-12-30; T-51-188): the convention's sentence on an older branch speaks of an existing one. A new branch of another
+    // workflow is not asked for, so no question stops an agent where `HEAD` has no commit.
+    for (const host of [null, "a remote with commits"] as const) {
+      it(`51-T-175: a folder without a commit${host === null ? ", in a new repository" : ` beside ${host}`}: section (a) of the commit convention stops nothing on the way to the first commit, which stands on the working branch without the record (T-51-188)`, () => {
+        const world = new World(PROJECT);
+        const dir = folder(world, "main", host === null ? null : world.host);
+        // The guard: `HEAD` with exit 128 is a repository without a commit, not a folder without a branch.
+        expect(world.read(dir, "rev-parse", "--abbrev-ref", "HEAD")).toEqual({ status: 128, out: "HEAD" });
+        expect(CONVENTION.includes("When the command prints `HEAD` and exits `0`, no branch is checked out."), "the guard names exit 0").toBe(true);
+        // Its pointer to Workflow 05: which branch it is asked for. The questions are those of the paragraph there.
+        const pointer = /Before you open (an existing|another) branch in the main checkout, do what Workflow 05 step 7 says about the installer's record\./.exec(CONVENTION);
+        expect(pointer, "the pointer of the convention").not.toBeNull();
+        if (pointer?.[1] !== "an existing") agentIn(world, dir).open(guard, "merge");
+        // The first question answers without a commit all the same.
+        const first = /Run `(git [^`]+)` and `git [^`]+`\. `<ref>` is the full name/.exec(GATE)?.[1] ?? "git no question";
+        expect(world.read(dir, ...argsOf(first)), first).toEqual({ status: 0, out: "" });
+
+        if (host === null) {
+          expect(world.ask(dir, "switch", "-q", "-c", guard).status).toBe(0);
+        } else {
+          expect(begin(world, dir)).toBe(`the remote has commits; moved ${SAME_NAME.join(", ")}`);
+        }
+        expect(settle(world, dir).mayCommit).toBe(true);
+        world.git(dir, "add", "-A");
+        expect(indexLook(world, dir)).toBe("");
+        world.git(dir, "commit", "-q", "-m", "chore: set the factory up");
+        expect(world.git(dir, "symbolic-ref", "--short", "HEAD")).toBe(guard);
+        expect(tracks(world, dir, "HEAD")).toBe(false);
+        expect(textOf(dir, RECORD)).toBe(recordOf("a"));
+      });
+    }
 
     // Plan 51-33 (2026-12-30; G-51-05 of 51-VERIFICATION.md, WR-14 of 51-REVIEW.md): the ordinary first step of a person is `git add -A`
     // after the install and before the agent starts. That the agent empties the index of a folder without a commit by itself, and

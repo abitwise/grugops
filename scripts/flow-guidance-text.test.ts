@@ -5571,6 +5571,8 @@ describe("step 7 reads the base's copy as a third one, and step 8 keeps four key
       "No ticket does that: this step refuses its landing, and step 8 refuses a branch that changes these keys.",
       "When only the working branch differs, because it was cut before the change, take `target` into it.",
       "Do that with a rebase before its first push, and with a merge after it.",
+      // Added 2026-12-30, plan 51-34 (51-T-175).
+      "When that branch still tracks the installer's record, do it as the next paragraph says.",
       "The gate and the review then run again, and the landing starts again.",
       "A branch that changed a key itself still differs from `target` afterwards, and step 8 refuses it.",
     ]);
@@ -8645,7 +8647,8 @@ describe("the fourth gap round: the installer's record after every answer (plan 
       // Re-pinned 2026-12-30, plan 51-34 (51-WR-14): a file that was staged and then deleted from the folder is still in the index.
       "Skip the rest when the file is neither here nor staged.",
       "When git tracks the file, `git ls-files .grugops/install.json` prints its name.",
-      "Only \"Then the configuration\" below takes such a file out, after answer 3.",
+      // Re-pinned 2026-12-30, plan 51-34 (51-T-175): an older branch loses the file by Workflow 05 step 7.
+      "Only \"Then the configuration\" below takes such a file out, after answer 3, and Workflow 05 step 7 on an older branch.",
       "Otherwise leave it tracked, because a landing that switches to an older `<target>` would replace and then delete the file here.",
       "Tell the human that no agent lands a ticket from this folder while the file differs from the tracked copy.",
       "`install/README.md` says how they take it out.",
@@ -8669,7 +8672,8 @@ describe("the fourth gap round: the installer's record after every answer (plan 
       "`git ls-tree --name-only HEAD -- .grugops/install.json` prints nothing then, or `HEAD` has no commit.",
       "Run `git rm -f --cached .grugops/install.json`, which keeps the file here, and go on as for a file that git does not track.",
       "When both commands print it, `git restore --staged .grugops/install.json` takes a staged change back and keeps the file here too.",
-      "Only \"Then the configuration\" below takes such a file out, after answer 3.",
+      // Re-pinned 2026-12-30, plan 51-34 (51-T-175): an older branch loses the file by Workflow 05 step 7.
+      "Only \"Then the configuration\" below takes such a file out, after answer 3, and Workflow 05 step 7 on an older branch.",
     ]);
     // With `--full-tree` git would look at the top folder, and a committed record of a kit in a subfolder would read as staged only.
     expect(record()).not.toContain("--full-tree");
@@ -8780,16 +8784,66 @@ describe("the fourth gap round: names from a branch's copy, and the default bran
     expect(readFileSync(join(ROOT, "CHANGELOG.md"), "utf8").replace(/\s+/g, " ")).toContain("also when work lands on another one. It also stops a commit while no branch is checked out.");
   });
 
-  it("51-W-5: directly before the sentence on the working branch, the convention forbids a commit of the installer's record and names the look at the index, the way out in Workflow 00, and why a removal is not printed (plan 51-33; T-51-180, T-51-187; PA-29, open)", () => {
+  it("51-W-5: before the sentence on the working branch, the convention forbids a commit of the installer's record and names the look at the index, the way out in Workflow 00, and why a removal is not printed (plan 51-33; T-51-180, T-51-187; PA-29, open)", () => {
     const guard = section(read("_commit-convention.md"), "(a) Branch guard").replace(/\s+/g, " ");
     expect(guard).toContain(
       "per Workflow 17 `## Commit`. Never commit `.grugops/install.json` or a new text of it, because it holds the paths of this machine. " +
         "Before each commit, run `git diff --cached --name-only --diff-filter=d -- .grugops/install.json`. " +
         "When it prints the name, first do what \"The installer's record\" in Workflow 00 step 12 says. " +
-        "It prints no removal, because some workflow steps take the file out. Agents commit to a **working branch only**",
+        "It prints no removal, because some workflow steps take the file out. " +
+        // Re-pinned 2026-12-30, plan 51-34 (51-T-175): the pointer for a branch that the agent goes back to stands between the two.
+        "Before you open an existing branch in the main checkout, do what Workflow 05 step 7 says about the installer's record. " +
+        "Agents commit to a **working branch only**",
     );
     expect(occurrences(read("workflows/00-bootstrap-greenfield.md"), "**The installer's record.**"), "the paragraph it names").toBe(1);
     // Neither paragraph changes a remote or takes work back.
     expect(guard).not.toMatch(/git (push|reset)/);
+  });
+
+  // Plan 51-34 (2026-12-30; T-51-175 of 51-SECURITY.md): a branch from before the setup still tracks the record. That the agent takes such
+  // a branch through a new folder itself (PA-30), and that it takes the file out of a ticket that committed it (PA-31), are planner's
+  // readings. Both are open. The git behavior is in scripts/integration-branch-git.test.ts.
+  it("51-T-175: directly after the paragraph on the three copies, Workflow 05 step 7 says when the main checkout asks for the installer's record, what `<ref>` is, the way off the checkout, the new folder, the comparison at the gate, the way out and the way back (plan 51-34; T-51-175, T-51-181, T-51-188; PA-30 and PA-31, open)", () => {
+    const paragraphs = read("workflows/05-pr-quality-gate.md").split("\n").filter((l) => l.trim() !== "");
+    const at = paragraphs.findIndex((l) => l.startsWith("   **An older branch that still tracks the installer's record.**"));
+    expect(at, "the paragraph").toBeGreaterThan(0);
+    expect(paragraphs[at - 1]?.startsWith("   **What the three copies give, and who repairs a difference.**"), "the paragraph before it").toBe(true);
+    expect(paragraphs[at + 1]?.startsWith("8. "), "step 8 follows").toBe(true);
+    const older = paragraphs[at] as string;
+    inOrder(older, [
+      "Git replaces `.grugops/install.json` in the main checkout without a word when such a branch opens there.",
+      "It deletes the file when that branch is left.",
+      "So ask first, before the main checkout opens an existing branch or a ticket's branch that you cut.",
+      "Run `git ls-files .grugops/install.json` and `git ls-tree --name-only <ref> -- .grugops/install.json`.",
+      "`<ref>` is the full name of the existing branch, local or remote.",
+      "For a cut, also with `git switch -C`, it is the start.",
+      "Each prints the name when its side tracks the file, and any exit but `0` is a stop.",
+      "When only the checkout tracks it, commit the open work without that file.",
+      "Then move the file out of the repository, run `git switch --detach <ref>`, and put the file back.",
+      "When only `<ref>` tracks it, work in a new folder outside the repository, with `git worktree add <folder> <branch>`.",
+      "For a new branch, that is `git worktree add -b <branch> <folder> <ref>`.",
+      "In such a folder, and when the gate reaches this step, compare `refs/heads/<target>` and the ticket's branch with the second command.",
+      "When only the branch tracks the file, take `target` into it in such a folder or in the ticket's own worktree.",
+      "When the main checkout holds the branch, leave it first as above, with `refs/heads/<target>` as `<ref>`.",
+      "When git stops on that file, or the branch still tracks it afterwards, run `git rm .grugops/install.json` and commit, or continue the rebase.",
+      "Once the branch no longer tracks it, remove a folder you made with `git worktree remove <folder>`, and open the branch in the main checkout.",
+      "A ticket's own worktree keeps its branch.",
+      "Run an earlier gate and review again.",
+    ]);
+    // `HEAD` has no commit in a new repository, and with `--full-tree` git looks at the top folder instead of the kit's.
+    for (const text of ["HEAD", "--full-tree"]) expect(older).not.toContain(text);
+  });
+
+  it("51-T-175: Workflow 04 step 5 sends to that paragraph before it makes the ticket's branch, the commit convention sends there for an existing branch, and none of the three texts writes to the remote, resets or forces for it (plan 51-34; T-51-175)", () => {
+    const older = read("workflows/05-pr-quality-gate.md").split("\n").find((l) => l.startsWith("   **An older branch that still tracks the installer's record.**")) ?? "";
+    const step5 = read("workflows/04-ticket-to-pr.md").split("\n").find((l) => l.startsWith("5. ")) ?? "";
+    const guard = section(read("_commit-convention.md"), "(a) Branch guard").replace(/\s+/g, " ");
+    const toWorkflow05 = "Before you cut or open a branch here, ask for the installer's record as Workflow 05 step 7 says.";
+    const toStep7 = "Before you open an existing branch in the main checkout, do what Workflow 05 step 7 says about the installer's record.";
+    expect(step5).toContain(`${toWorkflow05} Create the working branch from the full name of \`<target>\`,`);
+    expect(guard).toContain(toStep7);
+    expect(guard).not.toContain("Before you open another branch");
+    expect(older).not.toBe("");
+    for (const text of [older, toWorkflow05, toStep7]) expect(text).not.toMatch(/git (push|reset)|--force|force-|(^|\s)-f\b|--hard/);
   });
 });
