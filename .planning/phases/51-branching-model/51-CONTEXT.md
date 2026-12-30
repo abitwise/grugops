@@ -58,6 +58,7 @@ A named human picks how the project branches: `trunk`, `github-flow` or `integra
 
 ### Fourth gap round (answered by the user in the planning dialog on 2026-12-30)
 - **D-30 [informational]:** The round covers the verification gap G-51-04 (with WR-11), and the open findings W-3, WR-09, WR-10, WR-12 and WR-13. The user was shown the choice between fixing G-51-04 and accepting it as a known limit, and said to start with the fix. IN-02 (D-29), IN-03, W-4, the rest of W-2, the four `accept` threats, PA-7 to PA-21 and the deferred items R-51-45, R-51-61 and R-51-64 are not part of it and stay open. How each finding is fixed was shown as a proposal only, so a reading that the plans add is a planner's assumption and not the user's decision.
+- **D-31 [informational]:** T-51-175 (an agent opens a ticket branch that was cut before the setup landed, and the person loses `.grugops/install.json`) is rated high and stays open. The user chose this on 2026-12-30, after the last plan check, over a safeguard in this round and over the rating medium. It is a rating and not an acceptance: the risk waits for a human's ruling, beside T-51-SC.
 
 ### Claude's Discretion
 - How the D-01 reading is exposed (a flag, extra output lines or workflow text over the printed rows) without changing the existing verdict or exit codes.

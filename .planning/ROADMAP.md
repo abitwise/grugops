@@ -358,7 +358,7 @@ Plans:
   4. Under `integration-branch`, Workflow 05's stricter-of-two delivery read takes the fetched base branch as a third input, and an agent never lands a branch that changes `model`, `pr_base` or `target` (BRANCH-02, BRANCH-06)
   5. `install/README.md` §5 gives the git-host setup for each model, including the solo-owner approval limit and the ask rules that still cover pushes to `pr_base`; Workflows 00 and 20 say who fills a bootstrap `UNKNOWN - verify` stack item after a named human lifts the floor stop and how it is recorded, and Workflow 00 drafts `greenfield-plan.md` before writing into it (BRANCH-09, TIDY-02)
 
-**Plans:** 29/29 plans executed
+**Plans:** 29/32 plans executed
 
 Plans:
 **Wave 1**
@@ -447,6 +447,15 @@ Plans:
 
 **Wave 29** *(blocked on Wave 28 completion)*
 - [x] 51-29-PLAN.md — the closing run against plan 51-26, the list of added commands, the fix report and the review disposition (BRANCH-02, BRANCH-03, BRANCH-04, BRANCH-06, BRANCH-08, BRANCH-09)
+
+**Wave 30** *(blocked on Wave 29 completion; gap closure round 4: G-51-04 of 51-VERIFICATION with WR-11, W-3 of 51-SECURITY, and WR-09, WR-10, WR-12 and WR-13 of 51-REVIEW; IN-02, IN-03, W-4 and the rest of W-2 stay open, D-30)*
+- [ ] 51-30-PLAN.md — tracer: the setup with an existing integration branch that tracks the installer's record no longer costs a person that file: it asks first, checks nothing out, and a human takes the file out in a new folder (BRANCH-05, BRANCH-08, BRANCH-09)
+
+**Wave 31** *(blocked on Wave 30 completion)*
+- [ ] 51-31-PLAN.md — the record is settled before the first commit after every answer, one that git tracks already is taken out of git after answer 3 only, a folder without a commit starts from the remote's commits, names from a branch's copy are checked, and the commit guard names the default branch (BRANCH-02, BRANCH-06, BRANCH-08, BRANCH-09)
+
+**Wave 32** *(blocked on Wave 31 completion)*
+- [ ] 51-32-PLAN.md — the closing run against plan 51-29, the list of added commands, the fix report and the review disposition (BRANCH-02, BRANCH-05, BRANCH-06, BRANCH-08, BRANCH-09)
 
 **Notes**: The maintainer's open pain and the milestone's safety-invariant phase; budget 47.1-scale review. `model` is a checked label over `flow`, `merger`, `target` and `push_main` in `install/delivery.ts`, which stays the single `delivery` grammar authority, never a second source of behaviour. Never reuse `push_main: true` for this (it drops every `git push` ask row); the pull request to the base is human-merged by fixed rule, not by a `merger` value. Under `integration-branch` both stricter-read inputs are agent-writable, hence the fetched base as a third input. A squash-only or linear-history base is reported as a conflict, because squash merges break a long-lived integration branch and the usual "fix" is a force push. `host-protection.js` reports `unprotected`, never `protected`, for a private repository on GitHub Free. Claude Code starts `isolation: worktree` from the default branch, not the integration branch, so Workflow 04 checks the merge-base before the first commit; the other five hosts are `UNKNOWN - verify`. WR-10 and WR-04 ride here because they edit the same Workflow 00 text. Decide in discuss-phase: the protected-base field name (`pr_base` recommended, matching `target`) and the integration pull request head while under review (default: recommend the host's "dismiss stale approvals" and "require last push approval", and cut a `grugops/batch-<n>` branch only if a freeze proves necessary). GitFlow stays out (BRANCH-F1). Research flag: the squash-merge hazard on a long-lived integration branch, ruleset and merge-method facts, how each host picks a worktree base, the solo-owner approval limit (whether a bot or GitHub App identity is the fix is `UNKNOWN - verify`), and the three-input stricter read.
 

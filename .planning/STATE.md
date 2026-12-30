@@ -4,16 +4,16 @@ milestone: v3.2
 milestone_name: Branching, safe runs and roadmap
 current_phase: 51
 current_phase_name: Branching model
-status: verifying
-stopped_at: "Phase 51 verification found 1 gap (G-51-04); next: plan-phase 51 --gaps"
-last_updated: "2026-12-30T01:17:24.290Z"
-last_activity: 2026-12-29
-last_activity_desc: Phase 51 third gap round executed, verification found 1 gap
-state_head: 0c1fd0f5cb8f9154a518f570c6f21e5bc531ba3c
+status: executing
+stopped_at: "Phase 51 fourth gap round planned (51-30 to 51-32); next: execute-phase 51 --gaps-only"
+last_updated: "2026-12-30T12:38:11.738Z"
+last_activity: 2026-12-30
+last_activity_desc: Phase 51 fourth gap round planned (51-30 to 51-32)
+state_head: 634a43d914ac9aa519e803ccb7d934a36c4c839f
 progress:
   total_phases: 5
   completed_phases: 1
-  total_plans: 77
+  total_plans: 80
   completed_plans: 77
   percent: 20
 ---
@@ -29,10 +29,10 @@ See: .planning/PROJECT.md (updated 2026-12-25 after Phase 50)
 
 ## Current Position
 
-Phase: 51 (Branching model) — EXECUTING
-Plan: 29 of 29
-Status: Verification found 1 gap (G-51-04), a fourth gap round is not planned yet
-Last activity: 2026-12-29 — Phase 51 execution started
+Phase: 51 (Branching model) — READY TO EXECUTE
+Plan: 29 of 32
+Status: Ready to execute — fourth gap round, plans 51-30 to 51-32
+Last activity: 2026-12-30 — Phase 51 fourth gap round planned
 
 
 ## Gap-closure round 7 — PLANNED 2026-08-06, ready to execute
