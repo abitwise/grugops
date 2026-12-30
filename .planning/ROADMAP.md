@@ -358,7 +358,7 @@ Plans:
   4. Under `integration-branch`, Workflow 05's stricter-of-two delivery read takes the fetched base branch as a third input, and an agent never lands a branch that changes `model`, `pr_base` or `target` (BRANCH-02, BRANCH-06)
   5. `install/README.md` §5 gives the git-host setup for each model, including the solo-owner approval limit and the ask rules that still cover pushes to `pr_base`; Workflows 00 and 20 say who fills a bootstrap `UNKNOWN - verify` stack item after a named human lifts the floor stop and how it is recorded, and Workflow 00 drafts `greenfield-plan.md` before writing into it (BRANCH-09, TIDY-02)
 
-**Plans:** 33/35 plans executed
+**Plans:** 34/35 plans executed
 
 Plans:
 **Wave 1**
@@ -461,7 +461,7 @@ Plans:
 - [x] 51-33-PLAN.md — tracer: a record that is only staged is taken out of the index before the setup's first commit, staged files no longer stop a folder without a commit beside a remote with commits, and the commit guard stops a commit without a branch and one that holds the record (BRANCH-02, BRANCH-08)
 
 **Wave 34** *(blocked on Wave 33 completion)*
-- [ ] 51-34-PLAN.md — a ticket branch that was cut before the setup takes the integration branch in outside the person's folder before it opens there, and the work of a deleted integration branch stays without a fetch (BRANCH-05, BRANCH-06, BRANCH-08)
+- [x] 51-34-PLAN.md — a ticket branch that was cut before the setup takes the integration branch in outside the person's folder before it opens there, and the work of a deleted integration branch stays without a fetch (BRANCH-05, BRANCH-06, BRANCH-08)
 
 **Wave 35** *(blocked on Wave 34 completion)*
 - [ ] 51-35-PLAN.md — the closing run against plan 51-32, the list of added commands, the fix report and the review disposition (BRANCH-02, BRANCH-05, BRANCH-06, BRANCH-08)
@@ -508,7 +508,7 @@ Plans:
 |-------|-----------|----------------|--------|-----------|
 | 49. Safe runs, recovery and claim check | v3.2 | 24/24 | Closed by human decision D-35 (verification gaps_found 27/29, no override; round-5 review rows to backlog 999.19) | 2026-12-19 |
 | 50. Windows CI green | v3.2 | 24/24 | Complete    | 2026-12-25 |
-| 51. Branching model | v3.2 | 33/35 | In Progress | - |
+| 51. Branching model | v3.2 | 34/35 | In Progress | - |
 | 52. Host roadmap | v3.2 | 0/0 | Not started | - |
 | 53. Dynamic role, multi-host red-team and release 3.2.0 | v3.2 | 0/0 | Not started | - |
 

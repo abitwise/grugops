@@ -5,16 +5,16 @@ milestone_name: Branching, safe runs and roadmap
 current_phase: 51
 current_phase_name: Branching model
 status: executing
-stopped_at: Completed 51-33-PLAN.md
-last_updated: "2026-12-30T23:03:00.874Z"
+stopped_at: Completed 51-34-PLAN.md
+last_updated: "2026-12-30T23:49:03.905Z"
 last_activity: 2026-12-30
 last_activity_desc: Phase 51 execution started
-state_head: 83f4f948dbc2ce49f0256ad17cf48d4cf8c7c0d9
+state_head: e6e14ccffff6b67748f5c3c5c64065620a91b206
 progress:
   total_phases: 5
   completed_phases: 1
   total_plans: 83
-  completed_plans: 81
+  completed_plans: 82
   percent: 20
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-25 after Phase 50)
 ## Current Position
 
 Phase: 51 (Branching model) — EXECUTING
-Plan: 34 of 35
+Plan: 35 of 35
 Status: Ready to execute
 Last activity: 2026-12-30 — Phase 51 execution started
 
@@ -1125,6 +1125,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 51 P31 | 40 min | 3 tasks | 12 files |
 | Phase 51 P32 | 53 min | 2 tasks | 3 files |
 | Phase 51 P33 | 31 min | 2 tasks | 7 files |
+| Phase 51 P34 | 44 min | 2 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -3268,6 +3269,8 @@ Recent decisions affecting current work:
 - [Phase 51]: 51-33: Workflow 00 tells a staged install record from a tracked one by HEAD and the index and takes it out before any commit. That the agent empties the index of a folder without a commit itself (PA-27) is an open planner's reading
 - [Phase 51]: 51-33: the switch of a folder without a commit carries --no-overwrite-ignore, so git names an ignored file instead of replacing it (deviation, Rule 1)
 - [Phase 51]: 51-33: the commit guard stops while no branch is checked out, except in the agent's own rebase (PA-28, open), and looks at the index for the install record before each commit (PA-29, open)
+- [Phase 51]: Plan 34: an older branch takes the integration branch in outside the person's folder before it opens there (T-51-175, mitigated by a text); PA-30 and PA-31 are open planner's readings
+- [Phase 51]: Plan 34: Workflow 21 names the human's own commands, without a fetch, for the work of a deleted integration branch (51-WR-16)
 
 ### Pending Todos
 
@@ -3725,8 +3728,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-30T23:02:57.591Z
-Stopped at: Completed 51-33-PLAN.md
+Last session: 2026-12-30T23:49:01.740Z
+Stopped at: Completed 51-34-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
