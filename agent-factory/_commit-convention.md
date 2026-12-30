@@ -56,7 +56,8 @@ Never commit `.grugops/install.json` or a new text of it, because it holds the p
 machine. Before each commit, run
 `git diff --cached --name-only --diff-filter=d -- .grugops/install.json`. When it prints the name,
 first do what "The installer's record" in Workflow 00 step 12 says. It prints no removal, because
-some workflow steps take the file out.
+some workflow steps take the file out. Before you open an existing branch in the main checkout, do
+what Workflow 05 step 7 says about the installer's record.
 
 Agents commit to a **working branch only** — never to a protected branch.
 
