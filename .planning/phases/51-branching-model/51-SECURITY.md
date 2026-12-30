@@ -3,7 +3,7 @@ phase: "51"
 slug: "branching-model"
 status: draft
 # threats_open = count of OPEN threats at or above workflow.security_block_on severity (the blocking gate)
-threats_open: 2
+threats_open: 1
 asvs_level: 1
 created: "2026-12-28"
 ---
@@ -12,7 +12,7 @@ created: "2026-12-28"
 
 > Per-phase security contract: threat register, accepted risks, and audit trail.
 
-**Result:** 174 threats, 169 closed, 5 open. Two open threats block, both of severity high: T-51-SC and T-51-175. All five have the disposition `accept`, and no human's own words accept them. No mitigation that a plan declares is missing. The second gap round (plans 51-22 to 51-26) added 27 threats, all closed. The third (plans 51-27 to 51-29) added 18, all closed. The fourth (plans 51-30 to 51-32) added 18: 17 closed, and T-51-175 open. No round undid a control of the rows before it. The fourth fixed W-3. W-4 and the rest of W-2 are as they were, and the audit after it found W-5 and W-6. They stand under "Weak spots" below, and no human has ruled on them.
+**Result:** 174 threats, 170 closed, 4 open. One open threat blocks, of severity high: T-51-175. All four have the disposition `accept`, and no human's own words accept them. Olger accepted T-51-SC by name on 2026-12-30 (AR-51-02). No mitigation that a plan declares is missing. The second gap round (plans 51-22 to 51-26) added 27 threats, all closed. The third (plans 51-27 to 51-29) added 18, all closed. The fourth (plans 51-30 to 51-32) added 18: 17 closed, and T-51-175 open. No round undid a control of the rows before it. The fourth fixed W-3. W-4 and the rest of W-2 are as they were, and the audit after it found W-5 and W-6. They stand under "Weak spots" below, and no human has ruled on them.
 
 ---
 
@@ -52,7 +52,7 @@ created: "2026-12-28"
 | T-51-04 | Elevation of privilege | a reader takes a permission from the label or from deliveryModelOf | medium | mitigate | deliveryIsIntegrationBranch needs an ok parse; the comment and the reference say the label grants nothing (51-01) | closed |
 | T-51-05 | Denial of service | an existing valid setting is refused after the update | medium | mitigate | the no-model cases assert unchanged results; prefix refusals apply only under the new model (51-01) | closed |
 | T-51-06 | Repudiation | a failure of this phase is called old, or an old one new | low | mitigate | 51-BASELINE.md lists the failing test names of the base commit (51-01) | closed |
-| T-51-SC | Tampering | package installs | high | accept | this phase installs no package and changes no lockfile (51-01) | open |
+| T-51-SC | Tampering | package installs | high | accept | this phase installs no package and changes no lockfile (51-01); accepted by name, AR-51-02 | closed |
 | T-51-07 | Spoofing | an answer about another branch or repository counts as evidence for the base | high | mitigate | the base goes through contradictedName and the repository checks like any `--branch` name (51-02) | closed |
 | T-51-08 | Elevation of privilege | an unread fact is taken as `met` | high | mitigate | `met` needs every fact read and true; absent, partial and unreadable cases each have a test (51-02) | closed |
 | T-51-09 | Elevation of privilege | the agent's account can bypass the rule that shows the floor | high | mitigate | item states count only from binding sources; one bypass case per arm (51-02) | closed |
@@ -229,7 +229,6 @@ created: "2026-12-28"
 
 | Threat ID | Severity | The risk | What was found | Blocks |
 |-----------|----------|----------|----------------|--------|
-| T-51-SC | high | A package install brings in tampered code. | The phase installed no package: `package.json` and `package-lock.json` are the same as at 5b038207, before the phase, checked again on 2026-12-30 after the fourth gap round. The plans set `accept`, and the rulings do not mention it. | yes |
 | T-51-175 | high | A project tracks `.grugops/install.json` and adopts the integration-branch model while tickets are open. An agent opens such an older ticket branch in the same folder. Git replaces the person's file with the old copy, and deletes it at the switch back or at a rebase or merge that takes the integration branch in. | Reproduced twice on git 2.53.0: every command exits `0` and the status is empty. The rebase or merge is what Workflow 05 step 7 asks for, so no switch back is needed; the records of plans 51-30 to 51-32 name the switch back only. What goes is one local file with the kit path, the agent list and the install ledger. No project work and no right goes. Git has only the older copy. `git switch --no-overwrite-ignore` stops the switch in, and prevents nothing at the switch back. The route by `git worktree add`, taking the integration branch in there, and `git worktree remove` keeps the file. The user rated it high and left it open (D-31), which is not an acceptance. | yes |
 | T-51-83 | medium | A ticket changes a script that an existing CI file calls. An agent lands it, and it runs on the host at the push, before a human read it. | Workflow 05 and the guide name the gap. The ruling on R-51-52 is "fix first" and records that this gap was named to the human. That is not an acceptance. | no |
 | T-51-13 | low | A repository with classic protection only can read `UNKNOWN - verify` for ever, so the agent pushes nothing. | The guide says so and recommends a ruleset. | no |
@@ -247,7 +246,7 @@ The rows up to T-51-110 were written at 1ba540da. On 2026-12-29 a script looked 
 | T-51-04 | delivery.ts, config reference: "no permission may be taken from it"; "`model` is a label that is checked and never fills in a key." Note: the label is compared and never written into a reading | a described model is never read as the checked label |
 | T-51-05 | delivery.ts: "Without this model such a name keeps the meaning it had" Note: the prefix refusals stand inside the arm of the model only | accepts no model, target heads/main, as before; the same setting with no model and no pr_base reads as before |
 | T-51-06 | 51-BASELINE.md: "## Failing tests at the base commit" Note: taken at 114d6c23, the parent of the first code commit of the phase: no test failed | none, a record or a text was read |
-| T-51-SC | no package was installed: `git diff --quiet 5b038207..HEAD -- package.json package-lock.json` exits 0. The disposition is `accept`, and no human's words accept it | none |
+| T-51-SC | no package was installed: `git diff --quiet 5b038207..HEAD -- package.json package-lock.json` exits 0. Accepted by name, AR-51-02 | none |
 | T-51-07 | host-protection.ts: "if (classic.kind === 'elsewhere') return { why: classic.evidence };"; "if (prBase !== undefined && !extraBranches.includes(prBase)) extraBranches.push(prBase);" Note: the base is read as a branch target; an answer about another branch or a contradiction gives `UNKNOWN - verify` | the classic answer about another branch, or one the run |
 | T-51-08 | host-protection.ts: "facts.every((f) => f.state === 'shown') ? 'met'" Note: `met` only when every fact is shown | a rule list with a further page is never met; unread: classic protection is not readable |
 | T-51-09 | host-protection.ts: "any rule that binds this account" Note: an item counts only from a source that binds this account; one bypass case per arm | ruleset: the account can bypass the only ruleset; classic: protection does not apply to administrators |
@@ -470,6 +469,7 @@ Nobody has ruled on W-3, W-4 or the rest of W-2. None of them counts in `threats
 | Risk ID | Threat Ref | Rationale | Accepted By | Date |
 |---------|------------|-----------|-------------|------|
 | AR-51-01 | T-51-65 (RES-1) | In a clone that lacks the base, holds an old copy of it, or takes it from another remote, the agent may not see that the model is in force. The guide asks for a full clone and for a `git fetch` in it. | accepted by Olger (by name, "RES-1: accept", in the reply quoted in `51-14-RULINGS.md`) | 2026-12-27 |
+| AR-51-02 | T-51-SC | A package install could bring in tampered code. The phase installed no package: `package.json` and `package-lock.json` are the same as before the phase. | accepted by Olger (by name; the whole reply was "A, T-51-SC: accept, Olger", to the closing message of the fourth gap round) | 2026-12-30 |
 
 *Accepted risks do not resurface in future audit runs.*
 
@@ -491,8 +491,8 @@ Nobody has ruled on W-3, W-4 or the rest of W-2. None of them counts in `threats
 ## Sign-Off
 
 - [x] All threats have a disposition (mitigate / accept / transfer)
-- [ ] Accepted risks documented in Accepted Risks Log (5 wait for a named human)
-- [ ] `threats_open: 0` confirmed (2 open: T-51-SC, T-51-175)
+- [ ] Accepted risks documented in Accepted Risks Log (4 wait for a named human)
+- [ ] `threats_open: 0` confirmed (1 open: T-51-175)
 - [ ] `status: verified` set in frontmatter
 
-**Approval:** pending, blocked on T-51-SC and T-51-175
+**Approval:** pending, blocked on T-51-175. The fifth gap round is to close it with a fix (D-32); nobody has accepted it
