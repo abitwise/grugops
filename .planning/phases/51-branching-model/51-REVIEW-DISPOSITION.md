@@ -3,6 +3,34 @@ phase: 51
 review: 51-REVIEW.md
 titles: json
 findings:
+  - id: WR-09
+    severity: warning
+    disposition: open
+    title: "The branch guard no longer protects the host's default branch when the remote also has a `main`"
+  - id: WR-10
+    severity: warning
+    disposition: open
+    title: "The first-commit question makes a `main` with no shared history when the remote already has commits"
+  - id: WR-11
+    severity: warning
+    disposition: open
+    title: "The setup's own last step overwrites and deletes the installer's record when an existing `develop` tracks it"
+  - id: WR-12
+    severity: warning
+    disposition: open
+    title: "Under `github-flow`, `trunk` and without an answer, the unignored record is a missing check at the landing"
+  - id: WR-13
+    severity: warning
+    disposition: open
+    title: "`pr_base` from the integration branch's own copy reaches `git fetch` without a check of the name"
+  - id: IN-02
+    severity: info
+    disposition: open
+    title: "A word given before the merge does not release a held ticket when its pull request is squashed"
+  - id: IN-03
+    severity: info
+    disposition: open
+    title: "The human's answer at setup is lost when nobody makes the first commit"
   - id: WR-06
     severity: warning
     disposition: fixed
@@ -15,10 +43,6 @@ findings:
     severity: warning
     disposition: fixed
     title: "A new repository without an answer at setup still stops at its first ticket, and the way out it names does not work"
-  - id: IN-02
-    severity: info
-    disposition: open
-    title: "A word given before the merge does not release a held ticket when its pull request is squashed"
   - id: CR-01
     severity: critical
     disposition: fixed
@@ -47,19 +71,25 @@ findings:
     severity: info
     disposition: fixed
     title: "The setting accepts a `target` and a `pr_base` that git cannot hold together"
-open: 1
-total: 11
-recorded: 2026-12-30T01:08:50.045Z
+open: 7
+total: 17
+recorded: 2026-12-30T01:17:35.852Z
 ---
 
 # Phase 51: Code Review Disposition
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
-| WR-06 | warning | fixed | 51-REVIEW-FIX.md |
-| WR-07 | warning | fixed | 51-REVIEW-FIX.md |
-| WR-08 | warning | fixed | 51-REVIEW-FIX.md |
+| WR-09 | warning | open | - |
+| WR-10 | warning | open | - |
+| WR-11 | warning | open | - |
+| WR-12 | warning | open | - |
+| WR-13 | warning | open | - |
 | IN-02 | info | open | - |
+| IN-03 | info | open | - |
+| WR-06 | warning | fixed | 51-REVIEW-FIX.md (not in the current review) |
+| WR-07 | warning | fixed | 51-REVIEW-FIX.md (not in the current review) |
+| WR-08 | warning | fixed | 51-REVIEW-FIX.md (not in the current review) |
 | CR-01 | critical | fixed | 51-REVIEW-FIX.md (not in the current review) |
 | WR-01 | warning | fixed | 51-REVIEW-FIX.md (not in the current review) |
 | WR-02 | warning | fixed | 51-REVIEW-FIX.md (not in the current review) |
