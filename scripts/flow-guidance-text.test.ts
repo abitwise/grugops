@@ -8366,8 +8366,9 @@ describe("the second gap round: the ask rules arrive in the pull request of the 
       sentences: read(file).split(/(?<=\.)\s+/).filter((s) => /\bre-?runs? the installer\b/.test(s)),
     }));
     // Workflow 00 speaks of it after each write of the setting and in the setup order, Workflow 21 for a later change.
-    expect(runs.map(({ file, sentences }) => `${file}: ${sentences.length}`).join(", ")).toBe("00-bootstrap-greenfield.md: 2, 21-integration-branch.md: 1");
-    expect(runs.flatMap(({ sentences }) => sentences).filter((s) => !s.includes("the human")).join(" | ")).toBe("");
+    // Re-pinned 2026-12-30, plan 51-31 (51-WR-10): and once more in a folder without a commit, where the sentence starts with "The human".
+    expect(runs.map(({ file, sentences }) => `${file}: ${sentences.length}`).join(", ")).toBe("00-bootstrap-greenfield.md: 3, 21-integration-branch.md: 1");
+    expect(runs.flatMap(({ sentences }) => sentences).filter((s) => !/\bthe human\b/i.test(s)).join(" | ")).toBe("");
   });
 });
 
@@ -8572,7 +8573,7 @@ describe("the fourth gap round: an existing integration branch that tracks the i
 // Plan 51-31 (2026-12-30; W-3 of 51-SECURITY.md, WR-12 of 51-REVIEW.md): the installer's record is settled before the first commit and
 // after every answer. That only answer 3 takes a tracked record out of git is a planner's reading (PA-25). It is open. The git behavior
 // is in scripts/integration-branch-git.test.ts.
-describe("the fourth gap round: the installer's record after every answer (plan 51-31; 51-W-3, 51-WR-12, BRANCH-08, BRANCH-09)", () => {
+describe("the fourth gap round: the installer's record after every answer (plan 51-31; 51-W-3, 51-WR-12, 51-WR-10, BRANCH-08, BRANCH-09)", () => {
   const read = (file: string): string => readFileSync(join(ROOT, "agent-factory/workflows", file), "utf8");
   /** `text` holds every one of `sentences`, in this order. */
   const inOrder = (text: string, sentences: readonly string[]): void => {
@@ -8591,6 +8592,31 @@ describe("the fourth gap round: the installer's record after every answer (plan 
   };
   const setup = (): string => read("00-bootstrap-greenfield.md");
   const record = (): string => lineOf(setup(), "**The installer's record.**");
+
+  it("51-WR-10: step 12 names both paragraphs, and the one on a folder without a commit stands before the record, the suggested branch and the first commit of a new repository (T-51-167; PA-26, open)", () => {
+    expect(lineOf(setup(), "12. ")).toContain("First follow \"A folder without a commit\" and \"The installer's record\" below, also when you skip the rest. When `.grugops/factory.config.json` already has");
+    inOrder(setup(), [
+      "**A folder without a commit.**",
+      "**The installer's record.**",
+      "**After answer 1, `github-flow`.**",
+      "**The suggested branch and the keys.**",
+      "**A repository with no commit yet.**",
+    ]);
+    inOrder(lineOf(setup(), "**A folder without a commit.**"), [
+      "`git rev-parse --verify --quiet HEAD` exits `1` there.",
+      "Before you make a branch or a commit, run `git ls-remote --heads <remote>` for each remote that `git remote` prints.",
+      "On any exit but `0`, ask the human whether that remote has commits, and commit nothing before the answer.",
+      "When it prints a branch, the project has commits already, and nobody makes a first one.",
+      "Run `git fetch <remote>`.",
+      "Cut your working branch from the branch that Workflow 05 step 7 finds, with `git switch --no-track -c grugops/<workflow>-<id> refs/remotes/<remote>/<name>`.",
+      "Make no local `<name>` before that switch, because your commit would then delete the project's files.",
+      "Before the switch, move `.grugops/install.json` out of the folder, and put it back after it.",
+      "When git names other files in the way, move them out too, and tell the human where they are.",
+      "The project's version of each stays: add only lines that it lacks, and leave its `.json` files as they are.",
+      "The human then re-runs the installer.",
+    ]);
+    expect(readFileSync(join(ROOT, "CHANGELOG.md"), "utf8").replace(/\s+/g, " ")).toContain("When the remote has commits already, setup starts from those instead.");
+  });
 
   it("51-WR-12: step 12 sends to the paragraph on the record before the sentence that skips the step, and the paragraph stands before the answers and before every order of a commit (T-51-164)", () => {
     inOrder(lineOf(setup(), "12. "), [

@@ -60,7 +60,9 @@
 //   PA-23, open);
 // - the same record before the first commit of the setup and after every answer: no commit holds it, the first landing finds a clean
 //   folder, and a record that git tracks already stays tracked except under the integration-branch model (51-31; 51-W-3, 51-WR-12;
-//   planner's reading PA-25, open).
+//   planner's reading PA-25, open);
+// - a folder without a commit beside a remote that has commits: the setup continues those, and no line of the project goes (51-31;
+//   51-WR-10; planner's reading PA-26, open).
 //
 // Git itself is under test here, not code of this repository, so no case was red before some code existed.
 //
@@ -358,6 +360,12 @@ const COMMANDS = {
   recordTracked: { text: "git ls-files .grugops/install.json", workflow: "00-bootstrap-greenfield.md", plan: "51-28" },
   untrackRecord: { text: "git rm --cached .grugops/install.json", workflow: "00-bootstrap-greenfield.md", plan: "51-28" },
   recordIgnored: { text: "git check-ignore -q .grugops/install.json", workflow: "00-bootstrap-greenfield.md", plan: "51-28" },
+  /** Whether the branch that is checked out has a commit: 1 in a folder where `git init` alone ran, also after a fetch. */
+  headHasCommit: { text: "git rev-parse --verify --quiet HEAD", workflow: "00-bootstrap-greenfield.md", plan: "51-31" },
+  /** Whether a remote has a branch, and so commits. */
+  askHeads: { text: "git ls-remote --heads <remote>", workflow: "00-bootstrap-greenfield.md", plan: "51-31" },
+  /** The setup's working branch in such a folder, cut from the fetched copy of the branch that Workflow 05 step 7 finds. */
+  cutFromFetched: { text: "git switch --no-track -c grugops/<workflow>-<id> refs/remotes/<remote>/<name>", workflow: "00-bootstrap-greenfield.md", plan: "51-31" },
   /** The way off the branch of the setting after its push, when that branch took the record out. The file is moved aside before it and put back after it. */
   leaveSettingBranch: { text: "git switch --detach refs/remotes/<remote>/<pr_base>", workflow: "00-bootstrap-greenfield.md", plan: "51-31" },
   /** Whether the branch `<ref>` tracks the installer's record: it prints the name, or nothing. Any folder of the repository gives the same answer. */
@@ -854,8 +862,12 @@ describe("the commands these cases run stand in the workflow text (51-04)", () =
   });
 
   it("51-WR-12: Workflow 00 holds the way off the branch that took the installer's record out (51-31)", () => {
-    expect(entries.filter((c) => c.plan === "51-31")).toHaveLength(1);
+    expect(entries.filter((c) => c.plan === "51-31")).toHaveLength(4);
     asWritten(["leaveSettingBranch"]);
+  });
+
+  it("51-WR-10: Workflow 00 holds the question about a first commit, the one to the remote, and the cut from the fetched branch (51-31)", () => {
+    asWritten(["headHasCommit", "askHeads", "cutFromFetched"]);
   });
 
   it("Workflow 12 holds the search for a ticket's landing and both tests of the release check (51-06)", () => {
@@ -4024,6 +4036,13 @@ describe("the installer's record stays out of git (51-28; 51-WR-06, BRANCH-09, T
     world.git(work, "commit", "-q", "-m", "chore: set the branching model");
   };
 
+  /** The setup's commit: what the folder holds and no commit does, without the record, as both `## Commit` sections say. */
+  const commitSetup = (world: World, work: string): void => {
+    const paths = world.git(work, "ls-files", "--modified", "--others", "--exclude-standard").split(/\r?\n/).filter((l) => l !== "" && l !== RECORD);
+    world.git(work, "add", "--", ...paths);
+    world.git(work, "commit", "-q", "-m", "chore: set the factory up");
+  };
+
   /** The paragraph of Workflow 00 that opens with `title`, or an empty text. */
   const paragraphOf = (title: string): string => SETUP.split(/\r?\n/).find((l) => l.startsWith(`   **${title}**`)) ?? "";
   /** The paragraph that settles the record before a commit, after every answer. */
@@ -4037,6 +4056,7 @@ describe("the installer's record stays out of git (51-28; 51-WR-06, BRANCH-09, T
     asWritten(["recordTracked", "recordIgnored"]);
     const line = /On exit `1`, add the line `([^`]+)` to `\.gitignore`, outside the block/.exec(paragraphOf(ABOUT_RECORD))?.[1] ?? "";
     expect(line, "the line that the paragraph on the installer's record adds").not.toBe("");
+    if (!existsSync(join(work, ...RECORD.split("/")))) return { did: ["no file"], mayCommit: true };
     if (world.run(work, "recordTracked").out !== "") return { did: ["left tracked"], mayCommit: true };
     const did: string[] = [];
     const ignored = (): number => {
@@ -4675,12 +4695,6 @@ describe("the installer's record stays out of git (51-28; 51-WR-06, BRANCH-09, T
     /** The guide of the installer, on one line. */
     const GUIDE = readFileSync(join(import.meta.dirname, "..", "install", "README.md"), "utf8").replace(/\s+/g, " ");
 
-    /** The setup's commit: what the folder holds and no commit does, without the record, as both `## Commit` sections say. */
-    const commitSetup = (world: World, work: string): void => {
-      const paths = world.git(work, "ls-files", "--modified", "--others", "--exclude-standard").split(/\r?\n/).filter((l) => l !== "" && l !== RECORD);
-      world.git(work, "add", "--", ...paths);
-      world.git(work, "commit", "-q", "-m", "chore: set the factory up");
-    };
     /** The person's file has this text after `step`. */
     const holdsText = (dir: string, text: string, step: string): void => {
       expect(existsSync(join(dir, ...RECORD.split("/"))) ? textOf(dir, RECORD) : "the file is gone", step).toBe(text);
@@ -4970,6 +4984,180 @@ describe("the installer's record stays out of git (51-28; 51-WR-06, BRANCH-09, T
         nextTicket(world, work);
       });
     }
+  });
+
+  // Plan 51-31 (2026-12-30; WR-10 of 51-REVIEW.md): `git init` beside a remote that has commits. That the agent starts from those without a
+  // question, and that the project's version of a file stays, is a planner's reading (PA-26). It is open.
+  describe("a folder without a commit (51-31; 51-WR-10, BRANCH-08, T-51-167)", () => {
+    const FOLDER = "A folder without a commit.";
+    const DELIVERY = `${JSON.stringify({ delivery: { flow: "pr" }, mode: "lean" }, null, 2)}\n`;
+    /** What the project has on the host. Three of these files are in the person's folder too, with another text. */
+    const PROJECT: Files = { "AGENTS.md": "# the project\nhost line\n", [IGNORE]: "dist\nnode_modules\n", [CONFIG]: DELIVERY, "src.txt": "source\n" };
+    const LOCAL: Files = { "AGENTS.md": "# mine\ngrugops line\n", [IGNORE]: "node_modules\n", [CONFIG]: "{}\n", "memory-bank/board.md": "board\n" };
+    const SAME_NAME = [IGNORE, CONFIG, "AGENTS.md"];
+    const names = { "<workflow>": "bootstrap-greenfield", "<id>": "1", "<name>": "main", "<target>": "main", "<branch>": "grugops/ticket-to-pr-T-1" };
+
+    /** A folder in which `git init` ran with the first branch `first`, with the setup's files and the person's record. */
+    const folder = (world: World, first: string, url: string | null, more: Files = { [RECORD]: recordOf("a") }): string => {
+      const name = `folder-${first}`;
+      fixtureGit(world.base, ["init", "-q", "-b", first, name], world.env);
+      const dir = join(world.base, name);
+      if (url !== null) world.git(dir, "remote", "add", "origin", url);
+      for (const [path, text] of Object.entries({ ...LOCAL, ...more })) put(dir, path, text);
+      return dir;
+    };
+    const movedTo = (dir: string): string => `${dir}-moved`;
+
+    /** Moves `path` from one folder to another. */
+    const move = (from: string, to: string, path: string): void => {
+      mkdirSync(dirname(join(to, ...path.split("/"))), { recursive: true });
+      renameSync(join(from, ...path.split("/")), join(to, ...path.split("/")));
+    };
+
+    /** The paragraph, step by step. The answer is what was done. Without the paragraph, the two commands of the older one are the way. */
+    const begin = (world: World, dir: string): readonly string[] => {
+      const did: string[] = [];
+      if (paragraphOf(FOLDER) === "") {
+        for (const name of ["humanGoToFirst", "humanFirstCommit"] as const) expect(world.run(dir, name, names).status).toBe(0);
+        world.git(dir, "switch", "-q", "-c", guard);
+        return ["the two commands"];
+      }
+      asWritten(["headHasCommit", "askHeads", "cutFromFetched"]);
+      if (world.run(dir, "headHasCommit").status !== 1) return ["it has a commit"];
+      const remotes = world.git(dir, "remote").split(/\r?\n/).filter((r) => r !== "");
+      const withCommits: string[] = [];
+      for (const remote of remotes) {
+        const answer = world.read(dir, ...argsOf(COMMANDS.askHeads.text, { "<remote>": remote }));
+        if (answer.status !== 0) return ["ask the human"];
+        if (answer.out !== "") withCommits.push(remote);
+      }
+      if (withCommits.length === 0) return ["no remote has a commit"];
+      did.push("the remote has commits");
+
+      expect(SETUP.includes("Run `git fetch <remote>`."), "the fetch").toBe(true);
+      expect(world.git(dir, "fetch", "-q", "origin")).toBe("");
+      const { name } = find(world, dir);
+      expect(name, "the branch that Workflow 05 step 7 finds").toBe("main");
+      const record = existsSync(join(dir, ...RECORD.split("/")));
+      if (record) move(dir, movedTo(dir), RECORD);
+      const refused = world.run(dir, "cutFromFetched", names);
+      if (refused.status !== 0) {
+        const inTheWay = refused.out.split(/\r?\n/).filter((l) => l.startsWith("\t")).map((l) => l.trim());
+        for (const path of inTheWay) move(dir, movedTo(dir), path);
+        did.push(`moved ${inTheWay.sort().join(", ")}`);
+        const answer = world.run(dir, "cutFromFetched", names);
+        expect(answer.status, answer.out).toBe(0);
+      }
+      if (record) move(movedTo(dir), dir, RECORD);
+      // The project's version stays, and only lines that it lacks come in. A `.json` file waits for the installer.
+      for (const path of ["AGENTS.md", IGNORE]) {
+        const there = textOf(dir, path);
+        const lacks = textOf(movedTo(dir), path).split("\n").filter((l) => l !== "" && !there.split("\n").includes(l));
+        appendFileSync(join(dir, path), lacks.map((l) => `${l}\n`).join(""));
+      }
+      return did;
+    };
+
+    /** How many lines of the host's `main` a commit takes away, by `git diff --numstat`. */
+    const removed = (world: World, dir: string, ref = "HEAD"): number =>
+      world.git(dir, "diff", "--numstat", BASE, ref).split(/\r?\n/).filter((l) => l !== "").reduce((sum, l) => sum + Number(l.split("\t")[1]), 0);
+    const deletes = (world: World, dir: string): string => world.git(dir, "diff", "--name-only", "--diff-filter=D", BASE, "HEAD");
+
+    for (const tracked of [false, true]) {
+      it(`51-WR-10: a host with commits${tracked ? " that tracks an old record" : ""}, and a folder whose first branch is \`master\`, \`trunk\` or \`main\`: the setup's commit continues the host's \`main\`, no line of the project goes, and the first ticket starts`, () => {
+        const world = new World({ ...PROJECT, ...(tracked ? OLD_RECORD : {}) });
+        for (const first of ["master", "trunk", "main"]) {
+          const dir = folder(world, first, world.host);
+          expect(world.run(dir, "anyCommit"), first).toEqual({ status: 0, out: "" });
+          const did = begin(world, dir);
+          // With the paragraph on the record after it, as step 12 says.
+          if (paragraphOf(FOLDER) !== "") expect(settle(world, dir).did).toEqual(tracked ? ["left tracked"] : ["question 1", "line added", "question 0"]);
+          commitSetup(world, dir);
+          expect(world.run(dir, "fetchBase", names).status).toBe(0);
+          expect(world.ask(dir, "merge-base", "HEAD", BASE).status, "a shared history with the host's `main`").toBe(0);
+          expect(did, first).toEqual(["the remote has commits", `moved ${SAME_NAME.join(", ")}`]);
+          expect(world.git(dir, "symbolic-ref", "HEAD")).toBe(`refs/heads/${guard}`);
+          expect(deletes(world, dir)).toBe("");
+          expect(removed(world, dir)).toBe(0);
+          expect(textOf(dir, "AGENTS.md")).toBe("# the project\nhost line\n# mine\ngrugops line\n");
+          // The configuration is the project's own, so step 12 finds its `delivery` key.
+          expect(textOf(dir, CONFIG)).toBe(DELIVERY);
+          expect(world.git(dir, "diff", "--name-only", BASE, "HEAD", "--", CONFIG)).toBe("");
+          for (const path of SAME_NAME) expect(textOf(movedTo(dir), path), path).toBe(LOCAL[path]);
+          expect(textOf(dir, RECORD)).toBe(recordOf("a"));
+          expect(world.ask(dir, "grep", "-q", "/home/a/", "HEAD").status, "no commit holds the person's paths").toBe(1);
+
+          expect(find(world, dir).name).toBe("main");
+          expect(makeDefault(world, dir, "main").made).toBe(true);
+          for (const name of ["startTicketBranch", "startHoldsTarget"] as const) expect(world.run(dir, name, names).status, name).toBe(0);
+          expect(textOf(dir, RECORD)).toBe(recordOf("a"));
+        }
+      });
+    }
+
+    it("51-WR-10: the check on removed lines is red when the local files are copied over the project's", () => {
+      const world = new World(PROJECT);
+      const dir = folder(world, "master", world.host);
+      expect(begin(world, dir)).toHaveLength(2);
+      settle(world, dir);
+      commitSetup(world, dir);
+      expect(removed(world, dir)).toBe(0);
+      world.commit(dir, { "AGENTS.md": LOCAL["AGENTS.md"] ?? "", [CONFIG]: LOCAL[CONFIG] ?? "" }, "the setup's own files instead");
+      expect(removed(world, dir)).toBeGreaterThan(0);
+    });
+
+    it("51-WR-10: after a plain `git fetch` the older question prints a commit, so only `HEAD` shows the state; and a `main` that is made before the switch makes the next commit delete the project's files", () => {
+      asWritten(["headHasCommit", "anyCommit"]);
+      expect(paragraphOf(FOLDER).includes("Make no local `<name>` before that switch, because your commit would then delete the project's files."), "the text forbids it").toBe(true);
+      const world = new World(PROJECT);
+      const dir = folder(world, "main", world.host, {});
+      world.git(dir, "fetch", "-q", "origin");
+      expect(world.run(dir, "anyCommit").out).not.toBe("");
+      expect(world.run(dir, "headHasCommit")).toEqual({ status: 1, out: "" });
+
+      const trap = folder(world, "main-trap", world.host, {});
+      world.git(trap, "symbolic-ref", "HEAD", MAIN);
+      world.git(trap, "fetch", "-q", "origin");
+      world.git(trap, "branch", "-q", "main", BASE);
+      world.git(trap, "switch", "-q", "-c", guard);
+      world.git(trap, "add", "--", "memory-bank");
+      world.git(trap, "commit", "-q", "-m", "chore: set the factory up");
+      expect(deletes(world, trap).split(/\r?\n/)).toContain("src.txt");
+
+      expect(begin(world, dir)[0]).toBe("the remote has commits");
+      commitSetup(world, dir);
+      expect(deletes(world, dir)).toBe("");
+    });
+
+    it("51-WR-10: an empty host, no remote and no record: nothing is in the way, and the two commands of a new repository stay the way to the first ticket (BRANCH-08)", () => {
+      const world = new World();
+      fixtureGit(world.base, ["init", "-q", "--bare", "-b", "main", "empty.git"], world.env);
+      for (const [first, url] of [["trunk", join(world.base, "empty.git")], ["master", null]] as const) {
+        const dir = folder(world, first, url, {});
+        if (url !== null) expect(world.run(dir, "askHeads")).toEqual({ status: 0, out: "" });
+        expect(begin(world, dir)).toEqual(["no remote has a commit"]);
+        expect(settle(world, dir).did).toEqual(["no file"]);
+        expect(world.run(dir, "anyCommit")).toEqual({ status: 0, out: "" });
+        for (const name of ["humanGoToFirst", "humanFirstCommit"] as const) expect(world.run(dir, name, names).status, name).toBe(0);
+        world.git(dir, "switch", "-q", "-c", guard);
+        commitSetup(world, dir);
+        expect(find(world, dir).name).toBe("main");
+        expect(world.run(dir, "startTicketBranch", names).status).toBe(0);
+      }
+    });
+
+    it("51-WR-10: a remote that does not answer is a question to the human, and no branch and no commit is made; a folder whose `HEAD` has a commit asks no remote", () => {
+      expect(paragraphOf(FOLDER).includes("On any exit but `0`, ask the human whether that remote has commits, and commit nothing before the answer."), "the text asks").toBe(true);
+      const world = new World(PROJECT);
+      const silent = folder(world, "master", join(world.base, "gone.git"));
+      expect(begin(world, silent)).toEqual(["ask the human"]);
+      expect(world.git(silent, "for-each-ref")).toBe("");
+      expect(world.run(silent, "headHasCommit").status).toBe(1);
+
+      const work = world.clone("work");
+      world.git(work, "remote", "set-url", "origin", join(world.base, "gone.git"));
+      expect(begin(world, work)).toEqual(["it has a commit"]);
+    });
   });
 });
 
