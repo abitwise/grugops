@@ -629,6 +629,30 @@ describe("install/README.md section 5 sets up the host for each branching model 
     ]);
   });
 
+  // Plan 51-30 (2026-12-30; G-51-04): an older branch can still track that file. The git behavior is in scripts/integration-branch-git.test.ts.
+  it("51-WR-11: the guide says what an older branch does to your `.grugops/install.json` and how to open one, \"The order\" names the new folder and the older commits, and the changelog says that yours stays", () => {
+    const guide = lines.join(" ").replace(/\s+/g, " ");
+    const marker = guide.slice(guide.indexOf("**Keep `.grugops/install.json` out of git.**"));
+    inOrder(marker.slice(0, marker.indexOf("The marker is removed only when")), [
+      "When git refuses that pull because the file changed there, move the file aside, pull, and put it back.",
+      "An older branch can still track the file.",
+      "Git then replaces yours without a word when you check that branch out, and deletes it when you leave.",
+      "So open such a branch in a folder of its own, with `git worktree add <folder> <branch>`.",
+    ]);
+    const order = flatPart(modelHeading("integration-branch"));
+    inOrder(order.slice(order.indexOf("**The order.**"), order.indexOf("**A direct push to the base.**")), [
+      "When you already have that branch, the agent fast-forwards it to `pr_base`.",
+      "An agent never runs that merge.",
+      "When that branch still tracks `.grugops/install.json`, you run the commands in a new folder, and one of them takes the file out of the branch.",
+      "Its older commits keep the paths.",
+      "The same can come up when you later change the model or a branch name, or loosen a rule.",
+    ]);
+    inOrder(read("CHANGELOG.md").replace(/\s+/g, " "), [
+      "it holds the paths of your machine, and setup lets git ignore it.",
+      "When an existing `develop` still holds that file, setup moves the branch without a checkout, so yours stays, and a human takes the file out of the branch.",
+    ]);
+  });
+
   // Plan 51-19 (2026-12-27): four claims that promised more than the host or the rules hold. A named human ruled that they are
   // fixed (51-14-RULINGS.md).
   it("R-51-14: right after the list of the base, the guide says that the check speaks for the login of `gh`, and that git can push with another key", () => {

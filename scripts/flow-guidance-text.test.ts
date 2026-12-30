@@ -7491,7 +7491,9 @@ describe("the gap round: one push address, and a remote branch that is gone or w
       "Show the human the list of the second branch check, and ask whether that work stays or goes.",
       "Run no `git fetch <remote>` before the answer, because it can remove the old copy.",
       "- The work stays: the human runs `git switch <target>` and `git merge refs/remotes/<remote>/<target>`.",
-      "Without a local `<target>`, `git switch --no-track -c <target> refs/remotes/<remote>/<target>` is enough.",
+      // Re-pinned 2026-12-30, plan 51-30 (51-WR-11): the person's file stays, and the local branch is made without a checkout.
+      "When one of the two tracks the installer's record, they do it in a new folder, as in case (d).",
+      "Without a local `<target>`, `git branch --no-track <target> refs/remotes/<remote>/<target>` is enough.",
       "- The work goes: the human runs `git branch --no-track <target>-dropped refs/remotes/<remote>/<target>`, which keeps the commits under another name.",
       // Re-pinned 2026-12-28, plan 51-20 (R-51-59): the copy goes only after the other name exists.
       "Only after its exit `0`, the human runs `git update-ref -d refs/remotes/<remote>/<target>`. When the name is taken, add a number to it.",
@@ -7525,7 +7527,8 @@ describe("the gap round: one push address, and a remote branch that is gone or w
       "Then the human runs the first command below, and this section runs again.",
       "- The new history holds: the human runs four commands in this folder.",
       "The first two are `git fetch <remote> +refs/heads/<target>:refs/remotes/<remote>/<target>` and `git switch --detach`.",
-      "Then come `git branch -m <target> <target>-before-rewrite` and `git switch --no-track -c <target> refs/remotes/<remote>/<target>`.",
+      // Re-pinned 2026-12-30, plan 51-30 (51-WR-11).
+      "Then come `git branch -m <target> <target>-before-rewrite` and `git branch --no-track <target> refs/remotes/<remote>/<target>`.",
       "- Nothing is lost. `git log --oneline refs/heads/<target>..refs/heads/<target>-before-rewrite` prints what only the old branch holds.",
       "Name the tickets among these commits.",
       "The human says for each whether it lands again, as a ticket through Workflow 05.",
@@ -8532,5 +8535,28 @@ describe("the fourth gap round: an existing integration branch that tracks the i
     for (const command of ["`git rm .grugops/install.json`", "`git commit -m \"chore: stop tracking the install record\"`"]) {
       expect(occurrences(read("21-integration-branch.md"), command), command).toBe(1);
     }
+  });
+
+  it("51-WR-11: \"A deleted integration branch\" sends the human into a new folder when one of the two copies tracks the record, before the work goes or stays without a local branch", () => {
+    const start = setup().indexOf("**A deleted integration branch.**");
+    const text = setup().slice(start, setup().indexOf("**A rewritten integration branch.**"));
+    expect(start).toBeGreaterThan(-1);
+    inOrder(lineOf(text, "- The work stays:"), [
+      "- The work stays: the human runs `git switch <target>` and `git merge refs/remotes/<remote>/<target>`.",
+      "When one of the two tracks the installer's record, they do it in a new folder, as in case (d).",
+      "Without a local `<target>`, `git branch --no-track <target> refs/remotes/<remote>/<target>` is enough.",
+    ]);
+    // No route of the section makes the local branch from the remote one with a checkout any more.
+    expect(setup()).not.toContain("git switch --no-track -c <target> refs/remotes/<remote>/<target>");
+  });
+
+  it("51-WR-11: \"Then the configuration\" moves the record aside for the switch to a new branch, before the rule on a branch that was cut from `develop`", () => {
+    inOrder(lineOf(read("00-bootstrap-greenfield.md"), "**Then the configuration.**"), [
+      "Otherwise cut a new one with `git switch --no-track -c grugops/<workflow>-<id> refs/remotes/<remote>/<pr_base>`.",
+      "Before that switch, move `.grugops/install.json` out of the repository, and put it back after it.",
+      "Git replaces or deletes the file when one of the two branches tracks it.",
+      "Never use a branch that was cut from an existing `develop`.",
+      "Before the commit, the human re-runs the installer on this branch.",
+    ]);
   });
 });
