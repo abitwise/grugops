@@ -8765,4 +8765,30 @@ describe("the fourth gap round: names from a branch's copy, and the default bran
     expect(guard).not.toMatch(/git (ls-remote|fetch)/);
     expect(readFileSync(join(ROOT, "CHANGELOG.md"), "utf8").replace(/\s+/g, " ")).toContain("The commit guard names the default branch too, also when work lands on another one.");
   });
+
+  it("51-WR-15: after the protected set and before the rule on a protected branch, the convention treats a folder without a checked-out branch like a protected one, leaves a repository without a commit alone, and lets the agent's own rebase go on (plan 51-33; T-51-178, T-51-179; PA-28, open)", () => {
+    const raw = section(read("_commit-convention.md"), "(a) Branch guard");
+    inOrder(raw.replace(/\s+/g, " "), [
+      "because a host takes the first pushed branch as its default.",
+      "When the command prints `HEAD` and exits `0`, no branch is checked out.",
+      "Treat that like a protected branch, because no branch would hold the commit.",
+      "Only a rebase that you started on a working branch goes on with `git rebase --continue`: it ends on that branch.",
+      "If the current branch is protected, **do NOT commit.**",
+    ]);
+    expect(raw.split("\n"), "the command of the guard stands on a line of its own").toContain("git rev-parse --abbrev-ref HEAD");
+    expect(readFileSync(join(ROOT, "CHANGELOG.md"), "utf8").replace(/\s+/g, " ")).toContain("also when work lands on another one. It also stops a commit while no branch is checked out.");
+  });
+
+  it("51-W-5: directly before the sentence on the working branch, the convention forbids a commit of the installer's record and names the look at the index, the way out in Workflow 00, and why a removal is not printed (plan 51-33; T-51-180, T-51-187; PA-29, open)", () => {
+    const guard = section(read("_commit-convention.md"), "(a) Branch guard").replace(/\s+/g, " ");
+    expect(guard).toContain(
+      "per Workflow 17 `## Commit`. Never commit `.grugops/install.json` or a new text of it, because it holds the paths of this machine. " +
+        "Before each commit, run `git diff --cached --name-only --diff-filter=d -- .grugops/install.json`. " +
+        "When it prints the name, first do what \"The installer's record\" in Workflow 00 step 12 says. " +
+        "It prints no removal, because some workflow steps take the file out. Agents commit to a **working branch only**",
+    );
+    expect(occurrences(read("workflows/00-bootstrap-greenfield.md"), "**The installer's record.**"), "the paragraph it names").toBe(1);
+    // Neither paragraph changes a remote or takes work back.
+    expect(guard).not.toMatch(/git (push|reset)/);
+  });
 });

@@ -67,7 +67,11 @@
 // - the commit guard on the host's default branch while tickets land on another one (51-31; 51-WR-09; planner's reading PA-24, open);
 // - files that the person staged before the agent started, among them the installer's record: no commit holds it, and in a folder
 //   without a commit the setup empties the index and keeps each file and each staged text (51-33; 51-WR-14, G-51-05; planner's
-//   reading PA-27, open).
+//   reading PA-27, open);
+// - the commit guard while no branch is checked out, in a repository without a commit, and in a rebase (51-33; 51-WR-15; planner's
+//   reading PA-28, open);
+// - the look at the index before each commit, in a project that was set up before the setup kept the record out (51-33; 51-W-5;
+//   planner's reading PA-29, open).
 //
 // Git itself is under test here, not code of this repository, so no case was red before some code existed.
 //
@@ -2950,6 +2954,78 @@ describe("the commit guard on the host's default branch (51-31; 51-WR-09, T-51-1
       expect(protectedSet(other, work, own).join(", "), name).toBe("main, master");
     }
   });
+
+  // Plan 51-33 (2026-12-30; WR-15 of 51-REVIEW.md): while no branch is checked out, the command of the guard prints `HEAD`, which is in
+  // no set. That a rebase which the agent started itself goes on is a planner's reading (PA-28). It is open.
+  const WORKING = "grugops/idea-to-epics-1";
+  /** What the guard says before a commit. The two sentences on `HEAD` count only as far as the convention has them. */
+  const guard = (world: World, cwd: string, { ownRebase = false } = {}): "commit" | "branch first" | "continue the rebase" => {
+    const { status, out } = world.read(cwd, "rev-parse", "--abbrev-ref", "HEAD");
+    const rule = /When the command prints `HEAD`( and exits `0`)?, no branch is checked out\. Treat that like a protected branch,/.exec(CONVENTION);
+    if (rule !== null && out === "HEAD" && (rule[1] === undefined || status === 0)) {
+      const goesOn = CONVENTION.includes("Only a rebase that you started on a working branch goes on with `git rebase --continue`: it ends on that branch.");
+      return ownRebase && goesOn ? "continue the rebase" : "branch first";
+    }
+    return protectedSet(world, cwd).includes(out) ? "branch first" : "commit";
+  };
+  /** The local branches that hold `commit`. */
+  const branchesWith = (world: World, cwd: string, commit: string): string => world.git(cwd, "for-each-ref", "--format=%(refname:short)", "--contains", commit, "refs/heads/");
+
+  it("51-WR-15: after `git switch --detach` the guard wants a working branch first, `git switch -c` takes the changed files along, and that branch holds the commit; without it no branch holds the commit after the next switch (T-51-178)", () => {
+    const world = new World();
+    const attacked = world.clone("attacked");
+    world.git(attacked, "switch", "-q", "--detach");
+    const lost = world.commit(attacked, { "plan.md": "plan\n" }, "docs: plan the work");
+    world.git(attacked, "switch", "-q", "main");
+    expect(branchesWith(world, attacked, lost)).toBe("");
+    expect(existsSync(join(attacked, "plan.md"))).toBe(false);
+
+    const work = world.clone("work");
+    world.git(work, "switch", "-q", "--detach");
+    writeFileSync(join(work, "readme.txt"), "changed\n");
+    writeFileSync(join(work, "plan.md"), "plan\n");
+    expect(world.read(work, "rev-parse", "--abbrev-ref", "HEAD")).toEqual({ status: 0, out: "HEAD" });
+    expect(guard(world, work)).toBe("branch first");
+    world.git(work, "switch", "-q", "-c", WORKING);
+    expect(guard(world, work)).toBe("commit");
+    world.git(work, "add", "--", "readme.txt", "plan.md");
+    world.git(work, "commit", "-q", "-m", "docs: plan the work");
+    const kept = world.at(work, "HEAD");
+    world.git(work, "switch", "-q", "main");
+    expect(branchesWith(world, work, kept)).toBe(WORKING);
+    expect(world.show(work, WORKING, "readme.txt")).toBe("changed");
+  });
+
+  it("51-WR-15: a new repository on a working branch without a commit: the command prints `HEAD` too, but exits 128, so the guard lets the first commit through (T-51-179)", () => {
+    const world = new World();
+    fixtureGit(world.base, ["init", "-q", "-b", "main", "new"], world.env);
+    const dir = join(world.base, "new");
+    world.git(dir, "switch", "-q", "-c", WORKING);
+    expect(world.read(dir, "rev-parse", "--abbrev-ref", "HEAD")).toEqual({ status: 128, out: "HEAD" });
+    expect(guard(world, dir)).toBe("commit");
+    const first = world.commit(dir, { "AGENTS.md": "rules\n" }, "chore: set the factory up");
+    expect(branchesWith(world, dir, first)).toBe(WORKING);
+  });
+
+  it("51-WR-15: a rebase of a working branch stops on a conflict: no branch is checked out and git refuses `git switch -c`, and `git rebase --continue` ends on the working branch (T-51-179; PA-28, open)", () => {
+    const world = new World();
+    const work = world.clone("work");
+    world.git(work, "switch", "-q", "-c", WORKING);
+    world.commit(work, { "readme.txt": "mine\n" }, "docs: my line");
+    world.git(work, "switch", "-q", "main");
+    const base = world.commit(work, { "readme.txt": "theirs\n" }, "docs: their line");
+    world.git(work, "switch", "-q", WORKING);
+    expect(world.ask(work, "rebase", "main").status).toBe(1);
+    expect(world.read(work, "rev-parse", "--abbrev-ref", "HEAD")).toEqual({ status: 0, out: "HEAD" });
+    expect(guard(world, work, { ownRebase: true })).toBe("continue the rebase");
+    expect(world.ask(work, "switch", "-c", "grugops/other").status).toBe(128);
+    writeFileSync(join(work, "readme.txt"), "theirs\nmine\n");
+    world.git(work, "add", "--", "readme.txt");
+    world.git(work, "-c", "core.editor=true", "rebase", "--continue");
+    expect(world.git(work, "symbolic-ref", "--short", "HEAD")).toBe(WORKING);
+    expect(world.ask(work, "merge-base", "--is-ancestor", base, WORKING).status).toBe(0);
+    expect(world.show(work, WORKING, "readme.txt")).toBe("theirs\nmine");
+  });
 });
 
 /** The two names a human picks at the setup, for a base and an integration branch; the grammar in install/delivery.ts refuses these. */
@@ -4266,6 +4342,15 @@ describe("the installer's record stays out of git (51-28; 51-WR-06, BRANCH-09, T
   };
 
   /**
+   * The look at the index before a commit, with the command of the commit convention. An empty answer lets the commit through, and
+   * so does a convention without that command.
+   */
+  const indexLook = (world: World, dir: string): string => {
+    const command = /Before each commit, run `(git diff [^`]+)`\./.exec(CONVENTION)?.[1];
+    return command === undefined ? "" : world.git(dir, ...argsOf(command));
+  };
+
+  /**
    * "Then the configuration" of Workflow 00, after answer 3: a tracked record leaves the index there, and then the paragraph above
    * holds again. The commit is made only after exit 0 of the question.
    */
@@ -5180,6 +5265,86 @@ describe("the installer's record stays out of git (51-28; 51-WR-06, BRANCH-09, T
 
   // Plan 51-31 (2026-12-30; WR-10 of 51-REVIEW.md): `git init` beside a remote that has commits. That the agent starts from those without a
   // question, and that the project's version of a file stays, is a planner's reading (PA-26). It is open.
+  // Plan 51-33 (2026-12-30; W-5 of 51-SECURITY.md): a project that was set up before the setup kept the record out has no ignore line.
+  // That the agent who meets the record there follows the setup's paragraph, so that a ticket carries the ignore line, is a planner's
+  // reading (PA-29). It is open.
+  describe("the look at the index before each commit (51-33; 51-W-5, T-51-180, T-51-187)", () => {
+    const BRANCH = "grugops/ticket-to-pr-T-1";
+    const NOTE = ".grugops/context/T-1/notes/1.md";
+    /** A clone on a ticket's branch. The agent wrote a note, the person's record is in the folder, and nothing is staged. */
+    const onTicket = (more: Files = {}, record: string | null = recordOf("a")): { readonly world: World; readonly work: string } => {
+      const world = new World({ "readme.txt": "start\n", ...INSTALLED, ...more });
+      const work = world.clone("work");
+      world.git(work, "switch", "-q", "-c", BRANCH);
+      put(work, NOTE, "a note\n");
+      if (record !== null) put(work, RECORD, record);
+      return { world, work };
+    };
+    const inCommit = (world: World, work: string): string => world.git(work, "diff", "--name-status", "HEAD~1", "HEAD").split(/\r?\n/).join("; ").replace(/\t/g, " ");
+
+    it("51-W-5: a project without the ignore line, and an agent that stages the whole `.grugops` folder: the look names the record, and after the setup's paragraph the commit holds the other files and the ignore line, not the record (PA-29, open)", () => {
+      const { world, work } = onTicket();
+      world.git(work, "add", "--", ".grugops");
+      expect(indexLook(world, work)).toBe(RECORD);
+      expect(settle(world, work)).toEqual({ did: ["unstaged", "question 1", "line added", "question 0"], mayCommit: true });
+      expect(indexLook(world, work)).toBe("");
+      world.git(work, "add", "--", IGNORE);
+      world.git(work, "commit", "-q", "-m", "feat: work on T-1");
+      expect(inCommit(world, work)).toBe(`A ${IGNORE}; A ${NOTE}`);
+      expect(status(world, work)).toBe("nothing");
+      expect(textOf(work, RECORD)).toBe(recordOf("a"));
+    });
+
+    it("51-W-5: the same while git tracks an older copy of the record: the change is taken back, the commit keeps the old copy, and the file keeps its text", () => {
+      const { world, work } = onTicket(OLD_RECORD);
+      world.git(work, "add", "--", ".grugops");
+      expect(indexLook(world, work)).toBe(RECORD);
+      expect(settle(world, work).did).toEqual(["change taken back", "left tracked"]);
+      expect(indexLook(world, work)).toBe("");
+      world.git(work, "commit", "-q", "-m", "feat: work on T-1");
+      expect(inCommit(world, work)).toBe(`A ${NOTE}`);
+      expect(world.show(work, "HEAD", RECORD)).toBe(recordOf("old").trim());
+      expect(textOf(work, RECORD)).toBe(recordOf("a"));
+    });
+
+    it("51-W-5: the commit that takes a tracked record out after answer 3: the look prints nothing, so nothing sends the agent back, and the commit holds the removal (T-51-187)", () => {
+      const { world, work } = onTicket(OLD_RECORD);
+      expect(CONVENTION.includes("Before each commit, run `git diff --cached"), "the convention has the look").toBe(true);
+      expect(world.run(work, "untrackRecord").status).toBe(0);
+      expect(world.git(work, "diff", "--cached", "--name-only", "--", RECORD), "without the filter git names the removal").toBe(RECORD);
+      expect(indexLook(world, work)).toBe("");
+      world.git(work, "commit", "-q", "-m", "chore: stop tracking the install record");
+      expect(inCommit(world, work)).toBe(`D ${RECORD}`);
+      expect(textOf(work, RECORD)).toBe(recordOf("a"));
+    });
+
+    it("51-W-5: a branch that tracks the record merges one that took it out, and another file conflicts: the look prints nothing before the commit that ends the merge, and that commit holds the removal (T-51-187)", () => {
+      const { world, work } = onTicket(OLD_RECORD, null);
+      expect(CONVENTION.includes("Before each commit, run `git diff --cached"), "the convention has the look").toBe(true);
+      world.commit(work, { "readme.txt": "the ticket\n" }, "feat: work on T-1");
+      world.git(work, "switch", "-q", "main");
+      world.git(work, "rm", "-q", "--", RECORD);
+      world.commit(work, { "readme.txt": "the base\n" }, "chore: stop tracking the install record");
+      world.git(work, "switch", "-q", BRANCH);
+      expect(world.ask(work, "merge", "main").status).toBe(1);
+      writeFileSync(join(work, "readme.txt"), "the base\nthe ticket\n");
+      world.git(work, "add", "--", "readme.txt");
+      expect(world.git(work, "diff", "--cached", "--name-only", "--", RECORD), "without the filter git names the removal").toBe(RECORD);
+      expect(indexLook(world, work)).toBe("");
+      world.git(work, "commit", "-q", "--no-edit");
+      expect(world.git(work, "ls-tree", "-r", "--name-only", "HEAD", "--", RECORD)).toBe("");
+    });
+
+    it("51-W-5: no record, and a record that git ignores: the look prints nothing after `git add .grugops` (BRANCH-08)", () => {
+      expect(CONVENTION.includes("Before each commit, run `git diff --cached"), "the convention has the look").toBe(true);
+      for (const { world, work } of [onTicket({}, null), onTicket({ [IGNORE]: `${RECORD}\n` })]) {
+        world.git(work, "add", "--", ".grugops");
+        expect(world.git(work, "diff", "--cached", "--name-only")).toBe(NOTE);
+        expect(indexLook(world, work)).toBe("");
+      }
+    });
+  });
+
   describe("a folder without a commit (51-31; 51-WR-10, BRANCH-08, T-51-167)", () => {
     const FOLDER = "A folder without a commit.";
     const DELIVERY = `${JSON.stringify({ delivery: { flow: "pr" }, mode: "lean" }, null, 2)}\n`;
@@ -5391,15 +5556,6 @@ describe("the installer's record stays out of git (51-28; 51-WR-06, BRANCH-09, T
         fixtureGit(world.base, ["init", "-q", "--bare", "-b", "main", "empty.git"], world.env);
         return join(world.base, "empty.git");
       };
-      /**
-       * The look at the index before a commit, with the command of the commit convention. An empty answer lets the commit through, and
-       * so does a convention without that command.
-       */
-      const indexLook = (world: World, dir: string): string => {
-        const command = /Before each commit, run `(git diff [^`]+)`\./.exec(CONVENTION)?.[1];
-        return command === undefined ? "" : world.git(dir, ...argsOf(command));
-      };
-
       it("51-WR-14: state A: a new repository, an empty host, `git add -A` and answer 3: no commit on the host or here holds the record after the human's push of the base, and the file is here and ignored", () => {
         const world = new World();
         const empty = emptyHost(world);
