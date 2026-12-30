@@ -5,16 +5,16 @@ milestone_name: Branching, safe runs and roadmap
 current_phase: 51
 current_phase_name: Branching model
 status: executing
-stopped_at: Phase 51 fifth gap round planned (51-33 to 51-35), ready to execute
-last_updated: "2026-12-30T22:29:53.596Z"
+stopped_at: Completed 51-33-PLAN.md
+last_updated: "2026-12-30T23:03:00.874Z"
 last_activity: 2026-12-30
 last_activity_desc: Phase 51 execution started
-state_head: 39b841d1c45ffde5769095a9a2c25c9f1756b30c
+state_head: 83f4f948dbc2ce49f0256ad17cf48d4cf8c7c0d9
 progress:
   total_phases: 5
   completed_phases: 1
   total_plans: 83
-  completed_plans: 80
+  completed_plans: 81
   percent: 20
 ---
 
@@ -29,8 +29,8 @@ See: .planning/PROJECT.md (updated 2026-12-25 after Phase 50)
 
 ## Current Position
 
-Phase: 51 (Branching model) — READY TO EXECUTE
-Plan: 32 of 35
+Phase: 51 (Branching model) — EXECUTING
+Plan: 34 of 35
 Status: Ready to execute
 Last activity: 2026-12-30 — Phase 51 execution started
 
@@ -1124,6 +1124,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 51 P30 | 23min | 2 tasks | 9 files |
 | Phase 51 P31 | 40 min | 3 tasks | 12 files |
 | Phase 51 P32 | 53 min | 2 tasks | 3 files |
+| Phase 51 P33 | 31 min | 2 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -3264,6 +3265,9 @@ Recent decisions affecting current work:
 - [Phase 51]: A target or pr_base that breaks the name rule is a stop, and the commit guard adds the default branch from the copy in the clone (PA-24, an open planner's reading)
 - [Phase 51]: 51-32: the closing run after the fourth gap round has no failing test (17352 tests), and no added command changes the remote or writes pr_base, so nothing is asked of a human before the verification
 - [Phase 51]: 51-32: PA-22 to PA-26, T-51-175 (rated high, holds the security gate), IN-02 and IN-03 are named to the human as open; none is ruled on
+- [Phase 51]: 51-33: Workflow 00 tells a staged install record from a tracked one by HEAD and the index and takes it out before any commit. That the agent empties the index of a folder without a commit itself (PA-27) is an open planner's reading
+- [Phase 51]: 51-33: the switch of a folder without a commit carries --no-overwrite-ignore, so git names an ignored file instead of replacing it (deviation, Rule 1)
+- [Phase 51]: 51-33: the commit guard stops while no branch is checked out, except in the agent's own rebase (PA-28, open), and looks at the index for the install record before each commit (PA-29, open)
 
 ### Pending Todos
 
@@ -3721,8 +3725,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-30T15:35:19.601Z
-Stopped at: Phase 51 fifth gap round planned (51-33 to 51-35), ready to execute
+Last session: 2026-12-30T23:02:57.591Z
+Stopped at: Completed 51-33-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
