@@ -23,7 +23,7 @@ created: "2026-12-26"
 | **Config file** | `vitest.config.ts` (`fileParallelism: false`, one worker) |
 | **Quick run command** | `npx vitest run <named files>` (one vitest process at a time) |
 | **Full suite command** | `npx vitest run --exclude '**/scripts/e2e/**'` (compare failures by test name against a baseline; a full `/tmp` quota gives false failures) |
-| **Estimated runtime** | full: 46 minutes in the last closing run; quick: under 120 s for each file named for a requirement, except `install/install.test.ts` with 212 s |
+| **Estimated runtime** | full: 46 minutes in the last closing run; quick: under 120 s for each file named for a requirement, except `install/install.test.ts` with 215 s |
 
 ---
 
@@ -38,24 +38,24 @@ created: "2026-12-26"
 
 ## Per-Requirement Verification Map
 
-**Source of every result.** The report `/var/tmp/grugops-w51/closing-gap2.json` of the closing run after the second gap round (`51-26-CLOSING.md`): 17246 tests, 17226 passed, 0 failed, 20 skipped, on Linux. This audit read the results by test name and started no vitest. The run took place on 98e63e00. No file outside `.planning/` changed between 98e63e00 and 06c2e6b6, the commit this audit read, so the results hold for this text. Against the run before it (`closing-gap.json`, 17171 tests), no file has fewer tests. Two test names are gone; `51-26-CLOSING.md` says which case took each one over.
+**Source of every result.** The report `/var/tmp/grugops-w51/closing-gap3.json` of the closing run after the third gap round (`51-29-CLOSING.md`): 17285 tests, 17265 passed, 0 failed, 20 skipped, on Linux. This audit read the results by test name and started no vitest. The run took place on 68346f5a. No file outside `.planning/` changed after 669d9990, so the results hold for this text. Against the run before it (`closing-gap2.json`, 17246 tests), no file has fewer tests. Three test names are gone; `51-29-CLOSING.md` says which case took each one over.
 
-**What the tests show.** The product is mostly text. A text case pins sentences and their order. A git case runs the commands that the text gives, against a local remote or in a scratch repository. **No test shows that an agent follows the text.** That holds for BRANCH-02 to BRANCH-08 and TIDY-02.
+**What the tests show.** The product is mostly text. A text case pins sentences and their order. A git case runs the commands that the text gives, against a local remote or in a scratch repository. The git cases follow the text through helpers in the test file. Filters such as the one on branch names live in those helpers, and only the text cases tie them to the workflows. **No test shows that an agent follows the text.** That holds for BRANCH-02 to BRANCH-08 and TIDY-02.
 
 | Requirement | Behavior | Test Type | Automated proof and result | Coverage | Status |
 |-------------|----------|-----------|----------------------------|----------|--------|
 | BRANCH-01 | Label table over `flow`, `merger`, `target`, `push_main`; each refusal names its keys; the validator prints them | unit | `install/delivery.test.ts`, cases of "BRANCH-01": 71 of 71. `scripts/validate.test.ts`: 325 of 325. `scripts/config-governance-consistency.test.ts`: 31 of 31 | COVERED | ✅ green |
-| BRANCH-02 | `pr_base` rules (equal to `target`, letter case, `heads/`, `grugops/`); Workflow 05 step 8 keeps `model`, `pr_base` and `target` | unit + text | `install/delivery.test.ts`: 189 of 189, with the refusal of two names that git cannot hold together ("51-IN-01", six cases there and one in `scripts/validate.test.ts`). `scripts/flow-guidance-text.test.ts`, "plan 51-04; BRANCH-02": 13 of 13. The branch without a written `target` (51 D-25): cases of "51-CR-01", 12 git, 17 text | COVERED | ✅ green |
-| BRANCH-03 | The floor met, not met and `UNKNOWN - verify`; merge methods; linear history from both sources; output without the flag unchanged; the checks stand before every push | unit (`gh` stand-in) + text + git fixture | `scripts/runnable-ref/host-protection.test.ts`, "--pr-base": 59 of 59. `scripts/runnable-ref/host-protection-floor.test.ts`: 141 of 141. `scripts/flow-guidance-text.test.ts`, "plan 51-05; BRANCH-03": 27 of 27. A new clone makes its integration branch first: git cases of "51-WR-03", 8 of 8. No live host answered | COVERED | ✅ green |
-| BRANCH-04 | One pull request from a frozen batch branch; the look for an open one first; a move only on a human's word; no agent merges it | text + git fixture | `scripts/flow-guidance-text.test.ts`, "plan 51-07": 39 of 39, "plan 51-09; D-08": 6 of 6. `scripts/integration-branch-git.test.ts`: 155 of 155. The batch after a merge on the host: "51-WR-02", 3 git and 3 text. A merged held ticket is not the word for the batch: "51-WR-05", 2 git and 2 text. The `gh` commands are pinned as text and never ran. Their JSON fields were checked in the installed `gh` (`gh pr view --json`, offline) by the audit of 2026-12-28 | COVERED | ✅ green |
-| BRANCH-05 | Fast-forward after a merge commit; refusal after a squash or new tickets; no reset, no force push | text + git fixture | `scripts/flow-guidance-text.test.ts`, "after the merge": 9 of 9. `scripts/integration-branch-git.test.ts`: 155 of 155, among them the seven cases of "51-WR-01" on a conflict that stays resolved when the base moves again | COVERED | ✅ green |
-| BRANCH-06 | The base's copy as third input; a missing or invalid copy reads as the default posture and stops the landing | text + git fixture | `scripts/flow-guidance-text.test.ts`, "BRANCH-02, BRANCH-06": 13 of 13, "R-51-08": 5 of 5. `scripts/integration-branch-git.test.ts`, the lookup cases, in the 155 | COVERED | ✅ green |
-| BRANCH-07 | Body built again for each batch and move; configuration and CI first, then tickets, verdict ids, trace refs | text + git fixture | `scripts/flow-guidance-text.test.ts`, "BRANCH-07": 2 of 2. `scripts/integration-branch-git.test.ts`, "T-51-36", in the 155 | COVERED | ✅ green |
-| BRANCH-08 | Workflow 00 asks for the model, with defaults and the `develop` check; Workflow 01 asks the same question; the answer becomes a `decision` note | text | `scripts/flow-guidance-text.test.ts`, "plan 51-09; D-18": 9 of 9, and "47.1-08": 14 of 14. A repository with no commit yet ("51-CR-01", one git case) and the installer's files in the pull request of the setting ("51-WR-04", 2 git and 3 text) | COVERED | ✅ green |
-| BRANCH-09 | Host setup per model; solo-owner limit; ask rules for pushes to `pr_base` | unit + installer + text | Rules: `install/checkpoint-ask-rules.test.ts`, "integration-branch model": 9 of 9; `install/install.test.ts`, the six ask-rule cases of this model, uninstall included: 6 of 6. Guide: `scripts/install-docs.test.ts`: 110 of 110, of them "plan 51-10" 31 of 31, with the two "BRANCH-09:" cases that close the gaps below, and one case each for "51-WR-03" and "51-WR-04" | COVERED | ✅ green |
+| BRANCH-02 | `pr_base` rules (equal to `target`, letter case, `heads/`, `grugops/`); Workflow 05 step 8 keeps `model`, `pr_base` and `target` | unit + text | `install/delivery.test.ts`: 189 of 189, with the refusal of two names that git cannot hold together ("51-IN-01", six cases there and one in `scripts/validate.test.ts`). `scripts/flow-guidance-text.test.ts`, "plan 51-04; BRANCH-02": 13 of 13. The branch without a written `target` (51 D-25): cases of "51-CR-01", 12 git, 23 text. The same rule after the host changed ("51-WR-07", "51-W-2"): 12 git, 5 text, 1 guide | COVERED | ✅ green |
+| BRANCH-03 | The floor met, not met and `UNKNOWN - verify`; merge methods; linear history from both sources; output without the flag unchanged; the checks stand before every push | unit (`gh` stand-in) + text + git fixture | `scripts/runnable-ref/host-protection.test.ts`, "--pr-base": 59 of 59. `scripts/runnable-ref/host-protection-floor.test.ts`: 141 of 141. `scripts/flow-guidance-text.test.ts`, "plan 51-05; BRANCH-03": 27 of 27. A new clone makes its integration branch first: git cases of "51-WR-03", 8 of 8. No branch from an old copy ("51-WR-07"), and no local `main` from the remote under the model without a `target` ("51-W-2"). No live host answered | COVERED | ✅ green |
+| BRANCH-04 | One pull request from a frozen batch branch; the look for an open one first; a move only on a human's word; no agent merges it | text + git fixture | `scripts/flow-guidance-text.test.ts`, "plan 51-07": 39 of 39, "plan 51-09; D-08": 6 of 6. `scripts/integration-branch-git.test.ts`: 182 of 182. The batch after a merge on the host: "51-WR-02", 3 git and 3 text. A merged held ticket is not the word for the batch: "51-WR-05", 2 git and 2 text. The next batch number counts exact names only: "51-W-1", one git case and a text case. The `gh` commands are pinned as text and never ran. Their JSON fields were checked in the installed `gh` (`gh pr view --json`, offline) by the audit of 2026-12-28 | COVERED | ✅ green |
+| BRANCH-05 | Fast-forward after a merge commit; refusal after a squash or new tickets; no reset, no force push | text + git fixture | `scripts/flow-guidance-text.test.ts`, "after the merge": 9 of 9. `scripts/integration-branch-git.test.ts`: 182 of 182, among them the seven cases of "51-WR-01" on a conflict that stays resolved when the base moves again | COVERED | ✅ green |
+| BRANCH-06 | The base's copy as third input; a missing or invalid copy reads as the default posture and stops the landing | text + git fixture | `scripts/flow-guidance-text.test.ts`, "BRANCH-02, BRANCH-06": 13 of 13, "R-51-08": 5 of 5. `scripts/integration-branch-git.test.ts`, the lookup cases, in the 182. A pushed branch with shell text in its name does not count as a base ("51-W-1") | COVERED | ✅ green |
+| BRANCH-07 | Body built again for each batch and move; configuration and CI first, then tickets, verdict ids, trace refs | text + git fixture | `scripts/flow-guidance-text.test.ts`, "BRANCH-07": 2 of 2. `scripts/integration-branch-git.test.ts`, "T-51-36", in the 182 | COVERED | ✅ green |
+| BRANCH-08 | Workflow 00 asks for the model, with defaults and the `develop` check; Workflow 01 asks the same question; the answer becomes a `decision` note | text | `scripts/flow-guidance-text.test.ts`, "plan 51-09; D-18": 9 of 9, and "47.1-08": 14 of 14. A repository with no commit yet ("51-CR-01", one git case) and the installer's files in the pull request of the setting ("51-WR-04", 2 git and 3 text). A setup without an answer ("51-WR-08"): 4 git, 2 text | COVERED | ✅ green |
+| BRANCH-09 | Host setup per model; solo-owner limit; ask rules for pushes to `pr_base` | unit + installer + text | Rules: `install/checkpoint-ask-rules.test.ts`, "integration-branch model": 9 of 9; `install/install.test.ts`, the six ask-rule cases of this model, uninstall included: 6 of 6. Guide: `scripts/install-docs.test.ts`: 112 of 112, of them "plan 51-10" 33 of 33, with the two "BRANCH-09:" cases that close the gaps below, and one case each for "51-WR-03" and "51-WR-04". The installer's record stays out of git ("51-WR-06"): 9 git, 2 text, 1 guide | COVERED | ✅ green |
 | TIDY-02 | Who fills the held stack item and how it is recorded; the plan file is drafted before anything is written into it; the stop count | text | `scripts/flow-guidance-text.test.ts`, "plan 45-15": 9 of 9. `scripts/checkpoints.test.ts`: 119 of 119 | COVERED | ✅ green |
 
-The first gap round (30 items of `51-14-RULINGS.md`): the audit of 2026-12-28 found at least one passing case for each item, and no such case is gone. The second gap round (plans 51-22 to 51-26): each of the seven review findings (51-CR-01, 51-WR-01 to 51-WR-05, 51-IN-01) has cases that carry its id, and all of them passed.
+The first gap round (30 items of `51-14-RULINGS.md`): the audit of 2026-12-28 found at least one passing case for each item, and no such case is gone. The second gap round (plans 51-22 to 51-26): each of the seven review findings (51-CR-01, 51-WR-01 to 51-WR-05, 51-IN-01) has cases that carry its id, and all of them passed. The third gap round (plans 51-27 to 51-29): each of its five items (51-WR-06, 51-WR-07, 51-WR-08, 51-W-1, 51-W-2) has cases that carry its id, and all of them passed. The changelog sentences on 51-WR-07 and 51-WR-08 have no test of their own; the plans checked them once, inline.
 
 **One addition to the closing records.** For BRANCH-08, `51-21-CLOSING.md` and `51-26-CLOSING.md` cite only "plan 51-09; D-18". Those nine cases check neither Workflow 01 nor the way the note is recorded. The cases of "47.1-08" do, among them "Workflow 01 step 7 points at Workflow 00 step 12" and "records a `human:<name>` decision note".
 
@@ -65,7 +65,7 @@ The first gap round (30 items of `51-14-RULINGS.md`): the audit of 2026-12-28 fo
 
 ## Open Gaps
 
-None. The two gaps of the audit of 2026-12-28, both on BRANCH-09, are closed by plan 51-25 (commit 1865416c). Both cases stand in `scripts/install-docs.test.ts` and passed in the closing run.
+None. The two gaps of the audit of 2026-12-28, both on BRANCH-09, are closed by plan 51-25 (commit 1865416c). Both cases stand in `scripts/install-docs.test.ts` and passed in the closing run. They passed again in the closing run after the third gap round.
 
 | # | What had no test | Case that holds it now | Would it fail without the text? |
 |---|------------------|------------------------|---------------------------------|
@@ -142,6 +142,13 @@ A task is green when every test file it names passed in the closing run and its 
 | 51-25-02 | 25 | BRANCH-09 | the test files that name the changed texts (32 at 3209f7dc), by `git grep` in the plan | ✅ green |
 | 51-26-01 | 26 | BRANCH-02 to BRANCH-05, BRANCH-08, BRANCH-09 | comparison of `closing-gap2.json` with `closing-gap.json` (again, exit 0), guards in a clean clone | ✅ green |
 | 51-26-02 | 26 | BRANCH-02 to BRANCH-05, BRANCH-08, BRANCH-09 | checks of the review records and of the list for the human (again, exit 0) | ✅ green |
+| 51-27-01 | 27 | BRANCH-02, BRANCH-03 | `npx vitest run scripts/integration-branch-git.test.ts scripts/flow-guidance-text.test.ts`, three guards | ✅ green |
+| 51-27-02 | 27 | BRANCH-04, BRANCH-06 | `npx vitest run scripts/integration-branch-git.test.ts scripts/flow-guidance-text.test.ts`, two guards | ✅ green |
+| 51-27-03 | 27 | BRANCH-02, BRANCH-08, BRANCH-09 | the test files that name the changed texts (48 per the summary), by `git grep` in the plan | ✅ green |
+| 51-28-01 | 28 | BRANCH-08 | `npx vitest run scripts/integration-branch-git.test.ts scripts/flow-guidance-text.test.ts`, three guards | ✅ green |
+| 51-28-02 | 28 | BRANCH-09 | `npx vitest run scripts/integration-branch-git.test.ts scripts/flow-guidance-text.test.ts scripts/install-docs.test.ts`, two guards; neighbour tests | ✅ green |
+| 51-29-01 | 29 | BRANCH-02 to BRANCH-04, BRANCH-06, BRANCH-08, BRANCH-09 | comparison of `closing-gap3.json` with `closing-gap2.json` (again, exit 0), guards in a clean clone | ✅ green |
+| 51-29-02 | 29 | BRANCH-02 to BRANCH-04, BRANCH-06, BRANCH-08, BRANCH-09 | checks of the review records and of the list for the human (again, exit 0) | ✅ green |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky or gap*
 
@@ -164,7 +171,7 @@ A task is green when every test file it names passed in the closing run and its 
 
 Both rows are open. They belong to the phase UAT, and their steps stand in `51-14-CLOSING.md`.
 
-**Not tested anywhere:** whether an agent follows the workflow text; any answer of a live git host. The end-to-end tests under `scripts/e2e/` were not part of the closing run. No file there names the model, and the phase changed none of them.
+**Not tested anywhere:** whether an agent follows the workflow text; any answer of a live git host; a `.grugops` that is a link; an ignore rule that only one machine has; a switch to an older branch that still tracks `.grugops/install.json`; the three states without a landing record that `51-29-CLOSING.md` names as open. The end-to-end tests under `scripts/e2e/` were not part of the closing run. No file there names the model, and the phase changed none of them.
 
 ---
 
@@ -174,10 +181,10 @@ Both rows are open. They belong to the phase UAT, and their steps stand in `51-1
 - [x] Sampling continuity: no 3 consecutive tasks without automated verify
 - [x] Wave 0 covers all MISSING references of the draft
 - [x] No watch-mode flags
-- [ ] Feedback latency < 180s per named file: not met by `install/install.test.ts`, which took 212 s in the last closing run. Every other test file named above for a requirement stayed under it. In the same run `install/installer-write-set.test.ts` took 461 s and `install/ledger-provenance.test.ts` 235 s; no requirement row names them
+- [ ] Feedback latency < 180s per named file: not met by `install/install.test.ts`, which took 215 s in the last closing run. Every other test file named above for a requirement stayed under it. In the same run `install/installer-write-set.test.ts` took 467 s and `install/ledger-provenance.test.ts` 236 s; no requirement row names them
 - [x] `nyquist_compliant: true` set in frontmatter: all ten requirements are covered. The two manual rows are open, and the limits above stand
 
-**Approval:** audited 2026-12-28 at 1ba540da (nine of ten requirements covered, BRANCH-09 in part) and again 2026-12-29 at 06c2e6b6 after the second gap round (ten of ten covered), both times by an agent run. Not a named human's acceptance.
+**Approval:** audited 2026-12-28 at 1ba540da (nine of ten requirements covered, BRANCH-09 in part) and again 2026-12-29 at 06c2e6b6 after the second gap round (ten of ten covered), and 2026-12-30 at 5b2240f4 after the third gap round (ten of ten covered), each time by an agent run. Not a named human's acceptance.
 
 ## Validation Audit 2026-12-28
 
@@ -193,4 +200,12 @@ Both rows are open. They belong to the phase UAT, and their steps stand in `51-1
 |---|---|
 | Gaps found | 2 |
 | Resolved | 2 |
+| Escalated | 0 |
+
+## Validation Audit 2026-12-30
+
+| Metric | Count |
+|---|---|
+| Gaps found | 0 |
+| Resolved | 0 |
 | Escalated | 0 |
