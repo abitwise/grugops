@@ -104,7 +104,8 @@ and this project aims to follow [Semantic Versioning 2.0.0](https://semver.org/s
   default branch changes on the host. Before, `main` was taken. With `merger: agent`, agents merge into
   that branch, and with `push_main: true` they push it. With a local `main` nothing changes. When no
   branch can be told, the agent stops and asks for `delivery.target`. The commit guard names the
-  default branch too, also when work lands on another one.
+  default branch too, also when work lands on another one. It also stops a commit while no branch is
+  checked out.
 - With `delivery.push_main: true`, the agent no longer pushes `target` when that branch tracks another
   protected branch. Before, a `develop` cut from `origin/main` could send its work to `main`. The
   ticket still lands locally, and the agent prints the command that makes the branch track itself.

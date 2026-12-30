@@ -36,6 +36,10 @@ A `grugops/batch-<n>` branch is a frozen copy of the integration branch, not a w
 Nobody commits on it. It moves only as the integration-branch workflow
 (`agent-factory/workflows/21-integration-branch.md`) says.
 
+When the command prints `HEAD` and exits `0`, no branch is checked out. Treat that like a protected
+branch, because no branch would hold the commit. Only a rebase that you started on a working branch
+goes on with `git rebase --continue`: it ends on that branch.
+
 If the current branch is protected, **do NOT commit.** Create or switch to a working
 branch first, named `grugops/<workflow>-<id>` (for example `grugops/idea-to-epics-ABC`,
 `grugops/ticket-to-pr-ABC-001`), then commit there:
@@ -47,6 +51,12 @@ git switch -c grugops/<workflow>-<id>   # then stage and commit on this branch
 While Workflow 17 session start step 4 calls for a fresh worktree,
 never switch the main checkout's branch to meet this guard. Commit a worktree agent's records
 through its worktree instead, per Workflow 17 `## Commit`.
+
+Never commit `.grugops/install.json` or a new text of it, because it holds the paths of this
+machine. Before each commit, run
+`git diff --cached --name-only --diff-filter=d -- .grugops/install.json`. When it prints the name,
+first do what "The installer's record" in Workflow 00 step 12 says. It prints no removal, because
+some workflow steps take the file out.
 
 Agents commit to a **working branch only** — never to a protected branch.
 
