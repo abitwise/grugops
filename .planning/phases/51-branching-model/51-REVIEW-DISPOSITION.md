@@ -5,23 +5,23 @@ titles: json
 findings:
   - id: WR-09
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "The branch guard no longer protects the host's default branch when the remote also has a `main`"
   - id: WR-10
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "The first-commit question makes a `main` with no shared history when the remote already has commits"
   - id: WR-11
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "The setup's own last step overwrites and deletes the installer's record when an existing `develop` tracks it"
   - id: WR-12
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "Under `github-flow`, `trunk` and without an answer, the unignored record is a missing check at the landing"
   - id: WR-13
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "`pr_base` from the integration branch's own copy reaches `git fetch` without a check of the name"
   - id: IN-02
     severity: info
@@ -71,20 +71,20 @@ findings:
     severity: info
     disposition: fixed
     title: "The setting accepts a `target` and a `pr_base` that git cannot hold together"
-open: 7
+open: 2
 total: 17
-recorded: 2026-12-30T01:17:35.852Z
+recorded: 2026-12-30T15:33:02.185Z
 ---
 
 # Phase 51: Code Review Disposition
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
-| WR-09 | warning | open | - |
-| WR-10 | warning | open | - |
-| WR-11 | warning | open | - |
-| WR-12 | warning | open | - |
-| WR-13 | warning | open | - |
+| WR-09 | warning | fixed | 51-REVIEW-FIX.md |
+| WR-10 | warning | fixed | 51-REVIEW-FIX.md |
+| WR-11 | warning | fixed | 51-REVIEW-FIX.md |
+| WR-12 | warning | fixed | 51-REVIEW-FIX.md |
+| WR-13 | warning | fixed | 51-REVIEW-FIX.md |
 | IN-02 | info | open | - |
 | IN-03 | info | open | - |
 | WR-06 | warning | fixed | 51-REVIEW-FIX.md (not in the current review) |
