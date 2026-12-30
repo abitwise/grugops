@@ -1,23 +1,55 @@
 ---
 phase: 51-branching-model
-fixed_at: 2026-12-30T01:08:49Z
+fixed_at: 2026-12-30T15:32:58Z
 review_path: .planning/phases/51-branching-model/51-REVIEW.md
 iteration: 1
-findings_in_scope: 3
-fixed: 3
+findings_in_scope: 5
+fixed: 5
 skipped: 0
 status: all_fixed
 ---
 
 # Phase 51: Code Review Fix Report
 
-This report covers two rounds. The counts at the top are those of the third gap round, in which plans 51-27 and 51-28 fixed three findings. Their commit ids come from the table "Fixes of the third gap round" in `51-GAP-FIXES.md`, which also holds each attack before and after the fix. "Fixed" means that the text changed and that the attack was repeated with git or the installer. No agent was seen to follow the new texts.
+This report covers three rounds. The counts at the top are those of the fourth gap round, in which plans 51-30 and 51-31 fixed five findings. Their commit ids come from the table "Fixes of the fourth gap round" in `51-GAP-FIXES.md`, which also holds each attack before and after the fix, and what stays. "Fixed" means that the text changed and that the attack was repeated with git. No agent was seen to follow the new texts.
 
-The same round fixed W-1 and W-2 of `51-SECURITY.md`. They are no review findings, so they have no entry here. Their rows are 51-W-1 and 51-W-2 in the same table.
+The same round fixed W-3 of `51-SECURITY.md`. It is no review finding, so it has no entry here. Its row is 51-W-3 in the same table.
 
-IN-02 is out of scope by the user's answer of 2026-12-29 (D-29) and stays open.
+IN-02 (D-29) and IN-03 (D-30) are out of scope and stay open.
 
 ## Fixed Issues
+
+### WR-09: The branch guard no longer protects the host's default branch when the remote also has a `main`
+
+**Files modified:** `agent-factory/_commit-convention.md`, `CHANGELOG.md`
+**Commit:** 7fe6316e (test: 3cc9202d)
+**Applied fix:** The commit guard adds the repository's default branch to its protected set, read from the copy in this clone, also when work lands on another branch. The ticket's own working branch and a name that starts with `grugops/` do not count.
+
+### WR-10: The first-commit question makes a `main` with no shared history when the remote already has commits
+
+**Files modified:** `agent-factory/workflows/00-bootstrap-greenfield.md`, `CHANGELOG.md`
+**Commit:** f7ee2393 (tests: 6fb3f431, 0130f349)
+**Applied fix:** In a folder without a commit the setup asks each remote before it makes a branch or a commit. When a remote has commits, the working branch is cut from the fetched copy, and a human makes a first commit only when no remote has one.
+
+### WR-11: The setup's own last step overwrites and deletes the installer's record when an existing `develop` tracks it
+
+**Files modified:** `agent-factory/workflows/21-integration-branch.md`, `agent-factory/workflows/00-bootstrap-greenfield.md`, `install/README.md`, `CHANGELOG.md`
+**Commit:** 9b83add7, 0452bf13 (tests: c2148d09, 0d4468b0)
+**Applied fix:** Workflow 21 asks each branch whether it tracks the installer's record before anything moves, and it makes and moves the local integration branch without a checkout. When the fast-forward does not take the file out, a named human does it in a new folder, so the person's own file stays.
+
+### WR-12: Under `github-flow`, `trunk` and without an answer, the unignored record is a missing check at the landing
+
+**Files modified:** `agent-factory/workflows/00-bootstrap-greenfield.md`, `agent-factory/workflows/01-bootstrap-brownfield.md`, `install/README.md`, `CHANGELOG.md`
+**Commit:** 1986ee9f (test: ce48b80d)
+**Applied fix:** The setup settles the installer's record after every answer and without one, before its first commit: when git does not track the file, git ignores it, so it no longer stops the first landing. A file that git tracks already is taken out after the answer `integration-branch` only, and the guide tells the person how to do it under another model.
+
+### WR-13: `pr_base` from the integration branch's own copy reaches `git fetch` without a check of the name
+
+**Files modified:** `agent-factory/workflows/05-pr-quality-gate.md`, `agent-factory/workflows/21-integration-branch.md`
+**Commit:** 7fe6316e (tests: 3cc9202d, 7a7b98ba)
+**Applied fix:** A `target` or a `pr_base` that breaks the `target` rule of the config reference is a stop or a missing check, and no command holds it. That goes for the landing in Workflow 05 step 7 and for the setup in Workflow 21.
+
+**The three entries below are those of the third gap round.** The three findings were fixed by plans 51-27 and 51-28. Their commit ids come from the table "Fixes of the third gap round" in `51-GAP-FIXES.md`. That round also fixed W-1 and W-2 of `51-SECURITY.md`, with the rows 51-W-1 and 51-W-2 there.
 
 ### WR-06: The setup commits `.grugops/install.json`, which the install guide says to keep out of git
 
