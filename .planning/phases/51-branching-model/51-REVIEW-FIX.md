@@ -1,23 +1,43 @@
 ---
 phase: 51-branching-model
-fixed_at: 2026-12-30T15:32:58Z
+fixed_at: 2026-12-30T23:50:45Z
 review_path: .planning/phases/51-branching-model/51-REVIEW.md
 iteration: 1
-findings_in_scope: 5
-fixed: 5
+findings_in_scope: 3
+fixed: 3
 skipped: 0
 status: all_fixed
 ---
 
 # Phase 51: Code Review Fix Report
 
-This report covers three rounds. The counts at the top are those of the fourth gap round, in which plans 51-30 and 51-31 fixed five findings. Their commit ids come from the table "Fixes of the fourth gap round" in `51-GAP-FIXES.md`, which also holds each attack before and after the fix, and what stays. "Fixed" means that the text changed and that the attack was repeated with git. No agent was seen to follow the new texts.
+This report covers four rounds. The counts at the top are those of the fifth gap round, in which plans 51-33 and 51-34 fixed three findings. Their commit ids come from the table "Fixes of the fifth gap round" in `51-GAP-FIXES.md`, which also holds each attack before and after the fix, and what stays. "Fixed" means that the text changed and that the attack was repeated with git. No agent was seen to follow the new texts.
 
-The same round fixed W-3 of `51-SECURITY.md`. It is no review finding, so it has no entry here. Its row is 51-W-3 in the same table.
+The gap G-51-05 of `51-VERIFICATION.md` is the gap behind WR-14. The same round fixed T-51-175 and W-5 of `51-SECURITY.md`. Neither is a review finding, so they have no entry here. Their rows are 51-T-175 and 51-W-5 in the same table.
 
 IN-02 (D-29) and IN-03 (D-30) are out of scope and stay open.
 
 ## Fixed Issues
+
+### WR-14: A record that is only staged reads as tracked, and the setup commits it
+
+**Files modified:** `agent-factory/workflows/00-bootstrap-greenfield.md`
+**Commit:** 371dbe4b, cabf3f99 (tests: 454f982f, 285fdc7c)
+**Applied fix:** The setup asks `HEAD` beside the index. A record that is only staged leaves the index before any commit and is ignored, also when its file is gone from the folder. In a folder without a commit the agent saves the staged texts that no file holds, empties the index, and then the switch goes through.
+
+### WR-15: The commit guard passes while no branch is checked out, and the new steps leave the folder in that state
+
+**Files modified:** `agent-factory/_commit-convention.md`, `CHANGELOG.md`
+**Commit:** e6ec5b0a (test: 11179a45)
+**Applied fix:** The commit guard treats a folder without a checked-out branch like a protected branch. A repository without a commit and a rebase that the agent started on a working branch go on.
+
+### WR-16: With a deleted integration branch that tracks the record, "as in case (d)" fetches first, and a pruning fetch removes the work it is to save
+
+**Files modified:** `agent-factory/workflows/21-integration-branch.md`
+**Commit:** 8198115b (test: 327b8f71)
+**Applied fix:** Workflow 21 names the human's own commands for the work of a deleted integration branch in place of "as in case (d)", and says that they run no fetch before the merge. When one of the two copies tracks the record, they do it in a new folder.
+
+**The five entries below are those of the fourth gap round.** The five findings were fixed by plans 51-30 and 51-31. Their commit ids come from the table "Fixes of the fourth gap round" in `51-GAP-FIXES.md`. That round also fixed W-3 of `51-SECURITY.md`, with the row 51-W-3 there.
 
 ### WR-09: The branch guard no longer protects the host's default branch when the remote also has a `main`
 
