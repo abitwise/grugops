@@ -161,7 +161,7 @@ Full phase details + milestone summary: `milestones/v3.1-ROADMAP.md` · requirem
 
 **Role byte budget (design rule for every phase):** 68,000 B warn / 71,600 B fail (47 D-01, 2026-12-02); the corpus is 64,848 B at the start. The per-file ceilings bind first: `orchestrator.md` has 64 B of headroom, `software-engineer.md` 46 B, `ba-pm.md` 79 B and `designer.md` 14 B. New procedure goes into workflows, contracts, `_role-switch-protocol.md` and generated adapter text; a role gets at most one pointer line, and no budget line is raised to reach green.
 
-**Gap-closure cap:** every phase gets at most four gap-closure rounds; after that a human closes it by decision or override, with the residuals recorded. Budget the extra rounds for Phase 51, a new path toward the protected branch. Phase 51 gets a fifth round, ordered by Olger on 2026-12-30 (51-CONTEXT.md, D-32).
+**Gap-closure cap:** every phase gets at most four gap-closure rounds; after that a human closes it by decision or override, with the residuals recorded. Budget the extra rounds for Phase 51, a new path toward the protected branch. Phase 51 gets a fifth round, ordered by Olger on 2026-12-30 (51-CONTEXT.md, D-32). It gets a sixth round, ordered by the user on 2026-12-31 (51-CONTEXT.md, D-34).
 
 **Red-team rounds:** Phase 51 closes only after at least two independent red-team passes on "get agent work onto the base branch without a human merge" (v2.0 D-12). Phase 53 prepares the multi-host pack, and a named human runs it.
 
