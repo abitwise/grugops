@@ -4,17 +4,17 @@ milestone: v3.2
 milestone_name: Branching, safe runs and roadmap
 current_phase: 51
 current_phase_name: Branching model
-status: executing
-stopped_at: Completed 51-34-PLAN.md
-last_updated: "2026-12-30T23:49:03.905Z"
+status: verifying
+stopped_at: Completed 51-35-PLAN.md
+last_updated: "2026-12-31T00:43:51.192Z"
 last_activity: 2026-12-30
 last_activity_desc: Phase 51 execution started
-state_head: e6e14ccffff6b67748f5c3c5c64065620a91b206
+state_head: 0cbc1a702be37d708e23ad7edd61953fd628e795
 progress:
   total_phases: 5
   completed_phases: 1
   total_plans: 83
-  completed_plans: 82
+  completed_plans: 83
   percent: 20
 ---
 
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-12-25 after Phase 50)
 
 Phase: 51 (Branching model) — EXECUTING
 Plan: 35 of 35
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-12-30 — Phase 51 execution started
 
 
@@ -1126,6 +1126,7 @@ Prior activity: 2026-07-30 — 27-22 closed WR-02 and WR-04, the last two plans-
 | Phase 51 P32 | 53 min | 2 tasks | 3 files |
 | Phase 51 P33 | 31 min | 2 tasks | 7 files |
 | Phase 51 P34 | 44 min | 2 tasks | 9 files |
+| Phase 51 P35 | 54 min | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -3271,6 +3272,7 @@ Recent decisions affecting current work:
 - [Phase 51]: 51-33: the commit guard stops while no branch is checked out, except in the agent's own rebase (PA-28, open), and looks at the index for the install record before each commit (PA-29, open)
 - [Phase 51]: Plan 34: an older branch takes the integration branch in outside the person's folder before it opens there (T-51-175, mitigated by a text); PA-30 and PA-31 are open planner's readings
 - [Phase 51]: Plan 34: Workflow 21 names the human's own commands, without a fetch, for the work of a deleted integration branch (51-WR-16)
+- [Phase 51]: Closing run after the fifth gap round (51-35): 17421 tests, 0 failed; 18 of 20 review findings fixed, IN-02 and IN-03 open. PA-7 to PA-31 are open planner's readings; T-51-175 is fixed by a text and not accepted
 
 ### Pending Todos
 
@@ -3728,8 +3730,8 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 
 ## Session Continuity
 
-Last session: 2026-12-30T23:49:01.740Z
-Stopped at: Completed 51-34-PLAN.md
+Last session: 2026-12-31T00:43:48.230Z
+Stopped at: Completed 51-35-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
