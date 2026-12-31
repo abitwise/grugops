@@ -1,55 +1,52 @@
 ---
 phase: 51-branching-model
-reviewed: 2026-12-30T15:55:00Z
+reviewed: 2026-12-31T00:52:00Z
 depth: standard
-files_reviewed: 12
+files_reviewed: 10
 files_reviewed_list:
   - CHANGELOG.md
   - agent-factory/_commit-convention.md
   - agent-factory/workflows/00-bootstrap-greenfield.md
-  - agent-factory/workflows/01-bootstrap-brownfield.md
+  - agent-factory/workflows/04-ticket-to-pr.md
   - agent-factory/workflows/05-pr-quality-gate.md
   - agent-factory/workflows/21-integration-branch.md
-  - docs/audit/29-style-dispositions/51-30.md
-  - docs/audit/29-style-dispositions/51-31.md
-  - install/README.md
+  - docs/audit/29-style-dispositions/51-33.md
+  - docs/audit/29-style-dispositions/51-34.md
   - scripts/flow-guidance-text.test.ts
-  - scripts/install-docs.test.ts
   - scripts/integration-branch-git.test.ts
 findings:
   critical: 0
-  warning: 3
-  info: 2
-  total: 5
+  warning: 2
+  info: 4
+  total: 6
   necessity: 0
 status: issues_found
 ---
 
-# Phase 51: Code Review Report, fourth gap round
+# Phase 51: Code Review Report, fifth gap round
 
-**Reviewed:** 2026-12-30T15:55:00Z
+**Reviewed:** 2026-12-31T00:52:00Z
 **Depth:** standard
-**Files Reviewed:** 12
+**Files Reviewed:** 10
 **Status:** issues_found
 
 ## Summary
 
-**Scope: the fourth gap round only**, plans 51-30 to 51-32, `24d279f7..HEAD` without `.planning`. The review of the third gap round is the version of this file at commit `24d279f7`. The ids go on from there: CR-01, WR-01 to WR-13 and IN-01 to IN-03 always mean the findings of the earlier reviews.
+**Scope: the fifth gap round only**, plans 51-33 to 51-35, `ff58687d..HEAD` without `.planning`. The review of the fourth gap round is the version of this file at commit `ff58687d`. The ids go on from there: CR-01, WR-01 to WR-16 and IN-01 to IN-03 always mean the findings of the earlier reviews.
 
-Each fix holds in the state that its finding described. I found no blocker and three new warnings. IN-02 and IN-03 are carried over as open (D-29, D-30). I found no new path on which an agent merges into `pr_base` or pushes it.
+The fixes for WR-14, WR-15, WR-16, W-5 and T-51-175 hold in the states that their findings described. I found no blocker, no new path on which the person's `.grugops/install.json` is committed, and no new path on which an agent merges into `pr_base` or pushes it. Two new warnings are both in the new paragraph of Workflow 05 step 7 on older branches. In both, git keeps every file, but in a commit on the wrong branch.
 
-- **WR-14:** the question whether git tracks the installer's record also says yes to a file that is only staged. The text then lets the setup commit it.
-- **WR-15:** the changed text leaves the folder without a branch while the pull request waits, and the commit guard lets a commit through there.
-- **WR-16:** in one state, "as in case (d)" puts a fetch before the merge of work that only this clone holds.
+- **WR-17:** "commit the open work" also takes the plan, the notes and the claim of the ticket that is about to start. They end on the older branch, and the new ticket starts without them.
+- **WR-18:** the paragraph asks the index alone, so a record that a person only staged reads as tracked. In a project where no branch tracks it, the person's open files then move to another branch.
 
-Known limits are not repeated as findings: T-51-175, W-4 to W-6, the rest of W-2, and PA-7 to PA-26. Nobody has ruled on them.
+IN-02 and IN-03 are carried over as open (D-29, D-30, D-32). IN-04 and IN-05 are new. The limits that `51-33-SUMMARY.md`, `51-34-SUMMARY.md` and `51-35-CLOSING.md` name are not repeated as findings, and neither are PA-7 to PA-31, on which nobody has ruled.
 
 How the files were read:
 
-- **In full, or the whole steps concerned:** Workflow 00, `## Setup` and `## After the merge` of Workflow 21, the paragraphs of Workflow 05 step 7, section (a) of the commit convention, the diffs of Workflow 01, the changelog and the guide, and the diff of `scripts/integration-branch-git.test.ts`.
-- **Partly:** Workflow 05 steps 6 and 8 with long lines cut, the added and removed lines of `flow-guidance-text.test.ts`, the start of those of `install-docs.test.ts`, and the tables of the two disposition records with long cells cut. Of Workflows 04 and 12 only the lines that name `<target>`, `<pr_base>` or the guard.
+- **In full:** Workflows 00 and 21, the commit convention, Workflow 04 step 5, Workflow 05 step 7, the two disposition records, and the diff of the four workflows and the convention.
+- **Partly:** Workflow 05 step 8 and Workflow 17 for the sentences on worktrees, records and landings, the changelog's open section, and the added lines of `flow-guidance-text.test.ts`. In `integration-branch-git.test.ts` I read the helpers `settle`, `indexLook`, `guard` and `agentIn`, the cases of WR-15, WR-16 and W-5, most cases of T-51-175, and state A of WR-14. The other cases of WR-14 only by name.
 
-What was run: git experiments in scratch repositories with local bare remotes (git of this machine, no network), below `/var/tmp/grugops-w51/rev4`. No test and no installer ran.
+What was run: git experiments in scratch repositories with local bare remotes (no network), below `/var/tmp/grugops-w51/review-gap5`. One of them also ran a copy of the kit's `claim.js`. No test and no installer ran. The test numbers are those of `closing-gap5.json`: 17421 tests, 0 failed.
 
 The necessity rubric was read. No necessity finding.
 
@@ -57,137 +54,104 @@ The necessity rubric was read. No necessity finding.
 
 | Item | Verdict | Reason |
 |---|---|---|
-| G-51-04 with WR-11 | Closed | Tried with the record on the base and without it, and with and without own commits of `develop`. The person's file keeps its text through the setup and the first landing, and `develop` no longer tracks it. A deleted `develop` works too, except with `fetch.prune` (WR-16). |
-| W-3 | Closed for a record that is not staged | Empty host, answer 3, `git add -A` after the new paragraph: no commit on the host holds the file. When the person staged the file before, the old harm is back (WR-14). |
-| WR-09 | Closed | In a clone that stands on the host's default `develop`, `git symbolic-ref` prints that branch, so it is in the protected set. A clone without that copy adds nothing. A folder without a branch passes the guard (WR-15). |
-| WR-10 | Closed for files that are not staged | First branches `master`, `main` and `trunk`: the setup's commit shares its history with the host's `main` and removes no line. A silent remote exits `128`, an empty one `0` with no output. With staged files the switch stays refused (WR-14). |
-| WR-12 | Closed for a record that is not staged | Under `trunk`, an untracked record is ignored and the first ticket lands. A tracked one, unchanged, keeps its text through the landing. A changed one stops the landing and keeps its text. |
-| WR-13 | Closed | The lookup prints the odd name, the rule refuses it, and no command holds it. The sentence stands before the fetch. |
+| WR-14 (G-51-05) | Closed | The two questions tell a staged file from a tracked one. In an unborn repository `git ls-tree` exits `128`, which the text names, and `git rm -f --cached` keeps the file. `--no-overwrite-ignore` also names a file in an ignored folder, and an ignored file where the project has a folder (both tried). Workflow 05 did not get the same distinction (WR-18). |
+| WR-15 | Closed | The guard stops on `HEAD` with exit `0`. A repository without a commit and the agent's own rebase go on. |
+| WR-16 | Closed | No fetch stands between the answer and the merge. A neighbour state is IN-05. |
+| W-5 | Closed for a commit that follows the convention | The look prints a new record, a changed one and a conflicted one, and no removal. |
+| T-51-175 | The person's file stays | True for each state of the paragraph that I tried. The way off a checkout has the side effect of WR-17. |
 
-**The test helpers.** `settle`, `keepOut`, `upToTheSync`, `humanTakesItOut`, `begin` and `protectedSet` follow the text step by step. Two places are easier than the text or than the ordinary state:
+**The tests.** The helpers read their commands and conditions from the text, and a missing sentence makes them throw or go the old way, so they can fail. Two places are easier than the text or than the ordinary state:
 
-- No case starts with a staged file, so `settle` never meets the state of WR-14.
-- The case on a deleted `develop` goes straight to `git worktree add`. The text it follows says "as in case (d)", and that list starts with `git fetch <remote>` (WR-16).
+- No case that cuts a new ticket has that ticket's own records in the folder, although Workflow 04 steps 2 to 4 write them first. `commitOpenWork` commits everything, and no case asks where the records went (WR-17).
+- No case asks the two questions of Workflow 05 while the record is only staged (WR-18).
 
 ## Narrative Findings (AI reviewer)
 
 ## Warnings
 
-### WR-14: A record that is only staged reads as tracked, and the setup commits it
+### WR-17: The way off an older checkout commits the new ticket's plan, notes and claim onto the older branch
 
-**File:** `agent-factory/workflows/00-bootstrap-greenfield.md:43`
-**Also:** `agent-factory/workflows/00-bootstrap-greenfield.md:41`, `agent-factory/workflows/00-bootstrap-greenfield.md:57`
+**File:** `agent-factory/workflows/05-pr-quality-gate.md:77`
+**Also:** `agent-factory/workflows/04-ticket-to-pr.md:33`
 
-**Failure:** The paragraph asks `git ls-files .grugops/install.json`. That command reads the index, so it also prints a file that somebody added and no commit holds. The state is ordinary: a person runs the installer, then `git add .` or `git add -A`, and starts the agent.
+**State:** The main checkout stands on a branch that still tracks the record, such as an older ticket or a local `main` that was not pulled. A clone of a teammate who did not run the setup is an ordinary case. `<target>` does not track the record. An agent starts ticket T-9.
 
-1. The question prints the name. The text says to leave the file tracked, and it skips the ignore line.
-2. The next commit takes in everything that is staged, also when the agent adds its own files by name. In a repository without a commit, the human's own `git commit --allow-empty` does it already.
-3. The paths of the machine are in the history. After answer 3 on an empty host, the human pushes that commit as the base. This is the harm of W-3.
-4. After another answer, the setup's branch tracks the file and `main` does not. The switch to `main` at the first landing deletes the person's file.
+**Failure:** Workflow 04 steps 2 to 4 come before the branch. They write the Tech Lead plan into the ticket file, a `decision` note, and the claim. Nothing commits them there. Step 5 then sends to the new paragraph, which says "commit the open work without that file" and then `git switch --detach <ref>`.
 
-The paragraph also says "Never commit it", so the text gives two answers, and the check gives the wrong one.
+1. The records of T-9 go into a commit on the older ticket's branch.
+2. The branch of T-9 is cut from `<target>`, and the folder holds no plan, no note and no claim of T-9. `claim.js free` counts the slot as free, and `claim.js done T-9` exits `2`.
+3. When the older ticket lands, the integration branch gets a claim for T-9 that nobody holds.
+4. On a protected or detached checkout, the guard asks for a working branch first. An agent that takes the name `grugops/ticket-to-pr-T-9` for it cannot cut the ticket afterwards, because git exits `128`.
 
-Staged files break two neighbours as well:
+Uncommitted edits of the person go the same way, and no sentence tells the person. Nothing is lost in git, and no path leaks. The new ticket stops or is planned a second time.
 
-- **"A folder without a commit":** git refuses the switch and names the files. The text says to move them out. Git then refuses again with the same words, because the index still holds them. The text names no way on.
-- **"Then the configuration":** when the installer changed the record after it was staged, `git rm --cached` exits `1` and asks for `-f`.
+**Caused by this round.** Before it, a plain `git switch -c` took these files along when the record was equal to the tracked copy, and it deleted the record. With a record that differs, git refused the switch. No "Known limits" list names this.
 
-**Evidence:** experiments `e1.sh` and `e4.sh`:
-
-```
-git init; git add -A
-git ls-files .grugops/install.json                 -> .grugops/install.json
-git switch -c main; git commit --allow-empty ...   -> the commit holds .grugops/install.json
-
-clone with commits, git add ., setup's commit of another file by name
-git ls-tree --name-only HEAD -- <record>, before   -> nothing
-the same after the commit                          -> .grugops/install.json
-git switch main                                    -> exit 0, the file is gone
-
-empty host, answer 3: log of the record on the host -> chore: setup
-folder without a commit, files staged, then moved aside: the second switch -> exit 1, same refusal
-```
-
-**Fix:** ask the commit, not only the index. Add this before "When git tracks the file":
+**Evidence:** experiments `e1.sh` and `e1b.sh`:
 
 ```
-A file that is only staged is not tracked yet. When `git ls-files .grugops/install.json` prints the
-name and no commit here holds it, run `git rm -f --cached .grugops/install.json`, which keeps the
-file. `git ls-tree --full-tree --name-only HEAD -- .grugops/install.json` prints nothing then, and
-`HEAD` has no commit in a new folder. Go on as for a file that git does not track.
+claim.js claim T-9 --by grugops-software-engineer-senior     -> claimed
+git commit "open work" on grugops/ticket-to-pr-T-0           -> T-9.md, context/T-9, queue/claimed/T-9
+git switch --detach refs/heads/develop; git switch -c grugops/ticket-to-pr-T-9 refs/heads/develop
+grep -c "Tech Lead plan" memory-bank/plans/tickets/T-9.md    -> 0
+claim.js free                                                -> free 3
+claim.js done T-9                                            -> no claim directory, exit 2
+T-0 lands on develop; claim.js free                          -> free 2
 ```
 
-In "A folder without a commit", before the switch: "When files are staged, run `git rm -r -q --cached .` first, which keeps them all in the folder." I tried both, and the files stay. Add a git case that starts with `git add -A`.
+**Fix:** keep the records of the new ticket out of that commit. Git carries them along:
 
-### WR-15: The commit guard passes while no branch is checked out, and the new steps leave the folder in that state
+```
+When only the checkout tracks it, commit the open work of its branch without that file, and tell the
+human what you committed. The ticket you start keeps its records out of that commit: its ticket file,
+its notes and its queue files go along with the switch. When git refuses the switch over one of them,
+stop and name it.
+```
 
-**File:** `agent-factory/_commit-convention.md:18-40`
-**Also:** `agent-factory/workflows/00-bootstrap-greenfield.md:57`, `agent-factory/workflows/21-integration-branch.md:35`
+I tried this from an older ticket and from an old local `main`. The new branch then stands on `<target>` with the plan, the note and the claim, the record has its text, and the older branch holds only its own work. When both tickets changed `board.md`, git refuses with exit `1` and changes nothing. Workflow 05 has one word left under its limit, so the limit has to move or another sentence has to go. Add the records of the new ticket to the two cases that cut a ticket beside an older checkout.
 
-**Failure:** The guard compares what `git rev-parse --abbrev-ref HEAD` prints with the protected set. Without a branch it prints `HEAD`, which is in no set. The hole is older, because Workflow 21 could already end in `git switch --detach`. This round makes the state an ordered step: after the push of the setting when the record was taken out, before the setup when `HEAD` tracks the record, and after a rewritten `develop`.
+### WR-18: Workflow 05 reads a record that is only staged as tracked, and moves the person's open work to another branch
 
-1. The agent pushes the branch of the setting and runs `git switch --detach refs/remotes/<remote>/<pr_base>`. The pull request can wait for days.
-2. A later request plans work and commits tickets or notes. The guard finds no protected branch, so the commit goes onto no branch.
-3. The next ticket starts with `git switch -c <branch> refs/heads/<target>`. The commit is left behind, and its files are gone from the folder. Git prints a warning with the commit id. After that only the reflog holds it.
+**File:** `agent-factory/workflows/05-pr-quality-gate.md:77`
+**Also:** `agent-factory/workflows/04-ticket-to-pr.md:33`
 
-A later sentence says that agents commit to a working branch only. So the text gives two answers, as it did in WR-09.
+**State:** A project in which no branch tracks the record and git has no ignore line for it, for example one that was set up before the setup added that line. The person has open edits and ran `git add .`. Then an agent starts a ticket. This can be any model, not only `integration-branch`.
+
+**Failure:** The first question is `git ls-files .grugops/install.json`. It also prints a file that is only staged. Workflow 00 step 12 says so since this round, and this paragraph does not. It says that each question "prints the name when its side tracks the file".
+
+1. The checkout seems to track the record, and `<target>` does not.
+2. The agent commits all open work. On `main` the guard makes it open another branch for that.
+3. The ticket's branch is cut from `<target>`. The person's edits and new files are gone from the folder, and the ticket's own plan too, as in WR-17. The text names no word to the human.
+
+The look at the index keeps the record out of the commit, so no path leaks. The files are in a commit on the other branch. A person who does not know that branch sees lost work.
+
+**Caused by this round.** Before it, `git switch -c` carried all of it onto the ticket's branch, and the record stayed. It is the misreading of WR-14 in a second place. No "Known limits" list names it.
 
 **Evidence:** experiment `e2.sh`:
 
 ```
-git switch --detach refs/remotes/origin/main; git rev-parse --abbrev-ref HEAD   -> HEAD
-git commit -m "docs: plan the work"                                              -> exit 0
-git switch --no-track -c grugops/ticket-to-pr-T-1 refs/heads/main                -> "you are leaving 1 commit behind"
-git branch --contains <commit>                                                   -> nothing
+git ls-files .grugops/install.json                               -> .grugops/install.json
+git ls-tree --name-only refs/heads/main -- .grugops/install.json -> nothing
+after the steps of the text: the edit of app.txt is gone, draft.md is gone, the plan is gone
+before this round, git switch -c <branch> refs/heads/main         -> all three there, the record too
 ```
 
-**Fix:** one sentence in section (a), before "If the current branch is protected":
+**Fix:** one sentence before the two questions:
 
 ```
-When the command prints `HEAD`, no branch is checked out. Treat that like a protected branch.
+A record that is only staged is not tracked: first do what "The installer's record" in Workflow 00
+step 12 says.
 ```
 
-The command that stands there, `git switch -c grugops/<workflow>-<id>`, then makes the branch. I tried it, and the commit is on it.
-
-### WR-16: With a deleted integration branch that tracks the record, "as in case (d)" fetches first, and a pruning fetch removes the work it is to save
-
-**File:** `agent-factory/workflows/21-integration-branch.md:72`
-**Also:** `agent-factory/workflows/21-integration-branch.md:58`
-
-**Failure:** Somebody deleted `develop` on the host. This clone still holds the old copy with landed work that the local branch lacks. One of the two tracks the record, and the human says that the work stays. The new sentence sends them to a new folder, "as in case (d)". The commands of case (d) start with `git fetch <remote>`, and `git worktree add` comes "after the fetch".
-
-With `fetch.prune` set to `true`, a common setting, that fetch deletes `refs/remotes/<remote>/<target>`. The merge then fails, and no branch holds the work any more. The section forbids the fetch only "before the answer", and here the answer was given. Before this round the human's two commands held no fetch.
-
-The state is narrow, and the failed merge shows it. The commit can still be found by the id in the list that the human saw, until git cleans up. But the text destroys what the step is there to keep. When the human stops there and this section runs again, no old copy is left that would name the lost work.
-
-**Evidence:** experiment `e3.sh`, with `fetch.prune` on:
-
-```
-git log --oneline refs/heads/develop..refs/remotes/origin/develop   -> land T-2
-git fetch origin                                                    -> [deleted] origin/develop
-git merge refs/remotes/origin/develop                               -> not something we can merge, exit 1
-git log --oneline --all -- t2.txt                                   -> nothing
-```
-
-With `fetch.prune` off the same commands keep the ticket.
-
-**Fix:** name the commands instead of the case:
-
-```
-When one of the two tracks the installer's record, they do it in a new folder and run no fetch:
-`git worktree add <folder> <target>`, there `git merge refs/remotes/<remote>/<target>`, and here
-`git worktree remove <folder>`. This section then runs again and finds case (d).
-```
-
-That is what the git case of plan 51-30 plays. I tried it with `fetch.prune` on, and the ticket is on `develop`.
+I tried it. `git rm -f --cached` takes the record out of the index, `git ls-files` prints nothing, both answers are then the same, and the plain cut keeps the edits, the new file, the plan and the record. It also works in a repository without a commit, and it does not bring `HEAD` into this paragraph, which a text case forbids. Add a git case that stages everything before `cut`.
 
 ## Info
 
 ### IN-02: A word given before the merge does not release a held ticket when its pull request is squashed
 
-**File:** `agent-factory/workflows/05-pr-quality-gate.md:82`
+**File:** `agent-factory/workflows/05-pr-quality-gate.md:84`
 
-**Issue:** Open by the user's decision (D-29, D-30). The text did not change in this round. A named human says that a held ticket may be pushed, and then its pull request is squashed. The command that looks for a later landing prints the squash commit, so the released ticket reads as held again. The batch asks for a second word. In this case the error is on the safe side.
+**Issue:** Open by the user's decision (D-29, D-30, D-32). The text did not change in this round; only its line number did. A named human says that a held ticket may be pushed, and then its pull request is squashed. The command that looks for a later landing prints the squash commit, so the released ticket reads as held again. The batch asks for a second word. In this case the error is on the safe side.
 
 **Evidence:** the experiment of an earlier review. It was not repeated here.
 
@@ -197,14 +161,34 @@ That is what the git case of plan 51-30 plays. I tried it with `fetch.prune` on,
 
 **File:** `agent-factory/workflows/00-bootstrap-greenfield.md:53`
 
-**Issue:** Open by the user's decision (D-30). The paragraph did not change in this round; only its line number did. In a repository with no commit yet, the human answers `trunk` or `github-flow`, and nobody runs the two commands. The text says to go on with the setup. It also says to write the setting only once the branch exists. So the setup ends without the setting, and the `decision` note is written only with the setting. Later the first ticket stops, and the human makes `main` with the command of Workflow 05. Work then goes on under the default posture, and no text brings the answer back. The default is the stricter posture, so this is only an info item. Since this round the state comes up only when no remote has commits.
+**Issue:** Open by the user's decision (D-30, D-32). The paragraph did not change in this round. In a repository with no commit yet, the human answers `trunk` or `github-flow`, and nobody runs the two commands. The text says to go on with the setup. It also says to write the setting only once the branch exists. So the setup ends without the setting, and the `decision` note is written only with the setting. Later the first ticket stops, and the human makes `main` with the command of Workflow 05. Work then goes on under the default posture, and no text brings the answer back. The default is the stricter posture, so this is only an info item.
 
 **Evidence:** by reading. No other sentence of Workflow 00 or 05 writes the answer later.
 
 **Fix:** record the answer in the `decision` note at once, and add to the way out in Workflow 05: "When a `decision` note holds an answer of the setup that is not written yet, write that setting now."
 
+### IN-04: The changelog ties the new stop to one kind of repository, and does not name the new look at the index
+
+**File:** `CHANGELOG.md:107-108`
+
+**Issue:** The sentence "It also stops a commit while no branch is checked out" stands at the end of the entry that starts "In a repository without `delivery.target` and without a local branch `main`". The stop holds in every repository. The look at the index before each commit (W-5) also holds in every repository, and a ticket can now carry a new line in `.gitignore` because of it (PA-29). No entry says so. A reader is misled, and nothing breaks. This round caused both.
+
+**Evidence:** by reading. The text case of WR-15 pins the sentence at that place.
+
+**Fix:** an entry of its own under "Changed": "In every repository, an agent commits nothing while no branch is checked out. Before each commit it also checks that `.grugops/install.json` is not in it, and it adds the ignore line when git has none." Then move the pin.
+
+### IN-05: The human's switch for a deleted integration branch does not ask what the checkout tracks
+
+**File:** `agent-factory/workflows/21-integration-branch.md:72`
+
+**Issue:** The new folder is used when "one of the two" copies of `<target>` tracks the record. The branch that is checked out here is not asked. Workflow 05 step 8 sends to this section directly, without the question on `HEAD` that `## Setup` has. When the folder stands on an old local `main` that tracks the record, and neither copy of `<target>` does, `git switch <target>` deletes the person's file. That happens only when the file is equal to the tracked copy, because git refuses the switch otherwise. So the text is still in a commit, and the installer writes a new one. The state is narrow. It is older than this round, which reworded the sentence beside it. No "Known limits" list names it.
+
+**Evidence:** experiment `e3.sh`: `git switch develop` exits `0`, and `.grugops/install.json` is gone.
+
+**Fix:** "When `HEAD` or one of the two tracks the installer's record, they work in a new folder ...". I tried it: the merge in the new folder keeps the ticket, and the file stays.
+
 ---
 
-_Reviewed: 2026-12-30T15:55:00Z_
+_Reviewed: 2026-12-31T00:52:00Z_
 _Reviewer: Claude (gsd-code-reviewer)_
 _Depth: standard_
