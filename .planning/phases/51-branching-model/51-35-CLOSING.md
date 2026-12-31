@@ -153,3 +153,58 @@ What differs from the list that the plan expected:
 ## Manual checks for the phase UAT
 
 Status of both: **open**. No agent ran them, and no result is written here. The steps stand in `51-14-CLOSING.md` under the same heading.
+
+## New since the fifth gap round
+
+**No answer is needed to go on.** The full test run found nothing. "The record" is `.grugops/install.json`, the installer's file with your machine's paths.
+
+### What changed for you
+
+- G-51-05 (WR-14): you ran `git add -A` before the agent started. The setup now keeps the record out of its commits, and a folder without a commit no longer gets stuck.
+- T-51-175: an agent opens a ticket branch from before the setup in your folder only after that branch lost the record. Your file stays.
+- WR-15: an agent no longer commits while no branch is checked out.
+- WR-16: you can keep the work of an integration branch that was deleted on the host. The commands no longer start with a fetch.
+- W-5: before each commit an agent checks that the record is not in it, also in an older project.
+
+### Four facts to know
+
+- A path of your machine that an earlier commit published stays in the history.
+- A ticket that committed the record itself keeps that commit. A landing with `ff` or `merge` carries the old paths to the host. `squash` does not, unless the ticket's branch was pushed.
+- You staged files in a folder without a commit: after the setup they are unstaged. Every file stays. Where a staged text differed, the agent saved a copy and tells you where.
+- The commit guard looks at the index, so `git commit -a` on a tracked record goes past it and can publish the paths.
+
+### Settled
+
+- Olger accepted T-51-SC by name on 2026-12-30 (AR-51-02), so it no longer waits.
+- T-51-175 was fixed by a text and not accepted. The next security audit decides whether it closes.
+
+### Choices nobody has ruled on
+
+- PA-27: in a folder without a commit the agent unstages your files itself, after it saved the texts that differ. Other choice: it stops and asks you first.
+- PA-28: an agent goes on with its own rebase, although no branch is checked out then. Other choice: it aborts every such rebase and merges.
+- PA-29: an agent that meets the record in the index also adds the ignore line, so a ticket can carry that line. Other choice: it only leaves the record out, and you add the line; until then no ticket lands from that folder.
+- PA-30: the agent brings an older branch up to date itself, in a new folder. Other choice: it stops, and you do it.
+- PA-31: the agent takes the record out of a ticket that committed it. Other choice: the ticket's owner decides.
+- PA-7 to PA-26 are open as before, see `51-32-CLOSING.md`.
+
+### Open limits of this round
+
+The rule on older branches is a text that an agent follows. Git does not stop the switch. You can still lose your record or work:
+
+- A host tool that checks out an old branch by itself replaces your record.
+- A merge is in progress on an older branch, and you run `git merge --abort`: git puts the old copy over your record.
+- Two branches track the record with different texts: each switch replaces it. The other text is in a commit.
+- With `fetch.prune`, any fetch before your merge removes the last copy of a deleted integration branch's work.
+- A branch that tracks another file you ignore replaces that file, as before.
+- Nobody asks when only `<target>` tracks the record, or when another workflow cuts a branch from an older commit.
+- Under `trunk`, a conflicted merge can keep an older text of a record that somebody committed.
+
+An agent gets stuck in a merge that began without a branch. When `.grugops/` held only the record, the folder is gone after the switch, and the file waits where the agent moved it.
+
+### Still open, not part of this round
+
+- IN-02 and IN-03: a held ticket can need a second word after a squash, and an answer at setup is lost when nobody makes the first commit.
+- W-4: a ticket's file name reaches a command unchecked. W-6: the guard reads a default branch that can be old. The rest of W-2: a clone with an old `main` can push it back to a host that renamed it.
+- Threats waiting for a human: T-51-83, T-51-13, T-51-109.
+- R-51-45, R-51-61, R-51-64, and the two manual checks for the phase UAT.
+- The other older points stand in `51-32-CLOSING.md`.
