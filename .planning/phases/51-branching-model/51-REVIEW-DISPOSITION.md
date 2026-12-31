@@ -5,15 +5,15 @@ titles: json
 findings:
   - id: WR-14
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "A record that is only staged reads as tracked, and the setup commits it"
   - id: WR-15
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "The commit guard passes while no branch is checked out, and the new steps leave the folder in that state"
   - id: WR-16
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "With a deleted integration branch that tracks the record, \"as in case (d)\" fetches first, and a pruning fetch removes the work it is to save"
   - id: IN-02
     severity: info
@@ -83,18 +83,18 @@ findings:
     severity: info
     disposition: fixed
     title: "The setting accepts a `target` and a `pr_base` that git cannot hold together"
-open: 5
+open: 2
 total: 20
-recorded: 2026-12-30T15:53:43.446Z
+recorded: 2026-12-31T00:41:17.323Z
 ---
 
 # Phase 51: Code Review Disposition
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
-| WR-14 | warning | open | - |
-| WR-15 | warning | open | - |
-| WR-16 | warning | open | - |
+| WR-14 | warning | fixed | 51-REVIEW-FIX.md |
+| WR-15 | warning | fixed | 51-REVIEW-FIX.md |
+| WR-16 | warning | fixed | 51-REVIEW-FIX.md |
 | IN-02 | info | open | - |
 | IN-03 | info | open | - |
 | WR-09 | warning | fixed | 51-REVIEW-FIX.md (not in the current review) |
