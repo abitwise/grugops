@@ -5,7 +5,7 @@ milestone_name: Branching, safe runs and roadmap
 current_phase: 51
 current_phase_name: Branching model
 status: verifying
-stopped_at: Completed 51-35-PLAN.md
+stopped_at: Phase 51 fifth gap round executed (51-33 to 51-35), verification gaps_found (G-51-06 to G-51-09), T-51-175 blocks the security gate
 last_updated: "2026-12-31T00:43:51.192Z"
 last_activity: 2026-12-30
 last_activity_desc: Phase 51 execution started
@@ -3731,9 +3731,9 @@ Shape of the carry: **9 of 11 are pre-v2.0 carryover** from the v1.2 block above
 ## Session Continuity
 
 Last session: 2026-12-31T00:43:48.230Z
-Stopped at: Completed 51-35-PLAN.md
+Stopped at: Phase 51 fifth gap round executed (51-33 to 51-35), verification gaps_found (G-51-06 to G-51-09), T-51-175 blocks the security gate
 Resume file: None
 
 ## Operator Next Steps
 
-- Execute the fifth gap round of Phase 51 (ordered by Olger, D-32) with /gsd-execute-phase 51 --gaps-only
+- Phase 51: a named human chooses between a sixth gap round for G-51-06 to G-51-09 and closing the phase with T-51-175 accepted
